@@ -3,3 +3,4 @@ tex/
 *.blend
 *.blend1
 _*.py
+__pycache__/
