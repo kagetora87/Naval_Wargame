@@ -8,8 +8,8 @@ namespace NavalWargame.World;
 /// Trees on the landmasses, reusing Up the River's generated trees (assets/trees). Clumps follow the
 /// terrain's forest mask (sheltered, watered, gentle ground below ~450 m); a few lone trees dot the
 /// grass. Near trees (under ~480 m) draw the low-poly LOD2 model, far ones an 8x8-view impostor
-/// quad; each tree crosses over at its own distance by dithering. Instances are grouped in 512 m
-/// cells (models, hidden past 1.2 km) and 2 km cells (impostors, hidden past 16 km).
+/// quad; each tree crosses over at its own distance by dithering. Instances are grouped in 256 m
+/// cells (models, hidden past 760 m) and 2 km cells (impostors, hidden past 16 km).
 /// </summary>
 public partial class Forest : Node3D
 {
@@ -26,7 +26,18 @@ public partial class Forest : Node3D
     private readonly List<Variant> _variants = new();
     public int TreeCount;
 
-    private const float ModelCell = 512f, ImpCell = 2048f;
+    private const float ModelCell = 256f, ImpCell = 2048f;
+    // Models switch to impostors by 571 m at most (lod_switch 480 + margin, 9% jitter); a 256 m cell's
+    // trees lie within 181 m of its centre, so cells past 760 m hold only collapsed models.
+    private const float ModelRangeEnd = 760f;
+    private readonly List<MultiMeshInstance3D> _models = new(), _impostors = new();
+
+    /// <summary>FPS breakdown: show or hide the near models and the far impostors separately.</summary>
+    public void SetParts(bool models, bool impostors)
+    {
+        foreach (var m in _models) m.Visible = models;
+        foreach (var m in _impostors) m.Visible = impostors;
+    }
 
     public override void _Ready()
     {
@@ -152,9 +163,10 @@ public partial class Forest : Node3D
         {
             Variant v = _variants[key.v];
             var mmi = MakeMmi(v.Model, list);
-            mmi.VisibilityRangeEnd = 1200f;
+            mmi.VisibilityRangeEnd = ModelRangeEnd;
             mmi.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
             AddChild(mmi);
+            _models.Add(mmi);
         }
         foreach (var (key, list) in impost)
         {
@@ -164,6 +176,7 @@ public partial class Forest : Node3D
             mmi.VisibilityRangeEnd = 16000f;
             mmi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             AddChild(mmi);
+            _impostors.Add(mmi);
         }
         GD.Print($"forest: {TreeCount} trees, {model.Count} model cells, {impost.Count} impostor cells");
     }

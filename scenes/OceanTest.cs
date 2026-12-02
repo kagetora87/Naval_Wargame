@@ -416,10 +416,18 @@ public partial class OceanTest : Node3D
     private async Task TerrainFps(string name)
     {
         var res = new List<string>();
-        foreach (var (label, land, trees) in new[] { ("on", true, true), ("no-trees", true, false), ("no-land", false, false), ("on", true, true) })
+        foreach (var (label, land, trees, models, imps) in new[]
+        {
+            ("on", true, true, true, true), ("no-models", true, true, false, true), ("no-impostors", true, true, true, false),
+            ("no-trees", true, false, true, true), ("no-land", false, false, true, true), ("on", true, true, true, true),
+        })
         {
             _islands.Visible = land;
-            if (_islands.Forest != null) _islands.Forest.Visible = trees;
+            if (_islands.Forest != null)
+            {
+                _islands.Forest.Visible = trees;
+                _islands.Forest.SetParts(models, imps);
+            }
             await WaitSeconds(1f);
             ulong f0 = (ulong)Engine.GetFramesDrawn(), t0 = Time.GetTicksUsec();
             await WaitSeconds(3f);
