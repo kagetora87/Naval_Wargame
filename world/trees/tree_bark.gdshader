@@ -16,6 +16,7 @@ void vertex() {
 	if (mw <= 0.0) VERTEX = vec3(0.0);
 	ao = COLOR.r;
 	base_y = VERTEX.y;
+	VERTEX += tree_wind(VERTEX, COLOR, MODEL_MATRIX, TIME);
 }
 
 void fragment() {

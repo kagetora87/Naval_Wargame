@@ -110,6 +110,10 @@ public partial class OceanTest : Node3D
             _hud.Visible = false;
             Callable.From(() => { _ = RunWakeCapture(); }).CallDeferred();
         }
+        else if (args.Contains("--tree-clip"))
+        {
+            Callable.From(() => { _ = RunTreeClip(); }).CallDeferred();
+        }
         else if (args.Contains("--capture-terrain"))
         {
             _hud.Visible = false;
@@ -486,6 +490,21 @@ public partial class OceanTest : Node3D
             Mathf.RadToDeg(Mathf.Atan2(s2.Forward.X, s2.Forward.Z)) + 40f, 320f, -5f);
         float avg = _fpsSamples.Count > 0 ? _fpsSamples.Average() : 0f;
         GD.Print($"fps avg {avg:0.0} over {_fpsSamples.Count} frames (adapter: {RenderingServer.GetVideoAdapterName()})");
+        GetTree().Quit();
+    }
+
+    /// <summary>Tree sway clip: hold a low view over a wood edge for 6 s at the game wind (7.5 m/s),
+    /// then 6 s at a 15 m/s gale. Record with `--write-movie clip.avi --fixed-fps 30 -- --tree-clip`.</summary>
+    private async Task RunTreeClip()
+    {
+        await WaitFrames(20);
+        var r = _islands.Roads.List.Count > 1 ? _islands.Roads.List[1] : _islands.Roads.List[0];
+        Vector3 mid = r.Points[r.Points.Count / 3];
+        _rig.SetView(mid, 40f, 220f, -22f);
+        await WaitSeconds(6f);
+        Wind.Speed = 15f;
+        _islands.Forest?.ApplyWind();
+        await WaitSeconds(6f);
         GetTree().Quit();
     }
 
