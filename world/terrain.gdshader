@@ -119,10 +119,13 @@ float vnoise3(vec3 x) {
 }
 
 float rock_noise(vec3 p) {
-	float a = vnoise3(vec3(p.x / 26.0, p.y / 5.5, p.z / 26.0));      // bedding ledges
+	// Bedding ledges with ragged edges: the layer coordinate is warped by finer noise and the step
+	// threshold wanders, so ledge lips break into chipped, uneven runs instead of smooth blobs.
+	float w = vnoise3(p / 4.5 + 2.2) - 0.5;
+	float a = vnoise3(vec3(p.x / 26.0, p.y / 5.5 + w * 0.6, p.z / 26.0));
 	float b = vnoise3(p / 11.0 + 7.1);                                // blocks
 	float c = vnoise3(p / 4.0 + 3.3);                                 // fracture
-	float ledges = smoothstep(0.44, 0.56, a);
+	float ledges = smoothstep(0.47, 0.53, a + (c - 0.5) * 0.16);
 	return ledges * 0.55 + b * 0.3 + c * 0.15 - 0.5;
 }
 
@@ -130,10 +133,14 @@ const float ROCK_AMP = 6.5;
 
 // Fine rock detail for the fragment shader (metres): thin bedding ledges plus blocky joints.
 float rock_fine(vec3 p) {
-	float a = vnoise3(vec3(p.x / 9.0, p.y / 2.1, p.z / 9.0));
+	// Same idea at 2 m bedding: warp by ~1 m noise, ragged threshold from 0.5 m chips, so ledge
+	// lips are irregular and broken rather than rounded.
+	float w = vnoise3(p / 1.1 + 8.3) - 0.5;
+	float a = vnoise3(vec3(p.x / 9.0, p.y / 2.1 + w * 0.7, p.z / 9.0));
 	float b = vnoise3(p / 3.3 + 1.7);
 	float c = vnoise3(vec3(p.x / 1.4, p.y / 4.0, p.z / 1.4) + 5.2);
-	return smoothstep(0.42, 0.58, a) * 0.5 + smoothstep(0.35, 0.65, b) * 0.3 + c * 0.2 - 0.5;
+	float chip = vnoise3(p / 0.55 + 3.9) - 0.5;
+	return smoothstep(0.47, 0.53, a + chip * 0.14 + (c - 0.5) * 0.1) * 0.5 + smoothstep(0.4, 0.6, b) * 0.3 + c * 0.2 - 0.5;
 }
 
 vec3 surf(vec2 xz, float d, out float disp_n) {
@@ -203,9 +210,9 @@ void sample_top(int i, vec2 xz, float far_mix, float far_k, out vec3 alb, out ve
 	nrm = (n1.xy * 2.0 - 1.0) * mix(0.6, 0.4, far_mix);
 	if (i == L_GRASS || i == L_DRY) {
 		vec3 mean = grade(i, textureLod(layer_albedo, vec3(uv1, float(i)), 9.0).rgb);
-		alb = mix(alb, mean, 0.5 * clamp(far_k, 0.0, 1.0));
+		alb = mix(alb, mean, 0.3 * clamp(far_k, 0.0, 1.0));
 		// The scan's 3 m normal map also reads as a ripple from RTS height: keep it only up close.
-		nrm *= mix(1.0, 0.4, clamp(far_k, 0.0, 1.0));
+		nrm *= mix(1.0, 0.75, clamp(far_k, 0.0, 1.0));
 	}
 	pk = mix(p1, p2, m);
 }
@@ -357,7 +364,7 @@ void fragment() {
 	vec2 e2 = vec2(0.02, 0.0);
 	float b0 = texture(macro_noise, wp.xz / 300.0 + 0.4).r, b1 = texture(macro_noise, wp.xz / 9.0 + 0.9).r;
 	vec3 bump = vec3(texture(macro_noise, wp.xz / 300.0 + 0.4 + e2.xy).r - b0, 0.0, texture(macro_noise, wp.xz / 300.0 + 0.4 + e2.yx).r - b0) * 1.0
-		+ vec3(texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.xy).r - b1, 0.0, texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.yx).r - b1) * 0.8 * (1.0 - smoothstep(30.0, 90.0, dist));
+		+ vec3(texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.xy).r - b1, 0.0, texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.yx).r - b1) * 0.8 * (1.0 - smoothstep(80.0, 240.0, dist));
 	// The 9 m tussock bump read as a repeating ripple across meadows at RTS distance (debug views 3-5:
 	// lighting only), so it stays only right under the camera and the 40 m hummocks are gentler.
 	no -= bump * vegw * (1.0 - far_mix * 0.7);
