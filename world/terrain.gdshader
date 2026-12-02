@@ -205,7 +205,7 @@ void sample_top(int i, vec2 xz, float far_mix, float far_k, out vec3 alb, out ve
 		vec3 mean = grade(i, textureLod(layer_albedo, vec3(uv1, float(i)), 9.0).rgb);
 		alb = mix(alb, mean, 0.5 * clamp(far_k, 0.0, 1.0));
 		// The scan's 3 m normal map also reads as a ripple from RTS height: keep it only up close.
-		nrm *= mix(1.0, 0.15, clamp(far_k, 0.0, 1.0));
+		nrm *= mix(1.0, 0.4, clamp(far_k, 0.0, 1.0));
 	}
 	pk = mix(p1, p2, m);
 }
@@ -356,7 +356,7 @@ void fragment() {
 	// texture's base feature is ~1/6 of the divisor, so /40 made 6 m bumps that read as a ripple.
 	vec2 e2 = vec2(0.02, 0.0);
 	float b0 = texture(macro_noise, wp.xz / 300.0 + 0.4).r, b1 = texture(macro_noise, wp.xz / 9.0 + 0.9).r;
-	vec3 bump = vec3(texture(macro_noise, wp.xz / 300.0 + 0.4 + e2.xy).r - b0, 0.0, texture(macro_noise, wp.xz / 300.0 + 0.4 + e2.yx).r - b0) * 2.0
+	vec3 bump = vec3(texture(macro_noise, wp.xz / 300.0 + 0.4 + e2.xy).r - b0, 0.0, texture(macro_noise, wp.xz / 300.0 + 0.4 + e2.yx).r - b0) * 1.0
 		+ vec3(texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.xy).r - b1, 0.0, texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.yx).r - b1) * 0.8 * (1.0 - smoothstep(30.0, 90.0, dist));
 	// The 9 m tussock bump read as a repeating ripple across meadows at RTS distance (debug views 3-5:
 	// lighting only), so it stays only right under the camera and the 40 m hummocks are gentler.
