@@ -15,7 +15,7 @@ How a map is generated from a seed (December 2026, "Generate landmasses and road
 
 ## Check
 
-`godot --headless --path . -- --terrain-preview --seed=N` writes `captures/terrain_preview_sN.png` (about 25 s fresh, cloud is fine): red = asphalt, orange = track, crosses coloured by site kind. Look at 6 seeds side by side, then give a Fable critic only the previews, the legend and the bar (no spaghetti, roads make sense, reference: Corsica/Crete/Madeira island roads). In-game checks follow terrain-landmass.md (PC capture rounds).
+`godot --headless --path . -- --terrain-preview --seed=N` writes `captures/terrain_preview_sN.png` (about 25 s fresh, cloud is fine): red = asphalt, orange = track, crosses coloured by site kind. Look at 6 seeds side by side, then give a Fable critic only the previews, the legend and the bar (no spaghetti, roads make sense, reference: Corsica/Crete/Madeira island roads). In-game checks follow terrain-landmass.md (PC capture rounds); run `-- --seed=N --capture-terrain pN` with SHOTS=1,2,5,8,9 (8 = junction close-up, 9 = depot/missile). The seed must come before the tag, because the last argument is the tag.
 
 ## Lessons
 
