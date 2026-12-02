@@ -121,9 +121,9 @@ public partial class Explosion : Node3D
         // initial black billow (the burst that the column grows from)
         F.Burst(world, new F.Spec
         {
-            Amount = 36, LifeMin = 14f, LifeMax = 26f, EmitBox = new Vector3(4f, 0, 0), Direction = Vector3.Up, Spread = 50f,
-            SpeedMin = 8f, SpeedMax = 18f, Tau = 2.2f, Wind = F.WindVelocity(0.9f), RiseStart = 8f, RiseEnd = 3f, Swirl = 1.5f,
-            SizeStart = 9f, SizeEnd = 34f, SizeRand = 0.35f, GrowthPow = 2.5f, FadeIn = 0.25f, FadeOut = 0.5f, Opacity = 1f,
+            Amount = 44, LifeMin = 14f, LifeMax = 26f, EmitBox = new Vector3(4f, 0, 0), Direction = Vector3.Up, Spread = 50f,
+            SpeedMin = 10f, SpeedMax = 26f, Tau = 2.2f, Wind = F.WindVelocity(0.9f), RiseStart = 9f, RiseEnd = 3f, Swirl = 1.5f,
+            SizeStart = 12f, SizeEnd = 46f, SizeRand = 0.35f, GrowthPow = 2.5f, FadeIn = 0.25f, FadeOut = 0.5f, Opacity = 1f,
             ColorStart = new Color(0.14f, 0.125f, 0.11f), ColorEnd = new Color(0.32f, 0.3f, 0.28f),
             Emission = 2.5f, EmissionDecay = 0.45f, EmissionCore = 0.6f, EmissionColor = new Color(1f, 0.35f, 0.08f),
             Roundness = 0.35f, Translucency = 0.1f, Density = 1.3f, VisibleRadius = 260f, EmitTime = 0.35f, SoftDistance = 3f,
@@ -138,8 +138,10 @@ public partial class Explosion : Node3D
         var debris = GD.Load<PackedScene>("res://assets/effects/debris/debris.gltf");
         for (int i = 0; i < 16; i++)
         {
-            Vector3 d = RandomCone(vent, 75f);
-            var f = new Fragment { Velocity = d * _rng.RandfRange(35f, 90f), Trail = true, Hot = true, Seed = _rng.Randf() };
+            Vector3 d = RandomCone(vent, _rng.RandfRange(30f, 80f));
+            // uneven speeds (many slow, a few fast) so the streaks are not a regular starburst
+            float sp = Mathf.Lerp(18f, 95f, Mathf.Pow(_rng.Randf(), 1.6f));
+            var f = new Fragment { Velocity = d * sp, Trail = true, Hot = true, Seed = _rng.Randf() };
             world.AddChild(f);
             f.GlobalPosition = p + d * 1.5f;
         }
