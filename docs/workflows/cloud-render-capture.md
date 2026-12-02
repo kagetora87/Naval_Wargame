@@ -22,6 +22,10 @@ dotnet build                                       # C# scripts
 $GODOT --path . --headless --editor --quit-after 200  # imports .glsl compute shaders and assets
 ```
 
+On Takeru's Windows PC (real GPU), the headless import crashed (exit 5) while importing
+`assemble.glsl`. There, import with the GPU instead: `Godot_..._console.exe --path . --import`
+(no `--headless`), deleting any half-written files in `.godot/imported` first.
+
 ## Screenshots
 
 The test scene has a scripted shot list (`RunCapture` in `scenes/OceanTest.cs`). Each run quits by itself.

@@ -12,3 +12,4 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-01 | Build AAA ocean water prototype | Flythrough camera mode for movie rendering | 3 |
 | 2026-12-01 | Build AAA ocean water prototype | Port all game scripts GDScript -> C# (.NET), clean build, capture check | 8 |
 | 2026-12-01 | Build AAA ocean water prototype | Render 20 s 1080p flythrough on software GPU (background, ~3 s/frame) | 32 |
+| 2026-12-01 | Build AAA ocean water prototype | Push C# port, launch on Takeru PC via Remote Control (clone, build, import, run) | 3 |
