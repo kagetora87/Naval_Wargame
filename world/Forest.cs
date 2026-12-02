@@ -32,6 +32,15 @@ public partial class Forest : Node3D
     private const float ModelRangeEnd = 760f;
     private readonly List<MultiMeshInstance3D> _models = new(), _impostors = new();
 
+    /// <summary>Centre of the model cell holding the most trees (a good spot to look at woodland).</summary>
+    public Vector3 DensestWood()
+    {
+        MultiMeshInstance3D best = null;
+        foreach (var m in _models)
+            if (best == null || m.Multimesh.InstanceCount > best.Multimesh.InstanceCount) best = m;
+        return best?.Position ?? Vector3.Zero;
+    }
+
     /// <summary>Re-read world/Wind.cs into every tree material (after the wind changes).</summary>
     public void ApplyWind()
     {
