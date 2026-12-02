@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -516,7 +515,7 @@ public partial class OceanTest : Node3D
         GetTree().Quit();
     }
 
-    private async Task TerrainShots(string tag, Func<string, bool> Want)
+    private async Task TerrainShots(string tag, System.Func<string, bool> Want)
     {
         TerrainGenerator g = _islands.Gen;
         Vector2 P(string site) => g.Sites.Find(x => x.Name == site)?.Pos ?? Vector2.Zero;
