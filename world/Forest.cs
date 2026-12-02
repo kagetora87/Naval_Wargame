@@ -6,8 +6,8 @@ namespace NavalWargame.World;
 
 /// <summary>
 /// Trees on the landmasses, reusing Up the River's generated trees (assets/trees). Clumps follow the
-/// terrain's forest mask (sheltered, watered, gentle ground below ~450 m); a few lone trees dot the
-/// grass. Near trees (under ~480 m) draw the low-poly LOD2 model, far ones an 8x8-view impostor
+/// terrain's forest mask (sheltered, watered, gentle ground below ~450 m); a few lone trees straggle
+/// out from the wood edges onto the grass. Near trees (under ~480 m) draw the low-poly LOD2 model, far ones an 8x8-view impostor
 /// quad; each tree crosses over at its own distance by dithering. Instances are grouped in 256 m
 /// cells (models, hidden past 760 m) and 2 km cells (impostors, hidden past 16 km).
 /// </summary>
@@ -51,10 +51,16 @@ public partial class Forest : Node3D
         var barkShader = GD.Load<Shader>("res://world/trees/tree_bark.gdshader");
         var impShader = GD.Load<Shader>("res://world/trees/tree_impostor.gdshader");
         var index = Json.ParseString(FileAccess.GetFileAsString("res://assets/trees/index_river.json")).AsGodotDictionary();
-        // Species tone: alder pushed toward the lush green of the reference, spruce darker.
+        // Species tone: alder pushed toward the lush green of the reference. The spruce scan's leaf
+        // texture is ~8x darker than alder's in linear terms (impostor ~5x); real spruce is about half
+        // as bright, so it is lifted separately for the models and the impostors.
         var tones = new Dictionary<string, Vector3>
         {
-            ["alder"] = new(0.92f, 1.05f, 0.85f), ["spruce"] = new(1.1f, 1.2f, 1.1f), ["poplar"] = new(0.9f, 1.02f, 0.82f),
+            ["alder"] = new(0.92f, 1.05f, 0.85f), ["spruce"] = new(3.1f, 3.4f, 3.1f), ["poplar"] = new(0.9f, 1.02f, 0.82f),
+        };
+        var impTones = new Dictionary<string, Vector3>
+        {
+            ["alder"] = new(0.92f, 1.05f, 0.85f), ["spruce"] = new(1.9f, 2.1f, 1.9f), ["poplar"] = new(0.9f, 1.02f, 0.82f),
         };
         foreach (string name in new[] { "alder_a", "alder_d", "spruce_a", "spruce_b", "poplar_a", "poplar_c" })
         {
@@ -90,7 +96,7 @@ public partial class Forest : Node3D
             v.Impostor.SetShaderParameter("imp_n", GD.Load<Texture2D>(dir + name + "_imp_n.png"));
             v.Impostor.SetShaderParameter("imp_centre", new Vector3((float)c[0].AsDouble(), (float)c[1].AsDouble(), (float)c[2].AsDouble()));
             v.Impostor.SetShaderParameter("imp_radius", (float)imp["radius"].AsDouble());
-            v.Impostor.SetShaderParameter("leaf_tone", tone);
+            v.Impostor.SetShaderParameter("leaf_tone", impTones[sp]);
             // One mesh copy per variant carrying its materials (surface 0 bark, 1 leaf).
             var copy = (ArrayMesh)lod2.Duplicate();
             copy.SurfaceSetMaterial(0, v.Bark);
@@ -135,7 +141,8 @@ public partial class Forest : Node3D
             if (p < 0.01f && road < 0.05f && flat < 0.1f && hh < 380f)
             {
                 float dx = (h[i + 1] - h[i - 1]) / (2 * cell), dz = (h[i + n] - h[i - n]) / (2 * cell);
-                if (dx * dx + dz * dz < 0.09f) p = 0.0008f * Mathf.SmoothStep(0.1f, 0.6f, lone.Fbm(wx / 400f, wz / 400f, 3) * 0.5f + 0.5f) * 4f;
+                if (dx * dx + dz * dz < 0.09f) p = 0.0008f * Mathf.SmoothStep(0.1f, 0.6f, lone.Fbm(wx / 400f, wz / 400f, 3) * 0.5f + 0.5f) * 4f
+                    * (0.25f + 3f * Mathf.SmoothStep(0.002f, 0.04f, forest)); // stragglers gather at wood edges
             }
             if (rng.Randf() >= p) continue;
             // Species: alder dominant; spruce on higher, cooler ground; poplar columns near roads and pads.

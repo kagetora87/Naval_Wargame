@@ -36,6 +36,7 @@ public sealed class TerrainGenerator
         public float Height;       // target ground height (m), NaN = keep
         public float Angle;        // radians
         public int Landmass;
+        public float Margin = float.NaN; // blend width (m), set on the first flattening pass
     }
 
     private sealed class Landmass
@@ -437,7 +438,20 @@ public sealed class TerrainGenerator
                 // Use the current mean height at the centre so the pad sits naturally.
                 s.Height = MathF.Max(SampleH(h, n, cell, s.Pos), 6f);
             }
-            float margin = MathF.Max(s.Kind == SiteKind.Base ? 420f : 160f, s.Size.X * 0.45f);
+            if (float.IsNaN(s.Margin))
+            {
+                // Blend wide enough that the cut or fill embankment stays under ~13 degrees, so pads sit
+                // in the land instead of inside a ring wall of rock.
+                float dh = 0f;
+                for (int k = 0; k < 24; k++)
+                {
+                    float a = k * MathF.Tau / 24f;
+                    Vector2 rim = s.Pos + new Vector2(MathF.Cos(a) * s.Size.X, MathF.Sin(a) * s.Size.Y).Rotated(-s.Angle) * 1.25f;
+                    dh = MathF.Max(dh, MathF.Abs(SampleH(h, n, cell, rim) - s.Height));
+                }
+                s.Margin = Math.Clamp(dh * 4.3f, MathF.Max(s.Kind == SiteKind.Base ? 420f : 160f, s.Size.X * 0.45f), 1100f);
+            }
+            float margin = s.Margin;
             float ext = s.Size.X + margin + 40f;
             int x0 = Math.Max(0, (int)((s.Pos.X - ext + WorldSize / 2) / cell));
             int x1 = Math.Min(n - 1, (int)((s.Pos.X + ext + WorldSize / 2) / cell));
