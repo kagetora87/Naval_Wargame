@@ -38,3 +38,8 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-02 | Make the terrain look better | PC folder handover from LCS 2 thread (branch switch needed Takeru's typed OK) | 8 |
 | 2026-12-02 | Make the terrain look better | Grass ripple: 3 measured rounds (bump scale was 6 m, not 40 m), rounds q1-q8 | 6 |
 | 2026-12-02 | Make the terrain look better | Report update, time log | 3 |
+| 2026-12-02 | Generate landmasses and roads procedurally | Read terrain code/workflows/time log, install Godot mono + .NET 8 in cloud | 6 |
+| 2026-12-02 | Generate landmasses and roads procedurally | Seeded layout, scored site placement (depot, missile, radar, shipyard, pier), tree road network, 6-seed previews | 22 |
+| 2026-12-02 | Generate landmasses and roads procedurally | Critic pass 1 (9 findings) and fixes: multi-source road joins, missile arcs + sea view, pier fallback, stale-cache fix | 9 |
+| 2026-12-02 | Generate landmasses and roads procedurally | Critic pass 2 (9 + 6 findings) and fixes: grade-checked string pulling (clean climbs), coast-normal missile spread, radar on hub side | 8 |
+| 2026-12-02 | Generate landmasses and roads procedurally | Workflow write-up, memory, time log | 4 |

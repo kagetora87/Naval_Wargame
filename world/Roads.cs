@@ -271,7 +271,7 @@ public sealed class Roads
                 float sxs = (_coarse[ni + 1] - _coarse[ni - 1]) / (2 * _cell);
                 float szs = (_coarse[ni + Grid] - _coarse[ni - Grid]) / (2 * _cell);
                 float slope = MathF.Sqrt(sxs * sxs + szs * szs);
-                float cost = dist * (1f + MathF.Max(0f, grade - maxGrade) * 120f + grade * 6f + slope * slope * 8f);
+                float cost = dist * (1f + MathF.Max(0f, grade - maxGrade) * 120f + grade * 6f + slope * slope * 3f);
                 // Running alongside the network without joining it makes parallel roads: discourage.
                 if (_nearNet[ni]) cost *= 1.8f;
                 float ng = g[cur] + cost;
@@ -302,7 +302,9 @@ public sealed class Roads
     private Road MakeRoad(List<Vector2> path, Kind kind, Road join = null, int joinIdx = -1)
     {
         // Drop grid zig-zags first (Douglas-Peucker, 10 m), then Chaikin rounds the corners.
-        List<Vector2> p = Simplify(path, 18f); // 32 m grid staircase out; switchback legs stay
+        // Any-angle smoothing: replace grid staircases by the longest straight legs that keep the grade,
+        // so climbs become clean legs and hairpins instead of jagged wiggles.
+        List<Vector2> p = Simplify(PullString(path, (kind == Kind.Asphalt ? 0.085f : 0.13f) * 1.1f), 6f);
         for (int it = 0; it < 4; it++)
         {
             var q = new List<Vector2> { p[0] };
@@ -374,6 +376,49 @@ public sealed class Roads
             road.Length = (road.Points.Count - 1) * Spacing;
         }
         return road;
+    }
+
+    private List<Vector2> PullString(List<Vector2> path, float maxGrade)
+    {
+        if (path.Count < 3) return path;
+        var res = new List<Vector2> { path[0] };
+        int i = 0;
+        while (i < path.Count - 1)
+        {
+            int best = i + 1;
+            for (int j = i + 2; j < path.Count; j++)
+            {
+                if (path[i].DistanceTo(path[j]) > 700f) break;
+                if (LegOk(path[i], path[j], maxGrade)) best = j;
+            }
+            res.Add(path[best]);
+            i = best;
+        }
+        return res;
+    }
+
+    private bool LegOk(Vector2 a, Vector2 b, float maxGrade)
+    {
+        float len = a.DistanceTo(b);
+        int steps = Math.Max(1, (int)(len / 16f));
+        float prev = SampleCoarse(a);
+        for (int k = 1; k <= steps; k++)
+        {
+            float h = SampleCoarse(a.Lerp(b, k / (float)steps));
+            if (h < 2.5f || MathF.Abs(h - prev) / (len / steps) > maxGrade) return false;
+            prev = h;
+        }
+        return true;
+    }
+
+    private float SampleCoarse(Vector2 w)
+    {
+        float fx = (w.X + TerrainGenerator.WorldSize / 2) / _cell - 0.5f, fz = (w.Y + TerrainGenerator.WorldSize / 2) / _cell - 0.5f;
+        int x = Math.Clamp((int)MathF.Floor(fx), 0, Grid - 2), z = Math.Clamp((int)MathF.Floor(fz), 0, Grid - 2);
+        float tx = Mathf.Clamp(fx - x, 0f, 1f), tz = Mathf.Clamp(fz - z, 0f, 1f);
+        float a = Mathf.Lerp(_coarse[z * Grid + x], _coarse[z * Grid + x + 1], tx);
+        float b = Mathf.Lerp(_coarse[(z + 1) * Grid + x], _coarse[(z + 1) * Grid + x + 1], tx);
+        return Mathf.Lerp(a, b, tz);
     }
 
     private static List<Vector2> Simplify(List<Vector2> pts, float tol)

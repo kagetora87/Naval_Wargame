@@ -331,20 +331,24 @@ public sealed partial class TerrainGenerator
                     });
                     // Coastal missile batteries: flat ground with sea view, toward the enemy.
                     // The first covers the approach from the enemy; the second a different arc (70+ degrees round).
-                    Vector2 o1 = Vector2.Zero;
+                    Vector2 o1 = Vector2.Zero, n1 = Vector2.Zero;
                     for (int m = 1; m <= 2; m++)
                     {
                         PlaceInland(r, li, $"{t} missile {m}", SiteKind.Missile, new Vector2(150, 120), m == 1 ? 1400f : 2600f, (h, sl, coast, w) =>
                         {
                             if (h < 25f || h > 420f || coast < 350f || coast > 2500f || sl > 0.16f) return float.NaN;
                             Vector2 o = (w - l.Centre).Normalized();
-                            if (m == 2 && o.Dot(o1) > 0.34f) return float.NaN;
+                            if (m == 2 && (o.Dot(o1) > 0.34f || CoastNormal(w).Dot(n1) > 0.3f)) return float.NaN;
                             if (!SeaView(w, o, coast)) return float.NaN;
                             float hubD = bas != null ? w.DistanceTo(bas.Pos) : 0f;
                             return o.Dot(toEnemy) * (m == 1 ? 1.2f : 0.4f) + o.Dot(-l.Centre.Normalized()) * 0.3f - sl * 5f - hubD / 6000f;
                         });
                         Site ms = Sites.Find(s => s.Name == $"{t} missile {m}");
-                        if (ms != null) o1 = (ms.Pos - l.Centre).Normalized();
+                        if (ms != null)
+                        {
+                            o1 = (ms.Pos - l.Centre).Normalized();
+                            n1 = CoastNormal(ms.Pos);
+                        }
                     }
                     PlaceRadar(li, $"{t} radar");
                     PlaceCoastal(r, li, $"{t} shipyard", SiteKind.Shipyard, 3000f);
@@ -367,6 +371,15 @@ public sealed partial class TerrainGenerator
         }
         _ph = _pSlope = _pCoast = null;
         _pOwn = null;
+    }
+
+    /// <summary>Direction to the nearest coast (down the coast-distance field, over ~400 m).</summary>
+    private Vector2 CoastNormal(Vector2 w)
+    {
+        float d = 400f;
+        float gx = _pCoast[PlanIndex(w + new Vector2(d, 0))] - _pCoast[PlanIndex(w - new Vector2(d, 0))];
+        float gz = _pCoast[PlanIndex(w + new Vector2(0, d))] - _pCoast[PlanIndex(w - new Vector2(0, d))];
+        return -new Vector2(gx, gz).Normalized();
     }
 
     /// <summary>Open sea for 3 km beyond the coast in direction o (a battery must not face an enclosed bay).</summary>
@@ -427,14 +440,16 @@ public sealed partial class TerrainGenerator
     {
         float top = 0f;
         for (int i = 0; i < _ph.Length; i++) if (_pOwn[i] == li) top = MathF.Max(top, _ph[i]);
+        Site hub = Sites.Find(s => s.Landmass == li && s.Kind is SiteKind.Base or SiteKind.Plateau);
         float best = float.NegativeInfinity;
         int bi = -1;
         for (int i = 0; i < _ph.Length; i++)
         {
-            if (_pOwn[i] != li || _ph[i] < top * 0.72f) continue;
+            if (_pOwn[i] != li || _ph[i] < top * 0.65f) continue;
             Vector2 w = PlanWorld(i);
             if (MinSiteDist(w) < minDist) continue;
-            float s = _ph[i] / top - _pSlope[i] * 3f;
+            // Prefer the shoulder on the hub's side, so the radar road climbs from the base, not round the island.
+            float s = _ph[i] / top - _pSlope[i] * 3f - (hub != null ? w.DistanceTo(hub.Pos) / 7000f : 0f);
             if (s > best)
             {
                 best = s;
