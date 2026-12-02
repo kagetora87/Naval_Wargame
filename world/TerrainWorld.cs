@@ -13,7 +13,7 @@ namespace NavalWargame.World;
 /// </summary>
 public partial class TerrainWorld : Node3D
 {
-    private const int CacheVersion = 9;
+    private const int CacheVersion = 10;
 
     public TerrainGenerator Gen;
     public Roads Roads;
@@ -33,9 +33,9 @@ public partial class TerrainWorld : Node3D
     public void Generate()
     {
         ulong t0 = Time.GetTicksMsec();
-        Gen = new TerrainGenerator();
+        Gen = new TerrainGenerator(MapSeed());
         Roads = new Roads(Gen);
-        string cache = ProjectSettings.GlobalizePath($"user://terrain_cache_v{CacheVersion}.bin");
+        string cache = ProjectSettings.GlobalizePath($"user://terrain_cache_v{CacheVersion}_s{Gen.Seed}.bin");
         if (!LoadCache(cache))
         {
             Gen.Generate(s => GD.Print("terrain: " + s));
@@ -44,6 +44,14 @@ public partial class TerrainWorld : Node3D
         }
         GD.Print($"terrain ready in {Time.GetTicksMsec() - t0} ms");
         BuildTextures();
+    }
+
+    /// <summary>Map seed: `-- --seed=N`, else env MAP_SEED, else 11.</summary>
+    public static int MapSeed()
+    {
+        foreach (string a in OS.GetCmdlineUserArgs())
+            if (a.StartsWith("--seed=") && int.TryParse(a[7..], out int s)) return s;
+        return int.TryParse(System.Environment.GetEnvironmentVariable("MAP_SEED"), out int e) ? e : 11;
     }
 
     // --- cache --------------------------------------------------------------------------------
@@ -67,6 +75,7 @@ public partial class TerrainWorld : Node3D
             bw.Write((int)r.Kind);
             bw.Write(r.HalfWidth);
             bw.Write(r.Length);
+            bw.Write(r.Depth);
             bw.Write(r.Points.Count);
             foreach (Vector3 p in r.Points)
             {
@@ -104,7 +113,7 @@ public partial class TerrainWorld : Node3D
             int rc = br.ReadInt32();
             for (int k = 0; k < rc; k++)
             {
-                var r = new Roads.Road { Kind = (Roads.Kind)br.ReadInt32(), HalfWidth = br.ReadSingle(), Length = br.ReadSingle() };
+                var r = new Roads.Road { Kind = (Roads.Kind)br.ReadInt32(), HalfWidth = br.ReadSingle(), Length = br.ReadSingle(), Depth = br.ReadInt32() };
                 int pc = br.ReadInt32();
                 for (int j = 0; j < pc; j++) r.Points.Add(new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle()));
                 Roads.List.Add(r);

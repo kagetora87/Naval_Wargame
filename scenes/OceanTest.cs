@@ -53,7 +53,7 @@ public partial class OceanTest : Node3D
         GD.Print($"terrain generated in {Time.GetTicksMsec() - t0} ms");
         if (OS.GetCmdlineUserArgs().Contains("--terrain-preview"))
         {
-            TerrainPreview.Write(_islands.Gen, ProjectSettings.GlobalizePath("res://captures/terrain_preview.png"), 2048, _islands.Roads);
+            TerrainPreview.Write(_islands.Gen, ProjectSettings.GlobalizePath($"res://captures/terrain_preview_s{_islands.Gen.Seed}.png"), 2048, _islands.Roads);
             GetTree().Quit();
             return;
         }
@@ -521,7 +521,7 @@ public partial class OceanTest : Node3D
         Vector2 P(string site) => g.Sites.Find(x => x.Name == site)?.Pos ?? Vector2.Zero;
         Vector3 F(Vector2 p) => new(p.X, Mathf.Max(_islands.HeightAt(p), 0f), p.Y);
         if (Want("1")) await Shot($"{tag}_01_strategic", new Vector3(0, 0, 0), -20f, 30000f, -62f);
-        if (Want("2")) await Shot($"{tag}_02_rts_massif", F(P("A base").Lerp(P("A ridge radar"), 0.4f)), 160f, 6500f, -34f);
+        if (Want("2")) await Shot($"{tag}_02_rts_massif", F(P("A base").Lerp(P("A radar"), 0.4f)), 160f, 6500f, -34f);
         if (Want("3"))
         {
             Vector2 c = _islands.CoastNear(new Vector2(2600, -1500));

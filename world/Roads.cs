@@ -21,6 +21,8 @@ public sealed class Roads
         public List<Vector3> Points = new(); // 4 m spacing, y = road surface height
         public float HalfWidth;               // carriageway + shoulders, half
         public float Length;
+        public int Depth;                     // 0 = trunk from the hub, +1 per branch level
+        public string From, To;               // site names ("A depot", or "A base" / "road" for the junction end)
     }
 
     public readonly List<Road> List = new();
@@ -54,31 +56,7 @@ public sealed class Roads
             }
         });
 
-        var links = new List<(string a, string b, Kind k)>
-        {
-            ("A harbour", "A base", Kind.Asphalt), ("A base", "A west terrace", Kind.Asphalt),
-            ("A base", "A east terrace", Kind.Asphalt), ("A east terrace", "A ridge radar", Kind.Asphalt),
-            ("A west terrace", "A ridge radar", Kind.Track),
-            ("B harbour", "B base", Kind.Asphalt), ("B base", "B saddle", Kind.Asphalt),
-            ("B saddle", "B east terrace", Kind.Asphalt), ("B saddle", "B west summit", Kind.Track),
-            ("C landing", "C plateau", Kind.Track),
-        };
-        foreach (var (a, b, k) in links)
-        {
-            var sa = _g.Sites.Find(s => s.Name == a);
-            var sb = _g.Sites.Find(s => s.Name == b);
-            if (sa == null || sb == null) continue;
-            List<Vector2> path = FindPath(SnapToLand(sa.Pos), SnapToLand(sb.Pos), k == Kind.Asphalt ? 0.085f : 0.13f);
-            path ??= FindPath(SnapToLand(sa.Pos), SnapToLand(sb.Pos), k == Kind.Asphalt ? 0.14f : 0.2f);
-            if (path == null)
-            {
-                log($"road {a} -> {b}: no path");
-                continue;
-            }
-            Road r = MakeRoad(path, k);
-            List.Add(r);
-            log($"road {a} -> {b}: {r.Length / 1000f:0.0} km");
-        }
+        BuildNetwork(log);
         Mask = new float[n * n];
         foreach (Road r in List) Carve(r);
         log($"roads {Time.GetTicksMsec() - t0} ms");
@@ -127,16 +105,148 @@ public sealed class Roads
         return res;
     }
 
-    private List<Vector2> FindPath(Vector2 from, Vector2 to, float maxGrade)
+    // --- network ---------------------------------------------------------------------------
+
+    private int[] _netRoad;   // per coarse cell: -1 none, -2 hub pad, else road index
+    private int[] _netPt;     // road point index for that cell
+    private bool[] _nearNet;  // within 3 cells of the network but not on it
+
+    /// <summary>
+    /// Per landmass, grow a tree from the hub (base, else plateau, else the first site): sites are
+    /// connected in order of importance, each by the cheapest route to the nearest point of the
+    /// network built so far, so roads meet in T-junctions and never run in parallel or cross.
+    /// </summary>
+    private void BuildNetwork(Action<string> log)
     {
-        int sx = ToCell(from.X), sz = ToCell(from.Y), tx = ToCell(to.X), tz = ToCell(to.Y);
+        int N = Grid * Grid;
+        _netRoad = new int[N];
+        _netPt = new int[N];
+        _nearNet = new bool[N];
+        Array.Fill(_netRoad, -1);
+        var byLand = new SortedDictionary<int, List<TerrainGenerator.Site>>();
+        foreach (var s in _g.Sites)
+        {
+            if (!byLand.TryGetValue(s.Landmass, out var l)) byLand[s.Landmass] = l = new();
+            l.Add(s);
+        }
+        foreach (var (land, sites) in byLand)
+        {
+            if (sites.Count < 2) continue;
+            var hub = sites.Find(s => s.Kind == TerrainGenerator.SiteKind.Base)
+                      ?? sites.Find(s => s.Kind == TerrainGenerator.SiteKind.Plateau) ?? sites[0];
+            Vector2 hubP = SnapToLand(hub.Pos);
+            int hc = ToCell(hubP.Y) * Grid + ToCell(hubP.X);
+            _netRoad[hc] = -2;
+            var hubCells = new List<int> { hc };
+            bool start = sites.Exists(s => s.Kind == TerrainGenerator.SiteKind.Base);
+            sites.Sort((a, b) =>
+            {
+                int ra = Rank(a.Kind), rb = Rank(b.Kind);
+                return ra != rb ? ra.CompareTo(rb) : a.Pos.DistanceTo(hub.Pos).CompareTo(b.Pos.DistanceTo(hub.Pos));
+            });
+            foreach (var s in sites)
+            {
+                if (s == hub) continue;
+                Kind kind = KindFor(s.Kind, start);
+                Vector2 from = SnapToLand(s.Pos);
+                int fc = ToCell(from.Y) * Grid + ToCell(from.X);
+                if (_netRoad[fc] != -1)
+                {
+                    log($"road {s.Name}: already on the network");
+                    continue;
+                }
+                var path = FindPathToNetwork(from, kind == Kind.Asphalt ? 0.085f : 0.13f, out int hit)
+                           ?? FindPathToNetwork(from, kind == Kind.Asphalt ? 0.14f : 0.2f, out hit)
+                           ?? FindPathToNetwork(from, 0.3f, out hit);
+                if (path == null)
+                {
+                    log($"road {s.Name}: no path");
+                    continue;
+                }
+                Road parent = _netRoad[hit] >= 0 ? List[_netRoad[hit]] : null;
+                int pIdx = parent != null ? _netPt[hit] : -1;
+                path[^1] = parent != null ? new Vector2(parent.Points[pIdx].X, parent.Points[pIdx].Z) : hubP;
+                Road r = MakeRoad(path, kind, parent, pIdx);
+                r.Depth = parent != null ? parent.Depth + 1 : 0;
+                r.From = s.Name;
+                r.To = parent != null ? parent.From + " road" : hub.Name;
+                List.Add(r);
+                MarkNetwork(List.Count - 1);
+                log($"road {s.Name} -> {r.To}: {r.Length / 1000f:0.0} km {kind}");
+            }
+        }
+    }
+
+    private static int Rank(TerrainGenerator.SiteKind k) => k switch
+    {
+        TerrainGenerator.SiteKind.Harbour => 0,
+        TerrainGenerator.SiteKind.Depot => 1,
+        TerrainGenerator.SiteKind.Shipyard => 2,
+        TerrainGenerator.SiteKind.Missile => 3,
+        TerrainGenerator.SiteKind.Radar => 4,
+        TerrainGenerator.SiteKind.Plateau => 4,
+        _ => 5,
+    };
+
+    private static Kind KindFor(TerrainGenerator.SiteKind k, bool startLand) => k switch
+    {
+        TerrainGenerator.SiteKind.Harbour => startLand ? Kind.Asphalt : Kind.Track,
+        TerrainGenerator.SiteKind.Depot or TerrainGenerator.SiteKind.Shipyard or TerrainGenerator.SiteKind.Missile => Kind.Asphalt,
+        TerrainGenerator.SiteKind.Radar => startLand ? Kind.Asphalt : Kind.Track,
+        _ => Kind.Track,
+    };
+
+    private void MarkNetwork(int ri)
+    {
+        Road r = List[ri];
+        for (int i = 0; i < r.Points.Count; i++)
+        {
+            int c = ToCell(r.Points[i].Z) * Grid + ToCell(r.Points[i].X);
+            if (_netRoad[c] == -1)
+            {
+                _netRoad[c] = ri;
+                _netPt[c] = i;
+            }
+        }
+        for (int i = 0; i < r.Points.Count; i += 2)
+        {
+            int cx = ToCell(r.Points[i].X), cz = ToCell(r.Points[i].Z);
+            for (int dz = -3; dz <= 3; dz++)
+            for (int dx = -3; dx <= 3; dx++)
+            {
+                int x = cx + dx, z = cz + dz;
+                if (x < 0 || z < 0 || x >= Grid || z >= Grid || dx * dx + dz * dz > 10) continue;
+                _nearNet[z * Grid + x] = true;
+            }
+        }
+    }
+
+    /// <summary>A* from a site to any cell of the network; the heuristic aims at the nearest network cell.</summary>
+    private List<Vector2> FindPathToNetwork(Vector2 from, float maxGrade, out int hit)
+    {
+        hit = -1;
+        int sx = ToCell(from.X), sz = ToCell(from.Y);
+        // Aim: nearest network cell (straight line).
+        int tx = sx, tz = sz;
+        float bd = float.MaxValue;
+        for (int i = 0; i < _netRoad.Length; i++)
+        {
+            if (_netRoad[i] == -1) continue;
+            float d = (i % Grid - sx) * (i % Grid - sx) + (i / Grid - sz) * (i / Grid - sz);
+            if (d < bd)
+            {
+                bd = d;
+                tx = i % Grid;
+                tz = i / Grid;
+            }
+        }
         int N = Grid * Grid;
         var g = new float[N];
         Array.Fill(g, float.MaxValue);
         var parent = new int[N];
         var closed = new bool[N];
         var open = new PriorityQueue<int, float>();
-        int start = sz * Grid + sx, goal = tz * Grid + tx;
+        int start = sz * Grid + sx;
         g[start] = 0f;
         open.Enqueue(start, 0f);
         while (open.Count > 0)
@@ -144,7 +254,11 @@ public sealed class Roads
             int cur = open.Dequeue();
             if (closed[cur]) continue;
             closed[cur] = true;
-            if (cur == goal) break;
+            if (_netRoad[cur] != -1 && cur != start)
+            {
+                hit = cur;
+                break;
+            }
             int cx = cur % Grid, cz = cur / Grid;
             float ch = _coarse[cur];
             foreach (var (dx, dz) in Moves)
@@ -154,15 +268,16 @@ public sealed class Roads
                 int ni = nz * Grid + nx;
                 if (closed[ni]) continue;
                 float nh = _coarse[ni];
-                if (nh < 2.5f && ni != goal) continue; // stay on land
+                if (nh < 2.5f && _netRoad[ni] == -1) continue; // stay on land
                 float dist = MathF.Sqrt(dx * dx + dz * dz) * _cell;
                 float grade = MathF.Abs(nh - ch) / dist;
                 if (grade > maxGrade * 1.6f) continue;
-                // Side slope: steep ground across the road means big cuts; avoid but allow.
                 float sxs = (_coarse[ni + 1] - _coarse[ni - 1]) / (2 * _cell);
                 float szs = (_coarse[ni + Grid] - _coarse[ni - Grid]) / (2 * _cell);
                 float slope = MathF.Sqrt(sxs * sxs + szs * szs);
                 float cost = dist * (1f + MathF.Max(0f, grade - maxGrade) * 120f + grade * 6f + slope * slope * 8f);
+                // Running alongside the network without joining it makes parallel roads: discourage.
+                if (_nearNet[ni] && _netRoad[ni] == -1) cost *= 2.5f;
                 float ng = g[cur] + cost;
                 if (ng < g[ni])
                 {
@@ -173,18 +288,17 @@ public sealed class Roads
                 }
             }
         }
-        if (!closed[goal]) return null;
+        if (hit < 0) return null;
         var cells = new List<Vector2>();
-        for (int c = goal; c != start; c = parent[c]) cells.Add(ToWorld(c % Grid, c / Grid));
+        for (int c = hit; c != start; c = parent[c]) cells.Add(ToWorld(c % Grid, c / Grid));
         cells.Add(from);
         cells.Reverse();
-        cells[^1] = to;
         return cells;
     }
 
     // --- spline, profile, carve -------------------------------------------------------------
 
-    private Road MakeRoad(List<Vector2> path, Kind kind)
+    private Road MakeRoad(List<Vector2> path, Kind kind, Road join = null, int joinIdx = -1)
     {
         // Drop grid zig-zags first (Douglas-Peucker, 10 m), then Chaikin rounds the corners.
         List<Vector2> p = Simplify(path, 10f);
@@ -239,10 +353,25 @@ public sealed class Roads
         }
         float maxStep = (kind == Kind.Asphalt ? 0.09f : 0.14f) * Spacing;
         for (int i = 1; i < n; i++) h[i] = Mathf.Clamp(h[i], h[i - 1] - maxStep, h[i - 1] + maxStep);
+        if (join != null)
+        {
+            // Junction: meet the parent road's surface, easing the difference in over the last 200 m.
+            float d = join.Points[joinIdx].Y - h[n - 1];
+            for (int i = 0; i < n; i++) h[i] += d * Mathf.SmoothStep(0f, 1f, 1f - (n - 1 - i) * Spacing / 200f);
+            h[n - 1] = join.Points[joinIdx].Y;
+        }
         for (int i = n - 2; i >= 0; i--) h[i] = Mathf.Clamp(h[i], h[i + 1] - maxStep, h[i + 1] + maxStep);
 
         var road = new Road { Kind = kind, HalfWidth = kind == Kind.Asphalt ? 4.5f : 2f, Length = (n - 1) * Spacing };
         for (int i = 0; i < n; i++) road.Points.Add(new Vector3(pts[i].X, MathF.Max(h[i], 1.8f), pts[i].Y));
+        if (join != null)
+        {
+            // Stop the ribbon just inside the parent's edge so the two surfaces overlap only slightly.
+            Vector3 j = join.Points[joinIdx];
+            while (road.Points.Count > 3 && new Vector2(road.Points[^1].X - j.X, road.Points[^1].Z - j.Z).Length() < join.HalfWidth * 0.6f)
+                road.Points.RemoveAt(road.Points.Count - 1);
+            road.Length = (road.Points.Count - 1) * Spacing;
+        }
         return road;
     }
 
@@ -351,6 +480,7 @@ public sealed class Roads
             var pts = r.Points;
             float along = 0f;
             int first = v;
+            float lift = 0.12f - 0.03f * Math.Min(r.Depth, 3); // branches sit just under their parent
             for (int i = 0; i < pts.Count; i++)
             {
                 Vector3 prev = pts[Math.Max(0, i - 1)], next = pts[Math.Min(pts.Count - 1, i + 1)];
@@ -361,10 +491,10 @@ public sealed class Roads
                 if (i > 0) along += pts[i].DistanceTo(pts[i - 1]);
                 st.SetNormal(Vector3.Up);
                 st.SetUV(new Vector2(0f, along / 10f));
-                st.AddVertex(pts[i] - side + Vector3.Up * 0.12f);
+                st.AddVertex(pts[i] - side + Vector3.Up * lift);
                 st.SetNormal(Vector3.Up);
                 st.SetUV(new Vector2(1f, along / 10f));
-                st.AddVertex(pts[i] + side + Vector3.Up * 0.12f);
+                st.AddVertex(pts[i] + side + Vector3.Up * lift);
                 v += 2;
             }
             for (int i = 0; i + 1 < pts.Count; i++)

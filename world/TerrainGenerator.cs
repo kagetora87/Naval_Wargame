@@ -12,7 +12,7 @@ namespace NavalWargame.World;
 /// profile that switches between cliffs, rocky steps and pocket beaches. Hydraulic erosion carves
 /// gullies and fans; base benches and objective terraces are flattened for building.
 /// </summary>
-public sealed class TerrainGenerator
+public sealed partial class TerrainGenerator
 {
     public const float WorldSize = 32768f;
     public const int Res = 4096;          // final heightmap (8 m texels)
@@ -25,7 +25,7 @@ public sealed class TerrainGenerator
     public float[] Flat;         // Res*Res, 0..1 buildable flat mask
     public readonly List<Site> Sites = new();
 
-    public enum SiteKind { Harbour, Base, Terrace, Summit, Plateau }
+    public enum SiteKind { Harbour, Base, Terrace, Summit, Plateau, Shipyard, Depot, Radar, Missile, Pier }
 
     public sealed class Site
     {
@@ -48,13 +48,18 @@ public sealed class TerrainGenerator
         public Vector2[] Spine;    // ridge polyline in local units (-1..1)
         public float CliffBias;    // shifts the cliff/beach mix
         public bool Table;         // plateau island
+        public Archetype Kind;
+        public Role Role;
+        public char Tag;           // site name prefix ('A', 'B', ...), '\0' for islets
+        public Vector2 LandingHint = new(float.NaN, float.NaN); // Table islands: the one low landing
     }
 
     private readonly List<Landmass> _lands = new();
-    private Vector2 _landingHint;
     private readonly List<(Vector2 c, Vector2 r, float a, float depth)> _cuts = new(); // harbours, ria
     private readonly Noise2D _n0, _n1, _n2, _n3, _n4;
     private readonly int _seed;
+
+    public int Seed => _seed;
 
     public TerrainGenerator(int seed = 11)
     {
@@ -64,67 +69,14 @@ public sealed class TerrainGenerator
         _n2 = new Noise2D(seed + 2);
         _n3 = new Noise2D(seed + 3);
         _n4 = new Noise2D(seed + 4);
-        DefineLayout();
-        PlaceCoastalFeatures(); // sites must exist even when the heightmap comes from the cache
+        // Layout and sites come from the seed alone, so they exist even when the heightmap comes from the cache.
+        var rng = new Random(seed * 7919 + 17);
+        DefineLayout(rng);   // TerrainLayout.cs
+        PlaceCoastalFeatures();
+        PlanSites(rng);      // TerrainLayout.cs
     }
 
     private static float Rad(float d) => Mathf.DegToRad(d);
-
-    private void DefineLayout()
-    {
-        // A "Massif": one main ridge, cliffed windward (north) coast, harbour in the lee (south).
-        _lands.Add(new Landmass
-        {
-            Centre = new(-8800, -8200), Radii = new(5200, 3100), Angle = Rad(28), Peak = 900,
-            Spine = new Vector2[] { new(-0.75f, 0.25f), new(-0.2f, 0.12f), new(0.25f, 0.18f), new(0.7f, -0.05f) },
-            CliffBias = 0.05f,
-        });
-        // B "Twin": two summits joined by a saddle; a deep ria cuts in between from the south.
-        _lands.Add(new Landmass
-        {
-            Centre = new(9300, 8600), Radii = new(4300, 2700), Angle = Rad(-22), Peak = 650,
-            Spine = new Vector2[] { new(-0.7f, 0.05f), new(-0.35f, 0.1f), new(0.05f, 0.25f), new(0.4f, 0.1f), new(0.72f, 0.0f) },
-            CliffBias = 0f,
-        });
-        // C "Table": tilted plateau ringed by cliffs, central objective.
-        _lands.Add(new Landmass
-        {
-            Centre = new(3900, -3900), Radii = new(2600, 2050), Angle = Rad(12), Peak = 380,
-            Spine = Array.Empty<Vector2>(), CliffBias = 0.35f, Table = true,
-        });
-        // Islets: bare rock, cliffed.
-        Vector3[] islets =
-        {
-            new(-2600, 3100, 420), new(-5600, 6800, 600), new(6400, 1200, 330),
-            new(-1500, -6300, 260), new(12600, -9300, 520), new(-12300, 5200, 380),
-        };
-        for (int i = 0; i < islets.Length; i++)
-        {
-            _lands.Add(new Landmass
-            {
-                Centre = new(islets[i].X, islets[i].Y), Radii = new(islets[i].Z, islets[i].Z * 0.7f),
-                Angle = Rad(37 * i), Peak = 40 + islets[i].Z * 0.2f, Spine = new Vector2[] { new(-0.3f, 0f), new(0.3f, 0.05f) },
-                CliffBias = 0.4f,
-            });
-        }
-
-        // Harbours (lee side) with a base bench behind each; ria on B; C's single landing.
-        // Their coast points are found after the shape pass (see PlaceCoastalFeatures).
-        _coastal.Add((0, new Vector2(0.05f, -1.0f), CoastKind.Harbour, 20f));
-        _coastal.Add((1, new Vector2(-0.45f, 1.0f), CoastKind.Harbour, 16f));
-        _coastal.Add((1, new Vector2(0.12f, -1.0f), CoastKind.Ria, 0f));
-        _coastal.Add((2, new Vector2(-1.0f, -0.35f), CoastKind.Landing, 0f));
-        Landmass c = _lands[2];
-        _landingHint = LocalToWorld(c, new Vector2(-1.0f, -0.35f).Normalized() * 1.05f);
-        Sites.Add(new Site { Name = "C plateau", Kind = SiteKind.Plateau, Pos = LocalToWorld(c, new(0.15f, 0.1f)), Size = new(750, 520), Height = float.NaN, Angle = c.Angle, Landmass = 2 });
-        // Objective terraces at saddles / valley floors, and summit sites (radar).
-        AddSite(0, SiteKind.Terrace, new(-0.55f, -0.3f), new(170, 150), "A west terrace");
-        AddSite(0, SiteKind.Terrace, new(0.5f, -0.4f), new(170, 150), "A east terrace");
-        AddSite(0, SiteKind.Summit, new(0.0f, 0.12f), new(90, 70), "A ridge radar");
-        AddSite(1, SiteKind.Terrace, new(-0.1f, 0.15f), new(160, 140), "B saddle");
-        AddSite(1, SiteKind.Terrace, new(0.55f, -0.35f), new(170, 140), "B east terrace");
-        AddSite(1, SiteKind.Summit, new(-0.42f, 0.1f), new(80, 70), "B west summit");
-    }
 
     private enum CoastKind { Harbour, Ria, Landing }
     private readonly List<(int land, Vector2 dir, CoastKind kind, float benchH)> _coastal = new();
@@ -136,15 +88,10 @@ public sealed class TerrainGenerator
         {
             Landmass l = _lands[land];
             Vector2 outDir = (LocalToWorld(l, dir) - l.Centre).Normalized();
-            Vector2 p = l.Centre;
-            for (int k = 0; k < 2000; k++)
-            {
-                p += outDir * 16f;
-                if (Inland(p, out _, out _) < 0f) break;
-            }
+            Vector2 p = CoastPoint(l, outDir);
             Vector2 inward = -outDir;
             float ang = Mathf.Atan2(inward.X, inward.Y);
-            string tag = ((char)('A' + land)).ToString();
+            string tag = l.Tag.ToString();
             if (kind == CoastKind.Harbour)
             {
                 Vector2 c = p + inward * 300f;
@@ -158,13 +105,25 @@ public sealed class TerrainGenerator
             }
             else if (kind == CoastKind.Ria)
             {
-                _cuts.Add((p + inward * 1500f, new(260, 2000), ang, 26f));
+                _cuts.Add((p + inward * 1100f, new(240, 1450), ang, 24f));
             }
             else
             {
                 Sites.Add(new Site { Name = $"{tag} landing", Kind = SiteKind.Harbour, Pos = p + inward * 60f, Landmass = land, Height = float.NaN });
             }
         }
+    }
+
+    /// <summary>First water point on the ray from the landmass centre (16 m steps).</summary>
+    private Vector2 CoastPoint(Landmass l, Vector2 outDir)
+    {
+        Vector2 p = l.Centre;
+        for (int k = 0; k < 2000; k++)
+        {
+            p += outDir * 16f;
+            if (Inland(p, out _, out _) < 0f) break;
+        }
+        return p;
     }
 
     private void CarveCuts(float[] h, int n, float cell)
@@ -348,7 +307,8 @@ public sealed class TerrainGenerator
         float cn = _n4.Fbm(w.X / 1700f, w.Y / 1700f, 3) * 0.5f + 0.5f;
         Landmass lm = bestI >= 0 ? _lands[bestI] : null;
         c = Mathf.Clamp(Mathf.SmoothStep(0.30f, 0.52f, cn + (lm?.CliffBias ?? 0f)), 0f, 1f);
-        float landing = 1f - Mathf.SmoothStep(500f, 1100f, w.DistanceTo(_landingHint));
+        float landing = lm != null && lm.Table ? 1f - Mathf.SmoothStep(500f, 1100f, w.DistanceTo(lm.LandingHint)) : 0f;
+        foreach (var (lp, lr) in _lowCoast) landing = MathF.Max(landing, 1f - Mathf.SmoothStep(lr * 0.55f, lr, w.DistanceTo(lp)));
         c *= 1f - landing;
         float rocky = Mathf.SmoothStep(0.15f, 0.30f, cn) * (1f - c);
 
@@ -391,7 +351,7 @@ public sealed class TerrainGenerator
         if (l.Table)
         {
             // Tilted plateau: rises fast behind the cliffs, then a gently tilted top.
-            float landing = 1f - Mathf.SmoothStep(400f, 1100f, w.DistanceTo(_landingHint));
+            float landing = 1f - Mathf.SmoothStep(400f, 1100f, w.DistanceTo(l.LandingHint));
             float top = Mathf.SmoothStep(0f, 1f, inland / (260f + 1500f * landing));
             float tilt = 0.75f + 0.25f * Mathf.Clamp(-lp.X, -1f, 1f);
             return l.Peak * 0.55f * top * tilt + ridged * 30f * top;

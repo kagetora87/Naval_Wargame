@@ -38,18 +38,44 @@ public static class TerrainPreview
                 c = c.Lerp(new Color(0.2f, 0.35f, 0.6f), g.Flow[i] * g.Flow[i] * 0.5f);
                 c = c.Lerp(new Color(1f, 0.85f, 0.2f), g.Flat[i] * 0.35f);
                 c *= shade;
-                if (roads != null && roads.Mask[i] > 0.5f) c = new Color(0.9f, 0.15f, 0.1f);
             }
             img.SetPixel(x, z, c);
         }
+        if (roads != null)
+            foreach (var r in roads.List)
+            {
+                Color rc = r.Kind == Roads.Kind.Asphalt ? new Color(0.85f, 0.1f, 0.1f) : new Color(1f, 0.55f, 0.1f);
+                int rad = r.Kind == Roads.Kind.Asphalt ? 1 : 0;
+                foreach (Vector3 p in r.Points)
+                {
+                    int px = (int)((p.X / TerrainGenerator.WorldSize + 0.5f) * size), pz = (int)((p.Z / TerrainGenerator.WorldSize + 0.5f) * size);
+                    for (int a = -rad; a <= rad; a++)
+                    for (int b = -rad; b <= rad; b++)
+                        if (px + a >= 0 && px + a < size && pz + b >= 0 && pz + b < size) img.SetPixel(px + a, pz + b, rc);
+                }
+            }
         foreach (var s in g.Sites)
         {
+            Color sc = s.Kind switch
+            {
+                TerrainGenerator.SiteKind.Base => Colors.White,
+                TerrainGenerator.SiteKind.Harbour => Colors.Cyan,
+                TerrainGenerator.SiteKind.Shipyard => Colors.Blue,
+                TerrainGenerator.SiteKind.Pier => Colors.DeepSkyBlue,
+                TerrainGenerator.SiteKind.Depot => Colors.Yellow,
+                TerrainGenerator.SiteKind.Radar => Colors.Lime,
+                TerrainGenerator.SiteKind.Missile => Colors.Magenta,
+                _ => Colors.Black,
+            };
             int px = (int)((s.Pos.X / TerrainGenerator.WorldSize + 0.5f) * size);
             int pz = (int)((s.Pos.Y / TerrainGenerator.WorldSize + 0.5f) * size);
-            for (int k = -4; k <= 4; k++)
+            for (int k = -7; k <= 7; k++)
             {
-                if (px + k >= 0 && px + k < size && pz >= 0 && pz < size) img.SetPixel(px + k, pz, Colors.Magenta);
-                if (pz + k >= 0 && pz + k < size && px >= 0 && px < size) img.SetPixel(px, pz + k, Colors.Magenta);
+                for (int m = -1; m <= 1; m++)
+                {
+                    if (px + k >= 0 && px + k < size && pz + m >= 0 && pz + m < size) img.SetPixel(px + k, pz + m, sc);
+                    if (pz + k >= 0 && pz + k < size && px + m >= 0 && px + m < size) img.SetPixel(px + m, pz + k, sc);
+                }
             }
         }
         img.SavePng(path);
