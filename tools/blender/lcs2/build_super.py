@@ -55,13 +55,13 @@ for n in ("Super_Bridge", "Super_Hangar", "Mast_Lower"):
 
 lean = math.tan(math.radians(12))
 # Glacis / pilothouse block: base below the deck, glacis to the sill, window band, roof.
-base = [(0, -1.6), (7.0, -1.6), (11.5, 2.0), (13.8, 6.0), (13.8, 8.5), (13.8, 11.0), (0, 11.0)]
+base = [(0, -3.2), (7.4, -3.2), (11.9, 0.9), (14.4, 6.0), (14.4, 8.5), (14.4, 11.0), (0, 11.0)]   # meets the flat foredeck
 sill = [(0, 2.0), (5.5, 2.0), (9.2, 4.6), (10.5, 6.0), (10.5, 8.5), (10.5, 11.0), (0, 11.0)]
 win_top = inset([(0, 2.34), (5.5, 2.34), (9.2, 4.94), (10.5, 6.34), (10.5, 8.5), (10.5, 11.0), (0, 11.0)], 1.9 * lean)
 roof = inset([(0, 2.45), (5.5, 2.45), (9.2, 5.05), (10.5, 6.45), (10.5, 8.5), (10.5, 11.0), (0, 11.0)], 3.2 * lean)
 brow = [(x + (0.3 if x > 0 else 0), z - 0.3 if z < 10 else z) for x, z in roof]
 bridge = ring_loft("Super_Bridge", [
-    (8.3, base), (13.3, sill), (13.6, inset(sill, 0.3 * lean)), (15.2, win_top),
+    (6.8, base), (13.3, sill), (13.6, inset(sill, 0.3 * lean)), (15.2, win_top),
     (16.2, roof), (16.2, brow), (16.5, brow)])
 C.objects.link(bridge)
 

@@ -565,15 +565,29 @@ public partial class OceanTest : Node3D
             rig.SetMount("Mk110", 0.12f, 0.3f, true);
             rig.SetMount("SeaRAM", 0.1f, 0.35f, true);
             rig.SetDeploy(1f, true);
+            rig.SetDeploy("NSM", 1f, true); rig.SetDeploy("SeaRAM", 1f, true); rig.SetDeploy("Hangar", 1f, true);
             await Shot($"{tag}_f_weapons", c + f * 20f, YawTo(f + r * 0.9f), 110f, -30f);
             rig.SetMount("Mk110", 0f, 0f, true);
             rig.SetMount("SeaRAM", 0f, 0f, true); rig.SetDeploy(0f, true);
+            foreach (string g in rig.DeployGroups) rig.SetDeploy(g, 0f, true);
         }
         if (Want("g")) await Shot($"{tag}_g_far", c, YawTo(-f - r * 0.8f), 2200f);
         if (Want("h")) await Shot($"{tag}_h_smoke", c + f * 5f, YawTo(-f * 0.3f + r), 170f, -22f);
         if (Want("i")) await Shot($"{tag}_i_bow_anchor", s.GlobalPosition + f * 63f + Vector3.Up * 5f, YawTo(f + r * 0.8f), 16f, -12f);
         if (Want("j")) await Shot($"{tag}_j_mast", s.GlobalPosition - f * 12f + Vector3.Up * 20f, YawTo(-f + r * 0.4f), 45f, -12f);
         if (Want("k")) await Shot($"{tag}_k_foredeck", s.GlobalPosition + f * 25f + Vector3.Up * 8f, YawTo(f + r * 0.15f), 50f, -38f);
+        if (Want("l"))
+        {
+            rig.SetDeploy("NSM", 1f, true); rig.SetDeploy(1f, true);
+            await Shot($"{tag}_l_open_cells", s.GlobalPosition + f * 22f + Vector3.Up * 8f, YawTo(f - r * 0.6f), 22f, -30f);
+            rig.SetDeploy("Hangar", 1f, true);
+            await Shot($"{tag}_m_hangar_open", s.GlobalPosition - f * 30f + Vector3.Up * 10f, YawTo(-f + r * 0.2f), 40f, -8f);
+            rig.SetDeploy("SeaRAM", 1f, true);
+            rig.SetMount("Mk110", 0f, 0.05f, true);
+            await Shot($"{tag}_n_muzzle_searam", s.GlobalPosition + f * 34.7f + Vector3.Up * 8.8f, YawTo(f + r * 0.15f), 6f, -4f);
+            foreach (string g in rig.DeployGroups) rig.SetDeploy(g, 0f, true);
+            rig.SetDeploy(0f, true); rig.SetMount("Mk110", 0f, 0f, true);
+        }
         GetTree().Quit();
     }
 

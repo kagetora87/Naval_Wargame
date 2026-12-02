@@ -119,13 +119,13 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
     blot = fbm((N, N), (3, 3), 5)
     # per-plate tint
     pid = (np.floor(xx / 3.6) + np.floor(yy / 2.4) * 2).astype(int)
-    tint = rng.normal(0, 0.012, 64)[pid % 64]
+    tint = rng.normal(0, 0.035, 64)[pid % 64]
     alb = np.ones((N, N, 3)) * srgb(base_rgb)
-    alb *= (1 + (blot - 0.5) * 0.08 + tint)[..., None]
+    alb *= (1 + (blot - 0.5) * 0.16 + tint)[..., None]
     # faint vertical streaks (weather), mostly downward
     st = blur(rng.random((N, N)) ** 6, 1, axis=1)
     st = blur(st, 40, axis=0) * fbm((N, N), (2, 6), 3)
-    alb *= (1 - np.clip(st * 6, 0, 0.06))[..., None]
+    alb *= (1 - np.clip(st * 8, 0, 0.12))[..., None]
     h = (blot - 0.5) * 0.4
     if seams:
         sm = np.maximum(line_mask(xx, 3.6, 2.0, ppu), line_mask(yy, 2.4, 2.0, ppu))
@@ -149,14 +149,13 @@ paint_set("radome", (168, 170, 170), N=512, tile=4.0, seams=False, rough0=0.4)
 def deck_base(N, ppu, xx, yy, walk=True):
     grit = fbm((N, N), (int(N / 4), int(N / 4)), 2)
     blot = fbm((N, N), (4, 4), 5)
-    alb = np.ones((N, N, 3)) * srgb((72, 74, 76))
+    alb = np.ones((N, N, 3)) * srgb((58, 60, 62))
     alb *= (1 + (blot - 0.5) * 0.14 + (grit - 0.5) * 0.12)[..., None]
     h = grit * 1.0
     rough = 0.85 - np.clip((blot - 0.6) * 0.8, 0, 0.2)
     if walk:
         wl = np.maximum(line_mask(xx, 1.2, max(1.2, 0.06 * ppu), ppu), line_mask(yy, 2.4, max(1.2, 0.06 * ppu), ppu))
-        alb = alb * (1 - wl[..., None] * 0.6) + wl[..., None] * srgb((118, 120, 122)) * 0.6
-        h -= wl * 0.6
+        alb = alb * (1 - wl[..., None] * 0.0)          # no painted walkway lines: the panel gaps show the deck paint
     # tie-down cups on a 1.2 m grid
     td = np.hypot(((xx + 0.6) % 1.2) - 0.6, ((yy + 0.6) % 1.2) - 0.6)
     cup = np.clip(1 - td * ppu / (0.12 * ppu), 0, 1)
@@ -231,9 +230,9 @@ def side(starboard):
     alb *= (1 - sm * 0.04)[..., None]
     # per-plate value variation and broad vertical weathering bands, readable from the RTS camera
     pid = (np.floor(zz / 6.0) * 7 + np.floor((y - 0.6) / 2.4)).astype(int)
-    alb *= (1 + rng.normal(0, 0.035, 4096)[pid % 4096])[..., None]
+    alb *= (1 + rng.normal(0, 0.06, 4096)[pid % 4096])[..., None]
     bands = fbm((H, W), (2, 90), 4)
-    alb *= (1 - np.clip((bands - 0.45) * 0.35, 0, 0.1))[..., None]
+    alb *= (1 - np.clip((bands - 0.42) * 0.5, 0, 0.16))[..., None]
     src = blur((rng.random(W) > 0.985).astype(float)[None, :], 1, axis=1)[0]
     length = 0.5 + rng.random(W) * 2.5
     st = np.zeros((H, W))

@@ -38,6 +38,7 @@ tinted("white", (215, 215, 210), 0.5)
 tinted("orange", (230, 95, 20), 0.5)
 tinted("red", (190, 40, 30), 0.5)
 tinted("fitdark", (98, 98, 95), 0.6)
+tinted("interior", (62, 63, 64), 0.7)
 
 # material -> (texture set, normal set, uv mode, tile metres, alpha)
 MATS = {
@@ -57,6 +58,7 @@ MATS = {
     "M_Orange": ("orange", "paintfit", "box", 2.4, False),
     "M_Red": ("red", "paintfit", "box", 2.4, False),
     "M_FitDark": ("fitdark", "paintfit", "box", 2.4, False),
+    "M_Interior": ("interior", "paintfit", "box", 2.4, False),
 }
 
 def gltf_output_group():

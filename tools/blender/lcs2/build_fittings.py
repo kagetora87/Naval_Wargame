@@ -2,7 +2,7 @@
 # in the same namespace (uses ST / interp from build_hull) with lcs2lib imported.
 import math
 from mathutils import Vector
-from lcs2lib import Part, empty, clear, G, rot, xf
+from lcs2lib import Part, empty, clear, G, rot, xf, build_hinged
 
 DARK = "M_FitDark"
 PAINT, DECK, BLACK, METAL, GLASS, DOME, WHITE, ORANGE, RED, NET, HAZARD, LOUVRE = (
@@ -56,23 +56,19 @@ E = O + Vector((0, 1.45, -0.6))
 el.cyl(E + Vector((-0.3, 0, 0)), E + Vector((0.3, 0, 0)), 0.32, PAINT, seg=12)          # trunnion cradle
 el.cyl(E, E + Vector((0, 0, -1.6)), 0.24, PAINT, seg=12)                                # recoil jacket
 el.cyl(E + Vector((0, 0, -1.6)), E + Vector((0, 0, -3.7)), 0.2, PAINT, r1=0.12, seg=12)  # barrel
-el.cyl(E + Vector((0, 0, -3.7)), E + Vector((0, 0, -4.1)), 0.14, METAL, seg=12)          # muzzle sleeve
-el.cyl(E + Vector((0, 0, -4.1)), E + Vector((0, 0, -4.12)), 0.1, BLACK, seg=12)
+el.cyl(E + Vector((0, 0, -3.7)), E + Vector((0, 0, -4.12)), 0.14, METAL, seg=16, cap1=False)    # muzzle sleeve, open end
+mz = E + Vector((0, 0, -4.12))
+ring_o = [mz + Vector((0.14 * math.cos(2 * math.pi * k / 16), 0.14 * math.sin(2 * math.pi * k / 16), 0)) for k in range(16)]
+ring_i = [mz + Vector((0.0285 * math.cos(2 * math.pi * k / 16), 0.0285 * math.sin(2 * math.pi * k / 16), 0)) for k in range(16)]
+el.loft_rings([ring_o, ring_i], METAL, cap0=False, cap1=False)                              # muzzle face with the bore opening
+el.cyl(mz + Vector((0, 0, 0.6)), mz + Vector((0, 0, 0.03)), 0.0285, BLACK, seg=16)            # 57 mm bore, recessed
 el.box(E + Vector((0, 0, -1.75)), (0.5, 0.36, 0.25), BLACK)                            # slot seal plate
 gel = el.build(gtr, tuple(E))
 empty("Mk110_Muzzle", tuple(E + Vector((0, 0, -4.12))), gel)
 
 # ---------------------------------------------------------------- SSMM (Longbow Hellfire VLS)
-pl = Part("Plinth")
-# raised weapons deck from just aft of the gun to the glacis (ref1), following the deck outline
-pz = [-25.0, -22.0, -18.0, -14.0, -10.0, -6.0, -1.0]
-def pring(y, inset):
-    half = [(0, pz[0])] + [(deck_hb(z) - inset - (0.5 if z == pz[0] else 0), z) for z in pz] + [(0, pz[-1])]
-    full = half + [(-x, z) for x, z in reversed(half[1:-1])]
-    return [(x, y, z) for x, z in full]
-pl.loft_rings([pring(6.8, 0.35), pring(8.1, 0.35), pring(8.5, 0.75)], DECK)
-pl.build(root, (0, 0, 0))
-SZ, SY = -21.0, 8.5     # Hellfire VLS behind the gun, flush in the raised deck
+# no raised platform: the foredeck is one level from the bow to the superstructure (Takeru, photos)
+SZ, SY = -21.0, 7.0     # Hellfire VLS behind the gun, flush in the raised deck
 ss = empty("SSMM", (0, SY, SZ), root)
 sp = Part("SSMM_Box")
 sp.box((0, SY + 0.12, SZ), (3.8, 0.35, 3.0), PAINT, chamfer=0.08)
@@ -85,8 +81,8 @@ for r in range(4):
     for c in range(6):
         x = (c - 2.5) * 0.55
         z = SZ + (r - 1.5) * 0.62
-        sp.box((x, SY + 0.31, z), (0.46, 0.04, 0.5), BLACK)
-        sp.box((x, SY + 0.33, z), (0.4, 0.03, 0.44), METAL)
+        sp.box((x, SY + 0.31, z), (0.46, 0.04, 0.5), BLACK)                       # open cell, dark interior
+        sp.dome((x, SY + 0.302, z), 0.035, WHITE, seg=10, rings=3, base_y=0.0)        # Hellfire seeker tip
         cells.append((x, SY + 0.35, z))
 sp.build(ss, (0, SY, SZ))
 for i, c in enumerate(cells):
@@ -102,7 +98,7 @@ for nm, s in (("SSMM_Door_P", -1), ("SSMM_Door_S", 1)):
 # ---------------------------------------------------------------- NSM quad launchers (trainable)
 def nsm(side):
     nm = "NSM_" + ("S" if side > 0 else "P")
-    piv = (side * 1.6, 8.5, -14.6 if side > 0 else -12.0)   # photo 1: forward rack (stbd) fires to port, aft rack (port) to starboard
+    piv = (side * 1.6, 7.0, -14.6 if side > 0 else -12.0)   # photo 1: forward rack (stbd) fires to port, aft rack (port) to starboard
     base = empty(nm, piv, root)
     ped = Part(nm + "_Pedestal")
     ped.cyl((piv[0], piv[1] - 0.05, piv[2]), (piv[0], piv[1] + 0.25, piv[2]), 0.9, PAINT, seg=16)
@@ -127,14 +123,25 @@ def nsm(side):
     launch = []
     for i, (cx, cy) in enumerate(((-0.42, -0.42), (0.42, -0.42), (-0.42, 0.42), (0.42, 0.42))):
         cc = C0 + Rc @ Vector((cx, cy, 0))
-        t.box(cc, (0.8, 0.8, 4.2), DARK, yaw=yaw, pitch=pitch, chamfer=0.06)
+        t.box(cc + Rc @ Vector((0, 0, 0.17)), (0.8, 0.8, 3.86), DARK, yaw=yaw, pitch=pitch, chamfer=0.06)   # body; front 0.34 m is an open cell
+        t.box(cc + Rc @ Vector((0, 0, -1.755)), (0.66, 0.66, 0.02), BLACK, yaw=yaw, pitch=pitch)         # dark cell back
+        for wx, wy, sx_, sy_ in ((0.37, 0, 0.06, 0.8), (-0.37, 0, 0.06, 0.8), (0, 0.37, 0.68, 0.06), (0, -0.37, 0.68, 0.06)):
+            t.box(cc + Rc @ Vector((wx, wy, -1.93)), (sx_, sy_, 0.34), DARK, yaw=yaw, pitch=pitch)      # cell walls
+            t.box(cc + Rc @ Vector((wx * 0.9, wy * 0.9, -1.93)), (sx_ * (0.4 if wx else 1) if wx else sx_ - 0.1, sy_ * (0.4 if wy else 1) if wy else sy_ - 0.1, 0.32), BLACK, yaw=yaw, pitch=pitch)   # dark lining
+        t.cyl(cc + Rc @ Vector((0, 0, -1.76)), cc + Rc @ Vector((0, 0, -1.98)), 0.22, WHITE, r1=0.03, seg=12)     # NSM nose
         for bz in (-1.4, 0.0, 1.4):     # reinforcing bands
             t.box(cc + Rc @ Vector((0, 0, bz)), (0.86, 0.86, 0.1), DARK, yaw=yaw, pitch=pitch, chamfer=0.07)
-        t.box(cc + Rc @ Vector((0, 0, -2.12)), (0.68, 0.68, 0.04), BLACK, yaw=yaw, pitch=pitch)     # front frangible cover
         t.box(cc + Rc @ Vector((0, 0, 2.12)), (0.68, 0.68, 0.04), BLACK, yaw=yaw, pitch=pitch)      # rear blast cover
         t.box(cc + Rc @ Vector((0.24, -0.24, 2.15)), (0.14, 0.14, 0.06), ORANGE, yaw=yaw, pitch=pitch)  # connector safety cap
         launch.append(cc + Rc @ Vector((0, 0, -2.15)))
-    tr_ob = t.build(base, piv)
+    tr_ob = t.build(base, piv)   # fixed rack: NSM launchers do not train
+    for i, (cx, cy) in enumerate(((-0.42, -0.42), (0.42, -0.42), (-0.42, 0.42), (0.42, 0.42))):
+        cc = C0 + Rc @ Vector((cx, cy, 0))
+        hp = cc + Rc @ Vector((0, 0.4, -2.12))                     # hinge along the top edge of the cell mouth
+        cv = Part(f"{nm}_Cover_{i + 1}")
+        cv.box(hp + Rc @ Vector((0, -0.4, -0.02)), (0.8, 0.8, 0.04), DARK, yaw=yaw, pitch=pitch)
+        cv.box(hp + Rc @ Vector((0, -0.4, -0.045)), (0.5, 0.5, 0.015), PAINT, yaw=yaw, pitch=pitch)   # stiffener plate
+        build_hinged(cv, base, tuple(hp), Rc)
     for i, lp in enumerate(launch):
         empty(f"{nm}_{i + 1}", tuple(lp), tr_ob)
 
@@ -156,6 +163,7 @@ for sx in (-0.75, 0.75):
 t.box((0, 17.4, 30.35), (1.2, 0.9, 0.6), PAINT, chamfer=0.1)               # electronics boxes on back
 t.box((0, 17.25, 30.75), (0.9, 0.6, 0.25), LOUVRE)
 str_ob = t.build(sr, (0, 15.5, 29.5))
+ram_tubes = []
 e = Part("SeaRAM_Elev")
 A = Vector((0, 18.1, 29.5))
 e.cyl(A + Vector((-0.65, 0, 0)), A + Vector((0.65, 0, 0)), 0.18, PAINT, seg=10)
@@ -166,12 +174,19 @@ for k in range(11):
     ncol = [4, 4, 3][row]
     x = (col - (ncol - 1) / 2) * 0.24
     y = 0.28 - row * 0.24
-    e.cyl(A + Vector((x, 0.05 + y, -1.2)), A + Vector((x, 0.05 + y, -1.23)), 0.1, WHITE, seg=10)
+    e.cyl(A + Vector((x, 0.05 + y, -1.195)), A + Vector((x, 0.05 + y, -1.205)), 0.1, BLACK, seg=12)      # dark tube mouth
+    e.cyl(A + Vector((x, 0.05 + y, -1.2)), A + Vector((x, 0.05 + y, -1.24)), 0.055, WHITE, r1=0.012, seg=10)   # RAM seeker tip
+    ram_tubes.append((x, y))
 e.cyl(A + Vector((0, 0.5, 0.1)), A + Vector((0, 1.6, 0.1)), 0.5, DOME, seg=20)   # radome body
 e.dome(A + Vector((0, 1.6, 0.1)), 0.5, DOME, seg=20, rings=6)
 e.box(A + Vector((-0.62, 0.9, -0.1)), (0.25, 0.3, 0.45), PAINT, chamfer=0.04)    # FLIR box
 e.box(A + Vector((-0.62, 0.9, -0.33)), (0.18, 0.18, 0.02), GLASS)
 sre = e.build(str_ob, tuple(A))
+for k, (x, y) in enumerate(ram_tubes):
+    hp = A + Vector((x, 0.05 + y + 0.105, -1.245))
+    cv = Part(f"SeaRAM_Cover_{k + 1:02d}")
+    cv.cyl(hp + Vector((0, -0.105, 0)), hp + Vector((0, -0.105, -0.02)), 0.105, WHITE, seg=12)
+    build_hinged(cv, sre, tuple(hp), rot(0, 0, 0))
 empty("SeaRAM_Muzzle", tuple(A + Vector((0, 0.05, -1.25))), sre)
 
 # ---------------------------------------------------------------- Mast upper, radars, radomes
@@ -330,12 +345,6 @@ rail_run([(-10.0, 31.8), (10.0, 31.8)], 15.5)
 for s in (1, -1):
     fit.box((s * 11.45, 12.9, 7.25), (2.1, 0.2, 5.6), DECK)
     fit.box((s * 11.45, 12.4, 7.25), (1.6, 0.8, 0.3), PAINT, chamfer=0.1)
-# safety nets around the gun (fold-down frames)
-for s in (1, -1):
-    for z0, z1 in ((-40.0, -35.0), (-35.0, -30.6)):
-        x0, x1 = s * (deck_hb(z0) - 0.1), s * (deck_hb(z1) - 0.1)
-        fit.face([(x0, 6.95, z0), (x1, 6.95, z1), (x1 + s * 1.2, 7.2, z1), (x0 + s * 1.2, 7.2, z0)], NET)
-        pass  # nets are single faces, drawn double-sided by the material
 # bollards and capstan
 for s in (1, -1):
     for z in (-50.0, -48.8, -41.0, -39.8):
@@ -391,20 +400,23 @@ for s in (1, -1):
         fit.box((s * 6.0, 15.85, z), (1.6, 0.7, 1.2), PAINT, chamfer=0.1)
         fit.box((s * 6.0 + s * 0.81, 15.8, z), (0.02, 0.45, 1.0), LOUVRE)
 # hangar aft face: roller doors, hazard stripe, pillar, drainpipes, personnel doors
-for x0, x1 in ((-9.5, -0.9), (-0.1, 5.1)):
-    fit.box(((x0 + x1) / 2, 11.75, 32.04), (x1 - x0, 5.5, 0.1), LOUVRE)
-fit.box((-0.5, 14.75, 32.06), (15.0, 0.5, 0.06), HAZARD)
-for x in (-1.3, 0.3):
+for nm_, (x0, x1) in (("Hangar_Door_P", (-9.5, -0.9)), ("Hangar_Door_S", (-0.1, 5.1))):
+    dr = Part(nm_ + "_Roll")                     # origin on the top edge: the rig shrinks it upward into the roll box
+    dr.box(((x0 + x1) / 2, 11.75, 31.85), (x1 - x0, 5.5, 0.08), LOUVRE)
+    dr.build(root, ((x0 + x1) / 2, 14.5, 31.85))
+    fit.box(((x0 + x1) / 2, 14.35, 31.6), (x1 - x0, 0.3, 0.45), PAINT)          # roll box in the head of the opening
+fit.box((-0.5, 14.75, 32.02), (15.0, 0.5, 0.06), HAZARD)
+for x in (-0.75, -0.25):
     fit.cyl((x, 9.0, 32.2), (x, 15.5, 32.2), 0.1, WHITE, seg=8)
-for x in (-8.7, 7.5):
-    fit.box((x if x > 0 else x - 0.2, 10.1, 32.04), (0.9, 2.0, 0.08), PAINT)
+for x in (7.5,):
+    fit.box((x, 10.1, 32.04), (0.9, 2.0, 0.08), PAINT)
 for s in (1, -1):
     for z in (12.0, 15.0, 26.0):
         fit.box((s * 11.6, 11.6, z), (0.06, 1.6, 2.2), LOUVRE, roll=s * 9)
     fit.box((s * 11.8, 10.3, 21.5), (0.06, 2.4, 1.2), DARK, roll=s * 9)        # watertight door
     fit.box((s * 15.7, 6.5, 38.0), (0.06, 4.0, 6.0), DARK, roll=-s * 2.5)       # mission-bay side door
 for s in (1, -1):
-    fit.box((s * 3.5, 11.0, 0.4), (2.4, 0.05, 1.6), DARK, pitch=-54)        # glacis access panels
+    fit.box((s * 3.5, 11.3, 0.4), (2.4, 0.05, 1.6), DARK, pitch=-51)        # glacis access panels
 # GT exhaust outlets on the hangar roof-edge chamfer (starboard/port), louvred
 for s in (1, -1):
     c = Vector((s * 10.72, 14.75, 20.0))
@@ -449,6 +461,33 @@ net_edge((-15.8, 8.95, 63.4), (-15.8, 8.95, 33.0), (-1, 0, 0))
 net_edge((15.5, 8.95, 63.7), (-15.5, 8.95, 63.7), (0, 0, 1))
 fit.build(root, (0, 0, 0))
 rail.build(root, (0, 0, 0))
+
+# ---------------------------------------------------------------- non-skid panels (photos: foredeck strip from the
+# gun area to the superstructure, and the aft hangar roof; the painted shoulders, bridge roof and side decks have none)
+ns = Part("NonSkid")
+keep_out = [((-1.6, 1.6), (-31.6, -28.4)), ((-2.0, 2.0), (-22.6, -19.4)), ((5.0, 7.0), (7.3, 8.7)), ((5.0, 7.0), (19.3, 20.7)), ((5.0, 7.0), (25.3, 26.7)),
+            ((-7.0, -5.0), (7.3, 8.7)), ((-7.0, -5.0), (19.3, 20.7)), ((-7.0, -5.0), (25.3, 26.7)), ((-1.3, 1.3), (28.2, 30.8)), ((-0.8, 0.8), (14.9, 16.6)), ((7.0, 8.0), (27.0, 28.0)), ((-8.0, -7.0), (27.0, 28.0))]
+def free(x0, x1, z0, z1):
+    for (a0, a1), (b0, b1) in keep_out:
+        if x0 < a1 and x1 > a0 and z0 < b1 and z1 > b0:
+            return False
+    return True
+def panels(z0, z1, half, y, pw=1.5, pl=2.4, gap=0.15):
+    z = z0
+    while z + pl <= z1:
+        hw = half(z, z + pl)
+        n = int((2 * hw + gap) // (pw + gap))
+        if n >= 1:
+            x = -(n * (pw + gap) - gap) / 2
+            for k in range(n):
+                if free(x, x + pw, z, z + pl):
+                    ns.box((x + pw / 2, y + 0.012, z + pl / 2), (pw, 0.024, pl), DECK)
+                x += pw + gap
+        z += pl + gap
+panels(-38.0, -3.2, lambda a, b: min(deck_hb(a), deck_hb(b), 5.2) - 0.7, 7.0)
+panels(16.8, 31.0, lambda a, b: 8.8, 15.5)
+ns.box((-1.9, 9.012, 22.3), (15.4, 0.024, 17.8), DECK)          # hangar bay floor
+ns.build(root, (0, 0, 0))
 
 # ---------------------------------------------------------------- RHIB in its starboard recess
 rh = Part("RHIB")

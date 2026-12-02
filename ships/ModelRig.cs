@@ -51,6 +51,11 @@ public partial class ModelRig : Node
     public readonly Dictionary<string, Mount> Mounts = new();
     private readonly List<(Node3D node, float rpm)> _spinners = new();
     private readonly List<(Node3D node, float sign)> _doors = new();
+    /// <summary>Hinged launcher cell covers (X_Cover_N): turn about their local X, open = 110 deg outward.</summary>
+    private readonly List<(Node3D node, Basis rest, string group)> _covers = new();
+    /// <summary>Roller doors (X_Roll): origin on the top edge, roll up by shrinking toward it.</summary>
+    private readonly List<(Node3D node, string group)> _rolls = new();
+    private readonly Dictionary<string, (float cur, float target)> _groups = new();
     private readonly List<GpuParticles3D> _smoke = new();
     private float _deploy, _deployTarget;
 
@@ -62,7 +67,7 @@ public partial class ModelRig : Node
         SetupLods(Model);
         foreach (Node3D e in FindAll(Model, n => n.Name.ToString().StartsWith("Exhaust_")))
             AddSmoke(e);
-        GD.Print($"ModelRig: {Mounts.Count} mounts, {_spinners.Count} spinners, {_doors.Count} doors, {_smoke.Count} smoke emitters");
+        GD.Print($"ModelRig: {Mounts.Count} mounts, {_spinners.Count} spinners, {_doors.Count} doors, {_covers.Count} covers, {_rolls.Count} roller doors, {_smoke.Count} smoke emitters");
     }
 
     // ---------------------------------------------------------------- discovery
@@ -80,6 +85,8 @@ public partial class ModelRig : Node
                     string key = nm[..^4];
                     _spinners.Add((c3, SpinRpm.TryGetValue(key, out float r) ? r : 20f));
                 }
+                else if (nm.Contains("_Cover_")) { string g = nm[..nm.IndexOf("_Cover_")]; _covers.Add((c3, c3.Basis, g)); _groups.TryAdd(g, (0f, 0f)); }
+                else if (nm.EndsWith("_Roll")) { string g = nm[..^5]; _rolls.Add((c3, g)); _groups.TryAdd(g, (0f, 0f)); }
                 else if (nm.Contains("_Door_")) _doors.Add((c3, nm.EndsWith("_P") ? 1f : -1f));   // hinge on the outboard edge, open up and out
             }
             Scan(c);
@@ -124,7 +131,30 @@ public partial class ModelRig : Node
         }
     }
 
-    /// <summary>Opens (1) or closes (0) all hinged covers (SSMM doors).</summary>
+    /// <summary>Opens (1) or closes (0) one deployable group: launcher covers by mount ("NSM_S", "SeaRAM"),
+    /// roller doors ("Hangar_Door_P"). A group name matches every group that starts with it ("Hangar", "NSM").</summary>
+    public void SetDeploy(string group, float deploy01, bool instant = false)
+    {
+        foreach (var g in new List<string>(_groups.Keys))
+            if (g.StartsWith(group))
+            {
+                float t = Mathf.Clamp(deploy01, 0f, 1f);
+                _groups[g] = (instant ? t : _groups[g].cur, t);
+            }
+        if (instant) ApplyGroups();
+    }
+
+    public IEnumerable<string> DeployGroups => _groups.Keys;
+
+    private void ApplyGroups()
+    {
+        foreach (var (n, rest, g) in _covers)
+            n.Basis = rest * new Basis(Vector3.Right, Mathf.DegToRad(110f * _groups[g].cur));
+        foreach (var (n, g) in _rolls)
+            n.Scale = new Vector3(1f, Mathf.Max(0.04f, 1f - _groups[g].cur), 1f);
+    }
+
+    /// <summary>Opens (1) or closes (0) the Hellfire VLS hatch doors.</summary>
     public void SetDeploy(float deploy01, bool instant = false)
     {
         _deployTarget = Mathf.Clamp(deploy01, 0f, 1f);
@@ -168,6 +198,16 @@ public partial class ModelRig : Node
         }
         foreach (var (n, rpm) in _spinners)
             n.RotateY(-rpm / 60f * Mathf.Tau * dt);
+        bool moved = false;
+        foreach (var g in new List<string>(_groups.Keys))
+        {
+            var (cur, target) = _groups[g];
+            if (cur == target) continue;
+            float rate = g.StartsWith("Hangar") ? 0.12f : 1.5f;    // roller doors take ~8 s, cell covers pop open fast
+            _groups[g] = (Mathf.MoveToward(cur, target, rate * dt), target);
+            moved = true;
+        }
+        if (moved) ApplyGroups();
         if (_deploy != _deployTarget)
         {
             _deploy = Mathf.MoveToward(_deploy, _deployTarget, 0.5f * dt);

@@ -36,12 +36,33 @@ cut_me = bpy.data.meshes.new("rhib_cut"); bmc = _bm.new()
 _bm.ops.create_cube(bmc, size=1.0)
 for v in bmc.verts:
     v.co.x = 15.2 + v.co.x * 1.8; v.co.y = -(22.0 + v.co.y * 7.4); v.co.z = 7.4 + v.co.z * 2.6
+_bm.ops.recalc_face_normals(bmc, faces=bmc.faces)
 bmc.to_mesh(cut_me); bmc.free()
 cut = bpy.data.objects.new("rhib_cut", cut_me); bpy.context.scene.collection.objects.link(cut)
 m = hull.modifiers.new("rhib", 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = cut
 bpy.context.view_layer.objects.active = hull
 bpy.ops.object.modifier_apply(modifier="rhib")
 bpy.data.objects.remove(cut, do_unlink=True)
+
+# ---- hangar: real interior behind the roller doors (cut from the hangar block)
+def box_cut(target, name, x0, x1, y0, y1, z0, z1):
+    me = bpy.data.meshes.new(name); b = _bm.new()
+    _bm.ops.create_cube(b, size=1.0)
+    for v in b.verts:
+        v.co.x = (x0 + x1) / 2 + v.co.x * (x1 - x0)
+        v.co.y = -((z0 + z1) / 2 + v.co.y * (z1 - z0))
+        v.co.z = (y0 + y1) / 2 + v.co.z * (y1 - y0)
+    _bm.ops.recalc_face_normals(b, faces=b.faces)          # the z -> -y mapping mirrors the cube; fix its winding
+    b.to_mesh(me); b.free()
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
+    m = target.modifiers.new(name, 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = o
+    bpy.context.view_layer.objects.active = target
+    bpy.ops.object.modifier_apply(modifier=name)
+    bpy.data.objects.remove(o, do_unlink=True)
+hangar = bpy.data.objects["Super_Hangar"]
+box_cut(hangar, "hangar_bay", -9.8, 6.0, 8.6, 14.6, 13.0, 31.4)          # hangar bay (floor is the hull deck)
+box_cut(hangar, "door_p", -9.5, -0.9, 8.6, 14.5, 31.0, 32.5)             # port door opening
+box_cut(hangar, "door_s", -0.1, 5.1, 8.6, 14.5, 31.0, 32.5)              # starboard door opening
 
 # ---- material assignment by face orientation for the big structures
 def assign(ob, rule):
@@ -60,15 +81,17 @@ def hull_rule(f):
     c = f.calc_center_median(); n = f.normal
     zs = -c.y  # spec z
     if n.z > 0.8 and c.z > 6.5:
-        return "M_FlightDeck" if zs > 31.9 else "M_Deck"
+        return "M_FlightDeck" if zs > 31.9 else "M_Super"     # painted deck; non-skid panels are separate parts
     return "M_Hull"
 assign(hull, hull_rule)
 
 def super_rule(f):
     c = f.calc_center_median(); n = f.normal
     zs = -c.y
+    if -9.85 < c.x < 6.05 and 8.5 < c.z < 14.65 and 12.9 < zs < 32.05 and not (zs > 31.95 and n.y < -0.9):
+        return "M_Interior"        # hangar bay walls and ceiling: real cavity, darker unlit-looking paint
     if n.z > 0.8:
-        return "M_Deck"
+        return "M_Super"
     if 13.55 < c.z < 15.25 and zs < 8.4 and n.z < 0.5:
         return "M_Glass"
     return "M_Super"

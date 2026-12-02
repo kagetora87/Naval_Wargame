@@ -183,6 +183,32 @@ class Part:
         return ob
 
 
+def build_hinged(part, parent, pivot, R, collection="LCS2_build"):
+    """Build a Part whose own frame is rotated by spec rotation R (3x3) about pivot: the object becomes a hinge
+    node (origin on the hinge, local axes along the part), so the rig can turn it about its local X."""
+    C = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
+    Mb = C @ R @ C.inverted()
+    clear(part.name)
+    bm = part.bm
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    piv = G(pivot)
+    bmesh.ops.translate(bm, verts=bm.verts, vec=-piv)
+    bmesh.ops.transform(bm, matrix=Mb.inverted().to_4x4(), verts=bm.verts)
+    me = bpy.data.meshes.new(part.name)
+    bm.to_mesh(me)
+    bm.free()
+    for mname in part.mats:
+        me.materials.append(mat(mname))
+    ob = bpy.data.objects.new(part.name, me)
+    coll(collection).objects.link(ob)
+    ob.rotation_mode = 'QUATERNION'
+    ob.rotation_quaternion = Mb.to_quaternion()
+    ob.parent = parent
+    ob.location = piv - parent.matrix_world.translation
+    bpy.context.view_layer.update()
+    return ob
+
+
 def empty(name, pivot, parent=None, collection="LCS2_build"):
     clear(name)
     e = bpy.data.objects.new(name, None)
