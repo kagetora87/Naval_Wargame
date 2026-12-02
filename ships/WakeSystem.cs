@@ -124,40 +124,86 @@ public partial class WakeSystem : Node3D
         _pts.Clear();
         _pts.Add(new TrailPoint(ship.GlobalPosition - fwd * ship.Length * 0.45f, side, now, ship.Odometer));
         _pts.AddRange(ship.Trail);
+        float seed = ship.Length * 13.7f; // per-ship variation
+        float v = Mathf.Max(ship.Speed, 1f);
+        // Diverging-wave crest spacing behind the ship (wavelength of waves travelling at ~55 deg).
+        float featherSpacing = Mathf.Max(12f, Mathf.Tau * v * v * 0.33f / 9.81f);
         for (int i = 0; i < _pts.Count - 1; i++)
         {
             TrailPoint a = _pts[i], b = _pts[i + 1];
             float ageA = now - a.T, ageB = now - b.T;
-            // Turbulent centre strip.
-            float wa = ship.Beam * 0.42f + ageA * 0.55f;
-            float wb = ship.Beam * 0.42f + ageB * 0.55f;
-            var ca = new Color(0.8f * Mathf.Exp(-ageA / 40f), Mathf.Exp(-ageA / 9f), 0f);
-            var cb = new Color(0.8f * Mathf.Exp(-ageB / 40f), Mathf.Exp(-ageB / 9f), 0f);
-            Strip(im, a.P, a.Side, 0f, wa, ca, b.P, b.Side, 0f, wb, cb);
-            // Kelvin arms.
+            // Turbulent centre wake: width and strength vary along its length and it meanders a little
+            // as it ages, so it reads as churned water rather than a ruled band.
+            float wa = (ship.Beam * 0.62f + ageA * 0.85f) * (0.75f + 0.5f * Noise(a.D / 34f + seed));
+            float wb = (ship.Beam * 0.62f + ageB * 0.85f) * (0.75f + 0.5f * Noise(b.D / 34f + seed));
+            float ma = (Noise(a.D / 70f + seed + 5f) - 0.5f) * Mathf.Min(ageA * 0.25f, 9f);
+            float mb = (Noise(b.D / 70f + seed + 5f) - 0.5f) * Mathf.Min(ageB * 0.25f, 9f);
+            float ka = 0.65f + 0.35f * Noise(a.D / 22f + seed + 11f), kb = 0.65f + 0.35f * Noise(b.D / 22f + seed + 11f);
+            var ca = new Color(0.8f * ka * Mathf.Exp(-ageA / 40f), Mathf.Exp(-ageA / 9f), 0f);
+            var cb = new Color(0.8f * kb * Mathf.Exp(-ageB / 40f), Mathf.Exp(-ageB / 9f), 0f);
+            Strip(im, a.P, a.Side, ma, wa, ca, b.P, b.Side, mb, wb, cb);
+            // Kelvin arms: only faint, broken foam (the arms are mostly waves, see the crests below).
             float da = ship.Odometer - a.D + sternToBow;
             float db = ship.Odometer - b.D + sternToBow;
-            var armA = new Color(0.65f * Mathf.Exp(-ageA / 30f), 0f, 0f);
-            var armB = new Color(0.65f * Mathf.Exp(-ageB / 30f), 0f, 0f);
             foreach (float sgn in new[] { -1f, 1f })
-                Strip(im, a.P, a.Side, sgn * da * KelvinTan, 4f + da * 0.05f, armA,
-                    b.P, b.Side, sgn * db * KelvinTan, 4f + db * 0.05f, armB);
+            {
+                float na = Noise(a.D / 18f + seed + sgn * 31f), nb = Noise(b.D / 18f + seed + sgn * 31f);
+                var armA = new Color(ArmFoam * Mathf.Exp(-ageA / 14f) * (0.3f + 0.9f * na), 0f, 0f);
+                var armB = new Color(ArmFoam * Mathf.Exp(-ageB / 14f) * (0.3f + 0.9f * nb), 0f, 0f);
+                Strip(im, a.P, a.Side, sgn * da * KelvinTan, (3f + da * 0.035f) * (0.7f + 0.6f * na), armA,
+                    b.P, b.Side, sgn * db * KelvinTan, (3f + db * 0.035f) * (0.7f + 0.6f * nb), armB);
+            }
+            // Diverging wave crests ("feathers") along each arm: short ridges running back from the
+            // cusp line toward the track at ~55 deg, as surface height (B) so they light as ripples.
+            if (Mathf.FloorToInt(a.D / featherSpacing) != Mathf.FloorToInt(b.D / featherSpacing))
+            {
+                Vector3 trackFwd = Vector3.Up.Cross(a.Side).Normalized();
+                foreach (float sgn in new[] { -1f, 1f })
+                {
+                    // Irregular, like real crests in a seaway: jitter height, angle and length.
+                    float j1 = Noise(a.D / 7.3f + sgn * 3.1f + seed), j2 = Noise(a.D / 5.1f + sgn * 9.7f + seed);
+                    float h = 0.8f * Mathf.Exp(-ageA / 45f) * Mathf.Clamp(v / 8f, 0.2f, 1.2f) * (0.5f + j1);
+                    float ang = Mathf.DegToRad(55f + (j2 - 0.5f) * 20f);
+                    Vector3 cusp = a.P + a.Side * (sgn * da * KelvinTan);
+                    Vector3 dir = (-a.Side * sgn * Mathf.Sin(ang) - trackFwd * Mathf.Cos(ang)).Normalized();
+                    Vector3 dirSide = dir.Cross(Vector3.Up).Normalized();
+                    float len = da * KelvinTan * (0.3f + 0.45f * j2);
+                    var top = new Color(0f, 0f, h / HumpScale);
+                    var tail = new Color(0f, 0f, h * 0.25f / HumpScale);
+                    Strip(im, cusp, dirSide, 0f, 2.5f + da * 0.01f, top, cusp + dir * len, dirSide, 0f, 4f + da * 0.02f, tail);
+                }
+            }
         }
-        // Bow wave: two foam wedges peeling off the bow along the hull. Each wedge ends exactly where
-        // its Kelvin arm starts (stern point, same offset, width and intensity), so the two read as
-        // one unbroken line.
-        Vector3 bow = ship.GlobalPosition + fwd * ship.Length * 0.5f;
-        bow.Y = 0f;
+        // Bow wave: a band hugging the hull's waterline from the stem, curling off the shoulder and
+        // fading by midships, with a low raised crest (B). It then runs, faint, into the Kelvin arm.
         Vector3 stern = _pts[0].P;
         float armOffset0 = sternToBow * KelvinTan;
-        float armWidth0 = 4f + sternToBow * 0.05f;
-        var armColor0 = new Color(0.65f, 0f, 0f);
+        float armWidth0 = 3f + sternToBow * 0.035f;
+        var armColor0 = new Color(ArmFoam * 0.7f, 0f, 0f);
+        float speedK = Mathf.Clamp(v / 11f, 0.2f, 1.3f);
         foreach (float sgn in new[] { -1f, 1f })
         {
-            Vector3 mid = bow - fwd * ship.Length * 0.3f + side * sgn * (ship.Beam * 0.5f + 3f);
-            Vector3 aft = stern + side * sgn * armOffset0;
-            Strip(im, bow, side, 0f, 2f, new Color(1f, 0.6f, 0f), mid, side, 0f, 4.5f, new Color(0.9f, 0.3f, 0f));
-            Strip(im, mid, side, 0f, 4.5f, new Color(0.9f, 0.3f, 0f), aft, side, 0f, armWidth0, armColor0);
+            const int steps = 12;
+            Vector3 prevP = default;
+            float prevO = 0f, prevW = 0f;
+            Color prevC = default;
+            for (int s = 0; s <= steps; s++)
+            {
+                float t = Mathf.Lerp(0.995f, 0.5f, (float)s / steps); // hull station (1 = stem)
+                float back = 0.995f - t;
+                Vector3 p = ship.GlobalPosition + fwd * (ship.Length * (t - 0.5f));
+                p.Y = 0f;
+                float o = sgn * (ship.HalfBeamAt(t) + 2f + back * back * ship.Length * 0.25f);
+                float w = 3f + back * 14f;
+                float n = Noise(ship.Odometer / 9f + s * 0.7f + sgn * 17f + seed);
+                // Strongest at the shoulder, fading by midships; flickers with the hull's passage.
+                // Strongest from the shoulder back, then thinning toward midships.
+                float k = Mathf.SmoothStep(0f, 0.06f, back) * Mathf.Lerp(1f, 0.45f, Mathf.SmoothStep(0.1f, 0.495f, back)) * speedK;
+                var c = new Color(Mathf.Min(k * (0.55f + 0.6f * n), 1f), 0.35f * k, 0.9f * k * speedK / HumpScale);
+                if (s > 0) Strip(im, prevP, side, prevO, prevW, prevC, p, side, o, w, c);
+                prevP = p; prevO = o; prevW = w; prevC = c;
+            }
+            Strip(im, prevP, side, prevO, prevW, prevC, stern, side, sgn * armOffset0, armWidth0, armColor0);
         }
         // Spray foam patches (R foam, G churn) and the stern hump (B = height / HumpScale).
         if (ship.Spray != null)
@@ -183,6 +229,26 @@ public partial class WakeSystem : Node3D
             }
         }
         im.SurfaceEnd();
+    }
+
+    /// <summary>Peak foam on the Kelvin arms (they are mostly waves, not foam).</summary>
+    private const float ArmFoam = 0.32f;
+
+    /// <summary>Smooth 1D value noise in 0-1.</summary>
+    private static float Noise(float x)
+    {
+        int i = Mathf.FloorToInt(x);
+        float f = x - i;
+        f = f * f * (3f - 2f * f);
+        return Mathf.Lerp(Hash(i), Hash(i + 1), f);
+    }
+
+    private static float Hash(int n)
+    {
+        uint h = (uint)n * 747796405u + 2891336453u;
+        h = ((h >> (int)((h >> 28) + 4u)) ^ h) * 277803737u;
+        h = (h >> 22) ^ h;
+        return (h & 0xFFFFFF) / (float)0xFFFFFF;
     }
 
     /// <summary>Metres of stern hump per unit of the wake texture's B channel (matches the ocean shader).</summary>

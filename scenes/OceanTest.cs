@@ -396,6 +396,9 @@ public partial class OceanTest : Node3D
             SetDebugView(mode);
             await Shot($"{tag}_m{mode}_a_close", s0.GlobalPosition - s0.Forward * 180f, yawBehind + 25f, 260f, -22f);
             await Shot($"{tag}_m{mode}_b_top", s0.GlobalPosition - s0.Forward * 300f, yawBehind, 900f, -85f);
+            // Same framing as Takeru's reference photo: from ahead on the starboard quarter, looking down ~40 deg.
+            float yawRef = Mathf.RadToDeg(Mathf.Atan2(s0.Forward.X, s0.Forward.Z)) - 60f;
+            await Shot($"{tag}_m{mode}_c_ref", s0.GlobalPosition - s0.Forward * 20f, yawRef, 230f, -40f);
         }
         SetDebugView(0);
         GetTree().Quit();

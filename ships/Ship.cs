@@ -173,6 +173,9 @@ public partial class Ship : Node3D
 
     // --- placeholder geometry -----------------------------------------------------------------
 
+    /// <summary>Waterline half-beam at hull station t (0 = transom, 1 = stem).</summary>
+    public float HalfBeamAt(float t) => Mathf.Max(HalfBeam(t), 0.15f);
+
     private float HalfBeam(float t)
     {
         float bowTaper = 1f - Mathf.Pow(Mathf.Max(t - 0.5f, 0f) / 0.5f, 1.7f);

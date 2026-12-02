@@ -52,6 +52,12 @@ varying vec3 v_world_flat;
 varying float v_spacing;
 varying float v_height;
 
+uniform float ripple_strength = 1.0;
+
+float srgb_to_lin(float c) {
+	return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+}
+
 vec2 terrain_uv(vec2 xz) {
 	return (xz - terrain_rect.xy) / terrain_rect.zw;
 }
@@ -94,10 +100,8 @@ void vertex() {
 	// Stern hump behind fast ships: the wake texture's B channel holds height / hump_scale.
 	vec2 wuv = (wp.xz - wake_rect.xy) / wake_rect.zw;
 	if (all(greaterThan(wuv, vec2(0.0))) && all(lessThan(wuv, vec2(1.0)))) {
-		float b = textureLod(wake_tex, wuv, 0.0).b;
 		// The wake viewport stores sRGB-encoded values; decode back to the linear height written.
-		b = b <= 0.04045 ? b / 12.92 : pow((b + 0.055) / 1.055, 2.4);
-		disp.y += b * hump_scale;
+		disp.y += srgb_to_lin(textureLod(wake_tex, wuv, 0.0).b) * hump_scale;
 	}
 	v_world_flat = wp;
 	v_height = disp.y;
@@ -139,9 +143,24 @@ void fragment() {
 	vec3 view_dir = normalize(cam - world_pos);
 
 	// --- foam: crest + shoreline + wakes, broken up by a foam pattern
-	vec2 wake_uv = (xz - wake_rect.xy) / wake_rect.zw;
+	// Warp the lookup by a few metres with low-frequency noise (moved by the waves' own normals), so
+	// wake edges come out ragged and wandering instead of ruled straight.
+	vec2 warp = (vec2(texture(foam_pattern, xz / 97.0).r, texture(foam_pattern, xz / 61.0 + 0.37).r) - 0.5) * 9.0
+		+ (vec2(texture(foam_pattern, xz / 23.0 + 0.71).r, texture(foam_pattern, xz / 19.0).r) - 0.5) * 3.0
+		+ n.xz * 4.0;
+	vec2 wake_uv = (xz + warp - wake_rect.xy) / wake_rect.zw;
 	float wake_in = step(0.0, wake_uv.x) * step(wake_uv.x, 1.0) * step(0.0, wake_uv.y) * step(wake_uv.y, 1.0);
 	vec4 wake = texture(wake_tex, wake_uv) * wake_in;
+	// Wake height (B: hump, bow-wave crest, diverging-wave ripples) tilts the normal so it lights as waves.
+	{
+		vec2 px = 1.0 / vec2(textureSize(wake_tex, 0));
+		float hx = srgb_to_lin(texture(wake_tex, wake_uv + vec2(px.x, 0.0)).b) - srgb_to_lin(texture(wake_tex, wake_uv - vec2(px.x, 0.0)).b);
+		float hz = srgb_to_lin(texture(wake_tex, wake_uv + vec2(0.0, px.y)).b) - srgb_to_lin(texture(wake_tex, wake_uv - vec2(0.0, px.y)).b);
+		vec2 slope = vec2(hx, hz) * hump_scale / (2.0 * px * wake_rect.zw);
+		n = normalize(n + vec3(-slope.x, 0.0, -slope.y) * wake_in * ripple_strength);
+	}
+	// Churned water is lumpy: vary its strength (never down to a gap) at a few tens of metres.
+	wake.r *= mix(0.4, 1.0, smoothstep(0.25, 0.75, texture(foam_pattern, xz / 31.0 + n.xz * 0.2).r));
 
 	float sd = shore_dist(xz);
 	float shore_band = sin(sd * 0.21 - TIME * 1.15 + texture(foam_pattern, xz / 230.0).r * 6.0) * 0.5 + 0.5;
