@@ -146,6 +146,13 @@ public partial class ModelRig : Node
 
     public IEnumerable<string> DeployGroups => _groups.Keys;
 
+    /// <summary>Chaff: hides the cartridge in tube n (1-based) of a launcher ("Chaff_S", "Chaff_P") once fired;
+    /// reload shows it again. The tube stays open and empty.</summary>
+    public void SetChaffRound(string launcher, int n, bool loaded)
+    {
+        if (Model.FindChild($"{launcher}_Round_{n}", true, false) is Node3D r) r.Visible = loaded;
+    }
+
     private void ApplyGroups()
     {
         foreach (var (n, rest, g) in _covers)

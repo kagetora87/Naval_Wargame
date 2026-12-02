@@ -25,6 +25,9 @@ p.cyl((0, 7.3, GZ), (0, 7.38, GZ), 1.42, BLACK, seg=24)
 for i in range(16):
     a = 2 * math.pi * i / 16
     p.cyl((1.46 * math.cos(a), 7.29, GZ + 1.46 * math.sin(a)), (1.46 * math.cos(a), 7.35, GZ + 1.46 * math.sin(a)), 0.03, METAL, seg=6)   # hold-down bolts outside the seal ring
+for i in range(36):
+    a = 2 * math.pi * i / 36
+    p.box((1.52 * math.cos(a), 7.15, GZ + 1.52 * math.sin(a)), (0.06, 0.3, 0.1), PAINT, yaw=-math.degrees(a))   # shroud flutes
 p.build(gun, (0, 7.0, GZ))
 
 tr = Part("Mk110_Train")
@@ -33,22 +36,20 @@ def gring(y, pts):
     full = pts + [(-x, z) for x, z in reversed(pts[1:-1])]
     return [O + Vector((x, y, z)) for x, z in full]
 # faceted low-RCS cupola (9 facets): wedge front, sloped sides, flat back
-cb = [(0, -2.7), (1.25, -1.55), (1.8, 0.1), (1.8, 2.0), (0, 2.0)]
-cm = [(0, -2.15), (1.05, -1.2), (1.5, 0.25), (1.5, 1.95), (0, 1.95)]
-ct = [(0, -1.25), (0.6, -0.85), (1.05, 0.35), (1.05, 1.85), (0, 1.85)]
+cb = [(0, -2.3), (0.55, -2.3), (1.75, -1.0), (1.85, 0.6), (1.5, 1.9), (0, 2.0)]
+cm = [(0, -2.05), (0.5, -2.05), (1.5, -0.9), (1.6, 0.6), (1.3, 1.75), (0, 1.85)]
+ct = [(0, -1.0), (0.42, -1.0), (0.9, -0.5), (1.0, 0.5), (0.8, 1.4), (0, 1.5)]
 tr.cyl(O + Vector((0, -0.02, 0)), O + Vector((0, 0.06, 0)), 1.38, BLACK, seg=24)   # training bearing / weather seal
 tr.loft_rings([gring(0.06, cb), gring(1.2, cm), gring(2.45, ct)], PAINT)
 # barrel slot: dark vertical recess strip on the front facets
-for (y0, y1, z0, z1) in ((0.35, 1.2, -2.62, -2.1), (1.2, 2.43, -2.1, -1.2)):
+for (y0, y1, z0, z1) in ((0.3, 1.2, -2.25, -2.07), (1.2, 2.43, -2.07, -1.02)):
     tr.prism([O + Vector((-0.26, y0, z0 + 0.04)), O + Vector((0.26, y0, z0 + 0.04)), O + Vector((0.26, y0, z0 + 0.3)), O + Vector((-0.26, y0, z0 + 0.3))],
              [O + Vector((-0.26, y1, z1 + 0.04)), O + Vector((0.26, y1, z1 + 0.04)), O + Vector((0.26, y1, z1 + 0.3)), O + Vector((-0.26, y1, z1 + 0.3))], BLACK)
 # top fire-control dome bump starboard-front, access door + handrail on the back, vent grille
-tr.cyl(O + Vector((0.5, 2.45, -0.4)), O + Vector((0.5, 2.6, -0.4)), 0.3, PAINT, seg=16)
-tr.dome(O + Vector((0.5, 2.6, -0.4)), 0.28, DOME, seg=16, rings=4)
-tr.box(O + Vector((0, 1.1, 2.0)), (1.0, 1.6, 0.06), PAINT)
-tr.tube([O + Vector((-0.6, 0.9, 1.96)), O + Vector((-0.6, 0.9, 2.1)), O + Vector((-0.6, 2.0, 2.1)), O + Vector((-0.6, 2.0, 1.92))], 0.025, METAL)   # grab rail with standoffs
-tr.box(O + Vector((1.55, 1.0, 1.0)), (0.05, 0.5, 1.2), LOUVRE, roll=14.7)
-tr.box(O + Vector((-1.55, 1.0, 1.0)), (0.05, 0.5, 1.2), LOUVRE, roll=-14.7)
+tr.box(O + Vector((0, 1.1, 1.95)), (1.0, 1.6, 0.06), PAINT)
+tr.tube([O + Vector((-0.6, 0.9, 1.9)), O + Vector((-0.6, 0.9, 2.05)), O + Vector((-0.6, 2.0, 2.05)), O + Vector((-0.6, 2.0, 1.78))], 0.025, METAL)   # grab rail with standoffs
+tr.box(O + Vector((1.66, 1.0, 0.9)), (0.05, 0.5, 1.0), LOUVRE, roll=10.5)
+tr.box(O + Vector((-1.66, 1.0, 0.9)), (0.05, 0.5, 1.0), LOUVRE, roll=-10.5)
 gtr = tr.build(gun, (0, 7.0, GZ))
 
 el = Part("Mk110_Elev")
@@ -63,6 +64,8 @@ ring_i = [mz + Vector((0.045 * math.cos(2 * math.pi * k / 20), 0.045 * math.sin(
 el.loft_rings([ring_o, ring_i], METAL, cap0=False, cap1=False)                              # muzzle face with the bore opening
 el.cyl(mz + Vector((0, 0, 0.6)), mz + Vector((0, 0, 0.3)), 0.045, BLACK, seg=20)            # 57 mm bore, recessed
 el.box(E + Vector((0, 0, -1.75)), (0.42, 0.3, 0.25), BLACK)                            # slot seal plate
+el.cyl(E + Vector((0, 0.16, -1.55)), E + Vector((0, 0.24, -1.55)), 0.13, PAINT, seg=12)       # radome mount on the cradle
+el.dome(E + Vector((0, 0.24, -1.55)), 0.2, DOME, seg=16, rings=6, base_y=-0.05)                 # fire-control radome
 gel = el.build(gtr, tuple(E))
 empty("Mk110_Muzzle", tuple(E + Vector((0, 0, -4.12))), gel)
 
@@ -337,13 +340,19 @@ def rail_run(pts, y0, h=1.1, spacing=1.6):
     for hh, r in ((h, 0.025), (h * 0.5, 0.012)):
         rail.tube([(x, yy(z) + hh, z) for x, z in seg], r, PAINT if hh == h else BLACK, seg=4)
 
-fz = [-62.0, -58, -55, -50, -45, -40, -35, -30.5]
+def edge_run(z0, z1):
+    zs = [z0 + k * 1.6 for k in range(int((z1 - z0) / 1.6) + 1)]
+    if z1 - zs[-1] > 0.3:
+        zs.append(z1)
+    return zs
+fz_a = edge_run(-61.0, -57.6)                # bow, ahead of the scupper gap
+fz_b = edge_run(-56.4, 31.6)                 # scupper gap at -57.6..-56.4, then unbroken to the flight deck
 for s in (1, -1):
-    rail_run([(s * (deck_hb(z) - 0.15), z) for z in fz], lambda z: deck_y(z))
+    for fz in (fz_a, fz_b):
+        rail_run([(s * (deck_hb(z) - 0.15), z) for z in fz], lambda z: deck_y(z), spacing=1.6)
     
     # hangar roof edge and side-deck outboard edge
     rail_run([(s * 10.0, 11.2), (s * 10.0, 31.0)], 15.5)
-    rail_run([(s * 15.6, 8.0), (s * 15.6, 31.8)], 9.0)
     # bridge wing
     rail_run([(s * 10.4, 4.5), (s * 12.4, 4.5), (s * 12.4, 10.0)], 13.0)
 rail_run([(-10.0, 31.8), (10.0, 31.8)], 15.5)
@@ -394,14 +403,6 @@ for s in (1, -1):
     for k, z in enumerate((13.0, 14.4, 15.8, 17.2, 26.0, 27.4)):
         fit.cyl((s * 13.8, 9.55, z - 0.5), (s * 13.8, 9.55, z + 0.5), 0.36, WHITE, seg=12)
         fit.box((s * 13.8, 9.15, z), (0.9, 0.3, 1.1), PAINT)
-    for k in range(2):
-        z = 16.5 + k * 2.6
-        fit.box((s * 13.4, 9.35, z), (1.0, 0.7, 1.0), PAINT, chamfer=0.12)
-        for i in range(6):
-            a = 2 * math.pi * i / 6
-            q = Vector((s * 13.4 + 0.28 * math.cos(a), 9.7, z + 0.28 * math.sin(a)))
-            fit.cyl(q, q + Vector((s * 0.35, 0.75, 0)), 0.09, PAINT, seg=8)
-            fit.cyl(q + Vector((s * 0.35, 0.75, 0)), q + Vector((s * 0.37, 0.79, 0)), 0.085, RED, seg=8)
     for z in (8.0, 20.0, 26.0):
         fit.box((s * 6.0, 15.85, z), (1.6, 0.7, 1.2), PAINT, chamfer=0.1)
         fit.box((s * 6.0 + s * 0.81, 15.8, z), (0.02, 0.45, 1.0), LOUVRE)
@@ -500,6 +501,39 @@ for z in [14.0 + 2.0 * k for k in range(9)]:
 for x in (-6.0, 2.0):
     ns.box((x, 14.35, 22.0), (0.3, 0.1, 15.0), WHITE)                   # light fittings
 ns.build(root, (0, 0, 0))
+
+# ---------------------------------------------------------------- chaff launchers on the bridge-wing sponsons
+def chaff(side):
+    nm = "Chaff_" + ("S" if side > 0 else "P")
+    base_c = Vector((side * 11.2, 13.0, 8.6))
+    holder = empty(nm, tuple(base_c), root)
+    cp = Part(nm + "_Launcher")
+    cp.box(base_c + Vector((0, 0.12, 0)), (0.9, 0.24, 1.2), PAINT, chamfer=0.06)          # foot
+    k = 0
+    for bank, elev in ((0, 45.0), (1, 60.0)):                                             # Mk 137: 45 and 60 deg banks
+        for j in range(3):
+            zoff = -0.36 + 0.36 * j
+            root_p = base_c + Vector((side * (-0.18 + 0.36 * bank), 0.3 + 0.12 * bank, zoff))
+            d = Vector((side * math.cos(math.radians(elev)), math.sin(math.radians(elev)), 0))
+            mouth = root_p + d * 1.25
+            cp.cyl(root_p, mouth, 0.085, DARK, seg=12, cap1=False)                         # tube, open mouth
+            cp.cyl(root_p + d * 0.02, mouth - d * 0.01, 0.07, BLACK, seg=12)               # dark bore
+            cp.cyl(mouth - d * 0.04, mouth, 0.095, PAINT, seg=12, cap0=False, cap1=False)  # muzzle ring
+            # muzzle face as a ring so the bore stays open
+            ax = d.orthogonal().normalized(); bx = d.cross(ax).normalized()
+            ro = [mouth + (ax * math.cos(2 * math.pi * t / 12) + bx * math.sin(2 * math.pi * t / 12)) * 0.095 for t in range(12)]
+            ri = [mouth + (ax * math.cos(2 * math.pi * t / 12) + bx * math.sin(2 * math.pi * t / 12)) * 0.07 for t in range(12)]
+            cp.loft_rings([ro, ri], PAINT, cap0=False, cap1=False)
+            cp.cyl(root_p - d * 0.05, root_p + d * 0.1, 0.1, DARK, seg=12)                 # breech block
+            cp.box(root_p - Vector((0, 0.12, 0)), (0.12, 0.24, 0.12), DARK)                # support leg
+            k += 1
+            rd_ = Part(f"{nm}_Round_{k}")                                                  # cartridge, hidden once fired
+            rd_.cyl(mouth - d * 0.4, mouth - d * 0.08, 0.065, LOUVRE, seg=10)
+            rd_.build(holder, tuple(mouth - d * 0.08))
+            empty(f"{nm}_Muzzle_{k}", tuple(mouth), holder)
+    cp.build(holder, tuple(base_c))
+chaff(1)
+chaff(-1)
 
 # ---------------------------------------------------------------- RHIB in its starboard recess
 rh = Part("RHIB")
