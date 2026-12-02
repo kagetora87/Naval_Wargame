@@ -200,11 +200,13 @@ void sample_top(int i, vec2 xz, float far_mix, float far_k, out vec3 alb, out ve
 	vec3 p2 = texture(layer_packed, vec3(uv2, float(i))).rgb;
 	float m = mix(0.5, 0.8, far_mix);
 	alb = grade(i, mix(a1, a2, m));
+	nrm = (n1.xy * 2.0 - 1.0) * mix(0.6, 0.4, far_mix);
 	if (i == L_GRASS || i == L_DRY) {
 		vec3 mean = grade(i, textureLod(layer_albedo, vec3(uv1, float(i)), 9.0).rgb);
 		alb = mix(alb, mean, 0.5 * clamp(far_k, 0.0, 1.0));
+		// The scan's 3 m normal map also reads as a ripple from RTS height: keep it only up close.
+		nrm *= mix(1.0, 0.15, clamp(far_k, 0.0, 1.0));
 	}
-	nrm = (n1.xy * 2.0 - 1.0) * mix(0.6, 0.4, far_mix);
 	pk = mix(p1, p2, m);
 }
 
