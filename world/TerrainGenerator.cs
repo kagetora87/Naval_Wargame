@@ -456,7 +456,8 @@ public sealed class TerrainGenerator
                 if (h[i] < 0.5f && s.Kind != SiteKind.Plateau) continue; // never fill the sea
                 float target = s.Height + _n3.Fbm(w.X / 220f, w.Y / 220f, 2) * 1.2f;
                 h[i] = Mathf.Lerp(h[i], target, k * strength);
-                if (flatMask != null) flatMask[i] = MathF.Max(flatMask[i], Mathf.SmoothStep(0.2f, 0.9f, k));
+                // Outer margin (the cut/fill embankment) carries 0.3 so the shader keeps it grassy, not rock.
+                if (flatMask != null) flatMask[i] = MathF.Max(flatMask[i], MathF.Max(Mathf.SmoothStep(0.2f, 0.9f, k), 0.3f * Mathf.SmoothStep(0f, 0.12f, k)));
             }
         }
     }

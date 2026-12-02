@@ -34,11 +34,11 @@ uniform int debug_view = 0;
 const float TILE[NLAYERS] = float[](9.0, 3.2, 3.0, 3.0, 3.0, 26.0, 4.0);
 const vec3 TINT[NLAYERS] = vec3[](
 	vec3(3.70, 4.43, 5.39),
-	vec3(1.567, 1.631, 1.716),
+	vec3(1.08, 1.10, 1.12),
 	vec3(0.340, 0.726, 0.334),
 	vec3(0.885, 0.882, 0.661),
 	vec3(0.384, 0.467, 0.536),
-	vec3(1.953, 1.973, 1.558),
+	vec3(1.62, 1.60, 1.26),
 	vec3(0.474, 0.521, 0.579)
 );
 const float MEANLUM[NLAYERS] = float[](0.0356, 0.1734, 0.2401, 0.2443, 0.2966, 0.2438, 0.1514);
@@ -128,6 +128,14 @@ float rock_noise(vec3 p) {
 
 const float ROCK_AMP = 6.5;
 
+// Fine rock detail for the fragment shader (metres): thin bedding ledges plus blocky joints.
+float rock_fine(vec3 p) {
+	float a = vnoise3(vec3(p.x / 9.0, p.y / 2.1, p.z / 9.0));
+	float b = vnoise3(p / 3.3 + 1.7);
+	float c = vnoise3(vec3(p.x / 1.4, p.y / 4.0, p.z / 1.4) + 5.2);
+	return smoothstep(0.42, 0.58, a) * 0.5 + smoothstep(0.35, 0.65, b) * 0.3 + c * 0.2 - 0.5;
+}
+
 vec3 surf(vec2 xz, float d, out float disp_n) {
 	float h = height_cont(xz, d);
 	vec2 nn = textureLod(normal_tex, terrain_uv(xz), 0.0).xy * 2.0 - 1.0;
@@ -190,9 +198,9 @@ void sample_top(int i, vec2 xz, float far_mix, out vec3 alb, out vec2 nrm, out v
 	vec3 n1 = texture(layer_normal, vec3(uv1, float(i))).rgb;
 	vec3 p1 = texture(layer_packed, vec3(uv1, float(i))).rgb;
 	vec3 p2 = texture(layer_packed, vec3(uv2, float(i))).rgb;
-	float m = mix(0.35, 0.8, far_mix);
+	float m = mix(0.5, 0.8, far_mix);
 	alb = grade(i, mix(a1, a2, m));
-	nrm = (n1.xy * 2.0 - 1.0) * (1.0 - far_mix * 0.6);
+	nrm = (n1.xy * 2.0 - 1.0) * mix(0.6, 0.4, far_mix);
 	pk = mix(p1, p2, m);
 }
 
@@ -207,15 +215,15 @@ void sample_tri(int i, vec3 wp, vec3 n, out vec3 alb, out vec3 nofs, out vec3 pk
 	vec3 ax = texture(layer_albedo, vec3(ux, float(i))).rgb;
 	vec3 ay = texture(layer_albedo, vec3(uy, float(i))).rgb;
 	vec3 az = texture(layer_albedo, vec3(uz, float(i))).rgb;
-	vec3 ax2 = texture(layer_albedo, vec3(ux * 0.21 + 0.3, float(i))).rgb;
-	vec3 az2 = texture(layer_albedo, vec3(uz * 0.21 + 0.7, float(i))).rgb;
+	vec3 ax2 = texture(layer_albedo, vec3(rot(ux, 0.9) * 0.27 + 0.3, float(i))).rgb;
+	vec3 az2 = texture(layer_albedo, vec3(rot(uz, 2.3) * 0.27 + 0.7, float(i))).rgb;
 	vec2 nx = texture(layer_normal, vec3(ux, float(i))).xy * 2.0 - 1.0;
 	vec2 ny = texture(layer_normal, vec3(uy, float(i))).xy * 2.0 - 1.0;
 	vec2 nz = texture(layer_normal, vec3(uz, float(i))).xy * 2.0 - 1.0;
 	vec3 px = texture(layer_packed, vec3(ux, float(i))).rgb;
 	vec3 py = texture(layer_packed, vec3(uy, float(i))).rgb;
 	vec3 pz = texture(layer_packed, vec3(uz, float(i))).rgb;
-	alb = grade(i, mix(ax, ax2, 0.45) * bw.x + ay * bw.y + mix(az, az2, 0.45) * bw.z);
+	alb = grade(i, mix(ax, ax2, 0.6) * bw.x + ay * bw.y + mix(az, az2, 0.6) * bw.z);
 	// Whiteout-style: tangent normal offsets mapped onto each projection plane.
 	nofs = vec3(0.0, nx.y, nx.x) * bw.x
 		+ vec3(ny.x, 0.0, ny.y) * bw.y
@@ -249,13 +257,16 @@ void fragment() {
 
 	// --- layer weights ---
 	float w[NLAYERS];
-	float cliff_w = smoothstep(0.2, 0.3, s) * (1.0 - smoothstep(0.05, 0.4, road));
+	float cliff_w = smoothstep(0.2, 0.3, s) * (1.0 - smoothstep(0.05, 0.4, road)) * (1.0 - smoothstep(0.02, 0.3, flat_m));
 	float scree_w = smoothstep(0.11, 0.19, s + (m3 - 0.5) * 0.06) * (1.0 - cliff_w * 0.7) * (0.75 + dep * 1.8) + smoothstep(380.0, 650.0, h) * 0.5;
 	float veg = 1.0 - cliff_w;
 	float dry_w = veg * smoothstep(0.1, 0.2, s) * smoothstep(0.45, 0.65, m2) * (1.0 - smoothstep(0.5, 0.75, flow)) * 0.6;
 	dry_w = max(dry_w, veg * smoothstep(0.62, 0.8, macro + (h > 420.0 ? 0.25 : 0.0)) * 0.7);
+	// Small dry and bare patches close up (break the grass carpet).
+	float pz = texture(macro_noise, rot(wp.xz, 1.3) / 23.0 + 0.61).r;
+	dry_w = max(dry_w, veg * smoothstep(0.58, 0.72, pz) * 0.75 * (1.0 - far_mix));
 	float grass_w = veg * (1.0 - smoothstep(0.14, 0.22, s)) * (0.9 + flow * 0.8 + flat_m * 0.4) * (1.0 - smoothstep(350.0, 600.0, h) * 0.6);
-	float dirt_w = veg * (smoothstep(0.55, 0.85, flow) * 0.9 + smoothstep(0.3, 0.75, road) * 1.6 + forest * 0.35 + smoothstep(0.7, 0.85, m3 * 0.5 + m2 * 0.5) * 0.5);
+	float dirt_w = veg * (smoothstep(0.55, 0.85, flow) * 0.9 + smoothstep(0.5, 0.85, road + (m3 - 0.5) * 0.35) * 1.4 + forest * 0.35 + smoothstep(0.7, 0.85, m3 * 0.5 + m2 * 0.5) * 0.5 + smoothstep(0.74, 0.86, pz) * 0.6 * (1.0 - far_mix));
 	float beach_zone = (1.0 - smoothstep(3.5, 6.5, h + (m3 - 0.5) * 3.0)) * (1.0 - smoothstep(0.1, 0.2, s)) * (1.0 - cliffc * 0.85);
 	float sand_w = beach_zone * 2.5 + (h < -0.6 ? (1.0 - smoothstep(0.1, 0.2, s)) * 1.2 : 0.0);
 	float wet_band = (1.0 - smoothstep(1.0, 4.5, h + (m3 - 0.5) * 2.0)) * smoothstep(-6.0, -0.5, h);
@@ -342,6 +353,15 @@ void fragment() {
 		+ vec3(texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.xy).r - b1, 0.0, texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.yx).r - b1) * 0.8;
 	no -= bump * vegw * (1.0 - far_mix * 0.7);
 	vec3 Nw = normalize(N + no * mix(0.9, 0.35, far_mix));
+	// Fine rock relief per pixel (below the vertex grid): bedding ledges every ~2 m, blocky fracture.
+	float rnear = rk * (1.0 - smoothstep(350.0, 900.0, dist));
+	if (rnear > 0.01) {
+		float r0 = rock_fine(wp);
+		vec3 g = vec3(rock_fine(wp + vec3(0.25, 0.0, 0.0)) - r0, rock_fine(wp + vec3(0.0, 0.25, 0.0)) - r0, rock_fine(wp + vec3(0.0, 0.0, 0.25)) - r0) / 0.25;
+		g -= N * dot(g, N);
+		Nw = normalize(Nw - g * 0.9 * rnear);
+		col *= mix(1.0, mix(0.55, 1.12, smoothstep(-0.3, 0.3, r0)), rnear);
+	}
 	if (debug_view == 1) col = vec3(slope * 2.0, flow, dep);
 	if (debug_view == 2) col = vec3(fract(v_morph), floor(v_morph) / 10.0, 0.0);
 

@@ -43,7 +43,7 @@ public partial class Forest : Node3D
         // Species tone: alder pushed toward the lush green of the reference, spruce darker.
         var tones = new Dictionary<string, Vector3>
         {
-            ["alder"] = new(0.92f, 1.05f, 0.85f), ["spruce"] = new(0.85f, 0.95f, 0.9f), ["poplar"] = new(0.9f, 1.02f, 0.82f),
+            ["alder"] = new(0.92f, 1.05f, 0.85f), ["spruce"] = new(1.1f, 1.2f, 1.1f), ["poplar"] = new(0.9f, 1.02f, 0.82f),
         };
         foreach (string name in new[] { "alder_a", "alder_d", "spruce_a", "spruce_b", "poplar_a", "poplar_c" })
         {
@@ -124,7 +124,7 @@ public partial class Forest : Node3D
             if (p < 0.01f && road < 0.05f && flat < 0.1f && hh < 380f)
             {
                 float dx = (h[i + 1] - h[i - 1]) / (2 * cell), dz = (h[i + n] - h[i - n]) / (2 * cell);
-                if (dx * dx + dz * dz < 0.09f) p = 0.0015f * Mathf.SmoothStep(0.1f, 0.6f, lone.Fbm(wx / 400f, wz / 400f, 3) * 0.5f + 0.5f) * 4f;
+                if (dx * dx + dz * dz < 0.09f) p = 0.0008f * Mathf.SmoothStep(0.1f, 0.6f, lone.Fbm(wx / 400f, wz / 400f, 3) * 0.5f + 0.5f) * 4f;
             }
             if (rng.Randf() >= p) continue;
             // Species: alder dominant; spruce on higher, cooler ground; poplar columns near roads and pads.

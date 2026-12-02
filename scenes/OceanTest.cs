@@ -409,6 +409,24 @@ public partial class OceanTest : Node3D
         string path = $"res://captures/{name}.png";
         img.SavePng(path);
         GD.Print("captured ", ProjectSettings.GlobalizePath(path));
+        if (System.Environment.GetEnvironmentVariable("TERRAIN_FPS") == "1" && _islands != null) await TerrainFps(name);
+    }
+
+    /// <summary>Frame time at the current view with everything on, trees hidden, all land hidden, then on again.</summary>
+    private async Task TerrainFps(string name)
+    {
+        var res = new List<string>();
+        foreach (var (label, land, trees) in new[] { ("on", true, true), ("no-trees", true, false), ("no-land", false, false), ("on", true, true) })
+        {
+            _islands.Visible = land;
+            if (_islands.Forest != null) _islands.Forest.Visible = trees;
+            await WaitSeconds(1f);
+            ulong f0 = (ulong)Engine.GetFramesDrawn(), t0 = Time.GetTicksUsec();
+            await WaitSeconds(3f);
+            double ms = (Time.GetTicksUsec() - t0) / 1000.0 / ((ulong)Engine.GetFramesDrawn() - f0);
+            res.Add($"{label} {ms:0.00} ms");
+        }
+        GD.Print($"terrain-fps {name}: {string.Join(", ", res)} (adapter: {RenderingServer.GetVideoAdapterName()})");
     }
 
     /// <summary>Close and overhead views of one ship's wake, each in normal, raw-wake and foam debug views.</summary>
