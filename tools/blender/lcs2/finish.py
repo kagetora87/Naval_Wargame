@@ -38,7 +38,7 @@ tinted("white", (215, 215, 210), 0.5)
 tinted("orange", (230, 95, 20), 0.5)
 tinted("red", (190, 40, 30), 0.5)
 tinted("fitdark", (98, 98, 95), 0.6)
-tinted("interior", (62, 63, 64), 0.7)
+tinted("interior", (84, 83, 80), 0.7)
 
 # material -> (texture set, normal set, uv mode, tile metres, alpha)
 MATS = {

@@ -119,9 +119,9 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
     blot = fbm((N, N), (3, 3), 5)
     # per-plate tint
     pid = (np.floor(xx / 3.6) + np.floor(yy / 2.4) * 2).astype(int)
-    tint = rng.normal(0, 0.035, 64)[pid % 64]
+    tint = rng.normal(0, 0.05, 64)[pid % 64]
     alb = np.ones((N, N, 3)) * srgb(base_rgb)
-    alb *= (1 + (blot - 0.5) * 0.16 + tint)[..., None]
+    alb *= (1 + (blot - 0.5) * 0.05 + tint)[..., None]
     # faint vertical streaks (weather), mostly downward
     st = blur(rng.random((N, N)) ** 6, 1, axis=1)
     st = blur(st, 40, axis=0) * fbm((N, N), (2, 6), 3)
@@ -149,7 +149,7 @@ paint_set("radome", (168, 170, 170), N=512, tile=4.0, seams=False, rough0=0.4)
 def deck_base(N, ppu, xx, yy, walk=True):
     grit = fbm((N, N), (int(N / 4), int(N / 4)), 2)
     blot = fbm((N, N), (4, 4), 5)
-    alb = np.ones((N, N, 3)) * srgb((58, 60, 62))
+    alb = np.ones((N, N, 3)) * srgb((86, 87, 88))
     alb *= (1 + (blot - 0.5) * 0.14 + (grit - 0.5) * 0.12)[..., None]
     h = grit * 1.0
     rough = 0.85 - np.clip((blot - 0.6) * 0.8, 0, 0.2)
@@ -159,9 +159,9 @@ def deck_base(N, ppu, xx, yy, walk=True):
     # tie-down cups on a 1.2 m grid
     td = np.hypot(((xx + 0.6) % 1.2) - 0.6, ((yy + 0.6) % 1.2) - 0.6)
     cup = np.clip(1 - td * ppu / (0.12 * ppu), 0, 1)
-    cupm = (td < 0.12).astype(float)
+    cupm = (td < 0.12).astype(float) * 0.0          # tie-downs sit in the tile gaps, not in the tiles
     alb = alb * (1 - cupm[..., None]) + cupm[..., None] * srgb((48, 49, 50))
-    h -= cup * 2.0
+    h -= cup * 0.0
     return alb, h, rough
 
 N = 1024; T = 4.8; ppu = N / T
@@ -224,15 +224,13 @@ def side(starboard):
     y = 9.5 - vv / ppu_v
     zz = (63.7 - uu / ppu_u) if starboard else (-63.7 + uu / ppu_u)
     blot = fbm((H, W), (4, 40), 5)
-    alb = np.ones((H, W, 3)) * srgb((126, 124, 118)) * (1 + (blot - 0.5) * 0.08)[..., None]
+    alb = np.ones((H, W, 3)) * srgb((126, 124, 118)) * (1 + (blot - 0.5) * 0.03)[..., None]
     sm = np.maximum(line_mask(zz, 6.0, 1.2, ppu_u), line_mask(y - 0.6, 2.4, 1.2, ppu_v) * (y > 0.8))
     h = sm * 0.35 + (np.cos(zz / 0.6 * math.pi) * 0.5 + 0.5) * 0.06 * (y > 0.8)
     alb *= (1 - sm * 0.04)[..., None]
     # per-plate value variation and broad vertical weathering bands, readable from the RTS camera
-    pid = (np.floor(zz / 6.0) * 7 + np.floor((y - 0.6) / 2.4)).astype(int)
+    pid = (np.floor(zz / 2.4) * 13 + np.floor((y - 0.6) / 1.2)).astype(int)
     alb *= (1 + rng.normal(0, 0.06, 4096)[pid % 4096])[..., None]
-    bands = fbm((H, W), (2, 90), 4)
-    alb *= (1 - np.clip((bands - 0.42) * 0.5, 0, 0.16))[..., None]
     src = blur((rng.random(W) > 0.985).astype(float)[None, :], 1, axis=1)[0]
     length = 0.5 + rng.random(W) * 2.5
     st = np.zeros((H, W))

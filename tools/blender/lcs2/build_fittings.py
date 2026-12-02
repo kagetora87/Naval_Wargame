@@ -54,15 +54,15 @@ gtr = tr.build(gun, (0, 7.0, GZ))
 el = Part("Mk110_Elev")
 E = O + Vector((0, 1.45, -0.6))
 el.cyl(E + Vector((-0.3, 0, 0)), E + Vector((0.3, 0, 0)), 0.32, PAINT, seg=12)          # trunnion cradle
-el.cyl(E, E + Vector((0, 0, -1.6)), 0.24, PAINT, seg=12)                                # recoil jacket
-el.cyl(E + Vector((0, 0, -1.6)), E + Vector((0, 0, -3.7)), 0.2, PAINT, r1=0.12, seg=12)  # barrel
-el.cyl(E + Vector((0, 0, -3.7)), E + Vector((0, 0, -4.12)), 0.14, METAL, seg=16, cap1=False)    # muzzle sleeve, open end
+el.cyl(E, E + Vector((0, 0, -1.6)), 0.19, PAINT, seg=20)                                # recoil jacket
+el.cyl(E + Vector((0, 0, -1.6)), E + Vector((0, 0, -3.7)), 0.13, PAINT, r1=0.085, seg=20)  # barrel
+el.cyl(E + Vector((0, 0, -3.7)), E + Vector((0, 0, -4.12)), 0.1, METAL, seg=20, cap1=False)    # muzzle sleeve, open end
 mz = E + Vector((0, 0, -4.12))
-ring_o = [mz + Vector((0.14 * math.cos(2 * math.pi * k / 16), 0.14 * math.sin(2 * math.pi * k / 16), 0)) for k in range(16)]
-ring_i = [mz + Vector((0.0285 * math.cos(2 * math.pi * k / 16), 0.0285 * math.sin(2 * math.pi * k / 16), 0)) for k in range(16)]
+ring_o = [mz + Vector((0.1 * math.cos(2 * math.pi * k / 20), 0.1 * math.sin(2 * math.pi * k / 20), 0)) for k in range(20)]
+ring_i = [mz + Vector((0.045 * math.cos(2 * math.pi * k / 20), 0.045 * math.sin(2 * math.pi * k / 20), 0)) for k in range(20)]
 el.loft_rings([ring_o, ring_i], METAL, cap0=False, cap1=False)                              # muzzle face with the bore opening
-el.cyl(mz + Vector((0, 0, 0.6)), mz + Vector((0, 0, 0.03)), 0.0285, BLACK, seg=16)            # 57 mm bore, recessed
-el.box(E + Vector((0, 0, -1.75)), (0.5, 0.36, 0.25), BLACK)                            # slot seal plate
+el.cyl(mz + Vector((0, 0, 0.6)), mz + Vector((0, 0, 0.3)), 0.045, BLACK, seg=20)            # 57 mm bore, recessed
+el.box(E + Vector((0, 0, -1.75)), (0.42, 0.3, 0.25), BLACK)                            # slot seal plate
 gel = el.build(gtr, tuple(E))
 empty("Mk110_Muzzle", tuple(E + Vector((0, 0, -4.12))), gel)
 
@@ -71,27 +71,33 @@ empty("Mk110_Muzzle", tuple(E + Vector((0, 0, -4.12))), gel)
 SZ, SY = -21.0, 7.0     # Hellfire VLS behind the gun, flush in the raised deck
 ss = empty("SSMM", (0, SY, SZ), root)
 sp = Part("SSMM_Box")
-sp.box((0, SY + 0.12, SZ), (3.8, 0.35, 3.0), PAINT, chamfer=0.08)
+sp.box((0, SY + 0.0, SZ), (3.8, 0.1, 3.0), BLACK)                        # cell floor (dark pit)
+for (cx, cz, sx_, sz_) in ((-1.85, 0, 0.1, 3.0), (1.85, 0, 0.1, 3.0), (0, -1.45, 3.6, 0.1), (0, 1.45, 3.6, 0.1)):
+    sp.box((cx, SY + 0.17, SZ + cz), (sx_, 0.26, sz_), PAINT)               # raised coaming
+for c in range(1, 6):
+    sp.box(((c - 3) * 0.6, SY + 0.14, SZ), (0.04, 0.24, 2.8), BLACK)          # cell dividers
+for r in range(1, 4):
+    sp.box((0, SY + 0.14, SZ + (r - 2) * 0.7), (3.6, 0.22, 0.04), BLACK)   # lower than the crossing dividers: no shared faces
 sp.box((0, SY + 0.1, SZ + 1.8), (1.4, 0.4, 0.6), PAINT)          # cable trunk aft
 for sx in (-1, 1):
     for sz in (-1, 1):
-        sp.cyl((sx * 1.7, SY + 0.3, SZ + sz * 1.3), (sx * 1.7, SY + 0.38, SZ + sz * 1.3), 0.06, METAL, seg=6)
+        sp.cyl((sx * 1.85, SY + 0.3, SZ + sz * 1.1), (sx * 1.85, SY + 0.38, SZ + sz * 1.1), 0.04, METAL, seg=6)   # lifting eyes on the coaming
 cells = []
 for r in range(4):
     for c in range(6):
-        x = (c - 2.5) * 0.55
-        z = SZ + (r - 1.5) * 0.62
-        sp.box((x, SY + 0.31, z), (0.46, 0.04, 0.5), BLACK)                       # open cell, dark interior
-        sp.dome((x, SY + 0.302, z), 0.035, WHITE, seg=10, rings=3, base_y=0.0)        # Hellfire seeker tip
+        x = (c - 2.5) * 0.6
+        z = SZ + (r - 1.5) * 0.7
+        sp.cyl((x, SY + 0.05, z), (x, SY + 0.16, z), 0.085, PAINT, seg=12)          # missile body top
+        sp.dome((x, SY + 0.16, z), 0.085, WHITE, seg=12, rings=4, base_y=0.0)       # Hellfire seeker dome
         cells.append((x, SY + 0.35, z))
 sp.build(ss, (0, SY, SZ))
 for i, c in enumerate(cells):
     empty(f"SSMM_Cell_{i + 1:02d}", c, ss)
 for nm, s in (("SSMM_Door_P", -1), ("SSMM_Door_S", 1)):
     d = Part(nm)
-    d.box((s * 0.95, SY + 0.37, SZ), (1.88, 0.05, 2.96), DECK)
-    d.box((s * 0.95, SY + 0.41, SZ), (0.08, 0.04, 2.8), PAINT)                    # stiffener
-    d.box((s * 0.5, SY + 0.41, SZ), (0.06, 0.03, 2.8), PAINT)
+    d.box((s * 0.95, SY + 0.33, SZ), (1.88, 0.05, 2.96), PAINT)
+    d.box((s * 0.95, SY + 0.37, SZ), (0.08, 0.04, 2.8), PAINT)                    # stiffener
+    d.box((s * 0.5, SY + 0.37, SZ), (0.06, 0.03, 2.8), PAINT)
     d.cyl((s * 1.9, SY + 0.38, SZ - 1.4), (s * 1.9, SY + 0.38, SZ + 1.4), 0.04, METAL, seg=6)  # hinge pin (along Z)
     d.build(ss, (s * 1.9, SY + 0.38, SZ))
 
@@ -115,22 +121,22 @@ def nsm(side):
         a = P0 + R @ Vector((sx, 0.1, 1.2))
         b = P0 + R @ Vector((sx, 0.1, -1.4))
         cpt = P0 + R @ Vector((sx, 1.0 + 0.6, 0.9))   # rear upright top
-        t.tube([a, cpt, b, a], 0.11, PAINT, seg=4)                                # plated A-frame legs
-        t.tube([P0 + R @ Vector((sx, 0.3, 0.0)), P0 + R @ Vector((sx, 1.2, 0.3))], 0.08, PAINT, seg=4)
+        t.tube([a, cpt, b, a], 0.11, DARK, seg=4)                                 # plated A-frame legs
+        t.tube([P0 + R @ Vector((sx, 0.3, 0.0)), P0 + R @ Vector((sx, 1.2, 0.3))], 0.08, DARK, seg=4)
     # 2 x 2 canister stack on a 25 deg cradle, centred over the pivot
     Rc = rot(yaw, pitch, 0)
     C0 = P0 + Vector((0, 1.6, 0))
     launch = []
     for i, (cx, cy) in enumerate(((-0.42, -0.42), (0.42, -0.42), (-0.42, 0.42), (0.42, 0.42))):
         cc = C0 + Rc @ Vector((cx, cy, 0))
-        t.box(cc + Rc @ Vector((0, 0, 0.17)), (0.8, 0.8, 3.86), DARK, yaw=yaw, pitch=pitch, chamfer=0.06)   # body; front 0.34 m is an open cell
+        t.box(cc + Rc @ Vector((0, 0, 0.17)), (0.8, 0.8, 3.86), PAINT, yaw=yaw, pitch=pitch, chamfer=0.06)   # body; front 0.34 m is an open cell
         t.box(cc + Rc @ Vector((0, 0, -1.755)), (0.66, 0.66, 0.02), BLACK, yaw=yaw, pitch=pitch)         # dark cell back
         for wx, wy, sx_, sy_ in ((0.37, 0, 0.06, 0.8), (-0.37, 0, 0.06, 0.8), (0, 0.37, 0.68, 0.06), (0, -0.37, 0.68, 0.06)):
-            t.box(cc + Rc @ Vector((wx, wy, -1.93)), (sx_, sy_, 0.34), DARK, yaw=yaw, pitch=pitch)      # cell walls
+            t.box(cc + Rc @ Vector((wx, wy, -1.93)), (sx_, sy_, 0.34), PAINT, yaw=yaw, pitch=pitch)      # cell walls (rim)
             t.box(cc + Rc @ Vector((wx * 0.9, wy * 0.9, -1.93)), (sx_ * (0.4 if wx else 1) if wx else sx_ - 0.1, sy_ * (0.4 if wy else 1) if wy else sy_ - 0.1, 0.32), BLACK, yaw=yaw, pitch=pitch)   # dark lining
-        t.cyl(cc + Rc @ Vector((0, 0, -1.76)), cc + Rc @ Vector((0, 0, -1.98)), 0.22, WHITE, r1=0.03, seg=12)     # NSM nose
+        t.cyl(cc + Rc @ Vector((0, 0, -1.76)), cc + Rc @ Vector((0, 0, -2.04)), 0.27, WHITE, r1=0.04, seg=14)     # NSM nose
         for bz in (-1.4, 0.0, 1.4):     # reinforcing bands
-            t.box(cc + Rc @ Vector((0, 0, bz)), (0.86, 0.86, 0.1), DARK, yaw=yaw, pitch=pitch, chamfer=0.07)
+            t.box(cc + Rc @ Vector((0, 0, bz)), (0.86, 0.86, 0.1), PAINT, yaw=yaw, pitch=pitch, chamfer=0.07)
         t.box(cc + Rc @ Vector((0, 0, 2.12)), (0.68, 0.68, 0.04), BLACK, yaw=yaw, pitch=pitch)      # rear blast cover
         t.box(cc + Rc @ Vector((0.24, -0.24, 2.15)), (0.14, 0.14, 0.06), ORANGE, yaw=yaw, pitch=pitch)  # connector safety cap
         launch.append(cc + Rc @ Vector((0, 0, -2.15)))
@@ -472,7 +478,7 @@ def free(x0, x1, z0, z1):
         if x0 < a1 and x1 > a0 and z0 < b1 and z1 > b0:
             return False
     return True
-def panels(z0, z1, half, y, pw=1.5, pl=2.4, gap=0.15):
+def panels(z0, z1, half, y, pw=1.0, pl=1.5, gap=0.12):
     z = z0
     while z + pl <= z1:
         hw = half(z, z + pl)
@@ -484,9 +490,15 @@ def panels(z0, z1, half, y, pw=1.5, pl=2.4, gap=0.15):
                     ns.box((x + pw / 2, y + 0.012, z + pl / 2), (pw, 0.024, pl), DECK)
                 x += pw + gap
         z += pl + gap
-panels(-38.0, -3.2, lambda a, b: min(deck_hb(a), deck_hb(b), 5.2) - 0.7, 7.0)
+panels(-38.0, -3.2, lambda a, b: min(deck_hb(a), deck_hb(b), 6.2) - 0.45, 7.0)
 panels(16.8, 31.0, lambda a, b: 8.8, 15.5)
 ns.box((-1.9, 9.012, 22.3), (15.4, 0.024, 17.8), DECK)          # hangar bay floor
+for z in [14.0 + 2.0 * k for k in range(9)]:
+    ns.box((-9.7, 11.75, z), (0.2, 5.5, 0.25), PAINT)                   # wall frames
+    ns.box((5.9, 11.75, z), (0.2, 5.5, 0.25), PAINT)
+    ns.box((-1.9, 14.5, z), (15.6, 0.2, 0.25), PAINT)                   # deck beams
+for x in (-6.0, 2.0):
+    ns.box((x, 14.35, 22.0), (0.3, 0.1, 15.0), WHITE)                   # light fittings
 ns.build(root, (0, 0, 0))
 
 # ---------------------------------------------------------------- RHIB in its starboard recess
