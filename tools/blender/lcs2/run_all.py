@@ -1,0 +1,95 @@
+# Build the whole LCS 2 into the current Blender file.
+#   blender -b --factory-startup --python run_all.py -- [out.blend]
+import bpy, bmesh, sys, math, os
+D = os.path.dirname(os.path.abspath(__file__)) if "__file__" in dir() else r"D:/Naval Wargame/tools/blender/lcs2"
+D = r"D:/Naval Wargame/tools/blender/lcs2"
+if D not in sys.path:
+    sys.path.insert(0, D)
+import importlib, lcs2lib
+importlib.reload(lcs2lib)
+from lcs2lib import mat
+
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o, do_unlink=True)
+for m in list(bpy.data.meshes):
+    bpy.data.meshes.remove(m)
+
+NS = {"__name__": "lcs2build"}
+for f in ("build_hull.py", "build_super.py", "build_fittings.py"):
+    exec(open(os.path.join(D, f)).read(), NS)
+
+# ---- union outriggers into the hull
+hull = bpy.data.objects["Hull_Centre"]
+for nm in ("Hull_Outrigger_S", "Hull_Outrigger_P"):
+    o = bpy.data.objects[nm]
+    m = hull.modifiers.new("u_" + nm, 'BOOLEAN')
+    m.operation = 'UNION'
+    m.solver = 'EXACT'
+    m.object = o
+    bpy.context.view_layer.objects.active = hull
+    bpy.ops.object.modifier_apply(modifier=m.name)
+    bpy.data.objects.remove(o, do_unlink=True)
+
+# ---- material assignment by face orientation for the big structures
+def assign(ob, rule):
+    me = ob.data
+    bm = bmesh.new(); bm.from_mesh(me); bm.normal_update()
+    picks = [rule(f) for f in bm.faces]
+    bm.free()
+    names = list(dict.fromkeys(picks))
+    me.materials.clear()
+    for n in names:
+        me.materials.append(mat(n))
+    for p, n in zip(me.polygons, picks):
+        p.material_index = names.index(n)
+
+def hull_rule(f):
+    c = f.calc_center_median(); n = f.normal
+    zs = -c.y  # spec z
+    if n.z > 0.8 and c.z > 6.5:
+        return "M_FlightDeck" if zs > 31.9 else "M_Deck"
+    return "M_Hull"
+assign(hull, hull_rule)
+
+def super_rule(f):
+    c = f.calc_center_median(); n = f.normal
+    zs = -c.y
+    if n.z > 0.8:
+        return "M_Deck"
+    if 13.55 < c.z < 15.25 and zs < 3.4 and n.z < 0.5:
+        return "M_Glass"
+    return "M_Super"
+for nm in ("Super_Bridge", "Super_Hangar", "Mast_Lower"):
+    ob = bpy.data.objects[nm]
+    assign(ob, super_rule)
+    ob.parent = bpy.data.objects["LCS2"]
+hull.parent = bpy.data.objects["LCS2"]
+
+# ---- shading: smooth everywhere, hard edges by angle
+def harden(ob, deg):
+    me = ob.data
+    bm = bmesh.new(); bm.from_mesh(me); bm.normal_update()
+    lim = math.radians(deg)
+    for f in bm.faces:
+        f.smooth = True
+    for e in bm.edges:
+        if len(e.link_faces) == 2:
+            e.smooth = e.calc_face_angle(0) < lim
+        else:
+            e.smooth = False
+    bm.to_mesh(me); bm.free()
+
+for ob in bpy.data.objects:
+    if ob.type == 'MESH':
+        harden(ob, 25 if ob.name in ("Hull_Centre", "Super_Bridge", "Super_Hangar", "Mast_Lower") else 40)
+
+bpy.data.objects["SeaRAM"].scale = (1.2, 1.2, 1.2)    # read at RTS zoom
+harden(bpy.data.objects["Mk110_Train"], 15)               # keep the low-RCS cupola facets crisp
+tris = 0
+for ob in bpy.data.objects:
+    if ob.type == 'MESH':
+        tris += sum(len(p.vertices) - 2 for p in ob.data.polygons)
+print("TOTAL TRIS", tris)
+out = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else os.path.join(D, "lcs2.blend")
+bpy.ops.wm.save_as_mainfile(filepath=out)
+print("saved", out)

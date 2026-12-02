@@ -1,0 +1,339 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace NavalWargame.Ships;
+
+/// <summary>
+/// Drives an imported ship model generically by node-name convention (see docs/workflows/ship-model-blender.md):
+///   X_Train   turns about local +Y (train), X_Elev about local +X (elevation), both under mount X;
+///   X_Rot     spins continuously (radars), rpm from <see cref="SpinRpm"/>;
+///   X_Door_P/S hinged covers, opened by <see cref="SetDeploy"/>;
+///   Exhaust_* emitter points get smoke; LCS2_Far style "*_Far" meshes are the far LOD.
+/// Every control is 0-1: train01 0 = stowed, v turns v*360 deg clockwise seen from above
+/// (blind arcs clamp to the nearest limit); elev01 0 = stowed, 1 = max elevation, negative = depression.
+/// </summary>
+public partial class ModelRig : Node
+{
+    public sealed class MountLimits
+    {
+        public float TrainMin = -180f, TrainMax = 180f;   // degrees clockwise from the stowed heading
+        public float ElevMin, ElevMax = 60f;               // degrees
+        public float StowYaw;                              // model heading offset of the stowed pose
+        public float TrainSpeed = 30f, ElevSpeed = 20f;     // deg/s slew rates
+    }
+
+    /// <summary>Per-mount limits by mount name; mounts not listed get the defaults.</summary>
+    public static readonly Dictionary<string, MountLimits> Limits = new()
+    {
+        ["Mk110"] = new() { TrainMin = -150, TrainMax = 150, ElevMin = -5, ElevMax = 77, TrainSpeed = 40, ElevSpeed = 30 },
+        ["SeaRAM"] = new() { TrainMin = -155, TrainMax = 155, ElevMin = -10, ElevMax = 80, StowYaw = 180, TrainSpeed = 60, ElevSpeed = 50 },
+        ["NSM_S"] = new() { TrainMin = -60, TrainMax = 45, ElevMin = 0, ElevMax = 0, TrainSpeed = 15 },
+        ["NSM_P"] = new() { TrainMin = -45, TrainMax = 60, ElevMin = 0, ElevMax = 0, TrainSpeed = 15 },
+        ["EO_Ball"] = new() { TrainMin = -170, TrainMax = 170, ElevMin = -20, ElevMax = 80, TrainSpeed = 60, ElevSpeed = 40 },
+    };
+
+    public static readonly Dictionary<string, float> SpinRpm = new()
+    {
+        ["SeaGiraffe"] = 60f, ["NavRadar_Fwd"] = 24f, ["NavRadar_Mast"] = 24f,
+    };
+
+    public sealed class Mount
+    {
+        public string Name;
+        public Node3D Train, Elev;
+        public MountLimits L;
+        public float Train01, Elev01;          // commanded
+        public float TrainDeg, ElevDeg;        // current (slewing)
+        public bool Instant;
+    }
+
+    public Node3D Model;
+    public Ship Ship;
+    public float FarDistance = 1400f;
+    public readonly Dictionary<string, Mount> Mounts = new();
+    private readonly List<(Node3D node, float rpm)> _spinners = new();
+    private readonly List<(Node3D node, float sign)> _doors = new();
+    private readonly List<GpuParticles3D> _smoke = new();
+    private float _deploy, _deployTarget;
+
+    public override void _Ready()
+    {
+        Scan(Model);
+        foreach (var m in Mounts.Values) Apply(m);
+        SetupMaterials(Model);
+        SetupLods(Model);
+        foreach (Node3D e in FindAll(Model, n => n.Name.ToString().StartsWith("Exhaust_")))
+            AddSmoke(e);
+        GD.Print($"ModelRig: {Mounts.Count} mounts, {_spinners.Count} spinners, {_doors.Count} doors, {_smoke.Count} smoke emitters");
+    }
+
+    // ---------------------------------------------------------------- discovery
+    private void Scan(Node n)
+    {
+        foreach (Node c in n.GetChildren())
+        {
+            string nm = c.Name;
+            if (c is Node3D c3)
+            {
+                if (nm.EndsWith("_Train")) GetMount(nm[..^6]).Train = c3;
+                else if (nm.EndsWith("_Elev")) GetMount(nm[..^5]).Elev = c3;
+                else if (nm.EndsWith("_Rot"))
+                {
+                    string key = nm[..^4];
+                    _spinners.Add((c3, SpinRpm.TryGetValue(key, out float r) ? r : 20f));
+                }
+                else if (nm.Contains("_Door_")) _doors.Add((c3, nm.EndsWith("_P") ? 1f : -1f));   // hinge on the outboard edge, open up and out
+            }
+            Scan(c);
+        }
+    }
+
+    private Mount GetMount(string name)
+    {
+        if (!Mounts.TryGetValue(name, out var m))
+        {
+            m = new Mount { Name = name, L = Limits.TryGetValue(name, out var l) ? l : new MountLimits() };
+            Mounts[name] = m;
+        }
+        return m;
+    }
+
+    private static IEnumerable<Node3D> FindAll(Node root, System.Func<Node3D, bool> pred)
+    {
+        var stack = new Stack<Node>();
+        stack.Push(root);
+        while (stack.Count > 0)
+        {
+            Node n = stack.Pop();
+            if (n is Node3D n3 && pred(n3)) yield return n3;
+            foreach (Node c in n.GetChildren()) stack.Push(c);
+        }
+    }
+
+    // ---------------------------------------------------------------- controls
+    /// <summary>Commands a mount (train01, elev01 in the 0-1 convention). instant skips slewing.</summary>
+    public void SetMount(string name, float train01, float elev01, bool instant = false)
+    {
+        if (!Mounts.TryGetValue(name, out var m)) return;
+        m.Train01 = train01;
+        m.Elev01 = elev01;
+        m.Instant = instant;
+        if (instant)
+        {
+            m.TrainDeg = TrainDegFor(m);
+            m.ElevDeg = ElevDegFor(m);
+            Apply(m);
+        }
+    }
+
+    /// <summary>Opens (1) or closes (0) all hinged covers (SSMM doors).</summary>
+    public void SetDeploy(float deploy01, bool instant = false)
+    {
+        _deployTarget = Mathf.Clamp(deploy01, 0f, 1f);
+        if (instant) { _deploy = _deployTarget; ApplyDoors(); }
+    }
+
+    public static float TrainDegFor(Mount m)
+    {
+        float d = Mathf.PosMod(m.Train01, 1f) * 360f;
+        if (d > 180f) d -= 360f;           // -180..180, clockwise positive
+        if (d > m.L.TrainMax || d < m.L.TrainMin)
+            d = Mathf.Abs(d - m.L.TrainMax) < Mathf.Abs(d - m.L.TrainMin) ? m.L.TrainMax : m.L.TrainMin;
+        return d;
+    }
+
+    public static float ElevDegFor(Mount m) =>
+        m.Elev01 >= 0f ? Mathf.Lerp(0f, m.L.ElevMax, Mathf.Min(m.Elev01, 1f)) : Mathf.Max(m.Elev01 * m.L.ElevMax, m.L.ElevMin);
+
+    private static void Apply(Mount m)
+    {
+        if (m.Train != null)
+            m.Train.Rotation = new Vector3(0f, -Mathf.DegToRad(m.TrainDeg + m.L.StowYaw), 0f);
+        if (m.Elev != null)
+            m.Elev.Rotation = new Vector3(Mathf.DegToRad(m.ElevDeg), 0f, 0f);
+    }
+
+    private void ApplyDoors()
+    {
+        foreach (var (n, s) in _doors)
+            n.Rotation = new Vector3(0f, 0f, s * Mathf.DegToRad(100f * _deploy));
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        foreach (var m in Mounts.Values)
+        {
+            m.TrainDeg = Mathf.MoveToward(m.TrainDeg, TrainDegFor(m), m.L.TrainSpeed * dt);
+            m.ElevDeg = Mathf.MoveToward(m.ElevDeg, ElevDegFor(m), m.L.ElevSpeed * dt);
+            Apply(m);
+        }
+        foreach (var (n, rpm) in _spinners)
+            n.RotateY(-rpm / 60f * Mathf.Tau * dt);
+        if (_deploy != _deployTarget)
+        {
+            _deploy = Mathf.MoveToward(_deploy, _deployTarget, 0.5f * dt);
+            ApplyDoors();
+        }
+        if (Ship != null)
+        {
+            float k = Mathf.Clamp(Ship.Speed / 12f, 0.15f, 1.5f);
+            foreach (var p in _smoke) p.AmountRatio = Mathf.Clamp(k, 0.1f, 1f);
+        }
+    }
+
+    // ---------------------------------------------------------------- materials and LODs
+    public static void DumpMaterials(Node root)
+    {
+        var seen = new HashSet<Material>();
+        foreach (Node3D n in FindAll(root, x => x is MeshInstance3D))
+        {
+            var mi = (MeshInstance3D)n;
+            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+                if (mi.Mesh.SurfaceGetMaterial(s) is BaseMaterial3D m && seen.Add(m))
+                    GD.Print($"mat {m.ResourceName} ({m.GetClass()}): alb={m.AlbedoTexture?.ResourcePath} rough={m.RoughnessTexture?.ResourcePath}/{m.RoughnessTextureChannel} ao={m.AOEnabled}:{m.AOTexture?.ResourcePath} uv2={m.AOOnUV2} transp={m.Transparency}");
+        }
+    }
+
+    private static readonly HashSet<Material> Fixed = new();
+
+    private static void SetupMaterials(Node root)
+    {
+        foreach (Node3D n in FindAll(root, x => x is MeshInstance3D))
+        {
+            var mi = (MeshInstance3D)n;
+            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+            {
+                if (mi.Mesh.SurfaceGetMaterial(s) is not StandardMaterial3D m || !Fixed.Add(m)) continue;
+                if (m.AOEnabled)
+                {
+                    m.AOOnUV2 = true;               // the AO atlas is baked on UV2
+                    m.AOLightAffect = 0.45f;
+                }
+                if (m.ResourceName.Contains("Net") || m.AlbedoTexture?.ResourceName?.Contains("net") == true)
+                {
+                    m.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
+                    m.AlphaScissorThreshold = 0.4f;
+                    m.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+                }
+                m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
+            }
+        }
+    }
+
+    // Parts that are fine detail: hidden early and never cast shadows.
+    private static readonly string[] Fine = { "Rails", "Deck_Fittings", "RHIB", "Mast_Lattice", "EO_Ball", "NavRadar", "SSMM_Door", "SSMM_Box", "Mk110_Base" };
+    private static readonly string[] NoShadow = { "Rails", "Deck_Fittings", "RHIB", "EO_Ball", "NavRadar", "SSMM" };
+
+    private void SetupLods(Node root)
+    {
+        foreach (Node3D n in FindAll(root, x => x is MeshInstance3D))
+        {
+            var mi = (MeshInstance3D)n;
+            string nm = mi.Name;
+            if (nm.EndsWith("_Far"))
+            {
+                mi.VisibilityRangeBegin = FarDistance;
+                mi.VisibilityRangeBeginMargin = 60f;
+                mi.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
+                continue;
+            }
+            bool fine = System.Array.Exists(Fine, f => nm.StartsWith(f));
+            mi.VisibilityRangeEnd = fine ? 450f : FarDistance;
+            mi.VisibilityRangeEndMargin = fine ? 40f : 60f;
+            mi.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
+            if (System.Array.Exists(NoShadow, f => nm.StartsWith(f)))
+                mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
+    }
+
+    // ---------------------------------------------------------------- exhaust smoke
+    private static Texture2D _puff;
+
+    private static Texture2D Puff()
+    {
+        if (_puff != null) return _puff;
+        const int N = 64;
+        var img = Image.CreateEmpty(N, N, true, Image.Format.Rgba8);
+        var noise = new FastNoiseLite { Frequency = 0.09f, FractalOctaves = 4, Seed = 3 };
+        for (int y = 0; y < N; y++)
+        for (int x = 0; x < N; x++)
+        {
+            float dx = (x + 0.5f) / N * 2f - 1f, dy = (y + 0.5f) / N * 2f - 1f;
+            float r = Mathf.Sqrt(dx * dx + dy * dy);
+            float a = Mathf.Clamp(1f - r, 0f, 1f);
+            a = Mathf.Pow(a, 1.3f) * (0.6f + 0.4f * (noise.GetNoise2D(x, y) * 0.5f + 0.5f));
+            img.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+        }
+        img.GenerateMipmaps();
+        return _puff = ImageTexture.CreateFromImage(img);
+    }
+
+    private void AddSmoke(Node3D at)
+    {
+        string nm = at.Name;
+        bool gt = nm.Contains("_GT_");
+        bool gen = nm.Contains("_Gen_");
+        float side = nm.EndsWith("_P") ? -1f : 1f;
+        var dir = gt ? new Vector3(side * 0.3f, 0.9f, 0.3f) : new Vector3(side * 0.98f, -0.1f, 0.1f);
+        var pm = new ParticleProcessMaterial
+        {
+            Direction = dir.Normalized(),
+            Spread = gt ? 12f : 18f,
+            InitialVelocityMin = gt ? 2f : 1.5f,
+            InitialVelocityMax = gt ? 3.5f : 2.5f,
+            TurbulenceEnabled = true, TurbulenceNoiseStrength = 2.5f, TurbulenceNoiseScale = 6f, TurbulenceInfluenceMin = 0.05f, TurbulenceInfluenceMax = 0.15f,
+            Gravity = new Vector3(0f, 1.2f, 0f),          // hot exhaust rises
+            DampingMin = 1.5f, DampingMax = 2.5f,
+            ScaleMin = 0.6f, ScaleMax = 1.0f,
+            ScaleCurve = new CurveTexture { Curve = Grow() },
+            Color = gt ? new Color(0.45f, 0.45f, 0.45f, 0.38f) : new Color(0.36f, 0.36f, 0.36f, gen ? 0.12f : 0.25f),
+            ColorRamp = new GradientTexture1D { Gradient = Fade() },
+            AngleMin = 0f, AngleMax = 360f,
+            AngularVelocityMin = -20f, AngularVelocityMax = 20f,
+        };
+        var mat = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.PerVertex,
+            Roughness = 1f,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
+            VertexColorUseAsAlbedo = true,
+            AlbedoTexture = Puff(),
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
+        };
+        var p = new GpuParticles3D
+        {
+            Name = "Smoke_" + nm,
+            Amount = gt ? 64 : 24,
+            Lifetime = gt ? 7.0 : 3.5,
+            ProcessMaterial = pm,
+            DrawPass1 = new QuadMesh { Size = Vector2.One * (gt ? 5.0f : 2.0f), Material = mat },
+            LocalCoords = false,                 // smoke stays behind as the ship moves
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            VisibilityAabb = new Aabb(new Vector3(-60, -10, -60), new Vector3(120, 60, 120)),
+            Preprocess = 4.0,
+        };
+        at.AddChild(p);
+        _smoke.Add(p);
+    }
+
+    private static Curve Grow()
+    {
+        var c = new Curve { MaxValue = 4f };
+        c.AddPoint(new Vector2(0f, 0.35f));
+        c.AddPoint(new Vector2(0.4f, 1.6f));
+        c.AddPoint(new Vector2(1f, 4.0f));
+        return c;
+    }
+
+    private static Gradient Fade()
+    {
+        var g = new Gradient();
+        g.SetColor(0, new Color(1, 1, 1, 0f));
+        g.SetColor(1, new Color(1, 1, 1, 0f));
+        g.AddPoint(0.08f, new Color(1, 1, 1, 1f));
+        g.AddPoint(0.5f, new Color(1, 1, 1, 0.55f));
+        return g;
+    }
+}

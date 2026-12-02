@@ -34,3 +34,13 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-02 | Make the terrain look better | Critic pass 2 (8 findings) and fixes: per-pixel rock strata, scree halo, verges, pad embankments, grass contrast; rounds p7, p8 | 30 |
 | 2026-12-02 | Make the terrain look better | FPS check on/no-trees/no-land per view; tree model range fix (coast trees 14 ms -> ~3.5 ms) | 8 |
 | 2026-12-02 | Make the terrain look better | Workflow write-up, time log, report | 8 |
+| 2026-12-02 | Build the LCS 2 class ship model | Read refs/workflows, design spec (Fable 5.2 subagent, parallel), Blender MCP found outdated (blocked) | 5 |
+| 2026-12-02 | Build the LCS 2 class ship model | Hull + superstructure base-form scripts (lofts), headless check renders | 5 |
+| 2026-12-02 | Build the LCS 2 class ship model | Weapons, sensors, mast, rails, emitters as pivot parts; same-angle renders vs 5 photos, layout fix | 7 |
+| 2026-12-02 | Build the LCS 2 class ship model | numpy PBR textures, projection UVs, UV2 AO atlas bake, far LOD, glTF export, one-command build | 9 |
+| 2026-12-02 | Build the LCS 2 class ship model | Godot ModelRig (0-1 mounts, radar spin, doors, smoke, LOD ranges), own branch, import, first captures | 14 |
+| 2026-12-02 | Build the LCS 2 class ship model | Sweep check script (3 clashes fixed), smoke visibility | 8 |
+| 2026-12-02 | Build the LCS 2 class ship model | Critic pass 1 (10 findings, 8 kept) and fixes | 8 |
+| 2026-12-02 | Build the LCS 2 class ship model | Critic pass 2 (6 findings, 5 kept), FPS check A/B/A | 10 |
+| 2026-12-02 | Build the LCS 2 class ship model | Pass 2 fixes, sweep re-check, final captures | 11 |
+| 2026-12-02 | Build the LCS 2 class ship model | Workflow write-up, time log, commit, report page | 8 |
