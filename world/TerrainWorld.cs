@@ -13,7 +13,7 @@ namespace NavalWargame.World;
 /// </summary>
 public partial class TerrainWorld : Node3D
 {
-    private const int CacheVersion = 5;
+    private const int CacheVersion = 6;
 
     public TerrainGenerator Gen;
     public Roads Roads;
@@ -158,7 +158,7 @@ public partial class TerrainWorld : Node3D
                 float clump = forest.Fbm(wx / 700f, wz / 700f, 4) * 0.5f + 0.5f;
                 float f = Mathf.SmoothStep(0.6f, 0.74f, clump + Gen.Flow[i] * 0.2f);
                 f *= Mathf.SmoothStep(14f, 30f, h[i]) * (1f - Mathf.SmoothStep(380f, 460f, h[i]));
-                f *= 1f - Mathf.SmoothStep(0.35f, 0.55f, 1f - v.Y);
+                f *= 1f - Mathf.SmoothStep(0.12f, 0.22f, 1f - v.Y); // no trees on rock
                 f *= 1f - Gen.Flat[i] * 0.85f;
                 f *= 1f - Mathf.Clamp(Roads.Mask[i] * 2f, 0f, 1f);
                 mask[i * 4] = (byte)(Roads.Mask[i] * 255f);

@@ -122,17 +122,18 @@ float rock_noise(vec3 p) {
 	float a = vnoise3(vec3(p.x / 26.0, p.y / 5.5, p.z / 26.0));      // bedding ledges
 	float b = vnoise3(p / 11.0 + 7.1);                                // blocks
 	float c = vnoise3(p / 4.0 + 3.3);                                 // fracture
-	float ledges = smoothstep(0.35, 0.65, a);
+	float ledges = smoothstep(0.44, 0.56, a);
 	return ledges * 0.55 + b * 0.3 + c * 0.15 - 0.5;
 }
 
-const float ROCK_AMP = 7.0;
+const float ROCK_AMP = 10.0;
 
 vec3 surf(vec2 xz, float d, out float disp_n) {
 	float h = height_cont(xz, d);
 	vec2 nn = textureLod(normal_tex, terrain_uv(xz), 0.0).xy * 2.0 - 1.0;
 	float sl = length(nn);
-	float amp = ROCK_AMP * smoothstep(0.5, 0.8, sl) * (1.0 - smoothstep(1800.0, 3500.0, d));
+	float roadm = textureLod(mask_tex, terrain_uv(xz), 0.0).r;
+	float amp = ROCK_AMP * smoothstep(0.5, 0.8, sl) * (1.0 - smoothstep(1800.0, 3500.0, d)) * (1.0 - smoothstep(0.02, 0.25, roadm));
 	vec3 p = vec3(xz.x, h, xz.y);
 	disp_n = 0.0;
 	if (amp > 0.01) {
@@ -248,16 +249,16 @@ void fragment() {
 
 	// --- layer weights ---
 	float w[NLAYERS];
-	float cliff_w = smoothstep(0.2, 0.3, s);
-	float scree_w = smoothstep(0.12, 0.2, s) * (1.0 - cliff_w) * (0.3 + dep * 1.8);
+	float cliff_w = smoothstep(0.2, 0.3, s) * (1.0 - smoothstep(0.05, 0.4, road));
+	float scree_w = smoothstep(0.11, 0.19, s + (m3 - 0.5) * 0.06) * (1.0 - cliff_w * 0.7) * (0.75 + dep * 1.8) + smoothstep(380.0, 650.0, h) * 0.5;
 	float veg = 1.0 - cliff_w;
 	float dry_w = veg * smoothstep(0.1, 0.2, s) * smoothstep(0.45, 0.65, m2) * (1.0 - smoothstep(0.5, 0.75, flow)) * 0.6;
 	dry_w = max(dry_w, veg * smoothstep(0.62, 0.8, macro + (h > 420.0 ? 0.25 : 0.0)) * 0.7);
-	float grass_w = veg * (1.0 - smoothstep(0.14, 0.22, s)) * (0.9 + flow * 0.8 + flat_m * 0.4);
-	float dirt_w = veg * (smoothstep(0.55, 0.85, flow) * 0.9 + road * 1.4 + forest * 0.35);
-	float beach_zone = (1.0 - smoothstep(2.6, 5.0, h + (m3 - 0.5) * 2.0)) * (1.0 - smoothstep(0.08, 0.16, s)) * (1.0 - cliffc * 0.85);
+	float grass_w = veg * (1.0 - smoothstep(0.14, 0.22, s)) * (0.9 + flow * 0.8 + flat_m * 0.4) * (1.0 - smoothstep(350.0, 600.0, h) * 0.6);
+	float dirt_w = veg * (smoothstep(0.55, 0.85, flow) * 0.9 + road * 1.6 + forest * 0.35 + smoothstep(0.7, 0.85, m3 * 0.5 + m2 * 0.5) * 0.5);
+	float beach_zone = (1.0 - smoothstep(3.5, 6.5, h + (m3 - 0.5) * 3.0)) * (1.0 - smoothstep(0.1, 0.2, s)) * (1.0 - cliffc * 0.85);
 	float sand_w = beach_zone * 2.5 + (h < -0.6 ? (1.0 - smoothstep(0.1, 0.2, s)) * 1.2 : 0.0);
-	float wet_band = (1.0 - smoothstep(0.6, 2.2, h + (m3 - 0.5) * 1.2)) * smoothstep(-6.0, -0.5, h);
+	float wet_band = (1.0 - smoothstep(1.0, 4.5, h + (m3 - 0.5) * 2.0)) * smoothstep(-6.0, -0.5, h);
 	float wet_w = wet_band * (1.0 - beach_zone * 0.9) * 2.0 + (h < -0.6 ? smoothstep(0.08, 0.2, s) * 1.5 : 0.0);
 	w[L_CLIFF] = cliff_w;
 	w[L_SCREE] = scree_w;
@@ -304,14 +305,20 @@ void fragment() {
 	// Macro variation at several scales so grass never reads as one flat colour: lush dark patches,
 	// paler dry patches and a fine mottle, like the reference's meadows seen from above.
 	float pa = texture(macro_noise, wp.xz / 95.0 + 0.13).r;
-	float pb = texture(macro_noise, wp.xz / 21.0 + 0.71).r;
+	float pb = (texture(macro_noise, rot(wp.xz, 0.7) / 137.0 + 0.71).r + texture(macro_noise, rot(wp.xz, 2.1) / 61.0 + 0.33).r) * 0.5;
 	float vegw = 1.0 - cliff_w;
 	vec3 lush = vec3(0.72, 0.9, 0.62), pale = vec3(1.18, 1.1, 0.86);
 	col *= mix(vec3(1.0), mix(lush, pale, smoothstep(0.3, 0.72, pa * 0.6 + m2 * 0.4 - flow * 0.25)), vegw * 0.8);
-	col *= mix(0.84, 1.1, pb) * mix(0.88, 1.1, macro);
-	col = mix(col, col * vec3(0.78, 0.86, 0.72), forest * 0.5);
-	// Rock cavities darker, ledges lighter.
-	col *= mix(1.0, mix(0.62, 1.12, clamp(v_disp + 0.5, 0.0, 1.0)), cliff_w * v_rock);
+	col *= mix(0.9, 1.06, pb) * mix(0.86, 1.1, macro);
+	col = mix(col, col * vec3(0.62, 0.72, 0.55), forest * 0.75);
+	// Rock: deep crevices, lit ledges, ochre iron staining, grey-green lichen, darker spray zone near the sea.
+	float rk = cliff_w;
+	col *= mix(1.0, mix(0.42, 1.18, smoothstep(0.1, 0.9, v_disp + 0.5)), rk * v_rock);
+	float stain = vnoise3(vec3(wp.x / 35.0, wp.y / 90.0, wp.z / 35.0));
+	col = mix(col, col * vec3(1.18, 0.98, 0.74), smoothstep(0.55, 0.8, stain) * rk * 0.8);
+	float lichen = vnoise3(wp / 13.0 + 4.0);
+	col = mix(col, col * vec3(0.86, 0.95, 0.8), smoothstep(0.6, 0.8, lichen) * rk * 0.7);
+	col *= mix(1.0, 0.72, (1.0 - smoothstep(2.0, 14.0, h)) * rk);
 	// Gully darkening from flow.
 	col *= 1.0 - smoothstep(0.6, 0.95, flow) * 0.18 * (1.0 - cliff_w);
 
@@ -331,8 +338,8 @@ void fragment() {
 	// Lumpy ground: bump from macro noise at 40 m and 9 m (hummocks, tussocks) on vegetated ground.
 	vec2 e2 = vec2(0.02, 0.0);
 	float b0 = texture(macro_noise, wp.xz / 40.0 + 0.4).r, b1 = texture(macro_noise, wp.xz / 9.0 + 0.9).r;
-	vec3 bump = vec3(texture(macro_noise, wp.xz / 40.0 + 0.4 + e2.xy).r - b0, 0.0, texture(macro_noise, wp.xz / 40.0 + 0.4 + e2.yx).r - b0) * 6.0
-		+ vec3(texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.xy).r - b1, 0.0, texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.yx).r - b1) * 3.0;
+	vec3 bump = vec3(texture(macro_noise, wp.xz / 40.0 + 0.4 + e2.xy).r - b0, 0.0, texture(macro_noise, wp.xz / 40.0 + 0.4 + e2.yx).r - b0) * 3.5
+		+ vec3(texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.xy).r - b1, 0.0, texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.yx).r - b1) * 0.8;
 	no -= bump * vegw * (1.0 - far_mix * 0.7);
 	vec3 Nw = normalize(N + no * mix(0.9, 0.35, far_mix));
 	if (debug_view == 1) col = vec3(slope * 2.0, flow, dep);

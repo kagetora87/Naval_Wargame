@@ -46,10 +46,10 @@ void fragment() {
 	} else {
 		float wm = across * 4.0;
 		vec2 uv = vec2(wm, along) / 3.0;
-		col = texture(layer_albedo, vec3(uv, 4.0)).rgb * vec3(1.05, 0.98, 0.88);
+		col = texture(layer_albedo, vec3(uv, 4.0)).rgb * vec3(0.5, 0.54, 0.56); // dirt_floor graded to grey-brown
 		n = texture(layer_normal, vec3(uv, 4.0)).rgb;
 		pk = texture(layer_packed, vec3(uv, 4.0)).rgb;
-		vec3 grass = texture(layer_albedo, vec3(uv, 2.0)).rgb * vec3(0.92, 1.12, 0.62);
+		vec3 grass = texture(layer_albedo, vec3(uv, 2.0)).rgb * vec3(0.34, 0.73, 0.33);
 		float strip = 1.0 - smoothstep(0.25, 0.5, abs(wm - 2.0));
 		col = mix(col, grass, strip * 0.6);
 		float rut = (1.0 - smoothstep(0.15, 0.35, abs(abs(wm - 2.0) - 0.85)));

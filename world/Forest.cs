@@ -136,7 +136,7 @@ public partial class Forest : Node3D
             var t = new Tree
             {
                 Pos = new Vector3(wx, Terrain.HeightAt(new Vector2(wx, wz)) - 0.25f, wz),
-                Yaw = rng.Randf() * Mathf.Tau, Scale = rng.RandfRange(0.75f, 1.15f), Tint = rng.Randf(),
+                Yaw = rng.Randf() * Mathf.Tau, Scale = rng.RandfRange(0.6f, 1.25f), Tint = rng.Randf(),
             };
             var mk = (vi, (int)((wx + half) / ModelCell), (int)((wz + half) / ModelCell));
             var ik = (vi, (int)((wx + half) / ImpCell), (int)((wz + half) / ImpCell));

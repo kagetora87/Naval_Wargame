@@ -146,7 +146,7 @@ public sealed class TerrainGenerator
             if (kind == CoastKind.Harbour)
             {
                 Vector2 c = p + inward * 300f;
-                _cuts.Add((c, new(480, 700), ang, 18f));
+                _cuts.Add((c, new(480, 700), ang, 26f));
                 Sites.Add(new Site { Name = $"{tag} harbour", Kind = SiteKind.Harbour, Pos = p + inward * 1080f, Landmass = land, Height = float.NaN });
                 Sites.Add(new Site
                 {
@@ -294,7 +294,7 @@ public sealed class TerrainGenerator
             if (d > 2.6f) continue;
             float rmin = MathF.Min(l.Radii.X, l.Radii.Y);
             // Coastline wobble: medium scale headlands and coves.
-            float wob = _n2.Fbm(wp.X / 1400f, wp.Y / 1400f, 4) * 0.3f + _n1.Fbm(wp.X / 380f, wp.Y / 380f, 3) * 0.08f;
+            float wob = _n2.Fbm(wp.X / 1400f, wp.Y / 1400f, 4) * 0.3f + _n3.Fbm(wp.X / 700f, wp.Y / 700f, 3) * 0.14f + _n1.Fbm(wp.X / 380f, wp.Y / 380f, 3) * 0.08f;
             float m = (1f - d + wob) * rmin; // ~ metres inland (negative offshore)
             if (m > best)
             {
