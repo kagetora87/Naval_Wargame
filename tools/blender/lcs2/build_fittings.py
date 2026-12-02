@@ -17,17 +17,18 @@ def deck_y(z):
 root = empty("LCS2", (0, 0, 0))
 
 # ---------------------------------------------------------------- Mk 110 57 mm
+# Shape from Takeru's Mk 110 photo: round pedestal with a toothed training ring, a skirt band floating 0.4 m above the
+# deck, then a truncated asymmetric wedge (steep front, small flat roof forward of centre, long rear slope, two-plane
+# sides with a knuckle). A wide recessed slot in the front face with an arched gun shield; the fire-control director
+# is a short drum inside the slot beside the barrel root.
 GZ = -30.0   # forward-most mount, ~34 m aft of the stem (ref4)
 gun = empty("Mk110", (0, 7.0, GZ), root)
 p = Part("Mk110_Base")
-p.cyl((0, 6.95, GZ), (0, 7.3, GZ), 1.5, PAINT, seg=24)
-p.cyl((0, 7.3, GZ), (0, 7.38, GZ), 1.42, BLACK, seg=24)
-for i in range(16):
-    a = 2 * math.pi * i / 16
-    p.cyl((1.46 * math.cos(a), 7.29, GZ + 1.46 * math.sin(a)), (1.46 * math.cos(a), 7.35, GZ + 1.46 * math.sin(a)), 0.03, METAL, seg=6)   # hold-down bolts outside the seal ring
-for i in range(36):
-    a = 2 * math.pi * i / 36
-    p.box((1.52 * math.cos(a), 7.15, GZ + 1.52 * math.sin(a)), (0.06, 0.3, 0.1), PAINT, yaw=-math.degrees(a))   # shroud flutes
+p.cyl((0, 6.95, GZ), (0, 7.35, GZ), 1.0, PAINT, seg=28)                                  # pedestal, 2.0 m x 0.4 m
+p.cyl((0, 6.965, GZ), (0, 7.07, GZ), 1.08, BLACK, seg=28)                                 # toothed training ring at the deck
+for i in range(32):
+    a = 2 * math.pi * i / 32
+    p.box((1.1 * math.cos(a), 7.01, GZ + 1.1 * math.sin(a)), (0.05, 0.1, 0.09), BLACK, yaw=-math.degrees(a))
 p.build(gun, (0, 7.0, GZ))
 
 tr = Part("Mk110_Train")
@@ -35,39 +36,53 @@ O = Vector((0, 7.35, GZ))
 def gring(y, pts):
     full = pts + [(-x, z) for x, z in reversed(pts[1:-1])]
     return [O + Vector((x, y, z)) for x, z in full]
-# faceted low-RCS cupola (9 facets): wedge front, sloped sides, flat back
-cb = [(0, -2.05), (0.85, -2.05), (1.5, -1.35), (1.5, 0.4), (1.5, 1.85), (0, 1.85)]          # skirt band, plan
-cs = [(0, -2.05), (0.85, -2.05), (1.5, -1.35), (1.5, 0.4), (1.5, 1.85), (0, 1.85)]
-ct = [(0, -0.45), (0.06, -0.45), (0.06, -0.35), (0.06, 0.4), (0.06, 1.0), (0, 1.0)]         # ridge
-tr.cyl(O + Vector((0, -0.02, 0)), O + Vector((0, 0.06, 0)), 1.38, BLACK, seg=24)   # training bearing / weather seal
-tr.loft_rings([gring(0.06, cb), gring(0.65, cs), gring(2.45, ct)], PAINT)
-tr.loft_rings([gring(0.6, [(x + (0.04 if x else 0), z - (0.04 if z < 0 else -0.04)) for x, z in cs]), gring(0.68, [(x + (0.04 if x else 0), z - (0.04 if z < 0 else -0.04)) for x, z in cs])], PAINT)   # skirt lip
-# barrel slot: near-black full-height strip standing just proud of the sloping front face
-fy0, fz0, fy1, fz1 = 0.65, -2.05, 2.45, -0.45
+sk = [(0, -2.0), (0.9, -2.0), (1.5, -1.35), (1.5, 1.6), (0, 1.6)]                         # skirt plan, 3.6 x 3.0 m
+mid = [(0, -1.56), (0.7, -1.56), (1.2, -1.05), (1.05, 0.6), (0, 0.6)]                     # knuckle line
+top = [(0, -1.2), (0.35, -1.2), (0.4, -1.1), (0.4, -0.2), (0, -0.2)]                      # flat roof, forward of centre
+tr.cyl(O + Vector((0, -0.02, 0)), O + Vector((0, 0.06, 0)), 0.98, BLACK, seg=24)         # training bearing / seal
+tr.loft_rings([gring(0.06, sk), gring(0.36, sk)], PAINT)                                   # skirt band, 0.3 m, overhangs the pedestal
+tr.loft_rings([gring(0.36, sk), gring(1.3, mid), gring(2.06, top)], PAINT)                 # wedge
+# recessed slot: dark floor, grey side walls standing out of the front face, arched shield in the upper part
+fy0, fz0, fy1, fz1 = 0.36, -2.0, 1.3, -1.56
 fd = Vector((0, fy1 - fy0, fz1 - fz0)).normalized()
-fn = Vector((0, -fd.z, fd.y))                      # outward normal of the front face (points forward and up)
+fn = Vector((0, -fd.z, fd.y))
 def fpt(t, x, off):
     return O + Vector((x, fy0, fz0)) + fd * t + fn * off
 L_ = (Vector((0, fy1 - fy0, fz1 - fz0))).length
-tr.prism([fpt(0.1, -0.18, -0.02), fpt(0.1, 0.18, -0.02), fpt(0.1, 0.18, 0.025), fpt(0.1, -0.18, 0.025)],
-         [fpt(L_ - 0.15, -0.18, -0.02), fpt(L_ - 0.15, 0.18, -0.02), fpt(L_ - 0.15, 0.18, 0.025), fpt(L_ - 0.15, -0.18, 0.025)], BLACK)
+fd2 = Vector((0, 2.06 - 1.3, -1.2 + 1.56)).normalized()
+fn2 = Vector((0, -fd2.z, fd2.y))
+def fpt2(t, x, off):
+    return O + Vector((x, 1.3, -1.56)) + fd2 * t + fn2 * off
+L2 = (Vector((0, 2.06 - 1.3, -1.2 + 1.56))).length
+tr.prism([fpt(0.15, -0.45, -0.02), fpt(0.15, 0.45, -0.02), fpt(0.15, 0.45, 0.02), fpt(0.15, -0.45, 0.02)],
+         [fpt(L_, -0.45, -0.02), fpt(L_, 0.45, -0.02), fpt(L_, 0.45, 0.02), fpt(L_, -0.45, 0.02)], BLACK)          # slot floor, lower face
+tr.prism([fpt2(0, -0.45, -0.02), fpt2(0, 0.45, -0.02), fpt2(0, 0.45, 0.02), fpt2(0, -0.45, 0.02)],
+         [fpt2(L2 - 0.1, -0.45, -0.02), fpt2(L2 - 0.1, 0.45, -0.02), fpt2(L2 - 0.1, 0.45, 0.02), fpt2(L2 - 0.1, -0.45, 0.02)], BLACK)   # upper face
+for sx in (-0.51, 0.51):                                                                      # slot side walls, 0.25 m proud
+    tr.prism([fpt(0.15, sx - 0.05, -0.03), fpt(0.15, sx + 0.05, -0.03), fpt(0.15, sx + 0.05, 0.25), fpt(0.15, sx - 0.05, 0.25)],
+             [fpt(L_, sx - 0.05, -0.03), fpt(L_, sx + 0.05, -0.03), fpt(L_, sx + 0.05, 0.25), fpt(L_, sx - 0.05, 0.25)], PAINT)
+    tr.prism([fpt2(0, sx - 0.05, -0.03), fpt2(0, sx + 0.05, -0.03), fpt2(0, sx + 0.05, 0.25), fpt2(0, sx - 0.05, 0.25)],
+             [fpt2(L2 - 0.1, sx - 0.05, -0.03), fpt2(L2 - 0.1, sx + 0.05, -0.03), fpt2(L2 - 0.1, sx + 0.05, 0.25), fpt2(L2 - 0.1, sx - 0.05, 0.25)], PAINT)
+sc = fpt2(L2 * 0.45, 0, 0.0)
+tr.cyl(sc + Vector((-0.44, 0, 0)), sc + Vector((0.44, 0, 0)), 0.45, DOME, seg=20)         # arched gun shield, upper slot
+tr.box(O + Vector((0, 0.95, 0.99)), (0.9, 1.0, 0.06), PAINT, pitch=-43)                  # access door on the rear slope
 gtr = tr.build(gun, (0, 7.0, GZ))
 
 el = Part("Mk110_Elev")
-E = O + Vector((0, 1.45, -0.6))
-el.cyl(E + Vector((-0.3, 0, 0)), E + Vector((0.3, 0, 0)), 0.32, PAINT, seg=12)          # trunnion cradle
-el.cyl(E, E + Vector((0, 0, -0.9)), 0.14, PAINT, seg=20)                                # recoil jacket (inside the cupola)
-el.cyl(E + Vector((0, 0, -0.9)), E + Vector((0, 0, -3.7)), 0.1, PAINT, r1=0.058, seg=20)   # barrel, 0.20 -> 0.11 m
-el.cyl(E + Vector((0, 0, -3.7)), E + Vector((0, 0, -4.12)), 0.065, METAL, seg=20, cap1=False)    # muzzle sleeve, open end
+E = O + Vector((0, 1.11, -1.0))                                                           # exit about 0.75 m above the skirt
+el.cyl(E + Vector((-0.3, 0, 0)), E + Vector((0.3, 0, 0)), 0.28, PAINT, seg=12)           # trunnion cradle
+el.cyl(E, E + Vector((0, 0, -0.6)), 0.14, PAINT, seg=20)                                  # recoil jacket
+el.cyl(E + Vector((0, 0, -0.6)), E + Vector((0, 0, -1.1)), 0.1, PAINT, seg=20)            # barrel sleeve, 0.5 m x 0.2 m
+el.cyl(E + Vector((0, 0, -1.1)), E + Vector((0, 0, -3.87)), 0.075, PAINT, r1=0.055, seg=20)   # barrel
+el.cyl(E + Vector((0, 0, -3.87)), E + Vector((0, 0, -4.12)), 0.08, METAL, seg=20, cap1=False)  # muzzle collar, open end
 mz = E + Vector((0, 0, -4.12))
-ring_o = [mz + Vector((0.065 * math.cos(2 * math.pi * k / 20), 0.065 * math.sin(2 * math.pi * k / 20), 0)) for k in range(20)]
+ring_o = [mz + Vector((0.08 * math.cos(2 * math.pi * k / 20), 0.08 * math.sin(2 * math.pi * k / 20), 0)) for k in range(20)]
 ring_i = [mz + Vector((0.03 * math.cos(2 * math.pi * k / 20), 0.03 * math.sin(2 * math.pi * k / 20), 0)) for k in range(20)]
-el.loft_rings([ring_o, ring_i], METAL, cap0=False, cap1=False)                              # muzzle face with the bore opening
-el.cyl(mz + Vector((0, 0, 0.6)), mz + Vector((0, 0, 0.3)), 0.03, BLACK, seg=20)            # 57 mm bore, recessed
-el.cyl(E + Vector((0, 0, -0.25)), E + Vector((0, 0, -0.75)), 0.11, PAINT, seg=16)        # barrel sleeve in the slot
-el.box(E + Vector((-0.2, 0.18, -0.55)), (0.16, 0.12, 0.3), DARK)                            # director bracket off the cradle
-el.cyl(E + Vector((-0.3, 0.24, -0.45)), E + Vector((-0.3, 0.24, -0.95)), 0.16, PAINT, seg=18)   # fire-control director body, facing out
-el.cyl(E + Vector((-0.3, 0.24, -0.95)), E + Vector((-0.3, 0.24, -1.07)), 0.16, DOME, r1=0.07, seg=18)   # director window nose (pointing forward)
+el.loft_rings([ring_o, ring_i], METAL, cap0=False, cap1=False)                             # muzzle face with the bore opening
+el.cyl(mz + Vector((0, 0, 0.6)), mz + Vector((0, 0, 0.3)), 0.03, BLACK, seg=20)           # 57 mm bore, recessed
+el.box(E + Vector((-0.22, 0.18, -0.4)), (0.12, 0.12, 0.25), DARK)                          # director arm off the cradle
+el.cyl(E + Vector((-0.3, 0.25, -0.38)), E + Vector((-0.3, 0.25, -0.68)), 0.14, PAINT, seg=18)   # fire-control director drum
+el.cyl(E + Vector((-0.3, 0.25, -0.68)), E + Vector((-0.3, 0.25, -0.71)), 0.12, GLASS, seg=18)   # director window, facing out
 gel = el.build(gtr, tuple(E))
 empty("Mk110_Muzzle", tuple(E + Vector((0, 0, -4.12))), gel)
 
