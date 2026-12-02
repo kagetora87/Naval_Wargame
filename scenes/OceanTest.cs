@@ -515,7 +515,7 @@ public partial class OceanTest : Node3D
         string[] args = OS.GetCmdlineUserArgs();
         string tag = args.Length > 1 ? args[^1] : "t1";
         string only = System.Environment.GetEnvironmentVariable("SHOTS") ?? "";
-        bool Want(string k) => only == "" || only.Contains(k);
+        bool Want(string k) => only == "" || System.Array.IndexOf(only.Split(','), k) >= 0;
         // TDEBUG="3,4,5": repeat the chosen shots in each terrain debug view (see terrain.gdshader).
         string dbg = System.Environment.GetEnvironmentVariable("TDEBUG") ?? "";
         if (dbg != "")
@@ -570,8 +570,8 @@ public partial class OceanTest : Node3D
         if (Want("10")) await Shot($"{tag}_10_base", F(P("A base")), 35f, 1500f, -38f);
         if (Want("11")) await Shot($"{tag}_11_harbour", F(P("A harbour")), 200f, 1100f, -34f);
         if (Want("12")) await Shot($"{tag}_12_shipyard", F(P("A shipyard")), 140f, 1100f, -34f);
-        if (Want("13")) await Shot($"{tag}_13_radar", F(P("A radar")), 60f, 700f, -30f);
-        if (Want("14")) await Shot($"{tag}_14_missile", F(P("A missile 1")), 250f, 650f, -32f);
+        if (Want("13")) await Shot($"{tag}_13_radar", F(P("A radar")), 60f, 600f, -52f);
+        if (Want("14")) await Shot($"{tag}_14_missile", F(P("A missile 1")), 250f, 450f, -45f);
         if (Want("15")) await Shot($"{tag}_15_depot", F(P("A depot")), 300f, 900f, -40f);
         if (Want("16")) await Shot($"{tag}_16_pier", F(P("A pier")), 110f, 600f, -30f);
     }
