@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -497,6 +498,26 @@ public partial class OceanTest : Node3D
         string tag = args.Length > 1 ? args[^1] : "t1";
         string only = System.Environment.GetEnvironmentVariable("SHOTS") ?? "";
         bool Want(string k) => only == "" || only.Contains(k);
+        // TDEBUG="3,4,5": repeat the chosen shots in each terrain debug view (see terrain.gdshader).
+        string dbg = System.Environment.GetEnvironmentVariable("TDEBUG") ?? "";
+        if (dbg != "")
+        {
+            string baseTag = tag;
+            foreach (string m in ("0," + dbg).Split(','))
+            {
+                _islands.Material.SetShaderParameter("debug_view", int.Parse(m));
+                tag = $"{baseTag}_d{m}";
+                await TerrainShots(tag, Want);
+            }
+            GetTree().Quit();
+            return;
+        }
+        await TerrainShots(tag, Want);
+        GetTree().Quit();
+    }
+
+    private async Task TerrainShots(string tag, Func<string, bool> Want)
+    {
         TerrainGenerator g = _islands.Gen;
         Vector2 P(string site) => g.Sites.Find(x => x.Name == site)?.Pos ?? Vector2.Zero;
         Vector3 F(Vector2 p) => new(p.X, Mathf.Max(_islands.HeightAt(p), 0f), p.Y);
@@ -520,6 +541,5 @@ public partial class OceanTest : Node3D
         }
         if (Want("6")) await Shot($"{tag}_06_harbour", F(P("B base").Lerp(P("B harbour"), 0.5f)), 200f, 2600f, -32f);
         if (Want("7")) await Shot($"{tag}_07_table", F(P("C plateau")), 250f, 9000f, -28f);
-        GetTree().Quit();
     }
 }

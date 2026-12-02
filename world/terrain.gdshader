@@ -368,8 +368,12 @@ void fragment() {
 	}
 	if (debug_view == 1) col = vec3(slope * 2.0, flow, dep);
 	if (debug_view == 2) col = vec3(fract(v_morph), floor(v_morph) / 10.0, 0.0);
+	// 3: no normal detail (geometry normal only); 4: grey albedo (lighting only); 5: colour only (unlit).
+	if (debug_view == 3) Nw = N;
+	if (debug_view == 4) col = vec3(0.25);
 
 	ALBEDO = col;
+	if (debug_view == 5) { ALBEDO = vec3(0.0); EMISSION = col * 0.9; }
 	ROUGHNESS = clamp(rough, 0.05, 1.0);
 	AO = mix(1.0, p.g, 0.8);
 	AO_LIGHT_AFFECT = 0.25;
