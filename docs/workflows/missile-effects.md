@@ -1,0 +1,54 @@
+# Missiles: model, launch, flight and impact effects
+
+Use for any new missile, rocket or shell effect (anti-ship missiles, SAMs, rockets, warheads hitting ships or the
+sea). First used for the Naval Strike Missile from the LCS 2's NSM racks. Spec: `docs/specs/nsm_design_spec.md`.
+
+## Files
+
+| Path | What |
+|---|---|
+| `docs/reference/nsm/` | Takeru's references: a real NSM launch photo, Defilade explosions (the impact bar) |
+| `tools/fx/fxgen.py` | numpy generator for the effect textures in `assets/effects/`: cauliflower smoke puffs (normal + crease shade + density), an 8x8 explosion flipbook (temperature + normal + density), soot ring, soot fan, hull scorch with a torn hole |
+| `tools/blender/nsm/build_nsm.py` | bpy script: missile model (faceted chined body, seeker window, ventral intake, X fins, hinged wings, separate booster with clamp ring and nozzle, far LODs) and blast debris plates; numpy textures; glTF export |
+| `tools/blender/nsm/render_check.py` | Cycles check renders of the missile and debris |
+| `tools/fx/plot_path.py` | plots a flight log (plan view, altitude, lateral g, speed) and prints max g, max jerk |
+| `weapons/fx/fx_particles.gdshader` | the one particle process shader: wind-relaxed velocity, buoyant rise, swirl, growth, fade, trails spread along the emitter's movement |
+| `weapons/fx/fx_smoke.gdshader` | lit smoke billboards from the puff atlas (sun and lights shade each lobe), flame under-lighting by age |
+| `weapons/fx/fx_fireball.gdshader` | explosion flipbook with frame blending, blackbody emission, lit soot |
+| `weapons/fx/fx_spark.gdshader`, `fx_flame.gdshader` | additive sparks/glows; rocket flame cones with scrolling noise |
+| `weapons/fx/Fx.cs` | `Fx.Spec` + `Fx.Make/Burst` emitter builder, flame cones, flash lights |
+| `weapons/Missile.cs` | flight model and missile visuals; `TumblingBooster` |
+| `weapons/NsmLauncher.cs` | launch sequence on any ship model with `X_N` / `X_Round_N` / `X_Cover_N` cells |
+| `weapons/Explosion.cs` | warhead detonation, fragments with smoke trails, shock ring, ship fire + smoke column, water splashes |
+| `scenes/OceanTest.Nsm.cs` | F5 test key and `--capture-nsm` runs |
+
+## Steps
+
+1. **Spec.** A Fable 5.2 subagent gets only the references and the ask. Public data rarely gives booster burn,
+   climb or separation figures: the spec marks them "estimate".
+2. **Textures.** `python3 tools/fx/fxgen.py` (needs numpy, scipy, Pillow; ~35 s). Check the atlases lit before using
+   them (a quick numpy shade preview): smoke must read as lobes on lobes, not balls on a ball.
+3. **Model.** `pip install bpy` gives headless Blender in the cloud; `python3 tools/blender/nsm/build_nsm.py`, then
+   `render_check.py` for a look. Import `bpy` before `bmesh`.
+4. **Import.** Set the effect and model `.import` files to BC7 (`compress/mode=2`, `compress/high_quality=true`),
+   then `godot --headless --import`.
+5. **Flight check, headless.** The missile logic runs without a GPU:
+   `NSM_RUN=path godot --headless --path . --fixed-fps 30 -- --capture-nsm <tag>` (~10 s), then
+   `python3 tools/fx/plot_path.py captures/<tag>_path.csv out.png`. Look for kinks in the lateral g curve.
+6. **Look captures.** `--fixed-fps 30` makes shot times game seconds on any GPU.
+   `NSM_RUN=launch` (ignition, exit, boost side views, separation, launcher cloud at 8/14/24 s, the fired cell) and
+   `NSM_RUN=impact` (a missile spawned 1.7 km out; shots from I+0.04 s to I+24 s at 300 m, top-down, 800 m, 2 km).
+   In the cloud add `NSM_NOLAND=1` (land costs minutes per frame on the software GPU).
+7. **Critics.** Up to 2 Fable 5.2 passes on in-game images with the references and the bar.
+8. **FPS.** On Takeru's PC, release build, salvo launch and impact A/B.
+
+## Lessons
+
+- A fast emitter leaves gaps between puffs. Spread spawn points along the frame's movement (`emitter_delta`) so the
+  trail is continuous at any speed and frame rate.
+- Keep effect nodes that outlive their parent (booster trail, sustainer trail) in the world, and null the missile's
+  references when they are handed over, or the next frame touches a freed object.
+- Proportional navigation from a numerically differentiated line-of-sight angle chatters. For a smooth final leg:
+  pursue the predicted intercept until the nose is on, then track the line to it with a critically damped
+  cross-track loop, and give the weave as a commanded offset; blend the hand-over over 1.5 s.
+- Fixed sub-steps (20 ms) in the missile's own process keep the flight the same at any frame rate or time scale.

@@ -131,14 +131,14 @@ public partial class NsmLauncher : Node
         {
             Amount = 12, LifeMin = 0.6f, LifeMax = 1.1f, EmitBox = new Vector3(0.35f, 0, 0), Direction = Vector3.Up, Spread = 20f,
             SpeedMin = 14f, SpeedMax = 28f, Tau = 0.25f, Wind = wind, RiseStart = 2f, SizeStart = 1.4f, SizeEnd = 4f, GrowthPow = 2f,
-            FadeIn = 0.01f, FadeOut = 0.3f, Draw = F.Draw.Fireball, Heat = 10f, HeatBias = 0.1f, VisibleRadius = 40f, Explosiveness = 0.8f, FixedFps = 60,
+            FadeIn = 0.01f, FadeOut = 0.3f, Draw = F.Draw.Fireball, Heat = 10f, HeatBias = 0.1f, VisibleRadius = 40f, EmitTime = 0.2f, FixedFps = 60,
         }, rear, backward, "BackblastFire");
         F.Burst(World, new F.Spec
         {
             Amount = 12, LifeMin = 0.6f, LifeMax = 1.2f, EmitBox = new Vector3(0.3f, 0, 0), Direction = Vector3.Up, Spread = 35f,
             SpeedMin = 20f, SpeedMax = 40f, Tau = 2f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.12f, SizeEnd = 0.12f, FadeIn = 0.01f, FadeOut = 0.1f,
             ColorStart = new Color(0.75f, 0.74f, 0.72f), ColorEnd = new Color(0.4f, 0.39f, 0.38f), Roundness = 0.2f, Density = 3f, Translucency = 0f,
-            MinAngle = 0.0006f, VisibleRadius = 40f, Explosiveness = 1f, FloorY = -0.5f,
+            MinAngle = 0.0006f, VisibleRadius = 40f, EmitTime = 0f, FloorY = -0.5f,
         }, rear, backward, "Membrane");
         F.Burst(World, new F.Spec
         {
@@ -147,7 +147,7 @@ public partial class NsmLauncher : Node
             SizeStart = 1.2f, SizeEnd = 9f, SizeRand = 0.35f, GrowthPow = 3f, FadeIn = 0.03f, FadeOut = 0.5f, Opacity = 0.95f,
             ColorStart = new Color(0.34f, 0.3f, 0.26f), ColorEnd = new Color(0.58f, 0.56f, 0.53f),
             Emission = 5f, EmissionDecay = 0.35f, EmissionColor = new Color(1f, 0.45f, 0.12f), Translucency = 0.25f,
-            VisibleRadius = 70f, Explosiveness = 0.85f, SoftDistance = 1.5f,
+            VisibleRadius = 70f, EmitTime = 0.5f, SoftDistance = 1.5f,
         }, rear, backward, "BackblastSmoke");
 
         // ---- front: fire licking out around the missile and smoke exhaled from the muzzle
@@ -155,7 +155,7 @@ public partial class NsmLauncher : Node
         {
             Amount = 8, LifeMin = 0.35f, LifeMax = 0.6f, EmitBox = new Vector3(0.3f, 0, 0), Direction = Vector3.Up, Spread = 50f,
             SpeedMin = 4f, SpeedMax = 9f, Tau = 0.3f, Wind = wind, SizeStart = 0.8f, SizeEnd = 2.2f, FadeIn = 0.01f, FadeOut = 0.4f,
-            Draw = F.Draw.Fireball, Heat = 9f, HeatBias = 0.1f, VisibleRadius = 20f, Explosiveness = 0.5f, FixedFps = 60,
+            Draw = F.Draw.Fireball, Heat = 9f, HeatBias = 0.1f, VisibleRadius = 20f, EmitTime = 0.3f, FixedFps = 60,
         }, mouth, along, "MuzzleFire");
 
         // ---- launch cloud: warm light grey, dense, ~13 m across, lit orange underneath while the flame burns
@@ -166,7 +166,7 @@ public partial class NsmLauncher : Node
             SizeStart = 1.5f, SizeEnd = 9f, SizeRand = 0.4f, GrowthPow = 3f, FadeIn = 0.06f, FadeOut = 0.5f, Opacity = 0.9f,
             ColorStart = new Color(0.62f, 0.6f, 0.56f), ColorEnd = new Color(0.72f, 0.71f, 0.69f),
             Emission = 3.5f, EmissionDecay = 0.45f, EmissionColor = new Color(1f, 0.5f, 0.16f), Translucency = 0.4f,
-            VisibleRadius = 70f, Explosiveness = 0.55f, SoftDistance = 1.5f,
+            VisibleRadius = 70f, EmitTime = 1.2f, SoftDistance = 1.5f,
         }, mouth + dir * 1.5f, along, "LaunchCloud");
 
         // ---- lights: front flame and rear vent

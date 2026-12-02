@@ -192,7 +192,7 @@ public partial class Missile : Node3D
 
     private void Orient(float dt)
     {
-        Vector3 f = Speed > 1f ? Velocity.Normalized() : _tubeDir;
+        Vector3 f = Velocity.LengthSquared() > 1f ? Velocity.Normalized() : _tubeDir;
         var basis = Basis.LookingAt(f, Vector3.Up);
         float bankTarget = -Mathf.Atan2(_aLat, G);
         float maxRoll = Mathf.DegToRad(150f) * dt;
@@ -384,9 +384,8 @@ public partial class Missile : Node3D
         Node world = GetParent();
         Transform3D gt = _booster.GlobalTransform;
         // The booster keeps its trail node (burnt out) and the flame; detach it as a tumbling body.
-        var body = new TumblingBooster { Velocity = Velocity * 0.96f - GlobalBasis.Y * 4f, Ocean = Ocean };
+        var body = new TumblingBooster { Velocity = Velocity * 0.96f - GlobalBasis.Y * 4f, Ocean = Ocean, TopLevel = true, Transform = gt };
         world.AddChild(body);
-        body.GlobalTransform = gt;
         _booster.GetParent().RemoveChild(_booster);
         body.AddChild(_booster);
         _booster.Transform = Transform3D.Identity;

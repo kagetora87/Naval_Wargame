@@ -37,6 +37,9 @@ public static partial class Fx
         public float LifeMin = 2f, LifeMax = 3f;
         public bool OneShot;
         public float Explosiveness;
+        /// <summary>Bursts: seconds over which all particles are emitted. Godot's explosiveness is a fraction of
+        /// the lifetime, so a fixed fraction spreads a long-lived burst over seconds; this keeps it a burst.</summary>
+        public float EmitTime = -1f;
         public Vector3 EmitBox = new(0.2f, 0.2f, 0.2f);
         public bool EmitSphere = true;
         public Vector3 Direction = Vector3.Up;
@@ -191,7 +194,8 @@ public static partial class Fx
     public static Emitter Burst(Node parent, Spec s, Vector3 at, Basis basis = default, string name = "Burst")
     {
         s.OneShot = true;
-        if (s.Explosiveness == 0f) s.Explosiveness = 0.9f;
+        float emit = s.EmitTime >= 0f ? s.EmitTime : Mathf.Min(0.1f * s.LifeMax, 0.25f);
+        s.Explosiveness = Mathf.Clamp(1f - emit / Mathf.Max(s.LifeMax, 0.01f), 0f, 1f);
         var e = Make(s, name);
         parent.AddChild(e);
         e.GlobalTransform = new Transform3D(basis == default ? Basis.Identity : basis, at);

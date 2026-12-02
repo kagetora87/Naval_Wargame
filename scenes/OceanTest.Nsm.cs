@@ -168,6 +168,45 @@ public partial class OceanTest
                 if (Want(nm[..2])) await NsmShot($"{tag}_{nm}", hitAt + Vector3.Up * (pitch > -20f ? 25f : 5f), yaw, dist, pitch);
             }
         }
+        else if (run == "fxtest")
+        {
+            // Isolated effect check: the same specs side by side in open water.
+            Vector3 c = _nsmTarget.GlobalPosition + new Vector3(0, 0, 400f);
+            var specs = new (string, Weapons.Fx.Fx.Spec)[]
+            {
+                ("billow", new Weapons.Fx.Fx.Spec
+                {
+                    Amount = 26, LifeMin = 14f, LifeMax = 26f, EmitBox = new Vector3(4f, 0, 0), Direction = Vector3.Up, Spread = 50f,
+                    SpeedMin = 8f, SpeedMax = 18f, Tau = 2.2f, Wind = Weapons.Fx.Fx.WindVelocity(0.9f), RiseStart = 8f, RiseEnd = 3f, Swirl = 1.5f,
+                    SizeStart = 7f, SizeEnd = 28f, SizeRand = 0.35f, GrowthPow = 2.5f, FadeIn = 0.5f, FadeOut = 0.5f, Opacity = 1f,
+                    ColorStart = new Color(0.07f, 0.06f, 0.055f), ColorEnd = new Color(0.2f, 0.185f, 0.17f),
+                    Emission = 2.2f, EmissionDecay = 1.2f, EmissionCore = 0.8f, EmissionColor = new Color(1f, 0.35f, 0.08f),
+                    Roundness = 0.35f, Translucency = 0.1f, Density = 1.3f, VisibleRadius = 260f, Explosiveness = 0.75f, SoftDistance = 3f,
+                }),
+                ("billow_noexpl", new Weapons.Fx.Fx.Spec
+                {
+                    Amount = 26, LifeMin = 14f, LifeMax = 26f, EmitBox = new Vector3(4f, 0, 0), Direction = Vector3.Up, Spread = 50f,
+                    SpeedMin = 8f, SpeedMax = 18f, Tau = 2.2f, RiseStart = 8f, RiseEnd = 3f,
+                    SizeStart = 7f, SizeEnd = 28f, FadeIn = 0.5f, FadeOut = 0.5f, ColorStart = new Color(0.3f, 0.3f, 0.3f), ColorEnd = new Color(0.3f, 0.3f, 0.3f),
+                    VisibleRadius = 260f, Explosiveness = 1f,
+                }),
+                ("short_life", new Weapons.Fx.Fx.Spec
+                {
+                    Amount = 26, LifeMin = 4f, LifeMax = 5f, EmitBox = new Vector3(4f, 0, 0), Direction = Vector3.Up, Spread = 50f,
+                    SpeedMin = 8f, SpeedMax = 18f, Tau = 2.2f, RiseStart = 8f, RiseEnd = 3f,
+                    SizeStart = 7f, SizeEnd = 28f, FadeIn = 0.5f, FadeOut = 0.5f, ColorStart = new Color(0.3f, 0.3f, 0.3f), ColorEnd = new Color(0.3f, 0.3f, 0.3f),
+                    VisibleRadius = 260f, Explosiveness = 0.75f,
+                }),
+            };
+            for (int i = 0; i < specs.Length; i++)
+                Weapons.Fx.Fx.Burst(this, specs[i].Item2, c + new Vector3((i - 1f) * 90f, 5f, 0), default, specs[i].Item1);
+            float t1 = _gameT;
+            foreach (float st in new[] { 0.1f, 0.4f, 0.8f, 1.5f, 2.5f })
+            {
+                await UntilGame(t1 + st);
+                await NsmShot($"{tag}_fx_{st:0.0}", c + Vector3.Up * 20f, 0f, 400f, -20f);
+            }
+        }
         else if (run == "path")
         {
             // Full flight from launch to impact, logged for the smoothness check (no shots); 4x time.
