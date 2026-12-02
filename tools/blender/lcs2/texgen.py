@@ -119,7 +119,7 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
     blot = fbm((N, N), (3, 3), 5)
     # per-plate tint
     pid = (np.floor(xx / 3.6) + np.floor(yy / 2.4) * 2).astype(int)
-    tint = rng.normal(0, 0.05, 64)[pid % 64]
+    tint = np.clip(rng.normal(0, 0.03, 64), -0.05, 0.05)[pid % 64]
     alb = np.ones((N, N, 3)) * srgb(base_rgb)
     alb *= (1 + (blot - 0.5) * 0.05 + tint)[..., None]
     # faint vertical streaks (weather), mostly downward
@@ -229,8 +229,9 @@ def side(starboard):
     h = sm * 0.35 + (np.cos(zz / 0.6 * math.pi) * 0.5 + 0.5) * 0.06 * (y > 0.8)
     alb *= (1 - sm * 0.04)[..., None]
     # per-plate value variation and broad vertical weathering bands, readable from the RTS camera
-    pid = (np.floor(zz / 2.4) * 13 + np.floor((y - 0.6) / 1.2)).astype(int)
-    alb *= (1 + rng.normal(0, 0.06, 4096)[pid % 4096])[..., None]
+    pid = (np.floor(zz / 6.0) * 13 + np.floor((y - 0.6) / 2.4)).astype(int)   # real plate grid, gentle jitter (no patchwork)
+    alb *= (1 + np.clip(rng.normal(0, 0.015, 4096), -0.025, 0.025)[pid % 4096] + (fbm((H, W), (3, 60), 3) - 0.5) * 0.03)[..., None]
+    alb *= (1 - 0.05 * np.clip(1 - (y - 0.6) / 1.5, 0, 1) * (y > 0.6))[..., None]      # a little darker toward the waterline
     src = blur((rng.random(W) > 0.985).astype(float)[None, :], 1, axis=1)[0]
     length = 0.5 + rng.random(W) * 2.5
     st = np.zeros((H, W))
@@ -261,7 +262,7 @@ def side(starboard):
         if int(zc) % 3 == 0:
             rust = np.maximum(rust, core * fade * np.clip(1.4 - below * 2.2, 0, 1) * (0.5 + 0.5 * drip))
     # rust weeps from the anchor pocket and hawse at the stem head
-    for zc, yc, L, wd in ((-62.9, 6.1, 2.6, 0.06), (-62.6, 6.0, 1.7, 0.04), (-62.3, 6.2, 3.2, 0.08), (-61.9, 6.1, 1.2, 0.05)):
+    for zc, yc, L, wd in ((-62.8, 6.1, 2.2, 0.05), (-62.4, 6.0, 1.4, 0.035)):
         below = np.clip((yc - y) / L, 0, 1) * (y < yc)
         core = np.clip(1 - np.abs(zz - zc) / (wd * (1 - 0.6 * below)), 0, 1) * (y < yc) * (y > yc - L)   # narrow, vertical, tapering
         rust = np.maximum(rust, core * np.clip(1.1 - below, 0, 1) * (0.6 + 0.4 * drip))

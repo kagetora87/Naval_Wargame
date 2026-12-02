@@ -36,36 +36,35 @@ def gring(y, pts):
     full = pts + [(-x, z) for x, z in reversed(pts[1:-1])]
     return [O + Vector((x, y, z)) for x, z in full]
 # faceted low-RCS cupola (9 facets): wedge front, sloped sides, flat back
-cb = [(0, -2.3), (0.55, -2.3), (1.75, -1.0), (1.85, 0.6), (1.5, 1.9), (0, 2.0)]
-cm = [(0, -2.05), (0.5, -2.05), (1.5, -0.9), (1.6, 0.6), (1.3, 1.75), (0, 1.85)]
-ct = [(0, -1.0), (0.42, -1.0), (0.9, -0.5), (1.0, 0.5), (0.8, 1.4), (0, 1.5)]
+cb = [(0, -2.0), (0.5, -2.0), (1.55, -0.9), (1.65, 0.5), (1.35, 1.6), (0, 1.7)]
+ct = [(0, -0.5), (0.3, -0.5), (0.5, -0.25), (0.5, 0.3), (0.4, 0.55), (0, 0.6)]
 tr.cyl(O + Vector((0, -0.02, 0)), O + Vector((0, 0.06, 0)), 1.38, BLACK, seg=24)   # training bearing / weather seal
-tr.loft_rings([gring(0.06, cb), gring(1.2, cm), gring(2.45, ct)], PAINT)
-# barrel slot: dark vertical recess strip on the front facets
-for (y0, y1, z0, z1) in ((0.3, 1.2, -2.25, -2.07), (1.2, 2.43, -2.07, -1.02)):
-    tr.prism([O + Vector((-0.26, y0, z0 + 0.04)), O + Vector((0.26, y0, z0 + 0.04)), O + Vector((0.26, y0, z0 + 0.3)), O + Vector((-0.26, y0, z0 + 0.3))],
-             [O + Vector((-0.26, y1, z1 + 0.04)), O + Vector((0.26, y1, z1 + 0.04)), O + Vector((0.26, y1, z1 + 0.3)), O + Vector((-0.26, y1, z1 + 0.3))], BLACK)
-# top fire-control dome bump starboard-front, access door + handrail on the back, vent grille
-tr.box(O + Vector((0, 1.1, 1.95)), (1.0, 1.6, 0.06), PAINT)
-tr.tube([O + Vector((-0.6, 0.9, 1.9)), O + Vector((-0.6, 0.9, 2.05)), O + Vector((-0.6, 2.0, 2.05)), O + Vector((-0.6, 2.0, 1.78))], 0.025, METAL)   # grab rail with standoffs
-tr.box(O + Vector((1.66, 1.0, 0.9)), (0.05, 0.5, 1.0), LOUVRE, roll=10.5)
-tr.box(O + Vector((-1.66, 1.0, 0.9)), (0.05, 0.5, 1.0), LOUVRE, roll=-10.5)
+tr.loft_rings([gring(0.06, cb), gring(2.25, ct)], PAINT)
+# barrel slot: near-black full-height strip standing just proud of the sloping front face
+fy0, fz0, fy1, fz1 = 0.06, -2.0, 2.25, -0.5
+fd = Vector((0, fy1 - fy0, fz1 - fz0)).normalized()
+fn = Vector((0, -fd.z, fd.y))                      # outward normal of the front face (points forward and up)
+def fpt(t, x, off):
+    return O + Vector((x, fy0, fz0)) + fd * t + fn * off
+L_ = (Vector((0, fy1 - fy0, fz1 - fz0))).length
+tr.prism([fpt(0.25, -0.18, -0.02), fpt(0.25, 0.18, -0.02), fpt(0.25, 0.18, 0.025), fpt(0.25, -0.18, 0.025)],
+         [fpt(L_ - 0.15, -0.18, -0.02), fpt(L_ - 0.15, 0.18, -0.02), fpt(L_ - 0.15, 0.18, 0.025), fpt(L_ - 0.15, -0.18, 0.025)], BLACK)
 gtr = tr.build(gun, (0, 7.0, GZ))
 
 el = Part("Mk110_Elev")
 E = O + Vector((0, 1.45, -0.6))
 el.cyl(E + Vector((-0.3, 0, 0)), E + Vector((0.3, 0, 0)), 0.32, PAINT, seg=12)          # trunnion cradle
-el.cyl(E, E + Vector((0, 0, -1.6)), 0.19, PAINT, seg=20)                                # recoil jacket
-el.cyl(E + Vector((0, 0, -1.6)), E + Vector((0, 0, -3.7)), 0.13, PAINT, r1=0.085, seg=20)  # barrel
-el.cyl(E + Vector((0, 0, -3.7)), E + Vector((0, 0, -4.12)), 0.1, METAL, seg=20, cap1=False)    # muzzle sleeve, open end
+el.cyl(E, E + Vector((0, 0, -0.9)), 0.14, PAINT, seg=20)                                # recoil jacket (inside the cupola)
+el.cyl(E + Vector((0, 0, -0.9)), E + Vector((0, 0, -3.7)), 0.1, PAINT, r1=0.058, seg=20)   # barrel, 0.20 -> 0.11 m
+el.cyl(E + Vector((0, 0, -3.7)), E + Vector((0, 0, -4.12)), 0.065, METAL, seg=20, cap1=False)    # muzzle sleeve, open end
 mz = E + Vector((0, 0, -4.12))
-ring_o = [mz + Vector((0.1 * math.cos(2 * math.pi * k / 20), 0.1 * math.sin(2 * math.pi * k / 20), 0)) for k in range(20)]
-ring_i = [mz + Vector((0.045 * math.cos(2 * math.pi * k / 20), 0.045 * math.sin(2 * math.pi * k / 20), 0)) for k in range(20)]
+ring_o = [mz + Vector((0.065 * math.cos(2 * math.pi * k / 20), 0.065 * math.sin(2 * math.pi * k / 20), 0)) for k in range(20)]
+ring_i = [mz + Vector((0.03 * math.cos(2 * math.pi * k / 20), 0.03 * math.sin(2 * math.pi * k / 20), 0)) for k in range(20)]
 el.loft_rings([ring_o, ring_i], METAL, cap0=False, cap1=False)                              # muzzle face with the bore opening
-el.cyl(mz + Vector((0, 0, 0.6)), mz + Vector((0, 0, 0.3)), 0.045, BLACK, seg=20)            # 57 mm bore, recessed
-el.box(E + Vector((0, 0, -1.75)), (0.42, 0.3, 0.25), BLACK)                            # slot seal plate
-el.cyl(E + Vector((0, 0.16, -1.55)), E + Vector((0, 0.24, -1.55)), 0.13, PAINT, seg=12)       # radome mount on the cradle
-el.dome(E + Vector((0, 0.24, -1.55)), 0.2, DOME, seg=16, rings=6, base_y=-0.05)                 # fire-control radome
+el.cyl(mz + Vector((0, 0, 0.6)), mz + Vector((0, 0, 0.3)), 0.03, BLACK, seg=20)            # 57 mm bore, recessed
+el.cyl(E + Vector((0, 0, -0.25)), E + Vector((0, 0, -0.75)), 0.11, PAINT, seg=16)        # barrel sleeve in the slot
+el.cyl(E + Vector((0, 0.1, -0.5)), E + Vector((0, 0.3, -0.5)), 0.14, PAINT, seg=16)          # fire-control radome drum, in the slot above the barrel root
+el.dome(E + Vector((0, 0.3, -0.5)), 0.14, PAINT, seg=16, rings=4, base_y=-0.04)
 gel = el.build(gtr, tuple(E))
 empty("Mk110_Muzzle", tuple(E + Vector((0, 0, -4.12))), gel)
 
@@ -324,7 +323,7 @@ rd.build(root, (0, 0, 0))
 # ---------------------------------------------------------------- deck fittings, rails, clutter
 fit = Part("Deck_Fittings")
 rail = Part("Rails")
-def rail_run(pts, y0, h=1.1, spacing=1.6):
+def rail_run(pts, y0, h=1.0, spacing=1.8):
     """pts: list of (x, z) along the deck edge at deck height y0 (number or function of z)."""
     yy = (lambda z: y0) if not callable(y0) else y0
     seg = []
@@ -336,9 +335,9 @@ def rail_run(pts, y0, h=1.1, spacing=1.6):
             seg.append((x0 + (x1 - x0) * t, z0 + (z1 - z0) * t))
     seg.append(pts[-1])
     for x, z in seg:
-        rail.cyl((x, yy(z), z), (x, yy(z) + h, z), 0.025, PAINT, seg=4, cap0=False)
-    for hh, r in ((h, 0.025), (h * 0.5, 0.012)):
-        rail.tube([(x, yy(z) + hh, z) for x, z in seg], r, PAINT if hh == h else BLACK, seg=4)
+        rail.cyl((x, yy(z), z), (x, yy(z) + h, z), 0.02, PAINT, seg=5, cap0=False)
+    for hh in (h, h * 0.66, h * 0.33):
+        rail.tube([(x, yy(z) + hh, z) for x, z in seg], 0.009, BLACK, seg=4)
 
 def edge_run(z0, z1):
     zs = [z0 + k * 1.6 for k in range(int((z1 - z0) / 1.6) + 1)]
@@ -349,7 +348,7 @@ fz_a = edge_run(-61.0, -57.6)                # bow, ahead of the scupper gap
 fz_b = edge_run(-56.4, 31.6)                 # scupper gap at -57.6..-56.4, then unbroken to the flight deck
 for s in (1, -1):
     for fz in (fz_a, fz_b):
-        rail_run([(s * (deck_hb(z) - 0.15), z) for z in fz], lambda z: deck_y(z), spacing=1.6)
+        rail_run([(s * (deck_hb(z) - 0.15), z) for z in fz], lambda z: deck_y(z))
     
     # hangar roof edge and side-deck outboard edge
     rail_run([(s * 10.0, 11.2), (s * 10.0, 31.0)], 15.5)
@@ -400,7 +399,7 @@ fit.box((0, 7.03, -56.5), (0.35, 0.06, 4.0), METAL)        # wire trough
 
 # life-raft canisters on the side decks, decoy launchers, ventilators
 for s in (1, -1):
-    for k, z in enumerate((13.0, 14.4, 15.8, 17.2, 26.0, 27.4)):
+    for k, z in enumerate((19.6, 21.0, 22.4, 23.8, 26.6, 28.0)):
         fit.cyl((s * 13.8, 9.55, z - 0.5), (s * 13.8, 9.55, z + 0.5), 0.36, WHITE, seg=12)
         fit.box((s * 13.8, 9.15, z), (0.9, 0.3, 1.1), PAINT)
     for z in (8.0, 20.0, 26.0):
@@ -505,30 +504,32 @@ ns.build(root, (0, 0, 0))
 # ---------------------------------------------------------------- chaff launchers on the bridge-wing sponsons
 def chaff(side):
     nm = "Chaff_" + ("S" if side > 0 else "P")
-    base_c = Vector((side * 11.2, 13.0, 8.6))
+    base_c = Vector((side * 13.4, 9.0, 12.6))          # side-deck platform at the shoulder, below and aft of the bridge
     holder = empty(nm, tuple(base_c), root)
     cp = Part(nm + "_Launcher")
-    cp.box(base_c + Vector((0, 0.12, 0)), (0.9, 0.24, 1.2), PAINT, chamfer=0.06)          # foot
+    for dx in (-0.35, 0.35):                            # dark open frame, 0.3 m high
+        for dz in (-0.45, 0.45):
+            cp.box(base_c + Vector((dx, 0.15, dz)), (0.08, 0.3, 0.08), DARK)
+    cp.box(base_c + Vector((0, 0.32, 0)), (0.8, 0.05, 1.0), DARK)
     k = 0
-    for bank, elev in ((0, 45.0), (1, 60.0)):                                             # Mk 137: 45 and 60 deg banks
+    for bank, elev in ((0, 45.0), (1, 60.0)):
         for j in range(3):
-            zoff = -0.36 + 0.36 * j
-            root_p = base_c + Vector((side * (-0.18 + 0.36 * bank), 0.3 + 0.12 * bank, zoff))
+            zoff = -0.17 + 0.17 * j
+            root_p = base_c + Vector((side * (-0.2 + 0.35 * bank), 0.42 + 0.3 * bank, zoff))
             d = Vector((side * math.cos(math.radians(elev)), math.sin(math.radians(elev)), 0))
-            mouth = root_p + d * 1.25
-            cp.cyl(root_p, mouth, 0.085, DARK, seg=12, cap1=False)                         # tube, open mouth
-            cp.cyl(root_p + d * 0.02, mouth - d * 0.01, 0.07, BLACK, seg=12)               # dark bore
-            cp.cyl(mouth - d * 0.04, mouth, 0.095, PAINT, seg=12, cap0=False, cap1=False)  # muzzle ring
-            # muzzle face as a ring so the bore stays open
+            mouth = root_p + d * 1.2
+            cp.cyl(root_p, mouth, 0.08, PAINT, seg=12, cap1=False)                         # straight tube, open mouth
+            cp.cyl(root_p + d * 0.02, mouth - d * 0.01, 0.065, BLACK, seg=12)              # dark bore
             ax = d.orthogonal().normalized(); bx = d.cross(ax).normalized()
-            ro = [mouth + (ax * math.cos(2 * math.pi * t / 12) + bx * math.sin(2 * math.pi * t / 12)) * 0.095 for t in range(12)]
-            ri = [mouth + (ax * math.cos(2 * math.pi * t / 12) + bx * math.sin(2 * math.pi * t / 12)) * 0.07 for t in range(12)]
-            cp.loft_rings([ro, ri], PAINT, cap0=False, cap1=False)
-            cp.cyl(root_p - d * 0.05, root_p + d * 0.1, 0.1, DARK, seg=12)                 # breech block
-            cp.box(root_p - Vector((0, 0.12, 0)), (0.12, 0.24, 0.12), DARK)                # support leg
+            ro = [mouth + (ax * math.cos(2 * math.pi * t / 12) + bx * math.sin(2 * math.pi * t / 12)) * 0.08 for t in range(12)]
+            ri = [mouth + (ax * math.cos(2 * math.pi * t / 12) + bx * math.sin(2 * math.pi * t / 12)) * 0.065 for t in range(12)]
+            cp.loft_rings([ro, ri], PAINT, cap0=False, cap1=False)                          # muzzle face, bore open
+            cp.box(root_p - Vector((0, 0.06, 0)), (0.16, 0.16, 0.16), DARK)                 # breech mount on the frame
+            if bank == 1:
+                cp.box(root_p - Vector((0, 0.24, 0)), (0.08, 0.3, 0.08), DARK)              # riser for the upper bank
             k += 1
-            rd_ = Part(f"{nm}_Round_{k}")                                                  # cartridge, hidden once fired
-            rd_.cyl(mouth - d * 0.4, mouth - d * 0.08, 0.065, LOUVRE, seg=10)
+            rd_ = Part(f"{nm}_Round_{k}")
+            rd_.cyl(mouth - d * 0.4, mouth - d * 0.08, 0.06, LOUVRE, seg=10)
             rd_.build(holder, tuple(mouth - d * 0.08))
             empty(f"{nm}_Muzzle_{k}", tuple(mouth), holder)
     cp.build(holder, tuple(base_c))

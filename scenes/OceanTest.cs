@@ -577,7 +577,7 @@ public partial class OceanTest : Node3D
         if (Want("j")) await Shot($"{tag}_j_mast", s.GlobalPosition - f * 12f + Vector3.Up * 20f, YawTo(-f + r * 0.4f), 45f, -12f);
         if (Want("k")) await Shot($"{tag}_k_foredeck", s.GlobalPosition + f * 25f + Vector3.Up * 8f, YawTo(f + r * 0.15f), 50f, -38f);
         if (Want("o")) await Shot($"{tag}_o_gun_close", s.GlobalPosition + f * 30f + Vector3.Up * 8.5f, YawTo(f + r * 0.35f + Vector3.Up * 0.2f), 9f, -14f);
-        if (Want("p")) await Shot($"{tag}_p_chaff", s.GlobalPosition - f * 8.6f + r * 11.2f + Vector3.Up * 13.5f, YawTo(r + f * 0.5f), 7f, -25f);
+        if (Want("p")) await Shot($"{tag}_p_chaff", s.GlobalPosition - f * 12.6f + r * 13.4f + Vector3.Up * 9.8f, YawTo(r + f * 0.6f), 6f, -22f);
         if (Want("l"))
         {
             rig.SetDeploy("NSM", 1f, true); rig.SetDeploy(1f, true);
