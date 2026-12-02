@@ -498,9 +498,9 @@ public partial class OceanTest : Node3D
     private async Task RunTreeClip()
     {
         await WaitFrames(20);
-        // Close, low view over the densest wood so individual trees fill the frame.
+        // View over the densest wood from 200 m, high enough (100 m up) to clear uphill canopy.
         Vector3 wood = _islands.Forest?.DensestWood() ?? Vector3.Zero;
-        _rig.SetView(wood, 40f, 110f, -16f);
+        _rig.SetView(wood, 40f, 200f, -30f);
         await WaitSeconds(6f);
         Wind.Speed = 15f;
         _islands.Forest?.ApplyWind();
