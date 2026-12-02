@@ -1,56 +1,252 @@
 shader_type spatial;
-// Placeholder terrain shading for the ocean prototype: rock by slope, scrub on flats, sand at the
-// waterline, pale seabed below. Real texture sets come with the landmass milestone.
+render_mode world_vertex_coords;
+// Landmass shading. Geometry: CDLOD nodes (TerrainLod.cs) displaced by the heightmap with
+// continuous vertex morphing. Surface: Poly Haven CC0 layers (texture arrays, see TerrainTextures.cs)
+// placed by slope, height, flow, deposition, distance to sea and road masks, height-blended so
+// transitions are ragged like real ground. Cliffs are triplanar. See docs/terrain-spec.md.
 
-uniform sampler2D height_tex : filter_linear, repeat_disable;
-uniform sampler2D detail_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+#define L_CLIFF 0
+#define L_SCREE 1
+#define L_GRASS 2
+#define L_DRY 3
+#define L_DIRT 4
+#define L_SAND 5
+#define L_WET 6
+#define NLAYERS 7
+
+uniform sampler2D height_tex : filter_linear_mipmap, repeat_disable;
+uniform sampler2D normal_tex : filter_linear_mipmap, repeat_disable;   // xz normal, flow, deposit
+uniform sampler2D mask_tex : filter_linear_mipmap, repeat_disable;     // road, flat, forest, cliff
+uniform sampler2D macro_noise : filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray layer_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray layer_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray layer_packed : filter_linear_mipmap_anisotropic, repeat_enable; // rough, ao, height
 uniform vec4 terrain_rect;
-uniform float texel_world = 15.6;
+uniform float texel_world = 8.0;
+uniform vec2 morph_ranges[16];
+uniform float grid_n = 32.0;
+uniform vec3 lod_camera;
+uniform int debug_view = 0;
+
+// Real-world tile size (m) of each layer and a per-layer albedo grade toward the reference palette.
+const float TILE[NLAYERS] = float[](5.0, 3.2, 3.0, 3.0, 3.0, 26.0, 4.0);
+const vec3 TINT[NLAYERS] = vec3[](
+	vec3(1.55, 1.45, 1.3),    // cliff: dark_rock_02 lifted toward warm grey-tan
+	vec3(1.05, 1.02, 0.97),   // scree
+	vec3(0.78, 1.12, 0.5),    // grass: leafy_grass pushed from olive-brown to green
+	vec3(1.08, 1.04, 0.78),   // dry grass / maquis ground
+	vec3(1.05, 0.98, 0.9),    // dirt
+	vec3(1.0, 0.97, 0.9),     // beach sand
+	vec3(0.85, 0.88, 0.8)     // wet / mossy rock
+);
 
 varying vec3 v_world;
-varying float v_slope;
+varying float v_morph;
 
-float h_at(vec2 uv) {
-	return textureLod(height_tex, uv, 0.0).r;
+vec2 terrain_uv(vec2 xz) {
+	return (xz - terrain_rect.xy) / terrain_rect.zw;
+}
+
+// Cubic B-spline height sample from 4 bilinear taps: smooth at 2 m cells over 8 m texels.
+float height_at(vec2 xz, float mip) {
+	vec2 size = vec2(textureSize(height_tex, 0)) / exp2(floor(mip));
+	vec2 uv = terrain_uv(xz) * size - 0.5;
+	vec2 iuv = floor(uv);
+	vec2 f = uv - iuv;
+	vec2 omf = 1.0 - f;
+	vec2 b0 = omf * omf * omf / 6.0;
+	vec2 b1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+	vec2 b2 = (1.0 + 3.0 * f + 3.0 * f * f - 3.0 * f * f * f) / 6.0;
+	vec2 b3 = f * f * f / 6.0;
+	vec2 g0 = b0 + b1, g1 = b2 + b3;
+	vec2 h0 = (b1 / g0) - 1.0 + iuv + 0.5;
+	vec2 h1 = (b3 / g1) + 1.0 + iuv + 0.5;
+	float m = floor(mip);
+	float s00 = textureLod(height_tex, vec2(h0.x, h0.y) / size, m).r;
+	float s10 = textureLod(height_tex, vec2(h1.x, h0.y) / size, m).r;
+	float s01 = textureLod(height_tex, vec2(h0.x, h1.y) / size, m).r;
+	float s11 = textureLod(height_tex, vec2(h1.x, h1.y) / size, m).r;
+	return mix(mix(s00, s10, g1.x / (g0.x + g1.x)), mix(s01, s11, g1.x / (g0.x + g1.x)), g1.y / (g0.y + g1.y));
+}
+
+float height_cont(vec2 xz, float dist) {
+	// Mip from distance (continuous, identical for neighbouring LOD nodes: no seams).
+	float mip = clamp(log2(max(dist, 1.0) / 1100.0), 0.0, 6.0);
+	float a = height_at(xz, floor(mip));
+	float b = height_at(xz, floor(mip) + 1.0);
+	return mix(a, b, fract(mip));
 }
 
 void vertex() {
-	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec2 uv = (wp.xz - terrain_rect.xy) / terrain_rect.zw;
-	float t = 1.0 / float(textureSize(height_tex, 0).x);
-	float h = h_at(uv);
-	float hx = h_at(uv + vec2(t, 0.0)) - h_at(uv - vec2(t, 0.0));
-	float hz = h_at(uv + vec2(0.0, t)) - h_at(uv - vec2(0.0, t));
-	vec3 n = normalize(vec3(-hx, 2.0 * texel_world, -hz));
-	VERTEX.y = h;
-	NORMAL = n;
-	v_world = vec3(wp.x, h, wp.z);
-	v_slope = 1.0 - n.y;
+	int lod = int(INSTANCE_CUSTOM.x + 0.5);
+	float cell = INSTANCE_CUSTOM.y;
+	vec3 wp = VERTEX;
+	float h0 = textureLod(height_tex, terrain_uv(wp.xz), 0.0).r;
+	float d = distance(lod_camera, vec3(wp.x, h0, wp.z));
+	vec2 mr = morph_ranges[lod];
+	float k = clamp((d - mr.x) / (mr.y - mr.x), 0.0, 1.0);
+	vec2 f = fract(UV * 0.5) * 2.0;
+	wp.xz -= f * cell * k;
+	float h = height_cont(wp.xz, d);
+	VERTEX = vec3(wp.x, h, wp.z);
+	v_world = VERTEX;
+	v_morph = float(lod) + k;
+}
+
+// --- texturing --------------------------------------------------------------------------------
+
+vec2 rot(vec2 p, float a) {
+	float c = cos(a), s = sin(a);
+	return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+}
+
+// Two-scale sample (hides tiling); returns albedo, tangent-space normal xy, packed.
+void sample_top(int i, vec2 xz, float far_mix, out vec3 alb, out vec2 nrm, out vec3 pk) {
+	vec2 uv1 = xz / TILE[i];
+	vec2 uv2 = rot(xz, 0.65) / (TILE[i] * 4.7) + 0.37;
+	vec3 a1 = texture(layer_albedo, vec3(uv1, float(i))).rgb;
+	vec3 a2 = texture(layer_albedo, vec3(uv2, float(i))).rgb;
+	vec3 n1 = texture(layer_normal, vec3(uv1, float(i))).rgb;
+	vec3 p1 = texture(layer_packed, vec3(uv1, float(i))).rgb;
+	vec3 p2 = texture(layer_packed, vec3(uv2, float(i))).rgb;
+	float m = mix(0.35, 0.8, far_mix);
+	alb = mix(a1, a2, m) * TINT[i];
+	nrm = (n1.xy * 2.0 - 1.0) * (1.0 - far_mix * 0.6);
+	pk = mix(p1, p2, m);
+}
+
+// Triplanar sample for cliff faces. Returns albedo, world-space normal offset, packed.
+void sample_tri(int i, vec3 wp, vec3 n, out vec3 alb, out vec3 nofs, out vec3 pk) {
+	vec3 bw = pow(abs(n), vec3(4.0));
+	bw /= dot(bw, vec3(1.0));
+	float t = TILE[i];
+	vec2 ux = vec2(wp.z, wp.y * 1.6) / t;    // stretched vertically: reads as bedding
+	vec2 uy = wp.xz / t;
+	vec2 uz = vec2(wp.x, wp.y * 1.6) / t;
+	vec3 ax = texture(layer_albedo, vec3(ux, float(i))).rgb;
+	vec3 ay = texture(layer_albedo, vec3(uy, float(i))).rgb;
+	vec3 az = texture(layer_albedo, vec3(uz, float(i))).rgb;
+	vec3 ax2 = texture(layer_albedo, vec3(ux * 0.21 + 0.3, float(i))).rgb;
+	vec3 az2 = texture(layer_albedo, vec3(uz * 0.21 + 0.7, float(i))).rgb;
+	vec2 nx = texture(layer_normal, vec3(ux, float(i))).xy * 2.0 - 1.0;
+	vec2 ny = texture(layer_normal, vec3(uy, float(i))).xy * 2.0 - 1.0;
+	vec2 nz = texture(layer_normal, vec3(uz, float(i))).xy * 2.0 - 1.0;
+	vec3 px = texture(layer_packed, vec3(ux, float(i))).rgb;
+	vec3 py = texture(layer_packed, vec3(uy, float(i))).rgb;
+	vec3 pz = texture(layer_packed, vec3(uz, float(i))).rgb;
+	alb = (mix(ax, ax2, 0.45) * bw.x + ay * bw.y + mix(az, az2, 0.45) * bw.z) * TINT[i];
+	// Whiteout-style: tangent normal offsets mapped onto each projection plane.
+	nofs = vec3(0.0, nx.y, nx.x) * bw.x
+		+ vec3(ny.x, 0.0, ny.y) * bw.y
+		+ vec3(nz.x, nz.y, 0.0) * bw.z;
+	pk = px * bw.x + py * bw.y + pz * bw.z;
 }
 
 void fragment() {
 	vec3 wp = v_world;
-	float d1 = texture(detail_tex, wp.xz / 37.0).r;
-	float d2 = texture(detail_tex, wp.xz / 9.0).r;
-	float d3 = texture(detail_tex, vec2(wp.x + wp.z, wp.y * 3.0) / 41.0).r; // strata on cliffs
-	float detail = d1 * 0.6 + d2 * 0.4;
+	vec2 tuv = terrain_uv(wp.xz);
+	vec4 nd = texture(normal_tex, tuv);
+	vec4 mk = texture(mask_tex, tuv);
+	vec3 N = vec3(nd.x * 2.0 - 1.0, 0.0, nd.y * 2.0 - 1.0);
+	N.y = sqrt(max(1.0 - dot(N.xz, N.xz), 0.02));
+	float flow = nd.z, dep = nd.w;
+	float road = mk.r, flat_m = mk.g, forest = mk.b, cliffc = mk.a;
+	float dist = length(wp - CAMERA_POSITION_WORLD);
+	float far_mix = smoothstep(250.0, 2500.0, dist);
 
-	vec3 rock = mix(vec3(0.14, 0.13, 0.12), vec3(0.33, 0.29, 0.25), d3 * 0.7 + detail * 0.3);
-	vec3 scrub = mix(vec3(0.11, 0.16, 0.06), vec3(0.27, 0.31, 0.12), detail);
-	vec3 sand = mix(vec3(0.64, 0.57, 0.43), vec3(0.78, 0.71, 0.55), d2);
-	vec3 seabed = mix(vec3(0.52, 0.50, 0.40), vec3(0.66, 0.62, 0.48), detail);
+	// Macro variation (breaks up repetition at every zoom).
+	float m1 = texture(macro_noise, wp.xz / 1900.0).r;
+	float m2 = texture(macro_noise, wp.xz / 310.0 + 0.5).r;
+	float m3 = texture(macro_noise, wp.xz / 47.0 + 0.2).r;
+	float macro = m1 * 0.5 + m2 * 0.35 + m3 * 0.15;
 
-	float slope = v_slope + (detail - 0.5) * 0.12;
-	vec3 col = mix(scrub, rock, smoothstep(0.05, 0.16, slope));
-	col = mix(col, rock * 0.85 + 0.1, smoothstep(170.0, 260.0, wp.y + detail * 60.0));
-	float beach = (1.0 - smoothstep(1.5, 4.5, wp.y + detail * 2.0)) * (1.0 - smoothstep(0.1, 0.35, slope));
-	col = mix(col, sand, beach);
-	col = mix(col, seabed, 1.0 - smoothstep(-1.5, 0.5, wp.y));
-	// Wet band just above the waterline.
-	col *= mix(1.0, 0.7, (1.0 - smoothstep(0.0, 1.8, wp.y)) * smoothstep(-0.5, 0.0, wp.y));
+	float slope = 1.0 - N.y;              // 0 flat, 0.234 = 40 deg, 0.5 = 60 deg
+	float h = wp.y;
+	float noise_s = (m2 - 0.5) * 0.08 + (m3 - 0.5) * 0.05;
+	float s = slope + noise_s;
+
+	// --- layer weights ---
+	float w[NLAYERS];
+	float cliff_w = smoothstep(0.2, 0.3, s);
+	float scree_w = smoothstep(0.12, 0.2, s) * (1.0 - cliff_w) * (0.3 + dep * 1.8);
+	float veg = 1.0 - cliff_w;
+	float dry_w = veg * smoothstep(0.08, 0.16, s + (m1 - 0.5) * 0.14 - flow * 0.1) * (1.0 - smoothstep(0.5, 0.75, flow)) * 0.8;
+	dry_w = max(dry_w, veg * smoothstep(0.62, 0.8, macro + (h > 420.0 ? 0.25 : 0.0)) * 0.7);
+	float grass_w = veg * (1.0 - smoothstep(0.14, 0.22, s)) * (0.9 + flow * 0.8 + flat_m * 0.4);
+	float dirt_w = veg * (smoothstep(0.55, 0.85, flow) * 0.9 + road * 1.4 + forest * 0.35);
+	float beach_zone = (1.0 - smoothstep(2.6, 5.0, h + (m3 - 0.5) * 2.0)) * (1.0 - smoothstep(0.08, 0.16, s)) * (1.0 - cliffc * 0.85);
+	float sand_w = beach_zone * 2.5 + (h < -0.6 ? (1.0 - smoothstep(0.1, 0.2, s)) * 1.2 : 0.0);
+	float wet_band = (1.0 - smoothstep(0.6, 2.2, h + (m3 - 0.5) * 1.2)) * smoothstep(-6.0, -0.5, h);
+	float wet_w = wet_band * (1.0 - beach_zone * 0.9) * 2.0 + (h < -0.6 ? smoothstep(0.08, 0.2, s) * 1.5 : 0.0);
+	w[L_CLIFF] = cliff_w;
+	w[L_SCREE] = scree_w;
+	w[L_GRASS] = grass_w;
+	w[L_DRY] = dry_w;
+	w[L_DIRT] = dirt_w;
+	w[L_SAND] = sand_w;
+	w[L_WET] = wet_w;
+
+	// --- sample and height-blend ---
+	vec3 alb[NLAYERS];
+	vec3 nofs[NLAYERS];
+	vec3 pk[NLAYERS];
+	float hmax = -10.0;
+	for (int i = 0; i < NLAYERS; i++) {
+		alb[i] = vec3(0.0); nofs[i] = vec3(0.0); pk[i] = vec3(1.0, 1.0, 0.5);
+		if (w[i] < 0.01) continue;
+		if (i == L_CLIFF || i == L_WET) {
+			sample_tri(i, wp, N, alb[i], nofs[i], pk[i]);
+		} else {
+			vec2 tn;
+			sample_top(i, wp.xz, far_mix, alb[i], tn, pk[i]);
+			nofs[i] = vec3(tn.x, 0.0, tn.y);
+		}
+		hmax = max(hmax, w[i] + pk[i].b * 0.6);
+	}
+	float sum = 0.0;
+	float bw[NLAYERS];
+	for (int i = 0; i < NLAYERS; i++) {
+		bw[i] = w[i] < 0.01 ? 0.0 : max(w[i] + pk[i].b * 0.6 - hmax + 0.25, 0.0);
+		sum += bw[i];
+	}
+	vec3 col = vec3(0.0);
+	vec3 no = vec3(0.0);
+	vec3 p = vec3(0.0);
+	for (int i = 0; i < NLAYERS; i++) {
+		float k = bw[i] / max(sum, 1e-4);
+		col += alb[i] * k;
+		no += nofs[i] * k;
+		p += pk[i] * k;
+	}
+	if (sum < 1e-4) { col = vec3(0.3, 0.32, 0.22); p = vec3(0.9, 1.0, 0.5); }
+
+	// Macro tint: sunlit dry patches vs lush hollows, darker forest floor.
+	col *= mix(0.86, 1.12, macro);
+	col = mix(col, col * vec3(0.78, 0.86, 0.72), forest * 0.5);
+	// Gully darkening from flow.
+	col *= 1.0 - smoothstep(0.6, 0.95, flow) * 0.18 * (1.0 - cliff_w);
+
+	// Wet band: darker and glossier just above and below the waterline.
+	float wet = (1.0 - smoothstep(0.2, 1.6, h + (m3 - 0.5) * 0.8)) ;
+	col *= mix(1.0, 0.62, wet);
+	float rough = mix(p.r, 0.25, wet * 0.8);
+	// Thin algae line on rock at the waterline.
+	col = mix(col, vec3(0.2, 0.22, 0.15), smoothstep(0.9, 0.0, abs(h - 0.15)) * (1.0 - beach_zone) * 0.5);
+
+	// Far view: roads read as a thin pale line from the road mask (the ribbons fade out).
+	col = mix(col, vec3(0.34, 0.33, 0.31), smoothstep(0.55, 0.85, road) * smoothstep(2500.0, 4500.0, dist) * 0.8);
+
+	// Beyond the impostor range forests stay as dark soft canopy patches.
+	col = mix(col, vec3(0.07, 0.1, 0.05), smoothstep(0.35, 0.8, forest) * smoothstep(12000.0, 16000.0, dist) * 0.85);
+
+	vec3 Nw = normalize(N + no * mix(0.9, 0.35, far_mix));
+	if (debug_view == 1) col = vec3(slope * 2.0, flow, dep);
+	if (debug_view == 2) col = vec3(fract(v_morph), floor(v_morph) / 10.0, 0.0);
 
 	ALBEDO = col;
-	ROUGHNESS = mix(0.92, 0.75, beach);
-	vec3 bump = vec3(d2 - 0.5, 0.0, d1 - 0.5) * 0.6;
-	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump, 0.0)).xyz * 0.5);
+	ROUGHNESS = clamp(rough, 0.05, 1.0);
+	AO = mix(1.0, p.g, 0.8);
+	AO_LIGHT_AFFECT = 0.25;
+	SPECULAR = 0.4;
+	NORMAL = normalize((VIEW_MATRIX * vec4(Nw, 0.0)).xyz);
 }

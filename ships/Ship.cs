@@ -37,7 +37,7 @@ public partial class Ship : Node3D
     [Export] public Color HullColor = new(0.36f, 0.38f, 0.41f);
 
     public Ocean Ocean;
-    public Islands Islands;
+    public TerrainWorld Islands;
     /// <summary>Wake trail, newest first.</summary>
     public readonly List<TrailPoint> Trail = new();
     public float Time { get; private set; }

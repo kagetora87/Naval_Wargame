@@ -33,7 +33,7 @@ public partial class OceanTest : Node3D
     private const float FlyDuration = 20f;
 
     private Ocean _ocean;
-    private Islands _islands;
+    private TerrainWorld _islands;
     private WakeSystem _wakes;
     private RtsCamera _rig;
     private DirectionalLight3D _sun;
@@ -46,16 +46,22 @@ public partial class OceanTest : Node3D
     public override void _Ready()
     {
         BuildEnvironment();
-        _islands = new Islands();
+        _islands = new TerrainWorld();
         AddChild(_islands);
         ulong t0 = Time.GetTicksMsec();
         _islands.Generate();
-        _islands.BuildMesh();
-        GD.Print($"islands generated in {Time.GetTicksMsec() - t0} ms");
+        GD.Print($"terrain generated in {Time.GetTicksMsec() - t0} ms");
+        if (OS.GetCmdlineUserArgs().Contains("--terrain-preview"))
+        {
+            TerrainPreview.Write(_islands.Gen, ProjectSettings.GlobalizePath("res://captures/terrain_preview.png"), 2048, _islands.Roads);
+            GetTree().Quit();
+            return;
+        }
 
         _rig = new RtsCamera();
         AddChild(_rig);
         _rig.SetView(new Vector3(-250, 0, 0), 205f, 900f);
+        _islands.BuildMesh(_rig.Camera);
 
         _ocean = new Ocean { Camera = _rig.Camera, Sun = _sun };
         AddChild(_ocean);
@@ -103,6 +109,11 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunWakeCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-terrain"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunTerrainCapture(); }).CallDeferred();
         }
         else if (args.Contains("--capture"))
         {
@@ -449,6 +460,40 @@ public partial class OceanTest : Node3D
             Mathf.RadToDeg(Mathf.Atan2(s2.Forward.X, s2.Forward.Z)) + 40f, 320f, -5f);
         float avg = _fpsSamples.Count > 0 ? _fpsSamples.Average() : 0f;
         GD.Print($"fps avg {avg:0.0} over {_fpsSamples.Count} frames (adapter: {RenderingServer.GetVideoAdapterName()})");
+        GetTree().Quit();
+    }
+
+    /// <summary>Landmass look review: strategic, RTS, coast, deck-level and road views.</summary>
+    private async Task RunTerrainCapture()
+    {
+        await WaitFrames(20);
+        string[] args = OS.GetCmdlineUserArgs();
+        string tag = args.Length > 1 ? args[^1] : "t1";
+        string only = System.Environment.GetEnvironmentVariable("SHOTS") ?? "";
+        bool Want(string k) => only == "" || only.Contains(k);
+        TerrainGenerator g = _islands.Gen;
+        Vector2 P(string site) => g.Sites.Find(x => x.Name == site)?.Pos ?? Vector2.Zero;
+        Vector3 F(Vector2 p) => new(p.X, Mathf.Max(_islands.HeightAt(p), 0f), p.Y);
+        if (Want("1")) await Shot($"{tag}_01_strategic", new Vector3(0, 0, 0), -20f, 30000f, -62f);
+        if (Want("2")) await Shot($"{tag}_02_rts_massif", F(P("A base").Lerp(P("A ridge radar"), 0.4f)), 160f, 6500f, -34f);
+        if (Want("3"))
+        {
+            Vector2 c = _islands.CoastNear(new Vector2(2600, -1500));
+            await Shot($"{tag}_03_coast", new Vector3(c.X, 20f, c.Y), 210f, 900f, -24f);
+        }
+        if (Want("4"))
+        {
+            Vector2 c = _islands.CoastNear(new Vector2(-6500, -4200));
+            await Shot($"{tag}_04_deck", new Vector3(c.X, 5f, c.Y), 300f, 260f, -6f);
+        }
+        if (Want("5"))
+        {
+            var r = _islands.Roads.List.Count > 1 ? _islands.Roads.List[1] : _islands.Roads.List[0];
+            Vector3 mid = r.Points[r.Points.Count / 3];
+            await Shot($"{tag}_05_road", mid, 40f, 320f, -30f);
+        }
+        if (Want("6")) await Shot($"{tag}_06_harbour", F(P("B base").Lerp(P("B harbour"), 0.5f)), 200f, 2600f, -32f);
+        if (Want("7")) await Shot($"{tag}_07_table", F(P("C plateau")), 250f, 9000f, -28f);
         GetTree().Quit();
     }
 }
