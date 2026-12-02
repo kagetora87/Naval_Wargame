@@ -186,8 +186,8 @@ public sealed class Roads
 
     private Road MakeRoad(List<Vector2> path, Kind kind)
     {
-        // Chaikin corner cutting rounds the grid path into curves.
-        List<Vector2> p = path;
+        // Drop grid zig-zags first (Douglas-Peucker, 10 m), then Chaikin rounds the corners.
+        List<Vector2> p = Simplify(path, 10f);
         for (int it = 0; it < 4; it++)
         {
             var q = new List<Vector2> { p[0] };
@@ -244,6 +244,41 @@ public sealed class Roads
         var road = new Road { Kind = kind, HalfWidth = kind == Kind.Asphalt ? 4.5f : 2f, Length = (n - 1) * Spacing };
         for (int i = 0; i < n; i++) road.Points.Add(new Vector3(pts[i].X, MathF.Max(h[i], 1.8f), pts[i].Y));
         return road;
+    }
+
+    private static List<Vector2> Simplify(List<Vector2> pts, float tol)
+    {
+        if (pts.Count < 3) return pts;
+        var keep = new bool[pts.Count];
+        keep[0] = keep[^1] = true;
+        var stack = new Stack<(int, int)>();
+        stack.Push((0, pts.Count - 1));
+        while (stack.Count > 0)
+        {
+            var (a, b) = stack.Pop();
+            float best = 0f;
+            int bi = -1;
+            for (int i = a + 1; i < b; i++)
+            {
+                Vector2 ab = pts[b] - pts[a];
+                float t = Mathf.Clamp((pts[i] - pts[a]).Dot(ab) / MathF.Max(ab.LengthSquared(), 1e-4f), 0f, 1f);
+                float d = (pts[i] - (pts[a] + ab * t)).Length();
+                if (d > best)
+                {
+                    best = d;
+                    bi = i;
+                }
+            }
+            if (bi >= 0 && best > tol)
+            {
+                keep[bi] = true;
+                stack.Push((a, bi));
+                stack.Push((bi, b));
+            }
+        }
+        var res = new List<Vector2>();
+        for (int i = 0; i < pts.Count; i++) if (keep[i]) res.Add(pts[i]);
+        return res;
     }
 
     private float SampleHeight(Vector2 w)

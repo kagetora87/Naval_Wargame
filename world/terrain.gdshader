@@ -31,9 +31,9 @@ uniform int debug_view = 0;
 // Real-world tile size (m) of each layer, and a colour grade measured from each texture's mean
 // toward the reference palette (docs/terrain-spec.md): TINT keeps the scan's own colour variation,
 // TARGET * luminance replaces the hue (grass and dirt scans are brown leaf litter / orange soil).
-const float TILE[NLAYERS] = float[](7.0, 3.2, 3.0, 3.0, 3.0, 26.0, 4.0);
+const float TILE[NLAYERS] = float[](9.0, 3.2, 3.0, 3.0, 3.0, 26.0, 4.0);
 const vec3 TINT[NLAYERS] = vec3[](
-	vec3(4.991, 5.873, 6.726),
+	vec3(3.70, 4.43, 5.39),
 	vec3(1.567, 1.631, 1.716),
 	vec3(0.340, 0.726, 0.334),
 	vec3(0.885, 0.882, 0.661),
@@ -60,6 +60,9 @@ vec3 grade(int i, vec3 raw) {
 
 varying vec3 v_world;
 varying float v_morph;
+varying vec3 v_nrm;
+varying float v_rock;
+varying float v_disp;
 
 vec2 terrain_uv(vec2 xz) {
 	return (xz - terrain_rect.xy) / terrain_rect.zw;
@@ -95,6 +98,53 @@ float height_cont(vec2 xz, float dist) {
 	return mix(a, b, fract(mip));
 }
 
+// --- rock relief --------------------------------------------------------------------------------
+// The 8 m heightmap can't hold cliff detail (a 100 m face spans a few texels), so steep ground is
+// displaced in the vertex shader: outward along the downhill direction by layered 3D noise
+// (stretched horizontally, so it reads as bedding ledges and fractured blocks), with the normal
+// rebuilt from the displaced neighbours. Fades out with distance (continuous, so no LOD seams).
+
+float hash3(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float vnoise3(vec3 x) {
+	vec3 i = floor(x);
+	vec3 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+float rock_noise(vec3 p) {
+	float a = vnoise3(vec3(p.x / 26.0, p.y / 5.5, p.z / 26.0));      // bedding ledges
+	float b = vnoise3(p / 11.0 + 7.1);                                // blocks
+	float c = vnoise3(p / 4.0 + 3.3);                                 // fracture
+	float ledges = smoothstep(0.35, 0.65, a);
+	return ledges * 0.55 + b * 0.3 + c * 0.15 - 0.5;
+}
+
+const float ROCK_AMP = 7.0;
+
+vec3 surf(vec2 xz, float d, out float disp_n) {
+	float h = height_cont(xz, d);
+	vec2 nn = textureLod(normal_tex, terrain_uv(xz), 0.0).xy * 2.0 - 1.0;
+	float sl = length(nn);
+	float amp = ROCK_AMP * smoothstep(0.5, 0.8, sl) * (1.0 - smoothstep(1800.0, 3500.0, d));
+	vec3 p = vec3(xz.x, h, xz.y);
+	disp_n = 0.0;
+	if (amp > 0.01) {
+		float r = rock_noise(p);
+		disp_n = r;
+		vec2 hn = nn / max(sl, 1e-3);
+		p.xz += hn * r * amp;
+		p.y += r * amp * 0.25;
+	}
+	return p;
+}
+
 void vertex() {
 	int lod = int(INSTANCE_CUSTOM.x + 0.5);
 	float cell = INSTANCE_CUSTOM.y;
@@ -105,8 +155,20 @@ void vertex() {
 	float k = clamp((d - mr.x) / (mr.y - mr.x), 0.0, 1.0);
 	vec2 f = fract(UV * 0.5) * 2.0;
 	wp.xz -= f * cell * k;
-	float h = height_cont(wp.xz, d);
-	VERTEX = vec3(wp.x, h, wp.z);
+	float dn;
+	vec3 p = surf(wp.xz, d, dn);
+	v_rock = 0.0;
+	v_nrm = vec3(0.0, 1.0, 0.0);
+	if (abs(dn) > 0.0) {
+		float e = max(cell, 2.0);
+		float t;
+		vec3 px = surf(wp.xz + vec2(e, 0.0), d, t) - surf(wp.xz - vec2(e, 0.0), d, t);
+		vec3 pz = surf(wp.xz + vec2(0.0, e), d, t) - surf(wp.xz - vec2(0.0, e), d, t);
+		v_nrm = normalize(cross(pz, px));
+		v_rock = 1.0 - smoothstep(1800.0, 3500.0, d);
+	}
+	v_disp = dn;
+	VERTEX = p;
 	v_world = VERTEX;
 	v_morph = float(lod) + k;
 }
@@ -167,6 +229,7 @@ void fragment() {
 	vec4 mk = texture(mask_tex, tuv);
 	vec3 N = vec3(nd.x * 2.0 - 1.0, 0.0, nd.y * 2.0 - 1.0);
 	N.y = sqrt(max(1.0 - dot(N.xz, N.xz), 0.02));
+	N = normalize(mix(N, normalize(v_nrm), v_rock));
 	float flow = nd.z, dep = nd.w;
 	float road = mk.r, flat_m = mk.g, forest = mk.b, cliffc = mk.a;
 	float dist = length(wp - CAMERA_POSITION_WORLD);
@@ -188,7 +251,7 @@ void fragment() {
 	float cliff_w = smoothstep(0.2, 0.3, s);
 	float scree_w = smoothstep(0.12, 0.2, s) * (1.0 - cliff_w) * (0.3 + dep * 1.8);
 	float veg = 1.0 - cliff_w;
-	float dry_w = veg * smoothstep(0.08, 0.16, s + (m1 - 0.5) * 0.14 - flow * 0.1) * (1.0 - smoothstep(0.5, 0.75, flow)) * 0.8;
+	float dry_w = veg * smoothstep(0.1, 0.2, s) * smoothstep(0.45, 0.65, m2) * (1.0 - smoothstep(0.5, 0.75, flow)) * 0.6;
 	dry_w = max(dry_w, veg * smoothstep(0.62, 0.8, macro + (h > 420.0 ? 0.25 : 0.0)) * 0.7);
 	float grass_w = veg * (1.0 - smoothstep(0.14, 0.22, s)) * (0.9 + flow * 0.8 + flat_m * 0.4);
 	float dirt_w = veg * (smoothstep(0.55, 0.85, flow) * 0.9 + road * 1.4 + forest * 0.35);
@@ -247,6 +310,8 @@ void fragment() {
 	col *= mix(vec3(1.0), mix(lush, pale, smoothstep(0.3, 0.72, pa * 0.6 + m2 * 0.4 - flow * 0.25)), vegw * 0.8);
 	col *= mix(0.84, 1.1, pb) * mix(0.88, 1.1, macro);
 	col = mix(col, col * vec3(0.78, 0.86, 0.72), forest * 0.5);
+	// Rock cavities darker, ledges lighter.
+	col *= mix(1.0, mix(0.62, 1.12, clamp(v_disp + 0.5, 0.0, 1.0)), cliff_w * v_rock);
 	// Gully darkening from flow.
 	col *= 1.0 - smoothstep(0.6, 0.95, flow) * 0.18 * (1.0 - cliff_w);
 
@@ -263,6 +328,12 @@ void fragment() {
 	// Beyond the impostor range forests stay as dark soft canopy patches.
 	col = mix(col, vec3(0.07, 0.1, 0.05), smoothstep(0.35, 0.8, forest) * smoothstep(12000.0, 16000.0, dist) * 0.85);
 
+	// Lumpy ground: bump from macro noise at 40 m and 9 m (hummocks, tussocks) on vegetated ground.
+	vec2 e2 = vec2(0.02, 0.0);
+	float b0 = texture(macro_noise, wp.xz / 40.0 + 0.4).r, b1 = texture(macro_noise, wp.xz / 9.0 + 0.9).r;
+	vec3 bump = vec3(texture(macro_noise, wp.xz / 40.0 + 0.4 + e2.xy).r - b0, 0.0, texture(macro_noise, wp.xz / 40.0 + 0.4 + e2.yx).r - b0) * 6.0
+		+ vec3(texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.xy).r - b1, 0.0, texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.yx).r - b1) * 3.0;
+	no -= bump * vegw * (1.0 - far_mix * 0.7);
 	vec3 Nw = normalize(N + no * mix(0.9, 0.35, far_mix));
 	if (debug_view == 1) col = vec3(slope * 2.0, flow, dep);
 	if (debug_view == 2) col = vec3(fract(v_morph), floor(v_morph) / 10.0, 0.0);

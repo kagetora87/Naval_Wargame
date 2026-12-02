@@ -13,7 +13,7 @@ namespace NavalWargame.World;
 /// </summary>
 public partial class TerrainWorld : Node3D
 {
-    private const int CacheVersion = 4;
+    private const int CacheVersion = 5;
 
     public TerrainGenerator Gen;
     public Roads Roads;
