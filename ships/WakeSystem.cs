@@ -124,15 +124,21 @@ public partial class WakeSystem : Node3D
                 Strip(im, a.P, a.Side, sgn * da * KelvinTan, 4f + da * 0.05f, armA,
                     b.P, b.Side, sgn * db * KelvinTan, 4f + db * 0.05f, armB);
         }
-        // Bow wave: two foam wedges peeling off the bow along the hull.
+        // Bow wave: two foam wedges peeling off the bow along the hull. Each wedge ends exactly where
+        // its Kelvin arm starts (stern point, same offset, width and intensity), so the two read as
+        // one unbroken line.
         Vector3 bow = ship.GlobalPosition + fwd * ship.Length * 0.5f;
         bow.Y = 0f;
+        Vector3 stern = _pts[0].P;
+        float armOffset0 = sternToBow * KelvinTan;
+        float armWidth0 = 4f + sternToBow * 0.05f;
+        var armColor0 = new Color(0.65f, 0f, 0f);
         foreach (float sgn in new[] { -1f, 1f })
         {
             Vector3 mid = bow - fwd * ship.Length * 0.3f + side * sgn * (ship.Beam * 0.5f + 3f);
-            Vector3 aft = bow - fwd * sternToBow + side * sgn * (ship.Beam * 0.5f + sternToBow * KelvinTan * 0.6f);
+            Vector3 aft = stern + side * sgn * armOffset0;
             Strip(im, bow, side, 0f, 2f, new Color(1f, 0.6f, 0f), mid, side, 0f, 4.5f, new Color(0.9f, 0.3f, 0f));
-            Strip(im, mid, side, 0f, 4.5f, new Color(0.9f, 0.3f, 0f), aft, side, 0f, 6f, new Color(0.5f, 0f, 0f));
+            Strip(im, mid, side, 0f, 4.5f, new Color(0.9f, 0.3f, 0f), aft, side, 0f, armWidth0, armColor0);
         }
         im.SurfaceEnd();
     }

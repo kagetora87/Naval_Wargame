@@ -89,7 +89,12 @@ public partial class OceanTest : Node3D
         AddChild(layer);
 
         string[] args = OS.GetCmdlineUserArgs();
-        if (args.Contains("--capture"))
+        if (args.Contains("--capture-wake"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunWakeCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--capture"))
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunCapture(); }).CallDeferred();
@@ -155,6 +160,21 @@ public partial class OceanTest : Node3D
             _hud.Text = $"FPS {Engine.GetFramesPerSecond():0}   altitude {(int)_rig.Camera.GlobalPosition.Y} m   WASD pan · wheel zoom · Q/E or MMB rotate";
     }
 
+    private int _debugView;
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        // F3 cycles the ocean debug view: normal / raw wake texture / final foam.
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F3 })
+            SetDebugView((_debugView + 1) % 3);
+    }
+
+    private void SetDebugView(int mode)
+    {
+        _debugView = mode;
+        _ocean.Material.SetShaderParameter("debug_view", mode);
+    }
+
     // --- scripted camera flight for trailers and look reviews ------------------------------------
 
     private (float time, Vector3 focus, float yaw, float dist, float pitch)[] FlyKeys()
@@ -205,6 +225,24 @@ public partial class OceanTest : Node3D
         string path = $"res://captures/{name}.png";
         img.SavePng(path);
         GD.Print("captured ", ProjectSettings.GlobalizePath(path));
+    }
+
+    /// <summary>Close and overhead views of one ship's wake, each in normal, raw-wake and foam debug views.</summary>
+    private async Task RunWakeCapture()
+    {
+        await WaitFrames(30);
+        string[] args = OS.GetCmdlineUserArgs();
+        string tag = args.Length > 1 ? args[^1] : "w1";
+        Ship s0 = _ships[0];
+        float yawBehind = Mathf.RadToDeg(Mathf.Atan2(-s0.Forward.X, -s0.Forward.Z));
+        for (int mode = 0; mode < 3; mode++)
+        {
+            SetDebugView(mode);
+            await Shot($"{tag}_m{mode}_a_close", s0.GlobalPosition - s0.Forward * 180f, yawBehind + 25f, 260f, -22f);
+            await Shot($"{tag}_m{mode}_b_top", s0.GlobalPosition - s0.Forward * 300f, yawBehind, 900f, -85f);
+        }
+        SetDebugView(0);
+        GetTree().Quit();
     }
 
     private async Task RunCapture()

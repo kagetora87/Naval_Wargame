@@ -41,6 +41,9 @@ uniform float wake_foam_amount = 1.0;
 uniform float shore_wave_attenuation = 14.0; // depth (m) over which waves shrink toward shore
 group_uniforms;
 
+// Debug view: 0 = normal, 1 = raw wake texture (R foam, G churn), 2 = final foam mask.
+uniform int debug_view = 0;
+
 uniform vec3 sun_direction = vec3(0.4, 0.6, 0.3); // towards the sun
 uniform vec3 sun_color : source_color = vec3(1.0, 0.95, 0.85);
 
@@ -145,10 +148,14 @@ void fragment() {
 	float contact = 1.0 - smoothstep(0.0, 1.6, thickness);
 
 	float foam_mask = clamp(foam_crest * crest_foam_amount, 0.0, 1.5)
-		+ foam_shore + contact * 0.7
-		+ wake.r * wake_foam_amount;
+		+ foam_shore + contact * 0.7;
 	float pattern = texture(foam_pattern, xz / 21.0 + n.xz * 0.15).r * 0.6 + texture(foam_pattern, xz / 5.3).r * 0.4;
 	float foam = smoothstep(1.0 - foam_mask, 1.0 - foam_mask + 0.5, pattern) * clamp(foam_mask * 1.5, 0.0, 1.0);
+	// Wake foam is broken up by a fine (metre-scale) pattern, so as it ages it thins into sparser
+	// speckle along the whole line instead of the coarse pattern cutting it into separate patches.
+	float wake_r = wake.r * wake_foam_amount;
+	float fine = texture(foam_pattern, xz / 5.3 + n.xz * 0.1).r * 0.55 + texture(foam_pattern, xz / 1.9).r * 0.45;
+	foam = max(foam, smoothstep(1.0 - wake_r, 1.0 - wake_r + 0.35, fine) * clamp(wake_r * 1.5, 0.0, 1.0));
 	foam = max(foam, smoothstep(0.25, 0.85, wake.g * (0.55 + pattern))); // churned centre of the wake
 	foam = clamp(foam, 0.0, 1.0);
 
@@ -194,4 +201,6 @@ void fragment() {
 	SPECULAR = mix(0.5, 0.15, foam);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALPHA = clamp(thickness / 0.35, 0.0, 1.0);
+	if (debug_view == 1) { ALBEDO = vec3(0.0); EMISSION = vec3(wake.r, wake.g, 0.08); ROUGHNESS = 1.0; SPECULAR = 0.0; }
+	if (debug_view == 2) { ALBEDO = vec3(0.0); EMISSION = vec3(foam); ROUGHNESS = 1.0; SPECULAR = 0.0; }
 }
