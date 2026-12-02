@@ -141,7 +141,12 @@ public partial class WakeSystem : Node3D
             float ka = 0.65f + 0.35f * Noise(a.D / 22f + seed + 11f), kb = 0.65f + 0.35f * Noise(b.D / 22f + seed + 11f);
             var ca = new Color(0.8f * ka * Mathf.Exp(-ageA / 40f), Mathf.Exp(-ageA / 9f), 0f);
             var cb = new Color(0.8f * kb * Mathf.Exp(-ageB / 40f), Mathf.Exp(-ageB / 9f), 0f);
-            Strip(im, a.P, a.Side, ma, wa, ca, b.P, b.Side, mb, wb, cb);
+            StripFlat(im, a.P, a.Side, ma, wa, ca, b.P, b.Side, mb, wb, cb);
+            // Slick: a wide band of smoothed water around the wake (low G; the ocean shader damps
+            // small ripples there). Low enough that it never turns into churn foam.
+            float sa = ship.Beam * 1.5f + ageA * 0.6f, sb = ship.Beam * 1.5f + ageB * 0.6f;
+            Strip(im, a.P, a.Side, ma, sa, new Color(0f, SlickG * Mathf.Exp(-ageA / 60f), 0f),
+                b.P, b.Side, mb, sb, new Color(0f, SlickG * Mathf.Exp(-ageB / 60f), 0f));
             // Kelvin arms: only faint, broken foam (the arms are mostly waves, see the crests below).
             float da = ship.Odometer - a.D + sternToBow;
             float db = ship.Odometer - b.D + sternToBow;
@@ -189,16 +194,16 @@ public partial class WakeSystem : Node3D
             Color prevC = default;
             for (int s = 0; s <= steps; s++)
             {
-                float t = Mathf.Lerp(0.995f, 0.5f, (float)s / steps); // hull station (1 = stem)
+                float t = Mathf.Lerp(0.995f, 0.4f, (float)s / steps); // hull station (1 = stem)
                 float back = 0.995f - t;
                 Vector3 p = ship.GlobalPosition + fwd * (ship.Length * (t - 0.5f));
                 p.Y = 0f;
-                float o = sgn * (ship.HalfBeamAt(t) + 2f + back * back * ship.Length * 0.25f);
-                float w = 3f + back * 14f;
+                float o = sgn * (ship.HalfBeamAt(t) + 2.5f + back * back * ship.Length * 0.25f);
+                float w = 3.5f + back * 16f;
                 float n = Noise(ship.Odometer / 9f + s * 0.7f + sgn * 17f + seed);
                 // Strongest at the shoulder, fading by midships; flickers with the hull's passage.
                 // Strongest from the shoulder back, then thinning toward midships.
-                float k = Mathf.SmoothStep(0f, 0.06f, back) * Mathf.Lerp(1f, 0.45f, Mathf.SmoothStep(0.1f, 0.495f, back)) * speedK;
+                float k = Mathf.SmoothStep(0f, 0.06f, back) * Mathf.Lerp(1f, 0.35f, Mathf.SmoothStep(0.1f, 0.595f, back)) * speedK;
                 var c = new Color(Mathf.Min(k * (0.55f + 0.6f * n), 1f), 0.35f * k, 0.9f * k * speedK / HumpScale);
                 if (s > 0) Strip(im, prevP, side, prevO, prevW, prevC, p, side, o, w, c);
                 prevP = p; prevO = o; prevW = w; prevC = c;
@@ -229,6 +234,23 @@ public partial class WakeSystem : Node3D
             }
         }
         im.SurfaceEnd();
+    }
+
+    /// <summary>Linear G of the calm slick around a wake (churn foam needs G well above this).</summary>
+    private const float SlickG = 0.1f;
+
+    /// <summary>Flat-topped segment: full intensity across the inner 65% so wide wakes keep their width.</summary>
+    private static void StripFlat(ImmediateMesh im, Vector3 pa, Vector3 sa, float oa, float wa, Color ca,
+        Vector3 pb, Vector3 sb, float ob, float wb, Color cb)
+    {
+        const float core = 0.65f;
+        var z = new Color(0, 0, 0);
+        // Across the wake: edge (0) - shoulder (full) - shoulder (full) - edge (0).
+        Vector3 a0 = pa + sa * (oa - wa), a1 = pa + sa * (oa - wa * core), a2 = pa + sa * (oa + wa * core), a3 = pa + sa * (oa + wa);
+        Vector3 b0 = pb + sb * (ob - wb), b1 = pb + sb * (ob - wb * core), b2 = pb + sb * (ob + wb * core), b3 = pb + sb * (ob + wb);
+        Tri(im, a0, z, a1, ca, b1, cb); Tri(im, a0, z, b1, cb, b0, z);
+        Tri(im, a1, ca, a2, ca, b2, cb); Tri(im, a1, ca, b2, cb, b1, cb);
+        Tri(im, a2, ca, a3, z, b3, z); Tri(im, a2, ca, b3, z, b2, cb);
     }
 
     /// <summary>Peak foam on the Kelvin arms (they are mostly waves, not foam).</summary>

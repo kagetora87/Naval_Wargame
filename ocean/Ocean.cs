@@ -40,6 +40,7 @@ public partial class Ocean : Node3D
         Material.SetShaderParameter("tile_sizes", Fft.TileSizes);
         Material.SetShaderParameter("fft_size", (float)OceanFft.Size);
         Material.SetShaderParameter("foam_pattern", MakeFoamTexture());
+        Material.SetShaderParameter("wake_noise", MakeWakeNoise());
         Material.SetShaderParameter("detail_normal", MakeDetailNormal());
     }
 
@@ -160,6 +161,20 @@ public partial class Ocean : Node3D
             Seed = 11,
         };
         return new NoiseTexture2D { Width = 512, Height = 512, Seamless = true, GenerateMipmaps = true, Noise = noise };
+    }
+
+    /// <summary>Smooth blob noise (values centred on 0.5) for breaking wake foam into islands.</summary>
+    private static NoiseTexture2D MakeWakeNoise()
+    {
+        var noise = new FastNoiseLite
+        {
+            NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth,
+            Frequency = 0.03f,
+            FractalOctaves = 3,
+            FractalGain = 0.5f,
+            Seed = 29,
+        };
+        return new NoiseTexture2D { Width = 256, Height = 256, Seamless = true, GenerateMipmaps = true, Noise = noise };
     }
 
     private static NoiseTexture2D MakeDetailNormal()

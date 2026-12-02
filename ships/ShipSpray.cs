@@ -82,7 +82,7 @@ public partial class ShipSpray : Node3D
                 ParticleFlagAlignY = true,
             };
             _sheet[i] = Emitter(_sheetPm[i], 60, 1.3f, _alignedClump, new Vector2(1f, 1.6f), oneShot: true, explosiveness: 0.8f);
-            _sheet[i].Position = new Vector3(sgn * B * 0.3f, 0f, -L * 0.435f);
+            _sheet[i].Position = new Vector3(sgn * B * 0.3f, 0f, -L * 0.40f);
 
             // Steady bow feather at speed: low spray peeling outboard off the stem, 1-2 m high.
             var featherPm = new ParticleProcessMaterial
@@ -94,14 +94,14 @@ public partial class ShipSpray : Node3D
                 InitialVelocityMin = 2f, InitialVelocityMax = 4.5f,
                 Gravity = new Vector3(0f, -9.8f, 0f),
                 InheritVelocityRatio = 0.9f,
-                ScaleMin = 1.5f, ScaleMax = 4f,
+                ScaleMin = 1f, ScaleMax = 2.5f,
                 ScaleCurve = Curve(0f, 0.8f, 1f, 1.2f),
                 ColorRamp = AlphaRamp(0.1f, 0.4f, 0.7f),
                 AnimOffsetMin = 0f, AnimOffsetMax = 1f,
                 ParticleFlagAlignY = true,
             };
             _feather[i] = Emitter(featherPm, 36, 0.6f, _alignedClump, new Vector2(1f, 1.4f));
-            _feather[i].Position = new Vector3(sgn * B * 0.12f, 0.3f, -L * 0.46f);
+            _feather[i].Position = new Vector3(sgn * B * 0.16f, 0.1f, -L * 0.43f);
         }
 
         // C. Spindrift: a thin veil (low opacity) carried aft over the forecastle.

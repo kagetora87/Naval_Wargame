@@ -22,6 +22,7 @@ uniform vec4 wake_rect = vec4(-1000.0, -1000.0, 2000.0, 2000.0);
 uniform float hump_scale = 6.0; // metres per unit of wake B (WakeSystem.HumpScale)
 
 uniform sampler2D foam_pattern : filter_linear_mipmap, repeat_enable;
+uniform sampler2D wake_noise : filter_linear_mipmap, repeat_enable; // smooth blobs for wake foam islands
 uniform sampler2D detail_normal : filter_linear_mipmap_anisotropic, repeat_enable, hint_normal;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
@@ -151,6 +152,11 @@ void fragment() {
 	vec2 wake_uv = (xz + warp - wake_rect.xy) / wake_rect.zw;
 	float wake_in = step(0.0, wake_uv.x) * step(wake_uv.x, 1.0) * step(0.0, wake_uv.y) * step(wake_uv.y, 1.0);
 	vec4 wake = texture(wake_tex, wake_uv) * wake_in;
+	// Slick: smoothed water in a wide band around the wake (low G). Damp the small ripples there,
+	// before the wake's own ripple crests are added below.
+	float churn = srgb_to_lin(wake.g);
+	float slick = smoothstep(0.02, 0.08, churn) * wake_in;
+	n = normalize(mix(n, normalize(vec3(n.x * 0.45, 1.0, n.z * 0.45)), slick * 0.7));
 	// Wake height (B: hump, bow-wave crest, diverging-wave ripples) tilts the normal so it lights as waves.
 	{
 		vec2 px = 1.0 / vec2(textureSize(wake_tex, 0));
@@ -182,9 +188,15 @@ void fragment() {
 	// Wake foam is broken up by a fine (metre-scale) pattern, so as it ages it thins into sparser
 	// speckle along the whole line instead of the coarse pattern cutting it into separate patches.
 	float wake_r = wake.r * wake_foam_amount;
-	float fine = texture(foam_pattern, xz / 5.3 + n.xz * 0.1).r * 0.55 + texture(foam_pattern, xz / 1.9).r * 0.45;
-	foam = max(foam, smoothstep(1.0 - wake_r, 1.0 - wake_r + 0.35, fine) * clamp(wake_r * 1.5, 0.0, 1.0));
-	foam = max(foam, smoothstep(0.25, 0.85, wake.g * (0.55 + pattern))); // churned centre of the wake
+	// Islands: coarse blobs (~17 m) times fine grain (2-5 m) at non-integer scale ratios. The threshold
+	// rises as the wake ages (lower R), so old wake breaks into lacy islands instead of fading to a haze.
+	// Smooth simplex blobs (not the cellular foam pattern, whose high values are thin ridges that
+	// threshold into flakes), with the cellular grain only roughening the island edges.
+	float blobs = texture(wake_noise, xz / 210.0 + n.xz * 0.03).r * 0.7 + texture(wake_noise, xz / 61.0).r * 0.3;
+	float grain = smoothstep(0.1, 0.5, texture(foam_pattern, xz / 4.7 + n.xz * 0.1).r);
+	float lace = smoothstep(0.3, 0.7, blobs) * 0.8 + grain * 0.2;
+	foam = max(foam, smoothstep(1.0 - wake_r, 1.0 - wake_r + 0.18, lace) * clamp(wake_r * 2.0, 0.0, 1.0));
+	foam = max(foam, smoothstep(0.2, 0.7, churn * (0.55 + pattern))); // churned centre of the wake
 	foam = clamp(foam, 0.0, 1.0);
 
 	// Wake turbulence roughens the surface.
@@ -224,6 +236,7 @@ void fragment() {
 	float rough = mix(roughness_near, roughness_far, smoothstep(30.0, 900.0, dist));
 	rough = mix(rough, roughness_far * 1.6, far);
 	rough += length(fwidth(n)) * 0.35;
+	rough *= 1.0 - 0.35 * slick; // slicks are glossier
 	ROUGHNESS = mix(clamp(rough, 0.0, 0.4), 0.85, foam);
 	METALLIC = 0.0;
 	SPECULAR = mix(0.5, 0.15, foam);

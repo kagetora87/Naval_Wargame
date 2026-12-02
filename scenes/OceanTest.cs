@@ -389,6 +389,17 @@ public partial class OceanTest : Node3D
         await WaitFrames(30);
         string[] args = OS.GetCmdlineUserArgs();
         string tag = args.Length > 1 ? args[^1] : "w1";
+        // Value distribution of the foam pattern texture (the wake thresholds depend on it).
+        if (_ocean.Material.GetShaderParameter("foam_pattern").AsGodotObject() is Texture2D ft && ft.GetImage() is Image fi)
+        {
+            var vals = new List<float>();
+            for (int y = 0; y < fi.GetHeight(); y += 4)
+                for (int x = 0; x < fi.GetWidth(); x += 4)
+                    vals.Add(fi.GetPixel(x, y).R);
+            vals.Sort();
+            float P(float q) => vals[(int)(q * (vals.Count - 1))];
+            GD.Print($"foam_pattern percentiles: p10 {P(0.1f):0.00} p25 {P(0.25f):0.00} p50 {P(0.5f):0.00} p75 {P(0.75f):0.00} p90 {P(0.9f):0.00} mean {vals.Average():0.00}");
+        }
         Ship s0 = _ships[0];
         float yawBehind = Mathf.RadToDeg(Mathf.Atan2(-s0.Forward.X, -s0.Forward.Z));
         for (int mode = 0; mode < 3; mode++)
