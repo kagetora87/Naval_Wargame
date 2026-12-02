@@ -1,0 +1,194 @@
+{
+ "alder_a": {
+  "clear": 0.3,
+  "height": 13.5,
+  "lowest_limb": 4.74,
+  "roots": 0.653,
+  "species": "alder",
+  "spread": 4.56
+ },
+ "alder_b": {
+  "clear": 0.26,
+  "height": 10.5,
+  "lowest_limb": 2.93,
+  "roots": 0.753,
+  "species": "alder",
+  "spread": 4.24
+ },
+ "alder_c": {
+  "clear": 0.36,
+  "height": 12.0,
+  "lowest_limb": 4.82,
+  "roots": 0.56,
+  "species": "alder",
+  "spread": 3.93
+ },
+ "alder_d": {
+  "clear": 0.38,
+  "height": 15.0,
+  "lowest_limb": 6.25,
+  "roots": 0.764,
+  "species": "alder",
+  "spread": 8.81
+ },
+ "birch_a": {
+  "clear": 0.42,
+  "height": 15.0,
+  "lowest_limb": 6.86,
+  "roots": 0.512,
+  "species": "birch",
+  "spread": 5.1
+ },
+ "birch_b": {
+  "clear": 0.36,
+  "height": 10.5,
+  "lowest_limb": 3.71,
+  "roots": 0.533,
+  "species": "birch",
+  "spread": 5.68
+ },
+ "birch_c": {
+  "clear": 0.38,
+  "height": 13.0,
+  "lowest_limb": 4.5,
+  "roots": 0.694,
+  "species": "birch",
+  "spread": 5.94
+ },
+ "birch_d": {
+  "clear": 0.46,
+  "height": 16.5,
+  "lowest_limb": 8.41,
+  "roots": 0.586,
+  "species": "birch",
+  "spread": 3.48
+ },
+ "poplar_a": {
+  "clear": 0.46,
+  "height": 20.0,
+  "lowest_limb": 10.03,
+  "roots": 0.825,
+  "species": "poplar",
+  "spread": 3.78
+ },
+ "poplar_b": {
+  "clear": 0.5,
+  "height": 23.0,
+  "lowest_limb": 11.61,
+  "roots": 0.955,
+  "species": "poplar",
+  "spread": 3.75
+ },
+ "poplar_c": {
+  "clear": 0.4,
+  "height": 17.0,
+  "lowest_limb": 7.68,
+  "roots": 0.964,
+  "species": "poplar",
+  "spread": 3.27
+ },
+ "poplar_d": {
+  "clear": 0.44,
+  "height": 21.0,
+  "lowest_limb": 9.38,
+  "roots": 0.941,
+  "species": "poplar",
+  "spread": 6.14
+ },
+ "shrub_a": {
+  "clear": 0.0,
+  "height": 3.2,
+  "lowest_limb": 0.62,
+  "roots": 0.206,
+  "species": "shrub",
+  "spread": 2.09
+ },
+ "shrub_b": {
+  "clear": 0.0,
+  "height": 2.2,
+  "lowest_limb": 0.29,
+  "roots": 0.142,
+  "species": "shrub",
+  "spread": 1.22
+ },
+ "shrub_c": {
+  "clear": 0.0,
+  "height": 2.7,
+  "lowest_limb": 0.62,
+  "roots": 0.17,
+  "species": "shrub",
+  "spread": 1.85
+ },
+ "shrub_d": {
+  "clear": 0.0,
+  "height": 1.8,
+  "lowest_limb": 0.33,
+  "roots": 0.114,
+  "species": "shrub",
+  "spread": 0.91
+ },
+ "spruce_a": {
+  "clear": 0.17,
+  "height": 22.0,
+  "lowest_limb": 3.55,
+  "roots": 0.926,
+  "species": "spruce",
+  "spread": 6.45
+ },
+ "spruce_b": {
+  "clear": 0.2,
+  "height": 17.0,
+  "lowest_limb": 3.17,
+  "roots": 0.823,
+  "species": "spruce",
+  "spread": 5.21
+ },
+ "spruce_c": {
+  "clear": 0.22,
+  "height": 27.0,
+  "lowest_limb": 4.96,
+  "roots": 1.229,
+  "species": "spruce",
+  "spread": 7.73
+ },
+ "spruce_d": {
+  "clear": 0.1,
+  "height": 13.0,
+  "lowest_limb": 1.17,
+  "roots": 0.634,
+  "species": "spruce",
+  "spread": 4.21
+ },
+ "willow_a": {
+  "clear": 0.0,
+  "height": 12.5,
+  "lowest_limb": 2.4,
+  "roots": 1.004,
+  "species": "willow",
+  "spread": 9.72
+ },
+ "willow_b": {
+  "clear": 0.0,
+  "height": 10.0,
+  "lowest_limb": 3.29,
+  "roots": 1.209,
+  "species": "willow",
+  "spread": 9.13
+ },
+ "willow_c": {
+  "clear": 0.0,
+  "height": 13.5,
+  "lowest_limb": 2.13,
+  "roots": 1.371,
+  "species": "willow",
+  "spread": 11.63
+ },
+ "willow_d": {
+  "clear": 0.0,
+  "height": 9.0,
+  "lowest_limb": 2.24,
+  "roots": 0.888,
+  "species": "willow",
+  "spread": 7.87
+ }
+}
