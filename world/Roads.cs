@@ -211,54 +211,50 @@ public sealed class Roads
         for (int i = 0; i < r.Points.Count; i += 2)
         {
             int cx = ToCell(r.Points[i].X), cz = ToCell(r.Points[i].Z);
-            for (int dz = -3; dz <= 3; dz++)
-            for (int dx = -3; dx <= 3; dx++)
+            for (int dz = -5; dz <= 5; dz++)
+            for (int dx = -5; dx <= 5; dx++)
             {
                 int x = cx + dx, z = cz + dz;
-                if (x < 0 || z < 0 || x >= Grid || z >= Grid || dx * dx + dz * dz > 10) continue;
+                if (x < 0 || z < 0 || x >= Grid || z >= Grid || dx * dx + dz * dz > 26) continue;
                 _nearNet[z * Grid + x] = true;
             }
         }
     }
 
-    /// <summary>A* from a site to any cell of the network; the heuristic aims at the nearest network cell.</summary>
+    /// <summary>
+    /// Cheapest route from the network to a site: A* seeded with every network cell of this landmass
+    /// at cost 0, aimed at the site, so the site joins wherever the connection is truly cheapest.
+    /// Returns cells from the site to the network; hit = the network cell it leaves from.
+    /// </summary>
     private List<Vector2> FindPathToNetwork(Vector2 from, float maxGrade, out int hit)
     {
         hit = -1;
-        int sx = ToCell(from.X), sz = ToCell(from.Y);
-        // Aim: nearest network cell (straight line).
-        int tx = sx, tz = sz;
-        float bd = float.MaxValue;
-        for (int i = 0; i < _netRoad.Length; i++)
-        {
-            if (_netRoad[i] == -1) continue;
-            float d = (i % Grid - sx) * (i % Grid - sx) + (i / Grid - sz) * (i / Grid - sz);
-            if (d < bd)
-            {
-                bd = d;
-                tx = i % Grid;
-                tz = i / Grid;
-            }
-        }
+        int tx = ToCell(from.X), tz = ToCell(from.Y);
+        int goal = tz * Grid + tx;
         int N = Grid * Grid;
         var g = new float[N];
         Array.Fill(g, float.MaxValue);
         var parent = new int[N];
         var closed = new bool[N];
         var open = new PriorityQueue<int, float>();
-        int start = sz * Grid + sx;
-        g[start] = 0f;
-        open.Enqueue(start, 0f);
+        float H(int c)
+        {
+            float hx = (tx - c % Grid) * _cell, hz = (tz - c / Grid) * _cell;
+            return MathF.Sqrt(hx * hx + hz * hz);
+        }
+        for (int i = 0; i < N; i++)
+        {
+            if (_netRoad[i] == -1 || H(i) > 30000f) continue;
+            g[i] = 0f;
+            parent[i] = -1;
+            open.Enqueue(i, H(i));
+        }
         while (open.Count > 0)
         {
             int cur = open.Dequeue();
             if (closed[cur]) continue;
             closed[cur] = true;
-            if (_netRoad[cur] != -1 && cur != start)
-            {
-                hit = cur;
-                break;
-            }
+            if (cur == goal) break;
             int cx = cur % Grid, cz = cur / Grid;
             float ch = _coarse[cur];
             foreach (var (dx, dz) in Moves)
@@ -266,9 +262,9 @@ public sealed class Roads
                 int nx = cx + dx, nz = cz + dz;
                 if (nx < 1 || nz < 1 || nx >= Grid - 1 || nz >= Grid - 1) continue;
                 int ni = nz * Grid + nx;
-                if (closed[ni]) continue;
+                if (closed[ni] || _netRoad[ni] != -1) continue;
                 float nh = _coarse[ni];
-                if (nh < 2.5f && _netRoad[ni] == -1) continue; // stay on land
+                if (nh < 2.5f && ni != goal) continue; // stay on land
                 float dist = MathF.Sqrt(dx * dx + dz * dz) * _cell;
                 float grade = MathF.Abs(nh - ch) / dist;
                 if (grade > maxGrade * 1.6f) continue;
@@ -277,22 +273,27 @@ public sealed class Roads
                 float slope = MathF.Sqrt(sxs * sxs + szs * szs);
                 float cost = dist * (1f + MathF.Max(0f, grade - maxGrade) * 120f + grade * 6f + slope * slope * 8f);
                 // Running alongside the network without joining it makes parallel roads: discourage.
-                if (_nearNet[ni] && _netRoad[ni] == -1) cost *= 2.5f;
+                if (_nearNet[ni]) cost *= 1.8f;
                 float ng = g[cur] + cost;
                 if (ng < g[ni])
                 {
                     g[ni] = ng;
                     parent[ni] = cur;
-                    float hx = (tx - nx) * _cell, hz = (tz - nz) * _cell;
-                    open.Enqueue(ni, ng + MathF.Sqrt(hx * hx + hz * hz));
+                    open.Enqueue(ni, ng + H(ni));
                 }
             }
         }
-        if (hit < 0) return null;
-        var cells = new List<Vector2>();
-        for (int c = hit; c != start; c = parent[c]) cells.Add(ToWorld(c % Grid, c / Grid));
-        cells.Add(from);
-        cells.Reverse();
+        if (!closed[goal]) return null;
+        var cells = new List<Vector2> { from };
+        int c = parent[goal];
+        if (c < 0) return null;
+        while (parent[c] >= 0)
+        {
+            cells.Add(ToWorld(c % Grid, c / Grid));
+            c = parent[c];
+        }
+        cells.Add(ToWorld(c % Grid, c / Grid));
+        hit = c;
         return cells;
     }
 
@@ -301,7 +302,7 @@ public sealed class Roads
     private Road MakeRoad(List<Vector2> path, Kind kind, Road join = null, int joinIdx = -1)
     {
         // Drop grid zig-zags first (Douglas-Peucker, 10 m), then Chaikin rounds the corners.
-        List<Vector2> p = Simplify(path, 10f);
+        List<Vector2> p = Simplify(path, 18f); // 32 m grid staircase out; switchback legs stay
         for (int it = 0; it < 4; it++)
         {
             var q = new List<Vector2> { p[0] };

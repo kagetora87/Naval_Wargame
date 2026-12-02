@@ -35,6 +35,23 @@ public sealed partial class TerrainGenerator
         return res;
     }
 
+    /// <summary>Stable hash of the planned sites, stored in the terrain cache to catch stale files.</summary>
+    public int LayoutHash()
+    {
+        unchecked
+        {
+            int h = 17;
+            foreach (Site s in Sites)
+            {
+                foreach (char c in s.Name) h = h * 31 + c;
+                h = h * 31 + (int)s.Kind;
+                h = h * 31 + (int)MathF.Round(s.Pos.X);
+                h = h * 31 + (int)MathF.Round(s.Pos.Y);
+            }
+            return h;
+        }
+    }
+
     // --- layout -------------------------------------------------------------------------------
 
     private static float Rf(Random r, float a, float b) => a + (float)r.NextDouble() * (b - a);
@@ -313,15 +330,21 @@ public sealed partial class TerrainGenerator
                         return -sl * 10f - MathF.Abs(d - 2200f) / 2000f;
                     });
                     // Coastal missile batteries: flat ground with sea view, toward the enemy.
+                    // The first covers the approach from the enemy; the second a different arc (70+ degrees round).
+                    Vector2 o1 = Vector2.Zero;
                     for (int m = 1; m <= 2; m++)
                     {
                         PlaceInland(r, li, $"{t} missile {m}", SiteKind.Missile, new Vector2(150, 120), m == 1 ? 1400f : 2600f, (h, sl, coast, w) =>
                         {
                             if (h < 25f || h > 420f || coast < 350f || coast > 2500f || sl > 0.16f) return float.NaN;
                             Vector2 o = (w - l.Centre).Normalized();
+                            if (m == 2 && o.Dot(o1) > 0.34f) return float.NaN;
+                            if (!SeaView(w, o, coast)) return float.NaN;
                             float hubD = bas != null ? w.DistanceTo(bas.Pos) : 0f;
-                            return o.Dot(toEnemy) * 1.2f + o.Dot(-l.Centre.Normalized()) * 0.3f - sl * 5f - hubD / 6000f;
+                            return o.Dot(toEnemy) * (m == 1 ? 1.2f : 0.4f) + o.Dot(-l.Centre.Normalized()) * 0.3f - sl * 5f - hubD / 6000f;
                         });
+                        Site ms = Sites.Find(s => s.Name == $"{t} missile {m}");
+                        if (ms != null) o1 = (ms.Pos - l.Centre).Normalized();
                     }
                     PlaceRadar(li, $"{t} radar");
                     PlaceCoastal(r, li, $"{t} shipyard", SiteKind.Shipyard, 3000f);
@@ -335,6 +358,7 @@ public sealed partial class TerrainGenerator
                     PlaceInland(r, li, $"{t} missile", SiteKind.Missile, new Vector2(150, 120), 1000f, (h, sl, coast, w) =>
                     {
                         if (h < 20f || h > 380f || coast < 250f || coast > 1800f || sl > 0.18f) return float.NaN;
+                        if (!SeaView(w, (w - l.Centre).Normalized(), coast)) return float.NaN;
                         return -sl * 5f + coast / 2000f;
                     });
                     PlaceCoastal(r, li, $"{t} pier", SiteKind.Pier, 1500f);
@@ -343,6 +367,14 @@ public sealed partial class TerrainGenerator
         }
         _ph = _pSlope = _pCoast = null;
         _pOwn = null;
+    }
+
+    /// <summary>Open sea for 3 km beyond the coast in direction o (a battery must not face an enclosed bay).</summary>
+    private bool SeaView(Vector2 w, Vector2 o, float coast)
+    {
+        for (float t = coast + 400f; t <= coast + 3400f; t += 500f)
+            if (Inland(w + o * t, out _, out _) > -100f) return false;
+        return true;
     }
 
     private float MinSiteDist(Vector2 w)
@@ -417,7 +449,7 @@ public sealed partial class TerrainGenerator
     /// Shipyard or pier on a low, non-cliff stretch of coast with open water ahead, away from other
     /// coastal sites; cuts its own basin and levels a yard behind it.
     /// </summary>
-    private void PlaceCoastal(Random r, int li, string name, SiteKind kind, float minDist)
+    private void PlaceCoastal(Random r, int li, string name, SiteKind kind, float minDist, bool relaxed = false)
     {
         Landmass l = _lands[li];
         bool yard = kind == SiteKind.Shipyard;
@@ -433,7 +465,7 @@ public sealed partial class TerrainGenerator
             ShapeHeight(p + inward * 100f, out float cliff);
             
             int pi = PlanIndex(p + inward * padIn);
-            if (_pOwn[pi] != li || _ph[pi] > (yard ? 90f : 70f) || _pSlope[pi] > 0.3f) { rej[1]++; continue; }
+            if (_pOwn[pi] != li || _ph[pi] > (yard ? 90f : relaxed ? 160f : 70f) || _pSlope[pi] > (relaxed ? 0.5f : 0.3f)) { rej[1]++; continue; }
             bool clear = true;
             for (float t = 300f; t <= 2400f && clear; t += 300f)
                 clear = Inland(p + outDir * t, out _, out _) < -150f;
@@ -443,13 +475,20 @@ public sealed partial class TerrainGenerator
                 if (s.Landmass == li && (s.Kind is SiteKind.Harbour or SiteKind.Pier or SiteKind.Shipyard or SiteKind.Base))
                     near = MathF.Min(near, s.Pos.DistanceTo(p));
             if (near < minDist || MinSiteDist(p + inward * padIn) < 700f) { rej[3]++; continue; }
-            float s0 = (1f - cliff) * 1.5f - _pSlope[pi] * 4f - _ph[pi] / 40f + (float)r.NextDouble() * 0.4f;
+            Site hub = Sites.Find(s => s.Landmass == li && (s.Kind is SiteKind.Base or SiteKind.Missile or SiteKind.Plateau));
+            float hubD = hub != null ? hub.Pos.DistanceTo(p) : 0f;
+            float s0 = (1f - cliff) * 1.5f - _pSlope[pi] * 4f - _ph[pi] / 40f - hubD / 5000f + (float)r.NextDouble() * 0.4f;
             if (s0 > best)
             {
                 best = s0;
                 bp = p;
                 bout = outDir;
             }
+        }
+        if (float.IsNegativeInfinity(best) && !relaxed && kind == SiteKind.Pier)
+        {
+            PlaceCoastal(r, li, name, kind, minDist, true);
+            return;
         }
         if (float.IsNegativeInfinity(best))
         {
