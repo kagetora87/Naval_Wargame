@@ -191,13 +191,16 @@ public sealed class Roads
                     log($"road {s.Name}: already on the network");
                     continue;
                 }
-                var path = FindPathToNetwork(from, kind == Kind.Asphalt ? 0.085f : 0.13f, out int hit)
-                           ?? FindPathToNetwork(from, kind == Kind.Asphalt ? 0.14f : 0.2f, out hit)
-                           ?? FindPathToNetwork(from, 0.3f, out hit);
+                // The profile may later use the grade this route was found with (A* allows 1.6x the soft limit),
+                // or a grade-limited profile leaves the ground and the carve cuts walls tens of metres high.
+                float used = kind == Kind.Asphalt ? 0.085f : 0.13f;
+                var path = FindPathToNetwork(from, used, out int hit);
+                if (path == null) path = FindPathToNetwork(from, used = kind == Kind.Asphalt ? 0.14f : 0.2f, out hit);
+                if (path == null) path = FindPathToNetwork(from, used = 0.3f, out hit);
                 if (path == null)
                 {
                     _bulge = 25f;
-                    path = FindPathToNetwork(from, 0.3f, out hit);
+                    path = FindPathToNetwork(from, used = 0.3f, out hit);
                     _bulge = 6f;
                 }
                 if (path == null)
@@ -208,7 +211,8 @@ public sealed class Roads
                 Road parent = _netRoad[hit] >= 0 ? List[_netRoad[hit]] : null;
                 int pIdx = parent != null ? _netPt[hit] : -1;
                 path[^1] = parent != null ? new Vector2(parent.Points[pIdx].X, parent.Points[pIdx].Z) : hubP;
-                Road r = MakeRoad(path, kind, parent, pIdx);
+                Road r = MakeRoad(path, kind, used * 1.6f, parent, pIdx);
+                log($"road {s.Name}: max cut/fill {MaxCut(r):0.0} m");
                 r.Depth = parent != null ? parent.Depth + 1 : 0;
                 r.From = s.Name;
                 r.To = parent != null ? parent.From + " road" : hub.Name;
@@ -343,12 +347,12 @@ public sealed class Roads
 
     // --- spline, profile, carve -------------------------------------------------------------
 
-    private Road MakeRoad(List<Vector2> path, Kind kind, Road join = null, int joinIdx = -1)
+    private Road MakeRoad(List<Vector2> path, Kind kind, float maxGrade, Road join = null, int joinIdx = -1)
     {
         // Drop grid zig-zags first (Douglas-Peucker, 10 m), then Chaikin rounds the corners.
         // Any-angle smoothing: replace grid staircases by the longest straight legs that keep the grade,
         // so climbs become clean legs and hairpins instead of jagged wiggles.
-        List<Vector2> p = Simplify(PullString(path, (kind == Kind.Asphalt ? 0.085f : 0.13f) * 1.1f), 6f);
+        List<Vector2> p = Simplify(PullString(path, maxGrade / 1.6f * 1.1f), 6f);
         for (int it = 0; it < 4; it++)
         {
             var q = new List<Vector2> { p[0] };
@@ -398,7 +402,7 @@ public sealed class Roads
             }
             h = s;
         }
-        float maxStep = (kind == Kind.Asphalt ? 0.09f : 0.14f) * Spacing;
+        float maxStep = maxGrade * Spacing;
         for (int i = 1; i < n; i++) h[i] = Mathf.Clamp(h[i], h[i - 1] - maxStep, h[i - 1] + maxStep);
         if (join != null)
         {
@@ -420,6 +424,13 @@ public sealed class Roads
             road.Length = (road.Points.Count - 1) * Spacing;
         }
         return road;
+    }
+
+    private float MaxCut(Road r)
+    {
+        float m = 0f;
+        foreach (Vector3 p in r.Points) m = MathF.Max(m, MathF.Abs(p.Y - MathF.Max(SampleHeight(new Vector2(p.X, p.Z)), 1.8f)));
+        return m;
     }
 
     private List<Vector2> PullString(List<Vector2> path, float maxGrade)
