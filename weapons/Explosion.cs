@@ -277,9 +277,9 @@ public partial class Fragment : Node3D
         {
             _trail = Fx.Fx.Make(new Fx.Fx.Spec
             {
-                Amount = 260, LifeMin = 4.5f, LifeMax = 7f, EmitBox = new Vector3(0.15f, 0, 0), Spread = 60f, SpeedMin = 0.3f, SpeedMax = 1f,
+                Amount = 600, LifeMin = 4.5f, LifeMax = 7f, EmitBox = new Vector3(0.15f, 0, 0), Spread = 60f, SpeedMin = 0.3f, SpeedMax = 1f,
                 Inherit = 0.04f, Tau = 0.9f, Wind = Fx.Fx.WindVelocity(0.9f), RiseStart = 0.6f, RiseEnd = 1f, Swirl = 0.4f,
-                SizeStart = Hot ? 0.9f : 0.7f, SizeEnd = Hot ? 4.5f : 3.5f, SizeRand = 0.35f, GrowthPow = 2.6f, FadeIn = 0.03f, FadeOut = 0.55f,
+                SizeStart = Hot ? 1.4f : 1.0f, SizeEnd = Hot ? 4.5f : 3.5f, SizeRand = 0.35f, GrowthPow = 2.6f, FadeIn = 0.03f, FadeOut = 0.55f,
                 Opacity = 0.95f, ColorStart = new Color(0.18f, 0.165f, 0.15f), ColorEnd = new Color(0.42f, 0.4f, 0.38f),
                 Emission = Hot ? 4f : 0f, EmissionDecay = 0.25f, EmissionColor = new Color(1f, 0.42f, 0.1f), Roundness = 0.4f, Translucency = 0.15f,
                 Density = 1.2f, VisibleRadius = 200f, MinAngle = 0.0022f, FixedFps = 60,
@@ -354,9 +354,9 @@ public partial class ShipFire : Node3D
         AddChild(_flames);
         _column = Fx.Fx.Make(new Fx.Fx.Spec
         {
-            Amount = 220, LifeMin = 40f, LifeMax = 60f, EmitBox = new Vector3(2.5f, 0, 0), Direction = Vector3.Up, Spread = 20f,
+            Amount = 360, LifeMin = 40f, LifeMax = 60f, EmitBox = new Vector3(2.5f, 0, 0), Direction = Vector3.Up, Spread = 20f,
             SpeedMin = 6f, SpeedMax = 10f, Tau = 4f, Wind = Fx.Fx.WindVelocity(1f), RiseStart = 6f, RiseEnd = 1.8f, Swirl = 1.2f,
-            SizeStart = 6f, SizeEnd = 40f, SizeRand = 0.3f, GrowthPow = 1.8f, FadeIn = 1.5f, FadeOut = 0.45f, Opacity = 1f,
+            SizeStart = 8f, SizeEnd = 40f, SizeRand = 0.3f, GrowthPow = 1.8f, FadeIn = 0.4f, FadeOut = 0.45f, Opacity = 1f,
             ColorStart = new Color(0.13f, 0.115f, 0.1f), ColorEnd = new Color(0.38f, 0.36f, 0.34f),
             Emission = 1.6f, EmissionDecay = 1.5f, EmissionCore = 0.9f, EmissionColor = new Color(1f, 0.35f, 0.08f),
             Roundness = 0.35f, Translucency = 0.12f, Density = 1.25f, VisibleRadius = 450f, SoftDistance = 3f, MinAngle = 0.003f, FixedFps = 20,
