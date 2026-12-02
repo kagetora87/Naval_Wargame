@@ -26,3 +26,11 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-02 | Build AAA ocean water prototype | Wake critic pass 2 (4 findings) and fixes: hull-length foam band, coverage cap, stronger ripples | 2 |
 | 2026-12-02 | Build AAA ocean water prototype | FPS check found +3 ms CPU (per-vertex ImmediateMesh); moved wake mesh to ArrayMesh batch commit, back to 4.8-6.7 ms | 4 |
 | 2026-12-02 | Build AAA ocean water prototype | Docs, time log, report | 3 |
+| 2026-12-02 | Make the terrain look better | Read workflows/time log/ocean code, Fable design spec, fetch Poly Haven sets and river trees on PC | 10 |
+| 2026-12-02 | Make the terrain look better | Build generator (layout, erosion, sites, harbours), roads, CDLOD terrain, texture arrays, terrain shader, forest port, cloud relief preview | 21 |
+| 2026-12-02 | Make the terrain look better | PC capture pipeline via Remote Control + rounds p1-p3 (palette calibration, rock relief) | 11 |
+| 2026-12-02 | Make the terrain look better | Critic pass 1 (10 findings) and fixes, round p4 | 5 |
+| 2026-12-02 | Make the terrain look better | Debug cached-load hang (site list/offset), fix, rounds p5-p6 | 8 |
+| 2026-12-02 | Make the terrain look better | Critic pass 2 (8 findings) and fixes: per-pixel rock strata, scree halo, verges, pad embankments, grass contrast; rounds p7, p8 | 30 |
+| 2026-12-02 | Make the terrain look better | FPS check on/no-trees/no-land per view; tree model range fix (coast trees 14 ms -> ~3.5 ms) | 8 |
+| 2026-12-02 | Make the terrain look better | Workflow write-up, time log, report | 8 |
