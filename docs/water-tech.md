@@ -3,21 +3,21 @@
 Goal: Anno 117-quality open sea seen from an RTS camera, scaling from deck level to a strategic
 view of a whole theatre, with dozens to hundreds of ships, drones and USVs on it.
 
-Engine: Godot 4.7, Forward+ renderer (needs RenderingDevice for compute).
+Engine: Godot 4.7 .NET (C#), Forward+ renderer (needs RenderingDevice for compute).
 
 ## What the prototype has (this PR)
 
 | Area | Approach | Files |
 |---|---|---|
-| Waves | Tessendorf FFT on the GPU. JONSWAP spectrum with cos^2s directional spreading, finite-depth dispersion. 3 cascades of 256² (733 m, 151 m, 31 m tiles, non-commensurate to hide tiling), each owning its own wavenumber band so energy is not double counted. | `ocean/ocean_fft.gd`, `ocean/compute/*.glsl` |
+| Waves | Tessendorf FFT on the GPU. JONSWAP spectrum with cos^2s directional spreading, finite-depth dispersion. 3 cascades of 256² (733 m, 151 m, 31 m tiles, non-commensurate to hide tiling), each owning its own wavenumber band so energy is not double counted. | `ocean/OceanFft.cs`, `ocean/compute/*.glsl` |
 | FFT | One workgroup per row/column, radix-2 in shared memory, 4 complex buffers carry 8 real fields (displacement xyz, slopes, Jacobian terms). Mipmaps built by compute every frame. | `ocean/compute/fft.glsl`, `mipgen.glsl` |
 | Choppiness and foam | Horizontal displacement (lambda ≈ 1) gives sharp crests. Foam is generated where the Jacobian drops below a threshold (folding crests) and decays over time in the displacement texture's alpha. | `ocean/compute/assemble.glsl` |
-| Mesh and LOD | One connected camera-following grid (513² verts) whose cell size grows exponentially from the centre, so there are no LOD seams. Snapped to world space so near vertices don't swim. Base cell size doubles with camera height (0.5 m at deck level, 32 m+ at strategic zoom). Each cascade's displacement fades out where the local vertex spacing can't represent it; normals keep the detail via mipmapped, anisotropic sampling. The last ring reaches 120 km for the horizon. | `ocean/ocean.gd` |
+| Mesh and LOD | One connected camera-following grid (513² verts) whose cell size grows exponentially from the centre, so there are no LOD seams. Snapped to world space so near vertices don't swim. Base cell size doubles with camera height (0.5 m at deck level, 32 m+ at strategic zoom). Each cascade's displacement fades out where the local vertex spacing can't represent it; normals keep the detail via mipmapped, anisotropic sampling. The last ring reaches 120 km for the horizon. | `ocean/Ocean.cs` |
 | Shading | Lit PBR: Godot's sky radiance and Fresnel give reflections and sun specular. Body colour from depth absorption (per-channel, red dies first) over a refracted copy of the seabed, turquoise in shallows. Subsurface glow on crests facing away from the sun. Distance-based roughness plus fwidth(normal) as specular anti-aliasing, so far water keeps a sheen instead of glitter. | `ocean/ocean_surface.gdshader` |
-| Shoreline | Terrain heightmap and a shore-distance field (chamfer transform) are passed to the ocean. Waves shrink over the last ~14 m of depth, foam bands roll in toward the shore, and depth-buffer contact foam appears wherever water meets rock or hull. | `world/islands.gd`, ocean shader |
-| Wakes | All ships' wakes are drawn top-down into one 1024² texture around the camera focus (turbulent centre strip, Kelvin arms at 19.5°, bow waves). The ocean reads it as foam and roughness. One small draw per ship. | `ships/wake_system.gd` |
-| Buoyancy | Async GPU readback of the two largest cascades every 0.1 s. Ships sample 4 points for heave, pitch and roll, damped for hull size. | `OceanFFT.sample_height`, `ships/ship.gd` |
-| Camera | Orbit camera whose pitch flattens as you zoom in. | `camera/rts_camera.gd` |
+| Shoreline | Terrain heightmap and a shore-distance field (chamfer transform) are passed to the ocean. Waves shrink over the last ~14 m of depth, foam bands roll in toward the shore, and depth-buffer contact foam appears wherever water meets rock or hull. | `world/Islands.cs`, ocean shader |
+| Wakes | All ships' wakes are drawn top-down into one 1024² texture around the camera focus (turbulent centre strip, Kelvin arms at 19.5°, bow waves). The ocean reads it as foam and roughness. One small draw per ship. | `ships/WakeSystem.cs` |
+| Buoyancy | Async GPU readback of the two largest cascades every 0.1 s. Ships sample 4 points for heave, pitch and roll, damped for hull size. | `OceanFft.SampleHeight`, `ships/Ship.cs` |
+| Camera | Orbit camera whose pitch flattens as you zoom in. | `camera/RtsCamera.cs` |
 
 ## Next steps for the water, in order
 
