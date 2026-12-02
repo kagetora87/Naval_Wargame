@@ -1,0 +1,188 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using NavalWargame.Ships;
+using NavalWargame.Weapons;
+
+namespace NavalWargame.Scenes;
+
+/// <summary>
+/// Naval Strike Missile test hooks: F5 fires the next NSM from the LCS 2 at the target ship (one dog-leg
+/// waypoint), and `-- --capture-nsm [tag]` takes the scripted review shots. Run it with `--fixed-fps 30` so the
+/// shot times are game seconds on any GPU. NSM_RUN picks the part: launch (default), impact, path.
+/// </summary>
+public partial class OceanTest
+{
+    private NsmLauncher _nsm;
+    private Ship _nsmTarget;
+
+    private void SetupNsm()
+    {
+        Ship shooter = _ships[Lcs2Index];
+        if (shooter.Rig == null) return;
+        _nsm = new NsmLauncher { Ship = shooter, World = this, Name = "NsmLauncher" };
+        AddChild(_nsm);
+        // Target: a second LCS 2, 5.5 km off the shooter's port beam, on a bearing with open water all the way.
+        Vector3 f = shooter.Forward, port = -f.Cross(Vector3.Up).Normalized();
+        Vector3 best = shooter.GlobalPosition + port * 5500f;
+        float bestScore = float.MaxValue;
+        for (int i = -6; i <= 6; i++)
+        {
+            Vector3 d = port.Rotated(Vector3.Up, Mathf.DegToRad(i * 10f));
+            float worst = -999f;
+            for (float r = 200f; r <= 6000f; r += 100f)
+            {
+                Vector3 q = shooter.GlobalPosition + d * r;
+                worst = Mathf.Max(worst, _islands.HeightAt(new Vector2(q.X, q.Z)));
+            }
+            float score = (worst > -8f ? 1000f : 0f) + Mathf.Abs(i);
+            if (score < bestScore) { bestScore = score; best = shooter.GlobalPosition + d * 5500f; }
+        }
+        _nsmTarget = new Ship
+        {
+            Name = "NsmTarget", Position = best, HeadingDeg = shooter.HeadingDeg + 150f, Length = 127.4f, Beam = 22f, Draft = 4.5f, Speed = 5f,
+            ModelPath = "res://assets/ships/lcs2/lcs2.gltf", Ocean = _ocean, Islands = _islands,
+        };
+        AddChild(_nsmTarget);
+        _nsmTarget.Prewarm(20f);
+        _wakes.AddShip(_nsmTarget);
+        GD.Print($"NSM target at {best} (path clear: {bestScore < 1000f})");
+        if (System.Environment.GetEnvironmentVariable("NSM_NOLAND") == "1")
+        {
+            // Cloud (software GPU) review runs: land and trees cost minutes per frame there, and the missile
+            // shots are over open water anyway. Real-GPU captures keep the land.
+            _islands.Visible = false;
+            _islands.ProcessMode = ProcessModeEnum.Disabled;
+        }
+    }
+
+    /// <summary>One dog-leg waypoint: out on the launch side, then a ~35 deg turn onto the target.</summary>
+    private List<Vector3> NsmWaypoints(Vector3 from, Vector3 to)
+    {
+        Vector3 d = (to - from) with { Y = 0 };
+        Vector3 side = d.Cross(Vector3.Up).Normalized();
+        return new List<Vector3> { from + d * 0.35f + side * 1100f };
+    }
+
+    private async void FireNsm(float seed)
+    {
+        if (_nsm == null) return;
+        var cell = _nsm.NextCell();
+        if (cell == null) { GD.Print("NSM: all cells fired"); return; }
+        Vector3 p = _ships[Lcs2Index].GlobalPosition;
+        await _nsm.Fire(cell, _nsmTarget, NsmWaypoints(p, _nsmTarget.GlobalPosition), seed);
+    }
+
+    // ------------------------------------------------------------------ capture
+    private async Task NsmShot(string name, Vector3 focus, float yaw, float dist, float pitch)
+    {
+        _rig.SetView(focus, yaw, dist, pitch);
+        await WaitFrames(1);
+        Image img = GetViewport().GetTexture().GetImage();
+        string path = $"res://captures/{name}.png";
+        img.SavePng(path);
+        GD.Print($"captured {ProjectSettings.GlobalizePath(path)}  t={_gameT:0.00}");
+    }
+
+    private float _gameT;
+
+    private async Task UntilGame(float t)
+    {
+        while (_gameT < t) await WaitFrames(1);
+    }
+
+    private async Task RunNsmCapture()
+    {
+        string[] args = OS.GetCmdlineUserArgs();
+        string tag = args.Length > 1 ? args[^1] : "n1";
+        string run = System.Environment.GetEnvironmentVariable("NSM_RUN") ?? "launch";
+        string only = System.Environment.GetEnvironmentVariable("SHOTS") ?? "";
+        bool Want(string k) => only == "" || only.Contains(k);
+        Ship s = _ships[Lcs2Index];
+        await WaitFrames(20);
+        GetTree().ProcessFrame += () => _gameT += (float)GetProcessDeltaTime();
+
+        if (run == "launch")
+        {
+            var cell = _nsm.Cells.First(c => c.Launcher == "NSM_S" && c.Index == 2);
+            Vector3 axis = NsmLauncher.Axis(cell);
+            Vector3 mouth = cell.Mouth.GlobalPosition;
+            GD.Print($"NSM axis {axis} elev {Mathf.RadToDeg(Mathf.Asin(axis.Y)):0.0} deg");
+            Vector3 f = s.Forward, r = f.Cross(Vector3.Up).Normalized();
+            Vector3 flat = new Vector3(axis.X, 0, axis.Z).Normalized();
+            if (Want("0")) await NsmShot($"{tag}_00_ready", mouth, YawTo(-flat * 0.5f - f * 0.9f + r * 0.2f), 26f, -12f);
+            float t0 = _gameT + 1.5f;                  // ignition: cover 0.8 + 0.6 + 0.1
+            var fire = _nsm.Fire(cell, _nsmTarget, NsmWaypoints(s.GlobalPosition, _nsmTarget.GlobalPosition), 0.3f);
+            // ref1 view: from aft along the ship, low, looking forward across the rack, missile leaving to port
+            Vector3 v1 = mouth - f * 2f;
+            float yaw1 = YawTo(-f * 1f - flat * 0.25f + Vector3.Up * 0.1f);
+            await UntilGame(t0 + 0.08f); if (Want("a")) await NsmShot($"{tag}_01_ignition", v1 + Vector3.Up * 2f, yaw1, 30f, -8f);
+            await UntilGame(t0 + 0.25f); if (Want("b")) await NsmShot($"{tag}_02_exit", v1 + flat * 4f + Vector3.Up * 2f, yaw1, 34f, -8f);
+            await UntilGame(t0 + 0.6f); if (Want("c")) await NsmShot($"{tag}_03_clear", v1 + flat * 12f + Vector3.Up * 4f, yaw1, 55f, -8f);
+            Missile m = GetChildren().OfType<Missile>().LastOrDefault();
+            await UntilGame(t0 + 1.6f);
+            if (m != null && Want("d")) await NsmShot($"{tag}_04_boost_side", (m.GlobalPosition + mouth) * 0.5f, YawTo(-f + flat * 0.1f), 320f, -6f);
+            await UntilGame(t0 + 2.6f);
+            if (m != null && Want("e")) await NsmShot($"{tag}_05_apex_side", (m.GlobalPosition + mouth) * 0.5f + Vector3.Up * 10f, YawTo(-f), 460f, -4f);
+            await UntilGame(t0 + 3.5f);
+            if (m != null && Want("f")) await NsmShot($"{tag}_06_separation", m.GlobalPosition - m.Velocity.Normalized() * 25f, YawTo(-m.Velocity.Normalized() + r * 0.0f) + 70f, 45f, -10f);
+            await UntilGame(t0 + 4.5f);
+            if (Want("g")) await NsmShot($"{tag}_07_rts_t4", s.GlobalPosition + flat * 250f, YawTo(-f - r * 0.5f), 900f, -35f);
+            await UntilGame(t0 + 8f);
+            if (Want("h")) await NsmShot($"{tag}_08_launcher_t8", s.GlobalPosition + f * 14f, YawTo(-f * 0.6f + flat * 0.8f) , 70f, -22f);
+            if (Want("i")) await NsmShot($"{tag}_09_cell_t8", cell.Mouth.GlobalPosition, YawTo(flat * 1f + f * 0.25f), 7f, -12f);
+            await UntilGame(t0 + 14f);
+            if (Want("j")) await NsmShot($"{tag}_10_cloud_t14", s.GlobalPosition + f * 5f, YawTo(-f * 0.4f + flat), 120f, -25f);
+            if (m != null && IsInstanceValid(m) && Want("k")) await NsmShot($"{tag}_11_cruise", m.GlobalPosition, YawTo(-m.Velocity.Normalized() + r * 0.3f), 35f, -12f);
+            await UntilGame(t0 + 24f);
+            if (Want("l")) await NsmShot($"{tag}_12_cloud_t24", s.GlobalPosition + f * 5f, YawTo(-f * 0.4f + flat), 120f, -25f);
+            if (Want("m")) await NsmShot($"{tag}_13_cell_after", cell.Mouth.GlobalPosition, YawTo(flat * 1f + f * 0.25f), 7f, -12f);
+        }
+        else if (run == "impact")
+        {
+            Ship tg = _nsmTarget;
+            Vector3 toT = (tg.GlobalPosition - s.GlobalPosition) with { Y = 0 };
+            Vector3 dir = toT.Normalized();
+            var m = Missile.CreateInFlight(tg.GlobalPosition - dir * 1700f + Vector3.Up * 4.5f, dir);
+            m.Target = tg;
+            m.Seed = 0.6f;
+            Vector3 hitAt = Vector3.Zero;
+            m.Impact = (ms, at, d, hit) => { hitAt = at; Explosion.At(this, at, d, hit ? tg : null); };
+            AddChild(m);
+            Vector3 side = dir.Cross(Vector3.Up).Normalized();
+            float ti = 0f;
+            while (IsInstanceValid(m)) { ti = _gameT; await WaitFrames(1); }
+            if (hitAt == Vector3.Zero) { GD.Print("NSM impact run: no hit"); GetTree().Quit(); return; }
+            float yawR = YawTo(-dir * 0.6f + side * 0.8f);     // RTS angle from the attacker's quarter
+            float yawT = YawTo(side);
+            foreach (var (dt, nm, dist, pitch, yaw) in new (float, string, float, float, float)[]
+            {
+                (0.04f, "20_I0.04", 300f, -38f, yawR), (0.2f, "21_I0.2", 300f, -38f, yawR), (0.6f, "22_I0.6", 300f, -38f, yawR),
+                (1.5f, "23_I1.5", 300f, -40f, yawR), (3f, "24_I3", 320f, -45f, yawR), (3.2f, "25_I3_top", 300f, -80f, yawT),
+                (6f, "26_I6", 380f, -38f, yawR), (10f, "27_I10_side", 420f, -8f, yawT), (16f, "28_I16_800m", 800f, -38f, yawR),
+                (24f, "29_I24_2km", 2000f, -30f, yawR),
+            })
+            {
+                await UntilGame(ti + dt);
+                if (Want(nm[..2])) await NsmShot($"{tag}_{nm}", hitAt + Vector3.Up * (pitch > -20f ? 25f : 5f), yaw, dist, pitch);
+            }
+        }
+        else if (run == "path")
+        {
+            // Full flight from launch to impact, logged for the smoothness check (no shots); 4x time.
+            var cell = _nsm.Cells.First(c => c.Launcher == "NSM_S" && c.Index == 3);
+            var log = new System.Text.StringBuilder("t,x,y,z,glat,phase,speed,bank\n");
+            Engine.TimeScale = 4.0;
+            _rig.SetView(s.GlobalPosition, 0f, 3000f, -60f);
+            var mt = _nsm.Fire(cell, _nsmTarget, NsmWaypoints(s.GlobalPosition, _nsmTarget.GlobalPosition), 0.8f);
+            Missile m = await mt;
+            m.Log = log;
+            GD.Print($"waypoints: {string.Join(" ", m.Waypoints)} target {_nsmTarget.GlobalPosition}");
+            while (IsInstanceValid(m)) await WaitFrames(1);
+            System.IO.File.WriteAllText(ProjectSettings.GlobalizePath($"res://captures/{tag}_path.csv"), log.ToString());
+            await WaitFrames(5);
+        }
+        GetTree().Quit();
+    }
+}

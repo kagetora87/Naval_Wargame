@@ -1,0 +1,286 @@
+using System.Collections.Generic;
+using Godot;
+using NavalWargame.World;
+
+namespace NavalWargame.Weapons.Fx;
+
+/// <summary>
+/// Shared effect resources and an emitter builder. Every missile/explosion particle uses one process shader
+/// (fx_particles.gdshader) with per-emitter uniforms, and one of three draw shaders: lit smoke puffs
+/// (fx_smoke), the explosion flipbook (fx_fireball) or additive sparks/glows (fx_spark).
+/// </summary>
+public static partial class Fx
+{
+    public enum Draw { Smoke, Fireball, Spark, Glow }
+
+    private static Shader _proc, _smoke, _fire, _spark, _flame;
+    private static Texture2D _smokeAtlas, _flipbook, _noise;
+    private static QuadMesh _quad;
+
+    public static Shader ProcShader => _proc ??= GD.Load<Shader>("res://weapons/fx/fx_particles.gdshader");
+    public static Texture2D SmokeAtlas => _smokeAtlas ??= GD.Load<Texture2D>("res://assets/effects/smoke_atlas.png");
+    public static Texture2D Flipbook => _flipbook ??= GD.Load<Texture2D>("res://assets/effects/fire_flipbook.png");
+
+    public static Texture2D Noise => _noise ??= new NoiseTexture2D
+    {
+        Width = 256, Height = 256, Seamless = true, GenerateMipmaps = true,
+        Noise = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Frequency = 0.02f, FractalOctaves = 4 },
+    };
+
+    /// <summary>Wind as an air velocity (m/s, world).</summary>
+    public static Vector3 WindVelocity(float scale = 1f) => new Vector3(Wind.Direction.X, 0f, Wind.Direction.Y) * Wind.Speed * scale;
+
+    /// <summary>Parameters for one emitter. Field names match fx_particles.gdshader uniforms.</summary>
+    public sealed class Spec
+    {
+        public int Amount = 32;
+        public float LifeMin = 2f, LifeMax = 3f;
+        public bool OneShot;
+        public float Explosiveness;
+        public Vector3 EmitBox = new(0.2f, 0.2f, 0.2f);
+        public bool EmitSphere = true;
+        public Vector3 Direction = Vector3.Up;
+        public float Spread = 30f, SpeedMin = 1f, SpeedMax = 2f, Inherit;
+        public float Tau = 1.5f;
+        public Vector3 Gravity, Wind;
+        public float RiseStart, RiseEnd, Swirl;
+        public float SizeStart = 1f, SizeEnd = 4f, SizeRand = 0.3f, GrowthPow = 2f;
+        public float FadeIn = 0.1f, FadeOut = 0.4f, Opacity = 1f;
+        public Color ColorStart = new(0.7f, 0.7f, 0.7f), ColorEnd = new(0.7f, 0.7f, 0.7f);
+        public float Spin = 0.3f;
+        public bool AlignVelocity;
+        public float Stretch = 0.03f;
+        public float FloorY = -1000f;
+        public Draw Draw = Draw.Smoke;
+        // draw-material parameters
+        public float Emission, EmissionDecay = 0.5f, EmissionCore;
+        public Color EmissionColor = new(1f, 0.45f, 0.12f);
+        public float Roundness = 0.45f, Translucency = 0.35f, Density = 1f, SoftDistance = 2f, MinAngle = 0.0025f;
+        public float Heat = 9f, HeatBias;
+        public float Intensity = 6f, CoolTime = 0.8f, Flicker;
+        public Color HotColor = new(1f, 0.85f, 0.55f), ColdColor = new(0.9f, 0.22f, 0.03f);
+        public float VisibleRadius = 120f;
+        public int FixedFps = 30;
+    }
+
+    /// <summary>A GPU particle emitter driven by fx_particles.gdshader; call <see cref="Trail"/> each frame on a
+    /// moving emitter to keep its trail continuous.</summary>
+    public partial class Emitter : GpuParticles3D
+    {
+        public ShaderMaterial Proc;
+        public ShaderMaterial DrawMat;
+        private Vector3 _last;
+        private bool _hasLast;
+
+        /// <summary>Spawn spread along this frame's movement, with inherited velocity.</summary>
+        public void Trail(float dt)
+        {
+            Vector3 p = GlobalPosition;
+            Vector3 d = _hasLast ? p - _last : Vector3.Zero;
+            _last = p;
+            _hasLast = true;
+            Proc.SetShaderParameter("emitter_delta", d);
+            Proc.SetShaderParameter("emitter_velocity", dt > 0f ? d / dt : Vector3.Zero);
+        }
+
+        public void ResetTrail() => _hasLast = false;
+    }
+
+    public static Emitter Make(Spec s, string name = "Fx")
+    {
+        var proc = new ShaderMaterial { Shader = ProcShader };
+        proc.SetShaderParameter("emit_box", s.EmitBox);
+        proc.SetShaderParameter("emit_sphere", s.EmitSphere);
+        proc.SetShaderParameter("direction", s.Direction.Normalized());
+        proc.SetShaderParameter("spread", s.Spread);
+        proc.SetShaderParameter("speed_min", s.SpeedMin);
+        proc.SetShaderParameter("speed_max", s.SpeedMax);
+        proc.SetShaderParameter("inherit", s.Inherit);
+        proc.SetShaderParameter("life_min", s.LifeMin);
+        proc.SetShaderParameter("life_max", s.LifeMax);
+        proc.SetShaderParameter("tau", s.Tau);
+        proc.SetShaderParameter("gravity", s.Gravity);
+        proc.SetShaderParameter("wind", s.Wind);
+        proc.SetShaderParameter("rise_start", s.RiseStart);
+        proc.SetShaderParameter("rise_end", s.RiseEnd);
+        proc.SetShaderParameter("swirl", s.Swirl);
+        proc.SetShaderParameter("size_start", s.SizeStart);
+        proc.SetShaderParameter("size_end", s.SizeEnd);
+        proc.SetShaderParameter("size_rand", s.SizeRand);
+        proc.SetShaderParameter("growth_pow", s.GrowthPow);
+        proc.SetShaderParameter("fade_in", s.FadeIn);
+        proc.SetShaderParameter("fade_out", s.FadeOut);
+        proc.SetShaderParameter("opacity", s.Opacity);
+        proc.SetShaderParameter("color_start", s.ColorStart);
+        proc.SetShaderParameter("color_end", s.ColorEnd);
+        proc.SetShaderParameter("frames", s.Draw == Draw.Smoke ? 16f : 4f);
+        proc.SetShaderParameter("spin", s.Spin);
+        proc.SetShaderParameter("align_velocity", s.AlignVelocity);
+        proc.SetShaderParameter("stretch", s.Stretch);
+        proc.SetShaderParameter("floor_y", s.FloorY);
+
+        ShaderMaterial draw = DrawMaterial(s);
+        _quad ??= new QuadMesh { Size = Vector2.One };
+        var mesh = new QuadMesh { Size = Vector2.One, Material = draw };
+        float r = s.VisibleRadius;
+        var e = new Emitter
+        {
+            Name = name,
+            Amount = s.Amount,
+            Lifetime = s.LifeMax,
+            OneShot = s.OneShot,
+            Explosiveness = s.Explosiveness,
+            ProcessMaterial = proc,
+            DrawPass1 = mesh,
+            LocalCoords = false,
+            DrawOrder = GpuParticles3D.DrawOrderEnum.ViewDepth,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            VisibilityAabb = new Aabb(new Vector3(-r, -r * 0.3f, -r), new Vector3(2 * r, 2 * r, 2 * r)),
+            FixedFps = s.FixedFps,
+            Interpolate = true,
+            Proc = proc,
+            DrawMat = draw,
+            Emitting = false,
+        };
+        return e;
+    }
+
+    public static ShaderMaterial DrawMaterial(Spec s)
+    {
+        ShaderMaterial m;
+        switch (s.Draw)
+        {
+            case Draw.Fireball:
+                m = new ShaderMaterial { Shader = _fire ??= GD.Load<Shader>("res://weapons/fx/fx_fireball.gdshader") };
+                m.SetShaderParameter("flipbook", Flipbook);
+                m.SetShaderParameter("heat", s.Heat);
+                m.SetShaderParameter("heat_bias", s.HeatBias);
+                m.SetShaderParameter("min_angle", s.MinAngle);
+                m.SetShaderParameter("soft_distance", s.SoftDistance);
+                break;
+            case Draw.Spark:
+            case Draw.Glow:
+                m = new ShaderMaterial { Shader = _spark ??= GD.Load<Shader>("res://weapons/fx/fx_spark.gdshader") };
+                m.SetShaderParameter("intensity", s.Intensity);
+                m.SetShaderParameter("cool_time", s.CoolTime);
+                m.SetShaderParameter("aligned", s.Draw == Draw.Spark);
+                m.SetShaderParameter("hot_color", s.HotColor);
+                m.SetShaderParameter("cold_color", s.ColdColor);
+                m.SetShaderParameter("flicker", s.Flicker);
+                m.SetShaderParameter("min_angle", s.MinAngle);
+                break;
+            default:
+                m = new ShaderMaterial { Shader = _smoke ??= GD.Load<Shader>("res://weapons/fx/fx_smoke.gdshader") };
+                m.SetShaderParameter("atlas", SmokeAtlas);
+                m.SetShaderParameter("emission", s.Emission);
+                m.SetShaderParameter("emission_decay", s.EmissionDecay);
+                m.SetShaderParameter("emission_core", s.EmissionCore);
+                m.SetShaderParameter("emission_color", s.EmissionColor);
+                m.SetShaderParameter("roundness", s.Roundness);
+                m.SetShaderParameter("translucency", s.Translucency);
+                m.SetShaderParameter("density", s.Density);
+                m.SetShaderParameter("soft_distance", s.SoftDistance);
+                m.SetShaderParameter("min_angle", s.MinAngle);
+                break;
+        }
+        m.RenderPriority = 2;   // after the ocean
+        return m;
+    }
+
+    /// <summary>Fires a one-shot burst emitter at a world point and frees it after its life.</summary>
+    public static Emitter Burst(Node parent, Spec s, Vector3 at, Basis basis = default, string name = "Burst")
+    {
+        s.OneShot = true;
+        if (s.Explosiveness == 0f) s.Explosiveness = 0.9f;
+        var e = Make(s, name);
+        parent.AddChild(e);
+        e.GlobalTransform = new Transform3D(basis == default ? Basis.Identity : basis, at);
+        e.Restart();
+        e.Emitting = true;
+        FreeAfter(e, s.LifeMax + 1f);
+        return e;
+    }
+
+    public static void FreeAfter(Node n, float seconds)
+    {
+        var t = n.GetTree().CreateTimer(seconds, false);
+        t.Timeout += () => { if (GodotObject.IsInstanceValid(n)) n.QueueFree(); };
+    }
+
+    // ---------------------------------------------------------------- flame cone
+    private static ArrayMesh _cone;
+
+    /// <summary>Flame mesh: base at z=0 (radius 1), bulging then tapering to the tip at z=1. Scale it to size.
+    /// UV.x runs round the flame.</summary>
+    public static ArrayMesh FlameCone()
+    {
+        if (_cone != null) return _cone;
+        const int Seg = 20, Rings = 16;
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        var verts = new List<Vector3>();
+        for (int k = 0; k <= Rings; k++)
+        {
+            float z = (float)k / Rings;
+            float r = Mathf.Lerp(1f, 1.35f, Mathf.Sin(Mathf.Min(z * 3f, 1f) * Mathf.Pi * 0.5f)) * Mathf.Pow(1f - z, 0.75f) + 0.02f;
+            for (int i = 0; i <= Seg; i++)
+            {
+                float a = Mathf.Tau * i / Seg;
+                var p = new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, z);
+                st.SetUV(new Vector2((float)i / Seg, z));
+                st.SetNormal(new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0.25f).Normalized());
+                st.AddVertex(p);
+            }
+        }
+        for (int k = 0; k < Rings; k++)
+        for (int i = 0; i < Seg; i++)
+        {
+            int a = k * (Seg + 1) + i, b = a + 1, c = a + Seg + 1, d = c + 1;
+            st.AddIndex(a); st.AddIndex(c); st.AddIndex(b);
+            st.AddIndex(b); st.AddIndex(c); st.AddIndex(d);
+        }
+        _cone = st.Commit();
+        return _cone;
+    }
+
+    public static MeshInstance3D Flame(float intensity, Color core, Color mid, Color edge, float diamonds)
+    {
+        var m = new ShaderMaterial { Shader = _flame ??= GD.Load<Shader>("res://weapons/fx/fx_flame.gdshader"), RenderPriority = 3 };
+        m.SetShaderParameter("noise", Noise);
+        m.SetShaderParameter("intensity", intensity);
+        m.SetShaderParameter("core_color", core);
+        m.SetShaderParameter("mid_color", mid);
+        m.SetShaderParameter("edge_color", edge);
+        m.SetShaderParameter("diamonds", diamonds);
+        return new MeshInstance3D { Mesh = FlameCone(), MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    }
+
+    /// <summary>Short-lived flickering omni light.</summary>
+    public partial class FlashLight : OmniLight3D
+    {
+        public float Peak = 8f, Hold = 0.05f, Decay = 0.3f, Steady, Flicker;
+        private float _t;
+        public float Life = 1f;
+
+        public override void _Process(double delta)
+        {
+            _t += (float)delta;
+            float e = _t < Hold ? Peak : Steady + (Peak - Steady) * Mathf.Exp(-(_t - Hold) / Mathf.Max(Decay, 0.01f));
+            if (Flicker > 0f) e *= 1f - Flicker * 0.5f * (1f + Mathf.Sin(_t * 31f) * Mathf.Sin(_t * 17f + 1f));
+            LightEnergy = e;
+            if (_t > Life) QueueFree();
+        }
+    }
+
+    public static FlashLight Light(Node parent, Vector3 at, Color c, float range, float peak, float decay, float life, float steady = 0f, float flicker = 0f)
+    {
+        var l = new FlashLight
+        {
+            LightColor = c, OmniRange = range, Peak = peak, Decay = decay, Life = life, Steady = steady, Flicker = flicker,
+            ShadowEnabled = false, OmniAttenuation = 1.2f, LightEnergy = peak,
+        };
+        parent.AddChild(l);
+        l.GlobalPosition = at;
+        return l;
+    }
+}

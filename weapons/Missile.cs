@@ -1,0 +1,473 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using NavalWargame.Ships;
+using NavalWargame.Weapons.Fx;
+
+namespace NavalWargame.Weapons;
+
+/// <summary>
+/// Naval Strike Missile in flight (spec: docs/specs/nsm_design_spec.md section 3).
+///   Tube   0-0.35 s  rides the canister rails out (70 m/s^2), wings folded, booster lit.
+///   Boost  to 2.9 s  ~85 m/s^2, holds the launch elevation 0.5 s, pitches over to an apex of ~45-50 m.
+///   Burnout 2.9 s, booster separates 3.2 s (~400 m out) and tumbles into the sea; wings deploy, turbojet lights.
+///   Cruise          altitude hold at 8 m (critically damped glide, max 5 deg down), 290 m/s, fly-by waypoints.
+///   Terminal        last leg on proportional navigation (N 3.5), 4.5 m, a gentle random weave that stops 400 m out.
+/// Lateral acceleration is jerk-limited (ramps over ~0.6 s) and capped at 4 g (8 g terminal), so there is never a
+/// heading snap; the bank angle follows the lateral g with a capped roll rate.
+/// </summary>
+public partial class Missile : Node3D
+{
+    public const float G = 9.81f;
+    public Ship Target;
+    public readonly List<Vector3> Waypoints = new();
+    public Water.Ocean Ocean;
+    public Action<Missile, Vector3, Vector3, bool> Impact;   // missile, point, flight dir, hit ship?
+    public float CruiseAlt = 8f, TerminalAlt = 4.5f, CruiseSpeed = 290f;
+    public float Seed;
+    /// <summary>Velocity of the launching ship; the missile rides it while in the canister.</summary>
+    public Vector3 CarrierVelocity;
+
+    // state
+    public float T { get; private set; }
+    public string Phase { get; private set; } = "tube";
+    public Vector3 Velocity { get; private set; }
+    public float Speed { get; private set; }
+    private Vector3 _tubeStart, _tubeDir;
+    private float _psi, _gamma;          // heading (rad, atan2(x, -z) i.e. 0 = -Z, clockwise) and flight path angle
+    private float _aLat, _gammaRate, _bank;
+    private int _wp;
+    private float _apex;
+    private Vector3 _prevLos;
+    private bool _hasLos, _done;
+
+    // model
+    private Node3D _model, _wingL, _wingR, _booster, _exB, _exS;
+    private MeshInstance3D _flameOuter, _flameCore;
+    private Fx.Fx.Emitter _trail, _sparks, _sustTrail, _sustGlow;
+    private Fx.Fx.FlashLight _light;
+    private Quaternion _wingRestL, _wingRestR;
+
+    public const float BurnTime = 2.9f, SepTime = 3.2f;
+    public float TubeLength = 4.3f;
+
+    public static Missile Create(Transform3D tube)
+    {
+        var m = new Missile { Name = "NSM" };
+        m._tubeStart = tube.Origin;
+        m._tubeDir = (-tube.Basis.Z).Normalized();
+        return m;
+    }
+
+    private bool _inFlight;
+
+    /// <summary>A missile already in cruise (booster gone, wings out) at a point, heading along dir.</summary>
+    public static Missile CreateInFlight(Vector3 at, Vector3 dir, float speed = 290f)
+    {
+        var m = Create(new Transform3D(Basis.LookingAt(dir, Vector3.Up), at));
+        m._inFlight = true;
+        m.Speed = speed;
+        return m;
+    }
+
+    /// <summary>Flight log for checks: t, x, y, z, lateral g, phase.</summary>
+    public System.Text.StringBuilder Log;
+
+    public override void _Ready()
+    {
+        _model = GD.Load<PackedScene>("res://assets/weapons/nsm/nsm.gltf").Instantiate<Node3D>();
+        AddChild(_model);
+        _wingL = _model.FindChild("NSM_Wing_L", true, false) as Node3D;
+        _wingR = _model.FindChild("NSM_Wing_R", true, false) as Node3D;
+        _booster = _model.FindChild("NSM_Booster", true, false) as Node3D;
+        _exB = _model.FindChild("Exhaust_Booster", true, false) as Node3D;
+        _exS = _model.FindChild("Exhaust_Sustainer", true, false) as Node3D;
+        _wingRestL = _wingL.Quaternion;
+        _wingRestR = _wingR.Quaternion;
+        SetWings(0f);
+        foreach (Node n in _model.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            var mi = (MeshInstance3D)n;
+            bool far = mi.Name.ToString().EndsWith("Far");
+            mi.VisibilityRangeBegin = far ? 500f : 0f;
+            mi.VisibilityRangeEnd = far ? 0f : 500f;
+            mi.VisibilityRangeBeginMargin = mi.VisibilityRangeEndMargin = 40f;
+            mi.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
+            mi.CastShadow = far ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On;
+        }
+
+        // Booster flame: outer plume ~7.5 m (two missile lengths, as in the launch photo) and a white core.
+        _flameOuter = Fx.Fx.Flame(5f, new Color(1f, 0.92f, 0.75f), new Color(1f, 0.66f, 0.22f), new Color(1f, 0.3f, 0.05f), 0f);
+        _flameOuter.Scale = new Vector3(0.36f, 0.36f, 7.5f);
+        _exB.AddChild(_flameOuter);
+        _flameCore = Fx.Fx.Flame(14f, new Color(1f, 0.97f, 0.9f), new Color(1f, 0.88f, 0.6f), new Color(1f, 0.6f, 0.2f), 1f);
+        _flameCore.Scale = new Vector3(0.13f, 0.13f, 3f);
+        _exB.AddChild(_flameCore);
+
+        // Thick white-grey booster trail: lumpy puffs, 0.6 m at the nozzle -> ~6 m, lingering ~22 s in the wind.
+        _trail = Fx.Fx.Make(new Fx.Fx.Spec
+        {
+            Amount = 2800, LifeMin = 16f, LifeMax = 24f, EmitBox = new Vector3(0.15f, 0, 0), Direction = Vector3.Back, Spread = 25f,
+            SpeedMin = 2f, SpeedMax = 6f, Inherit = 0.08f, Tau = 1.2f, Wind = Fx.Fx.WindVelocity(0.8f), RiseStart = 0.4f, RiseEnd = 0.6f, Swirl = 0.5f,
+            SizeStart = 0.9f, SizeEnd = 7.5f, SizeRand = 0.35f, GrowthPow = 3.5f, FadeIn = 0.05f, FadeOut = 0.45f, Opacity = 0.85f,
+            ColorStart = new Color(0.86f, 0.85f, 0.82f), ColorEnd = new Color(0.8f, 0.8f, 0.79f),
+            Emission = 3.5f, EmissionDecay = 0.18f, EmissionColor = new Color(1f, 0.55f, 0.2f), Roundness = 0.5f, Translucency = 0.5f,
+            VisibleRadius = 900f, MinAngle = 0.004f, SoftDistance = 1f, FixedFps = 60,
+        }, "BoosterTrail");
+        _exB.AddChild(_trail);
+        _sparks = Fx.Fx.Make(new Fx.Fx.Spec
+        {
+            Amount = 90, LifeMin = 0.2f, LifeMax = 0.45f, EmitBox = new Vector3(0.12f, 0, 0), Direction = Vector3.Back, Spread = 12f,
+            SpeedMin = 20f, SpeedMax = 45f, Inherit = 0.85f, Tau = 0.6f, Gravity = new Vector3(0, -9.8f, 0),
+            SizeStart = 0.06f, SizeEnd = 0.04f, AlignVelocity = true, Stretch = 0.015f, Draw = Fx.Fx.Draw.Spark,
+            Intensity = 9f, CoolTime = 0.4f, MinAngle = 0.0008f, VisibleRadius = 200f, FixedFps = 60,
+        }, "BoosterSparks");
+        _exB.AddChild(_sparks);
+
+        // Sustainer: very faint thin trail plus a dull nozzle glow.
+        _sustTrail = Fx.Fx.Make(new Fx.Fx.Spec
+        {
+            Amount = 320, LifeMin = 1.6f, LifeMax = 2.4f, EmitBox = new Vector3(0.05f, 0, 0), Direction = Vector3.Back, Spread = 8f,
+            SpeedMin = 1f, SpeedMax = 3f, Tau = 0.8f, Wind = Fx.Fx.WindVelocity(0.8f), SizeStart = 0.25f, SizeEnd = 1.6f, GrowthPow = 2f,
+            FadeIn = 0.05f, FadeOut = 0.7f, Opacity = 0.12f, ColorStart = new Color(0.55f, 0.52f, 0.5f), ColorEnd = new Color(0.62f, 0.6f, 0.58f),
+            VisibleRadius = 400f, MinAngle = 0.0015f, FixedFps = 60,
+        }, "SustainerTrail");
+        _exS.AddChild(_sustTrail);
+        _sustGlow = Fx.Fx.Make(new Fx.Fx.Spec
+        {
+            Amount = 6, LifeMin = 0.15f, LifeMax = 0.2f, EmitBox = Vector3.Zero, SpeedMin = 0f, SpeedMax = 0f, Inherit = 1f, Tau = 100f,
+            SizeStart = 0.22f, SizeEnd = 0.22f, Draw = Fx.Fx.Draw.Glow, Intensity = 1.6f, CoolTime = 10f, Flicker = 0.4f,
+            HotColor = new Color(1f, 0.5f, 0.15f), ColdColor = new Color(1f, 0.5f, 0.15f), MinAngle = 0.0009f, VisibleRadius = 50f,
+        }, "SustainerGlow");
+        _exS.AddChild(_sustGlow);
+
+        _light = new Fx.Fx.FlashLight
+        {
+            LightColor = new Color(1f, 0.72f, 0.38f), OmniRange = 40f, Peak = 14f, Hold = 0.15f, Decay = 0.25f, Steady = 7f, Flicker = 0.35f, Life = 1e9f,
+            ShadowEnabled = false, OmniAttenuation = 1.4f,
+        };
+        _exB.AddChild(_light);
+        _light.Position = new Vector3(0, 0, 1.2f);
+
+        GlobalPosition = _tubeStart;
+        _psi = Mathf.Atan2(_tubeDir.X, -_tubeDir.Z);
+        _gamma = Mathf.Asin(Mathf.Clamp(_tubeDir.Y, -1f, 1f));
+        Velocity = Vector3.Zero;
+        Orient(0f);
+        _trail.Emitting = true;
+        _sparks.Emitting = true;
+        _trail.ResetTrail();
+        if (_inFlight)
+        {
+            T = SepTime + 1f;
+            Phase = "cruise";
+            _trail.Emitting = _sparks.Emitting = false;
+            _flameOuter.Visible = _flameCore.Visible = false;
+            _burnFade = 0f;
+            _light.QueueFree();
+            _booster.Visible = false;
+            _sustTrail.Emitting = _sustGlow.Emitting = true;
+            SetWings(1f);
+            Velocity = DirOf(_psi, _gamma) * Speed;
+        }
+    }
+
+    private void SetWings(float deploy01)
+    {
+        // Wings fold aft over the top of the body (about the hinge's vertical axis); the left one rides 2.5 cm higher.
+        float k = 1f - Mathf.SmoothStep(0f, 1f, deploy01);
+        float over = deploy01 > 0.85f ? Mathf.Sin((deploy01 - 0.85f) / 0.15f * Mathf.Pi) * 0.06f : 0f;   // small overshoot settle
+        _wingR.Quaternion = new Quaternion(Vector3.Up, -Mathf.Pi * 0.5f * k + over) * _wingRestR;
+        _wingL.Quaternion = new Quaternion(Vector3.Up, Mathf.Pi * 0.5f * k - over) * _wingRestL;
+        _wingL.Position = new Vector3(_wingL.Position.X, 0.15f + 0.025f * k, _wingL.Position.Z);
+    }
+
+    private Vector3 DirOf(float psi, float gamma) =>
+        new Vector3(Mathf.Sin(psi) * Mathf.Cos(gamma), Mathf.Sin(gamma), -Mathf.Cos(psi) * Mathf.Cos(gamma));
+
+    private void Orient(float dt)
+    {
+        Vector3 f = Speed > 1f ? Velocity.Normalized() : _tubeDir;
+        var basis = Basis.LookingAt(f, Vector3.Up);
+        float bankTarget = -Mathf.Atan2(_aLat, G);
+        float maxRoll = Mathf.DegToRad(150f) * dt;
+        _bank = Mathf.MoveToward(_bank, bankTarget, maxRoll);
+        basis = new Basis(f, _bank) * basis;
+        GlobalBasis = basis;
+    }
+
+    private static float Wrap(float a) => Mathf.PosMod(a + Mathf.Pi, Mathf.Tau) - Mathf.Pi;
+
+    public override void _Process(double delta)
+    {
+        // fixed sub-steps so guidance and timing do not depend on the frame rate or time scale
+        float left = (float)delta;
+        while (left > 1e-5f && !_done)
+        {
+            float h = Mathf.Min(left, 0.02f);
+            left -= h;
+            Step(h);
+        }
+    }
+
+    private void Step(float dt)
+    {
+        T += dt;
+        float t = T;
+
+        // ---------------------------------------------------------------- propulsion
+        if (Phase == "tube")
+        {
+            float s = 0.5f * 70f * t * t;
+            Speed = 70f * t;
+            Velocity = _tubeDir * Speed + CarrierVelocity;
+            GlobalPosition = _tubeStart + CarrierVelocity * t + _tubeDir * s;
+            if (s >= TubeLength) Phase = "boost";
+            Orient(dt);
+            UpdateFx(dt);
+            return;
+        }
+        if (t < BurnTime) Speed += (85f - 0.0012f * Speed * Speed) * dt;
+        else Speed += (CruiseSpeed - Speed) * dt / 7f - (t < SepTime + 1f ? 0.0006f * Speed * Speed * dt : 0f);
+
+        // ---------------------------------------------------------------- guidance
+        Vector3 pos = GlobalPosition;
+        bool terminal = false;
+        Vector3 aim;
+        float distT = 1e9f;
+        if (_wp < Waypoints.Count)
+        {
+            aim = Waypoints[_wp];
+            Vector2 to = new(aim.X - pos.X, aim.Z - pos.Z);
+            // fly-by: switch early by the turn lead R tan(theta/2) so the arc rolls out on the next leg
+            Vector3 next = _wp + 1 < Waypoints.Count ? Waypoints[_wp + 1] : (Target != null ? Target.GlobalPosition : aim);
+            Vector2 leg = new(next.X - aim.X, next.Z - aim.Z);
+            float theta = to.Length() > 1f && leg.Length() > 1f ? to.AngleTo(leg) : 0f;
+            float aMax = 4f * G;
+            float lead = Speed * Speed / aMax * Mathf.Tan(Mathf.Abs(theta) * 0.5f);
+            if (to.Length() < Mathf.Max(lead, 60f)) _wp++;
+        }
+        else
+        {
+            aim = Target != null ? Target.GlobalPosition : pos + DirOf(_psi, 0) * 1000f;
+            terminal = true;
+        }
+        if (Target != null) distT = new Vector2(Target.GlobalPosition.X - pos.X, Target.GlobalPosition.Z - pos.Z).Length();
+
+        float aLimit = (terminal && distT < 15f * CruiseSpeed ? 8f : 4f) * G;
+        float aCmd;
+        if (t < 0.5f)
+            aCmd = 0f;                                         // hold the launch line while the missile clears the ship
+        else if (terminal && Target != null)
+        {
+            // Proportional navigation on the predicted intercept, horizontal plane.
+            Vector3 tv = Target.Forward * Target.Speed;
+            float tgo = distT / Mathf.Max(Speed, 50f);
+            Vector3 ip = Target.GlobalPosition + tv * tgo;
+            Vector3 los = new Vector3(ip.X - pos.X, 0, ip.Z - pos.Z);
+            float losAng = Mathf.Atan2(los.X, -los.Z);
+            float losRate = _hasLos ? Wrap(losAng - Mathf.Atan2(_prevLos.X, -_prevLos.Z)) / dt : 0f;
+            _prevLos = los;
+            _hasLos = true;
+            float err = Wrap(losAng - _psi);
+            aCmd = 3.5f * Speed * losRate + err * Speed / 2.5f;  // PN plus a slow heading-error term to bring the nose on
+            // Terminal weave: gentle, per-missile random phase, fades out from 1.4 km to 400 m.
+            float w = Mathf.Clamp((distT - 400f) / 1000f, 0f, 1f) * (distT < 4500f ? 1f : 0f);
+            aCmd += w * 5.5f * G * Mathf.Sin(t * Mathf.Tau / 3.1f + Seed * 6.28f) * (0.7f + 0.3f * Mathf.Sin(t * 0.9f + Seed * 3f));
+        }
+        else
+        {
+            float psiD = Mathf.Atan2(aim.X - pos.X, -(aim.Z - pos.Z));
+            aCmd = Wrap(psiD - _psi) * Speed / 1.2f;
+        }
+        aCmd = Mathf.Clamp(aCmd, -aLimit, aLimit);
+        _aLat = Mathf.MoveToward(_aLat, aCmd, aLimit / 0.6f * dt);       // jerk limit: g ramps in and out
+        _psi += _aLat / Mathf.Max(Speed, 30f) * dt;
+
+        // vertical: pitch program in boost, then critically damped altitude hold
+        float h = pos.Y;
+        float gammaCmd;
+        if (t < 0.5f) gammaCmd = _gamma;
+        else if (t < 2.1f)
+            gammaCmd = Mathf.Lerp(Mathf.DegToRad(22f), 0f, Mathf.SmoothStep(0f, 1f, (t - 0.5f) / 1.6f));
+        else
+        {
+            float hT = terminal && distT < 4500f ? TerminalAlt : CruiseAlt;
+            if (terminal && Target != null && distT < 350f) hT = Mathf.Lerp(3.5f, hT, distT / 350f);
+            gammaCmd = Mathf.Clamp(Mathf.Atan2(hT - h, Speed * 2.5f), Mathf.DegToRad(-5f), Mathf.DegToRad(8f));
+        }
+        float gRate = (gammaCmd - _gamma) / 0.5f;
+        float gRateMax = (gammaCmd > _gamma ? 2f : 1f) * G / Mathf.Max(Speed, 30f);
+        gRate = Mathf.Clamp(gRate, -gRateMax, gRateMax);
+        _gammaRate = Mathf.MoveToward(_gammaRate, gRate, gRateMax / 0.4f * dt);
+        _gamma += _gammaRate * dt;
+        _apex = Mathf.Max(_apex, h);
+
+        Velocity = DirOf(_psi, _gamma) * Speed;
+        pos += Velocity * dt;
+        GlobalPosition = pos;
+        Orient(dt);
+
+        Log?.AppendLine($"{t:0.000},{pos.X:0.00},{pos.Y:0.00},{pos.Z:0.00},{_aLat / G:0.000},{Phase},{Speed:0.0},{Mathf.RadToDeg(_bank):0.0}");
+
+        // ---------------------------------------------------------------- events
+        if (Phase == "boost" && t >= BurnTime) { Phase = "coast"; GD.Print($"NSM burnout t={t:0.00} alt={h:0.0} speed={Speed:0} apex={_apex:0.0}"); }
+        if (Phase == "coast" && t >= SepTime) SeparateBooster();
+        if (Phase == "cruise" && t < SepTime + 0.45f) SetWings((t - SepTime - 0.1f) / 0.3f);
+        UpdateFx(dt);
+
+        // impact / water
+        if (Target != null && Phase != "tube")
+        {
+            Vector3 lp = Target.GlobalTransform.AffineInverse() * pos;
+            float hb = Target.Beam * 0.5f, hl = Target.Length * 0.5f;
+            if (lp.Y < 14f && (lp.X * lp.X) / (hb * hb * 0.55f) + (lp.Z * lp.Z) / (hl * hl * 0.8f) < 1f)
+            {
+                Finish(pos, Velocity.Normalized(), true);
+                return;
+            }
+        }
+        if (pos.Y < 0.3f && t > 1f) Finish(new Vector3(pos.X, 0, pos.Z), Velocity.Normalized(), false);
+    }
+
+    private float _burnFade = 1f;
+
+    private void UpdateFx(float dt)
+    {
+        _trail.Trail(dt);
+        _sparks.Trail(dt);
+        _sustTrail.Trail(dt);
+        if (_inFlight) return;
+        if (T > BurnTime - 0.2f && _burnFade > 0f)
+        {
+            _burnFade = Mathf.Max(0f, _burnFade - dt / 0.2f);
+            foreach (var f in new[] { _flameOuter, _flameCore })
+                ((ShaderMaterial)f.MaterialOverride).SetShaderParameter("throttle", _burnFade);
+            _light.Steady = 7f * _burnFade;
+            if (_burnFade <= 0f)
+            {
+                _trail.Emitting = false;
+                _sparks.Emitting = false;
+                _flameOuter.Visible = _flameCore.Visible = false;
+                _light.QueueFree();
+            }
+        }
+        else if (T < 0.4f)
+        {
+            // ignition: flame grows from the nozzle over the first 0.15 s
+            float k = Mathf.Clamp(T / 0.15f, 0.2f, 1f);
+            _flameOuter.Scale = new Vector3(0.36f, 0.36f, 7.5f * k);
+            _flameCore.Scale = new Vector3(0.13f, 0.13f, 3f * k);
+        }
+    }
+
+    private void SeparateBooster()
+    {
+        Phase = "cruise";
+        GD.Print($"NSM booster separation t={T:0.00} alt={GlobalPosition.Y:0.0} speed={Speed:0} downrange={(GlobalPosition - _tubeStart).Length():0}");
+        Node world = GetParent();
+        Transform3D gt = _booster.GlobalTransform;
+        // The booster keeps its trail node (burnt out) and the flame; detach it as a tumbling body.
+        var body = new TumblingBooster { Velocity = Velocity * 0.96f - GlobalBasis.Y * 4f, Ocean = Ocean };
+        world.AddChild(body);
+        body.GlobalTransform = gt;
+        _booster.GetParent().RemoveChild(_booster);
+        body.AddChild(_booster);
+        _booster.Transform = Transform3D.Identity;
+        // the trail emitter stays where it is (on the nozzle) so its puffs keep living; move it to the world
+        var trail = _trail;
+        Transform3D tt = trail.GlobalTransform;
+        trail.GetParent().RemoveChild(trail);
+        world.AddChild(trail);
+        trail.GlobalTransform = tt;
+        Fx.Fx.FreeAfter(trail, 26f);
+        // separation puff and turbojet start puff
+        Fx.Fx.Burst(world, new Fx.Fx.Spec
+        {
+            Amount = 10, LifeMin = 2f, LifeMax = 3.5f, EmitBox = new Vector3(0.3f, 0, 0), Spread = 180f, SpeedMin = 2f, SpeedMax = 5f,
+            Inherit = 0f, Tau = 0.7f, Wind = Fx.Fx.WindVelocity(0.8f), SizeStart = 0.6f, SizeEnd = 2.5f, Opacity = 0.7f,
+            ColorStart = new Color(0.9f, 0.9f, 0.88f), ColorEnd = new Color(0.85f, 0.85f, 0.84f), VisibleRadius = 40f,
+        }, gt.Origin);
+        Fx.Fx.Burst(world, new Fx.Fx.Spec
+        {
+            Amount = 6, LifeMin = 1.5f, LifeMax = 2.5f, EmitBox = new Vector3(0.1f, 0, 0), Spread = 60f, Direction = Vector3.Up, SpeedMin = 1f, SpeedMax = 2f,
+            Tau = 0.7f, Wind = Fx.Fx.WindVelocity(0.8f), SizeStart = 0.4f, SizeEnd = 1.8f, Opacity = 0.6f,
+            ColorStart = new Color(0.3f, 0.29f, 0.28f), ColorEnd = new Color(0.45f, 0.44f, 0.43f), VisibleRadius = 40f,
+        }, _exS.GlobalPosition);
+        _sustTrail.Emitting = true;
+        _sustGlow.Emitting = true;
+        SetWings(0f);
+    }
+
+    private void Finish(Vector3 at, Vector3 dir, bool hit)
+    {
+        _done = true;
+        GD.Print($"NSM {(hit ? "HIT" : "splash")} t={T:0.00} at {at} apex={_apex:0.0}");
+        // leave the faint sustainer trail to fade in the world
+        Node world = GetParent();
+        foreach (var e in new[] { _sustTrail })
+        {
+            Transform3D tt = e.GlobalTransform;
+            e.GetParent().RemoveChild(e);
+            world.AddChild(e);
+            e.GlobalTransform = tt;
+            e.Emitting = false;
+            Fx.Fx.FreeAfter(e, 3f);
+        }
+        Impact?.Invoke(this, at, dir, hit);
+        QueueFree();
+    }
+}
+
+/// <summary>Spent booster: ballistic with heavy drag, tumbling end over end, a short grey wisp, then a splash.</summary>
+public partial class TumblingBooster : Node3D
+{
+    public Vector3 Velocity;
+    public Water.Ocean Ocean;
+    private float _t;
+    private Vector3 _spinAxis;
+    private float _spin;
+    private Fx.Fx.Emitter _wisp;
+    private bool _splashed;
+
+    public override void _Ready()
+    {
+        var rng = new RandomNumberGenerator();
+        rng.Randomize();
+        _spinAxis = (GlobalBasis.X + GlobalBasis.Y * rng.RandfRange(-0.25f, 0.25f)).Normalized();
+        _spin = Mathf.Tau * rng.RandfRange(1.5f, 2.6f);
+        _wisp = Fx.Fx.Make(new Fx.Fx.Spec
+        {
+            Amount = 120, LifeMin = 3f, LifeMax = 5f, EmitBox = new Vector3(0.12f, 0, 0), Spread = 40f, SpeedMin = 0.5f, SpeedMax = 1.5f,
+            Tau = 0.8f, Wind = Fx.Fx.WindVelocity(0.8f), SizeStart = 0.35f, SizeEnd = 2.2f, Opacity = 0.4f, FadeOut = 0.6f,
+            ColorStart = new Color(0.72f, 0.71f, 0.69f), ColorEnd = new Color(0.78f, 0.77f, 0.76f), VisibleRadius = 300f, FixedFps = 60,
+        }, "BoosterWisp");
+        AddChild(_wisp);
+        _wisp.Emitting = true;
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        _t += dt;
+        if (_splashed)
+        {
+            if (_t > 8f) QueueFree();
+            return;
+        }
+        Velocity += Vector3.Down * Missile.G * dt;
+        Velocity -= Velocity * (Velocity.Length() * 0.0035f) * dt;      // empty case: high drag
+        GlobalPosition += Velocity * dt;
+        GlobalBasis = new Basis(_spinAxis, _spin * dt) * GlobalBasis;
+        _wisp.Trail(dt);
+        if (_t > 1.5f) _wisp.Emitting = false;
+        if (GlobalPosition.Y < 0f)
+        {
+            _splashed = true;
+            _t = 0f;
+            Splash.Water(GetParent(), new Vector3(GlobalPosition.X, 0f, GlobalPosition.Z), 0.5f);
+            foreach (Node c in GetChildren())
+                if (c is Node3D n && c != _wisp) n.Visible = false;
+        }
+    }
+}

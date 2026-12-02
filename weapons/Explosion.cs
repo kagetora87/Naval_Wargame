@@ -1,0 +1,396 @@
+using System.Collections.Generic;
+using Godot;
+using NavalWargame.Ships;
+using F = NavalWargame.Weapons.Fx.Fx;
+
+namespace NavalWargame.Weapons;
+
+/// <summary>Water splashes: white spray column and mist (booster, debris, misses).</summary>
+public static class Splash
+{
+    /// <param name="size">1 = a 30-40 m warhead column; 0.5 = booster; 0.1 = small debris.</param>
+    public static void Water(Node world, Vector3 at, float size)
+    {
+        float s = size;
+        F.Burst(world, new F.Spec
+        {
+            Amount = (int)(10 + 50 * s), LifeMin = 1.2f + 1.6f * s, LifeMax = 2f + 2.5f * s, EmitBox = new Vector3(1f + 5f * s, 0, 0),
+            Direction = Vector3.Up, Spread = 14f, SpeedMin = 6f + 20f * s, SpeedMax = 10f + 32f * s, Tau = 6f, Gravity = new Vector3(0, -9.8f, 0),
+            SizeStart = 0.8f + 4f * s, SizeEnd = 2f + 9f * s, SizeRand = 0.4f, GrowthPow = 2f, FadeIn = 0.02f, FadeOut = 0.5f, Opacity = 0.9f,
+            ColorStart = new Color(0.93f, 0.95f, 0.97f), ColorEnd = new Color(0.9f, 0.92f, 0.95f), Roundness = 0.6f, Translucency = 0.8f,
+            FloorY = -0.5f, VisibleRadius = 30f + 80f * s, Explosiveness = 0.85f,
+        }, at, default, "SplashColumn");
+        F.Burst(world, new F.Spec
+        {
+            Amount = (int)(6 + 24 * s), LifeMin = 4f + 4f * s, LifeMax = 6f + 6f * s, EmitBox = new Vector3(1.5f + 8f * s, 0.3f, 0), Direction = Vector3.Up,
+            Spread = 70f, SpeedMin = 1f, SpeedMax = 2f + 4f * s, Tau = 1.2f, Wind = F.WindVelocity(0.6f), SizeStart = 2f + 6f * s, SizeEnd = 5f + 16f * s,
+            FadeIn = 0.15f, FadeOut = 0.7f, Opacity = 0.45f, ColorStart = new Color(0.92f, 0.94f, 0.96f), ColorEnd = new Color(0.9f, 0.92f, 0.95f),
+            Translucency = 0.9f, VisibleRadius = 40f + 100f * s, Explosiveness = 0.6f,
+        }, at + Vector3.Up * 0.5f, default, "SplashMist");
+    }
+}
+
+/// <summary>
+/// Warhead detonation inside a ship (spec section 4): white flash and light, a directional fireball venting out
+/// of the entry side and upward, 16 smoke-trailing burning fragments on ballistic arcs (the Defilade starburst),
+/// tumbling hull plates, sparks, embers, a shock ring on the water, then a billowing black column fed by a fire
+/// that keeps burning on the target, with a scorch decal at the hole.
+/// </summary>
+public partial class Explosion : Node3D
+{
+    public Ship TargetShip;
+    public Vector3 Dir = Vector3.Forward;      // missile flight direction
+    public bool OnShip = true;
+    private readonly RandomNumberGenerator _rng = new();
+
+    public static Explosion At(Node world, Vector3 at, Vector3 dir, Ship ship)
+    {
+        var e = new Explosion { Dir = dir, TargetShip = ship, OnShip = ship != null };
+        world.AddChild(e);
+        e.GlobalPosition = at;
+        return e;
+    }
+
+    public override void _Ready()
+    {
+        _rng.Randomize();
+        if (!OnShip)
+        {
+            Splash.Water(GetParent(), GlobalPosition, 1f);
+            F.Light(GetParent(), GlobalPosition + Vector3.Up * 2f, new Color(1f, 0.9f, 0.75f), 60f, 6f, 0.08f, 0.3f);
+            Fx.Fx.FreeAfter(this, 1f);
+            return;
+        }
+        Node world = GetParent();
+        Vector3 p = GlobalPosition;
+        // vent direction: back out of the entry hole (against the flight) and up
+        Vector3 back = new Vector3(-Dir.X, 0, -Dir.Z).Normalized();
+        Vector3 vent = (back * 0.55f + Vector3.Up * 0.85f).Normalized();
+        Basis up = BasisFromY(vent);
+
+        // flash + light
+        F.Light(world, p + vent * 4f, new Color(1f, 0.85f, 0.6f), 140f, 22f, 0.18f, 1.2f);
+        F.Burst(world, new F.Spec
+        {
+            Amount = 3, LifeMin = 0.12f, LifeMax = 0.16f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Tau = 100f,
+            SizeStart = 14f, SizeEnd = 18f, Draw = F.Draw.Glow, Intensity = 6f, CoolTime = 0.15f, HotColor = new Color(1f, 0.95f, 0.85f),
+            ColdColor = new Color(1f, 0.6f, 0.25f), VisibleRadius = 60f, Explosiveness = 1f, FixedFps = 60,
+        }, p + vent * 3f, default, "Flash");
+
+        // fireball: 14 flipbook billboards, directional, staggered (explosiveness < 1)
+        F.Burst(world, new F.Spec
+        {
+            Amount = 14, LifeMin = 2.2f, LifeMax = 3.4f, EmitBox = new Vector3(2.5f, 0, 0), Direction = Vector3.Up, Spread = 55f,
+            SpeedMin = 8f, SpeedMax = 22f, Tau = 0.45f, Wind = F.WindVelocity(0.3f), RiseStart = 5f, RiseEnd = 3f, Swirl = 1f,
+            SizeStart = 7f, SizeEnd = 17f, SizeRand = 0.35f, GrowthPow = 3f, FadeIn = 0.02f, FadeOut = 0.12f, Opacity = 1f,
+            ColorStart = Colors.White, ColorEnd = Colors.White, Draw = F.Draw.Fireball, Heat = 10f, Spin = 0.4f,
+            VisibleRadius = 80f, Explosiveness = 0.92f, SoftDistance = 3f, FixedFps = 60,
+        }, p + vent * 2f, up, "Fireball");
+        // inner bright core puffs (short, hotter)
+        F.Burst(world, new F.Spec
+        {
+            Amount = 6, LifeMin = 0.7f, LifeMax = 1.1f, EmitBox = new Vector3(1.5f, 0, 0), Direction = Vector3.Up, Spread = 40f,
+            SpeedMin = 4f, SpeedMax = 12f, Tau = 0.4f, RiseStart = 3f, SizeStart = 6f, SizeEnd = 11f, GrowthPow = 3f, FadeIn = 0.01f, FadeOut = 0.3f,
+            Draw = F.Draw.Fireball, Heat = 14f, HeatBias = 0.25f, VisibleRadius = 50f, Explosiveness = 1f, FixedFps = 60,
+        }, p + vent * 1.5f, up, "FireCore");
+
+        // sparks
+        F.Burst(world, new F.Spec
+        {
+            Amount = 190, LifeMin = 0.5f, LifeMax = 1.5f, EmitBox = new Vector3(1.5f, 0, 0), Direction = Vector3.Up, Spread = 80f,
+            SpeedMin = 40f, SpeedMax = 120f, Tau = 1.2f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.18f, SizeEnd = 0.1f,
+            AlignVelocity = true, Stretch = 0.02f, Draw = F.Draw.Spark, Intensity = 10f, CoolTime = 1.1f, MinAngle = 0.0009f,
+            VisibleRadius = 160f, Explosiveness = 0.97f, FloorY = -0.5f, FixedFps = 60,
+        }, p + vent * 1f, up, "Sparks");
+        // embers drifting up in the smoke
+        F.Burst(world, new F.Spec
+        {
+            Amount = 70, LifeMin = 3f, LifeMax = 8f, EmitBox = new Vector3(5f, 0, 0), Direction = Vector3.Up, Spread = 60f, SpeedMin = 3f, SpeedMax = 10f,
+            Tau = 1.2f, Wind = F.WindVelocity(0.8f), RiseStart = 6f, RiseEnd = 3f, Swirl = 2f, SizeStart = 0.12f, SizeEnd = 0.08f,
+            Draw = F.Draw.Glow, Intensity = 5f, CoolTime = 6f, Flicker = 0.6f, MinAngle = 0.0007f, VisibleRadius = 120f, Explosiveness = 0.5f,
+        }, p + vent * 3f, up, "Embers");
+        // small debris: dark flecks falling into the sea
+        F.Burst(world, new F.Spec
+        {
+            Amount = 55, LifeMin = 1.5f, LifeMax = 4f, EmitBox = new Vector3(1.5f, 0, 0), Direction = Vector3.Up, Spread = 70f,
+            SpeedMin = 30f, SpeedMax = 90f, Tau = 3f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.25f, SizeEnd = 0.25f, FadeIn = 0.01f, FadeOut = 0.05f,
+            ColorStart = new Color(0.05f, 0.045f, 0.04f), ColorEnd = new Color(0.05f, 0.045f, 0.04f), Roundness = 0.2f, Translucency = 0f, Density = 3f,
+            MinAngle = 0.0012f, VisibleRadius = 160f, Explosiveness = 0.97f, FloorY = -0.3f,
+        }, p + vent, up, "Flecks");
+
+        // initial black billow (the burst that the column grows from)
+        F.Burst(world, new F.Spec
+        {
+            Amount = 26, LifeMin = 14f, LifeMax = 26f, EmitBox = new Vector3(4f, 0, 0), Direction = Vector3.Up, Spread = 50f,
+            SpeedMin = 8f, SpeedMax = 18f, Tau = 2.2f, Wind = F.WindVelocity(0.9f), RiseStart = 8f, RiseEnd = 3f, Swirl = 1.5f,
+            SizeStart = 7f, SizeEnd = 28f, SizeRand = 0.35f, GrowthPow = 2.5f, FadeIn = 0.5f, FadeOut = 0.5f, Opacity = 1f,
+            ColorStart = new Color(0.07f, 0.06f, 0.055f), ColorEnd = new Color(0.2f, 0.185f, 0.17f),
+            Emission = 2.2f, EmissionDecay = 1.2f, EmissionCore = 0.8f, EmissionColor = new Color(1f, 0.35f, 0.08f),
+            Roundness = 0.35f, Translucency = 0.1f, Density = 1.3f, VisibleRadius = 260f, Explosiveness = 0.75f, SoftDistance = 3f,
+        }, p + vent * 4f, up, "Billow");
+
+        // shock ring on the water
+        var ring = new ShockRing();
+        world.AddChild(ring);
+        ring.GlobalPosition = new Vector3(p.X, 0.3f, p.Z);
+
+        // burning fragments with smoke trails, and tumbling hull plates (some trailing too)
+        var debris = GD.Load<PackedScene>("res://assets/effects/debris/debris.gltf");
+        for (int i = 0; i < 16; i++)
+        {
+            Vector3 d = RandomCone(vent, 75f);
+            var f = new Fragment { Velocity = d * _rng.RandfRange(35f, 90f), Trail = true, Hot = true, Seed = _rng.Randf() };
+            world.AddChild(f);
+            f.GlobalPosition = p + d * 1.5f;
+        }
+        for (int i = 0; i < 11; i++)
+        {
+            Vector3 d = RandomCone(vent, 60f);
+            var chunk = debris.Instantiate<Node3D>();
+            var meshes = chunk.FindChildren("Debris_*", "MeshInstance3D", true, false);
+            var pick = (MeshInstance3D)meshes[_rng.RandiRange(0, meshes.Count - 1)];
+            var f = new Fragment
+            {
+                Velocity = d * _rng.RandfRange(20f, 50f), Trail = i < 5, Hot = false, Seed = _rng.Randf(),
+                Mesh = pick.Mesh, MeshScale = _rng.RandfRange(0.8f, 1.6f),
+            };
+            chunk.QueueFree();
+            world.AddChild(f);
+            f.GlobalPosition = p + d * 2f;
+        }
+
+        // fire that keeps burning on the target, feeding the column
+        if (TargetShip != null)
+        {
+            var fire = new ShipFire { Ship = TargetShip };
+            TargetShip.AddChild(fire);
+            fire.GlobalPosition = p + Vector3.Up * 0.5f;
+            AddScorch(TargetShip, p, Dir);
+        }
+        Fx.Fx.FreeAfter(this, 2f);
+    }
+
+    private Vector3 RandomCone(Vector3 axis, float deg)
+    {
+        Basis b = BasisFromY(axis);
+        float a = Mathf.DegToRad(deg) * Mathf.Sqrt(_rng.Randf());
+        float ph = _rng.Randf() * Mathf.Tau;
+        return (b * new Vector3(Mathf.Sin(a) * Mathf.Cos(ph), Mathf.Cos(a), Mathf.Sin(a) * Mathf.Sin(ph))).Normalized();
+    }
+
+    public static Basis BasisFromY(Vector3 y)
+    {
+        y = y.Normalized();
+        Vector3 x = (Mathf.Abs(y.Y) < 0.95f ? y.Cross(Vector3.Up) : y.Cross(Vector3.Right)).Normalized();
+        Vector3 z = x.Cross(y);
+        return new Basis(x, y, z);
+    }
+
+    /// <summary>Burn mark with the torn entry hole, projected onto the hull side the missile came from.</summary>
+    public static void AddScorch(Ship ship, Vector3 at, Vector3 dir)
+    {
+        var tex = GD.Load<Texture2D>("res://assets/effects/hit_scorch.png");
+        var d = new Decal
+        {
+            TextureAlbedo = tex, Size = new Vector3(10f, 8f, 10f), CullMask = 1, AlbedoMix = 1f, UpperFade = 0.2f, LowerFade = 0.2f,
+            NormalFade = 0.2f,
+        };
+        ship.AddChild(d);
+        // Decal projects along its local -Y: point -Y along the flight direction (into the hull side).
+        Vector3 into = new Vector3(dir.X, 0, dir.Z).Normalized();
+        d.GlobalBasis = BasisFromY(-into);
+        d.GlobalPosition = at - into * 1f;
+        // a second, larger soot halo on the deck above the hole
+        var d2 = new Decal { TextureAlbedo = tex, Size = new Vector3(14f, 6f, 14f), AlbedoMix = 0.7f, Modulate = new Color(1, 1, 1, 0.75f) };
+        ship.AddChild(d2);
+        d2.GlobalPosition = at + Vector3.Up * 2f;
+    }
+}
+
+/// <summary>Expanding white-grey ring on the sea around a blast (decelerating, 60 m in 0.3 s, then fading).</summary>
+public partial class ShockRing : MeshInstance3D
+{
+    private float _t;
+    private ShaderMaterial _m;
+
+    public override void _Ready()
+    {
+        _m = new ShaderMaterial { Shader = new Shader { Code = @"
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, unshaded, cull_disabled, shadows_disabled;
+uniform float radius = 0.1;
+uniform float alpha = 0.5;
+uniform sampler2D noise : repeat_enable, filter_linear;
+void fragment() {
+	vec2 c = UV * 2.0 - 1.0;
+	float r = length(c);
+	float band = exp(-pow((r - radius) / 0.035, 2.0)) * smoothstep(0.0, 0.3, radius);
+	float inner = smoothstep(radius, 0.0, r) * 0.25 * (1.0 - radius);
+	float n = texture(noise, vec2(atan(c.y, c.x) / 6.283 * 3.0, r * 2.0)).r;
+	ALBEDO = vec3(0.92, 0.93, 0.95);
+	ALPHA = clamp((band + inner) * (0.5 + 0.8 * n) * alpha, 0.0, 1.0);
+}" }, RenderPriority = 1 };
+        _m.SetShaderParameter("noise", Fx.Fx.Noise);
+        Mesh = new PlaneMesh { Size = new Vector2(130f, 130f) };
+        MaterialOverride = _m;
+        CastShadow = ShadowCastingSetting.Off;
+    }
+
+    public override void _Process(double delta)
+    {
+        _t += (float)delta;
+        float r = 1f - Mathf.Exp(-_t / 0.12f);
+        _m.SetShaderParameter("radius", r * 0.92f);
+        _m.SetShaderParameter("alpha", 0.6f * Mathf.Clamp(1f - (_t - 0.15f) / 0.6f, 0f, 1f));
+        if (_t > 1f) QueueFree();
+    }
+}
+
+/// <summary>
+/// One piece thrown by the blast: ballistic with drag, tumbling. Hot fragments are glowing heads that leave a
+/// ribbon of smoke puffs (orange-lit for the first moments, then dark grey-brown) that lingers and bends in the
+/// wind: the radial streak starburst. Plates are modelled chunks (assets/effects/debris). Both splash on landing.
+/// </summary>
+public partial class Fragment : Node3D
+{
+    public Vector3 Velocity;
+    public bool Trail, Hot;
+    public float Seed;
+    public Mesh Mesh;
+    public float MeshScale = 1f;
+    private float _t, _drag;
+    private Fx.Fx.Emitter _trail, _glow;
+    private Vector3 _spinAxis;
+    private float _spin;
+    private bool _landed;
+
+    public override void _Ready()
+    {
+        _drag = Hot ? 0.012f : 0.006f;
+        _spinAxis = new Vector3(Mathf.Sin(Seed * 40f), Mathf.Cos(Seed * 17f), Mathf.Sin(Seed * 9f + 1f)).Normalized();
+        _spin = 4f + 10f * Seed;
+        if (Mesh != null)
+            AddChild(new MeshInstance3D { Mesh = Mesh, Scale = Vector3.One * MeshScale });
+        if (Trail)
+        {
+            _trail = Fx.Fx.Make(new Fx.Fx.Spec
+            {
+                Amount = 260, LifeMin = 4.5f, LifeMax = 7f, EmitBox = new Vector3(0.15f, 0, 0), Spread = 60f, SpeedMin = 0.3f, SpeedMax = 1f,
+                Inherit = 0.04f, Tau = 0.9f, Wind = Fx.Fx.WindVelocity(0.9f), RiseStart = 0.6f, RiseEnd = 1f, Swirl = 0.4f,
+                SizeStart = Hot ? 0.55f : 0.5f, SizeEnd = Hot ? 3.2f : 2.6f, SizeRand = 0.35f, GrowthPow = 2.6f, FadeIn = 0.03f, FadeOut = 0.55f,
+                Opacity = 0.95f, ColorStart = new Color(0.1f, 0.09f, 0.08f), ColorEnd = new Color(0.32f, 0.3f, 0.28f),
+                Emission = Hot ? 4f : 0f, EmissionDecay = 0.25f, EmissionColor = new Color(1f, 0.42f, 0.1f), Roundness = 0.4f, Translucency = 0.15f,
+                Density = 1.2f, VisibleRadius = 200f, MinAngle = 0.0022f, FixedFps = 60,
+            }, "FragTrail");
+            AddChild(_trail);
+            _trail.Emitting = true;
+        }
+        if (Hot)
+        {
+            _glow = Fx.Fx.Make(new Fx.Fx.Spec
+            {
+                Amount = 8, LifeMin = 0.08f, LifeMax = 0.12f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Inherit = 1f, Tau = 100f,
+                SizeStart = 0.7f, SizeEnd = 0.5f, Draw = Fx.Fx.Draw.Glow, Intensity = 6f, CoolTime = 100f, Flicker = 0.5f,
+                HotColor = new Color(1f, 0.7f, 0.3f), ColdColor = new Color(1f, 0.7f, 0.3f), MinAngle = 0.0015f, VisibleRadius = 50f, FixedFps = 60,
+            }, "FragGlow");
+            AddChild(_glow);
+            _glow.Emitting = true;
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        _t += dt;
+        if (_landed)
+        {
+            if (_t > 8f) QueueFree();
+            return;
+        }
+        Velocity += Vector3.Down * Missile.G * dt;
+        Velocity -= Velocity * Velocity.Length() * _drag * dt;
+        GlobalPosition += Velocity * dt;
+        Basis = new Basis(_spinAxis, _spin * dt) * Basis;
+        _trail?.Trail(dt);
+        _glow?.Trail(dt);
+        if (_glow != null && _t > 2.5f) _glow.Emitting = false;
+        if (GlobalPosition.Y < 0f || _t > 9f)
+        {
+            _landed = true;
+            _t = 0f;
+            if (_trail != null) _trail.Emitting = false;
+            if (_glow != null) _glow.Emitting = false;
+            foreach (Node c in GetChildren())
+                if (c is MeshInstance3D m) m.Visible = false;
+            if (GlobalPosition.Y < 0.5f) Splash.Water(GetParent(), new Vector3(GlobalPosition.X, 0, GlobalPosition.Z), Mesh != null ? 0.12f * MeshScale : 0.06f);
+        }
+    }
+}
+
+/// <summary>
+/// Fire left burning in the hit ship: flames licking from the hole, a flickering light, and the billowing dark
+/// column (heavy for the first 90 s, then tapering). Parented to the ship so the source moves with it; the
+/// smoke itself is world-space, so the column trails behind a moving ship and leans with the wind.
+/// </summary>
+public partial class ShipFire : Node3D
+{
+    public Ship Ship;
+    public float Duration = 240f;
+    private float _t;
+    private Fx.Fx.Emitter _flames, _column, _low;
+    private Fx.Fx.FlashLight _light;
+
+    public override void _Ready()
+    {
+        _flames = Fx.Fx.Make(new Fx.Fx.Spec
+        {
+            Amount = 40, LifeMin = 0.8f, LifeMax = 1.4f, EmitBox = new Vector3(2.2f, 0.5f, 1.5f), EmitSphere = false, Direction = Vector3.Up, Spread = 15f,
+            SpeedMin = 2f, SpeedMax = 5f, Tau = 0.5f, Wind = Fx.Fx.WindVelocity(0.4f), RiseStart = 5f, RiseEnd = 7f, SizeStart = 2.2f, SizeEnd = 4.5f,
+            GrowthPow = 1.5f, FadeIn = 0.05f, FadeOut = 0.3f, Draw = Fx.Fx.Draw.Fireball, Heat = 7f, HeatBias = -0.05f,
+            VisibleRadius = 40f, FixedFps = 30,
+        }, "Flames");
+        AddChild(_flames);
+        _column = Fx.Fx.Make(new Fx.Fx.Spec
+        {
+            Amount = 150, LifeMin = 40f, LifeMax = 60f, EmitBox = new Vector3(2.5f, 0, 0), Direction = Vector3.Up, Spread = 20f,
+            SpeedMin = 6f, SpeedMax = 10f, Tau = 4f, Wind = Fx.Fx.WindVelocity(1f), RiseStart = 6f, RiseEnd = 1.8f, Swirl = 1.2f,
+            SizeStart = 6f, SizeEnd = 40f, SizeRand = 0.3f, GrowthPow = 1.8f, FadeIn = 1.5f, FadeOut = 0.45f, Opacity = 1f,
+            ColorStart = new Color(0.075f, 0.065f, 0.06f), ColorEnd = new Color(0.36f, 0.34f, 0.32f),
+            Emission = 1.6f, EmissionDecay = 2.5f, EmissionCore = 0.9f, EmissionColor = new Color(1f, 0.35f, 0.08f),
+            Roundness = 0.35f, Translucency = 0.12f, Density = 1.25f, VisibleRadius = 450f, SoftDistance = 3f, MinAngle = 0.003f, FixedFps = 20,
+        }, "SmokeColumn");
+        AddChild(_column);
+        _low = Fx.Fx.Make(new Fx.Fx.Spec
+        {
+            Amount = 40, LifeMin = 6f, LifeMax = 9f, EmitBox = new Vector3(3f, 0.5f, 3f), EmitSphere = false, Direction = Vector3.Up, Spread = 30f,
+            SpeedMin = 2f, SpeedMax = 4f, Tau = 1.5f, Wind = Fx.Fx.WindVelocity(0.9f), RiseStart = 4f, RiseEnd = 4f, Swirl = 0.8f,
+            SizeStart = 3f, SizeEnd = 9f, FadeIn = 0.3f, FadeOut = 0.5f, Opacity = 0.9f,
+            ColorStart = new Color(0.05f, 0.045f, 0.04f), ColorEnd = new Color(0.12f, 0.11f, 0.1f),
+            Emission = 3f, EmissionDecay = 0.6f, EmissionCore = 0.7f, EmissionColor = new Color(1f, 0.4f, 0.1f), Translucency = 0.1f,
+            VisibleRadius = 80f, FixedFps = 30,
+        }, "SmokeLow");
+        AddChild(_low);
+        foreach (var e in new[] { _flames, _column, _low }) e.Emitting = true;
+        _light = new Fx.Fx.FlashLight { LightColor = new Color(1f, 0.55f, 0.22f), OmniRange = 32f, Peak = 6f, Steady = 4f, Decay = 2f, Flicker = 0.5f, Life = Duration, ShadowEnabled = false };
+        AddChild(_light);
+        _light.Position = Vector3.Up * 3f;
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        _t += dt;
+        _column.Trail(dt);
+        _low.Trail(dt);
+        // heavy output 90 s, then taper with the fire
+        float k = _t < 90f ? 1f : Mathf.Clamp(1f - (_t - 90f) / (Duration - 90f), 0f, 1f);
+        _column.AmountRatio = Mathf.Max(k, 0.25f) * (_t < 90f ? 1f : 0.6f);
+        _flames.AmountRatio = Mathf.Max(k, 0.3f);
+        if (_t > Duration)
+        {
+            foreach (var e in new[] { _flames, _column, _low }) e.Emitting = false;
+            Fx.Fx.FreeAfter(this, 60f);
+            SetProcess(false);
+        }
+    }
+}

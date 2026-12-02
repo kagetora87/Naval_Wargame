@@ -1,0 +1,274 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Godot;
+using NavalWargame.Ships;
+using F = NavalWargame.Weapons.Fx.Fx;
+
+namespace NavalWargame.Weapons;
+
+/// <summary>
+/// Fires Naval Strike Missiles from a ship's NSM racks (spec section 2). Works on any model that follows the
+/// naming convention: launcher X has cells X_1..N (empties at the cell mouths), rounds X_Round_N (the visible
+/// missile nose, hidden once fired) and hinged covers X_Cover_N. The firing axis is round -> mouth.
+///   T-1.5  cover opens (0.8 s)            T-0.1  igniter wisp
+///   T+0    ignition: flame out of the front around the missile AND a backblast tongue out of the rear,
+///          membrane fragments, rolling orange-brown smoke, a big warm-grey launch cloud, flash lights
+///   T+0.35 missile clears the muzzle (Missile takes over)
+///   T+4..  a grey cloud hangs at the muzzle and rear vent and drifts off with the wind (~30 s)
+///   after: the cell stays open, empty and dark, soot ring at the lip and a soot fan on the deck behind.
+/// </summary>
+public partial class NsmLauncher : Node
+{
+    public Ship Ship;
+    public Node World;
+    public const float CanisterLength = 4.27f;
+
+    public sealed class Cell
+    {
+        public string Launcher;
+        public int Index;
+        public Node3D Mouth, Round, Cover;
+        public Basis CoverRest;
+        public bool Fired;
+        public float Soot;
+    }
+
+    public readonly List<Cell> Cells = new();
+    private readonly Dictionary<string, Decal> _deckSoot = new();
+
+    public override void _Ready()
+    {
+        Node model = Ship.Rig.Model;
+        foreach (string side in new[] { "NSM_S", "NSM_P" })
+            for (int k = 1; k <= 8; k++)
+            {
+                if (model.FindChild($"{side}_{k}", true, false) is not Node3D mouth) break;
+                var round = model.FindChild($"{side}_Round_{k}", true, false) as Node3D;
+                var cover = model.FindChild($"{side}_Cover_{k}", true, false) as Node3D;
+                Cells.Add(new Cell { Launcher = side, Index = k, Mouth = mouth, Round = round, Cover = cover, CoverRest = cover?.Basis ?? Basis.Identity });
+            }
+        GD.Print($"NsmLauncher: {Cells.Count} cells on {Ship.Name}");
+    }
+
+    public Cell NextCell(string launcher = null)
+    {
+        foreach (var c in Cells)
+            if (!c.Fired && (launcher == null || c.Launcher == launcher)) return c;
+        return null;
+    }
+
+    /// <summary>Firing axis (world) of a cell: from the round's base toward the mouth.</summary>
+    public static Vector3 Axis(Cell c)
+    {
+        Vector3 a = c.Round != null ? c.Mouth.GlobalPosition - c.Round.GlobalPosition : -c.Mouth.GlobalBasis.Z;
+        return a.Normalized();
+    }
+
+    /// <summary>Opens the cover, then launches. Returns the missile once it is out of the tube.</summary>
+    public async Task<Missile> Fire(Cell c, Ship target, IEnumerable<Vector3> waypoints, float seed = 0f)
+    {
+        if (c == null || c.Fired) return null;
+        c.Fired = true;
+        // cover opens over 0.8 s, eased
+        for (float t = 0f; t < 0.8f; t += (float)GetProcessDeltaTime())
+        {
+            SetCover(c, Mathf.SmoothStep(0f, 1f, t / 0.8f));
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        SetCover(c, 1f);
+        await Wait(0.6f);
+        // igniter wisp from the muzzle
+        Vector3 dir = Axis(c);
+        Vector3 mouth = c.Mouth.GlobalPosition;
+        Basis along = Explosion.BasisFromY(dir);
+        F.Burst(World, new F.Spec
+        {
+            Amount = 6, LifeMin = 1.5f, LifeMax = 2.5f, EmitBox = new Vector3(0.2f, 0, 0), Direction = Vector3.Up, Spread = 30f, SpeedMin = 1f, SpeedMax = 2f,
+            Tau = 0.8f, Wind = F.WindVelocity(), SizeStart = 0.3f, SizeEnd = 1.2f, Opacity = 0.5f, ColorStart = new Color(0.75f, 0.74f, 0.72f),
+            ColorEnd = new Color(0.8f, 0.8f, 0.78f), VisibleRadius = 20f,
+        }, mouth, along, "Igniter");
+        await Wait(0.1f);
+        return Launch(c, target, waypoints, seed);
+    }
+
+    private async Task Wait(float s) => await ToSignal(GetTree().CreateTimer(s, false), SceneTreeTimer.SignalName.Timeout);
+
+    private void SetCover(Cell c, float open01)
+    {
+        if (c.Cover != null) c.Cover.Basis = c.CoverRest * new Basis(Vector3.Right, Mathf.DegToRad(110f * open01));
+    }
+
+    private Missile Launch(Cell c, Ship target, IEnumerable<Vector3> waypoints, float seed)
+    {
+        Vector3 dir = Axis(c);
+        Vector3 mouth = c.Mouth.GlobalPosition;
+        Vector3 rear = mouth - dir * CanisterLength;
+        Vector3 shipVel = Ship.Forward * Ship.Speed;
+        if (c.Round != null) c.Round.Visible = false;
+
+        // the missile: nose 0.2 m inside the mouth, tail (body) 3.06 m behind it
+        Vector3 nose = mouth - dir * 0.2f;
+        var m = Missile.Create(new Transform3D(Basis.LookingAt(dir, Vector3.Up), nose - dir * 3.06f));
+        m.TubeLength = 4.08f + 0.2f;
+        m.Target = target;
+        m.CarrierVelocity = shipVel;
+        m.Seed = seed;
+        m.Waypoints.AddRange(waypoints);
+        World.AddChild(m);
+        m.Impact = (ms, at, d, hit) => Explosion.At(World, at, d, hit ? target : null);
+
+        Basis along = Explosion.BasisFromY(dir);
+        Basis backward = Explosion.BasisFromY(-dir);
+        Vector3 wind = F.WindVelocity();
+
+        // ---- backblast out of the rear: flame tongue (0.5 s), fire puffs, membrane fragments, brown smoke
+        var tongue = F.Flame(7f, new Color(1f, 0.93f, 0.78f), new Color(1f, 0.62f, 0.2f), new Color(0.95f, 0.28f, 0.05f), 0f);
+        World.AddChild(tongue);
+        tongue.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up).Scaled(new Vector3(0.55f, 0.55f, 6f)), rear);
+        var tongueLife = new FlameFade { Flame = tongue, Hold = 0.25f, Fade = 0.35f, Length = 6f, Radius = 0.55f, Ship = Ship };
+        World.AddChild(tongueLife);
+        F.Burst(World, new F.Spec
+        {
+            Amount = 12, LifeMin = 0.6f, LifeMax = 1.1f, EmitBox = new Vector3(0.35f, 0, 0), Direction = Vector3.Up, Spread = 20f,
+            SpeedMin = 14f, SpeedMax = 28f, Tau = 0.25f, Wind = wind, RiseStart = 2f, SizeStart = 1.4f, SizeEnd = 4f, GrowthPow = 2f,
+            FadeIn = 0.01f, FadeOut = 0.3f, Draw = F.Draw.Fireball, Heat = 10f, HeatBias = 0.1f, VisibleRadius = 40f, Explosiveness = 0.8f, FixedFps = 60,
+        }, rear, backward, "BackblastFire");
+        F.Burst(World, new F.Spec
+        {
+            Amount = 12, LifeMin = 0.6f, LifeMax = 1.2f, EmitBox = new Vector3(0.3f, 0, 0), Direction = Vector3.Up, Spread = 35f,
+            SpeedMin = 20f, SpeedMax = 40f, Tau = 2f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.12f, SizeEnd = 0.12f, FadeIn = 0.01f, FadeOut = 0.1f,
+            ColorStart = new Color(0.75f, 0.74f, 0.72f), ColorEnd = new Color(0.4f, 0.39f, 0.38f), Roundness = 0.2f, Density = 3f, Translucency = 0f,
+            MinAngle = 0.0006f, VisibleRadius = 40f, Explosiveness = 1f, FloorY = -0.5f,
+        }, rear, backward, "Membrane");
+        F.Burst(World, new F.Spec
+        {
+            Amount = 34, LifeMin = 7f, LifeMax = 12f, EmitBox = new Vector3(0.5f, 0, 0), Direction = Vector3.Up, Spread = 28f,
+            SpeedMin = 10f, SpeedMax = 22f, Tau = 0.7f, Wind = wind, RiseStart = 1.5f, RiseEnd = 0.6f, Swirl = 0.6f,
+            SizeStart = 1.2f, SizeEnd = 9f, SizeRand = 0.35f, GrowthPow = 3f, FadeIn = 0.03f, FadeOut = 0.5f, Opacity = 0.95f,
+            ColorStart = new Color(0.34f, 0.3f, 0.26f), ColorEnd = new Color(0.58f, 0.56f, 0.53f),
+            Emission = 5f, EmissionDecay = 0.35f, EmissionColor = new Color(1f, 0.45f, 0.12f), Translucency = 0.25f,
+            VisibleRadius = 70f, Explosiveness = 0.85f, SoftDistance = 1.5f,
+        }, rear, backward, "BackblastSmoke");
+
+        // ---- front: fire licking out around the missile and smoke exhaled from the muzzle
+        F.Burst(World, new F.Spec
+        {
+            Amount = 8, LifeMin = 0.35f, LifeMax = 0.6f, EmitBox = new Vector3(0.3f, 0, 0), Direction = Vector3.Up, Spread = 50f,
+            SpeedMin = 4f, SpeedMax = 9f, Tau = 0.3f, Wind = wind, SizeStart = 0.8f, SizeEnd = 2.2f, FadeIn = 0.01f, FadeOut = 0.4f,
+            Draw = F.Draw.Fireball, Heat = 9f, HeatBias = 0.1f, VisibleRadius = 20f, Explosiveness = 0.5f, FixedFps = 60,
+        }, mouth, along, "MuzzleFire");
+
+        // ---- launch cloud: warm light grey, dense, ~13 m across, lit orange underneath while the flame burns
+        F.Burst(World, new F.Spec
+        {
+            Amount = 60, LifeMin = 8f, LifeMax = 14f, EmitBox = new Vector3(1.2f, 0, 0), Direction = Vector3.Up, Spread = 75f,
+            SpeedMin = 3f, SpeedMax = 9f, Tau = 0.9f, Wind = wind, RiseStart = 1.2f, RiseEnd = 0.4f, Swirl = 0.7f,
+            SizeStart = 1.5f, SizeEnd = 9f, SizeRand = 0.4f, GrowthPow = 3f, FadeIn = 0.06f, FadeOut = 0.5f, Opacity = 0.9f,
+            ColorStart = new Color(0.62f, 0.6f, 0.56f), ColorEnd = new Color(0.72f, 0.71f, 0.69f),
+            Emission = 3.5f, EmissionDecay = 0.45f, EmissionColor = new Color(1f, 0.5f, 0.16f), Translucency = 0.4f,
+            VisibleRadius = 70f, Explosiveness = 0.55f, SoftDistance = 1.5f,
+        }, mouth + dir * 1.5f, along, "LaunchCloud");
+
+        // ---- lights: front flame and rear vent
+        F.Light(World, rear - dir * 1.5f, new Color(1f, 0.65f, 0.3f), 30f, 12f, 0.3f, 0.8f);
+
+        // ---- lingering grey cloud at muzzle and rear vent: leaks for 10 s, hangs ~25-30 s
+        var linger = new LingeringSmoke { At = new[] { mouth + dir * 0.6f, rear - dir * 0.6f }, Delay = 1.2f };
+        World.AddChild(linger);
+
+        // ---- soot: ring around the cell lip, fan on the deck behind the rack (accumulates per shot)
+        c.Soot = Mathf.Min(c.Soot + 0.55f, 0.8f);
+        var ring = new Decal
+        {
+            TextureAlbedo = GD.Load<Texture2D>("res://assets/effects/soot_ring.png"), Size = new Vector3(1.6f, 0.9f, 1.6f),
+            Modulate = new Color(1, 1, 1, c.Soot), UpperFade = 0.3f, LowerFade = 0.3f,
+        };
+        c.Mouth.AddChild(ring);
+        ring.GlobalTransform = new Transform3D(Explosion.BasisFromY(dir), mouth - dir * 0.1f);
+        string key = c.Launcher;
+        if (!_deckSoot.TryGetValue(key, out Decal fan))
+        {
+            fan = new Decal
+            {
+                TextureAlbedo = GD.Load<Texture2D>("res://assets/effects/soot_fan.png"), Size = new Vector3(2.6f, 3f, 4.2f),
+                Modulate = new Color(1, 1, 1, 0f), UpperFade = 0.2f, LowerFade = 0.4f,
+            };
+            c.Mouth.GetParent().AddChild(fan);
+            Vector3 back = new Vector3(-dir.X, 0, -dir.Z).Normalized();
+            // decal texture's +V (far end) maps to the decal's +Z: point +Z away from the rack, project down
+            fan.GlobalTransform = new Transform3D(new Basis(back.Cross(Vector3.Up) * -1f, Vector3.Up, back), rear + back * 1.6f + Vector3.Down * 1.6f);
+            _deckSoot[key] = fan;
+        }
+        fan.Modulate = new Color(1, 1, 1, Mathf.Min(fan.Modulate.A + 0.3f, 0.75f));
+        return m;
+    }
+}
+
+/// <summary>Holds a flame mesh at full burn, then shrinks and fades it (backblast tongue). Follows the ship.</summary>
+public partial class FlameFade : Node
+{
+    public MeshInstance3D Flame;
+    public Ship Ship;
+    public float Hold = 0.25f, Fade = 0.35f, Length = 6f, Radius = 0.5f;
+    private float _t;
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        _t += dt;
+        if (Ship != null) Flame.GlobalPosition += Ship.Forward * Ship.Speed * dt;
+        float grow = Mathf.Clamp(_t / 0.06f, 0.2f, 1f);
+        float k = _t < Hold ? 1f : Mathf.Clamp(1f - (_t - Hold) / Fade, 0f, 1f);
+        ((ShaderMaterial)Flame.MaterialOverride).SetShaderParameter("throttle", k);
+        Basis b = Flame.GlobalBasis.Orthonormalized();
+        Flame.GlobalBasis = b.Scaled(new Vector3(Radius, Radius, Length * grow * (0.5f + 0.5f * k)));
+        if (_t > Hold + Fade)
+        {
+            Flame.QueueFree();
+            QueueFree();
+        }
+    }
+}
+
+/// <summary>Grey smoke leaking from the fired canister's muzzle and rear vent, left hanging in the air.</summary>
+public partial class LingeringSmoke : Node3D
+{
+    public Vector3[] At;
+    public float Delay = 1f, Leak = 9f;
+    private float _t;
+    private readonly List<F.Emitter> _e = new();
+
+    public override void _Process(double delta)
+    {
+        _t += (float)delta;
+        if (_e.Count == 0 && _t > Delay)
+        {
+            foreach (Vector3 p in At)
+            {
+                var e = F.Make(new F.Spec
+                {
+                    Amount = 40, LifeMin = 16f, LifeMax = 24f, EmitBox = new Vector3(0.4f, 0, 0), Direction = Vector3.Up, Spread = 60f,
+                    SpeedMin = 0.3f, SpeedMax = 0.9f, Tau = 1.5f, Wind = F.WindVelocity(0.35f), RiseStart = 0.5f, RiseEnd = 0.3f, Swirl = 0.5f,
+                    SizeStart = 1.6f, SizeEnd = 9f, SizeRand = 0.35f, GrowthPow = 2f, FadeIn = 1.2f, FadeOut = 0.55f, Opacity = 0.55f,
+                    ColorStart = new Color(0.62f, 0.62f, 0.61f), ColorEnd = new Color(0.7f, 0.7f, 0.69f), Translucency = 0.45f,
+                    VisibleRadius = 60f, SoftDistance = 1.5f, FixedFps = 20,
+                }, "Linger");
+                AddChild(e);
+                e.GlobalPosition = p;
+                e.Emitting = true;
+                _e.Add(e);
+            }
+        }
+        if (_e.Count > 0)
+        {
+            float k = Mathf.Clamp(1f - (_t - Delay) / Leak, 0f, 1f);
+            foreach (var e in _e) e.AmountRatio = Mathf.Max(k, 0.02f);
+            if (_t > Delay + Leak)
+            {
+                foreach (var e in _e) e.Emitting = false;
+                F.FreeAfter(this, 26f);
+                SetProcess(false);
+            }
+        }
+    }
+}

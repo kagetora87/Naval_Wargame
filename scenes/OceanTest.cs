@@ -94,6 +94,8 @@ public partial class OceanTest : Node3D
             _ships.Add(s);
         }
 
+        SetupNsm();
+
         _hud = new Label { Position = new Vector2(16, 12) };
         _hud.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.9f));
         _hud.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.7f));
@@ -127,6 +129,11 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunLcs2Fps(); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-nsm"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunNsmCapture(); }).CallDeferred();
         }
         else if (args.Contains("--capture-lcs2"))
         {
@@ -196,7 +203,7 @@ public partial class OceanTest : Node3D
         _wakes.Coverage = Mathf.Clamp(_rig.Distance * 3f, 1500f, 12000f);
         _fpsSamples.Add((float)Engine.GetFramesPerSecond());
         if (_hud.Visible)
-            _hud.Text = $"FPS {Engine.GetFramesPerSecond():0}   altitude {(int)_rig.Camera.GlobalPosition.Y} m   fleet {_fleetKnots:0} kn ([ ])   F4 bow splash   F3 debug view\n" +
+            _hud.Text = $"FPS {Engine.GetFramesPerSecond():0}   altitude {(int)_rig.Camera.GlobalPosition.Y} m   fleet {_fleetKnots:0} kn ([ ])   F4 bow splash   F5 fire NSM   F3 debug view\n" +
                 "WASD pan · wheel zoom · Q/E or MMB rotate";
     }
 
@@ -213,6 +220,7 @@ public partial class OceanTest : Node3D
             if (key.Keycode == Key.Bracketright) SetFleetSpeed(_fleetKnots + 2f, false);
             if (key.Keycode == Key.Bracketleft) SetFleetSpeed(_fleetKnots - 2f, false);
             if (key.Keycode == Key.F4 && !key.Echo) NearestShip(_rig.Focus)?.Spray.Splash(0.8f);
+            if (key.Keycode == Key.F5 && !key.Echo) FireNsm(GD.Randf());
         }
     }
 
