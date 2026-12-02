@@ -540,5 +540,12 @@ public partial class OceanTest : Node3D
         }
         if (Want("6")) await Shot($"{tag}_06_harbour", F(P("B base").Lerp(P("B harbour"), 0.5f)), 200f, 2600f, -32f);
         if (Want("7")) await Shot($"{tag}_07_table", F(P("C plateau")), 250f, 9000f, -28f);
+        if (Want("8"))
+        {
+            // Road junction close-up: the end of the first branch road.
+            var j = _islands.Roads.List.Find(r => r.Depth >= 1);
+            if (j != null) await Shot($"{tag}_08_junction", j.Points[^1], 120f, 260f, -38f);
+        }
+        if (Want("9")) await Shot($"{tag}_09_depot_missile", F(P("A depot").Lerp(P("A missile 1"), 0.5f)), 30f, 4200f, -40f);
     }
 }
