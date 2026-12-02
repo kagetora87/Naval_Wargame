@@ -17,7 +17,7 @@ def deck_y(z):
 root = empty("LCS2", (0, 0, 0))
 
 # ---------------------------------------------------------------- Mk 110 57 mm
-GZ = -34.0   # forward-most mount on the foredeck
+GZ = -30.0   # forward-most mount, ~34 m aft of the stem (ref4)
 gun = empty("Mk110", (0, 7.0, GZ), root)
 p = Part("Mk110_Base")
 p.cyl((0, 6.95, GZ), (0, 7.3, GZ), 1.5, PAINT, seg=24)
@@ -65,14 +65,14 @@ empty("Mk110_Muzzle", tuple(E + Vector((0, 0, -4.12))), gel)
 # ---------------------------------------------------------------- SSMM (Longbow Hellfire VLS)
 pl = Part("Plinth")
 # raised weapons deck from just aft of the gun to the glacis (ref1), following the deck outline
-pz = [-29.0, -25.0, -21.0, -16.0, -11.0, -6.0, -1.0]
+pz = [-25.0, -22.0, -18.0, -14.0, -10.0, -6.0, -1.0]
 def pring(y, inset):
     half = [(0, pz[0])] + [(deck_hb(z) - inset - (0.5 if z == pz[0] else 0), z) for z in pz] + [(0, pz[-1])]
     full = half + [(-x, z) for x, z in reversed(half[1:-1])]
     return [(x, y, z) for x, z in full]
 pl.loft_rings([pring(6.8, 0.35), pring(8.1, 0.35), pring(8.5, 0.75)], DECK)
 pl.build(root, (0, 0, 0))
-SZ, SY = -26.5, 8.5     # Hellfire VLS directly behind the gun, flush in the raised deck
+SZ, SY = -21.0, 8.5     # Hellfire VLS behind the gun, flush in the raised deck
 ss = empty("SSMM", (0, SY, SZ), root)
 sp = Part("SSMM_Box")
 sp.box((0, SY + 0.12, SZ), (3.8, 0.35, 3.0), PAINT, chamfer=0.08)
@@ -102,38 +102,38 @@ for nm, s in (("SSMM_Door_P", -1), ("SSMM_Door_S", 1)):
 # ---------------------------------------------------------------- NSM quad launchers (trainable)
 def nsm(side):
     nm = "NSM_" + ("S" if side > 0 else "P")
-    piv = (side * 1.6, 8.5, -19.5 if side > 0 else -15.0)   # photo 1: forward rack fires to starboard, aft rack to port
+    piv = (side * 1.6, 8.5, -14.6 if side > 0 else -12.0)   # photo 1: forward rack (stbd) fires to port, aft rack (port) to starboard
     base = empty(nm, piv, root)
     ped = Part(nm + "_Pedestal")
     ped.cyl((piv[0], piv[1] - 0.05, piv[2]), (piv[0], piv[1] + 0.25, piv[2]), 0.9, PAINT, seg=16)
     ped.cyl((piv[0], piv[1] + 0.25, piv[2]), (piv[0], piv[1] + 0.33, piv[2]), 0.8, BLACK, seg=16)
     ped.build(base, piv)
     t = Part(nm + "_Rack")     # fixed: NSM launchers do not train
-    yaw = side * 68.0
-    pitch = 25.0
+    yaw = -side * 80.0
+    pitch = 22.0
     P0 = Vector(piv) + Vector((0, 0.33, 0))
     # A-frame cradle: base plate + two triangular trusses each side
-    t.box(P0 + Vector((0, 0.06, 0)), (1.5, 0.12, 1.5), PAINT)
+    t.box(P0 + Vector((0, 0.15, 0)), (1.7, 0.3, 1.7), PAINT, chamfer=0.1)      # 0.3 m plinth
     R = rot(yaw, 0, 0)
     for sx in (-0.95, 0.95):
         a = P0 + R @ Vector((sx, 0.1, 1.2))
         b = P0 + R @ Vector((sx, 0.1, -1.4))
         cpt = P0 + R @ Vector((sx, 1.0 + 0.6, 0.9))   # rear upright top
-        t.tube([a, cpt, b, a], 0.07, BLACK, seg=6)
-        t.tube([P0 + R @ Vector((sx, 0.1, 0.0)), P0 + R @ Vector((sx, 1.2, 0.3))], 0.06, BLACK, seg=6)
+        t.tube([a, cpt, b, a], 0.11, PAINT, seg=4)                                # plated A-frame legs
+        t.tube([P0 + R @ Vector((sx, 0.3, 0.0)), P0 + R @ Vector((sx, 1.2, 0.3))], 0.08, PAINT, seg=4)
     # 2 x 2 canister stack on a 25 deg cradle, centred over the pivot
     Rc = rot(yaw, pitch, 0)
     C0 = P0 + Vector((0, 1.6, 0))
     launch = []
-    for i, (cx, cy) in enumerate(((-0.47, -0.47), (0.47, -0.47), (-0.47, 0.47), (0.47, 0.47))):
+    for i, (cx, cy) in enumerate(((-0.42, -0.42), (0.42, -0.42), (-0.42, 0.42), (0.42, 0.42))):
         cc = C0 + Rc @ Vector((cx, cy, 0))
-        t.box(cc, (0.9, 0.9, 4.6), DARK, yaw=yaw, pitch=pitch, chamfer=0.06)
-        for bz in (-1.5, 0.0, 1.5):     # reinforcing bands
-            t.box(cc + Rc @ Vector((0, 0, bz)), (0.96, 0.96, 0.1), DARK, yaw=yaw, pitch=pitch, chamfer=0.07)
-        t.box(cc + Rc @ Vector((0, 0, -2.32)), (0.76, 0.76, 0.04), BLACK, yaw=yaw, pitch=pitch)     # front frangible cover
-        t.box(cc + Rc @ Vector((0, 0, 2.32)), (0.76, 0.76, 0.04), BLACK, yaw=yaw, pitch=pitch)      # rear blast cover
-        t.box(cc + Rc @ Vector((0.27, -0.27, 2.35)), (0.14, 0.14, 0.06), ORANGE, yaw=yaw, pitch=pitch)  # connector safety cap
-        launch.append(cc + Rc @ Vector((0, 0, -2.35)))
+        t.box(cc, (0.8, 0.8, 4.2), DARK, yaw=yaw, pitch=pitch, chamfer=0.06)
+        for bz in (-1.4, 0.0, 1.4):     # reinforcing bands
+            t.box(cc + Rc @ Vector((0, 0, bz)), (0.86, 0.86, 0.1), DARK, yaw=yaw, pitch=pitch, chamfer=0.07)
+        t.box(cc + Rc @ Vector((0, 0, -2.12)), (0.68, 0.68, 0.04), BLACK, yaw=yaw, pitch=pitch)     # front frangible cover
+        t.box(cc + Rc @ Vector((0, 0, 2.12)), (0.68, 0.68, 0.04), BLACK, yaw=yaw, pitch=pitch)      # rear blast cover
+        t.box(cc + Rc @ Vector((0.24, -0.24, 2.15)), (0.14, 0.14, 0.06), ORANGE, yaw=yaw, pitch=pitch)  # connector safety cap
+        launch.append(cc + Rc @ Vector((0, 0, -2.15)))
     tr_ob = t.build(base, piv)
     for i, lp in enumerate(launch):
         empty(f"{nm}_{i + 1}", tuple(lp), tr_ob)
@@ -198,20 +198,21 @@ for (x, z) in ((-1.15, 10.85), (1.15, 10.85), (1.15, 13.15), (-1.15, 13.15)):
     lat.tube([(x, plat_y, z), (x, plat_y + 0.9, z)], 0.025, PAINT, seg=4)
 lat.tube([(-1.15, plat_y + 0.9, 10.85), (1.15, plat_y + 0.9, 10.85), (1.15, plat_y + 0.9, 13.15), (-1.15, plat_y + 0.9, 13.15), (-1.15, plat_y + 0.9, 10.85)], 0.025, PAINT, seg=4)
 # yardarm across the forward legs below the platform, whips raked outboard in V pairs (ref5)
-ya = 23.6
-yz = lerp3(legs0[0], legs1[0], (ya - 15.45) / (plat_y - 15.45))[2]
-lat.tube([(-4.6, ya, yz), (4.6, ya, yz)], 0.08, PAINT, seg=6)
+ya, yz = plat_y + 0.9, 13.4
+for x in (-1.0, 1.0):
+    lat.cyl((x, plat_y + 0.1, 13.1), (x, ya, yz), 0.07, PAINT, seg=6)          # yard posts
+lat.tube([(-5.75, ya, yz), (5.75, ya, yz)], 0.09, PAINT, seg=6)
 for s in (-1, 1):
-    lat.tube([(s * 4.6, ya, yz), lerp3(legs0[0 if s < 0 else 1], legs1[0 if s < 0 else 1], 0.55)], 0.04, PAINT, seg=4)
-    for x, rake in ((s * 4.3, s * 1.4), (s * 2.9, s * 0.6)):
-        lat.cyl((x, ya, yz), (x + rake, ya + 4.2, yz), 0.035, BLACK, r1=0.012, seg=5)
-    lat.cyl((s * 3.6, ya, yz), (s * 3.6, ya - 0.5, yz), 0.05, BLACK, seg=5)      # signal lights / halyard blocks
+    lat.tube([(s * 5.75, ya, yz), (s * 1.0, plat_y + 0.1, 13.1)], 0.05, PAINT, seg=4)        # yard brace
+    for x, rake in ((s * 5.3, s * 1.5), (s * 3.6, s * 0.7)):
+        lat.cyl((x, ya, yz), (x + rake, ya + 4.5, yz), 0.07, BLACK, r1=0.03, seg=6)     # raked whips
+    lat.cyl((s * 4.4, ya, yz), (s * 4.4, ya - 0.5, yz), 0.06, BLACK, seg=5)      # signal lights / halyard blocks
 # LOS / datalink radome forward on a bracket
-lat.box((0, 24.3, 10.6), (0.5, 0.2, 0.9), PAINT)
-lat.cyl((0, 24.4, 10.0), (0, 25.6, 10.0), 0.55, DOME, seg=16)
-lat.dome((0, 25.6, 10.0), 0.55, DOME, seg=16, rings=5, base_y=0.0)
 # pole mast aft with stacked antennas, wind sensor and masthead light
 lat.cyl((0, plat_y, 14.0), (0, 32.0, 14.0), 0.1, PAINT, r1=0.07, seg=8)
+lat.box((0, 31.0, 14.0), (1.6, 0.08, 0.1), PAINT)                                 # pole-top crossbar
+for x in (-0.75, 0.75):
+    lat.cyl((x, 31.0, 14.0), (x, 32.2, 14.0), 0.04, BLACK, r1=0.02, seg=5)
 lat.tube([(-0.85, 24.0, 12.8), (0, 25.2, 14.0), (0.85, 24.0, 12.8)], 0.05, PAINT, seg=4)
 for y, r in ((29.2, 0.45), (30.0, 0.38), (30.7, 0.3)):                            # stacked disc antennas
     lat.cyl((0, y, 14.0), (0, y + 0.18, 14.0), r, WHITE, seg=16)
@@ -220,13 +221,13 @@ lat.cyl((0.45, 31.4, 14.0), (0.45, 31.6, 14.0), 0.06, BLACK, seg=6)
 lat.cyl((0, 32.0, 14.0), (0, 32.25, 14.0), 0.07, WHITE, seg=8)
 # halyards / stays from the yardarm ends down to the hangar roof aft corners (ref5)
 for s in (-1, 1):
-    lat.cyl((s * 4.6, ya, yz), (s * 9.6, 15.6, 30.5), 0.012, BLACK, seg=4, cap0=False, cap1=False)
+    lat.cyl((s * 5.75, ya, yz), (s * 9.6, 15.6, 30.5), 0.03, BLACK, seg=4, cap0=False, cap1=False)
 # raked whips at the mast base
 for x in (-2.4, 2.4):
-    lat.cyl((x, 15.45, 15.5), (x * 1.2, 21.0, 18.0), 0.04, BLACK, r1=0.015, seg=5)
+    lat.cyl((x, 15.45, 15.5), (x * 1.2, 21.0, 18.0), 0.07, BLACK, r1=0.03, seg=6)
 # ESM panels on the lower mast top
-for (x, z, yw) in ((0, 10.95, 0), (0.95, 12, 90), (-0.95, 12, -90), (0, 13.05, 180)):
-    lat.box((x, 22.28, z), (0.6, 0.6, 0.18), PAINT, yaw=yw, chamfer=0.04)   # ESM panels standing on the enclosed mast top
+for (x, z, yw) in ((1.05, 12, 90), (-1.05, 12, -90), (0, 13.3, 180)):
+    lat.box((x, 19.78, z), (0.6, 0.6, 0.18), PAINT, yaw=yw, chamfer=0.04)   # ESM panels standing on the enclosed mast top
 lat.build(mast, (0, 16.5, 12))
 
 def spinner(name, pos, parent, builder):
@@ -236,14 +237,18 @@ def spinner(name, pos, parent, builder):
     return pp.build(piv, pos)
 
 sg_base = Part("SeaGiraffe_Base")
-sg_base.cyl((0, plat_y + 0.12, 12), (0, plat_y + 1.2, 12), 0.35, PAINT, seg=12)
+sg_base.cyl((0, plat_y + 0.14, 12), (0, plat_y + 0.45, 12), 0.3, PAINT, seg=12)
 sg_base.build(mast, (0, plat_y, 12))
-def sg(pp, P):
-    pp.cyl(P + Vector((0, 1.2, 0)), P + Vector((0, 1.45, 0)), 0.38, PAINT, seg=12)
-    pp.box(P + Vector((0, 2.45, -0.2)), (2.2, 1.9, 0.3), PAINT, pitch=-15, chamfer=0.05)
-    pp.box(P + Vector((0, 2.45, -0.38)), (2.0, 1.7, 0.04), LOUVRE, pitch=-15)
-    pp.box(P + Vector((0, 1.65, 0.1)), (0.6, 0.4, 0.5), PAINT)
+def sg(pp, P):      # Sea Giraffe antenna, turning inside its radome
+    pp.cyl(P + Vector((0, 0.45, 0)), P + Vector((0, 0.52, 0)), 0.28, PAINT, seg=12)
+    pp.box(P + Vector((0, 0.7, -0.05)), (1.4, 0.45, 0.16), PAINT, pitch=-15, chamfer=0.04)
 spinner("SeaGiraffe", (0, plat_y, 12), mast, sg)
+rdm = Part("SeaGiraffe_Radome")
+rdm.cyl((0, plat_y + 0.12, 12), (0, plat_y + 1.0, 12), 1.0, DOME, seg=28, cap0=False, cap1=False)
+rdm.dome((0, plat_y + 1.0, 12), 1.0, DOME, seg=28, rings=8, base_y=0.0)
+rdm.cyl((0, plat_y + 1.95, 12), (0, plat_y + 2.2, 12), 0.25, PAINT, seg=12)
+rdm.dome((0, plat_y + 2.2, 12), 0.5, DOME, seg=20, rings=6, base_y=0.0)          # smaller dome above
+rdm.build(mast, (0, plat_y, 12))
 
 def navbar(L):
     def f(pp, P):
@@ -261,22 +266,22 @@ nm_.build(mast, (0, 22.75, 10.3))
 spinner("NavRadar_Mast", (0, 22.85, 9.95), mast, navbar(1.8))
 
 # EO ball: train + elev
-eo = empty("EO_Ball", (0, 18.9, 8.3), root)
+eo = empty("EO_Ball", (0, 16.9, 3.6), root)
 br = Part("EO_Ball_Bracket")
-br.box((0, 18.82, 8.75), (0.55, 0.16, 0.9), PAINT, chamfer=0.05)
-br.build(root, (0, 18.9, 8.3))
+br.cyl((0, 16.45, 3.6), (0, 16.9, 3.6), 0.25, PAINT, seg=12)   # pedestal
+br.build(root, (0, 16.9, 3.6))
 t = Part("EO_Ball_Train")
-t.cyl((0, 18.92, 8.3), (0, 19.05, 8.3), 0.22, PAINT, seg=10)
-t.cyl((0, 18.88, 8.3), (0, 18.92, 8.3), 0.26, BLACK, seg=12)       # training bearing
+t.cyl((0, 16.92, 3.6), (0, 17.05, 3.6), 0.22, PAINT, seg=10)
+t.cyl((0, 16.88, 3.6), (0, 16.92, 3.6), 0.26, BLACK, seg=12)       # training bearing
 for sx in (-0.33, 0.33):
-    t.box((sx, 19.35, 8.3), (0.08, 0.6, 0.25), PAINT)
-    t.cyl((sx * 0.85, 19.4, 8.3), (sx * 1.15, 19.4, 8.3), 0.07, METAL, seg=8)   # trunnion
-eot = t.build(eo, (0, 18.9, 8.3))
+    t.box((sx, 17.35, 3.6), (0.08, 0.6, 0.25), PAINT)
+    t.cyl((sx * 0.85, 17.4, 3.6), (sx * 1.15, 17.4, 3.6), 0.07, METAL, seg=8)   # trunnion
+eot = t.build(eo, (0, 16.9, 3.6))
 e = Part("EO_Ball_Elev")
-e.dome((0, 19.4, 8.3), 0.28, PAINT, seg=16, rings=8, base_y=-0.27)
-e.box((0.0, 19.45, 8.03), (0.22, 0.16, 0.03), GLASS)
-e.box((0.12, 19.32, 8.05), (0.12, 0.12, 0.03), GLASS)
-e.build(eot, (0, 19.4, 8.3))
+e.dome((0, 17.4, 3.6), 0.28, PAINT, seg=16, rings=8, base_y=-0.27)
+e.box((0.0, 17.45, 3.33), (0.22, 0.16, 0.03), GLASS)
+e.box((0.12, 17.32, 3.35), (0.12, 0.12, 0.03), GLASS)
+e.build(eot, (0, 17.4, 3.6))
 
 # radomes
 rd = Part("Radomes")
@@ -286,7 +291,7 @@ for x in (-7.2, 7.2):
     rd.dome((x, 18.35, 14.5), 2.2, DOME, seg=32, rings=12, base_y=-1.7)
 rd.cyl((4.5, 16.45, 6.5), (4.5, 16.95, 6.5), 0.55, PAINT, seg=16)
 rd.dome((4.5, 17.25, 6.5), 0.7, DOME, seg=24, rings=8, base_y=-0.3)
-rd.dome((0, 19.15, 9.2), 0.5, DOME, seg=20, rings=6, base_y=-0.15)
+rd.dome((0, 19.65, 11.0), 0.5, DOME, seg=20, rings=6, base_y=-0.15)
 for x in (-7.5, 7.5):
     rd.cyl((x, 15.45, 27.5), (x, 15.9, 27.5), 0.32, PAINT, seg=12)
     rd.dome((x, 16.0, 27.5), 0.4, DOME, seg=16, rings=6, base_y=-0.1)
@@ -458,21 +463,20 @@ rh.build(root, (0, 0, 0))
 # ---------------------------------------------------------------- stem anchor (Navy stockless) housed at the stem head
 an = Part("Anchor")
 d = Vector((0, 0.84, 0.54)).normalized()          # shank axis: up and aft along the raked stem
-crown = Vector((0, 4.55, -62.75))
-top = crown + d * 1.9
-an.box(tuple(crown + d * 0.95), (0.16, 1.9, 0.13), METAL, pitch=-math.degrees(math.atan2(d.z, d.y)) * -1, chamfer=0.03)
-an.box(tuple(crown), (0.95, 0.32, 0.42), METAL, chamfer=0.08)                       # crown / head
+crown = Vector((0, 6.35, -63.55))
+top = crown + d * 0.9          # shank runs on into the hawse pipe
+an.box(tuple(crown + d * 0.6), (0.16, 1.2, 0.13), DARK, pitch=-math.degrees(math.atan2(d.z, d.y)) * -1, chamfer=0.03)
+an.box(tuple(crown), (0.95, 0.32, 0.42), DARK, chamfer=0.08)                       # crown / head
 for s in (-1, 1):                                                                    # flukes hugging the stem
     base = crown + Vector((s * 0.38, 0.1, 0.05))
-    tip = base + Vector((s * 0.12, 0.95, 0.55))
+    tip = base + Vector((s * 0.12, 0.55, 0.4))
     an.prism([base + Vector((0, 0, -0.22)), base + Vector((0, 0, 0.22)), tip, tip + Vector((0, 0.05, -0.12))],
-             [q + Vector((s * 0.08, 0, 0)) for q in (base + Vector((0, 0, -0.22)), base + Vector((0, 0, 0.22)), tip, tip + Vector((0, 0.05, -0.12)))], METAL)
-an.cyl(tuple(top + Vector((-0.09, 0, 0))), tuple(top + Vector((0.09, 0, 0))), 0.13, METAL, seg=10)   # anchor shackle
+             [q + Vector((s * 0.08, 0, 0)) for q in (base + Vector((0, 0, -0.22)), base + Vector((0, 0, 0.22)), tip, tip + Vector((0, 0.05, -0.12)))], DARK)
 an.build(root, (0, 0, 0))
 # pocket recess behind the anchor and the hawse lip at the stem head
 fit2 = Part("Anchor_Pocket")
-fit2.box((0, 5.5, -62.25), (0.7, 2.4, 0.5), BLACK, pitch=-33)
-fit2.cyl((0, 6.75, -61.9), (0, 7.0, -61.4), 0.2, METAL, seg=10)
+fit2.box((0, 6.5, -63.05), (0.62, 0.9, 0.55), BLACK, pitch=-28)       # hawse pocket
+fit2.cyl((0, 6.55, -63.0), (0, 7.05, -62.2), 0.3, PAINT, seg=12, cap0=False)      # rounded hawse lip / pipe
 fit2.build(root, (0, 0, 0))
 
 # ---------------------------------------------------------------- emitters

@@ -260,7 +260,7 @@ public partial class ModelRig : Node
             float dx = (x + 0.5f) / N * 2f - 1f, dy = (y + 0.5f) / N * 2f - 1f;
             float r = Mathf.Sqrt(dx * dx + dy * dy);
             float a = Mathf.Clamp(1f - r, 0f, 1f);
-            a = Mathf.Pow(a, 1.3f) * (0.6f + 0.4f * (noise.GetNoise2D(x, y) * 0.5f + 0.5f));
+            a = Mathf.Clamp(Mathf.Pow(a, 1.6f) * (0.2f + 1.3f * (noise.GetNoise2D(x * 1.7f, y * 1.7f) * 0.5f + 0.5f)) - 0.08f, 0f, 1f);   // wispy, not a disc
             img.SetPixel(x, y, new Color(1f, 1f, 1f, a));
         }
         img.GenerateMipmaps();
@@ -273,13 +273,13 @@ public partial class ModelRig : Node
         bool gt = nm.Contains("_GT_");
         bool gen = nm.Contains("_Gen_");
         float side = nm.EndsWith("_P") ? -1f : 1f;
-        var dir = gt ? new Vector3(side * 0.3f, 0.9f, 0.3f) : new Vector3(side * 0.98f, -0.1f, 0.1f);
+        var dir = gt ? new Vector3(side * 0.15f, 1f, 0.1f) : new Vector3(side * 0.98f, -0.1f, 0.1f);
         var pm = new ParticleProcessMaterial
         {
             Direction = dir.Normalized(),
             Spread = gt ? 12f : 18f,
-            InitialVelocityMin = gt ? 2f : 1.5f,
-            InitialVelocityMax = gt ? 3.5f : 2.5f,
+            InitialVelocityMin = gt ? 5f : 1.5f,
+            InitialVelocityMax = gt ? 7f : 2.5f,
             TurbulenceEnabled = true, TurbulenceNoiseStrength = 2.5f, TurbulenceNoiseScale = 6f, TurbulenceInfluenceMin = 0.05f, TurbulenceInfluenceMax = 0.15f,
             Gravity = new Vector3(0f, 1.2f, 0f),          // hot exhaust rises
             DampingMin = 1.5f, DampingMax = 2.5f,
@@ -303,10 +303,10 @@ public partial class ModelRig : Node
         var p = new GpuParticles3D
         {
             Name = "Smoke_" + nm,
-            Amount = gt ? 64 : 24,
-            Lifetime = gt ? 7.0 : 3.5,
+            Amount = gt ? 90 : 24,
+            Lifetime = gt ? 4.5 : 3.0,
             ProcessMaterial = pm,
-            DrawPass1 = new QuadMesh { Size = Vector2.One * (gt ? 5.0f : 2.0f), Material = mat },
+            DrawPass1 = new QuadMesh { Size = Vector2.One * (gt ? 2.6f : 1.6f), Material = mat },
             LocalCoords = false,                 // smoke stays behind as the ship moves
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             VisibilityAabb = new Aabb(new Vector3(-60, -10, -60), new Vector3(120, 60, 120)),

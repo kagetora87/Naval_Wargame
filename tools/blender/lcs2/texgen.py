@@ -227,8 +227,13 @@ def side(starboard):
     blot = fbm((H, W), (4, 40), 5)
     alb = np.ones((H, W, 3)) * srgb((126, 124, 118)) * (1 + (blot - 0.5) * 0.08)[..., None]
     sm = np.maximum(line_mask(zz, 6.0, 1.2, ppu_u), line_mask(y - 0.6, 2.4, 1.2, ppu_v) * (y > 0.8))
-    h = sm * 1.0 + (np.cos(zz / 0.6 * math.pi) * 0.5 + 0.5) * 0.06 * (y > 0.8)
-    alb *= (1 - sm * 0.09)[..., None]
+    h = sm * 0.35 + (np.cos(zz / 0.6 * math.pi) * 0.5 + 0.5) * 0.06 * (y > 0.8)
+    alb *= (1 - sm * 0.04)[..., None]
+    # per-plate value variation and broad vertical weathering bands, readable from the RTS camera
+    pid = (np.floor(zz / 6.0) * 7 + np.floor((y - 0.6) / 2.4)).astype(int)
+    alb *= (1 + rng.normal(0, 0.035, 4096)[pid % 4096])[..., None]
+    bands = fbm((H, W), (2, 90), 4)
+    alb *= (1 - np.clip((bands - 0.45) * 0.35, 0, 0.1))[..., None]
     src = blur((rng.random(W) > 0.985).astype(float)[None, :], 1, axis=1)[0]
     length = 0.5 + rng.random(W) * 2.5
     st = np.zeros((H, W))
@@ -259,15 +264,14 @@ def side(starboard):
         if int(zc) % 3 == 0:
             rust = np.maximum(rust, core * fade * np.clip(1.4 - below * 2.2, 0, 1) * (0.5 + 0.5 * drip))
     # rust weeps from the anchor pocket and hawse at the stem head
-    for zc, yc in ((-62.2, 6.2), (-60.6, 6.9)):
-        dz = zz - zc
-        below = np.clip((yc - y) / 3.0, 0, 1) * (y < yc)
-        core = np.clip(1 - np.abs(dz - 0.4 * (yc - y)) / (0.25 + 0.3 * below), 0, 1) * (y < yc) * (y > 0.4)
-        rust = np.maximum(rust, core * np.clip(1.2 - below, 0, 1) * (0.6 + 0.4 * drip))
+    for zc, yc, L, wd in ((-62.9, 6.1, 2.6, 0.06), (-62.6, 6.0, 1.7, 0.04), (-62.3, 6.2, 3.2, 0.08), (-61.9, 6.1, 1.2, 0.05)):
+        below = np.clip((yc - y) / L, 0, 1) * (y < yc)
+        core = np.clip(1 - np.abs(zz - zc) / (wd * (1 - 0.6 * below)), 0, 1) * (y < yc) * (y > yc - L)   # narrow, vertical, tapering
+        rust = np.maximum(rust, core * np.clip(1.1 - below, 0, 1) * (0.6 + 0.4 * drip))
     # fender and pier rub wear along the side hulls and the knuckle line
     rub = np.clip(1 - np.abs(y - 2.6) / 1.1, 0, 1) * (zz > 18) * (zz < 60) * fbm((H, W), (3, 70), 4)
-    knuckle = np.exp(-((y - 4.5) / 0.15) ** 2) * fbm((H, W), (2, 120), 3)
-    alb = alb * (1 - wet[..., None] * 0.32) + wet[..., None] * 0.32 * srgb((70, 72, 70))
+    knuckle = np.exp(-((y - 4.5) / 0.15) ** 2) * np.clip((fbm((H, W), (2, 120), 3) - 0.55) * 4, 0, 1)   # wear in patches only
+    alb = alb * (1 - wet[..., None] * 0.55) + wet[..., None] * 0.55 * srgb((62, 62, 58))
     alb = alb * (1 - rust[..., None] * 0.55) + rust[..., None] * 0.55 * srgb((120, 72, 40))
     alb = alb * (1 - np.clip(rub * 0.9 - 0.25, 0, 0.35)[..., None]) + np.clip(rub * 0.9 - 0.25, 0, 0.35)[..., None] * srgb((95, 92, 86))
     alb = alb * (1 + knuckle[..., None] * 0.12)                          # edge wear lightens the paint on the knuckle

@@ -75,7 +75,8 @@ C.objects.link(hangar)
 # Mast lower: faceted truncated pyramid with forward wedge block.
 mb = [(0, 8.0), (2.4, 8.4), (3.0, 10.0), (3.0, 15.5), (0, 15.5)]
 mt = [(0, 10.6), (1.0, 10.7), (1.3, 11.2), (1.3, 13.4), (0, 13.4)]
-mast = ring_loft("Mast_Lower", [(15.4, mb), (19.0, [(0, 9.0), (1.9, 9.4), (2.3, 10.6), (2.3, 14.6), (0, 14.6)]),
-                                (22.0, mt)])
+mt = [(0, 10.4), (1.0, 10.5), (1.3, 11.0), (1.3, 13.6), (0, 13.6)]     # enclosed lower mast: about half the leg height
+mast = ring_loft("Mast_Lower", [(15.4, mb), (17.5, [(0, 9.2), (1.9, 9.5), (2.3, 10.6), (2.3, 14.6), (0, 14.6)]),
+                                (19.5, mt)])
 C.objects.link(mast)
 print("ok", len(bridge.data.polygons), len(hangar.data.polygons), len(mast.data.polygons))
