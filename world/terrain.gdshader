@@ -352,10 +352,11 @@ void fragment() {
 	// Beyond the impostor range forests stay as dark soft canopy patches.
 	col = mix(col, vec3(0.07, 0.1, 0.05), smoothstep(0.35, 0.8, forest) * smoothstep(12000.0, 16000.0, dist) * 0.85);
 
-	// Lumpy ground: bump from macro noise at 40 m and 9 m (hummocks, tussocks) on vegetated ground.
+	// Lumpy ground: hummocks (macro noise at /300, ~50 m) and tussocks (/9, close only). The noise
+	// texture's base feature is ~1/6 of the divisor, so /40 made 6 m bumps that read as a ripple.
 	vec2 e2 = vec2(0.02, 0.0);
-	float b0 = texture(macro_noise, wp.xz / 40.0 + 0.4).r, b1 = texture(macro_noise, wp.xz / 9.0 + 0.9).r;
-	vec3 bump = vec3(texture(macro_noise, wp.xz / 40.0 + 0.4 + e2.xy).r - b0, 0.0, texture(macro_noise, wp.xz / 40.0 + 0.4 + e2.yx).r - b0) * 2.0
+	float b0 = texture(macro_noise, wp.xz / 300.0 + 0.4).r, b1 = texture(macro_noise, wp.xz / 9.0 + 0.9).r;
+	vec3 bump = vec3(texture(macro_noise, wp.xz / 300.0 + 0.4 + e2.xy).r - b0, 0.0, texture(macro_noise, wp.xz / 300.0 + 0.4 + e2.yx).r - b0) * 2.0
 		+ vec3(texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.xy).r - b1, 0.0, texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.yx).r - b1) * 0.8 * (1.0 - smoothstep(30.0, 90.0, dist));
 	// The 9 m tussock bump read as a repeating ripple across meadows at RTS distance (debug views 3-5:
 	// lighting only), so it stays only right under the camera and the 40 m hummocks are gentler.
