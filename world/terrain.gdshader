@@ -126,7 +126,7 @@ float rock_noise(vec3 p) {
 	return ledges * 0.55 + b * 0.3 + c * 0.15 - 0.5;
 }
 
-const float ROCK_AMP = 10.0;
+const float ROCK_AMP = 6.5;
 
 vec3 surf(vec2 xz, float d, out float disp_n) {
 	float h = height_cont(xz, d);
@@ -255,7 +255,7 @@ void fragment() {
 	float dry_w = veg * smoothstep(0.1, 0.2, s) * smoothstep(0.45, 0.65, m2) * (1.0 - smoothstep(0.5, 0.75, flow)) * 0.6;
 	dry_w = max(dry_w, veg * smoothstep(0.62, 0.8, macro + (h > 420.0 ? 0.25 : 0.0)) * 0.7);
 	float grass_w = veg * (1.0 - smoothstep(0.14, 0.22, s)) * (0.9 + flow * 0.8 + flat_m * 0.4) * (1.0 - smoothstep(350.0, 600.0, h) * 0.6);
-	float dirt_w = veg * (smoothstep(0.55, 0.85, flow) * 0.9 + road * 1.6 + forest * 0.35 + smoothstep(0.7, 0.85, m3 * 0.5 + m2 * 0.5) * 0.5);
+	float dirt_w = veg * (smoothstep(0.55, 0.85, flow) * 0.9 + smoothstep(0.3, 0.75, road) * 1.6 + forest * 0.35 + smoothstep(0.7, 0.85, m3 * 0.5 + m2 * 0.5) * 0.5);
 	float beach_zone = (1.0 - smoothstep(3.5, 6.5, h + (m3 - 0.5) * 3.0)) * (1.0 - smoothstep(0.1, 0.2, s)) * (1.0 - cliffc * 0.85);
 	float sand_w = beach_zone * 2.5 + (h < -0.6 ? (1.0 - smoothstep(0.1, 0.2, s)) * 1.2 : 0.0);
 	float wet_band = (1.0 - smoothstep(1.0, 4.5, h + (m3 - 0.5) * 2.0)) * smoothstep(-6.0, -0.5, h);
