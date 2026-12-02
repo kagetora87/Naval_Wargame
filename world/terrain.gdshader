@@ -367,6 +367,15 @@ void fragment() {
 		+ vec3(texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.xy).r - b1, 0.0, texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.yx).r - b1) * 0.8 * (1.0 - smoothstep(80.0, 240.0, dist));
 	// The 9 m tussock bump read as a repeating ripple across meadows at RTS distance (debug views 3-5:
 	// lighting only), so it stays only right under the camera and the 40 m hummocks are gentler.
+	// Rough meadow: tufts and bare spots at 1-4 m from three rotated, differently scaled lookups, so
+	// no single regular pattern can line up into a ripple (one /40 lookup did, measured round q1).
+	vec2 q1 = rot(wp.xz, 0.4) / 17.0, q2 = rot(wp.xz, 1.9) / 11.0 + 0.3, q3 = rot(wp.xz, 3.0) / 26.0 + 0.6;
+	float t0 = texture(macro_noise, q1).r + texture(macro_noise, q2).r + texture(macro_noise, q3).r;
+	vec3 tuft = vec3(texture(macro_noise, q1 + e2.xy).r + texture(macro_noise, q2 + e2.xy).r + texture(macro_noise, q3 + e2.xy).r - t0, 0.0,
+		texture(macro_noise, q1 + e2.yx).r + texture(macro_noise, q2 + e2.yx).r + texture(macro_noise, q3 + e2.yx).r - t0);
+	float meadow = vegw * (1.0 - smoothstep(350.0, 900.0, dist));
+	bump += tuft * 0.9 * meadow;
+	col *= mix(1.0, mix(0.8, 1.14, smoothstep(1.1, 1.9, t0)), meadow);
 	no -= bump * vegw * (1.0 - far_mix * 0.7);
 	vec3 Nw = normalize(N + no * mix(0.9, 0.35, far_mix));
 	// Fine rock relief per pixel (below the vertex grid): bedding ledges every ~2 m, blocky fracture.
