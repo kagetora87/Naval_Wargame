@@ -64,6 +64,7 @@ public sealed class TerrainGenerator
         _n3 = new Noise2D(seed + 3);
         _n4 = new Noise2D(seed + 4);
         DefineLayout();
+        PlaceCoastalFeatures(); // sites must exist even when the heightmap comes from the cache
     }
 
     private static float Rad(float d) => Mathf.DegToRad(d);
@@ -218,7 +219,6 @@ public sealed class TerrainGenerator
     {
         ulong t0 = Time.GetTicksMsec();
         int g = GenRes;
-        PlaceCoastalFeatures();
         float cell = WorldSize / g;
         var h = new float[g * g];
         var cliff = new float[g * g];

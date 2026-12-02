@@ -13,7 +13,7 @@ namespace NavalWargame.World;
 /// </summary>
 public partial class TerrainWorld : Node3D
 {
-    private const int CacheVersion = 6;
+    private const int CacheVersion = 7;
 
     public TerrainGenerator Gen;
     public Roads Roads;
@@ -53,6 +53,7 @@ public partial class TerrainWorld : Node3D
         using var fs = File.Create(path);
         using var bw = new BinaryWriter(fs);
         bw.Write(CacheVersion);
+        bw.Write(Gen.Sites.Count);
         foreach (float[] a in new[] { Gen.Heights, Gen.Flow, Gen.Deposit, Gen.Cliff, Gen.Flat, Roads.Mask })
         {
             var bytes = new byte[a.Length * 4];
@@ -84,6 +85,7 @@ public partial class TerrainWorld : Node3D
             using var fs = File.OpenRead(path);
             using var br = new BinaryReader(fs);
             if (br.ReadInt32() != CacheVersion) return false;
+            if (br.ReadInt32() != Gen.Sites.Count) return false; // layout changed
             int n = TerrainGenerator.Res * TerrainGenerator.Res;
             float[] Read()
             {
