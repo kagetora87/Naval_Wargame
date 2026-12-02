@@ -25,8 +25,8 @@ public class OceanFft
     public Vector4 TileSizes = new(733f, 151f, 31f, 1f);
     public Vector4 Choppiness = new(1.0f, 1.05f, 1.1f, 1.0f);
 
-    public float WindSpeed = 7.5f;
-    public Vector2 WindDirection = new Vector2(1f, 0.35f).Normalized();
+    public float WindSpeed = NavalWargame.World.Wind.Speed;          // shared with tree sway (world/Wind.cs)
+    public Vector2 WindDirection = NavalWargame.World.Wind.Direction;
     public float FetchKm = 300f;
     public float Swell = 0.35f;
     public float Amplitude = 1f;

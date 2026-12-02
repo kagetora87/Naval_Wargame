@@ -32,6 +32,13 @@ public partial class Forest : Node3D
     private const float ModelRangeEnd = 760f;
     private readonly List<MultiMeshInstance3D> _models = new(), _impostors = new();
 
+    /// <summary>Re-read world/Wind.cs into every tree material (after the wind changes).</summary>
+    public void ApplyWind()
+    {
+        foreach (var v in _variants)
+            foreach (var m in new[] { v.Bark, v.Leaf, v.Impostor }) Wind.Apply(m);
+    }
+
     /// <summary>FPS breakdown: show or hide the near models and the far impostors separately.</summary>
     public void SetParts(bool models, bool impostors)
     {
@@ -92,6 +99,11 @@ public partial class Forest : Node3D
             v.Leaf.SetShaderParameter("leaf_a", GD.Load<Texture2D>(dir + sp + "_leaf_a.png"));
             v.Leaf.SetShaderParameter("leaf_n", GD.Load<Texture2D>(dir + sp + "_leaf_n.png"));
             v.Leaf.SetShaderParameter("leaf_tone", tone);
+            foreach (var m in new[] { v.Bark, v.Leaf, v.Impostor })
+            {
+                Wind.Apply(m);
+                m.SetShaderParameter("tree_height", v.Height);
+            }
             v.Impostor.SetShaderParameter("imp_a", GD.Load<Texture2D>(dir + name + "_imp_a.png"));
             v.Impostor.SetShaderParameter("imp_n", GD.Load<Texture2D>(dir + name + "_imp_n.png"));
             v.Impostor.SetShaderParameter("imp_centre", new Vector3((float)c[0].AsDouble(), (float)c[1].AsDouble(), (float)c[2].AsDouble()));
