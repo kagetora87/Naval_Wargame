@@ -19,13 +19,22 @@ uniform float soft_distance = 2.5;
 uniform float near_fade_start = 3.0;
 uniform float near_fade_end = 9.0;
 
+uniform float min_angle = 0.004;      // radians (~5 px at 1080p, 45 deg FOV)
+uniform float far_opacity_boost = 0.6; // extra opacity at RTS distance
+
 varying float v_frame;
+varying float v_dist;
 
 void vertex() {
 	mat4 world;
 	vec3 pos = MODEL_MATRIX[3].xyz;
 	vec3 sx = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	vec3 to_cam = normalize(INV_VIEW_MATRIX[3].xyz - pos);
+	// Far away, keep each sprite at least ~min_angle wide on screen (aspect kept) so spray from
+	// fewer, distant particles merges into a readable shape instead of single-pixel specks.
+	float cam_dist = length(INV_VIEW_MATRIX[3].xyz - pos);
+	sx *= max(1.0, cam_dist * min_angle / max(sx.x, 1e-3));
+	v_dist = cam_dist;
 	if (velocity_aligned) {
 		vec3 y = normalize(MODEL_MATRIX[1].xyz);
 		vec3 x = cross(y, to_cam);
@@ -48,7 +57,7 @@ void vertex() {
 void fragment() {
 	vec2 cell = vec2(mod(v_frame, 2.0), floor(v_frame / 2.0));
 	vec4 tex = texture(atlas, (UV + cell) * 0.5);
-	float alpha = tex.a * COLOR.a * opacity;
+	float alpha = tex.a * COLOR.a * opacity * (1.0 + far_opacity_boost * smoothstep(400.0, 1500.0, v_dist));
 
 	// Rounded normal across the card, in view space, then world.
 	vec2 c = UV * 2.0 - 1.0;

@@ -6,7 +6,7 @@ Global-scale modern naval wargame (Godot 4.7 .NET, C#, Forward+). First mileston
 
 Open the folder in Godot 4.7.x .NET (needs the .NET 8 SDK) and press F5. The test scene is `scenes/ocean_test.tscn`.
 
-Controls: WASD or arrows to pan, mouse wheel to zoom, Q/E or middle-drag to rotate, Shift to pan faster.
+Controls: WASD or arrows to pan, mouse wheel to zoom, Q/E or middle-drag to rotate, Shift to pan faster. `[` / `]` fleet speed, F4 bow splash on the nearest ship, F3 ocean debug view.
 
 Screenshot run (saves to `captures/` and quits):
 

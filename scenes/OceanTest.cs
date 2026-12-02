@@ -89,7 +89,12 @@ public partial class OceanTest : Node3D
         AddChild(layer);
 
         string[] args = OS.GetCmdlineUserArgs();
-        if (args.Contains("--capture-spray"))
+        if (args.Contains("--fps-spray"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunSprayFps(); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-spray"))
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunSprayCapture(); }).CallDeferred();
@@ -209,6 +214,38 @@ public partial class OceanTest : Node3D
         return best;
     }
 
+    /// <summary>Frame time with spray on vs off (A/B/A) at a close and an RTS view, fleet at flank speed.</summary>
+    private async Task RunSprayFps()
+    {
+        SetFleetSpeed(34f, true);
+        await WaitSeconds(4f);
+        var views = new (string name, Vector3 focus, float yaw, float dist, float pitch)[]
+        {
+            ("close", _ships[0].GlobalPosition - _ships[0].Forward * 80f, -37f, 260f, -16f),
+            ("rts", new Vector3(-250, 0, 40), -37f, 1300f, -30f),
+        };
+        foreach (var v in views)
+        {
+            var ms = new List<string>();
+            foreach (bool on in new[] { true, false, true })
+            {
+                foreach (Ship s in _ships)
+                {
+                    s.Spray.Visible = on;
+                    s.Spray.ProcessMode = on ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+                }
+                _rig.SetView(v.focus, v.yaw, v.dist, v.pitch);
+                await WaitSeconds(1f);
+                ulong f0 = (ulong)Engine.GetFramesDrawn(), t0 = Time.GetTicksUsec();
+                await WaitSeconds(4f);
+                double frameMs = (Time.GetTicksUsec() - t0) / 1000.0 / ((ulong)Engine.GetFramesDrawn() - f0);
+                ms.Add($"{(on ? "on" : "off")} {frameMs:0.000} ms");
+            }
+            GD.Print($"fps-spray {v.name}: {string.Join(", ", ms)}");
+        }
+        GetTree().Quit();
+    }
+
     private async Task RunSprayCapture()
     {
         string[] args = OS.GetCmdlineUserArgs();
@@ -268,9 +305,11 @@ public partial class OceanTest : Node3D
         await WaitFrames(4);
         s2.Spray.Splash(1f);
         int k = 0;
-        foreach (int frames in new[] { 12, 18, 30, 60 })
+        float waited = 0f;
+        foreach (float at in new[] { 0.15f, 0.4f, 0.8f, 1.5f })
         {
-            await WaitFrames(frames);
+            await WaitSeconds(at - waited);
+            waited = at;
             _rig.SetView(s2.GlobalPosition + s2.Forward * 50f, yawAhead + 50f, 190f, -10f);
             await Shot($"{tag}_05_bow_{k++}", s2.GlobalPosition + s2.Forward * 50f, yawAhead + 50f, 190f, -10f);
         }

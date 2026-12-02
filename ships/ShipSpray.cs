@@ -68,21 +68,21 @@ public partial class ShipSpray : Node3D
             _sheetPm[i] = new ParticleProcessMaterial
             {
                 EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
-                EmissionBoxExtents = new Vector3(1f, 1f, L * 0.035f),
-                Direction = new Vector3(sgn * 0.78f, 0.6f, 0.15f).Normalized(),
-                Spread = 22f,
-                InitialVelocityMin = 6f, InitialVelocityMax = 12f,
-                Gravity = new Vector3(0f, -9.8f, 0f),
+                EmissionBoxExtents = new Vector3(0.8f, 0.4f, L * 0.065f),
+                Direction = new Vector3(sgn * 0.8f, 0.6f, 0.12f).Normalized(),
+                Spread = 18f,
+                InitialVelocityMin = 8f, InitialVelocityMax = 15f,
+                Gravity = new Vector3(0f, -13f, 0f), // heavy water: clumps are back in the sea by ~1.2 s
                 DampingMin = 0.6f, DampingMax = 1.2f,
                 InheritVelocityRatio = 0.65f,
-                ScaleMin = 2.5f, ScaleMax = 8f,
-                ScaleCurve = Curve(0f, 1.2f, 0.5f, 0.9f, 1f, 0.7f),
-                ColorRamp = AlphaRamp(0.04f, 0.45f, 0.95f),
+                ScaleMin = 2.5f, ScaleMax = 7f,
+                ScaleCurve = Curve(0f, 1.3f, 0.6f, 0.95f, 1f, 0.8f),
+                ColorRamp = AlphaRamp(0.04f, 0.35f, 0.95f),
                 AnimOffsetMin = 0f, AnimOffsetMax = 1f,
                 ParticleFlagAlignY = true,
             };
-            _sheet[i] = Emitter(_sheetPm[i], 60, 1.8f, _alignedClump, new Vector2(1f, 1.5f), oneShot: true, explosiveness: 0.8f);
-            _sheet[i].Position = new Vector3(sgn * B * 0.22f, 1.5f, -L * 0.43f);
+            _sheet[i] = Emitter(_sheetPm[i], 60, 1.3f, _alignedClump, new Vector2(1f, 1.6f), oneShot: true, explosiveness: 0.8f);
+            _sheet[i].Position = new Vector3(sgn * B * 0.3f, 0f, -L * 0.435f);
 
             // Steady bow feather at speed: low spray peeling outboard off the stem, 1-2 m high.
             var featherPm = new ParticleProcessMaterial
@@ -146,8 +146,8 @@ public partial class ShipSpray : Node3D
         _crestPm = new ParticleProcessMaterial
         {
             EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
-            EmissionBoxExtents = new Vector3(B * 0.18f, 0.4f, L * 0.03f),
-            Direction = new Vector3(0f, 0.55f, 0.84f).Normalized(), Spread = 10f,
+            EmissionBoxExtents = new Vector3(B * 0.12f, 0.3f, L * 0.03f),
+            Direction = new Vector3(0f, 0.55f, 0.84f).Normalized(), Spread = 6f,
             InitialVelocityMin = 12f, InitialVelocityMax = 17f,
             Gravity = new Vector3(0f, -9.8f, 0f),
             DampingMin = 0.3f, DampingMax = 0.8f,
@@ -158,7 +158,7 @@ public partial class ShipSpray : Node3D
             AnimOffsetMin = 0f, AnimOffsetMax = 1f,
             ParticleFlagAlignY = true,
         };
-        _crest = Emitter(_crestPm, 160, 1.6f, _alignedClump, new Vector2(1f, 1.7f));
+        _crest = Emitter(_crestPm, 240, 1.6f, _alignedClump, new Vector2(1f, 1.8f));
 
         // H. Thin mist trail behind a hard-driven stern.
         var mistPm = new ParticleProcessMaterial
@@ -226,15 +226,15 @@ public partial class ShipSpray : Node3D
         // Hump: centre 0.06 -> 0.12 L aft of the transom, height (1 + 4R) R m (matches WakeSystem).
         float humpAft = L * Mathf.Lerp(0.06f, 0.12f, R);
         float humpH = (1f + 4f * R) * R;
-        _crest.Position = new Vector3(0f, humpH * 0.8f, L * 0.5f + humpAft * 0.7f);
+        _crest.Position = new Vector3(0f, humpH * 0.45f, L * 0.5f + humpAft);
         _mist.Position = new Vector3(0f, 2f, L * 0.5f + humpAft + L * 0.08f);
         // Plume top at 2 + 6R m above the sea: launch speed from the rise above the crest.
-        float rise = Mathf.Max(2f + 6f * R - humpH * 0.8f, 1f);
+        float rise = Mathf.Max(2f + 6f * R - humpH * 0.45f, 1f);
         float launch = Mathf.Sqrt(2f * 9.8f * rise) / 0.55f;
         _crestPm.InitialVelocityMin = launch * 0.8f;
         _crestPm.InitialVelocityMax = launch * 1.05f;
-        _crestPm.ScaleMin = 2.5f + R;
-        _crestPm.ScaleMax = 5f + R * 1.5f;
+        _crestPm.ScaleMin = 1.6f + R * 0.6f;
+        _crestPm.ScaleMax = 3.2f + R;
         _crest.Emitting = particlesOn && R > 0.02f;
         _crest.AmountRatio = Mathf.Clamp(R * 1.2f, 0f, 1f) * _lod;
         float mist = Mathf.Clamp((R - 0.6f) / 0.4f, 0f, 1f);
@@ -256,8 +256,8 @@ public partial class ShipSpray : Node3D
         {
             for (int i = 0; i < 2; i++)
             {
-                _sheetPm[i].InitialVelocityMin = (6f + 8f * I) * 0.6f;
-                _sheetPm[i].InitialVelocityMax = (6f + 8f * I) * 1.15f;
+                _sheetPm[i].InitialVelocityMin = (8f + 8f * I) * 0.7f;
+                _sheetPm[i].InitialVelocityMax = (8f + 8f * I) * 1.1f;
                 _sheet[i].AmountRatio = Mathf.Clamp(0.35f + 0.65f * I, 0f, 1f) * Mathf.Max(_lod, 0.3f);
                 _sheet[i].Restart();
             }
@@ -274,7 +274,7 @@ public partial class ShipSpray : Node3D
             Stamps.Add(new FoamStamp
             {
                 P = new Vector3(p.X, 0f, p.Z), Forward = fwd, T = Ship.Time,
-                Length = L * 0.12f, Width = B * 0.6f, Strength = 0.6f + 0.4f * I,
+                Length = L * 0.14f, Width = B * 0.7f, Strength = 0.85f + 0.15f * I,
             });
         }
     }
