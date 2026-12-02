@@ -71,7 +71,7 @@ public partial class WakeSystem : Node3D
         Ships.Add(ship);
         var mi = new MeshInstance3D
         {
-            Mesh = new ImmediateMesh(),
+            Mesh = new ArrayMesh(),
             Layers = 1u << (WakeLayer - 1),
             MaterialOverride = _mat,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -90,36 +90,63 @@ public partial class WakeSystem : Node3D
         _cam.GlobalPosition = center;
         Rect = new Vector4(center.X - Coverage * 0.5f, center.Z - Coverage * 0.5f, Coverage, Coverage);
         Ocean?.Material.SetShaderParameter("wake_rect", Rect);
+        // Geometry is built in C# lists and handed to the engine in one call per ship: per-vertex
+        // ImmediateMesh calls cost ~10 ms of CPU a frame for a fleet at speed.
         foreach (Ship ship in Ships)
-            Rebuild(ship);
-        if (Calibration.Count > 0)
         {
-            var im = (ImmediateMesh)_meshes[Ships[0]].Mesh;
-            im.SurfaceBegin(Mesh.PrimitiveType.Triangles);
-            foreach ((Vector3 p, Color c) in Calibration)
+            _geo.Clear();
+            Rebuild(ship, _geo);
+            if (ship == Ships[0])
             {
-                // Flat-topped square so the centre texel holds exactly the written value.
-                Vector3 a = p + new Vector3(-20, 0, -20), b = p + new Vector3(20, 0, -20), d = p + new Vector3(-20, 0, 20), e = p + new Vector3(20, 0, 20);
-                Tri(im, a, c, b, c, e, c);
-                Tri(im, a, c, e, c, d, c);
+                foreach ((Vector3 p, Color c) in Calibration)
+                {
+                    // Flat-topped square so the centre texel holds exactly the written value.
+                    Vector3 a = p + new Vector3(-20, 0, -20), b = p + new Vector3(20, 0, -20), d = p + new Vector3(-20, 0, 20), e = p + new Vector3(20, 0, 20);
+                    Tri(_geo, a, c, b, c, e, c);
+                    Tri(_geo, a, c, e, c, d, c);
+                }
             }
-            im.SurfaceEnd();
+            Commit((ArrayMesh)_meshes[ship].Mesh, _geo);
         }
+    }
+
+    /// <summary>Triangle list being built for one ship this frame.</summary>
+    private sealed class WakeGeo
+    {
+        public readonly List<Vector3> V = new();
+        public readonly List<Color> C = new();
+        public void Clear() { V.Clear(); C.Clear(); }
+    }
+
+    private readonly WakeGeo _geo = new();
+    private readonly Godot.Collections.Array _arrays = MakeArrays();
+
+    private static Godot.Collections.Array MakeArrays()
+    {
+        var a = new Godot.Collections.Array();
+        a.Resize((int)Mesh.ArrayType.Max);
+        return a;
+    }
+
+    private void Commit(ArrayMesh mesh, WakeGeo geo)
+    {
+        mesh.ClearSurfaces();
+        if (geo.V.Count == 0) return;
+        _arrays[(int)Mesh.ArrayType.Vertex] = geo.V.ToArray();
+        _arrays[(int)Mesh.ArrayType.Color] = geo.C.ToArray();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, _arrays);
     }
 
     /// <summary>Test only: flat colour squares written into the wake texture to measure its encoding.</summary>
     public readonly List<(Vector3 P, Color C)> Calibration = new();
 
-    private void Rebuild(Ship ship)
+    private void Rebuild(Ship ship, WakeGeo im)
     {
-        var im = (ImmediateMesh)_meshes[ship].Mesh;
-        im.ClearSurfaces();
         if (ship.Trail.Count < 2) return;
         float now = ship.Time;
         float sternToBow = ship.Length * 0.9f;
         Vector3 fwd = ship.Forward;
         Vector3 side = fwd.Cross(Vector3.Up).Normalized();
-        im.SurfaceBegin(Mesh.PrimitiveType.Triangles);
         // Connect the newest trail point to the live stern position so the wake never detaches.
         _pts.Clear();
         _pts.Add(new TrailPoint(ship.GlobalPosition - fwd * ship.Length * 0.45f, side, now, ship.Odometer));
@@ -167,7 +194,7 @@ public partial class WakeSystem : Node3D
                 {
                     // Irregular, like real crests in a seaway: jitter height, angle and length.
                     float j1 = Noise(a.D / 7.3f + sgn * 3.1f + seed), j2 = Noise(a.D / 5.1f + sgn * 9.7f + seed);
-                    float h = 0.8f * Mathf.Exp(-ageA / 45f) * Mathf.Clamp(v / 8f, 0.2f, 1.2f) * (0.5f + j1);
+                    float h = 1.5f * Mathf.Exp(-ageA / 45f) * Mathf.Clamp(v / 8f, 0.2f, 1.2f) * (0.5f + j1);
                     float ang = Mathf.DegToRad(55f + (j2 - 0.5f) * 20f);
                     Vector3 cusp = a.P + a.Side * (sgn * da * KelvinTan);
                     Vector3 dir = (-a.Side * sgn * Mathf.Sin(ang) - trackFwd * Mathf.Cos(ang)).Normalized();
@@ -188,22 +215,23 @@ public partial class WakeSystem : Node3D
         float speedK = Mathf.Clamp(v / 11f, 0.2f, 1.3f);
         foreach (float sgn in new[] { -1f, 1f })
         {
-            const int steps = 12;
+            const int steps = 18;
             Vector3 prevP = default;
             float prevO = 0f, prevW = 0f;
             Color prevC = default;
             for (int s = 0; s <= steps; s++)
             {
-                float t = Mathf.Lerp(0.995f, 0.4f, (float)s / steps); // hull station (1 = stem)
+                float t = Mathf.Lerp(0.995f, 0.02f, (float)s / steps); // hull station (1 = stem)
                 float back = 0.995f - t;
                 Vector3 p = ship.GlobalPosition + fwd * (ship.Length * (t - 0.5f));
                 p.Y = 0f;
-                float o = sgn * (ship.HalfBeamAt(t) + 2.5f + back * back * ship.Length * 0.25f);
-                float w = 3.5f + back * 16f;
+                // Hugs the hull, curling off the shoulder; aft it widens to ~0.45 beam per side.
+                float o = sgn * (ship.HalfBeamAt(t) + 2.5f + Mathf.Min(back * back * ship.Length * 0.25f, ship.Beam * 0.3f));
+                float w = 3.5f + Mathf.Min(back * 16f, ship.Beam * 0.25f);
                 float n = Noise(ship.Odometer / 9f + s * 0.7f + sgn * 17f + seed);
                 // Strongest at the shoulder, fading by midships; flickers with the hull's passage.
                 // Strongest from the shoulder back, then thinning toward midships.
-                float k = Mathf.SmoothStep(0f, 0.06f, back) * Mathf.Lerp(1f, 0.35f, Mathf.SmoothStep(0.1f, 0.595f, back)) * speedK;
+                float k = Mathf.SmoothStep(0f, 0.06f, back) * Mathf.Lerp(1f, 0.45f, Mathf.SmoothStep(0.1f, 0.6f, back)) * speedK;
                 var c = new Color(Mathf.Min(k * (0.55f + 0.6f * n), 1f), 0.35f * k, 0.9f * k * speedK / HumpScale);
                 if (s > 0) Strip(im, prevP, side, prevO, prevW, prevC, p, side, o, w, c);
                 prevP = p; prevO = o; prevW = w; prevC = c;
@@ -233,14 +261,13 @@ public partial class WakeSystem : Node3D
                     new Color((0.7f + 0.3f * R) * churn, churn, h / HumpScale));
             }
         }
-        im.SurfaceEnd();
     }
 
     /// <summary>Linear G of the calm slick around a wake (churn foam needs G well above this).</summary>
     private const float SlickG = 0.1f;
 
     /// <summary>Flat-topped segment: full intensity across the inner 65% so wide wakes keep their width.</summary>
-    private static void StripFlat(ImmediateMesh im, Vector3 pa, Vector3 sa, float oa, float wa, Color ca,
+    private static void StripFlat(WakeGeo im, Vector3 pa, Vector3 sa, float oa, float wa, Color ca,
         Vector3 pb, Vector3 sb, float ob, float wb, Color cb)
     {
         const float core = 0.65f;
@@ -277,7 +304,7 @@ public partial class WakeSystem : Node3D
     public const float HumpScale = 6f;
 
     /// <summary>Soft ellipse: full colour at the centre falling to zero at the rim.</summary>
-    private static void Blob(ImmediateMesh im, Vector3 c, Vector3 halfFwd, Vector3 halfSide, Color col)
+    private static void Blob(WakeGeo im, Vector3 c, Vector3 halfFwd, Vector3 halfSide, Color col)
     {
         const int seg = 16;
         var z = new Color(0, 0, 0);
@@ -291,7 +318,7 @@ public partial class WakeSystem : Node3D
     }
 
     /// <summary>One soft-edged segment: 3 vertices across (edge, centre, edge) with zero intensity at the edges.</summary>
-    private static void Strip(ImmediateMesh im, Vector3 pa, Vector3 sa, float oa, float wa, Color ca,
+    private static void Strip(WakeGeo im, Vector3 pa, Vector3 sa, float oa, float wa, Color ca,
         Vector3 pb, Vector3 sb, float ob, float wb, Color cb)
     {
         Vector3 a0 = pa + sa * (oa - wa), a1 = pa + sa * oa, a2 = pa + sa * (oa + wa);
@@ -303,10 +330,10 @@ public partial class WakeSystem : Node3D
         Tri(im, a1, ca, b2, z, b1, cb);
     }
 
-    private static void Tri(ImmediateMesh im, Vector3 p0, Color c0, Vector3 p1, Color c1, Vector3 p2, Color c2)
+    private static void Tri(WakeGeo im, Vector3 p0, Color c0, Vector3 p1, Color c1, Vector3 p2, Color c2)
     {
-        im.SurfaceSetColor(c0); im.SurfaceAddVertex(p0);
-        im.SurfaceSetColor(c1); im.SurfaceAddVertex(p1);
-        im.SurfaceSetColor(c2); im.SurfaceAddVertex(p2);
+        im.V.Add(p0); im.C.Add(c0);
+        im.V.Add(p1); im.C.Add(c1);
+        im.V.Add(p2); im.C.Add(c2);
     }
 }

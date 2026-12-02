@@ -242,6 +242,23 @@ public partial class OceanTest : Node3D
                 ms.Add($"{(on ? "on" : "off")} {frameMs:0.000} ms");
             }
             GD.Print($"fps-spray {v.name}: {string.Join(", ", ms)}");
+            // Wake detail in the ocean shader (warp, ripple normals, islands) on/off/on, plus CPU time.
+            var wd = new List<string>();
+            foreach (bool on in new[] { true, false, true })
+            {
+                _ocean.Material.SetShaderParameter("wake_detail", on);
+                await WaitSeconds(1f);
+                ulong f0 = (ulong)Engine.GetFramesDrawn(), t0 = Time.GetTicksUsec();
+                double proc = 0; int n = 0;
+                while (Time.GetTicksUsec() - t0 < 4_000_000)
+                {
+                    await WaitFrames(1);
+                    proc += Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000.0; n++;
+                }
+                double frameMs = (Time.GetTicksUsec() - t0) / 1000.0 / ((ulong)Engine.GetFramesDrawn() - f0);
+                wd.Add($"{(on ? "on" : "off")} {frameMs:0.000} ms (cpu process {proc / n:0.00} ms)");
+            }
+            GD.Print($"wake-detail {v.name}: {string.Join(", ", wd)}");
         }
         GetTree().Quit();
     }

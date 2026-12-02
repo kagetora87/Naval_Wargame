@@ -21,3 +21,8 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-02 | Build AAA ocean water prototype | Critic pass 2 (5 findings) and fixes, time-based capture timing | 3 |
 | 2026-12-02 | Build AAA ocean water prototype | FPS check spray on/off A/B/A (+0.0-0.7 ms) | 4 |
 | 2026-12-02 | Build AAA ocean water prototype | Spec doc, workflow write-up, time log, report | 4 |
+| 2026-12-02 | Build AAA ocean water prototype | Rougher wakes from Takeru's photo: hull-hugging bow wave, faint Kelvin foam with diverging ripple crests, wider meandering lumpy wake, warped lookup, ripple normals, reference-matched capture view | 4 |
+| 2026-12-02 | Build AAA ocean water prototype | Wake critic pass 1 (6 findings) and fixes: flat-topped wake, slick, foam islands (measured noise distribution; cellular ridges -> simplex blobs) | 4 |
+| 2026-12-02 | Build AAA ocean water prototype | Wake critic pass 2 (4 findings) and fixes: hull-length foam band, coverage cap, stronger ripples | 2 |
+| 2026-12-02 | Build AAA ocean water prototype | FPS check found +3 ms CPU (per-vertex ImmediateMesh); moved wake mesh to ArrayMesh batch commit, back to 4.8-6.7 ms | 4 |
+| 2026-12-02 | Build AAA ocean water prototype | Docs, time log, report | 3 |

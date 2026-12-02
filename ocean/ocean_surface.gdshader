@@ -53,7 +53,8 @@ varying vec3 v_world_flat;
 varying float v_spacing;
 varying float v_height;
 
-uniform float ripple_strength = 1.0;
+uniform float ripple_strength = 2.5;
+uniform bool wake_detail = true; // test toggle: wake warp, ripple normals and island breakup
 
 float srgb_to_lin(float c) {
 	return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
@@ -149,7 +150,7 @@ void fragment() {
 	vec2 warp = (vec2(texture(foam_pattern, xz / 97.0).r, texture(foam_pattern, xz / 61.0 + 0.37).r) - 0.5) * 9.0
 		+ (vec2(texture(foam_pattern, xz / 23.0 + 0.71).r, texture(foam_pattern, xz / 19.0).r) - 0.5) * 3.0
 		+ n.xz * 4.0;
-	vec2 wake_uv = (xz + warp - wake_rect.xy) / wake_rect.zw;
+	vec2 wake_uv = (xz + (wake_detail ? warp : vec2(0.0)) - wake_rect.xy) / wake_rect.zw;
 	float wake_in = step(0.0, wake_uv.x) * step(wake_uv.x, 1.0) * step(0.0, wake_uv.y) * step(wake_uv.y, 1.0);
 	vec4 wake = texture(wake_tex, wake_uv) * wake_in;
 	// Slick: smoothed water in a wide band around the wake (low G). Damp the small ripples there,
@@ -158,7 +159,7 @@ void fragment() {
 	float slick = smoothstep(0.02, 0.08, churn) * wake_in;
 	n = normalize(mix(n, normalize(vec3(n.x * 0.45, 1.0, n.z * 0.45)), slick * 0.7));
 	// Wake height (B: hump, bow-wave crest, diverging-wave ripples) tilts the normal so it lights as waves.
-	{
+	if (wake_detail) {
 		vec2 px = 1.0 / vec2(textureSize(wake_tex, 0));
 		float hx = srgb_to_lin(texture(wake_tex, wake_uv + vec2(px.x, 0.0)).b) - srgb_to_lin(texture(wake_tex, wake_uv - vec2(px.x, 0.0)).b);
 		float hz = srgb_to_lin(texture(wake_tex, wake_uv + vec2(0.0, px.y)).b) - srgb_to_lin(texture(wake_tex, wake_uv - vec2(0.0, px.y)).b);
@@ -195,7 +196,9 @@ void fragment() {
 	float blobs = texture(wake_noise, xz / 210.0 + n.xz * 0.03).r * 0.7 + texture(wake_noise, xz / 61.0).r * 0.3;
 	float grain = smoothstep(0.1, 0.5, texture(foam_pattern, xz / 4.7 + n.xz * 0.1).r);
 	float lace = smoothstep(0.3, 0.7, blobs) * 0.8 + grain * 0.2;
-	foam = max(foam, smoothstep(1.0 - wake_r, 1.0 - wake_r + 0.18, lace) * clamp(wake_r * 2.0, 0.0, 1.0));
+	// Coverage tops out near 85% so water shows through fresh wake; edges stay lacy; opacity also fades.
+	float thr = 1.0 - wake_r * 0.85;
+	foam = max(foam, smoothstep(thr, thr + 0.25, lace) * clamp(wake_r * 2.5, 0.0, 1.0));
 	foam = max(foam, smoothstep(0.2, 0.7, churn * (0.55 + pattern))); // churned centre of the wake
 	foam = clamp(foam, 0.0, 1.0);
 
