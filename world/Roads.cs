@@ -56,6 +56,16 @@ public sealed class Roads
             }
         });
 
+        var wn = new Noise2D(_g.Seed + 101);
+        _wander = new float[Grid * Grid];
+        Parallel.For(0, Grid, z =>
+        {
+            for (int x = 0; x < Grid; x++)
+            {
+                Vector2 w = ToWorld(x, z);
+                _wander[z * Grid + x] = 1f + 0.25f * Mathf.Clamp(wn.Fbm(w.X / 700f, w.Y / 700f, 3) * 2f, -1f, 1f);
+            }
+        });
         BuildNetwork(log);
         Mask = new float[n * n];
         foreach (Road r in List) Carve(r);
@@ -66,18 +76,43 @@ public sealed class Roads
 
     private static readonly (int dx, int dz)[] Moves = BuildMoves();
 
+    /// <summary>
+    /// All primitive moves up to 4 cells (48 directions, every 7-14 degrees). Fine angles let a road
+    /// traverse a steep slope almost along the contour, so it can climb in hairpins instead of going
+    /// round the mountain (8 neighbours + knight moves could only climb slopes up to ~30 %).
+    /// </summary>
     private static (int, int)[] BuildMoves()
     {
         var m = new List<(int, int)>();
-        for (int dz = -2; dz <= 2; dz++)
-        for (int dx = -2; dx <= 2; dx++)
+        for (int dz = -4; dz <= 4; dz++)
+        for (int dx = -4; dx <= 4; dx++)
         {
             if (dx == 0 && dz == 0) continue;
-            if (Math.Abs(dx) == 2 && Math.Abs(dz) == 2) continue;
-            if ((Math.Abs(dx) == 2 && dz == 0) || (Math.Abs(dz) == 2 && dx == 0)) continue;
+            if (Gcd(Math.Abs(dx), Math.Abs(dz)) != 1) continue;
             m.Add((dx, dz));
         }
-        return m.ToArray(); // 8 neighbours + 8 knight moves
+        return m.ToArray();
+    }
+
+    private float _bulge = 6f; // m a long move may deviate from the ground it crosses (relaxed on the last try)
+
+    private static int Gcd(int a, int b) => b == 0 ? a : Gcd(b, a % b);
+
+    /// <summary>Cells crossed by a long move must be land, off the network and not bulge above or below the leg.</summary>
+    private bool MoveClear(int cx, int cz, int dx, int dz, float ch, float nh, bool toGoal)
+    {
+        int steps = Math.Max(Math.Abs(dx), Math.Abs(dz));
+        for (int k = 1; k < steps; k++)
+        {
+            float t = k / (float)steps;
+            int x = (int)MathF.Round(cx + dx * t), z = (int)MathF.Round(cz + dz * t);
+            int i = z * Grid + x;
+            if (_netRoad[i] != -1) return false; // never jump across a road
+            float h = _coarse[i];
+            if (h < 2.5f && !toGoal) return false;
+            if (MathF.Abs(h - Mathf.Lerp(ch, nh, t)) > _bulge) return false;
+        }
+        return true;
     }
 
     private int ToCell(float w) => Math.Clamp((int)((w + TerrainGenerator.WorldSize / 2) / _cell), 0, Grid - 1);
@@ -107,6 +142,7 @@ public sealed class Roads
 
     // --- network ---------------------------------------------------------------------------
 
+    private float[] _wander;  // per coarse cell cost factor 0.75..1.25 (seeded low-frequency noise)
     private int[] _netRoad;   // per coarse cell: -1 none, -2 hub pad, else road index
     private int[] _netPt;     // road point index for that cell
     private bool[] _nearNet;  // within 3 cells of the network but not on it
@@ -158,6 +194,12 @@ public sealed class Roads
                 var path = FindPathToNetwork(from, kind == Kind.Asphalt ? 0.085f : 0.13f, out int hit)
                            ?? FindPathToNetwork(from, kind == Kind.Asphalt ? 0.14f : 0.2f, out hit)
                            ?? FindPathToNetwork(from, 0.3f, out hit);
+                if (path == null)
+                {
+                    _bulge = 25f;
+                    path = FindPathToNetwork(from, 0.3f, out hit);
+                    _bulge = 6f;
+                }
                 if (path == null)
                 {
                     log($"road {s.Name}: no path");
@@ -268,12 +310,14 @@ public sealed class Roads
                 float dist = MathF.Sqrt(dx * dx + dz * dz) * _cell;
                 float grade = MathF.Abs(nh - ch) / dist;
                 if (grade > maxGrade * 1.6f) continue;
+                if ((Math.Abs(dx) > 1 || Math.Abs(dz) > 1) && !MoveClear(cx, cz, dx, dz, ch, nh, ni == goal)) continue;
                 float sxs = (_coarse[ni + 1] - _coarse[ni - 1]) / (2 * _cell);
                 float szs = (_coarse[ni + Grid] - _coarse[ni - Grid]) / (2 * _cell);
                 float slope = MathF.Sqrt(sxs * sxs + szs * szs);
                 float cost = dist * (1f + MathF.Max(0f, grade - maxGrade) * 120f + grade * 6f + slope * slope * 3f);
                 // Running alongside the network without joining it makes parallel roads: discourage.
                 if (_nearNet[ni]) cost *= 1.8f;
+                cost *= _wander[ni]; // gentle preference field: routes over open ground drift instead of running dead straight
                 float ng = g[cur] + cost;
                 if (ng < g[ni])
                 {
@@ -388,7 +432,7 @@ public sealed class Roads
             int best = i + 1;
             for (int j = i + 2; j < path.Count; j++)
             {
-                if (path[i].DistanceTo(path[j]) > 700f) break;
+                if (path[i].DistanceTo(path[j]) > 320f) break; // longer legs read as surveyed straights over meadow
                 if (LegOk(path[i], path[j], maxGrade)) best = j;
             }
             res.Add(path[best]);

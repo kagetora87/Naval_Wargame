@@ -566,5 +566,13 @@ public partial class OceanTest : Node3D
             if (j != null) await Shot($"{tag}_08_junction", j.Points[^1], 120f, 260f, -38f);
         }
         if (Want("9")) await Shot($"{tag}_09_depot_missile", F(P("A depot").Lerp(P("A missile 1"), 0.5f)), 30f, 4200f, -40f);
+        // Site close-ups (placeholder buildings and how the roads meet them).
+        if (Want("10")) await Shot($"{tag}_10_base", F(P("A base")), 35f, 1500f, -38f);
+        if (Want("11")) await Shot($"{tag}_11_harbour", F(P("A harbour")), 200f, 1100f, -34f);
+        if (Want("12")) await Shot($"{tag}_12_shipyard", F(P("A shipyard")), 140f, 1100f, -34f);
+        if (Want("13")) await Shot($"{tag}_13_radar", F(P("A radar")), 60f, 700f, -30f);
+        if (Want("14")) await Shot($"{tag}_14_missile", F(P("A missile 1")), 250f, 650f, -32f);
+        if (Want("15")) await Shot($"{tag}_15_depot", F(P("A depot")), 300f, 900f, -40f);
+        if (Want("16")) await Shot($"{tag}_16_pier", F(P("A pier")), 110f, 600f, -30f);
     }
 }

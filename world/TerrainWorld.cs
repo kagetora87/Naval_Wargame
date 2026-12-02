@@ -13,7 +13,7 @@ namespace NavalWargame.World;
 /// </summary>
 public partial class TerrainWorld : Node3D
 {
-    private const int CacheVersion = 11;
+    private const int CacheVersion = 12;
 
     public TerrainGenerator Gen;
     public Roads Roads;
@@ -269,6 +269,7 @@ public partial class TerrainWorld : Node3D
             mat.SetShaderParameter("is_track", k == Roads.Kind.Track);
             AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         }
+        if (!OS.GetCmdlineUserArgs().Contains("--no-sites")) AddChild(new SitePlaceholders { Terrain = this });
     }
 
     // --- queries ------------------------------------------------------------------------------
