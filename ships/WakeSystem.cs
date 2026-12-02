@@ -20,6 +20,9 @@ public partial class WakeSystem : Node3D
     public readonly List<Ship> Ships = new();
     public Vector3 Focus = Vector3.Zero;
     public float Coverage = 2000f;
+    /// <summary>World rect (x, z, size x, size z) the wake texture covers this frame.</summary>
+    public Vector4 Rect { get; private set; }
+    public ViewportTexture Texture => _viewport.GetTexture();
 
     private readonly SubViewport _viewport = new();
     private readonly Camera3D _cam = new();
@@ -85,11 +88,27 @@ public partial class WakeSystem : Node3D
         var center = new Vector3(Mathf.Snapped(Focus.X, texel), 500f, Mathf.Snapped(Focus.Z, texel));
         _cam.Size = Coverage;
         _cam.GlobalPosition = center;
-        Ocean?.Material.SetShaderParameter("wake_rect",
-            new Vector4(center.X - Coverage * 0.5f, center.Z - Coverage * 0.5f, Coverage, Coverage));
+        Rect = new Vector4(center.X - Coverage * 0.5f, center.Z - Coverage * 0.5f, Coverage, Coverage);
+        Ocean?.Material.SetShaderParameter("wake_rect", Rect);
         foreach (Ship ship in Ships)
             Rebuild(ship);
+        if (Calibration.Count > 0)
+        {
+            var im = (ImmediateMesh)_meshes[Ships[0]].Mesh;
+            im.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+            foreach ((Vector3 p, Color c) in Calibration)
+            {
+                // Flat-topped square so the centre texel holds exactly the written value.
+                Vector3 a = p + new Vector3(-20, 0, -20), b = p + new Vector3(20, 0, -20), d = p + new Vector3(-20, 0, 20), e = p + new Vector3(20, 0, 20);
+                Tri(im, a, c, b, c, e, c);
+                Tri(im, a, c, e, c, d, c);
+            }
+            im.SurfaceEnd();
+        }
     }
+
+    /// <summary>Test only: flat colour squares written into the wake texture to measure its encoding.</summary>
+    public readonly List<(Vector3 P, Color C)> Calibration = new();
 
     private void Rebuild(Ship ship)
     {
@@ -103,7 +122,7 @@ public partial class WakeSystem : Node3D
         im.SurfaceBegin(Mesh.PrimitiveType.Triangles);
         // Connect the newest trail point to the live stern position so the wake never detaches.
         _pts.Clear();
-        _pts.Add(new TrailPoint(ship.GlobalPosition - fwd * ship.Length * 0.45f, side, now));
+        _pts.Add(new TrailPoint(ship.GlobalPosition - fwd * ship.Length * 0.45f, side, now, ship.Odometer));
         _pts.AddRange(ship.Trail);
         for (int i = 0; i < _pts.Count - 1; i++)
         {
@@ -116,8 +135,8 @@ public partial class WakeSystem : Node3D
             var cb = new Color(0.8f * Mathf.Exp(-ageB / 40f), Mathf.Exp(-ageB / 9f), 0f);
             Strip(im, a.P, a.Side, 0f, wa, ca, b.P, b.Side, 0f, wb, cb);
             // Kelvin arms.
-            float da = ageA * ship.Speed + sternToBow;
-            float db = ageB * ship.Speed + sternToBow;
+            float da = ship.Odometer - a.D + sternToBow;
+            float db = ship.Odometer - b.D + sternToBow;
             var armA = new Color(0.65f * Mathf.Exp(-ageA / 30f), 0f, 0f);
             var armB = new Color(0.65f * Mathf.Exp(-ageB / 30f), 0f, 0f);
             foreach (float sgn in new[] { -1f, 1f })
@@ -140,7 +159,47 @@ public partial class WakeSystem : Node3D
             Strip(im, bow, side, 0f, 2f, new Color(1f, 0.6f, 0f), mid, side, 0f, 4.5f, new Color(0.9f, 0.3f, 0f));
             Strip(im, mid, side, 0f, 4.5f, new Color(0.9f, 0.3f, 0f), aft, side, 0f, armWidth0, armColor0);
         }
+        // Spray foam patches (R foam, G churn) and the stern hump (B = height / HumpScale).
+        if (ship.Spray != null)
+        {
+            foreach (FoamStamp s in ship.Spray.Stamps)
+            {
+                float age = now - s.T;
+                float k = s.Strength * Mathf.Exp(-age / 5f) * Mathf.SmoothStep(0f, 0.3f, age);
+                Vector3 sSide = s.Forward.Cross(Vector3.Up).Normalized();
+                Blob(im, s.P, s.Forward * (s.Length * 0.5f), sSide * (s.Width * 0.5f * (1f + age * 0.06f)),
+                    new Color(k, k * 0.6f, 0f));
+            }
+            float R = Mathf.Min(ship.Spray.Rooster, 1f);
+            float churn = Mathf.Clamp(ship.Speed / 8f, 0f, 1f);
+            if (churn > 0.01f)
+            {
+                float humpAft = ship.Length * Mathf.Lerp(0.06f, 0.12f, R);
+                Vector3 c = ship.GlobalPosition + fwd * (-ship.Length * 0.5f - humpAft);
+                c.Y = 0f;
+                float h = R > 0.001f ? (1f + 4f * R) * R : 0f; // spec: height 1 + 4R m, faded in with R
+                Blob(im, c, fwd * (ship.Length * Mathf.Lerp(0.08f, 0.15f, R) * 0.5f), side * (ship.Beam * 0.35f),
+                    new Color((0.7f + 0.3f * R) * churn, churn, h / HumpScale));
+            }
+        }
         im.SurfaceEnd();
+    }
+
+    /// <summary>Metres of stern hump per unit of the wake texture's B channel (matches the ocean shader).</summary>
+    public const float HumpScale = 6f;
+
+    /// <summary>Soft ellipse: full colour at the centre falling to zero at the rim.</summary>
+    private static void Blob(ImmediateMesh im, Vector3 c, Vector3 halfFwd, Vector3 halfSide, Color col)
+    {
+        const int seg = 16;
+        var z = new Color(0, 0, 0);
+        for (int i = 0; i < seg; i++)
+        {
+            float a0 = Mathf.Tau * i / seg, a1 = Mathf.Tau * (i + 1) / seg;
+            Vector3 p0 = c + halfFwd * Mathf.Cos(a0) + halfSide * Mathf.Sin(a0);
+            Vector3 p1 = c + halfFwd * Mathf.Cos(a1) + halfSide * Mathf.Sin(a1);
+            Tri(im, c, col, p0, z, p1, z);
+        }
     }
 
     /// <summary>One soft-edged segment: 3 vertices across (edge, centre, edge) with zero intensity at the edges.</summary>

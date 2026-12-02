@@ -11,12 +11,15 @@ public struct TrailPoint
     public Vector3 P;
     public Vector3 Side;
     public float T;
+    /// <summary>Distance the ship had travelled when this point was dropped (m).</summary>
+    public float D;
 
-    public TrailPoint(Vector3 p, Vector3 side, float t)
+    public TrailPoint(Vector3 p, Vector3 side, float t, float d)
     {
         P = p;
         Side = side;
         T = t;
+        D = d;
     }
 }
 
@@ -38,6 +41,34 @@ public partial class Ship : Node3D
     /// <summary>Wake trail, newest first.</summary>
     public readonly List<TrailPoint> Trail = new();
     public float Time { get; private set; }
+    /// <summary>Total distance travelled (m); Kelvin arm spread follows distance, not time.</summary>
+    public float Odometer { get; private set; }
+    /// <summary>Ordered speed; Speed eases toward it at Acceleration.</summary>
+    public float TargetSpeed = float.NaN;
+    [Export] public float Acceleration = 0.25f; // m/s^2
+    /// <summary>How far the stem is below the local water surface (m, positive = immersed).</summary>
+    public float StemImmersion { get; private set; }
+    /// <summary>Rate the stem is plunging into the water (m/s, positive = going deeper).</summary>
+    public float StemPlungeSpeed { get; private set; }
+    /// <summary>Visual (wave-following) heave and pitch, for effects attached to the hull.</summary>
+    public float Heave => _heave;
+    public float Pitch => _pitch;
+    private readonly Queue<(float t, float v)> _immHistory = new();
+    /// <summary>Water surface height at the stem (m), from the ocean readback.</summary>
+    public float StemWater { get; private set; }
+
+    private static float Slope(Queue<(float t, float v)> samples)
+    {
+        int n = samples.Count;
+        if (n < 3) return 0f;
+        float mt = 0f, mv = 0f;
+        foreach (var s in samples) { mt += s.t; mv += s.v; }
+        mt /= n; mv /= n;
+        float num = 0f, den = 0f;
+        foreach (var s in samples) { num += (s.t - mt) * (s.v - mv); den += (s.t - mt) * (s.t - mt); }
+        return den > 1e-6f ? num / den : 0f;
+    }
+    public ShipSpray Spray { get; private set; }
 
     private const float TrailSpacing = 6f;
     private const float TrailLifetime = 100f;
@@ -52,6 +83,8 @@ public partial class Ship : Node3D
         AddChild(_visual);
         BuildVisual();
         Rotation = new Vector3(0f, -Mathf.DegToRad(HeadingDeg), 0f);
+        Spray = new ShipSpray { Ship = this };
+        AddChild(Spray);
     }
 
     public Vector3 Forward => -GlobalTransform.Basis.Z;
@@ -64,7 +97,7 @@ public partial class Ship : Node3D
         for (float t = -seconds; t < 0f; t += TrailSpacing / Speed)
         {
             Vector3 p = GlobalPosition + fwd * (t * Speed) - fwd * Length * 0.45f;
-            Trail.Insert(0, new TrailPoint(new Vector3(p.X, 0f, p.Z), side, t));
+            Trail.Insert(0, new TrailPoint(new Vector3(p.X, 0f, p.Z), side, t, t * Speed));
         }
         _lastDrop = Trail[0].P;
     }
@@ -73,6 +106,9 @@ public partial class Ship : Node3D
     {
         float dt = (float)delta;
         Time += dt;
+        if (float.IsNaN(TargetSpeed)) TargetSpeed = Speed;
+        Speed = Mathf.MoveToward(Speed, TargetSpeed, Acceleration * dt);
+        Odometer += Speed * dt;
         Steer(dt);
         Vector3 pos = GlobalPosition + Forward * Speed * dt;
         GlobalPosition = new Vector3(pos.X, 0f, pos.Z);
@@ -94,7 +130,7 @@ public partial class Ship : Node3D
         stern.Y = 0f;
         if (_lastDrop == Vector3.Inf || stern.DistanceTo(_lastDrop) >= TrailSpacing)
         {
-            Trail.Insert(0, new TrailPoint(stern, Forward.Cross(Vector3.Up).Normalized(), Time));
+            Trail.Insert(0, new TrailPoint(stern, Forward.Cross(Vector3.Up).Normalized(), Time, Odometer));
             _lastDrop = stern;
         }
         while (Trail.Count > 2 && Time - Trail[^1].T > TrailLifetime)
@@ -120,6 +156,18 @@ public partial class Ship : Node3D
         _pitch = Mathf.Lerp(_pitch, Mathf.Atan2(bow - stern, Length * 0.7f) * 0.7f, k);
         _roll = Mathf.Lerp(_roll, Mathf.Atan2(stbd - port, Beam * 0.9f) * 0.35f + Mathf.Sin(Time * 0.55f) * 0.01f, k);
         _visual.Position = new Vector3(0f, _heave, 0f);
+        // Stem tip (local z = -L/2) after pitch: y = heave + (L/2) sin(pitch).
+        // The water height comes from an async GPU readback whose two cascades update in steps on
+        // different frames, so a frame-to-frame difference spikes. The plunge rate is the least-squares
+        // slope of immersion over the last 0.35 s instead (encounter periods are several seconds).
+        float stemY = _heave + Length * 0.5f * Mathf.Sin(_pitch);
+        float water = Ocean.HeightAt(p + f2 * Length * 0.5f);
+        StemWater = water;
+        StemImmersion = water - stemY;
+        _immHistory.Enqueue((Time, StemImmersion));
+        while (_immHistory.Count > 2 && Time - _immHistory.Peek().t > 0.35f)
+            _immHistory.Dequeue();
+        StemPlungeSpeed = Slope(_immHistory);
         _visual.Rotation = new Vector3(_pitch, 0f, _roll);
     }
 

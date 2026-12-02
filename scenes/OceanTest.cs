@@ -89,7 +89,12 @@ public partial class OceanTest : Node3D
         AddChild(layer);
 
         string[] args = OS.GetCmdlineUserArgs();
-        if (args.Contains("--capture-wake"))
+        if (args.Contains("--capture-spray"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunSprayCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-wake"))
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunWakeCapture(); }).CallDeferred();
@@ -157,7 +162,8 @@ public partial class OceanTest : Node3D
         _wakes.Coverage = Mathf.Clamp(_rig.Distance * 3f, 1500f, 12000f);
         _fpsSamples.Add((float)Engine.GetFramesPerSecond());
         if (_hud.Visible)
-            _hud.Text = $"FPS {Engine.GetFramesPerSecond():0}   altitude {(int)_rig.Camera.GlobalPosition.Y} m   WASD pan · wheel zoom · Q/E or MMB rotate";
+            _hud.Text = $"FPS {Engine.GetFramesPerSecond():0}   altitude {(int)_rig.Camera.GlobalPosition.Y} m   fleet {_fleetKnots:0} kn ([ ])   F4 bow splash   F3 debug view\n" +
+                "WASD pan · wheel zoom · Q/E or MMB rotate";
     }
 
     private int _debugView;
@@ -167,6 +173,114 @@ public partial class OceanTest : Node3D
         // F3 cycles the ocean debug view: normal / raw wake texture / final foam.
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F3 })
             SetDebugView((_debugView + 1) % 3);
+        // [ and ] order the fleet slower / faster in 2-knot steps; F4 fires a bow splash on the nearest ship.
+        if (@event is InputEventKey { Pressed: true } key)
+        {
+            if (key.Keycode == Key.Bracketright) SetFleetSpeed(_fleetKnots + 2f, false);
+            if (key.Keycode == Key.Bracketleft) SetFleetSpeed(_fleetKnots - 2f, false);
+            if (key.Keycode == Key.F4 && !key.Echo) NearestShip(_rig.Focus)?.Spray.Splash(0.8f);
+        }
+    }
+
+    private const float Knot = 0.514444f;
+    private float _fleetKnots = 21f;
+
+    /// <summary>Orders every ship to a speed (knots). Each ship keeps its relative speed from the spec table.</summary>
+    private void SetFleetSpeed(float knots, bool instant)
+    {
+        _fleetKnots = Mathf.Clamp(knots, 0f, 36f);
+        for (int i = 0; i < _ships.Count; i++)
+        {
+            float rel = ShipSpecs[i][5] / 11f;
+            _ships[i].TargetSpeed = _fleetKnots * Knot * rel;
+            if (instant) _ships[i].Speed = _ships[i].TargetSpeed;
+        }
+    }
+
+    private Ship NearestShip(Vector3 p)
+    {
+        Ship best = null;
+        float bd = float.MaxValue;
+        foreach (Ship s in _ships)
+        {
+            float d = s.GlobalPosition.DistanceSquaredTo(p);
+            if (d < bd) { bd = d; best = s; }
+        }
+        return best;
+    }
+
+    private async Task RunSprayCapture()
+    {
+        string[] args = OS.GetCmdlineUserArgs();
+        string tag = args.Length > 1 ? args[^1] : "s1";
+        // Stem plunge statistics at the default speed, to check the bow trigger against the real sea.
+        float maxVp = 0f, maxImm = 0f, minW = 99f, maxW = -99f;
+        await WaitSeconds(3f); // settle buoyancy and readback before measuring
+        foreach (Ship s in _ships) s.Spray.ResetCount();
+        ulong statT0 = Time.GetTicksMsec();
+        while (Time.GetTicksMsec() - statT0 < 8000)
+        {
+            await WaitFrames(1);
+            foreach (Ship s in _ships) { maxVp = Mathf.Max(maxVp, s.StemPlungeSpeed); maxImm = Mathf.Max(maxImm, s.StemImmersion); minW = Mathf.Min(minW, s.StemWater); maxW = Mathf.Max(maxW, s.StemWater); }
+        }
+        int natural = 0;
+        foreach (Ship s in _ships) natural += s.Spray.SplashCount;
+        GD.Print($"stem stats over 8 s at 21 kn: max plunge {maxVp:0.00} m/s, max immersion {maxImm:0.00} m, natural splashes {natural}; stem water range {minW:0.00}..{maxW:0.00} m");
+
+        Ship s0 = _ships[0];
+        float yawBehind = Mathf.RadToDeg(Mathf.Atan2(-s0.Forward.X, -s0.Forward.Z));
+        await Shot($"{tag}_01_stern_21kn", s0.GlobalPosition - s0.Forward * 70f, yawBehind + 35f, 160f, -14f);
+
+        // Flank speed: rooster tail.
+        SetFleetSpeed(34f, true);
+        await WaitSeconds(7f); // rooster intensity eases in with a 1.5 s time constant
+        GD.Print($"rooster R ship0 {s0.Spray.Rooster:0.00} at {s0.Speed / Knot:0.0} kn; v {s0.Speed:0.00} target {s0.TargetSpeed:0.00} smooth {Mathf.SmoothStep(11f, 17f, s0.Speed):0.00} L {s0.Length}");
+        // Wake texture encoding: write known flat values and read them back.
+        Vector3 cal0 = _rig.Focus + new Vector3(-400f, 0f, 400f);
+        float[] calVals = { 0.1f, 0.25f, 0.5f, 0.75f };
+        for (int i = 0; i < calVals.Length; i++)
+            _wakes.Calibration.Add((cal0 + new Vector3(i * 60f, 0f, 0f), new Color(calVals[i], 0f, calVals[i])));
+        await WaitFrames(3);
+        Image wakeImg = _wakes.Texture.GetImage();
+        for (int i = 0; i < calVals.Length; i++)
+        {
+            Vector3 cp = cal0 + new Vector3(i * 60f, 0f, 0f);
+            int cx = (int)((cp.X - _wakes.Rect.X) / _wakes.Rect.Z * wakeImg.GetWidth());
+            int cy = (int)((cp.Z - _wakes.Rect.Y) / _wakes.Rect.W * wakeImg.GetHeight());
+            GD.Print($"calibration wrote {calVals[i]:0.00} read {wakeImg.GetPixel(cx, cy)} format {wakeImg.GetFormat()}");
+        }
+        _wakes.Calibration.Clear();
+        ShipSpray.Atlas.GetImage().SavePng("res://captures/" + tag + "_atlas.png");
+        Vector3 hc = s0.GlobalPosition - s0.Forward * (s0.Length * 0.5f + s0.Length * 0.12f);
+        Vector4 rect = _wakes.Rect;
+        int px = (int)((hc.X - rect.X) / rect.Z * wakeImg.GetWidth());
+        int py = (int)((hc.Z - rect.Y) / rect.W * wakeImg.GetHeight());
+        float R = Mathf.Min(s0.Spray.Rooster, 1f);
+        GD.Print($"wake texel at hump: {wakeImg.GetPixel(px, py)} (written B linear {(1f + 4f * R) * R / WakeSystem.HumpScale:0.000})");
+        await Shot($"{tag}_02_stern_34kn", s0.GlobalPosition - s0.Forward * 70f, yawBehind + 35f, 160f, -14f);
+        await Shot($"{tag}_03_stern_34kn_side", s0.GlobalPosition - s0.Forward * 90f, yawBehind + 90f, 200f, -8f);
+        await Shot($"{tag}_04_fleet_34kn", new Vector3(-250, 0, 40), -37f, 1300f, -30f);
+
+        // Bow splash sequence on a frigate, seen from ahead-quarter.
+        Ship s2 = _ships[2];
+        float yawAhead = Mathf.RadToDeg(Mathf.Atan2(s2.Forward.X, s2.Forward.Z));
+        _rig.SetView(s2.GlobalPosition + s2.Forward * 50f, yawAhead + 50f, 190f, -10f);
+        await WaitFrames(4);
+        s2.Spray.Splash(1f);
+        int k = 0;
+        foreach (int frames in new[] { 12, 18, 30, 60 })
+        {
+            await WaitFrames(frames);
+            _rig.SetView(s2.GlobalPosition + s2.Forward * 50f, yawAhead + 50f, 190f, -10f);
+            await Shot($"{tag}_05_bow_{k++}", s2.GlobalPosition + s2.Forward * 50f, yawAhead + 50f, 190f, -10f);
+        }
+        s2.Spray.Splash(1f);
+        await WaitFrames(20);
+        await Shot($"{tag}_06_bow_300m", s2.GlobalPosition + s2.Forward * 30f, yawAhead + 70f, 300f, -16f);
+        natural = 0;
+        foreach (Ship s in _ships) natural += s.Spray.SplashCount;
+        GD.Print($"splash events total {natural}; fps avg {_fpsSamples.Average():0.0}");
+        GetTree().Quit();
     }
 
     private void SetDebugView(int mode)
@@ -216,6 +330,9 @@ public partial class OceanTest : Node3D
         for (int i = 0; i < n; i++)
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
+
+    private async Task WaitSeconds(float s) =>
+        await ToSignal(GetTree().CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
 
     private async Task Shot(string name, Vector3 focus, float yaw, float dist, float pitch = float.NaN)
     {

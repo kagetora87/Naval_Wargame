@@ -19,6 +19,7 @@ uniform float sea_level = 0.0;
 // Ship wakes rendered top-down into a viewport around the camera.
 uniform sampler2D wake_tex : filter_linear, repeat_disable;
 uniform vec4 wake_rect = vec4(-1000.0, -1000.0, 2000.0, 2000.0);
+uniform float hump_scale = 6.0; // metres per unit of wake B (WakeSystem.HumpScale)
 
 uniform sampler2D foam_pattern : filter_linear_mipmap, repeat_enable;
 uniform sampler2D detail_normal : filter_linear_mipmap_anisotropic, repeat_enable, hint_normal;
@@ -90,6 +91,14 @@ void vertex() {
 		}
 	}
 	disp *= atten;
+	// Stern hump behind fast ships: the wake texture's B channel holds height / hump_scale.
+	vec2 wuv = (wp.xz - wake_rect.xy) / wake_rect.zw;
+	if (all(greaterThan(wuv, vec2(0.0))) && all(lessThan(wuv, vec2(1.0)))) {
+		float b = textureLod(wake_tex, wuv, 0.0).b;
+		// The wake viewport stores sRGB-encoded values; decode back to the linear height written.
+		b = b <= 0.04045 ? b / 12.92 : pow((b + 0.055) / 1.055, 2.4);
+		disp.y += b * hump_scale;
+	}
 	v_world_flat = wp;
 	v_height = disp.y;
 	VERTEX = wp + disp;
