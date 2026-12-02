@@ -46,3 +46,6 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-02 | Generate landmasses and roads procedurally | Workflow write-up, memory, time log | 4 |
 | 2026-12-02 | Generate landmasses and roads procedurally | PC captures seeds 11/2/4 via Remote Control (stash Godot noise, switch worktree, build, 3 runs, push) | 9 |
 | 2026-12-02 | Generate landmasses and roads procedurally | Report page | 6 |
+| 2026-12-02 | Generate landmasses and roads procedurally | Tree clips r1-r3 for terrain thread on PC (merges, briefs) | 6 |
+| 2026-12-02 | Generate landmasses and roads procedurally | Hairpin routing (48 moves), meadow wander, placeholder site buildings, capture views | 14 |
+| 2026-12-02 | Generate landmasses and roads procedurally | PC rounds q/r (site close-ups), cut-wall fix (profile grade = route grade), SHOTS fix, report v2 | 16 |
