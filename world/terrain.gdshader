@@ -190,7 +190,7 @@ vec2 rot(vec2 p, float a) {
 }
 
 // Two-scale sample (hides tiling); returns albedo, tangent-space normal xy, packed.
-void sample_top(int i, vec2 xz, float far_mix, out vec3 alb, out vec2 nrm, out vec3 pk) {
+void sample_top(int i, vec2 xz, float far_mix, float far_k, out vec3 alb, out vec2 nrm, out vec3 pk) {
 	vec2 uv1 = xz / TILE[i];
 	vec2 uv2 = rot(xz, 0.65) / (TILE[i] * 4.7) + 0.37;
 	vec3 a1 = texture(layer_albedo, vec3(uv1, float(i))).rgb;
@@ -200,6 +200,10 @@ void sample_top(int i, vec2 xz, float far_mix, out vec3 alb, out vec2 nrm, out v
 	vec3 p2 = texture(layer_packed, vec3(uv2, float(i))).rgb;
 	float m = mix(0.5, 0.8, far_mix);
 	alb = grade(i, mix(a1, a2, m));
+	if (i == L_GRASS || i == L_DRY) {
+		vec3 mean = grade(i, textureLod(layer_albedo, vec3(uv1, float(i)), 9.0).rgb);
+		alb = mix(alb, mean, 0.5 * clamp(far_k, 0.0, 1.0));
+	}
 	nrm = (n1.xy * 2.0 - 1.0) * mix(0.6, 0.4, far_mix);
 	pk = mix(p1, p2, m);
 }
@@ -258,15 +262,15 @@ void fragment() {
 	// --- layer weights ---
 	float w[NLAYERS];
 	float cliff_w = smoothstep(0.2, 0.3, s) * (1.0 - smoothstep(0.05, 0.4, road)) * (1.0 - smoothstep(0.02, 0.3, flat_m));
-	float scree_w = smoothstep(0.11, 0.19, s + (m3 - 0.5) * 0.06) * (1.0 - cliff_w * 0.7) * (0.75 + dep * 1.8) + smoothstep(380.0, 650.0, h) * 0.5;
+	float scree_w = smoothstep(0.11, 0.19, s + (m3 - 0.5) * 0.06) * (1.0 - cliff_w * 0.7) * (0.75 + dep * 1.8) * (1.0 - smoothstep(0.02, 0.3, flat_m)) + smoothstep(380.0, 650.0, h) * 0.5;
 	float veg = 1.0 - cliff_w;
 	float dry_w = veg * smoothstep(0.1, 0.2, s) * smoothstep(0.45, 0.65, m2) * (1.0 - smoothstep(0.5, 0.75, flow)) * 0.6;
 	dry_w = max(dry_w, veg * smoothstep(0.62, 0.8, macro + (h > 420.0 ? 0.25 : 0.0)) * 0.7);
 	// Small dry and bare patches close up (break the grass carpet).
 	float pz = texture(macro_noise, rot(wp.xz, 1.3) / 23.0 + 0.61).r;
-	dry_w = max(dry_w, veg * smoothstep(0.58, 0.72, pz) * 0.75 * (1.0 - far_mix));
+	dry_w = max(dry_w, veg * smoothstep(0.52, 0.62, pz) * 0.75 * (1.0 - far_mix));
 	float grass_w = veg * (1.0 - smoothstep(0.14, 0.22, s)) * (0.9 + flow * 0.8 + flat_m * 0.4) * (1.0 - smoothstep(350.0, 600.0, h) * 0.6);
-	float dirt_w = veg * (smoothstep(0.55, 0.85, flow) * 0.9 + smoothstep(0.5, 0.85, road + (m3 - 0.5) * 0.35) * 1.4 + forest * 0.35 + smoothstep(0.7, 0.85, m3 * 0.5 + m2 * 0.5) * 0.5 + smoothstep(0.74, 0.86, pz) * 0.6 * (1.0 - far_mix));
+	float dirt_w = veg * (smoothstep(0.55, 0.85, flow) * 0.9 + smoothstep(0.5, 0.85, road + (m3 - 0.5) * 0.35) * 1.4 + forest * 0.35 + smoothstep(0.7, 0.85, m3 * 0.5 + m2 * 0.5) * 0.5 + smoothstep(0.62, 0.7, pz) * 0.6 * (1.0 - far_mix));
 	float beach_zone = (1.0 - smoothstep(3.5, 6.5, h + (m3 - 0.5) * 3.0)) * (1.0 - smoothstep(0.1, 0.2, s)) * (1.0 - cliffc * 0.85);
 	float sand_w = beach_zone * 2.5 + (h < -0.6 ? (1.0 - smoothstep(0.1, 0.2, s)) * 1.2 : 0.0);
 	float wet_band = (1.0 - smoothstep(1.0, 4.5, h + (m3 - 0.5) * 2.0)) * smoothstep(-6.0, -0.5, h);
@@ -291,7 +295,7 @@ void fragment() {
 			sample_tri(i, wp, N, alb[i], nofs[i], pk[i]);
 		} else {
 			vec2 tn;
-			sample_top(i, wp.xz, far_mix, alb[i], tn, pk[i]);
+			sample_top(i, wp.xz, far_mix, smoothstep(60.0, 260.0, dist), alb[i], tn, pk[i]);
 			nofs[i] = vec3(tn.x, 0.0, tn.y);
 		}
 		hmax = max(hmax, w[i] + pk[i].b * 0.6);
