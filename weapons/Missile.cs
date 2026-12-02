@@ -9,7 +9,7 @@ namespace NavalWargame.Weapons;
 /// <summary>
 /// Naval Strike Missile in flight (spec: docs/specs/nsm_design_spec.md section 3).
 ///   Tube   0-0.35 s  rides the canister rails out (70 m/s^2), wings folded, booster lit.
-///   Boost  to 2.9 s  ~85 m/s^2, holds the launch elevation 0.5 s, pitches over to an apex of ~45-50 m.
+///   Boost  to 2.9 s  ~100 m/s^2, holds the launch elevation 0.5 s, pitches over to an apex of ~45-50 m.
 ///   Burnout 2.9 s, booster separates 3.2 s (~400 m out) and tumbles into the sea; wings deploy, turbojet lights.
 ///   Cruise          altitude hold at 8 m (critically damped glide, max 5 deg down), 290 m/s, fly-by waypoints.
 ///   Terminal        last leg on proportional navigation (N 3.5), 4.5 m, a gentle random weave that stops 400 m out.
@@ -39,7 +39,9 @@ public partial class Missile : Node3D
     private int _wp;
     private float _apex;
     private Vector3 _prevLos;
-    private bool _hasLos, _done;
+    private bool _hasLos, _done, _onLine;
+    private float _lineT;
+    private Vector3 _lineU, _lineP;
 
     // model
     private Node3D _model, _wingL, _wingR, _booster, _exB, _exS;
@@ -162,6 +164,9 @@ public partial class Missile : Node3D
             T = SepTime + 1f;
             Phase = "cruise";
             _trail.Emitting = _sparks.Emitting = false;
+            _trail.QueueFree();
+            _trail = null;
+            _sparks = null;
             _flameOuter.Visible = _flameCore.Visible = false;
             _burnFade = 0f;
             _light.QueueFree();
@@ -227,7 +232,7 @@ public partial class Missile : Node3D
             UpdateFx(dt);
             return;
         }
-        if (t < BurnTime) Speed += (85f - 0.0012f * Speed * Speed) * dt;
+        if (t < BurnTime) Speed += (100f - 0.0008f * Speed * Speed) * dt;
         else Speed += (CruiseSpeed - Speed) * dt / 7f - (t < SepTime + 1f ? 0.0006f * Speed * Speed * dt : 0f);
 
         // ---------------------------------------------------------------- guidance
@@ -254,26 +259,38 @@ public partial class Missile : Node3D
         }
         if (Target != null) distT = new Vector2(Target.GlobalPosition.X - pos.X, Target.GlobalPosition.Z - pos.Z).Length();
 
-        float aLimit = (terminal && distT < 15f * CruiseSpeed ? 8f : 4f) * G;
+        float aLimit = (_onLine ? 6f : 4f) * G;
         float aCmd;
         if (t < 0.5f)
             aCmd = 0f;                                         // hold the launch line while the missile clears the ship
         else if (terminal && Target != null)
         {
-            // Proportional navigation on the predicted intercept, horizontal plane.
+            // Predicted intercept point (target moves slowly; one iteration is enough).
             Vector3 tv = Target.Forward * Target.Speed;
-            float tgo = distT / Mathf.Max(Speed, 50f);
-            Vector3 ip = Target.GlobalPosition + tv * tgo;
-            Vector3 los = new Vector3(ip.X - pos.X, 0, ip.Z - pos.Z);
-            float losAng = Mathf.Atan2(los.X, -los.Z);
-            float losRate = _hasLos ? Wrap(losAng - Mathf.Atan2(_prevLos.X, -_prevLos.Z)) / dt : 0f;
-            _prevLos = los;
-            _hasLos = true;
-            float err = Wrap(losAng - _psi);
-            aCmd = 3.5f * Speed * losRate + err * Speed / 2.5f;  // PN plus a slow heading-error term to bring the nose on
-            // Terminal weave: gentle, per-missile random phase, fades out from 1.4 km to 400 m.
-            float w = Mathf.Clamp((distT - 400f) / 1000f, 0f, 1f) * (distT < 4500f ? 1f : 0f);
-            aCmd += w * 5.5f * G * Mathf.Sin(t * Mathf.Tau / 3.1f + Seed * 6.28f) * (0.7f + 0.3f * Mathf.Sin(t * 0.9f + Seed * 3f));
+            Vector3 ip = Target.GlobalPosition + tv * (distT / Mathf.Max(Speed, 50f));
+            Vector3 to = (ip - pos) with { Y = 0 };
+            float err = Wrap(Mathf.Atan2(to.X, -to.Z) - _psi);
+            if (!_onLine && Mathf.Abs(err) < Mathf.DegToRad(1.2f) && Mathf.Abs(_aLat) < 0.6f * G) { _onLine = true; _lineT = t; }
+            if (!_onLine)
+                aCmd = err * Speed / 1.5f;                       // pursuit: one smooth constant-g turn onto the target
+            else
+            {
+                // Cross-track tracking of the line to the intercept point, with a gentle weave as the commanded
+                // offset (15 m, 3.6 s period, ~4.5 g peak) that eases in over 2 s and fades out from 1.4 km to 400 m.
+                if (distT > 700f) { _lineU = to.Normalized(); _lineP = ip; }   // freeze the line close in (no jitter)
+                Vector3 u = _lineU;
+                Vector3 n = new Vector3(-u.Z, 0, u.X);          // right of the line
+                Vector3 rel = pos - _lineP;
+                float e = rel.Dot(n);
+                float eDot = Velocity.Dot(n);
+                float fade = Mathf.Clamp((distT - 400f) / 1000f, 0f, 1f);
+                float W(float tt) => 15f * Mathf.SmoothStep(0f, 1f, (tt - _lineT) / 2f) * fade
+                    * Mathf.Sin((tt - _lineT) * Mathf.Tau / 3.6f + Seed * 6.28f) * (0.75f + 0.25f * Mathf.Sin(tt * 0.7f + Seed * 3f));
+                const float h2 = 0.02f, wn = 1.2f, zeta = 0.95f;
+                float w0 = W(t), wd = (W(t + h2) - W(t - h2)) / (2 * h2), wdd = (W(t + h2) - 2 * w0 + W(t - h2)) / (h2 * h2);
+                float track = wn * wn * (w0 - e) + 2f * zeta * wn * (wd - eDot) + wdd;
+                aCmd = Mathf.Lerp(err * Speed / 1.5f, track, Mathf.SmoothStep(0f, 1f, (t - _lineT) / 1.5f));   // hand over gently
+            }
         }
         else
         {
@@ -287,9 +304,9 @@ public partial class Missile : Node3D
         // vertical: pitch program in boost, then critically damped altitude hold
         float h = pos.Y;
         float gammaCmd;
-        if (t < 0.5f) gammaCmd = _gamma;
-        else if (t < 2.1f)
-            gammaCmd = Mathf.Lerp(Mathf.DegToRad(22f), 0f, Mathf.SmoothStep(0f, 1f, (t - 0.5f) / 1.6f));
+        if (t < 0.3f) gammaCmd = _gamma;
+        else if (t < 1.6f)
+            gammaCmd = Mathf.Lerp(Mathf.DegToRad(22f), 0f, Mathf.SmoothStep(0f, 1f, (t - 0.3f) / 1.3f));
         else
         {
             float hT = terminal && distT < 4500f ? TerminalAlt : CruiseAlt;
@@ -297,7 +314,7 @@ public partial class Missile : Node3D
             gammaCmd = Mathf.Clamp(Mathf.Atan2(hT - h, Speed * 2.5f), Mathf.DegToRad(-5f), Mathf.DegToRad(8f));
         }
         float gRate = (gammaCmd - _gamma) / 0.5f;
-        float gRateMax = (gammaCmd > _gamma ? 2f : 1f) * G / Mathf.Max(Speed, 30f);
+        float gRateMax = (gammaCmd > _gamma ? 2f : (t < SepTime ? 3f : 1f)) * G / Mathf.Max(Speed, 30f);   // pitch-over in boost pulls up to 3 g
         gRate = Mathf.Clamp(gRate, -gRateMax, gRateMax);
         _gammaRate = Mathf.MoveToward(_gammaRate, gRate, gRateMax / 0.4f * dt);
         _gamma += _gammaRate * dt;
@@ -334,8 +351,7 @@ public partial class Missile : Node3D
 
     private void UpdateFx(float dt)
     {
-        _trail.Trail(dt);
-        _sparks.Trail(dt);
+        if (_trail != null) { _trail.Trail(dt); _sparks.Trail(dt); }
         _sustTrail.Trail(dt);
         if (_inFlight) return;
         if (T > BurnTime - 0.2f && _burnFade > 0f)
@@ -346,8 +362,8 @@ public partial class Missile : Node3D
             _light.Steady = 7f * _burnFade;
             if (_burnFade <= 0f)
             {
-                _trail.Emitting = false;
-                _sparks.Emitting = false;
+                if (_trail != null) _trail.Emitting = false;
+                if (_sparks != null) _sparks.Emitting = false;
                 _flameOuter.Visible = _flameCore.Visible = false;
                 _light.QueueFree();
             }
@@ -381,6 +397,8 @@ public partial class Missile : Node3D
         world.AddChild(trail);
         trail.GlobalTransform = tt;
         Fx.Fx.FreeAfter(trail, 26f);
+        _trail = null;      // the trail and sparks now belong to the world / the falling booster
+        _sparks = null;
         // separation puff and turbojet start puff
         Fx.Fx.Burst(world, new Fx.Fx.Spec
         {
