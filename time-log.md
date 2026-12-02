@@ -49,3 +49,4 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-02 | Generate landmasses and roads procedurally | Tree clips r1-r3 for terrain thread on PC (merges, briefs) | 6 |
 | 2026-12-02 | Generate landmasses and roads procedurally | Hairpin routing (48 moves), meadow wander, placeholder site buildings, capture views | 14 |
 | 2026-12-02 | Generate landmasses and roads procedurally | PC rounds q/r (site close-ups), cut-wall fix (profile grade = route grade), SHOTS fix, report v2 | 16 |
+| 2026-12-02 | Make the terrain look better | Tree sway: shared wind (Wind.cs), river tree_wind port to model and impostor shaders, --tree-clip mode, 3 clip rounds (framing) via procedural thread's PC slot | 20 |
