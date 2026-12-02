@@ -353,8 +353,10 @@ void fragment() {
 	// Lumpy ground: bump from macro noise at 40 m and 9 m (hummocks, tussocks) on vegetated ground.
 	vec2 e2 = vec2(0.02, 0.0);
 	float b0 = texture(macro_noise, wp.xz / 40.0 + 0.4).r, b1 = texture(macro_noise, wp.xz / 9.0 + 0.9).r;
-	vec3 bump = vec3(texture(macro_noise, wp.xz / 40.0 + 0.4 + e2.xy).r - b0, 0.0, texture(macro_noise, wp.xz / 40.0 + 0.4 + e2.yx).r - b0) * 3.5
-		+ vec3(texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.xy).r - b1, 0.0, texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.yx).r - b1) * 0.8;
+	vec3 bump = vec3(texture(macro_noise, wp.xz / 40.0 + 0.4 + e2.xy).r - b0, 0.0, texture(macro_noise, wp.xz / 40.0 + 0.4 + e2.yx).r - b0) * 2.0
+		+ vec3(texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.xy).r - b1, 0.0, texture(macro_noise, wp.xz / 9.0 + 0.9 + e2.yx).r - b1) * 0.8 * (1.0 - smoothstep(30.0, 90.0, dist));
+	// The 9 m tussock bump read as a repeating ripple across meadows at RTS distance (debug views 3-5:
+	// lighting only), so it stays only right under the camera and the 40 m hummocks are gentler.
 	no -= bump * vegw * (1.0 - far_mix * 0.7);
 	vec3 Nw = normalize(N + no * mix(0.9, 0.35, far_mix));
 	// Fine rock relief per pixel (below the vertex grid): bedding ledges every ~2 m, blocky fracture.
