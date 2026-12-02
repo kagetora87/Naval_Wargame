@@ -36,18 +36,20 @@ def gring(y, pts):
     full = pts + [(-x, z) for x, z in reversed(pts[1:-1])]
     return [O + Vector((x, y, z)) for x, z in full]
 # faceted low-RCS cupola (9 facets): wedge front, sloped sides, flat back
-cb = [(0, -2.0), (0.5, -2.0), (1.55, -0.9), (1.65, 0.5), (1.35, 1.6), (0, 1.7)]
-ct = [(0, -0.5), (0.3, -0.5), (0.5, -0.25), (0.5, 0.3), (0.4, 0.55), (0, 0.6)]
+cb = [(0, -2.05), (0.85, -2.05), (1.5, -1.35), (1.5, 0.4), (1.5, 1.85), (0, 1.85)]          # skirt band, plan
+cs = [(0, -2.05), (0.85, -2.05), (1.5, -1.35), (1.5, 0.4), (1.5, 1.85), (0, 1.85)]
+ct = [(0, -0.45), (0.06, -0.45), (0.06, -0.35), (0.06, 0.4), (0.06, 1.0), (0, 1.0)]         # ridge
 tr.cyl(O + Vector((0, -0.02, 0)), O + Vector((0, 0.06, 0)), 1.38, BLACK, seg=24)   # training bearing / weather seal
-tr.loft_rings([gring(0.06, cb), gring(2.25, ct)], PAINT)
+tr.loft_rings([gring(0.06, cb), gring(0.65, cs), gring(2.45, ct)], PAINT)
+tr.loft_rings([gring(0.6, [(x + (0.04 if x else 0), z - (0.04 if z < 0 else -0.04)) for x, z in cs]), gring(0.68, [(x + (0.04 if x else 0), z - (0.04 if z < 0 else -0.04)) for x, z in cs])], PAINT)   # skirt lip
 # barrel slot: near-black full-height strip standing just proud of the sloping front face
-fy0, fz0, fy1, fz1 = 0.06, -2.0, 2.25, -0.5
+fy0, fz0, fy1, fz1 = 0.65, -2.05, 2.45, -0.45
 fd = Vector((0, fy1 - fy0, fz1 - fz0)).normalized()
 fn = Vector((0, -fd.z, fd.y))                      # outward normal of the front face (points forward and up)
 def fpt(t, x, off):
     return O + Vector((x, fy0, fz0)) + fd * t + fn * off
 L_ = (Vector((0, fy1 - fy0, fz1 - fz0))).length
-tr.prism([fpt(0.25, -0.18, -0.02), fpt(0.25, 0.18, -0.02), fpt(0.25, 0.18, 0.025), fpt(0.25, -0.18, 0.025)],
+tr.prism([fpt(0.1, -0.18, -0.02), fpt(0.1, 0.18, -0.02), fpt(0.1, 0.18, 0.025), fpt(0.1, -0.18, 0.025)],
          [fpt(L_ - 0.15, -0.18, -0.02), fpt(L_ - 0.15, 0.18, -0.02), fpt(L_ - 0.15, 0.18, 0.025), fpt(L_ - 0.15, -0.18, 0.025)], BLACK)
 gtr = tr.build(gun, (0, 7.0, GZ))
 
@@ -63,8 +65,9 @@ ring_i = [mz + Vector((0.03 * math.cos(2 * math.pi * k / 20), 0.03 * math.sin(2 
 el.loft_rings([ring_o, ring_i], METAL, cap0=False, cap1=False)                              # muzzle face with the bore opening
 el.cyl(mz + Vector((0, 0, 0.6)), mz + Vector((0, 0, 0.3)), 0.03, BLACK, seg=20)            # 57 mm bore, recessed
 el.cyl(E + Vector((0, 0, -0.25)), E + Vector((0, 0, -0.75)), 0.11, PAINT, seg=16)        # barrel sleeve in the slot
-el.cyl(E + Vector((0, 0.1, -0.5)), E + Vector((0, 0.3, -0.5)), 0.14, PAINT, seg=16)          # fire-control radome drum, in the slot above the barrel root
-el.dome(E + Vector((0, 0.3, -0.5)), 0.14, PAINT, seg=16, rings=4, base_y=-0.04)
+el.box(E + Vector((-0.2, 0.18, -0.55)), (0.16, 0.12, 0.3), DARK)                            # director bracket off the cradle
+el.cyl(E + Vector((-0.3, 0.24, -0.45)), E + Vector((-0.3, 0.24, -0.95)), 0.16, PAINT, seg=18)   # fire-control director body, facing out
+el.cyl(E + Vector((-0.3, 0.24, -0.95)), E + Vector((-0.3, 0.24, -1.07)), 0.16, DOME, r1=0.07, seg=18)   # director window nose (pointing forward)
 gel = el.build(gtr, tuple(E))
 empty("Mk110_Muzzle", tuple(E + Vector((0, 0, -4.12))), gel)
 
@@ -129,6 +132,7 @@ def nsm(side):
     Rc = rot(yaw, pitch, 0)
     C0 = P0 + Vector((0, 1.6, 0))
     launch = []
+    noses = []
     for i, (cx, cy) in enumerate(((-0.42, -0.42), (0.42, -0.42), (-0.42, 0.42), (0.42, 0.42))):
         cc = C0 + Rc @ Vector((cx, cy, 0))
         t.box(cc + Rc @ Vector((0, 0, 0.17)), (0.8, 0.8, 3.86), PAINT, yaw=yaw, pitch=pitch, chamfer=0.06)   # body; front 0.34 m is an open cell
@@ -136,13 +140,17 @@ def nsm(side):
         for wx, wy, sx_, sy_ in ((0.37, 0, 0.06, 0.8), (-0.37, 0, 0.06, 0.8), (0, 0.37, 0.68, 0.06), (0, -0.37, 0.68, 0.06)):
             t.box(cc + Rc @ Vector((wx, wy, -1.93)), (sx_, sy_, 0.34), PAINT, yaw=yaw, pitch=pitch)      # cell walls (rim)
             t.box(cc + Rc @ Vector((wx * 0.9, wy * 0.9, -1.93)), (sx_ * (0.4 if wx else 1) if wx else sx_ - 0.1, sy_ * (0.4 if wy else 1) if wy else sy_ - 0.1, 0.32), BLACK, yaw=yaw, pitch=pitch)   # dark lining
-        t.cyl(cc + Rc @ Vector((0, 0, -1.76)), cc + Rc @ Vector((0, 0, -2.04)), 0.27, WHITE, r1=0.04, seg=14)     # NSM nose
+        noses.append((cc + Rc @ Vector((0, 0, -1.76)), cc + Rc @ Vector((0, 0, -2.04))))     # NSM nose: own object, hidden at launch     # NSM nose
         for bz in (-1.4, 0.0, 1.4):     # reinforcing bands
             t.box(cc + Rc @ Vector((0, 0, bz)), (0.86, 0.86, 0.1), PAINT, yaw=yaw, pitch=pitch, chamfer=0.07)
         t.box(cc + Rc @ Vector((0, 0, 2.12)), (0.68, 0.68, 0.04), BLACK, yaw=yaw, pitch=pitch)      # rear blast cover
         t.box(cc + Rc @ Vector((0.24, -0.24, 2.15)), (0.14, 0.14, 0.06), ORANGE, yaw=yaw, pitch=pitch)  # connector safety cap
         launch.append(cc + Rc @ Vector((0, 0, -2.15)))
     tr_ob = t.build(base, piv)   # fixed rack: NSM launchers do not train
+    for i, (n0, n1) in enumerate(noses):
+        rd_ = Part(f"{nm}_Round_{i + 1}")
+        rd_.cyl(n0, n1, 0.27, WHITE, r1=0.04, seg=14)
+        rd_.build(base, tuple(n0))
     for i, (cx, cy) in enumerate(((-0.42, -0.42), (0.42, -0.42), (-0.42, 0.42), (0.42, 0.42))):
         cc = C0 + Rc @ Vector((cx, cy, 0))
         hp = cc + Rc @ Vector((0, 0.4, -2.12))                     # hinge along the top edge of the cell mouth
