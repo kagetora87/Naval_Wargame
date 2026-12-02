@@ -30,6 +30,19 @@ for nm in ("Hull_Outrigger_S", "Hull_Outrigger_P"):
     bpy.ops.object.modifier_apply(modifier=m.name)
     bpy.data.objects.remove(o, do_unlink=True)
 
+# ---- RHIB recess cut into the starboard hull side (spec: x 14.3..16.1, y 6.1..8.7, z 18.3..25.7)
+import bmesh as _bm
+cut_me = bpy.data.meshes.new("rhib_cut"); bmc = _bm.new()
+_bm.ops.create_cube(bmc, size=1.0)
+for v in bmc.verts:
+    v.co.x = 15.2 + v.co.x * 1.8; v.co.y = -(22.0 + v.co.y * 7.4); v.co.z = 7.4 + v.co.z * 2.6
+bmc.to_mesh(cut_me); bmc.free()
+cut = bpy.data.objects.new("rhib_cut", cut_me); bpy.context.scene.collection.objects.link(cut)
+m = hull.modifiers.new("rhib", 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = cut
+bpy.context.view_layer.objects.active = hull
+bpy.ops.object.modifier_apply(modifier="rhib")
+bpy.data.objects.remove(cut, do_unlink=True)
+
 # ---- material assignment by face orientation for the big structures
 def assign(ob, rule):
     me = ob.data

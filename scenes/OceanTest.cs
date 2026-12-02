@@ -571,6 +571,9 @@ public partial class OceanTest : Node3D
         }
         if (Want("g")) await Shot($"{tag}_g_far", c, YawTo(-f - r * 0.8f), 2200f);
         if (Want("h")) await Shot($"{tag}_h_smoke", c + f * 5f, YawTo(-f * 0.3f + r), 170f, -22f);
+        if (Want("i")) await Shot($"{tag}_i_bow_anchor", c + f * 63f + Vector3.Up * 5f, YawTo(f + r * 0.8f), 16f, -12f);
+        if (Want("j")) await Shot($"{tag}_j_mast", c - f * 12f + Vector3.Up * 20f, YawTo(-f + r * 0.4f), 45f, -12f);
+        if (Want("k")) await Shot($"{tag}_k_foredeck", c + f * 25f + Vector3.Up * 8f, YawTo(f + r * 0.15f), 50f, -38f);
         GetTree().Quit();
     }
 

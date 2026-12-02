@@ -241,6 +241,38 @@ def side(starboard):
     st = blur(st, 2, axis=1)
     grime = fbm((H, W), (2, 30), 3)
     alb *= (1 - np.clip(st * 0.25 * (0.6 + grime), 0, 0.22))[..., None]
+    # ---- weathering: overboard discharges, rust weeps, rub wear
+    disch = [(-40.0, 3.6), (-27.0, 3.2), (-14.0, 2.9), (-3.0, 2.4), (9.0, 2.2), (17.5, 2.6), (26.0, 2.3), (35.0, 2.5), (47.0, 2.2), (56.0, 2.6)]
+    if starboard:
+        disch = [(z + 2.5, yy - 0.2) for z, yy in disch]
+    wet = np.zeros((H, W)); rust = np.zeros((H, W)); ports = np.zeros((H, W))
+    drip = fbm((H, W), (8, 400), 3)
+    for zc, yc in disch:
+        dz = zz - zc
+        ports = np.maximum(ports, ((dz / 0.17) ** 2 + ((y - yc) / 0.11) ** 2 < 1).astype(float))
+        below = np.clip((yc - y) / max(yc - 0.1, 0.1), 0, 1) * (y < yc) * (y > -0.3)
+        width = 0.18 + 0.5 * below                                   # streak widens and trails aft as it runs down
+        trail = dz - 0.9 * (yc - y) * (y < yc)
+        core = np.clip(1 - np.abs(trail) / width, 0, 1) * (y < yc + 0.05) * (y > -0.3)
+        fade = np.clip(1.15 - below, 0, 1)
+        wet = np.maximum(wet, core * fade * (0.55 + 0.45 * drip))
+        if int(zc) % 3 == 0:
+            rust = np.maximum(rust, core * fade * np.clip(1.4 - below * 2.2, 0, 1) * (0.5 + 0.5 * drip))
+    # rust weeps from the anchor pocket and hawse at the stem head
+    for zc, yc in ((-62.2, 6.2), (-60.6, 6.9)):
+        dz = zz - zc
+        below = np.clip((yc - y) / 3.0, 0, 1) * (y < yc)
+        core = np.clip(1 - np.abs(dz - 0.4 * (yc - y)) / (0.25 + 0.3 * below), 0, 1) * (y < yc) * (y > 0.4)
+        rust = np.maximum(rust, core * np.clip(1.2 - below, 0, 1) * (0.6 + 0.4 * drip))
+    # fender and pier rub wear along the side hulls and the knuckle line
+    rub = np.clip(1 - np.abs(y - 2.6) / 1.1, 0, 1) * (zz > 18) * (zz < 60) * fbm((H, W), (3, 70), 4)
+    knuckle = np.exp(-((y - 4.5) / 0.15) ** 2) * fbm((H, W), (2, 120), 3)
+    alb = alb * (1 - wet[..., None] * 0.32) + wet[..., None] * 0.32 * srgb((70, 72, 70))
+    alb = alb * (1 - rust[..., None] * 0.55) + rust[..., None] * 0.55 * srgb((120, 72, 40))
+    alb = alb * (1 - np.clip(rub * 0.9 - 0.25, 0, 0.35)[..., None]) + np.clip(rub * 0.9 - 0.25, 0, 0.35)[..., None] * srgb((95, 92, 86))
+    alb = alb * (1 + knuckle[..., None] * 0.12)                          # edge wear lightens the paint on the knuckle
+    alb = alb * (1 - ports[..., None]) + ports[..., None] * srgb((22, 22, 22))
+    h = h - ports * 2.0
     salt = np.clip(1 - (y - 0.6) / 1.2, 0, 1) * (y > 0.6) * (0.6 + 0.4 * fbm((H, W), (3, 60), 3))
     alb = alb * (1 - salt[..., None] * 0.18) + salt[..., None] * srgb((185, 186, 182)) * 0.18
     boot = ((y > -0.3) & (y <= 0.6)).astype(float)
@@ -249,7 +281,7 @@ def side(starboard):
     slime = np.exp(-((y - 0.05) / 0.12) ** 2) * boot * fbm((H, W), (2, 80), 3)
     alb = alb * (1 - slime[..., None] * 0.4) + slime[..., None] * srgb((70, 72, 50)) * 0.4
     alb = alb * (1 - under[..., None]) + under[..., None] * srgb((28, 38, 62)) * (1 + (blot - 0.5) * 0.15)[..., None]
-    rough = 0.55 + (blot - 0.5) * 0.1 + salt * 0.15 + st * 0.05
+    rough = 0.55 + (blot - 0.5) * 0.1 + salt * 0.15 + st * 0.05 + wet * 0.1 + rust * 0.15 - rub * 0.1
     rough = rough * (1 - boot) + boot * 0.5
     rough = rough * (1 - under) + under * 0.65
     cx = ((63.7 + 53.0) if starboard else (63.7 - 53.0)) * ppu_u

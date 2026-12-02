@@ -17,17 +17,18 @@ def deck_y(z):
 root = empty("LCS2", (0, 0, 0))
 
 # ---------------------------------------------------------------- Mk 110 57 mm
-gun = empty("Mk110", (0, 7.0, -30), root)
+GZ = -34.0   # forward-most mount on the foredeck
+gun = empty("Mk110", (0, 7.0, GZ), root)
 p = Part("Mk110_Base")
-p.cyl((0, 6.95, -30), (0, 7.3, -30), 1.5, PAINT, seg=24)
-p.cyl((0, 7.3, -30), (0, 7.38, -30), 1.42, BLACK, seg=24)
+p.cyl((0, 6.95, GZ), (0, 7.3, GZ), 1.5, PAINT, seg=24)
+p.cyl((0, 7.3, GZ), (0, 7.38, GZ), 1.42, BLACK, seg=24)
 for i in range(16):
     a = 2 * math.pi * i / 16
-    p.cyl((1.3 * math.cos(a), 7.3, -30 + 1.3 * math.sin(a)), (1.3 * math.cos(a), 7.36, -30 + 1.3 * math.sin(a)), 0.05, METAL, seg=6)
-p.build(gun, (0, 7.0, -30))
+    p.cyl((1.46 * math.cos(a), 7.29, GZ + 1.46 * math.sin(a)), (1.46 * math.cos(a), 7.35, GZ + 1.46 * math.sin(a)), 0.03, METAL, seg=6)   # hold-down bolts outside the seal ring
+p.build(gun, (0, 7.0, GZ))
 
 tr = Part("Mk110_Train")
-O = Vector((0, 7.35, -30))
+O = Vector((0, 7.35, GZ))
 def gring(y, pts):
     full = pts + [(-x, z) for x, z in reversed(pts[1:-1])]
     return [O + Vector((x, y, z)) for x, z in full]
@@ -38,17 +39,17 @@ ct = [(0, -1.25), (0.6, -0.85), (1.05, 0.35), (1.05, 1.85), (0, 1.85)]
 tr.cyl(O + Vector((0, -0.02, 0)), O + Vector((0, 0.06, 0)), 1.38, BLACK, seg=24)   # training bearing / weather seal
 tr.loft_rings([gring(0.06, cb), gring(1.2, cm), gring(2.45, ct)], PAINT)
 # barrel slot: dark vertical recess strip on the front facets
-for (y0, y1, z0, z1) in ((0.35, 1.2, -2.62, -2.1), (1.2, 2.45, -2.1, -1.2)):
+for (y0, y1, z0, z1) in ((0.35, 1.2, -2.62, -2.1), (1.2, 2.43, -2.1, -1.2)):
     tr.prism([O + Vector((-0.26, y0, z0 + 0.04)), O + Vector((0.26, y0, z0 + 0.04)), O + Vector((0.26, y0, z0 + 0.3)), O + Vector((-0.26, y0, z0 + 0.3))],
              [O + Vector((-0.26, y1, z1 + 0.04)), O + Vector((0.26, y1, z1 + 0.04)), O + Vector((0.26, y1, z1 + 0.3)), O + Vector((-0.26, y1, z1 + 0.3))], BLACK)
 # top fire-control dome bump starboard-front, access door + handrail on the back, vent grille
 tr.cyl(O + Vector((0.5, 2.45, -0.4)), O + Vector((0.5, 2.6, -0.4)), 0.3, PAINT, seg=16)
 tr.dome(O + Vector((0.5, 2.6, -0.4)), 0.28, DOME, seg=16, rings=4)
 tr.box(O + Vector((0, 1.1, 2.0)), (1.0, 1.6, 0.06), PAINT)
-tr.tube([O + Vector((-0.6, 1.0, 2.05)), O + Vector((-0.6, 2.0, 2.05))], 0.025, METAL)
-tr.box(O + Vector((1.38, 1.0, 1.0)), (0.05, 0.5, 1.2), LOUVRE, yaw=0)
-tr.box(O + Vector((-1.38, 1.0, 1.0)), (0.05, 0.5, 1.2), LOUVRE, yaw=0)
-gtr = tr.build(gun, (0, 7.0, -30))
+tr.tube([O + Vector((-0.6, 0.9, 1.96)), O + Vector((-0.6, 0.9, 2.1)), O + Vector((-0.6, 2.0, 2.1)), O + Vector((-0.6, 2.0, 1.92))], 0.025, METAL)   # grab rail with standoffs
+tr.box(O + Vector((1.55, 1.0, 1.0)), (0.05, 0.5, 1.2), LOUVRE, roll=14.7)
+tr.box(O + Vector((-1.55, 1.0, 1.0)), (0.05, 0.5, 1.2), LOUVRE, roll=-14.7)
+gtr = tr.build(gun, (0, 7.0, GZ))
 
 el = Part("Mk110_Elev")
 E = O + Vector((0, 1.45, -0.6))
@@ -63,15 +64,15 @@ empty("Mk110_Muzzle", tuple(E + Vector((0, 0, -4.12))), gel)
 
 # ---------------------------------------------------------------- SSMM (Longbow Hellfire VLS)
 pl = Part("Plinth")
-# raised NSM platform between the gun and the superstructure (ref1), following the deck outline
-pz = [-24.0, -20.0, -16.0, -12.0, -8.0, -4.0, -1.0]
+# raised weapons deck from just aft of the gun to the glacis (ref1), following the deck outline
+pz = [-29.0, -25.0, -21.0, -16.0, -11.0, -6.0, -1.0]
 def pring(y, inset):
     half = [(0, pz[0])] + [(deck_hb(z) - inset - (0.5 if z == pz[0] else 0), z) for z in pz] + [(0, pz[-1])]
     full = half + [(-x, z) for x, z in reversed(half[1:-1])]
     return [(x, y, z) for x, z in full]
 pl.loft_rings([pring(6.8, 0.35), pring(8.1, 0.35), pring(8.5, 0.75)], DECK)
 pl.build(root, (0, 0, 0))
-SZ, SY = -42.0, 7.0
+SZ, SY = -26.5, 8.5     # Hellfire VLS directly behind the gun, flush in the raised deck
 ss = empty("SSMM", (0, SY, SZ), root)
 sp = Part("SSMM_Box")
 sp.box((0, SY + 0.12, SZ), (3.8, 0.35, 3.0), PAINT, chamfer=0.08)
@@ -101,14 +102,14 @@ for nm, s in (("SSMM_Door_P", -1), ("SSMM_Door_S", 1)):
 # ---------------------------------------------------------------- NSM quad launchers (trainable)
 def nsm(side):
     nm = "NSM_" + ("S" if side > 0 else "P")
-    piv = (side * 3.0, 8.5, -13.0)
+    piv = (side * 1.6, 8.5, -19.5 if side > 0 else -15.0)   # photo 1: forward rack fires to starboard, aft rack to port
     base = empty(nm, piv, root)
     ped = Part(nm + "_Pedestal")
     ped.cyl((piv[0], piv[1] - 0.05, piv[2]), (piv[0], piv[1] + 0.25, piv[2]), 0.9, PAINT, seg=16)
     ped.cyl((piv[0], piv[1] + 0.25, piv[2]), (piv[0], piv[1] + 0.33, piv[2]), 0.8, BLACK, seg=16)
     ped.build(base, piv)
     t = Part(nm + "_Rack")     # fixed: NSM launchers do not train
-    yaw = side * 70.0
+    yaw = side * 68.0
     pitch = 25.0
     P0 = Vector(piv) + Vector((0, 0.33, 0))
     # A-frame cradle: base plate + two triangular trusses each side
@@ -176,48 +177,56 @@ empty("SeaRAM_Muzzle", tuple(A + Vector((0, 0.05, -1.25))), sre)
 # ---------------------------------------------------------------- Mast upper, radars, radomes
 mast = empty("Mast", (0, 16.5, 12), root)
 lat = Part("Mast_Lattice")
-top_y, plat_y = 22.0, 27.5
-legs0 = [(-1.2, top_y, 10.7), (1.2, top_y, 10.7), (1.2, top_y, 13.3), (-1.2, top_y, 13.3)]
-legs1 = [(-0.75, plat_y, 11.25), (0.75, plat_y, 11.25), (0.75, plat_y, 12.75), (-0.75, plat_y, 12.75)]
+top_y, plat_y = 22.0, 25.0
+legs0 = [(-3.9, 15.45, 9.6), (3.9, 15.45, 9.6), (3.9, 15.45, 14.6), (-3.9, 15.45, 14.6)]
+legs1 = [(-0.85, plat_y, 11.2), (0.85, plat_y, 11.2), (0.85, plat_y, 12.8), (-0.85, plat_y, 12.8)]
 def lerp3(a, b, t):
     return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
 for a, b in zip(legs0, legs1):
-    lat.tube([a, b], 0.13, PAINT, seg=6)
-bays = [0.0, 0.36, 0.68, 1.0]
-for k in range(len(bays)):
-    ring = [lerp3(a, b, bays[k]) for a, b in zip(legs0, legs1)]
-    for i in range(4):
-        lat.tube([ring[i], ring[(i + 1) % 4]], 0.06, PAINT, seg=6)
-    if k < len(bays) - 1:
-        nxt = [lerp3(a, b, bays[k + 1]) for a, b in zip(legs0, legs1)]
-        for i in range(4):
-            j = (i + 1) % 4
-            lat.tube([ring[i], nxt[j]], 0.045, PAINT, seg=4)
-            lat.tube([ring[j], nxt[i]], 0.045, PAINT, seg=4)
-lat.box((0, plat_y + 0.06, 12), (2.2, 0.12, 2.2), DECK)                  # platform
-for (x, z) in ((-1.1, 10.9), (1.1, 10.9), (1.1, 13.1), (-1.1, 13.1)):
+    lat.tube([a, b], 0.2, PAINT, seg=8)
+    lat.cyl((a[0], 15.4, a[2]), (a[0], 15.6, a[2]), 0.38, PAINT, seg=8)          # foot plates
+for t in (0.75,):                                                                 # ring brace above the enclosed mast
+    ring = [lerp3(a, b, t) for a, b in zip(legs0, legs1)]
+    lat.tube(ring + [ring[0]], 0.09, PAINT, seg=6)
+for i, j in ((0, 3), (1, 2)):                                                     # side X-bracing (port, starboard)
+    a0, a1 = legs0[i], legs1[i]
+    b0, b1 = legs0[j], legs1[j]
+    lat.tube([lerp3(a0, a1, 0.42), lerp3(b0, b1, 0.75)], 0.06, PAINT, seg=6)
+    lat.tube([lerp3(b0, b1, 0.42), lerp3(a0, a1, 0.75)], 0.06, PAINT, seg=6)
+lat.box((0, plat_y + 0.06, 12), (2.3, 0.12, 2.3), DECK)                          # radar platform
+for (x, z) in ((-1.15, 10.85), (1.15, 10.85), (1.15, 13.15), (-1.15, 13.15)):
     lat.tube([(x, plat_y, z), (x, plat_y + 0.9, z)], 0.025, PAINT, seg=4)
-lat.tube([(-1.1, plat_y + 0.9, 10.9), (1.1, plat_y + 0.9, 10.9), (1.1, plat_y + 0.9, 13.1), (-1.1, plat_y + 0.9, 13.1), (-1.1, plat_y + 0.9, 10.9)], 0.025, PAINT, seg=4)
-# yardarm with whips
-ya = 24.8
-lat.tube([(-4.5, ya, 11.6), (4.5, ya, 11.6)], 0.07, PAINT, seg=6)
-lat.tube([(-4.5, ya - 0.6, 11.0), (-1.0, ya, 11.6)], 0.04, PAINT, seg=4)
-lat.tube([(4.5, ya - 0.6, 11.0), (1.0, ya, 11.6)], 0.04, PAINT, seg=4)
-for x in (-4.2, -2.8, 2.8, 4.2):
-    lat.cyl((x, ya, 11.6), (x, ya + 3.0, 11.6), 0.03, BLACK, r1=0.012, seg=5)
-# pole mast with wind sensor and lights
-# pole mast stands clear of the Sea Giraffe sweep, braced off the aft legs
-lat.cyl((0, 24.8, 13.75), (0, 31.0, 13.75), 0.09, PAINT, r1=0.06, seg=8)
-lat.tube([(-0.75, 27.0, 12.75), (0, 27.0, 13.75), (0.75, 27.0, 12.75)], 0.04, PAINT, seg=4)
-lat.box((0, 30.2, 13.75), (0.9, 0.06, 0.08), PAINT)
-lat.cyl((0.45, 30.2, 13.75), (0.45, 30.4, 13.75), 0.06, BLACK, seg=6)
-lat.cyl((0, 31.0, 13.75), (0, 31.25, 13.75), 0.07, WHITE, seg=8)
+lat.tube([(-1.15, plat_y + 0.9, 10.85), (1.15, plat_y + 0.9, 10.85), (1.15, plat_y + 0.9, 13.15), (-1.15, plat_y + 0.9, 13.15), (-1.15, plat_y + 0.9, 10.85)], 0.025, PAINT, seg=4)
+# yardarm across the forward legs below the platform, whips raked outboard in V pairs (ref5)
+ya = 23.6
+yz = lerp3(legs0[0], legs1[0], (ya - 15.45) / (plat_y - 15.45))[2]
+lat.tube([(-4.6, ya, yz), (4.6, ya, yz)], 0.08, PAINT, seg=6)
+for s in (-1, 1):
+    lat.tube([(s * 4.6, ya, yz), lerp3(legs0[0 if s < 0 else 1], legs1[0 if s < 0 else 1], 0.55)], 0.04, PAINT, seg=4)
+    for x, rake in ((s * 4.3, s * 1.4), (s * 2.9, s * 0.6)):
+        lat.cyl((x, ya, yz), (x + rake, ya + 4.2, yz), 0.035, BLACK, r1=0.012, seg=5)
+    lat.cyl((s * 3.6, ya, yz), (s * 3.6, ya - 0.5, yz), 0.05, BLACK, seg=5)      # signal lights / halyard blocks
+# LOS / datalink radome forward on a bracket
+lat.box((0, 24.3, 10.6), (0.5, 0.2, 0.9), PAINT)
+lat.cyl((0, 24.4, 10.0), (0, 25.6, 10.0), 0.55, DOME, seg=16)
+lat.dome((0, 25.6, 10.0), 0.55, DOME, seg=16, rings=5, base_y=0.0)
+# pole mast aft with stacked antennas, wind sensor and masthead light
+lat.cyl((0, plat_y, 14.0), (0, 32.0, 14.0), 0.1, PAINT, r1=0.07, seg=8)
+lat.tube([(-0.85, 24.0, 12.8), (0, 25.2, 14.0), (0.85, 24.0, 12.8)], 0.05, PAINT, seg=4)
+for y, r in ((29.2, 0.45), (30.0, 0.38), (30.7, 0.3)):                            # stacked disc antennas
+    lat.cyl((0, y, 14.0), (0, y + 0.18, 14.0), r, WHITE, seg=16)
+lat.box((0, 31.4, 14.0), (0.9, 0.06, 0.08), PAINT)
+lat.cyl((0.45, 31.4, 14.0), (0.45, 31.6, 14.0), 0.06, BLACK, seg=6)
+lat.cyl((0, 32.0, 14.0), (0, 32.25, 14.0), 0.07, WHITE, seg=8)
+# halyards / stays from the yardarm ends down to the hangar roof aft corners (ref5)
+for s in (-1, 1):
+    lat.cyl((s * 4.6, ya, yz), (s * 9.6, 15.6, 30.5), 0.012, BLACK, seg=4, cap0=False, cap1=False)
 # raked whips at the mast base
 for x in (-2.4, 2.4):
-    lat.cyl((x, 16.5, 15.0), (x * 1.2, 22.0, 17.5), 0.04, BLACK, r1=0.015, seg=5)
+    lat.cyl((x, 15.45, 15.5), (x * 1.2, 21.0, 18.0), 0.04, BLACK, r1=0.015, seg=5)
 # ESM panels on the lower mast top
-for (x, z, yw) in ((0, 10.6, 0), (1.35, 12, 90), (-1.35, 12, -90), (0, 13.45, 180)):
-    lat.box((x, 22.6, z), (0.6, 0.6, 0.18), PAINT, yaw=yw, chamfer=0.04)
+for (x, z, yw) in ((0, 10.95, 0), (0.95, 12, 90), (-0.95, 12, -90), (0, 13.05, 180)):
+    lat.box((x, 22.28, z), (0.6, 0.6, 0.18), PAINT, yaw=yw, chamfer=0.04)   # ESM panels standing on the enclosed mast top
 lat.build(mast, (0, 16.5, 12))
 
 def spinner(name, pos, parent, builder):
@@ -247,9 +256,9 @@ nf.box((0, 17.0, 5.5), (0.6, 1.0, 0.6), PAINT, chamfer=0.08)
 nf.build(root, (0, 16.5, 5.5))
 spinner("NavRadar_Fwd", (0, 17.5, 5.5), root, navbar(2.4))
 nm_ = Part("NavRadar_Mast_Bracket")
-nm_.box((0, 23.8, 10.35), (0.5, 0.15, 0.7), PAINT)
-nm_.build(mast, (0, 23.8, 10.3))
-spinner("NavRadar_Mast", (0, 23.9, 10.1), mast, navbar(1.8))
+nm_.box((0, 22.75, 10.35), (0.4, 0.15, 0.9), PAINT)
+nm_.build(mast, (0, 22.75, 10.3))
+spinner("NavRadar_Mast", (0, 22.85, 9.95), mast, navbar(1.8))
 
 # EO ball: train + elev
 eo = empty("EO_Ball", (0, 18.9, 8.3), root)
@@ -302,12 +311,12 @@ def rail_run(pts, y0, h=1.1, spacing=1.6):
     for hh, r in ((h, 0.025), (h * 0.5, 0.012)):
         rail.tube([(x, yy(z) + hh, z) for x, z in seg], r, PAINT if hh == h else BLACK, seg=4)
 
-fz = [-62.0, -58, -55, -50, -45, -40, -35, -32]
+fz = [-62.0, -58, -55, -50, -45, -40, -35, -30.5]
 for s in (1, -1):
     rail_run([(s * (deck_hb(z) - 0.15), z) for z in fz], lambda z: deck_y(z))
-    rail_run([(s * (deck_hb(z) - 0.15), z) for z in (-27.5, -25.5)], lambda z: deck_y(z))
+    
     # hangar roof edge and side-deck outboard edge
-    rail_run([(s * 10.0, 11.2), (s * 10.0, 31.8)], 15.5)
+    rail_run([(s * 10.0, 11.2), (s * 10.0, 31.0)], 15.5)
     rail_run([(s * 15.6, 8.0), (s * 15.6, 31.8)], 9.0)
     # bridge wing
     rail_run([(s * 10.4, 4.5), (s * 12.4, 4.5), (s * 12.4, 10.0)], 13.0)
@@ -318,19 +327,48 @@ for s in (1, -1):
     fit.box((s * 11.45, 12.4, 7.25), (1.6, 0.8, 0.3), PAINT, chamfer=0.1)
 # safety nets around the gun (fold-down frames)
 for s in (1, -1):
-    for z0, z1 in ((-36.0, -31.0), (-31.0, -26.0)):
+    for z0, z1 in ((-40.0, -35.0), (-35.0, -30.6)):
         x0, x1 = s * (deck_hb(z0) - 0.1), s * (deck_hb(z1) - 0.1)
         fit.face([(x0, 6.95, z0), (x1, 6.95, z1), (x1 + s * 1.2, 7.2, z1), (x0 + s * 1.2, 7.2, z0)], NET)
-        fit.face([(x0 + s * 1.2, 7.2, z0), (x1 + s * 1.2, 7.2, z1), (x1, 6.95, z1), (x0, 6.95, z0)], NET)
+        pass  # nets are single faces, drawn double-sided by the material
 # bollards and capstan
 for s in (1, -1):
-    for z in (-50.0, -48.8, -27.0, -25.8):
-        fit.cyl((s * (deck_hb(z) - 0.8), 7.0, z), (s * (deck_hb(z) - 0.8), 7.45, z), 0.16, METAL, seg=10)
+    for z in (-50.0, -48.8, -41.0, -39.8):
+        fit.cyl((s * (deck_hb(z) - 0.8), 6.97 if z > -45 else 7.07, z), (s * (deck_hb(z) - 0.8), 7.45, z), 0.16, METAL, seg=10)
         fit.cyl((s * (deck_hb(z) - 0.8), 7.45, z), (s * (deck_hb(z) - 0.8), 7.5, z), 0.22, METAL, seg=10)
     fit.box((s * (deck_hb(-49.4) - 0.8), 7.04, -49.4), (0.5, 0.08, 1.8), METAL)
-fit.cyl((0, 7.0, -53.5), (0, 7.5, -53.5), 0.32, METAL, seg=14)
-fit.cyl((0, 7.5, -53.5), (0, 7.58, -53.5), 0.38, METAL, seg=14)
-fit.box((0, 7.03, -56.5), (0.35, 0.06, 4.0), METAL)        # anchor chain trough
+# anchor windlass: wire-rope drum on two side frames, driven from below deck
+for sx in (-0.75, 0.75):
+    fit.box((sx, 7.45, -53.5), (0.12, 0.9, 1.1), PAINT, chamfer=0.04)
+fit.cyl((-0.68, 7.6, -53.5), (0.68, 7.6, -53.5), 0.42, METAL, seg=18)          # drum
+for sx in (-0.62, 0.62):
+    fit.cyl((sx, 7.6, -53.5), (sx + 0.04 * (1 if sx > 0 else -1), 7.6, -53.5), 0.55, METAL, seg=18)   # drum flanges
+fit.box((0, 7.12, -52.6), (1.0, 0.24, 0.6), BLACK, chamfer=0.05)                 # drive housing
+# deck pipe (hawse) at the stem head and a chain stopper
+fit.cyl((0, 6.95, -60.6), (0, 7.12, -60.6), 0.26, METAL, seg=14)
+fit.cyl((0, 7.12, -60.6), (0, 7.15, -60.6), 0.18, BLACK, seg=14)
+fit.box((0, 7.08, -59.3), (0.42, 0.16, 0.7), METAL, chamfer=0.03)                # stopper base
+fit.box((0, 7.3, -59.3), (0.08, 0.3, 0.5), METAL)                                 # pelican hook bar
+# chain swivel shot lying on deck from the deck pipe to the stopper, swivel, then wire rope to the drum
+def link(c, along_z, vertical, size=0.32, r=0.035):
+    pts = []
+    for k in range(10):
+        a = 2 * math.pi * k / 10
+        u, v = 0.5 * size * math.cos(a) * 1.0, 0.28 * size * math.sin(a)
+        if vertical:
+            pts.append(Vector(c) + Vector((0, v, u)))
+        else:
+            pts.append(Vector(c) + Vector((v, 0, u)))
+    fit.tube(pts + [pts[0]], r, METAL, seg=5)
+zc = -60.35
+for k in range(5):
+    link((0, 7.2, zc), True, k % 2 == 0)
+    zc += 0.26
+fit.cyl((0, 7.2, -58.9), (0, 7.2, -58.55), 0.07, METAL, seg=8)                    # swivel body
+fit.cyl((0, 7.2, -58.95), (0, 7.2, -58.9), 0.1, METAL, seg=8)
+fit.cyl((0, 7.2, -58.55), (0, 7.24, -53.9), 0.022, BLACK, seg=5, cap0=False, cap1=False)   # wire rope to the drum
+fit.box((0, 7.03, -56.5), (0.35, 0.06, 4.0), METAL)        # wire trough
+
 # life-raft canisters on the side decks, decoy launchers, ventilators
 for s in (1, -1):
     for k, z in enumerate((13.0, 14.4, 15.8, 17.2, 26.0, 27.4)):
@@ -359,10 +397,9 @@ for s in (1, -1):
     for z in (12.0, 15.0, 26.0):
         fit.box((s * 11.6, 11.6, z), (0.06, 1.6, 2.2), LOUVRE, roll=s * 9)
     fit.box((s * 11.8, 10.3, 21.5), (0.06, 2.4, 1.2), DARK, roll=s * 9)        # watertight door
-    fit.box((s * 15.2, 6.5, 38.0), (0.06, 4.0, 6.0), DARK, roll=s * 16)        # mission-bay side door
+    fit.box((s * 15.7, 6.5, 38.0), (0.06, 4.0, 6.0), DARK, roll=-s * 2.5)       # mission-bay side door
 for s in (1, -1):
     fit.box((s * 3.5, 11.0, 0.4), (2.4, 0.05, 1.6), DARK, pitch=-54)        # glacis access panels
-    fit.box((s * 7.0, 11.2, 2.2), (0.8, 0.4, 0.6), PAINT, pitch=-54)
 # GT exhaust outlets on the hangar roof-edge chamfer (starboard/port), louvred
 for s in (1, -1):
     c = Vector((s * 10.72, 14.75, 20.0))
@@ -379,7 +416,7 @@ for s in (1, -1):
 # diesel/generator louvres on the hull sides above the knuckle
 for s in (1, -1):
     for z in (30.0, 44.0):
-        fit.box((s * 15.32, 6.2, z), (0.06, 1.0, 1.6), LOUVRE, roll=s * 16)
+        fit.box((s * 15.69, 6.2, z), (0.06, 1.0, 1.6), LOUVRE, roll=-s * 2.5)
 # waterjet nozzles on the centre-hull transom
 for x in (-4.0, -1.5, 1.5, 4.0):
     fit.cyl((x, -0.6, 63.5), (x, -0.6, 64.1), 0.55, BLACK, seg=16)
@@ -396,7 +433,6 @@ def net_edge(a, b, outward):
     a, b, o = Vector(a), Vector(b), Vector(outward)
     a2, b2 = a + o * 1.2 + Vector((0, 0.2, 0)), b + o * 1.2 + Vector((0, 0.2, 0))
     fit.face([a, b, b2, a2], NET)
-    fit.face([a2, b2, b, a], NET)
     L = (b - a).length
     n = max(1, int(L / 3.0))
     for k in range(n + 1):
@@ -411,18 +447,39 @@ rail.build(root, (0, 0, 0))
 
 # ---------------------------------------------------------------- RHIB in its starboard recess
 rh = Part("RHIB")
-c = Vector((15.0, 7.6, 22.0))
+c = Vector((14.95, 7.65, 22.0))   # RHIB sits in a recess cut into the starboard side (run_all.py)
 for s in (-1, 1):
     rh.cyl(c + Vector((s * 0.85, 0.3, -3.2)), c + Vector((s * 0.85, 0.3, 3.0)), 0.3, BLACK, seg=10)
 rh.box(c + Vector((0, 0.05, 0)), (1.5, 0.6, 6.4), WHITE, chamfer=0.3)
 rh.box(c + Vector((0, 0.8, 0.6)), (1.0, 0.9, 1.0), PAINT, chamfer=0.15)
 rh.build(root, (0, 0, 0))
 
+
+# ---------------------------------------------------------------- stem anchor (Navy stockless) housed at the stem head
+an = Part("Anchor")
+d = Vector((0, 0.84, 0.54)).normalized()          # shank axis: up and aft along the raked stem
+crown = Vector((0, 4.55, -62.75))
+top = crown + d * 1.9
+an.box(tuple(crown + d * 0.95), (0.16, 1.9, 0.13), METAL, pitch=-math.degrees(math.atan2(d.z, d.y)) * -1, chamfer=0.03)
+an.box(tuple(crown), (0.95, 0.32, 0.42), METAL, chamfer=0.08)                       # crown / head
+for s in (-1, 1):                                                                    # flukes hugging the stem
+    base = crown + Vector((s * 0.38, 0.1, 0.05))
+    tip = base + Vector((s * 0.12, 0.95, 0.55))
+    an.prism([base + Vector((0, 0, -0.22)), base + Vector((0, 0, 0.22)), tip, tip + Vector((0, 0.05, -0.12))],
+             [q + Vector((s * 0.08, 0, 0)) for q in (base + Vector((0, 0, -0.22)), base + Vector((0, 0, 0.22)), tip, tip + Vector((0, 0.05, -0.12)))], METAL)
+an.cyl(tuple(top + Vector((-0.09, 0, 0))), tuple(top + Vector((0.09, 0, 0))), 0.13, METAL, seg=10)   # anchor shackle
+an.build(root, (0, 0, 0))
+# pocket recess behind the anchor and the hawse lip at the stem head
+fit2 = Part("Anchor_Pocket")
+fit2.box((0, 5.5, -62.25), (0.7, 2.4, 0.5), BLACK, pitch=-33)
+fit2.cyl((0, 6.75, -61.9), (0, 7.0, -61.4), 0.2, METAL, seg=10)
+fit2.build(root, (0, 0, 0))
+
 # ---------------------------------------------------------------- emitters
 EM = [
     ("Exhaust_GT_S", (11.2, 14.6, 20.0)), ("Exhaust_GT_P", (-11.2, 14.6, 20.0)),
-    ("Exhaust_Diesel_S", (15.6, 6.2, 30.0)), ("Exhaust_Diesel_P", (-15.6, 6.2, 30.0)),
-    ("Exhaust_Gen_S", (15.6, 6.2, 44.0)), ("Exhaust_Gen_P", (-15.6, 6.2, 44.0)),
+    ("Exhaust_Diesel_S", (15.75, 6.2, 30.0)), ("Exhaust_Diesel_P", (-15.75, 6.2, 30.0)),
+    ("Exhaust_Gen_S", (15.75, 6.2, 44.0)), ("Exhaust_Gen_P", (-15.75, 6.2, 44.0)),
     ("Jet_1", (-4.0, -0.6, 64.1)), ("Jet_2", (-1.5, -0.6, 64.1)), ("Jet_3", (1.5, -0.6, 64.1)), ("Jet_4", (4.0, -0.6, 64.1)),
 ]
 for n, pos in EM:
