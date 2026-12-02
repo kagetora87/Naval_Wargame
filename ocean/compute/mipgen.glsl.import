@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://u7g4k03osygj"
+path="res://.godot/imported/mipgen.glsl-0178fd575e317ac8b4ae880b35f4601e.res"
+
+[deps]
+
+source_file="res://ocean/compute/mipgen.glsl"
+dest_files=["res://.godot/imported/mipgen.glsl-0178fd575e317ac8b4ae880b35f4601e.res"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dpvdant7u0wji"
+path="res://.godot/imported/spectrum_evolve.glsl-daf47df725f559d146659e45b067e123.res"
+
+[deps]
+
+source_file="res://ocean/compute/spectrum_evolve.glsl"
+dest_files=["res://.godot/imported/spectrum_evolve.glsl-daf47df725f559d146659e45b067e123.res"]
+
+[params]
+
