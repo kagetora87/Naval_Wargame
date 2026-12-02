@@ -157,7 +157,7 @@ for ob in meshes:
                 else:
                     u, v = (63.7 - p.z) / 127.4, 0.5 * v
             elif mode == "flight":
-                u, v = (p.x + 14.5) / 29.0, 1.0 - (p.z - 32.0) / 31.7
+                u, v = (p.x + 15.8) / 31.6, 1.0 - (p.z - 32.0) / 31.7
             elif mode == "glass":
                 h = p.x if abs(n.z) >= abs(n.x) else p.z
                 u, v = h / 1.5, (p.y - 13.6) / 1.3
@@ -227,7 +227,7 @@ print("AO baked")
 
 # ------------------------------------------------------------------ far LOD: one joined, decimated silhouette mesh
 FAR_SRC = ["Hull_Centre", "Super_Bridge", "Super_Hangar", "Mast_Lower", "Plinth", "Radomes", "Mk110_Train",
-           "Mk110_Base", "NSM_P_Train", "NSM_S_Train", "SeaRAM_Train", "SeaRAM_Elev", "SeaRAM_Pedestal", "Mast_Lattice",
+           "Mk110_Base", "NSM_P_Rack", "NSM_S_Rack", "SeaRAM_Train", "SeaRAM_Elev", "SeaRAM_Pedestal", "Mast_Lattice",
            "SeaGiraffe_Rot", "SSMM_Box"]
 copies = []
 for n in FAR_SRC:

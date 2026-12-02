@@ -44,3 +44,4 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-02 | Build the LCS 2 class ship model | Critic pass 2 (6 findings, 5 kept), FPS check A/B/A | 10 |
 | 2026-12-02 | Build the LCS 2 class ship model | Pass 2 fixes, sweep re-check, final captures | 11 |
 | 2026-12-02 | Build the LCS 2 class ship model | Workflow write-up, time log, commit, report page | 8 |
+| 2026-12-02 | Build the LCS 2 class ship model | Review fixes: published dimensions + overhead-photo measurement, full-beam flight deck, shoulder/superstructure moved, raked bow, NSM fixed, bearing rings/trunnions, sweep, captures | 25 |

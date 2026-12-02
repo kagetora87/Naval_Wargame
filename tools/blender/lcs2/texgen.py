@@ -171,23 +171,24 @@ alb, h, rough = deck_base(N, ppu, xx, yy)
 save("deck_albedo", alb); save("deck_normal", normal_from_height(h, 3.0), srgb=False); save("deck_orm", orm(rough), srgb=False)
 
 # ------------------------------------------------------------------ 3. flight deck (29 x 31.7 m unique, u = x, v = z from 32 to 63.7)
-W, H = 2048, 2240
-ppu = W / 29.0
+W = 2048
+ppu = W / 31.6
+H = int(31.7 * ppu)
 yy, xx = np.mgrid[0:H, 0:W] / ppu       # yy: metres aft from z=32 (row 0 = forward edge), xx: metres from port edge
 grit = fbm((H, W), (256, 256), 2); blot = fbm((H, W), (6, 6), 5)
 alb = np.ones((H, W, 3)) * srgb((66, 68, 70)) * (1 + (blot - 0.5) * 0.16 + (grit - 0.5) * 0.12)[..., None]
 h = grit.copy()
 rough = 0.85 - np.clip((blot - 0.6) * 0.6, 0, 0.15)
-X = xx - 14.5            # metres from centreline (+ starboard)
+X = xx - 15.8            # metres from centreline (+ starboard)
 Zm = yy + 32.0           # spec z
 lw = 0.25
 mk = np.zeros((H, W))
 def band(cond):
     return cond.astype(float)
 inset = 2.5
-mk = np.maximum(mk, band((np.abs(np.abs(X) - (14.5 - inset)) < lw / 2) & (Zm > 32 + inset) & (Zm < 63.7 - inset)))
-mk = np.maximum(mk, band((np.abs(Zm - (32 + inset)) < lw / 2) & (np.abs(X) < 14.5 - inset)))
-mk = np.maximum(mk, band((np.abs(Zm - (63.7 - inset)) < lw / 2) & (np.abs(X) < 14.5 - inset)))
+mk = np.maximum(mk, band((np.abs(np.abs(X) - (15.8 - inset)) < lw / 2) & (Zm > 32 + inset) & (Zm < 63.7 - inset)))
+mk = np.maximum(mk, band((np.abs(Zm - (32 + inset)) < lw / 2) & (np.abs(X) < 15.8 - inset)))
+mk = np.maximum(mk, band((np.abs(Zm - (63.7 - inset)) < lw / 2) & (np.abs(X) < 15.8 - inset)))
 mk = np.maximum(mk, band((np.abs(X) < lw / 2) & (Zm > 32 + inset) & (Zm < 63.7 - inset)))
 mk = np.maximum(mk, band((np.abs(Zm - 47) < lw / 2) & (np.abs(X) < 6.0)))
 r = np.hypot(X, Zm - 47)
@@ -197,7 +198,7 @@ bx = np.abs(X + 6); bz = np.abs(Zm - 38)
 for xo in (-4.0, 4.0):
     mk = np.maximum(mk, band((np.abs(Zm - 35.0) < 0.5) & (np.abs(X - xo) < 1.5)))
 two = text_mask("2", 256)
-num = stamp(np.zeros((H, W)), two, (14.5 + 6.0) * ppu, (59.0 - 32) * ppu, int(4.4 * ppu), int(5.0 * ppu))
+num = stamp(np.zeros((H, W)), two, (15.8 + 6.0) * ppu, (59.0 - 32) * ppu, int(4.4 * ppu), int(5.0 * ppu))
 mk = np.maximum(mk, num)
 mk = blur(mk, 1)
 chip = fbm((H, W), (128, 128), 3)

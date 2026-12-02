@@ -8,8 +8,6 @@ from mathutils.bvhtree import BVHTree
 LIMITS = {   # name: (train_min, train_max, elev_min, elev_max, stow_yaw)
     "Mk110": (-150, 150, -5, 77, 0),
     "SeaRAM": (-155, 155, -10, 80, 180),
-    "NSM_S": (-60, 45, 0, 0, 0),
-    "NSM_P": (-45, 60, 0, 0, 0),
     "EO_Ball": (-170, 170, -20, 80, 0),
 }
 dg = bpy.context.evaluated_depsgraph_get()
@@ -54,7 +52,7 @@ for name, (tmin, tmax, emin, emax, stow) in LIMITS.items():
         continue
     el = bpy.data.objects.get(name + "_Elev")
     movers = moving_set(tr)
-    base = {name + "_Base", name + "_Pedestal"}
+    base = {name + "_Base", name + "_Pedestal", name + "_Bracket"}
     t0, e0 = tr.rotation_euler.copy(), el.rotation_euler.copy() if el else None
     for td in range(tmin, tmax + 1, 5):
         for ed in sorted({emin, 0, emax}):

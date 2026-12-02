@@ -35,7 +35,8 @@ def gring(y, pts):
 cb = [(0, -2.7), (1.25, -1.55), (1.8, 0.1), (1.8, 2.0), (0, 2.0)]
 cm = [(0, -2.15), (1.05, -1.2), (1.5, 0.25), (1.5, 1.95), (0, 1.95)]
 ct = [(0, -1.25), (0.6, -0.85), (1.05, 0.35), (1.05, 1.85), (0, 1.85)]
-tr.loft_rings([gring(0.0, cb), gring(1.2, cm), gring(2.45, ct)], PAINT)
+tr.cyl(O + Vector((0, -0.02, 0)), O + Vector((0, 0.06, 0)), 1.38, BLACK, seg=24)   # training bearing / weather seal
+tr.loft_rings([gring(0.06, cb), gring(1.2, cm), gring(2.45, ct)], PAINT)
 # barrel slot: dark vertical recess strip on the front facets
 for (y0, y1, z0, z1) in ((0.35, 1.2, -2.62, -2.1), (1.2, 2.45, -2.1, -1.2)):
     tr.prism([O + Vector((-0.26, y0, z0 + 0.04)), O + Vector((0.26, y0, z0 + 0.04)), O + Vector((0.26, y0, z0 + 0.3)), O + Vector((-0.26, y0, z0 + 0.3))],
@@ -63,7 +64,7 @@ empty("Mk110_Muzzle", tuple(E + Vector((0, 0, -4.12))), gel)
 # ---------------------------------------------------------------- SSMM (Longbow Hellfire VLS)
 pl = Part("Plinth")
 # raised NSM platform between the gun and the superstructure (ref1), following the deck outline
-pz = [-24.0, -21.0, -17.0, -13.0, -9.0, -5.5]
+pz = [-24.0, -20.0, -16.0, -12.0, -8.0, -4.0, -1.0]
 def pring(y, inset):
     half = [(0, pz[0])] + [(deck_hb(z) - inset - (0.5 if z == pz[0] else 0), z) for z in pz] + [(0, pz[-1])]
     full = half + [(-x, z) for x, z in reversed(half[1:-1])]
@@ -100,13 +101,13 @@ for nm, s in (("SSMM_Door_P", -1), ("SSMM_Door_S", 1)):
 # ---------------------------------------------------------------- NSM quad launchers (trainable)
 def nsm(side):
     nm = "NSM_" + ("S" if side > 0 else "P")
-    piv = (side * 3.0, 8.5, -16.5)
+    piv = (side * 3.0, 8.5, -13.0)
     base = empty(nm, piv, root)
     ped = Part(nm + "_Pedestal")
     ped.cyl((piv[0], piv[1] - 0.05, piv[2]), (piv[0], piv[1] + 0.25, piv[2]), 0.9, PAINT, seg=16)
     ped.cyl((piv[0], piv[1] + 0.25, piv[2]), (piv[0], piv[1] + 0.33, piv[2]), 0.8, BLACK, seg=16)
     ped.build(base, piv)
-    t = Part(nm + "_Train")
+    t = Part(nm + "_Rack")     # fixed: NSM launchers do not train
     yaw = side * 70.0
     pitch = 25.0
     P0 = Vector(piv) + Vector((0, 0.33, 0))
@@ -146,9 +147,11 @@ p.box((0, 15.65, 29.5), (2.4, 0.3, 2.4), PAINT, chamfer=0.3)
 p.cyl((0, 15.8, 29.5), (0, 16.7, 29.5), 0.8, PAINT, seg=20)
 p.build(sr, (0, 15.5, 29.5))
 t = Part("SeaRAM_Train")
-t.cyl((0, 16.7, 29.5), (0, 17.0, 29.5), 0.9, PAINT, seg=20)
+t.cyl((0, 16.7, 29.5), (0, 16.78, 29.5), 0.86, BLACK, seg=20)   # training bearing
+t.cyl((0, 16.78, 29.5), (0, 17.0, 29.5), 0.9, PAINT, seg=20)
 for sx in (-0.75, 0.75):
     t.box((sx, 17.7, 29.5), (0.22, 1.5, 1.0), PAINT, chamfer=0.08)          # yoke arms
+    t.cyl((sx * 1.0, 18.1, 29.5), (sx * 1.25, 18.1, 29.5), 0.26, PAINT, seg=14)  # trunnion bearing housing
 t.box((0, 17.4, 30.35), (1.2, 0.9, 0.6), PAINT, chamfer=0.1)               # electronics boxes on back
 t.box((0, 17.25, 30.75), (0.9, 0.6, 0.25), LOUVRE)
 str_ob = t.build(sr, (0, 15.5, 29.5))
@@ -240,35 +243,40 @@ def navbar(L):
         pp.box(P + Vector((0, 0.38, -0.085)), (L - 0.1, 0.16, 0.02), BLACK)
     return f
 nf = Part("NavRadar_Fwd_Pedestal")
-nf.box((0, 17.0, 3.0), (0.6, 1.0, 0.6), PAINT, chamfer=0.08)
-nf.build(root, (0, 16.5, 3.0))
-spinner("NavRadar_Fwd", (0, 17.5, 3.0), root, navbar(2.4))
+nf.box((0, 17.0, 5.5), (0.6, 1.0, 0.6), PAINT, chamfer=0.08)
+nf.build(root, (0, 16.5, 5.5))
+spinner("NavRadar_Fwd", (0, 17.5, 5.5), root, navbar(2.4))
 nm_ = Part("NavRadar_Mast_Bracket")
 nm_.box((0, 23.8, 10.35), (0.5, 0.15, 0.7), PAINT)
 nm_.build(mast, (0, 23.8, 10.3))
 spinner("NavRadar_Mast", (0, 23.9, 10.1), mast, navbar(1.8))
 
 # EO ball: train + elev
-eo = empty("EO_Ball", (0, 18.9, 7.4), root)
+eo = empty("EO_Ball", (0, 18.9, 8.3), root)
+br = Part("EO_Ball_Bracket")
+br.box((0, 18.82, 8.75), (0.55, 0.16, 0.9), PAINT, chamfer=0.05)
+br.build(root, (0, 18.9, 8.3))
 t = Part("EO_Ball_Train")
-t.cyl((0, 18.9, 7.4), (0, 19.05, 7.4), 0.22, PAINT, seg=10)
+t.cyl((0, 18.92, 8.3), (0, 19.05, 8.3), 0.22, PAINT, seg=10)
+t.cyl((0, 18.88, 8.3), (0, 18.92, 8.3), 0.26, BLACK, seg=12)       # training bearing
 for sx in (-0.33, 0.33):
-    t.box((sx, 19.35, 7.4), (0.08, 0.6, 0.25), PAINT)
-eot = t.build(eo, (0, 18.9, 7.4))
+    t.box((sx, 19.35, 8.3), (0.08, 0.6, 0.25), PAINT)
+    t.cyl((sx * 0.85, 19.4, 8.3), (sx * 1.15, 19.4, 8.3), 0.07, METAL, seg=8)   # trunnion
+eot = t.build(eo, (0, 18.9, 8.3))
 e = Part("EO_Ball_Elev")
-e.dome((0, 19.4, 7.4), 0.28, PAINT, seg=16, rings=8, base_y=-0.27)
-e.box((0.0, 19.45, 7.13), (0.22, 0.16, 0.03), GLASS)
-e.box((0.12, 19.32, 7.15), (0.12, 0.12, 0.03), GLASS)
-e.build(eot, (0, 19.4, 7.4))
+e.dome((0, 19.4, 8.3), 0.28, PAINT, seg=16, rings=8, base_y=-0.27)
+e.box((0.0, 19.45, 8.03), (0.22, 0.16, 0.03), GLASS)
+e.box((0.12, 19.32, 8.05), (0.12, 0.12, 0.03), GLASS)
+e.build(eot, (0, 19.4, 8.3))
 
 # radomes
 rd = Part("Radomes")
 for x in (-7.2, 7.2):
-    rd.cyl((x, 15.45, 11), (x, 16.6, 11), 1.5, PAINT, seg=24)
-    rd.cyl((x, 16.6, 11), (x, 16.65, 11), 1.7, PAINT, seg=24)
-    rd.dome((x, 18.35, 11), 2.2, DOME, seg=32, rings=12, base_y=-1.7)
-rd.cyl((4.5, 16.45, 1.5), (4.5, 16.95, 1.5), 0.55, PAINT, seg=16)
-rd.dome((4.5, 17.25, 1.5), 0.7, DOME, seg=24, rings=8, base_y=-0.3)
+    rd.cyl((x, 15.45, 14.5), (x, 16.6, 14.5), 1.5, PAINT, seg=24)
+    rd.cyl((x, 16.6, 14.5), (x, 16.65, 14.5), 1.7, PAINT, seg=24)
+    rd.dome((x, 18.35, 14.5), 2.2, DOME, seg=32, rings=12, base_y=-1.7)
+rd.cyl((4.5, 16.45, 6.5), (4.5, 16.95, 6.5), 0.55, PAINT, seg=16)
+rd.dome((4.5, 17.25, 6.5), 0.7, DOME, seg=24, rings=8, base_y=-0.3)
 rd.dome((0, 19.15, 9.2), 0.5, DOME, seg=20, rings=6, base_y=-0.15)
 for x in (-7.5, 7.5):
     rd.cyl((x, 15.45, 27.5), (x, 15.9, 27.5), 0.32, PAINT, seg=12)
@@ -299,15 +307,15 @@ for s in (1, -1):
     rail_run([(s * (deck_hb(z) - 0.15), z) for z in fz], lambda z: deck_y(z))
     rail_run([(s * (deck_hb(z) - 0.15), z) for z in (-27.5, -25.5)], lambda z: deck_y(z))
     # hangar roof edge and side-deck outboard edge
-    rail_run([(s * 9.0, 6.0), (s * 9.0, 31.8)], 15.5)
-    rail_run([(s * 14.3, 6.0), (s * 14.3, 31.8)], 9.0)
+    rail_run([(s * 10.0, 11.2), (s * 10.0, 31.8)], 15.5)
+    rail_run([(s * 15.6, 8.0), (s * 15.6, 31.8)], 9.0)
     # bridge wing
-    rail_run([(s * 10.4, -0.5), (s * 12.4, -0.5), (s * 12.4, 5.0)], 13.0)
-rail_run([(-9.0, 31.8), (9.0, 31.8)], 15.5)
+    rail_run([(s * 10.4, 4.5), (s * 12.4, 4.5), (s * 12.4, 10.0)], 13.0)
+rail_run([(-10.0, 31.8), (10.0, 31.8)], 15.5)
 # bridge wing decks
 for s in (1, -1):
-    fit.box((s * 11.45, 12.9, 2.25), (2.1, 0.2, 5.6), DECK)
-    fit.box((s * 11.45, 12.4, 2.25), (1.6, 0.8, 0.3), PAINT, chamfer=0.1)
+    fit.box((s * 11.45, 12.9, 7.25), (2.1, 0.2, 5.6), DECK)
+    fit.box((s * 11.45, 12.4, 7.25), (1.6, 0.8, 0.3), PAINT, chamfer=0.1)
 # safety nets around the gun (fold-down frames)
 for s in (1, -1):
     for z0, z1 in ((-36.0, -31.0), (-31.0, -26.0)):
@@ -325,15 +333,15 @@ fit.cyl((0, 7.5, -53.5), (0, 7.58, -53.5), 0.38, METAL, seg=14)
 fit.box((0, 7.03, -56.5), (0.35, 0.06, 4.0), METAL)        # anchor chain trough
 # life-raft canisters on the side decks, decoy launchers, ventilators
 for s in (1, -1):
-    for k, z in enumerate((9.0, 10.4, 11.8, 13.2, 24.0, 25.4)):
-        fit.cyl((s * 12.6, 9.55, z - 0.5), (s * 12.6, 9.55, z + 0.5), 0.36, WHITE, seg=12)
-        fit.box((s * 12.6, 9.15, z), (0.9, 0.3, 1.1), PAINT)
+    for k, z in enumerate((13.0, 14.4, 15.8, 17.2, 26.0, 27.4)):
+        fit.cyl((s * 13.8, 9.55, z - 0.5), (s * 13.8, 9.55, z + 0.5), 0.36, WHITE, seg=12)
+        fit.box((s * 13.8, 9.15, z), (0.9, 0.3, 1.1), PAINT)
     for k in range(2):
         z = 16.5 + k * 2.6
-        fit.box((s * 12.4, 9.35, z), (1.0, 0.7, 1.0), PAINT, chamfer=0.12)
+        fit.box((s * 13.4, 9.35, z), (1.0, 0.7, 1.0), PAINT, chamfer=0.12)
         for i in range(6):
             a = 2 * math.pi * i / 6
-            q = Vector((s * 12.4 + 0.28 * math.cos(a), 9.7, z + 0.28 * math.sin(a)))
+            q = Vector((s * 13.4 + 0.28 * math.cos(a), 9.7, z + 0.28 * math.sin(a)))
             fit.cyl(q, q + Vector((s * 0.35, 0.75, 0)), 0.09, PAINT, seg=8)
             fit.cyl(q + Vector((s * 0.35, 0.75, 0)), q + Vector((s * 0.37, 0.79, 0)), 0.085, RED, seg=8)
     for z in (8.0, 20.0, 26.0):
@@ -349,15 +357,15 @@ for x in (-8.7, 7.5):
     fit.box((x if x > 0 else x - 0.2, 10.1, 32.04), (0.9, 2.0, 0.08), PAINT)
 for s in (1, -1):
     for z in (12.0, 15.0, 26.0):
-        fit.box((s * 10.6, 11.6, z), (0.06, 1.6, 2.2), LOUVRE, roll=s * 9)
-    fit.box((s * 10.75, 10.3, 21.5), (0.06, 2.4, 1.2), DARK, roll=s * 9)        # watertight door
+        fit.box((s * 11.6, 11.6, z), (0.06, 1.6, 2.2), LOUVRE, roll=s * 9)
+    fit.box((s * 11.8, 10.3, 21.5), (0.06, 2.4, 1.2), DARK, roll=s * 9)        # watertight door
     fit.box((s * 15.2, 6.5, 38.0), (0.06, 4.0, 6.0), DARK, roll=s * 16)        # mission-bay side door
 for s in (1, -1):
-    fit.box((s * 3.5, 11.0, -4.6), (2.4, 0.05, 1.6), DARK, pitch=-54)        # glacis access panels
-    fit.box((s * 7.0, 11.2, -2.8), (0.8, 0.4, 0.6), PAINT, pitch=-54)
+    fit.box((s * 3.5, 11.0, 0.4), (2.4, 0.05, 1.6), DARK, pitch=-54)        # glacis access panels
+    fit.box((s * 7.0, 11.2, 2.2), (0.8, 0.4, 0.6), PAINT, pitch=-54)
 # GT exhaust outlets on the hangar roof-edge chamfer (starboard/port), louvred
 for s in (1, -1):
-    c = Vector((s * 9.72, 14.75, 20.0))
+    c = Vector((s * 10.72, 14.75, 20.0))
     n = Vector((s * 1.0, 0.75, 0)).normalized()
     u = Vector((0, 0, 1))
     w = n.cross(u).normalized()
@@ -395,15 +403,15 @@ def net_edge(a, b, outward):
         q = a + (b - a) * (k / n)
         fit.cyl(q, q + o * 1.2 + Vector((0, 0.2, 0)), 0.03, PAINT, seg=4, cap0=False, cap1=False)
     fit.tube([a2, b2], 0.03, PAINT, seg=4)
-net_edge((14.5, 8.95, 33.0), (14.5, 8.95, 63.4), (1, 0, 0))
-net_edge((-14.5, 8.95, 63.4), (-14.5, 8.95, 33.0), (-1, 0, 0))
-net_edge((14.2, 8.95, 63.7), (-14.2, 8.95, 63.7), (0, 0, 1))
+net_edge((15.8, 8.95, 33.0), (15.8, 8.95, 63.4), (1, 0, 0))
+net_edge((-15.8, 8.95, 63.4), (-15.8, 8.95, 33.0), (-1, 0, 0))
+net_edge((15.5, 8.95, 63.7), (-15.5, 8.95, 63.7), (0, 0, 1))
 fit.build(root, (0, 0, 0))
 rail.build(root, (0, 0, 0))
 
 # ---------------------------------------------------------------- RHIB in its starboard recess
 rh = Part("RHIB")
-c = Vector((14.2, 7.6, 22.0))
+c = Vector((15.0, 7.6, 22.0))
 for s in (-1, 1):
     rh.cyl(c + Vector((s * 0.85, 0.3, -3.2)), c + Vector((s * 0.85, 0.3, 3.0)), 0.3, BLACK, seg=10)
 rh.box(c + Vector((0, 0.05, 0)), (1.5, 0.6, 6.4), WHITE, chamfer=0.3)
@@ -412,7 +420,7 @@ rh.build(root, (0, 0, 0))
 
 # ---------------------------------------------------------------- emitters
 EM = [
-    ("Exhaust_GT_S", (10.2, 14.6, 20.0)), ("Exhaust_GT_P", (-10.2, 14.6, 20.0)),
+    ("Exhaust_GT_S", (11.2, 14.6, 20.0)), ("Exhaust_GT_P", (-11.2, 14.6, 20.0)),
     ("Exhaust_Diesel_S", (15.6, 6.2, 30.0)), ("Exhaust_Diesel_P", (-15.6, 6.2, 30.0)),
     ("Exhaust_Gen_S", (15.6, 6.2, 44.0)), ("Exhaust_Gen_P", (-15.6, 6.2, 44.0)),
     ("Jet_1", (-4.0, -0.6, 64.1)), ("Jet_2", (-1.5, -0.6, 64.1)), ("Jet_3", (1.5, -0.6, 64.1)), ("Jet_4", (4.0, -0.6, 64.1)),

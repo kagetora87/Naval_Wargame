@@ -563,12 +563,10 @@ public partial class OceanTest : Node3D
         if (Want("f"))
         {
             rig.SetMount("Mk110", 0.12f, 0.3f, true);
-            rig.SetMount("NSM_S", 0.97f, 0f, true);
-            rig.SetMount("NSM_P", 0.04f, 0f, true);
             rig.SetMount("SeaRAM", 0.1f, 0.35f, true);
             rig.SetDeploy(1f, true);
             await Shot($"{tag}_f_weapons", c + f * 20f, YawTo(f + r * 0.9f), 110f, -30f);
-            rig.SetMount("Mk110", 0f, 0f, true); rig.SetMount("NSM_S", 0f, 0f, true); rig.SetMount("NSM_P", 0f, 0f, true);
+            rig.SetMount("Mk110", 0f, 0f, true);
             rig.SetMount("SeaRAM", 0f, 0f, true); rig.SetDeploy(0f, true);
         }
         if (Want("g")) await Shot($"{tag}_g_far", c, YawTo(-f - r * 0.8f), 2200f);

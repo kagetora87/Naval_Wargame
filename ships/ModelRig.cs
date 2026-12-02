@@ -27,8 +27,6 @@ public partial class ModelRig : Node
     {
         ["Mk110"] = new() { TrainMin = -150, TrainMax = 150, ElevMin = -5, ElevMax = 77, TrainSpeed = 40, ElevSpeed = 30 },
         ["SeaRAM"] = new() { TrainMin = -155, TrainMax = 155, ElevMin = -10, ElevMax = 80, StowYaw = 180, TrainSpeed = 60, ElevSpeed = 50 },
-        ["NSM_S"] = new() { TrainMin = -60, TrainMax = 45, ElevMin = 0, ElevMax = 0, TrainSpeed = 15 },
-        ["NSM_P"] = new() { TrainMin = -45, TrainMax = 60, ElevMin = 0, ElevMax = 0, TrainSpeed = 15 },
         ["EO_Ball"] = new() { TrainMin = -170, TrainMax = 170, ElevMin = -20, ElevMax = 80, TrainSpeed = 60, ElevSpeed = 40 },
     };
 

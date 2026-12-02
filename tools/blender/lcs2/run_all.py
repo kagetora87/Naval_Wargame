@@ -56,7 +56,7 @@ def super_rule(f):
     zs = -c.y
     if n.z > 0.8:
         return "M_Deck"
-    if 13.55 < c.z < 15.25 and zs < 3.4 and n.z < 0.5:
+    if 13.55 < c.z < 15.25 and zs < 8.4 and n.z < 0.5:
         return "M_Glass"
     return "M_Super"
 for nm in ("Super_Bridge", "Super_Hangar", "Mast_Lower"):
