@@ -39,3 +39,4 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-02 | Make the terrain look better | Grass ripple: 3 measured rounds (bump scale was 6 m, not 40 m), rounds q1-q8 | 6 |
 | 2026-12-02 | Make the terrain look better | Report update, time log | 3 |
 | 2026-12-02 | Make the terrain look better | Ragged bedding-ledge edges and rougher meadows (rotated multi-scale tufts), terrain worktree on PC, rounds r1-r2, report update | 22 |
+| 2026-12-02 | Make the terrain look better | Tree sway: shared wind (Wind.cs), river tree_wind port to model and impostor shaders, --tree-clip mode, 3 clip rounds (framing) via procedural thread's PC slot | 20 |
