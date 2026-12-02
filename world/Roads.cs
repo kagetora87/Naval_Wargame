@@ -265,7 +265,7 @@ public sealed class Roads
     {
         int n = TerrainGenerator.Res;
         float cell = TerrainGenerator.WorldSize / n;
-        float flatW = r.HalfWidth + 2.5f;
+        float flatW = r.HalfWidth + 7f; // the terrain's B-spline sampling spans ~16 m: keep that flat
         float blendW = r.Kind == Kind.Asphalt ? 16f : 10f;
         float reach = flatW + blendW;
         // Nearest-road-point per texel inside the road's band.

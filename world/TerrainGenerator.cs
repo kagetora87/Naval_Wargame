@@ -272,6 +272,7 @@ public sealed class TerrainGenerator
                 hh[i] += _n3.Fbm(wx / 90f, wz / 90f, 3) * 2.2f * rough;
             }
         });
+        Terrace(Heights, Res, fc);
         Flat = new float[Res * Res];
         ApplySites(Heights, Res, fc, 0.9f, Flat);
         log($"upsample+detail {Time.GetTicksMsec() - t2} ms, total {Time.GetTicksMsec() - t0} ms");
@@ -304,6 +305,36 @@ public sealed class TerrainGenerator
         }
 
         return bestInland;
+    }
+
+    /// <summary>
+    /// Rock strata: on steep ground heights are pulled toward stepped bands (7-16 m, tilted and
+    /// wavy), so cliffs read as layered ledges and faces instead of smooth melted slopes.
+    /// </summary>
+    private void Terrace(float[] h, int n, float cell)
+    {
+        var src = (float[])h.Clone();
+        Parallel.For(1, n - 1, z =>
+        {
+            for (int x = 1; x < n - 1; x++)
+            {
+                int i = z * n + x;
+                float v = src[i];
+                if (v < 3f) continue;
+                float gx = (src[i + 1] - src[i - 1]) / (2 * cell), gz = (src[i + n] - src[i - n]) / (2 * cell);
+                float grad = MathF.Sqrt(gx * gx + gz * gz);
+                float k = Mathf.SmoothStep(0.45f, 1.1f, grad);
+                if (k <= 0f) continue;
+                float wx = -WorldSize / 2 + (x + 0.5f) * cell, wz = -WorldSize / 2 + (z + 0.5f) * cell;
+                float band = 7f + 9f * (_n4.Fbm(wx / 3000f, wz / 3000f, 2) * 0.5f + 0.5f);
+                float hv = v + _n0.Fbm(wx / 400f, wz / 400f, 3) * band * 0.8f + wx * 0.004f; // tilted, wavy bedding
+                float f = hv / band;
+                float fl = MathF.Floor(f);
+                float t = f - fl;
+                float stepped = (fl + Mathf.SmoothStep(0.55f, 1f, t)) * band - (hv - v);
+                h[i] = Mathf.Lerp(v, stepped, k * 0.75f);
+            }
+        });
     }
 
     /// <summary>Shape height before erosion; c = coastal cliff factor.</summary>

@@ -28,17 +28,35 @@ uniform float grid_n = 32.0;
 uniform vec3 lod_camera;
 uniform int debug_view = 0;
 
-// Real-world tile size (m) of each layer and a per-layer albedo grade toward the reference palette.
-const float TILE[NLAYERS] = float[](5.0, 3.2, 3.0, 3.0, 3.0, 26.0, 4.0);
+// Real-world tile size (m) of each layer, and a colour grade measured from each texture's mean
+// toward the reference palette (docs/terrain-spec.md): TINT keeps the scan's own colour variation,
+// TARGET * luminance replaces the hue (grass and dirt scans are brown leaf litter / orange soil).
+const float TILE[NLAYERS] = float[](7.0, 3.2, 3.0, 3.0, 3.0, 26.0, 4.0);
 const vec3 TINT[NLAYERS] = vec3[](
-	vec3(1.55, 1.45, 1.3),    // cliff: dark_rock_02 lifted toward warm grey-tan
-	vec3(1.05, 1.02, 0.97),   // scree
-	vec3(0.78, 1.12, 0.5),    // grass: leafy_grass pushed from olive-brown to green
-	vec3(1.08, 1.04, 0.78),   // dry grass / maquis ground
-	vec3(1.05, 0.98, 0.9),    // dirt
-	vec3(1.0, 0.97, 0.9),     // beach sand
-	vec3(0.85, 0.88, 0.8)     // wet / mossy rock
+	vec3(4.991, 5.873, 6.726),
+	vec3(1.567, 1.631, 1.716),
+	vec3(0.340, 0.726, 0.334),
+	vec3(0.885, 0.882, 0.661),
+	vec3(0.384, 0.467, 0.536),
+	vec3(1.953, 1.973, 1.558),
+	vec3(0.474, 0.521, 0.579)
 );
+const float MEANLUM[NLAYERS] = float[](0.0356, 0.1734, 0.2401, 0.2443, 0.2966, 0.2438, 0.1514);
+const vec3 TARGET[NLAYERS] = vec3[](
+	vec3(0.2159, 0.2016, 0.1714),
+	vec3(0.3050, 0.2789, 0.2307),
+	vec3(0.1070, 0.1683, 0.0343),
+	vec3(0.2542, 0.2159, 0.0762),
+	vec3(0.1812, 0.1221, 0.0685),
+	vec3(0.5520, 0.4678, 0.3050),
+	vec3(0.0762, 0.0802, 0.0578)
+);
+
+vec3 grade(int i, vec3 raw) {
+	float k = (i == L_GRASS || i == L_DIRT) ? 0.85 : 0.0;
+	float l = dot(raw, vec3(0.2126, 0.7152, 0.0722)) / MEANLUM[i];
+	return mix(raw * TINT[i], TARGET[i] * mix(1.0, l, 0.9), k);
+}
 
 varying vec3 v_world;
 varying float v_morph;
@@ -110,7 +128,7 @@ void sample_top(int i, vec2 xz, float far_mix, out vec3 alb, out vec2 nrm, out v
 	vec3 p1 = texture(layer_packed, vec3(uv1, float(i))).rgb;
 	vec3 p2 = texture(layer_packed, vec3(uv2, float(i))).rgb;
 	float m = mix(0.35, 0.8, far_mix);
-	alb = mix(a1, a2, m) * TINT[i];
+	alb = grade(i, mix(a1, a2, m));
 	nrm = (n1.xy * 2.0 - 1.0) * (1.0 - far_mix * 0.6);
 	pk = mix(p1, p2, m);
 }
@@ -134,7 +152,7 @@ void sample_tri(int i, vec3 wp, vec3 n, out vec3 alb, out vec3 nofs, out vec3 pk
 	vec3 px = texture(layer_packed, vec3(ux, float(i))).rgb;
 	vec3 py = texture(layer_packed, vec3(uy, float(i))).rgb;
 	vec3 pz = texture(layer_packed, vec3(uz, float(i))).rgb;
-	alb = (mix(ax, ax2, 0.45) * bw.x + ay * bw.y + mix(az, az2, 0.45) * bw.z) * TINT[i];
+	alb = grade(i, mix(ax, ax2, 0.45) * bw.x + ay * bw.y + mix(az, az2, 0.45) * bw.z);
 	// Whiteout-style: tangent normal offsets mapped onto each projection plane.
 	nofs = vec3(0.0, nx.y, nx.x) * bw.x
 		+ vec3(ny.x, 0.0, ny.y) * bw.y
@@ -220,8 +238,14 @@ void fragment() {
 	}
 	if (sum < 1e-4) { col = vec3(0.3, 0.32, 0.22); p = vec3(0.9, 1.0, 0.5); }
 
-	// Macro tint: sunlit dry patches vs lush hollows, darker forest floor.
-	col *= mix(0.86, 1.12, macro);
+	// Macro variation at several scales so grass never reads as one flat colour: lush dark patches,
+	// paler dry patches and a fine mottle, like the reference's meadows seen from above.
+	float pa = texture(macro_noise, wp.xz / 95.0 + 0.13).r;
+	float pb = texture(macro_noise, wp.xz / 21.0 + 0.71).r;
+	float vegw = 1.0 - cliff_w;
+	vec3 lush = vec3(0.72, 0.9, 0.62), pale = vec3(1.18, 1.1, 0.86);
+	col *= mix(vec3(1.0), mix(lush, pale, smoothstep(0.3, 0.72, pa * 0.6 + m2 * 0.4 - flow * 0.25)), vegw * 0.8);
+	col *= mix(0.84, 1.1, pb) * mix(0.88, 1.1, macro);
 	col = mix(col, col * vec3(0.78, 0.86, 0.72), forest * 0.5);
 	// Gully darkening from flow.
 	col *= 1.0 - smoothstep(0.6, 0.95, flow) * 0.18 * (1.0 - cliff_w);

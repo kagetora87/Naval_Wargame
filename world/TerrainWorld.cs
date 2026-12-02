@@ -13,7 +13,7 @@ namespace NavalWargame.World;
 /// </summary>
 public partial class TerrainWorld : Node3D
 {
-    private const int CacheVersion = 3;
+    private const int CacheVersion = 4;
 
     public TerrainGenerator Gen;
     public Roads Roads;
@@ -156,7 +156,7 @@ public partial class TerrainWorld : Node3D
                 // Forest: clumps in sheltered, watered, gentle ground below 450 m; never on pads or roads.
                 float wx = -WorldSize / 2 + (x + 0.5f) * cell, wz = -WorldSize / 2 + (z + 0.5f) * cell;
                 float clump = forest.Fbm(wx / 700f, wz / 700f, 4) * 0.5f + 0.5f;
-                float f = Mathf.SmoothStep(0.52f, 0.68f, clump + Gen.Flow[i] * 0.25f);
+                float f = Mathf.SmoothStep(0.6f, 0.74f, clump + Gen.Flow[i] * 0.2f);
                 f *= Mathf.SmoothStep(14f, 30f, h[i]) * (1f - Mathf.SmoothStep(380f, 460f, h[i]));
                 f *= 1f - Mathf.SmoothStep(0.35f, 0.55f, 1f - v.Y);
                 f *= 1f - Gen.Flat[i] * 0.85f;

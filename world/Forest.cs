@@ -119,12 +119,12 @@ public partial class Forest : Node3D
             if (hh < 4f) continue;
             float forest = mask[i * 4 + 2] / 255f;
             float road = mask[i * 4] / 255f, flat = mask[i * 4 + 1] / 255f;
-            float p = MathF.Pow(forest, 1.3f) * 0.85f;
+            float p = MathF.Pow(forest, 1.3f) * 0.6f;
             // Lone trees on gentle grass away from roads and pads.
             if (p < 0.01f && road < 0.05f && flat < 0.1f && hh < 380f)
             {
                 float dx = (h[i + 1] - h[i - 1]) / (2 * cell), dz = (h[i + n] - h[i - n]) / (2 * cell);
-                if (dx * dx + dz * dz < 0.09f) p = 0.006f * Mathf.SmoothStep(0.1f, 0.6f, lone.Fbm(wx / 400f, wz / 400f, 3) * 0.5f + 0.5f) * 4f;
+                if (dx * dx + dz * dz < 0.09f) p = 0.0015f * Mathf.SmoothStep(0.1f, 0.6f, lone.Fbm(wx / 400f, wz / 400f, 3) * 0.5f + 0.5f) * 4f;
             }
             if (rng.Randf() >= p) continue;
             // Species: alder dominant; spruce on higher, cooler ground; poplar columns near roads and pads.
