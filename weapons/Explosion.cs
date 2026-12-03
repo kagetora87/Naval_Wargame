@@ -152,7 +152,8 @@ public partial class Explosion : Node3D
         {
             Vector3 d = RandomCone(vent, _rng.RandfRange(30f, 85f));
             // uneven speeds (many slow, a few fast) so the streaks are not a regular starburst
-            float sp = Mathf.Lerp(18f, 95f, Mathf.Pow(_rng.Randf(), 1.6f)) * Mathf.Sqrt(z);
+            // range goes with speed squared: z^0.75 keeps a small hit's streaks near its own fireball, not mast-high
+            float sp = Mathf.Lerp(18f, 95f, Mathf.Pow(_rng.Randf(), 1.6f)) * Mathf.Pow(z, 0.75f);
             var f = new Fragment { Velocity = d * sp, Trail = true, Hot = true, Seed = _rng.Randf(), Size = Mathf.Sqrt(z) };
             world.AddChild(f);
             f.GlobalPosition = p + d * 1.5f * z;
@@ -165,7 +166,7 @@ public partial class Explosion : Node3D
             var pick = (MeshInstance3D)meshes[_rng.RandiRange(0, meshes.Count - 1)];
             var f = new Fragment
             {
-                Velocity = d * _rng.RandfRange(20f, 50f) * Mathf.Sqrt(z), Trail = i < np / 2, Hot = false, Seed = _rng.Randf(), Size = Mathf.Sqrt(z),
+                Velocity = d * _rng.RandfRange(20f, 50f) * Mathf.Pow(z, 0.75f), Trail = i < np / 2, Hot = false, Seed = _rng.Randf(), Size = Mathf.Sqrt(z),
                 Mesh = pick.Mesh, MeshScale = _rng.RandfRange(0.8f, 1.6f) * Mathf.Sqrt(z),
             };
             chunk.QueueFree();
@@ -399,14 +400,15 @@ public partial class ShipFire : Node3D
         if (Hole != null) _flames.Position = new Vector3(0f, 0.6f * Hole.R, -0.25f * Hole.R);   // inside, under the upper lip: the lip hides their base and they never hang below the lower lip
         _column = Fx.Fx.Make(new Fx.Fx.Spec
         {
-            Amount = (int)Mathf.Max(40, 360 * k), LifeMin = 40f * ks, LifeMax = 60f * ks, EmitBox = colBox, Direction = vent, Spread = Hole != null ? 35f : 20f,
+            // a small fire still needs its puffs to overlap (at 40 they trailed off a moving ship as separate specks)
+            Amount = k < 0.2f ? 320 : (int)Mathf.Max(160, 360 * k), LifeMin = 40f * ks, LifeMax = 60f * ks, EmitBox = colBox, Direction = vent, Spread = Hole != null ? 35f : 20f,
             // out of the opening at 3-6 m/s, slowed within ~1 R (short Tau), then buoyancy takes it up the side
             SpeedMin = Hole != null ? 3f * ks : 6f, SpeedMax = Hole != null ? 6f * ks : 10f, Tau = Hole != null ? 0.6f : 4f, Wind = Fx.Fx.WindVelocity(1f),
             RiseStart = 9f * ks, RiseEnd = 2f * ks, Swirl = 1.2f * ks, Turb = 3.2f * ks, TurbScale = 12f * ks, Entrain = 2.6f * ks,
-            SizeStart = Hole != null ? Mathf.Max(3f * Hole.R, 1f) * ks : 8f, SizeEnd = 55f * k, SizeRand = 0.3f, GrowthPow = 1.8f, FadeIn = 0.4f, FadeOut = 0.45f, Opacity = 1f,
+            SizeStart = Hole != null ? Mathf.Max(3f * Hole.R * ks, 1.3f) : 8f, SizeEnd = 55f * k, SizeRand = 0.3f, GrowthPow = 1.8f, FadeIn = 0.4f, FadeOut = 0.45f, Opacity = 1f,
             ColorStart = new Color(0.17f, 0.15f, 0.13f), ColorEnd = new Color(0.5f, 0.47f, 0.43f),
             // from a hole only the first moments glow (strong, slow-decaying glow turned the column into salmon-orange cotton)
-            Emission = Hole != null ? 0.6f : 1.6f, EmissionDecay = Hole != null ? 0.3f : 1.5f, EmissionCore = 0.9f, EmissionColor = new Color(1f, 0.35f, 0.08f),
+            Emission = Hole != null ? 0.6f * Mathf.Clamp(k * 1.5f, 0.2f, 1f) : 1.6f, EmissionDecay = Hole != null ? 0.3f : 1.5f, EmissionCore = 0.9f, EmissionColor = new Color(1f, 0.35f, 0.08f),
             Roundness = 0.2f, Translucency = 0.12f, Density = 1.25f, AlwaysProcess = true, VisibleRadius = 450f * ks, SoftDistance = Hole != null ? 0.4f : 3f * ks, MinAngle = 0.003f, FixedFps = 20,
         }, "SmokeColumn");
         AddChild(_column);

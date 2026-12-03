@@ -313,11 +313,13 @@ public partial class LightMissileLauncher : Node
         // ---- soot: a ring round the fired cell and a faint fan over the module that builds up shot by shot
         var ring = new Decal
         {
-            TextureAlbedo = GD.Load<Texture2D>("res://assets/effects/soot_ring.png"), Size = new Vector3(0.75f, 0.4f, 0.75f),
-            Modulate = new Color(1, 1, 1, 0.75f), UpperFade = 0.3f, LowerFade = 0.3f,
+            // pale motor residue, not black soot: the cell walls and dividers are black, so dark soot does not show
+            TextureAlbedo = GD.Load<Texture2D>("res://assets/effects/residue_ring.png"), Size = new Vector3(0.8f, 0.3f, 0.8f),
+            Modulate = new Color(1, 1, 1, 0.9f), UpperFade = 0.01f, LowerFade = 0.01f,
         };
         c.Mouth.AddChild(ring);
-        ring.GlobalTransform = new Transform3D(along, mouth - up * 0.3f);      // below the door plane: never on a closed door
+        // from the cell floor up to the divider tops (5-30 cm under the mouth), ending just below the closed doors
+        ring.GlobalTransform = new Transform3D(along, mouth - up * 0.2f);
         if (_fan == null)
         {
             _fan = new Decal

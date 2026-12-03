@@ -139,17 +139,19 @@ public partial class LightMissile : Node3D
         {
             Amount = 1800, LifeMin = 2f, LifeMax = 3f, EmitBox = new Vector3(0.03f, 0, 0), Direction = Vector3.Back, Spread = 8f,
             SpeedMin = 0.5f, SpeedMax = 2f, Tau = 0.8f, Wind = F.WindVelocity(0.8f), SizeStart = 0.4f, SizeEnd = 0.8f, GrowthPow = 2f,
-            FadeIn = 0.05f, FadeOut = 0.7f, Opacity = 0.1f, ColorStart = new Color(0.56f, 0.53f, 0.5f), ColorEnd = new Color(0.62f, 0.6f, 0.58f),
+            FadeIn = 0.05f, FadeOut = 0.7f, Opacity = 0.2f, ColorStart = new Color(0.56f, 0.53f, 0.5f), ColorEnd = new Color(0.62f, 0.6f, 0.58f),
             VisibleRadius = 3000f, MinAngle = 0.0014f, FixedFps = 60,
         }, "LightThinTrail");
         _ex.AddChild(_thin);
         // nozzle glow: orange in the burn, dull red for a second after
         _glow = F.Make(new F.Spec
         {
-            Amount = 6, LifeMin = 0.12f, LifeMax = 0.16f, EmitBox = Vector3.Zero, SpeedMin = 0f, SpeedMax = 0f, Inherit = 1f, Tau = 100f,
+            Amount = 6, LifeMin = 0.12f, LifeMax = 0.16f, EmitBox = Vector3.Zero, SpeedMin = 0f, SpeedMax = 0f, Inherit = 0f, Tau = 100f,
             SizeStart = 0.45f, SizeEnd = 0.45f, Draw = F.Draw.Glow, Intensity = 5f, CoolTime = 10f, Flicker = 0.4f,
             HotColor = new Color(1f, 0.75f, 0.4f), ColdColor = new Color(1f, 0.75f, 0.4f), MinAngle = 0.0022f, VisibleRadius = 200f, FixedFps = 60,
         }, "LightNozzleGlow");
+        // rides with the nozzle: world-space glows carried on at the old velocity and floated off the path in the turn
+        _glow.LocalCoords = true;
         _ex.AddChild(_glow);
         _light = new F.FlashLight
         {
@@ -234,7 +236,6 @@ public partial class LightMissile : Node3D
         if (_core != null && IsInstanceValid(_core)) _core.Trail(fd);
         if (_sparks != null && IsInstanceValid(_sparks)) _sparks.Trail(fd);
         _thin.Trail(fd);
-        if (_glow != null && IsInstanceValid(_glow)) _glow.Trail(fd);
         if (_far != null && GetViewport().GetCamera3D() is Camera3D cam)
         {
             float k = Mathf.Max(1f, GlobalPosition.DistanceTo(cam.GlobalPosition) * FarMinAngle / BodyWidth);
