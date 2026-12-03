@@ -201,6 +201,77 @@ public partial class OceanTest
             GetTree().Quit();
             return;
         }
+        if (run == "hitch")
+        {
+            // Frame pacing (no fixed fps): every frame's time and the .NET GC counts, in windows; spikes are frames
+            // over 1.3x the window median, tagged with the GC generation that ran in that frame (if any).
+            var csv = new System.Text.StringBuilder("window,frame,ms,gc0,gc1,gc2,alloc_kb\n");
+            async Task Window(string name, float seconds)
+            {
+                var ms = new List<double>();
+                int spikesGc = 0;
+                ulong t0 = Time.GetTicksUsec(), prev = t0;
+                int g0 = System.GC.CollectionCount(0), g1 = System.GC.CollectionCount(1), g2 = System.GC.CollectionCount(2);
+                long a0 = System.GC.GetTotalAllocatedBytes();
+                var rows = new List<(double ms, int c0, int c1, int c2, long kb)>();
+                while (Time.GetTicksUsec() - t0 < (ulong)(seconds * 1e6))
+                {
+                    int p0 = System.GC.CollectionCount(0), p1 = System.GC.CollectionCount(1), p2 = System.GC.CollectionCount(2);
+                    long pa = System.GC.GetTotalAllocatedBytes();
+                    await WaitFrames(1);
+                    ulong now = Time.GetTicksUsec();
+                    double d = (now - prev) / 1000.0; prev = now;
+                    ms.Add(d);
+                    rows.Add((d, System.GC.CollectionCount(0) - p0, System.GC.CollectionCount(1) - p1, System.GC.CollectionCount(2) - p2, (System.GC.GetTotalAllocatedBytes() - pa) / 1024));
+                }
+                var sorted = ms.OrderBy(x => x).ToList();
+                double med = sorted[sorted.Count / 2], p99 = sorted[(int)(sorted.Count * 0.99)], max = sorted[^1];
+                int spikes = 0;
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    var r = rows[i];
+                    if (r.ms > med * 1.3) { spikes++; if (r.c0 + r.c1 + r.c2 > 0) spikesGc++; }
+                    csv.Append($"{name},{i},{r.ms:0.000},{r.c0},{r.c1},{r.c2},{r.kb}\n");
+                }
+                long akb = (System.GC.GetTotalAllocatedBytes() - a0) / 1024;
+                GD.Print($"nsm-hitch {name}: frames {ms.Count} median {med:0.00} ms p99 {p99:0.00} max {max:0.00} spikes(>1.3x) {spikes} with-GC {spikesGc} | GC gen0 {System.GC.CollectionCount(0) - g0} gen1 {System.GC.CollectionCount(1) - g1} gen2 {System.GC.CollectionCount(2) - g2} | alloc {akb / seconds:0} KB/s | draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} objs {Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame)}");
+            }
+            Vector3 fw = s.Forward;
+            float yaw = YawTo(-fw + fw.Cross(Vector3.Up) * 0.8f);
+            _rig.SetView(s.GlobalPosition, yaw, 650f, float.NaN);
+            await WaitSeconds(3f);
+            await Window("idle", 10f);
+            var tg = _nsmTarget;
+            var mt = _nsm.Fire(_nsm.Cells[0], tg, NsmWaypoints(s.GlobalPosition, tg.GlobalPosition), 0.4f);
+            await WaitSeconds(NsmLauncher.OrderToIgnition + 0.5f);
+            await Window("launch+flight", 8f);
+            _rig.SetView(tg.GlobalPosition, YawTo(-fw), 650f, float.NaN);
+            while (GetChildren().OfType<Missile>().Any()) await WaitFrames(1);
+            await WaitSeconds(1f);
+            await Window("impact+fire", 8f);
+            await Window("fire", 8f);
+            // what the fire costs, part by part, same view
+            var fire = tg.FindChildren("*", "", true, false).OfType<Weapons.ShipFire>().FirstOrDefault()
+                       ?? GetChildren().OfType<Weapons.ShipFire>().FirstOrDefault();
+            if (fire != null)
+            {
+                foreach (Node3D part in fire.GetChildren().OfType<Node3D>())
+                {
+                    part.Visible = false;
+                    await WaitSeconds(0.5f);
+                    await Window($"fire-without-{part.Name}", 4f);
+                    part.Visible = true;
+                }
+                fire.Visible = false;
+                await WaitSeconds(0.5f);
+                await Window("fire-hidden", 4f);
+            }
+            else GD.Print("nsm-hitch: no ShipFire found");
+            System.IO.File.WriteAllText(ProjectSettings.GlobalizePath($"res://captures/{tag}_hitch.csv"), csv.ToString());
+            GD.Print($"adapter: {RenderingServer.GetVideoAdapterName()}  window {DisplayServer.WindowGetSize()}");
+            GetTree().Quit();
+            return;
+        }
         if (run == "sound")
         {
             // audio wiring check (no shots): which players exist and play when, and their audible level at the camera
