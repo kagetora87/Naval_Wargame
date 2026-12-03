@@ -69,6 +69,17 @@ public partial class OceanTest
         await WaitFrames(20);
         GetTree().ProcessFrame += () => _gameT += (float)GetProcessDeltaTime();
 
+        // The cloud's software renderer needs seconds per full frame: draw the frames between shots at a tenth of
+        // the resolution and only the shot frames at full size (RAM_FAST=0 turns this off).
+        bool fastBetween = System.Environment.GetEnvironmentVariable("RAM_FAST") != "0";
+        if (fastBetween) GetViewport().Scaling3DScale = 0.1f;
+        async Task RShot(string name, Vector3 focus, float yaw, float dist, float pitch)
+        {
+            GetViewport().Scaling3DScale = 1f;
+            await NsmShot(name, focus, yaw, dist, pitch);
+            if (fastBetween) GetViewport().Scaling3DScale = 0.1f;
+        }
+
         var rounds = new List<Interceptor>();
         var launchT = new List<float>();
         _ram.Launched += i => { rounds.Add(i); launchT.Add(_gameT); };
@@ -148,19 +159,19 @@ public partial class OceanTest
             Vector3 side = Flat(Axis()).Cross(Vector3.Up).Normalized();
             float yawFace = YawTo(Flat(Axis()) + side * 0.45f);          // in front of the tube face, a little to one side
             float yawSide = YawTo(side + Flat(Axis()) * 0.25f);           // across the line of fire
-            if (Want("00")) await NsmShot($"{tag}_00_ready", muzzle.GlobalPosition, yawFace, 5f, -8f);
-            if (Want("00")) await NsmShot($"{tag}_00b_mount", muzzle.GlobalPosition + Vector3.Up * 0.5f, yawSide, 11f, -10f);
+            if (Want("00")) await RShot($"{tag}_00_ready", muzzle.GlobalPosition, yawFace, 5f, -8f);
+            if (Want("00")) await RShot($"{tag}_00b_mount", muzzle.GlobalPosition + Vector3.Up * 0.5f, yawSide, 11f, -10f);
             _ram.Enabled = true;
             while (rounds.Count == 0) await WaitFrames(1);
             float t0 = launchT[0];
-            await UntilGame(t0 + 0.034f); if (Want("01")) await NsmShot($"{tag}_01_ignition", muzzle.GlobalPosition + Axis() * 1.5f, yawSide, 11f, -8f);
-            await UntilGame(t0 + 0.13f); if (Want("02")) await NsmShot($"{tag}_02_exit", muzzle.GlobalPosition + Axis() * 4f, yawSide, 17f, -8f);
-            await UntilGame(t0 + 0.30f); if (Want("03")) await NsmShot($"{tag}_03_puff", muzzle.GlobalPosition + Axis() * 5f, yawSide, 26f, -8f);
-            await UntilGame(t0 + 0.50f); if (Want("04")) await NsmShot($"{tag}_04_second", muzzle.GlobalPosition + Axis() * 2f, yawSide, 14f, -8f);
-            await UntilGame(t0 + 1.3f); if (Want("05")) await NsmShot($"{tag}_05_boost", muzzle.GlobalPosition + Axis() * 60f, yawSide, 170f, -8f);
-            await UntilGame(t0 + 3f); if (Want("06")) await NsmShot($"{tag}_06_mount_t3", muzzle.GlobalPosition, yawSide, 26f, -12f);
-            await UntilGame(t0 + 8f); if (Want("07")) await NsmShot($"{tag}_07_mount_t8", muzzle.GlobalPosition, yawSide, 26f, -12f);
-            if (Want("08")) await NsmShot($"{tag}_08_cells_after", muzzle.GlobalPosition, YawTo(Flat(Axis()) + Flat(Axis()).Cross(Vector3.Up).Normalized() * 0.45f), 5f, -8f);
+            await UntilGame(t0 + 0.034f); if (Want("01")) await RShot($"{tag}_01_ignition", muzzle.GlobalPosition + Axis() * 1.5f, yawSide, 11f, -8f);
+            await UntilGame(t0 + 0.13f); if (Want("02")) await RShot($"{tag}_02_exit", muzzle.GlobalPosition + Axis() * 4f, yawSide, 17f, -8f);
+            await UntilGame(t0 + 0.30f); if (Want("03")) await RShot($"{tag}_03_puff", muzzle.GlobalPosition + Axis() * 5f, yawSide, 26f, -8f);
+            await UntilGame(t0 + 0.50f); if (Want("04")) await RShot($"{tag}_04_second", muzzle.GlobalPosition + Axis() * 2f, yawSide, 14f, -8f);
+            await UntilGame(t0 + 1.3f); if (Want("05")) await RShot($"{tag}_05_boost", muzzle.GlobalPosition + Axis() * 60f, yawSide, 170f, -8f);
+            await UntilGame(t0 + 3f); if (Want("06")) await RShot($"{tag}_06_mount_t3", muzzle.GlobalPosition, yawSide, 26f, -12f);
+            await UntilGame(t0 + 8f); if (Want("07")) await RShot($"{tag}_07_mount_t8", muzzle.GlobalPosition, yawSide, 26f, -12f);
+            if (Want("08")) await RShot($"{tag}_08_cells_after", muzzle.GlobalPosition, YawTo(Flat(Axis()) + Flat(Axis()).Cross(Vector3.Up).Normalized() * 0.45f), 5f, -8f);
             GetTree().Quit();
             return;
         }
@@ -179,7 +190,7 @@ public partial class OceanTest
                 await UntilGame(t0 + dt);
                 if (!IsInstanceValid(i1)) break;
                 Vector3 v = i1.Velocity.Normalized();
-                if (Want(nm[..2])) await NsmShot($"{tag}_{nm}", i1.GlobalPosition + v * 1.7f, YawTo(Flat(v).Cross(Vector3.Up) + Flat(v) * 0.35f), 6.5f, -10f);
+                if (Want(nm[..2])) await RShot($"{tag}_{nm}", i1.GlobalPosition + v * 1.7f + i1.Velocity / 30f, YawTo(Flat(v).Cross(Vector3.Up) + Flat(v) * 0.35f), 6.5f, -10f);
             }
             float yawR = YawTo(side * 0.85f - threatDir * 0.5f);
             if (run == "miss")
@@ -191,7 +202,7 @@ public partial class OceanTest
                 foreach (var (dt, nm) in new[] { (0.0f, "30_miss_I0"), (0.3f, "31_miss_I0.3"), (1.5f, "32_miss_I1.5") })
                 {
                     await UntilGame(tm + dt);
-                    if (Want(nm[..2])) await NsmShot($"{tag}_{nm}", last, yawR, 260f, -30f);
+                    if (Want(nm[..2])) await RShot($"{tag}_{nm}", last, yawR, 260f, -30f);
                 }
                 GetTree().Quit();
                 return;
@@ -207,7 +218,7 @@ public partial class OceanTest
             {
                 await UntilGame(ti + dt);
                 Vector3 focus = burstAt + (nm.Contains("debris") || nm.Contains("splashes") ? -threatDir * 110f : Vector3.Zero);
-                if (Want(nm[..2])) await NsmShot($"{tag}_{nm}", focus, yawR, dist, pitch);
+                if (Want(nm[..2])) await RShot($"{tag}_{nm}", focus, yawR, dist, pitch);
             }
             GetTree().Quit();
             return;
@@ -222,15 +233,15 @@ public partial class OceanTest
             float t0 = launchT[0];
             Vector3 mid = muzzle.GlobalPosition + threatDir * 330f;
             float yaw = YawTo(threatDir.Cross(Vector3.Up) * 0.9f - threatDir * 0.25f);
-            await UntilGame(t0 + 1.25f); if (Want("40")) await NsmShot($"{tag}_40_salvo_800m", mid with { Y = 0 }, yaw, 800f, -38f);
-            await UntilGame(t0 + 1.7f); if (Want("41")) await NsmShot($"{tag}_41_salvo_t1.7", mid with { Y = 0 }, yaw, 800f, -38f);
+            await UntilGame(t0 + 1.25f); if (Want("40")) await RShot($"{tag}_40_salvo_800m", mid with { Y = 0 }, yaw, 800f, -38f);
+            await UntilGame(t0 + 1.7f); if (Want("41")) await RShot($"{tag}_41_salvo_t1.7", mid with { Y = 0 }, yaw, 800f, -38f);
             await UntilGame(t0 + 2.4f);
-            if (rounds.Count > 0 && IsInstanceValid(rounds[0]) && Want("42")) await NsmShot($"{tag}_42_coast_800m", rounds[0].GlobalPosition with { Y = 0 }, yaw, 800f, -38f);
+            if (rounds.Count > 0 && IsInstanceValid(rounds[0]) && Want("42")) await RShot($"{tag}_42_coast_800m", rounds[0].GlobalPosition with { Y = 0 }, yaw, 800f, -38f);
             while (burstT < 0f && IsInstanceValid(m)) await WaitFrames(1);
             float ti = burstT;
-            await UntilGame(ti + 0.12f); if (Want("43")) await NsmShot($"{tag}_43_burst_1000m", burstAt, yaw, 1000f, -35f);
-            await UntilGame(ti + 1.5f); if (Want("44")) await NsmShot($"{tag}_44_burst_I1.5_1000m", burstAt, yaw, 1000f, -35f);
-            await UntilGame(t0 + 9f); if (Want("45")) await NsmShot($"{tag}_45_ship_t9", s.GlobalPosition, YawTo(-f + r * 0.6f), 420f, -30f);
+            await UntilGame(ti + 0.12f); if (Want("43")) await RShot($"{tag}_43_burst_1000m", burstAt, yaw, 1000f, -35f);
+            await UntilGame(ti + 1.5f); if (Want("44")) await RShot($"{tag}_44_burst_I1.5_1000m", burstAt, yaw, 1000f, -35f);
+            await UntilGame(t0 + 9f); if (Want("45")) await RShot($"{tag}_45_ship_t9", s.GlobalPosition, YawTo(-f + r * 0.6f), 420f, -30f);
             GetTree().Quit();
             return;
         }

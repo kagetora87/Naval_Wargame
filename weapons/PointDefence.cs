@@ -291,22 +291,28 @@ public partial class PointDefenceLauncher : Node, IDefence
         Vector3 wind = F.WindVelocity();
         Sfx.Play(World, InterceptFx.LaunchSfx, mouth);
 
-        // flame ring at the mouth around the leaving round (0.5 m, yellow-white, a blink)
+        // flash at the mouth around the leaving round (0.5 m, yellow-white, a blink) and a lick of flame
         F.Burst(World, new F.Spec
         {
-            Amount = 5, LifeMin = 0.12f, LifeMax = 0.22f, EmitBox = new Vector3(0.1f, 0, 0), Direction = Vector3.Up, Spread = 55f,
-            SpeedMin = 2f, SpeedMax = 6f, Tau = 0.3f, Velocity = shipVel, Inherit = 1f, SizeStart = 0.35f, SizeEnd = 0.9f, FadeIn = 0.01f, FadeOut = 0.4f,
-            Draw = F.Draw.Fireball, Heat = 9f, HeatBias = 0.12f, VisibleRadius = 12f, EmitTime = 0.08f, FixedFps = 60, SoftDistance = 0.3f, MinAngle = 0.0008f,
-        }, mouth + dir * 0.15f, along, "RamMuzzleFire");
+            Amount = 2, LifeMin = 0.08f, LifeMax = 0.11f, EmitBox = Vector3.Zero, SpeedMin = 0f, SpeedMax = 0f, Tau = 100f, Velocity = shipVel, Inherit = 1f,
+            SizeStart = 0.7f, SizeEnd = 1.1f, Draw = F.Draw.Glow, Intensity = 5f, CoolTime = 0.1f, HotColor = new Color(1f, 0.94f, 0.78f),
+            ColdColor = new Color(1f, 0.7f, 0.35f), VisibleRadius = 10f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.001f,
+        }, mouth + dir * 0.2f, along, "RamMuzzleFlash");
+        F.Burst(World, new F.Spec
+        {
+            Amount = 3, LifeMin = 0.1f, LifeMax = 0.16f, EmitBox = new Vector3(0.08f, 0, 0), Direction = Vector3.Up, Spread = 40f,
+            SpeedMin = 3f, SpeedMax = 7f, Tau = 0.3f, Velocity = shipVel, Inherit = 1f, SizeStart = 0.3f, SizeEnd = 0.7f, FadeIn = 0.01f, FadeOut = 0.5f,
+            Draw = F.Draw.Fireball, Heat = 10f, HeatBias = 0.35f, VisibleRadius = 12f, EmitTime = 0.05f, FixedFps = 60, SoftDistance = 0.3f, MinAngle = 0.0008f,
+        }, mouth + dir * 0.2f, along, "RamMuzzleFire");
 
         // launch puff: 12-16 cool white-grey puffs thrown 3-4 m along the axis, a cloud ~4 m wide, haze gone by ~7 s
         F.Burst(World, new F.Spec
         {
-            Amount = 15, LifeMin = 3.5f, LifeMax = 6.5f, EmitBox = new Vector3(0.25f, 0, 0), Direction = Vector3.Up, Spread = 38f,
-            SpeedMin = 5f, SpeedMax = 13f, Tau = 0.45f, Wind = wind, RiseStart = 0.4f, RiseEnd = 0.3f, Swirl = 0.5f,
-            SizeStart = 0.7f, SizeEnd = 3.4f, SizeRand = 0.35f, GrowthPow = 3f, FadeIn = 0.03f, FadeOut = 0.6f, Opacity = 0.55f,
+            Amount = 16, LifeMin = 3f, LifeMax = 6f, EmitBox = new Vector3(0.25f, 0, 0), Direction = Vector3.Up, Spread = 30f,
+            SpeedMin = 3f, SpeedMax = 9f, Tau = 0.4f, Wind = wind, RiseStart = 0.4f, RiseEnd = 0.3f, Swirl = 0.4f,
+            SizeStart = 0.7f, SizeEnd = 2.8f, SizeRand = 0.3f, GrowthPow = 3f, FadeIn = 0.03f, FadeOut = 0.7f, Opacity = 0.5f,
             ColorStart = new Color(0.62f, 0.6f, 0.57f), ColorEnd = new Color(0.8f, 0.79f, 0.77f),
-            Emission = 1.2f, EmissionDecay = 0.1f, EmissionCore = 0.8f, EmissionColor = new Color(1f, 0.6f, 0.25f), Translucency = 0.5f,
+            Emission = 0.8f, EmissionDecay = 0.08f, EmissionCore = 0.8f, EmissionColor = new Color(1f, 0.75f, 0.45f), Translucency = 0.5f,
             Velocity = shipVel, Inherit = 0.75f, VisibleRadius = 25f, EmitTime = 0.2f, SoftDistance = 0.6f,
         }, mouth + dir * 0.5f, along, "RamLaunchPuff");
 
@@ -314,10 +320,10 @@ public partial class PointDefenceLauncher : Node, IDefence
         Vector3 rear = mouth - dir * 2.5f;
         F.Burst(World, new F.Spec
         {
-            Amount = 8, LifeMin = 1.2f, LifeMax = 2.4f, EmitBox = new Vector3(0.15f, 0, 0), Direction = Vector3.Up, Spread = 16f,
-            SpeedMin = 5f, SpeedMax = 11f, Tau = 0.3f, Wind = wind, RiseStart = 0.3f, SizeStart = 0.4f, SizeEnd = 1.7f, GrowthPow = 2.5f,
-            FadeIn = 0.02f, FadeOut = 0.6f, Opacity = 0.45f, ColorStart = new Color(0.72f, 0.7f, 0.67f), ColorEnd = new Color(0.82f, 0.81f, 0.8f),
-            Emission = 1.5f, EmissionDecay = 0.06f, EmissionColor = new Color(1f, 0.6f, 0.3f), Translucency = 0.5f,
+            Amount = 7, LifeMin = 1.2f, LifeMax = 2.2f, EmitBox = new Vector3(0.15f, 0, 0), Direction = Vector3.Up, Spread = 14f,
+            SpeedMin = 4f, SpeedMax = 9f, Tau = 0.3f, Wind = wind, RiseStart = 0.3f, SizeStart = 0.4f, SizeEnd = 1.5f, GrowthPow = 2.5f,
+            FadeIn = 0.02f, FadeOut = 0.65f, Opacity = 0.4f, ColorStart = new Color(0.72f, 0.71f, 0.69f), ColorEnd = new Color(0.82f, 0.81f, 0.8f),
+            Emission = 0.4f, EmissionDecay = 0.05f, EmissionColor = new Color(1f, 0.8f, 0.55f), Translucency = 0.5f,
             Velocity = shipVel, Inherit = 0.75f, VisibleRadius = 15f, EmitTime = 0.2f, SoftDistance = 0.5f,
         }, rear, Explosion.BasisFromY(-dir), "RamRearVent");
 
@@ -326,12 +332,12 @@ public partial class PointDefenceLauncher : Node, IDefence
         // soot: a feathered ring on this cell's lip reaching onto the neighbouring covers, and the whole face greys
         var ring = new Decal
         {
-            TextureAlbedo = GD.Load<Texture2D>("res://assets/effects/soot_ring.png"), Size = new Vector3(0.7f, 0.35f, 0.7f),
-            Modulate = new Color(1, 1, 1, 0.55f), UpperFade = 0.3f, LowerFade = 0.3f,
+            TextureAlbedo = GD.Load<Texture2D>("res://assets/effects/soot_ring.png"), Size = new Vector3(0.95f, 0.35f, 0.95f),
+            Modulate = new Color(1, 1, 1, 0.9f), UpperFade = 0.3f, LowerFade = 0.3f,
         };
         c.Mouth.AddChild(ring);
         ring.GlobalTransform = new Transform3D(along, mouth - dir * 0.04f);
-        _faceSoot = Mathf.Min(_faceSoot + 0.09f, 0.7f);
+        _faceSoot = Mathf.Min(_faceSoot + 0.15f, 0.7f);
         if (_face == null && _muzzle != null)
         {
             _face = new Decal

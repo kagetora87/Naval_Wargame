@@ -229,7 +229,6 @@ ram_tubes = []
 e = Part("SeaRAM_Elev")
 A = Vector((0, 18.1, 29.5))
 e.cyl(A + Vector((-0.65, 0, 0)), A + Vector((0.65, 0, 0)), 0.18, PAINT, seg=10)
-e.box(A + Vector((0, 0.05, -0.2)), (1.1, 0.9, 2.0), PAINT, chamfer=0.08)    # 11-cell launcher box
 for k in range(11):
     row = 0 if k < 4 else (1 if k < 8 else 2)
     col = [k, k - 4, k - 8][row]
@@ -242,6 +241,11 @@ e.dome(A + Vector((0, 1.6, 0.1)), 0.5, DOME, seg=20, rings=6)
 e.box(A + Vector((-0.62, 0.9, -0.1)), (0.25, 0.3, 0.45), PAINT, chamfer=0.04)    # FLIR box
 e.box(A + Vector((-0.62, 0.9, -0.33)), (0.18, 0.18, 0.02), GLASS)
 sre = e.build(str_ob, tuple(A))
+# The 11-cell launcher box is built on its own, bored, then merged into SeaRAM_Elev (a boolean on the whole
+# part would also "solve" the open radome dome against its cylinder and drop the cylinder).
+bx = Part("SeaRAM_BoxTmp")
+bx.box(A + Vector((0, 0.05, -0.2)), (1.1, 0.9, 2.0), PAINT, chamfer=0.08)
+box_ob = bx.build(str_ob, tuple(A))
 # Real tube bores: each of the 11 tubes is cut 0.5 m into the box front (boolean), so a fired cell is a dark hole
 # with depth. The bore walls and back go black.
 TUBE_R, TUBE_DEPTH = 0.1, 0.5
@@ -258,22 +262,34 @@ for k, (x, y) in enumerate(ram_tubes):
     _b.to_mesh(_me); _b.free()
     _co = _bpy.data.objects.new("ram_cut", _me); _bpy.context.scene.collection.objects.link(_co)
     _bpy.context.view_layer.update()
-    _m = sre.modifiers.new("cut", 'BOOLEAN'); _m.operation = 'DIFFERENCE'; _m.solver = 'EXACT'; _m.object = _co
-    _bpy.context.view_layer.objects.active = sre
+    _m = box_ob.modifiers.new("cut", 'BOOLEAN'); _m.operation = 'DIFFERENCE'; _m.solver = 'EXACT'; _m.object = _co
+    _bpy.context.view_layer.objects.active = box_ob
     _bpy.ops.object.modifier_apply(modifier=_m.name)
     _bpy.data.objects.remove(_co, do_unlink=True); _bpy.data.meshes.remove(_me)
-for _i, _mm in enumerate(sre.data.materials):           # the boolean can leave an empty slot from the cutter
+for _i, _mm in enumerate(box_ob.data.materials):           # the boolean can leave an empty slot from the cutter
     if _mm is None:
-        sre.data.materials[_i] = _mat("M_Black")
-if "M_Black" not in [m.name for m in sre.data.materials]:
-    sre.data.materials.append(_mat("M_Black"))
-_bi = [m.name for m in sre.data.materials].index("M_Black")
+        box_ob.data.materials[_i] = _mat("M_Black")
+if "M_Black" not in [m.name for m in box_ob.data.materials]:
+    box_ob.data.materials.append(_mat("M_Black"))
+_bi = [m.name for m in box_ob.data.materials].index("M_Black")
 _face_y = -(A.z - 1.2)                                   # Blender y of the box front face
-for _p in sre.data.polygons:
-    _c = sre.matrix_world @ _p.center
+for _p in box_ob.data.polygons:
+    _c = box_ob.matrix_world @ _p.center
     if _c.y < _face_y - 0.004 and _c.y > _face_y - TUBE_DEPTH - 0.01 and abs(_c.x) < 0.5 and 18.1 - 0.4 < _c.z < 18.1 + 0.5:
         if any((Vector((_c.x - tx, _c.z - (18.15 + ty))).length < TUBE_R + 0.004) for tx, ty in ram_tubes):
             _p.material_index = _bi
+# merge the bored box into SeaRAM_Elev (same origin), remapping material slots by name
+_names = [m.name for m in sre.data.materials]
+for _mm in box_ob.data.materials:
+    if _mm.name not in _names:
+        sre.data.materials.append(_mm); _names.append(_mm.name)
+_map = [_names.index(m.name) for m in box_ob.data.materials]
+_bmj = _bmesh.new(); _bmj.from_mesh(sre.data); _n0 = len(_bmj.faces)
+_bmj.from_mesh(box_ob.data); _bmj.faces.ensure_lookup_table()
+for _f in _bmj.faces[_n0:]:
+    _f.material_index = _map[_f.material_index]
+_bmj.to_mesh(sre.data); _bmj.free()
+_bpy.data.objects.remove(box_ob, do_unlink=True)
 # The round in each tube: seeker dome and the first of the body, its own object so a fired cell can hide it.
 for k, (x, y) in enumerate(ram_tubes):
     c = A + Vector((x, 0.05 + y, 0))
