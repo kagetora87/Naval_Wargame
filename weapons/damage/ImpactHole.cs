@@ -10,6 +10,8 @@ public enum HullMetal { Steel, Aluminium }
 /// <summary>How big a mark a weapon leaves (spec docs/specs/impact_hole_design_spec.md section 2).</summary>
 public sealed class HoleSpec
 {
+    /// <summary>Heat glow of a steel edge: brightness (1 = missile warhead) and how many times faster it cools.</summary>
+    public float Glow = 1f, GlowRate = 1f;
     public string Name = "heavy";
     public float DiameterMin = 2.5f, DiameterMax = 3.5f;
     public float AspectMin = 1.0f, AspectMax = 1.5f;
@@ -42,6 +44,7 @@ public sealed class HoleSpec
         Name = "gun", DiameterMin = 0.1f, DiameterMax = 0.3f, AspectMax = 1.2f, PetalsMin = 0, PetalsMax = 0, InwardMin = 1f, InwardMax = 1f,
         RadialC = 2.5f, StreakMin = 2f, StreakMax = 4f, Smoke = 0f, Fire = 0f, SecondaryMin = 0, SecondaryMax = 0, Vent = false, Cavity = "Light",
         FireDuration = 0f,
+        Glow = 0.35f, GlowRate = 8f,      // a 0.45 kg burst: the edge is dull red for a few seconds, not a lamp for a minute
     };
 
     /// <summary>Any other warhead: diameter = 0.18 x kg^0.59 (spec estimate), everything else scaled from the heavy class.</summary>
@@ -654,7 +657,7 @@ public partial class ImpactHole : Node3D
         if (_glowT >= 0f && _lip != null)
         {
             _glowT += dt;
-            float t = _glowT;
+            float t = _glowT * Spec.GlowRate;
             Color c; float b;
             if (t < 2f) { c = new Color(1f, 0.745f, 0.353f); b = 1f; }
             else if (t < 8f) { float k = (t - 2f) / 6f; c = new Color(1f, 0.745f, 0.353f).Lerp(new Color(1f, 0.51f, 0.157f), k); b = Mathf.Lerp(1f, 0.6f, k); }
@@ -662,7 +665,7 @@ public partial class ImpactHole : Node3D
             else if (t < 45f) { float k = (t - 20f) / 25f; c = new Color(0.86f, 0.2f, 0.08f).Lerp(new Color(0.47f, 0.08f, 0.04f), k); b = Mathf.Lerp(0.3f, 0.1f, k); }
             else { float k = Mathf.Clamp((t - 45f) / 25f, 0f, 1f); c = new Color(0.47f, 0.08f, 0.04f); b = Mathf.Lerp(0.1f, 0f, k); }
             if (Metal == HullMetal.Aluminium) b = t < 1f ? 0.15f * (1f - t) : 0f;     // almost no glow: light comes from the fire inside
-            _lip.SetShaderParameter("glow", b);
+            _lip.SetShaderParameter("glow", b * Spec.Glow);
             _lip.SetShaderParameter("glow_color", c);
             _lip.SetShaderParameter("fire", burning ? Fire.Level : 0f);
         }

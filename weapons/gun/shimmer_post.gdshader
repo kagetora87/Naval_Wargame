@@ -23,8 +23,8 @@ void fragment() {
 	float life = 1.0 - UV.y;
 	float s = clamp(edge * life * life * fade, 0.0, 1.0);
 	vec2 px = FRAGCOORD.xy;
-	vec2 n = texture(noise_tex, px / 90.0 + vec2(-TIME * boil * 0.11, TIME * 0.07)).rg
-	       + texture(noise_tex, px / 37.0 + vec2(TIME * boil * 0.17, -TIME * 0.05)).gr * 0.6;
+	vec2 n = texture(noise_tex, px / 230.0 + vec2(-TIME * boil * 0.11, TIME * 0.07)).rg
+	       + texture(noise_tex, px / 95.0 + vec2(TIME * boil * 0.17, -TIME * 0.05)).gr * 0.6;
 	n = (n / 1.6 - 0.5) * 2.0;
 	vec2 uv = SCREEN_UV + n * 4.0 * offset_px * s * SCREEN_PIXEL_SIZE;
 	vec3 c = textureLod(screen_tex, clamp(uv, vec2(0.001), vec2(0.999)), 0.0).rgb;

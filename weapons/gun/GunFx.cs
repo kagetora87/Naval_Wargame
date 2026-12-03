@@ -36,23 +36,16 @@ public static class GunFx
         world.AddChild(spike);
         // the flame cone runs base z=0 -> tip z=1; point +Z along the barrel
         spike.GlobalTransform = new Transform3D(Basis.LookingAt(-dir, Vector3.Up) * Basis.FromScale(new Vector3(0.3f * k, 0.3f * k, 2.0f * k)), at);   // scale along the cone's own axes (Basis.Scaled scales in world axes and flattens it to a disc)
-        F.FreeAfter(spike, ft * 0.6f);
-        // side petals: hot gas spilling round the muzzle brake
-        F.Burst(world, new F.Spec
-        {
-            Amount = 8, LifeMin = ft * 0.8f, LifeMax = ft * 1.3f, EmitBox = Vector3.Zero, Direction = Vector3.Up, Spread = 70f, SpeedMin = 15f * k, SpeedMax = 30f * k,
-            Tau = 0.05f, SizeStart = 0.35f * k, SizeEnd = 0.6f * k, GrowthPow = 1f, FadeIn = 0.01f, FadeOut = 0.5f, Draw = F.Draw.Fireball, Heat = 11f, HeatBias = 0.2f,
-            Velocity = shipVel, Inherit = 1f, VisibleRadius = 10f, EmitTime = 0f, FixedFps = 60,
-        }, at + dir * 0.25f * k, along, "GunFlashPetals");
-        F.Light(world, at + dir * 0.6f, new Color(1f, 0.85f, 0.6f), 12f * k, 9f, ft * 0.4f, ft * 1.5f);
+        F.FreeAfter(spike, ft);      // particle bursts start a frame or two late on a real GPU: the cone covers the gap
+        F.Light(world, at + dir * 0.6f, new Color(1f, 0.85f, 0.6f), 12f * k, 5f, ft * 0.4f, ft);
         // faint smoke: a pale puff, 1 m growing to 3 m, gone in about 1.5 s, carried a little by the muzzle blast
         if (s.MuzzleSmoke > 0.01f)
             F.Burst(world, new F.Spec
             {
-                Amount = 6, LifeMin = 1.2f, LifeMax = 1.8f, EmitBox = new Vector3(0.15f, 0, 0), Direction = Vector3.Up, Spread = 12f, SpeedMin = 6f, SpeedMax = 14f,
-                Tau = 0.25f, Wind = F.WindVelocity(), Velocity = shipVel, Inherit = 0.4f, RiseStart = 0.4f, RiseEnd = 0.3f, Swirl = 0.4f,
-                SizeStart = 0.9f, SizeEnd = 3f, SizeRand = 0.3f, GrowthPow = 1.6f, FadeIn = 0.03f, FadeOut = 0.7f, Opacity = s.MuzzleSmoke,
-                ColorStart = new Color(0.72f, 0.71f, 0.69f), ColorEnd = new Color(0.8f, 0.8f, 0.79f), Translucency = 0.6f,
+                Amount = 6, LifeMin = 1.0f, LifeMax = 1.5f, EmitBox = new Vector3(0.15f, 0, 0), Direction = Vector3.Up, Spread = 14f, SpeedMin = 2f, SpeedMax = 4f,
+                Tau = 0.25f, Wind = F.WindVelocity(), Velocity = shipVel, Inherit = 0.8f, RiseStart = 0.4f, RiseEnd = 0.3f, Swirl = 0.4f,
+                SizeStart = 0.9f, SizeEnd = 2.6f, SizeRand = 0.3f, GrowthPow = 1.6f, FadeIn = 0.05f, FadeOut = 0.8f, Opacity = s.MuzzleSmoke,
+                ColorStart = new Color(0.62f, 0.62f, 0.61f), ColorEnd = new Color(0.7f, 0.7f, 0.7f), Translucency = 0.6f,
                 VisibleRadius = 12f, EmitTime = 0.06f, SoftDistance = 0.3f, FixedFps = 30,
             }, at + dir * 0.8f, along, "GunSmoke");
         Sfx.Play(world, Report, at);
@@ -64,12 +57,12 @@ public static class GunFx
     public static void Airburst(Node world, Vector3 p, Vector3 dir, float coneDeg, float reach)
     {
         Basis along = Explosion.BasisFromY(dir);
-        F.Light(world, p, new Color(1f, 0.82f, 0.55f), 14f, 8f, 0.03f, 0.08f);
+        F.Light(world, p, new Color(1f, 0.82f, 0.55f), 14f, 5f, 0.03f, 0.08f);
         F.Burst(world, new F.Spec
         {
             Amount = 2, LifeMin = 0.08f, LifeMax = 0.09f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Tau = 100f,
             SizeStart = 1.3f, SizeEnd = 1.8f, Draw = F.Draw.Glow, Intensity = 6f, CoolTime = 0.09f, HotColor = new Color(1f, 0.93f, 0.8f),
-            ColdColor = new Color(1f, 0.6f, 0.25f), VisibleRadius = 15f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.004f,
+            ColdColor = new Color(1f, 0.6f, 0.25f), VisibleRadius = 15f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.005f,
         }, p, default, "GunBurstFlash");
         // dark grey puff, 1.5 m growing to 4 m, gone in about 3 s
         F.Burst(world, new F.Spec
@@ -77,15 +70,15 @@ public static class GunFx
             Amount = 7, LifeMin = 2.4f, LifeMax = 3.2f, EmitBox = new Vector3(0.3f, 0, 0), Direction = Vector3.Up, Spread = 80f, SpeedMin = 1f, SpeedMax = 3f,
             Tau = 0.4f, Wind = F.WindVelocity(), RiseStart = 0.3f, RiseEnd = 0.2f, Swirl = 0.4f, SizeStart = 1.4f, SizeEnd = 4f, SizeRand = 0.3f, GrowthPow = 1.5f,
             FadeIn = 0.02f, FadeOut = 0.6f, Opacity = 0.8f, ColorStart = new Color(0.2f, 0.19f, 0.18f), ColorEnd = new Color(0.38f, 0.37f, 0.36f),
-            Emission = 2f, EmissionDecay = 0.08f, EmissionCore = 0.7f, Translucency = 0.3f, VisibleRadius = 20f, EmitTime = 0.03f, SoftDistance = 0.5f,
-            FixedFps = 30, MinAngle = 0.003f,
+            Translucency = 0.3f, VisibleRadius = 20f, EmitTime = 0.03f, SoftDistance = 0.5f,
+            FixedFps = 30, MinAngle = 0.005f,
         }, p, along, "GunBurstSmoke");
         // fragments: fast short streaks in the forward cone
         F.Burst(world, new F.Spec
         {
-            Amount = 60, LifeMin = 0.05f, LifeMax = 0.1f, EmitBox = Vector3.Zero, Direction = Vector3.Up, Spread = coneDeg, SpeedMin = 150f, SpeedMax = 260f,
+            Amount = 40, LifeMin = 0.07f, LifeMax = 0.13f, EmitBox = Vector3.Zero, Direction = Vector3.Up, Spread = coneDeg, SpeedMin = 150f, SpeedMax = 260f,
             Tau = 0.3f, SizeStart = 0.05f, SizeEnd = 0.03f, AlignVelocity = true, Stretch = 0.004f, Draw = F.Draw.Spark, Intensity = 9f, CoolTime = 0.1f,
-            MinAngle = 0.0009f, VisibleRadius = reach + 10f, EmitTime = 0f, FloorY = 0f, FixedFps = 60,
+            MinAngle = 0.002f, VisibleRadius = reach + 10f, EmitTime = 0f, FloorY = 0f, FixedFps = 60,
         }, p, along, "GunFragments");
         Pepper(world, p, dir, coneDeg, reach * 2.6f);
         Sfx.Play(world, BurstSound, p);
@@ -110,9 +103,9 @@ public static class GunFx
         F.Burst(world, new F.Spec
         {
             Amount = 220, LifeMin = 0.35f, LifeMax = 0.6f, EmitSphere = false, EmitBox = new Vector3(wid * 0.5f, 0f, len * 0.5f), Direction = Vector3.Up, Spread = 12f,
-            SpeedMin = 1.8f, SpeedMax = 3.2f, Tau = 6f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.18f, SizeEnd = 0.4f, SizeRand = 0.4f, GrowthPow = 1f,
+            SpeedMin = 1.8f, SpeedMax = 3.2f, Tau = 6f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.22f, SizeEnd = 0.5f, SizeRand = 0.4f, GrowthPow = 1f,
             FadeIn = 0.02f, FadeOut = 0.5f, Opacity = 0.95f, ColorStart = new Color(0.95f, 0.96f, 0.98f), ColorEnd = new Color(0.92f, 0.94f, 0.96f),
-            Roundness = 0.5f, Translucency = 0.6f, VisibleRadius = far + 10f, EmitTime = 0.15f, FloorY = -0.1f, MinAngle = 0.0012f, FixedFps = 30,
+            Roundness = 0.5f, Translucency = 0.6f, VisibleRadius = far + 10f, EmitTime = 0.15f, FloorY = -0.1f, MinAngle = 0.002f, FixedFps = 30,
         }, centre, basis, "GunPepper");
     }
 
@@ -121,9 +114,9 @@ public static class GunFx
     {
         F.Burst(world, new F.Spec
         {
-            Amount = 8, LifeMin = 0.1f, LifeMax = 0.3f, EmitBox = Vector3.Zero, Direction = Vector3.Up, Spread = 60f, SpeedMin = 4f, SpeedMax = 12f, Tau = 1f,
+            Amount = 12, LifeMin = 0.1f, LifeMax = 0.3f, EmitBox = Vector3.Zero, Direction = Vector3.Up, Spread = 60f, SpeedMin = 4f, SpeedMax = 12f, Tau = 1f,
             Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.03f, SizeEnd = 0.02f, AlignVelocity = true, Stretch = 0.01f, Draw = F.Draw.Spark,
-            Intensity = 8f, CoolTime = 0.25f, MinAngle = 0.0008f, VisibleRadius = 12f, EmitTime = 0.02f, FixedFps = 60,
+            Intensity = 8f, CoolTime = 0.25f, MinAngle = 0.0016f, VisibleRadius = 12f, EmitTime = 0.02f, FixedFps = 60,
         }, at, Explosion.BasisFromY(normal), "FragSparks");
     }
 
@@ -131,34 +124,49 @@ public static class GunFx
     public static void ShipImpact(Node world, Vector3 at, Vector3 normal)
     {
         Basis outward = Explosion.BasisFromY(normal);
-        F.Light(world, at + normal * 0.8f, new Color(1f, 0.82f, 0.55f), 14f, 9f, 0.03f, 0.1f);
+        F.Light(world, at + normal * 0.8f, new Color(1f, 0.82f, 0.55f), 10f, 5f, 0.03f, 0.08f);
         F.Burst(world, new F.Spec
         {
             Amount = 2, LifeMin = 0.08f, LifeMax = 0.09f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Tau = 100f,
             SizeStart = 1.5f, SizeEnd = 2f, Draw = F.Draw.Glow, Intensity = 6f, CoolTime = 0.09f, HotColor = new Color(1f, 0.93f, 0.8f),
-            ColdColor = new Color(1f, 0.6f, 0.25f), VisibleRadius = 15f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.004f,
+            ColdColor = new Color(1f, 0.6f, 0.25f), VisibleRadius = 15f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.005f,
         }, at + normal * 0.4f, default, "GunHitFlash");
         F.Burst(world, new F.Spec
         {
-            Amount = 8, LifeMin = 2.4f, LifeMax = 3.2f, EmitBox = new Vector3(0.3f, 0, 0), Direction = Vector3.Up, Spread = 35f, SpeedMin = 2f, SpeedMax = 5f,
+            Amount = 8, LifeMin = 2.4f, LifeMax = 3.2f, EmitBox = new Vector3(0.3f, 0, 0), Direction = Vector3.Up, Spread = 35f, SpeedMin = 3f, SpeedMax = 7f,
             Tau = 0.5f, Wind = F.WindVelocity(), RiseStart = 0.5f, RiseEnd = 0.4f, Swirl = 0.4f, SizeStart = 1.6f, SizeEnd = 5f, SizeRand = 0.3f, GrowthPow = 1.6f,
-            FadeIn = 0.02f, FadeOut = 0.6f, Opacity = 0.7f, ColorStart = new Color(0.32f, 0.31f, 0.3f), ColorEnd = new Color(0.55f, 0.55f, 0.54f),
-            Emission = 2f, EmissionDecay = 0.08f, EmissionCore = 0.7f, Translucency = 0.35f, VisibleRadius = 25f, EmitTime = 0.05f, SoftDistance = 0.4f,
+            FadeIn = 0.02f, FadeOut = 0.6f, Opacity = 0.7f, ColorStart = new Color(0.42f, 0.42f, 0.42f), ColorEnd = new Color(0.56f, 0.56f, 0.56f),
+            Translucency = 0.35f, VisibleRadius = 25f, EmitTime = 0.05f, SoftDistance = 0.4f,
             FixedFps = 30, MinAngle = 0.003f, AlwaysProcess = true,
         }, at + normal * 0.8f, outward, "GunHitSmoke");
         F.Burst(world, new F.Spec
         {
             Amount = 24, LifeMin = 0.2f, LifeMax = 0.6f, EmitBox = Vector3.Zero, Direction = Vector3.Up, Spread = 60f, SpeedMin = 10f, SpeedMax = 30f, Tau = 1f,
             Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.05f, SizeEnd = 0.03f, AlignVelocity = true, Stretch = 0.008f, Draw = F.Draw.Spark,
-            Intensity = 9f, CoolTime = 0.4f, MinAngle = 0.0008f, VisibleRadius = 30f, EmitTime = 0.03f, FloorY = -0.3f, FixedFps = 60,
+            Intensity = 9f, CoolTime = 0.4f, MinAngle = 0.0016f, VisibleRadius = 30f, EmitTime = 0.03f, FloorY = -0.3f, FixedFps = 60,
         }, at + normal * 0.2f, outward, "GunHitSparks");
         Sfx.Play(world, HullHit, at);
     }
 
-    /// <summary>A shell landing in the sea: a thin white column about 4 m high.</summary>
+    /// <summary>A shell landing in the sea: a thin white column about 4 m high and 1.5 m wide that rises in
+    /// 0.3 s and has collapsed by 1.2 s, and a 3 m patch of foam and mist that lingers about 3 s.</summary>
     public static void SeaSplash(Node world, Vector3 at)
     {
-        Splash.Water(world, at with { Y = 0f }, 0.07f);
-        Sfx.Play(world, SplashSound, at with { Y = 0f });
+        at = at with { Y = 0f };
+        F.Burst(world, new F.Spec
+        {
+            Amount = 30, LifeMin = 0.8f, LifeMax = 1.2f, EmitBox = new Vector3(0.3f, 0, 0), Direction = Vector3.Up, Spread = 6f, SpeedMin = 4f, SpeedMax = 10.5f,
+            Tau = 6f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.45f, SizeEnd = 1.3f, SizeRand = 0.3f, GrowthPow = 1.5f, FadeIn = 0.02f, FadeOut = 0.45f,
+            Opacity = 0.9f, ColorStart = new Color(0.93f, 0.95f, 0.97f), ColorEnd = new Color(0.9f, 0.92f, 0.95f), Roundness = 0.6f, Translucency = 0.8f,
+            FloorY = -0.3f, VisibleRadius = 25f, EmitTime = 0.1f, MinAngle = 0.003f, FixedFps = 30,
+        }, at, default, "GunSplashColumn");
+        F.Burst(world, new F.Spec
+        {
+            Amount = 7, LifeMin = 2.4f, LifeMax = 3.2f, EmitBox = new Vector3(0.8f, 0.1f, 0), Direction = Vector3.Up, Spread = 85f, SpeedMin = 0.4f, SpeedMax = 1.2f,
+            Tau = 1f, Wind = F.WindVelocity(0.4f), SizeStart = 1.2f, SizeEnd = 3.2f, FadeIn = 0.12f, FadeOut = 0.7f, Opacity = 0.5f,
+            ColorStart = new Color(0.92f, 0.94f, 0.96f), ColorEnd = new Color(0.9f, 0.92f, 0.95f), Translucency = 0.9f, VisibleRadius = 25f, EmitTime = 0.3f,
+            MinAngle = 0.003f, FixedFps = 30,
+        }, at + Vector3.Up * 0.3f, default, "GunSplashFoam");
+        Sfx.Play(world, SplashSound, at);
     }
 }
