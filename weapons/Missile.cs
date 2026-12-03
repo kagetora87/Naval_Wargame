@@ -52,6 +52,7 @@ public partial class Missile : Node3D
 
     public const float BurnTime = 2.9f, SepTime = 3.2f;
     public float TubeLength = 4.3f;
+    private float _exitT;
 
     public static Missile Create(Transform3D tube)
     {
@@ -368,12 +369,20 @@ public partial class Missile : Node3D
                 _light.QueueFree();
             }
         }
-        else if (T < 0.4f)
+        else if (Phase == "tube")
         {
-            // ignition: flame grows from the nozzle over the first 0.15 s
-            float k = Mathf.Clamp(T / 0.15f, 0.2f, 1f);
-            _flameOuter.Scale = new Vector3(0.36f, 0.36f, 7.5f * k);
-            _flameCore.Scale = new Vector3(0.13f, 0.13f, 3f * k);
+            // inside the canister the jet is cut short at the rear membrane: a short, fat stub (the backblast
+            // burst at the rear does the rest); it only stretches out once the missile is clear
+            float k = Mathf.Clamp(T / 0.08f, 0.3f, 1f);
+            _flameOuter.Scale = new Vector3(0.45f, 0.45f, 2.2f * k);
+            _flameCore.Scale = new Vector3(0.16f, 0.16f, 1f * k);
+            _exitT = T;
+        }
+        else if (T - _exitT < 0.25f)
+        {
+            float k = Mathf.Clamp((T - _exitT) / 0.25f, 0f, 1f);
+            _flameOuter.Scale = new Vector3(Mathf.Lerp(0.45f, 0.36f, k), Mathf.Lerp(0.45f, 0.36f, k), Mathf.Lerp(2.2f, 7.5f, k));
+            _flameCore.Scale = new Vector3(Mathf.Lerp(0.16f, 0.13f, k), Mathf.Lerp(0.16f, 0.13f, k), Mathf.Lerp(1f, 3f, k));
         }
     }
 

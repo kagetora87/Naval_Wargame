@@ -124,13 +124,13 @@ public partial class NsmLauncher : Node
         // ---- backblast out of the rear: flame tongue (0.5 s), fire puffs, membrane fragments, brown smoke
         var tongue = F.Flame(7f, new Color(1f, 0.93f, 0.78f), new Color(1f, 0.62f, 0.2f), new Color(0.95f, 0.28f, 0.05f), 0f);
         World.AddChild(tongue);
-        tongue.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up).Scaled(new Vector3(0.55f, 0.55f, 6f)), rear);
-        var tongueLife = new FlameFade { Flame = tongue, Hold = 0.25f, Fade = 0.35f, Length = 6f, Radius = 0.55f, Ship = Ship };
+        tongue.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up).Scaled(new Vector3(0.9f, 0.9f, 2.6f)), rear);
+        var tongueLife = new FlameFade { Flame = tongue, Hold = 0.2f, Fade = 0.3f, Length = 2.6f, Radius = 0.9f, Ship = Ship };
         World.AddChild(tongueLife);
         F.Burst(World, new F.Spec
         {
-            Amount = 12, LifeMin = 0.6f, LifeMax = 1.1f, EmitBox = new Vector3(0.35f, 0, 0), Direction = Vector3.Up, Spread = 20f,
-            SpeedMin = 14f, SpeedMax = 28f, Tau = 0.25f, Wind = wind, RiseStart = 2f, SizeStart = 1.4f, SizeEnd = 4f, GrowthPow = 2f,
+            Amount = 22, LifeMin = 0.5f, LifeMax = 1.1f, EmitBox = new Vector3(0.45f, 0, 0), Direction = Vector3.Up, Spread = 35f,
+            SpeedMin = 8f, SpeedMax = 24f, Tau = 0.25f, Wind = wind, RiseStart = 2f, SizeStart = 1.6f, SizeEnd = 4.5f, GrowthPow = 2f,
             FadeIn = 0.01f, FadeOut = 0.3f, Draw = F.Draw.Fireball, Heat = 10f, HeatBias = 0.1f, VisibleRadius = 40f, EmitTime = 0.2f, FixedFps = 60,
         }, rear, backward, "BackblastFire");
         F.Burst(World, new F.Spec

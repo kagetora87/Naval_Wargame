@@ -121,6 +121,7 @@ public partial class OceanTest
             await UntilGame(t0 + 0.08f); if (Want("a")) await NsmShot($"{tag}_01_ignition", cell.Mouth.GlobalPosition + Vector3.Up * 1f, yaw1, 18f, -8f);
             await UntilGame(t0 + 0.25f); if (Want("b")) await NsmShot($"{tag}_02_exit", cell.Mouth.GlobalPosition + flat * 3f + Vector3.Up * 1.5f, yaw1, 24f, -8f);
             await UntilGame(t0 + 0.6f); if (Want("c")) await NsmShot($"{tag}_03_clear", cell.Mouth.GlobalPosition + flat * 10f + Vector3.Up * 4f, yaw1, 50f, -8f);
+            if (only != "" && only.All(ch => ch <= 'c')) { GetTree().Quit(); return; }
             Missile m = GetChildren().OfType<Missile>().LastOrDefault();
             await UntilGame(t0 + 1.6f);
             if (m != null && Want("d")) await NsmShot($"{tag}_04_boost_side", (m.GlobalPosition + cell.Mouth.GlobalPosition) * 0.5f, YawTo(-f + flat * 0.1f), 320f, -6f);
