@@ -1,7 +1,9 @@
 shader_type spatial;
 // Hot sparks, embers and glow points: additive, unshaded, velocity-stretched when the process shader aligns Y
 // to the velocity. Brightness cools with age (white -> orange -> dull red).
-render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
+// fog_disabled: distance fog on an additive quad adds haze over the whole card, which shows as a pale square
+// around every far flash.
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabled, fog_disabled;
 
 uniform float intensity = 6.0;
 uniform float cool_time = 0.8;        // s to cool to dull red
@@ -39,7 +41,7 @@ void fragment() {
 	vec2 c = UV * 2.0 - 1.0;
 	float d = length(c * vec2(1.0, aligned ? 1.0 : 1.0));
 	// falls to exactly zero at the quad edge (a plain gaussian leaves a faint square on big flashes)
-	float core = max(exp(-d * d * 7.0) - exp(-7.0), 0.0) * smoothstep(1.0, 0.8, d);
+	float core = max(exp(-d * d * 7.0) - exp(-7.0), 0.0) * (1.0 - smoothstep(0.8, 1.0, d));
 	float t = clamp(v_age / cool_time, 0.0, 1.0);
 	vec3 col = mix(hot_color, cold_color, t);
 	float fl = 1.0 - flicker * 0.5 * (1.0 + sin(TIME * 23.0 + v_seed * 17.0));

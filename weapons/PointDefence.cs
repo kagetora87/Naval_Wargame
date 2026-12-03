@@ -312,9 +312,9 @@ public partial class PointDefenceLauncher : Node, IDefence
         {
             Amount = 16, LifeMin = 3f, LifeMax = 6f, EmitBox = new Vector3(0.25f, 0, 0), Direction = Vector3.Up, Spread = 30f,
             SpeedMin = 3f, SpeedMax = 9f, Tau = 0.4f, Wind = wind, RiseStart = 0.4f, RiseEnd = 0.3f, Swirl = 0.4f,
-            SizeStart = 0.7f, SizeEnd = 2.8f, SizeRand = 0.3f, GrowthPow = 3f, FadeIn = 0.03f, FadeOut = 0.7f, Opacity = 0.6f, MinAngle = 0.0045f,
+            SizeStart = 0.7f, SizeEnd = 2.8f, SizeRand = 0.3f, GrowthPow = 3f, FadeIn = 0.03f, FadeOut = 0.7f, Opacity = 0.85f, Density = 1.5f, MinAngle = 0.006f,
             ColorStart = new Color(0.62f, 0.6f, 0.57f), ColorEnd = new Color(0.8f, 0.79f, 0.77f),
-            Emission = 0.8f, EmissionDecay = 0.08f, EmissionCore = 0.8f, EmissionColor = new Color(1f, 0.75f, 0.45f), Translucency = 0.5f,
+            Emission = 0.25f, EmissionDecay = 0.05f, EmissionCore = 0.8f, EmissionColor = new Color(1f, 0.85f, 0.65f), Translucency = 0.5f,
             Velocity = shipVel, Inherit = 0.75f, VisibleRadius = 25f, EmitTime = 0.2f, SoftDistance = 0.6f,
         }, mouth + dir * 0.5f, along, "RamLaunchPuff");
 
@@ -325,7 +325,7 @@ public partial class PointDefenceLauncher : Node, IDefence
             Amount = 7, LifeMin = 1.2f, LifeMax = 2.2f, EmitBox = new Vector3(0.15f, 0, 0), Direction = Vector3.Up, Spread = 14f,
             SpeedMin = 4f, SpeedMax = 9f, Tau = 0.3f, Wind = wind, RiseStart = 0.3f, SizeStart = 0.4f, SizeEnd = 1.5f, GrowthPow = 2.5f,
             FadeIn = 0.02f, FadeOut = 0.65f, Opacity = 0.4f, ColorStart = new Color(0.72f, 0.71f, 0.69f), ColorEnd = new Color(0.82f, 0.81f, 0.8f),
-            Emission = 0.4f, EmissionDecay = 0.05f, EmissionColor = new Color(1f, 0.8f, 0.55f), Translucency = 0.5f,
+            Emission = 0.12f, EmissionDecay = 0.04f, EmissionColor = new Color(1f, 0.85f, 0.65f), Translucency = 0.5f,
             Velocity = shipVel, Inherit = 0.75f, VisibleRadius = 15f, EmitTime = 0.2f, SoftDistance = 0.5f,
         }, rear, Explosion.BasisFromY(-dir), "RamRearVent");
 

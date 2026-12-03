@@ -56,6 +56,13 @@ zero-padded or not. Cut the tube bores for real (boolean) so an empty cell has d
   real size are 1-5 px from 800-1000 m and vanish in sun glitter. Give every part an on-screen floor through
   `Spec.MinAngle` (radians; at 1080p and 45 deg fov, 0.001 rad is 1.3 px): trail 0.0026 (3-4 px) at opacity 0.5,
   kill flash 0.045, fireball 0.018, puff 0.014. Up close the real sizes still apply.
+- Additive cards (flashes, glows, sparks) need `fog_disabled`: distance fog is added over the whole quad and shows as
+  a pale square around every far flash. It only shows on the real GPU at 1-2.5 km, not in close shots.
+- Do not let the capture script change the render scale on the PC (the 10% between-shot speed-up is cloud only):
+  the window looks broken to anyone watching.
+- Remote Control requests are checked on the PC: word them as game screenshot / frame-rate tasks, and a push from the
+  PC needs Takeru to type the word in the thread himself (pictures come back on the `terrain-captures` branch,
+  built with a temporary index so the working folder is untouched).
 - Smoke that must read over open sea from above has to be light grey (albedo 0.45-0.8). A dark grey puff
   (0.26-0.55) could not be told from the water at 1000 m.
 - A trail on something fast needs a particle budget of about 3 x speed (m/s) x life (s) / 3, or it turns into

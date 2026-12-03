@@ -102,3 +102,6 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-02 | Finish the point-defence interceptor | Trail and airburst readable from RTS height (on-screen size floors, light grey puff, debris trail budget), burst-only test run, salvo test fix | 17 |
 | 2026-12-02 | Finish the point-defence interceptor | LCS 2 rebuild with the fixed launcher script (27 min background bake), install, launcher/intercept/miss cloud captures | 11 |
 | 2026-12-02 | Finish the point-defence interceptor | Critic pass 1 (10 findings, 9 kept) and fixes: debris streak, fireball, flash, self-destruct blink, nozzle glow quad, nose dome, launch puff, launcher rims and ribs (24 min background bake), captures | 30 |
+| 2026-12-03 | Finish the point-defence interceptor | PC capture and FPS runs through Remote Control (6 picture runs, 1 FPS run, about 2 min of launches; one refused request, one parked session overnight), FPS run mode, picture transfer by captures branch | 25 |
+| 2026-12-03 | Finish the point-defence interceptor | Merge main (impact holes), numbers re-check | 6 |
+| 2026-12-03 | Finish the point-defence interceptor | Critic pass 2 on PC pictures (8 findings, 6 kept) and fixes: fog square on flashes, kill puff, fireball core, launch smoke colour and density, trail beads; cloud re-check | 14 |
