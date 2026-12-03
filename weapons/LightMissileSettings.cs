@@ -10,6 +10,9 @@ namespace NavalWargame.Weapons;
 [GlobalClass]
 public partial class LightMissileSettings : Resource
 {
+    /// <summary>Name shown to the player (HUD, messages). Change it here to rename the missile in the game.</summary>
+    [Export] public string DisplayName = "Light Missile";
+
     [ExportGroup("Engagement")]
     /// <summary>Chance that a missile hits its target (0-1). Rolled once per missile at launch.</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float HitChance = 1f;

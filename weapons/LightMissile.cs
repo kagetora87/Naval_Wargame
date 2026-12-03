@@ -106,9 +106,9 @@ public partial class LightMissile : Node3D
         // 0.2 m at the nozzle -> ~2.5 m, hangs 8-10 s, slightly lumpy, bends with the wind.
         _trail = F.Make(new F.Spec
         {
-            Amount = 3600, LifeMin = 7.5f, LifeMax = 10f, EmitBox = new Vector3(0.05f, 0, 0), Direction = Vector3.Back, Spread = 20f,
+            Amount = 8000, LifeMin = 7.5f, LifeMax = 10f, EmitBox = new Vector3(0.08f, 0, 0), Direction = Vector3.Back, Spread = 20f,
             SpeedMin = 1f, SpeedMax = 4f, Inherit = 0.05f, Tau = 0.9f, Wind = F.WindVelocity(0.8f), RiseStart = 0.2f, RiseEnd = 0.4f, Swirl = 0.35f,
-            SizeStart = 0.3f, SizeEnd = 2.7f, SizeRand = 0.3f, GrowthPow = 2.2f, FadeIn = 0.04f, FadeOut = 0.5f, Opacity = 0.8f,
+            SizeStart = 0.55f, SizeEnd = 2.7f, SizeRand = 0.3f, GrowthPow = 3f, FadeIn = 0.04f, FadeOut = 0.5f, Opacity = 0.7f,
             ColorStart = new Color(0.86f, 0.86f, 0.84f), ColorEnd = new Color(0.82f, 0.82f, 0.81f),
             Emission = 3f, EmissionDecay = 0.08f, EmissionColor = new Color(1f, 0.6f, 0.25f), Roundness = 0.5f, Translucency = 0.55f,
             VisibleRadius = 700f, MinAngle = 0.0032f, SoftDistance = 0.5f, FixedFps = 60,
@@ -221,6 +221,7 @@ public partial class LightMissile : Node3D
         if (_trail != null && IsInstanceValid(_trail)) _trail.Trail(fd);
         if (_sparks != null && IsInstanceValid(_sparks)) _sparks.Trail(fd);
         _thin.Trail(fd);
+        if (_glow != null && IsInstanceValid(_glow)) _glow.Trail(fd);
         if (_far != null && GetViewport().GetCamera3D() is Camera3D cam)
         {
             float k = Mathf.Max(1f, GlobalPosition.DistanceTo(cam.GlobalPosition) * FarMinAngle / BodyWidth);

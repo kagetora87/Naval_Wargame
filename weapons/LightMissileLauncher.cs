@@ -43,7 +43,7 @@ public partial class LightMissileLauncher : Node
 
     public readonly List<Cell> Cells = new();
     private readonly RandomNumberGenerator _rng = new();
-    private double _doorsCloseAt = -1;
+    private double _doorsCloseAt = -1, _clock;      // game seconds (follows time scale and fixed-fps capture runs)
     private int _pending;
     private Decal _fan;
 
@@ -178,13 +178,14 @@ public partial class LightMissileLauncher : Node
         _pending--;
         if (!IsInstanceValid(c.Mouth)) return null;
         var m = Launch(c, target);
-        _doorsCloseAt = Time.GetTicksMsec() / 1000.0 + Settings.DoorsCloseAfter;
+        _doorsCloseAt = _clock + Settings.DoorsCloseAfter;
         return m;
     }
 
     public override void _Process(double delta)
     {
-        if (_doorsCloseAt > 0 && _pending == 0 && Time.GetTicksMsec() / 1000.0 > _doorsCloseAt)
+        _clock += delta;
+        if (_doorsCloseAt > 0 && _pending == 0 && _clock > _doorsCloseAt)
         {
             _doorsCloseAt = -1;
             Ship.Rig.SetDeploy(0f);
@@ -276,9 +277,9 @@ public partial class LightMissileLauncher : Node
         // that rolls up into a low pale cloud 3.5-4 m across (lit orange from below at first)
         var wash = F.Burst(World, new F.Spec
         {
-            Amount = 44, LifeMin = 3.5f, LifeMax = 7f, EmitBox = new Vector3(0.25f, 0, 0), Direction = Vector3.Up, Spread = 86f,
+            Amount = 80, LifeMin = 3.5f, LifeMax = 7f, EmitBox = new Vector3(0.25f, 0, 0), Direction = Vector3.Up, Spread = 86f,
             SpeedMin = 4f, SpeedMax = 9f, Tau = 0.3f, Wind = wind * 0.9f, Velocity = shipVel, Inherit = 0.55f, RiseStart = 0.15f, RiseEnd = 0.7f, Swirl = 0.6f,
-            SizeStart = 0.45f, SizeEnd = 2.6f, SizeRand = 0.35f, GrowthPow = 2.2f, FadeIn = 0.04f, FadeOut = 0.6f, Opacity = 0.6f,
+            SizeStart = 0.6f, SizeEnd = 2.6f, SizeRand = 0.35f, GrowthPow = 2.6f, FadeIn = 0.04f, FadeOut = 0.6f, Opacity = 0.65f,
             ColorStart = new Color(0.72f, 0.7f, 0.66f), ColorEnd = new Color(0.78f, 0.77f, 0.75f),
             Emission = 2f, EmissionDecay = 0.2f, EmissionCore = 0.8f, EmissionColor = new Color(1f, 0.5f, 0.15f), Translucency = 0.5f,
             VisibleRadius = 30f, EmitTime = 0.3f, SoftDistance = 0.35f, FloorY = mouth.Y - 0.3f, FixedFps = 60,

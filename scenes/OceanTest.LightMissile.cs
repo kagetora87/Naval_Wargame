@@ -65,7 +65,7 @@ public partial class OceanTest
         Ship s = _ships[Lcs2Index];
         Ship tg = atShip ? _nsmTarget : _testBoats.Where(b => !_boatsHit.Contains(b)).OrderBy(b => b.GlobalPosition.DistanceTo(s.GlobalPosition)).FirstOrDefault() ?? _testBoats.FirstOrDefault();
         if (tg == null) return;
-        if (_lm.Remaining == 0) { GD.Print("Light missile: all cells fired"); return; }
+        if (_lm.Remaining == 0) { GD.Print($"{_lm.Settings.DisplayName}: all cells fired"); return; }
         _ = _lm.Engage(tg);
     }
 

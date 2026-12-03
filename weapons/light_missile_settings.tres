@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+DisplayName = "Light Missile"
 HitChance = 1.0
 SalvoSize = 1
 SalvoInterval = 0.5

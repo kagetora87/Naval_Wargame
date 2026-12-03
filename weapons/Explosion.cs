@@ -414,7 +414,8 @@ public partial class ShipFire : Node3D
             SpeedMin = 2f * ks, SpeedMax = 4f * ks, Tau = 1.5f, Wind = Fx.Fx.WindVelocity(0.9f), RiseStart = 4f * ks, RiseEnd = 4f * ks, Swirl = 0.8f * ks,
             SizeStart = 3f * ks, SizeEnd = 9f * ks, FadeIn = 0.3f, FadeOut = 0.5f, Opacity = 0.9f,
             ColorStart = new Color(0.1f, 0.09f, 0.08f), ColorEnd = new Color(0.2f, 0.19f, 0.18f),
-            Emission = 3f, EmissionDecay = 0.6f, EmissionCore = 0.7f, EmissionColor = new Color(1f, 0.4f, 0.1f), Translucency = 0.1f,
+            // a small fire lights its smoke only faintly (at full strength a light-missile hole gave salmon-pink puffs)
+            Emission = 3f * Mathf.Clamp(k * 1.5f, 0.2f, 1f), EmissionDecay = 0.6f * Mathf.Max(ks, 0.4f), EmissionCore = 0.7f, EmissionColor = new Color(1f, 0.4f, 0.1f), Translucency = 0.1f,
             SoftDistance = Hole != null ? 0.3f : 2f, AlwaysProcess = true, VisibleRadius = 80f * ks, FixedFps = 30,
         }, "SmokeLow");
         AddChild(_low);

@@ -214,7 +214,7 @@ public partial class OceanTest : Node3D
         _wakes.Coverage = Mathf.Clamp(_rig.Distance * 3f, 1500f, 12000f);
         _fpsSamples.Add((float)Engine.GetFramesPerSecond());
         if (_hud.Visible)
-            _hud.Text = $"FPS {Engine.GetFramesPerSecond():0}   altitude {(int)_rig.Camera.GlobalPosition.Y} m   fleet {_fleetKnots:0} kn ([ ])   F4 bow splash   F5 fire NSM   F6 light missile at TEST boat   F7 at ship   F3 debug view\n" +
+            _hud.Text = $"FPS {Engine.GetFramesPerSecond():0}   altitude {(int)_rig.Camera.GlobalPosition.Y} m   fleet {_fleetKnots:0} kn ([ ])   F4 bow splash   F5 fire NSM   F6 {_lm?.Settings?.DisplayName ?? "light missile"} at TEST boat   F7 at ship   F3 debug view\n" +
                 "WASD pan · wheel zoom · Q/E or MMB rotate";
     }
 
