@@ -158,7 +158,7 @@ public partial class NavalGun : Node
 
     /// <summary>Where to aim on a target: just over a small boat, so the proximity burst stands clear above the water
     /// and its cone covers the boat; mid-hull on a ship.</summary>
-    private Vector3 AimPoint(Ship t) => t.GlobalPosition + Vector3.Up * (IsSmallBoat(t) ? 2.0f : 4f);
+    private Vector3 AimPoint(Ship t) => t.GlobalPosition + Vector3.Up * (IsSmallBoat(t) ? 3.2f : 4f);
 
     /// <summary>Firing direction (world) at the target, with lead for its motion relative to the ship.</summary>
     public Vector3 FiringSolution(Ship t, out float tof)
