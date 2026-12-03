@@ -50,9 +50,17 @@ public class OceanFft
     private bool _initialized;
     private bool _spectrumDirty = true;
 
-    // CPU copy of the two largest cascades' displacement for buoyancy queries.
-    private readonly byte[][] _readback = { Array.Empty<byte>(), Array.Empty<byte>() };
+    // CPU copy of the two largest cascades' displacement for buoyancy queries. Read back in 64 KB strips into
+    // two persistent buffers per cascade (front for queries, back being filled): a whole 256x256 layer per
+    // readback was a fresh ~0.5 MB array ten times a second, straight onto the large-object heap, and those
+    // force the blocking full collections that show as 100 ms stutters.
+    private const int StripRows = 32, Strips = Size / StripRows, StripBytes = Size * StripRows * 8;
+    private readonly byte[][] _readback = { new byte[Size * Size * 8], new byte[Size * Size * 8] };
+    private readonly byte[][] _readbackBack = { new byte[Size * Size * 8], new byte[Size * Size * 8] };
+    private readonly bool[] _readbackValid = { false, false };
     private readonly bool[] _readbackPending = { false, false };
+    private readonly int[] _stripsLeft = { 0, 0 };
+    private readonly Rid[,] _strips = new Rid[2, Strips];
 
     public void Initialize() => RenderingServer.CallOnRenderThread(Callable.From(InitRd));
 
@@ -73,8 +81,8 @@ public class OceanFft
         float h = 0f;
         for (int c = 0; c < 2; c++)
         {
+            if (!_readbackValid[c]) continue;
             byte[] bytes = _readback[c];
-            if (bytes.Length < Size * Size * 8) continue;
             h += BilinearY(bytes, worldXZ / TileSizes[c]);
         }
         return h;
@@ -173,6 +181,20 @@ public class OceanFft
         _h0Tex = MakeArrayTexture(RenderingDevice.DataFormat.R32G32B32A32Sfloat, 1);
         _dispTex = MakeArrayTexture(RenderingDevice.DataFormat.R16G16B16A16Sfloat, MipLevels);
         _derivTex = MakeArrayTexture(RenderingDevice.DataFormat.R16G16B16A16Sfloat, MipLevels);
+
+        var stripFormat = new RDTextureFormat
+        {
+            TextureType = RenderingDevice.TextureType.Type2D, Format = RenderingDevice.DataFormat.R16G16B16A16Sfloat,
+            Width = Size, Height = StripRows, Mipmaps = 1,
+            UsageBits = RenderingDevice.TextureUsageBits.SamplingBit | RenderingDevice.TextureUsageBits.CanCopyToBit
+                | RenderingDevice.TextureUsageBits.CanCopyFromBit,
+        };
+        for (int c = 0; c < 2; c++)
+            for (int k = 0; k < Strips; k++)
+            {
+                _strips[c, k] = _rd.TextureCreate(stripFormat, new RDTextureView());
+                _owned.Add(_strips[c, k]);
+            }
 
         uint bufBytes = Size * Size * 4 * Cascades * 8;
         _fftBuffer = _rd.StorageBufferCreate(bufBytes, new byte[bufBytes]);
@@ -290,12 +312,21 @@ public class OceanFft
         {
             if (_readbackPending[c]) continue;
             _readbackPending[c] = true;
+            _stripsLeft[c] = Strips;
             int cascade = c;
-            _rd.TextureGetDataAsync(_dispTex, (uint)c, Callable.From((byte[] data) =>
+            for (int k = 0; k < Strips; k++)
             {
-                _readback[cascade] = data;
-                _readbackPending[cascade] = false;
-            }));
+                int strip = k;
+                _rd.TextureCopy(_dispTex, _strips[c, k], new Vector3(0, k * StripRows, 0), Vector3.Zero, new Vector3(Size, StripRows, 1), 0, 0, (uint)c, 0);
+                _rd.TextureGetDataAsync(_strips[c, k], 0, Callable.From((byte[] data) =>
+                {
+                    Buffer.BlockCopy(data, 0, _readbackBack[cascade], strip * StripBytes, Math.Min(data.Length, StripBytes));
+                    if (--_stripsLeft[cascade] > 0) return;
+                    (_readback[cascade], _readbackBack[cascade]) = (_readbackBack[cascade], _readback[cascade]);
+                    _readbackValid[cascade] = true;
+                    _readbackPending[cascade] = false;
+                }));
+            }
         }
     }
 

@@ -1,4 +1,6 @@
+using Array = System.Array;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Godot;
 using NavalWargame.Water;
 
@@ -106,7 +108,7 @@ public partial class WakeSystem : Node3D
                     Tri(_geo, a, c, e, c, d, c);
                 }
             }
-            Commit((ArrayMesh)_meshes[ship].Mesh, _geo);
+            Commit((ArrayMesh)_meshes[ship].Mesh, _geo, ship);
         }
     }
 
@@ -128,12 +130,30 @@ public partial class WakeSystem : Node3D
         return a;
     }
 
-    private void Commit(ArrayMesh mesh, WakeGeo geo)
+    /// <summary>Per-ship vertex buffers, reused every frame. They used to be fresh ToArray() copies (~280 KB a ship
+    /// a frame, 2.3 MB for the fleet), which forced a 100 ms full garbage collection every 3-4 s: visible stutter.</summary>
+    private readonly Dictionary<Ship, (Vector3[] V, Color[] C)> _buf = new();
+
+    private void Commit(ArrayMesh mesh, WakeGeo geo, Ship ship)
     {
         mesh.ClearSurfaces();
-        if (geo.V.Count == 0) return;
-        _arrays[(int)Mesh.ArrayType.Vertex] = geo.V.ToArray();
-        _arrays[(int)Mesh.ArrayType.Color] = geo.C.ToArray();
+        int n = geo.V.Count;
+        if (n == 0) return;
+        if (!_buf.TryGetValue(ship, out var b) || b.V.Length < n)
+        {
+            // grow in powers of two (whole triangles) so a growing wake reallocates only a few times
+            int tris = 64;
+            while (tris * 3 < n) tris *= 2;
+            b = (new Vector3[tris * 3], new Color[tris * 3]);
+            _buf[ship] = b;
+        }
+        CollectionsMarshal.AsSpan(geo.V).CopyTo(b.V);
+        CollectionsMarshal.AsSpan(geo.C).CopyTo(b.C);
+        // unused tail: zero-area triangles (all corners on one point) draw nothing under additive blending
+        Array.Fill(b.V, geo.V[0], n, b.V.Length - n);
+        Array.Fill(b.C, default(Color), n, b.C.Length - n);
+        _arrays[(int)Mesh.ArrayType.Vertex] = b.V;
+        _arrays[(int)Mesh.ArrayType.Color] = b.C;
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, _arrays);
     }
 

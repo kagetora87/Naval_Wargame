@@ -216,6 +216,7 @@ public partial class OceanTest
             Vector3 fw = s.Forward;
             _rig.SetView(s.GlobalPosition, YawTo(-fw + fw.Cross(Vector3.Up) * 0.8f), 650f, float.NaN);
             await WaitSeconds(2f);
+            GD.Print($"ocean heights: {_ocean.HeightAt(new Vector2(10, 20)):0.000} {_ocean.HeightAt(new Vector2(300, -150)):0.000} {_ocean.HeightAt(new Vector2(-777, 512)):0.000} t={_gameT:0.00}");
             await Kb("all");
             var parts = new List<(string, Node)> { ("wakes", _wakes), ("ocean", _ocean), ("hud", _hud), ("camera-rig", _rig) };
             if (_islands?.Lod != null) parts.Add(("terrain-lod", _islands.Lod));
