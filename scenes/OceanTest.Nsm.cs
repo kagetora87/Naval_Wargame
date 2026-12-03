@@ -43,6 +43,7 @@ public partial class OceanTest
         {
             Name = "NsmTarget", Position = best, HeadingDeg = shooter.HeadingDeg + 150f, Length = 127.4f, Beam = 22f, Draft = 4.5f, Speed = 5f,
             ModelPath = "res://assets/ships/lcs2/lcs2.gltf", Ocean = _ocean, Islands = _islands,
+            Metal = System.Environment.GetEnvironmentVariable("HOLE_METAL") == "steel" ? Weapons.Damage.HullMetal.Steel : Weapons.Damage.HullMetal.Aluminium,
         };
         AddChild(_nsmTarget);
         _nsmTarget.Prewarm(20f);
@@ -103,6 +104,12 @@ public partial class OceanTest
         await WaitFrames(20);
         GetTree().ProcessFrame += () => _gameT += (float)GetProcessDeltaTime();
 
+        if (run == "hole")
+        {
+            await RunHoleCapture(tag, Want);
+            GetTree().Quit();
+            return;
+        }
         if (run == "column")
         {
             // ship fire + smoke column alone on the target, side views: does the column climb as specified?

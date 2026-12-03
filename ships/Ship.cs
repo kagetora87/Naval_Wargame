@@ -37,6 +37,8 @@ public partial class Ship : Node3D
     [Export] public Color HullColor = new(0.36f, 0.38f, 0.41f);
     /// <summary>Imported model (glb) to use instead of the placeholder hull; driven by a <see cref="ModelRig"/>.</summary>
     [Export] public string ModelPath = "";
+    /// <summary>Hull plating: steel edges glow when holed, aluminium (LCS 2) slumps and beads.</summary>
+    [Export] public Weapons.Damage.HullMetal Metal = Weapons.Damage.HullMetal.Steel;
     public ModelRig Rig { get; private set; }
 
     public Ocean Ocean;
