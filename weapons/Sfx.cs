@@ -14,7 +14,7 @@ public static class Sfx
     public sealed class Def
     {
         public string[] Takes;
-        public float Db, UnitSize = 60f, MaxDistance = 5000f, PitchRand = 0.06f;
+        public float Db, UnitSize = 60f, MaxDistance = 5000f, PitchRand = 0.06f, Pitch = 1f;
         public bool Loop;
     }
 
@@ -22,6 +22,10 @@ public static class Sfx
     public static readonly Def Launch = new() { Takes = new[] { "nsm_launch_1.ogg", "nsm_launch_2.ogg", "nsm_launch_3.ogg" }, Db = 0f, UnitSize = 140f };
     public static readonly Def Flight = new() { Takes = new[] { "nsm_flight_1.ogg", "nsm_flight_2.ogg", "nsm_flight_3.ogg" }, Db = -3f, UnitSize = 45f, MaxDistance = 3000f, Loop = true };
     public static readonly Def Detonation = new() { Takes = new[] { "nsm_detonation_1.ogg", "nsm_detonation_2.ogg", "nsm_detonation_3.ogg" }, Db = 2f, UnitSize = 260f, MaxDistance = 9000f };
+    // Light missile: the heavy-missile takes played higher and quieter until it has recordings of its own.
+    public static readonly Def LightLaunch = new() { Takes = Launch.Takes, Db = -5f, UnitSize = 90f, Pitch = 1.45f };
+    public static readonly Def LightFlight = new() { Takes = Flight.Takes, Db = -7f, UnitSize = 35f, MaxDistance = 2500f, Loop = true, Pitch = 1.5f };
+    public static readonly Def LightDetonation = new() { Takes = Detonation.Takes, Db = -3f, UnitSize = 150f, MaxDistance = 6000f, Pitch = 1.35f };
     public static readonly Def ShipFire = new() { Takes = new[] { "ship_fire_1.ogg", "ship_fire_2.ogg", "ship_fire_3.ogg" }, Db = -2f, UnitSize = 60f, MaxDistance = 3000f, Loop = true };
 
     private static readonly RandomNumberGenerator Rng = new();
@@ -36,7 +40,7 @@ public static class Sfx
         var p = new AudioStreamPlayer3D
         {
             Stream = stream, UnitSize = d.UnitSize, MaxDistance = d.MaxDistance, VolumeDb = fadeIn > 0f ? -60f : d.Db,
-            PitchScale = 1f + Rng.RandfRange(-d.PitchRand, d.PitchRand), AttenuationFilterCutoffHz = 9000f, AttenuationFilterDb = -12f,
+            PitchScale = d.Pitch * (1f + Rng.RandfRange(-d.PitchRand, d.PitchRand)), AttenuationFilterCutoffHz = 9000f, AttenuationFilterDb = -12f,
         };
         if (attach && parent is Node3D) { parent.AddChild(p); p.Position = at; }
         else { parent.AddChild(p); p.TopLevel = true; p.GlobalPosition = at; }

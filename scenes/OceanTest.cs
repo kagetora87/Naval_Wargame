@@ -96,6 +96,7 @@ public partial class OceanTest : Node3D
         }
 
         SetupNsm();
+        SetupLightMissile();
 
         _hud = new Label { Position = new Vector2(16, 12) };
         _hud.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.9f));
@@ -134,6 +135,11 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunLcs2Fps(); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-lm"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunLightMissileCapture(); }).CallDeferred();
         }
         else if (args.Contains("--capture-nsm"))
         {
@@ -208,7 +214,7 @@ public partial class OceanTest : Node3D
         _wakes.Coverage = Mathf.Clamp(_rig.Distance * 3f, 1500f, 12000f);
         _fpsSamples.Add((float)Engine.GetFramesPerSecond());
         if (_hud.Visible)
-            _hud.Text = $"FPS {Engine.GetFramesPerSecond():0}   altitude {(int)_rig.Camera.GlobalPosition.Y} m   fleet {_fleetKnots:0} kn ([ ])   F4 bow splash   F5 fire NSM   F3 debug view\n" +
+            _hud.Text = $"FPS {Engine.GetFramesPerSecond():0}   altitude {(int)_rig.Camera.GlobalPosition.Y} m   fleet {_fleetKnots:0} kn ([ ])   F4 bow splash   F5 fire NSM   F6 light missile at TEST boat   F7 at ship   F3 debug view\n" +
                 "WASD pan · wheel zoom · Q/E or MMB rotate";
     }
 
@@ -226,6 +232,8 @@ public partial class OceanTest : Node3D
             if (key.Keycode == Key.Bracketleft) SetFleetSpeed(_fleetKnots - 2f, false);
             if (key.Keycode == Key.F4 && !key.Echo) NearestShip(_rig.Focus)?.Spray.Splash(0.8f);
             if (key.Keycode == Key.F5 && !key.Echo) FireNsm(GD.Randf());
+            if (key.Keycode == Key.F6 && !key.Echo) FireLightMissile(false);   // light missile salvo at the nearest TEST boat
+            if (key.Keycode == Key.F7 && !key.Echo) FireLightMissile(true);    // ... at the target ship
         }
     }
 

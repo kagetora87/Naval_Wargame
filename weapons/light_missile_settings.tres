@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="LightMissileSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/LightMissileSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+HitChance = 1.0
+SalvoSize = 1
+SalvoInterval = 0.5
+MissDistance = 10.0

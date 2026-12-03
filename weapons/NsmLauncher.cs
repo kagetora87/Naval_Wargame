@@ -225,6 +225,9 @@ public partial class LingeringSmoke : Node3D
     public Node3D Follow;
     public Vector3[] Local;
     public float Delay = 1f, Leak = 4f;
+    /// <summary>Puff look (null = the heavy missile's grey launcher cloud) and seconds to keep the node after the leak.</summary>
+    public F.Spec Spec;
+    public float Free = 26f;
     private float _t;
     private readonly List<F.Emitter> _e = new();
 
@@ -235,7 +238,7 @@ public partial class LingeringSmoke : Node3D
         {
             foreach (Vector3 lp in Local)
             {
-                var e = F.Make(new F.Spec
+                var e = F.Make(Spec ?? new F.Spec
                 {
                     Amount = 70, LifeMin = 16f, LifeMax = 24f, EmitBox = new Vector3(0.6f, 0, 0), Direction = Vector3.Up, Spread = 60f,
                     SpeedMin = 0.3f, SpeedMax = 0.9f, Inherit = 0.6f, Tau = 1.2f, Wind = F.WindVelocity(0.35f), RiseStart = 0.5f, RiseEnd = 0.3f, Swirl = 0.5f,
@@ -266,7 +269,7 @@ public partial class LingeringSmoke : Node3D
             if (_t > Delay + Leak)
             {
                 foreach (var e in _e) e.Emitting = false;
-                F.FreeAfter(this, 26f);
+                F.FreeAfter(this, Free);
                 SetProcess(false);
             }
         }
