@@ -83,6 +83,9 @@ public partial class NavalGunSettings : Resource
     [ExportGroup("Look")]
     /// <summary>Muzzle flash size scale (1 = a 2 m by 0.7 m flash ahead of the muzzle, 0.04 s).</summary>
     [Export(PropertyHint.Range, "0.2,3,0.05")] public float MuzzleFlashSize = 1f;
+    /// <summary>How long the muzzle flash is seen (s). Estimate: the real flash is over in a few hundredths of a
+    /// second; under about 0.07 s it can fall between two frames and never be drawn.</summary>
+    [Export(PropertyHint.Range, "0.03,0.3,0.01")] public float MuzzleFlashTime = 0.08f;
     /// <summary>Opacity of the faint smoke from the muzzle (0-1).</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float MuzzleSmoke = 0.25f;
     /// <summary>Heat-shimmer trail behind the round: refraction offset at the head (pixels), width at the head and

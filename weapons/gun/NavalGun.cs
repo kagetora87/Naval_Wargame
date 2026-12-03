@@ -254,13 +254,16 @@ public partial class NavalGun : Node
             Pos = at, Vel = dir * Settings.MuzzleVelocity + shipVel, Target = Target,
             Fuze = IsSmallBoat(Target) ? Settings.BoatFuze : Settings.ShipFuze,
         };
-        s.Trail = new ShimmerTrail
+        if (ShimmerPost.Enabled)
         {
-            Name = "Shimmer", Life = Settings.ShimmerLife, WidthHead = Settings.ShimmerWidthHead, WidthTail = Settings.ShimmerWidthTail,
-            MinPixels = Settings.ShimmerMinPixels, FadeDistance = Settings.ShimmerFadeDistance,
-        };
-        ShimmerPost.Attach(World, s.Trail, Settings.ShimmerPixels);
-        s.Trail.Add(at + dir * 0.3f);
+            s.Trail = new ShimmerTrail
+            {
+                Name = "Shimmer", Life = Settings.ShimmerLife, WidthHead = Settings.ShimmerWidthHead, WidthTail = Settings.ShimmerWidthTail,
+                MinPixels = Settings.ShimmerMinPixels, FadeDistance = Settings.ShimmerFadeDistance,
+            };
+            ShimmerPost.Attach(World, s.Trail, Settings.ShimmerPixels);
+            s.Trail.Add(at + dir * 0.3f);
+        }
         Shells.Add(s);
         GunFx.Muzzle(World, at, BarrelDir, shipVel, Settings, burstStart);
         Rounds--;

@@ -13,6 +13,8 @@ namespace NavalWargame.Weapons.Gun;
 /// </summary>
 public partial class ShimmerPost : CanvasLayer
 {
+    /// <summary>Off: rounds leave no trail (frame-rate comparisons).</summary>
+    public static bool Enabled = true;
     private static ShimmerPost _inst;
     private SubViewport _map;
     private Camera3D _cam;

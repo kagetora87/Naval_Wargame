@@ -75,7 +75,7 @@ Uses the impact or short-delay fuze.
 | Train / elevation rate | 57 / 44 deg/s | P |
 | Ready rounds | 120 | P |
 | Burst length | 5 rounds | E |
-| Flash length / duration | 2.0 m / 0.04 s | E |
+| Flash length / duration | 2.0 m / 0.08 s (0.04 s fell between frames) | E |
 | Muzzle smoke opacity / life | 0.25 / 1.5 s | E |
 | Trail length / linger | 90 m / 0.25 s | E |
 | Trail refraction / minimum width | 3 px / 1.5 px | E |

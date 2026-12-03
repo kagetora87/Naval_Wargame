@@ -92,12 +92,23 @@ public partial class OceanTest
             Vector3 toB = ((boat.GlobalPosition - s.GlobalPosition) with { Y = 0 }).Normalized();
             Vector3 sideB = toB.Cross(Vector3.Up).Normalized();
             _gun.Engage(boat, 8);
-            Vector3 m0 = muzzle.GlobalPosition;
-            // aim the camera before the shot so the flash frame is the first one rendered with it
-            _rig.SetView(m0, YawTo(sideB * 0.8f - toB * 0.6f), 18f, -8f);
-            await UntilFired(1); if (Want("a")) await NsmShot($"{tag}_a_flash_side18", muzzle.GlobalPosition, YawTo(sideB * 0.8f - toB * 0.6f), 18f, -8f);
-            _rig.SetView(m0, YawTo(toB + sideB * 0.5f), 30f, -10f);
-            await UntilFired(2); if (Want("b")) await NsmShot($"{tag}_b_flash_front30", muzzle.GlobalPosition, YawTo(toB + sideB * 0.5f), 30f, -10f);
+            // The flash lives 2-3 frames: keep the camera on the muzzle until the shot, then save the frames as
+            // rendered (a picture taken after moving the camera is already a frame late).
+            async Task FlashFrames(int shot, string name, Vector3 from, float dist, float pitch, int frames)
+            {
+                while (fired < shot) { _rig.SetView(muzzle.GlobalPosition, YawTo(from), dist, pitch); await WaitFrames(1); }
+                for (int i = 0; i < frames; i++)
+                {
+                    if (Want(name[..1]))
+                    {
+                        GetViewport().GetTexture().GetImage().SavePng($"res://captures/{tag}_{name}_F{i}.png");
+                        GD.Print($"captured {tag}_{name}_F{i} t={_gameT:0.000}");
+                    }
+                    await WaitFrames(1);
+                }
+            }
+            await FlashFrames(1, "a_flash_side18", sideB * 0.8f - toB * 0.6f, 18f, -8f, 3);
+            await FlashFrames(2, "b_flash_front30", toB + sideB * 0.5f, 30f, -10f, 2);
             await UntilFired(3);
             await WaitFrames(3);
             if (Want("c") && last != null) await NsmShot($"{tag}_c_shimmer_side30", last.Pos - toB * 20f, YawTo(sideB), 30f, -4f);
@@ -127,7 +138,8 @@ public partial class OceanTest
             _rig.SetView(boat.GlobalPosition, yawV, 70f, -14f);
             while (tb < 0f) { _rig.SetView(boat.GlobalPosition, yawV, 70f, -14f); await WaitFrames(1); }
             float t1 = tb;
-            if (Want("a")) await NsmShot($"{tag}_boat_a_burst70", boat.GlobalPosition, yawV, 70f, -14f);
+            // the camera is already on the boat: save the burst frame itself, not the one after
+            if (Want("a")) { GetViewport().GetTexture().GetImage().SavePng($"res://captures/{tag}_boat_a_burst70.png"); GD.Print($"captured {tag}_boat_a_burst70 t={_gameT:0.00}"); }
             await UntilGame(t1 + 0.12f); if (Want("b")) await NsmShot($"{tag}_boat_b_T0.12", boat.GlobalPosition, yawV, 70f, -14f);
             await UntilGame(t1 + 0.35f); if (Want("c")) await NsmShot($"{tag}_boat_c_T0.35", boat.GlobalPosition, yawV, 70f, -14f);
             await UntilGame(t1 + 0.6f); if (Want("d")) await NsmShot($"{tag}_boat_d_rts300", boat.GlobalPosition, yawV, 300f, -35f);
@@ -154,10 +166,10 @@ public partial class OceanTest
             float th = -1f; Vector3 local = Vector3.Zero; int hits = 0;
             _gun.Hit += (sh, t, p, dmg) => { if (t == tg) { hits++; if (th < 0f) { th = _gameT; local = tg.ToLocal(p); } } };
             _gun.Engage(tg, 8);
-            while (th < 0f && _gameT < 40f) { await WaitFrames(1); }
+            while (th < 0f && _gameT < 40f) { _rig.SetView(tg.GlobalPosition + Vector3.Up * 4f, yawV, 60f, -12f); await WaitFrames(1); }
             Vector3 P() => tg.ToGlobal(local);
-            _rig.SetView(P(), yawV, 40f, -12f);
-            await WaitFrames(1); if (Want("a")) await NsmShot($"{tag}_ship_a_hit40", P(), yawV, 40f, -12f);
+            // the camera is already on the aim point: save the hit frame itself
+            if (Want("a")) { GetViewport().GetTexture().GetImage().SavePng($"res://captures/{tag}_ship_a_hit60.png"); GD.Print($"captured {tag}_ship_a_hit60 t={_gameT:0.00}"); }
             await UntilGame(th + 0.5f); if (Want("b")) await NsmShot($"{tag}_ship_b_T0.5", P(), yawV, 40f, -12f);
             await UntilGame(th + 1.5f); if (Want("c")) await NsmShot($"{tag}_ship_c_T1.5_rts300", P(), yawV, 300f, -35f);
             while (_gun.Queued > 0 || _gun.Shells.Count > 0) await WaitFrames(1);
@@ -199,6 +211,15 @@ public partial class OceanTest
             await Measure("firing", 5f);
             await Measure("after", 5f);
             await Measure("idle-after", 4f);
+            // the shimmer trail on its own: the same wide-scatter burst at open water with and without it
+            set.AimErrorMrad = 12f;
+            _gun.Engage(_testBoats[1], 20);
+            await Measure("wide-shimmer", 8f);
+            await Measure("idle-2", 3f);
+            ShimmerPost.Enabled = false;
+            _gun.Engage(_testBoats[1], 20);
+            await Measure("wide-no-shimmer", 8f);
+            ShimmerPost.Enabled = true;
         }
         NavalWargame.World.GameQuit.Request(GetTree());
     }

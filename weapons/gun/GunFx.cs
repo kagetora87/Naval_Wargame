@@ -15,7 +15,7 @@ public static class GunFx
     public static readonly Sfx.Def Report = new() { Takes = new[] { "gun57_report_1.ogg", "gun57_report_2.ogg", "gun57_report_3.ogg" }, Db = 0f, UnitSize = 110f, MaxDistance = 6000f, PitchRand = 0.05f };
     /// <summary>The rolling sound of a burst from far off: played once when a burst starts, carries further than the shots.</summary>
     public static readonly Sfx.Def BurstFar = new() { Takes = new[] { "gun57_burst_far_1.ogg", "gun57_burst_far_2.ogg" }, Db = -6f, UnitSize = 220f, MaxDistance = 9000f, PitchRand = 0.04f };
-    public static readonly Sfx.Def BurstSound = new() { Takes = new[] { "gun57_airburst_1.ogg", "gun57_airburst_2.ogg" }, Db = -3f, UnitSize = 90f, MaxDistance = 5000f, PitchRand = 0.08f };
+    public static readonly Sfx.Def BurstSound = new() { Takes = new[] { "gun57_airburst_1.ogg", "gun57_airburst_2.ogg", "gun57_airburst_3.ogg" }, Db = -3f, UnitSize = 90f, MaxDistance = 5000f, PitchRand = 0.08f };
     public static readonly Sfx.Def HullHit = new() { Takes = new[] { "gun57_hull_hit_1.ogg", "gun57_hull_hit_2.ogg", "gun57_hull_hit_3.ogg" }, Db = -2f, UnitSize = 100f, MaxDistance = 5000f, PitchRand = 0.08f };
     public static readonly Sfx.Def SplashSound = new() { Takes = new[] { "gun57_splash_1.ogg", "gun57_splash_2.ogg", "gun57_splash_3.ogg" }, Db = -6f, UnitSize = 60f, MaxDistance = 3000f, PitchRand = 0.1f };
 
@@ -23,28 +23,28 @@ public static class GunFx
     /// burstStart = first round after a pause (adds the far-off burst sound).</summary>
     public static void Muzzle(Node world, Vector3 at, Vector3 dir, Vector3 shipVel, NavalGunSettings s, bool burstStart = false)
     {
-        float k = s.MuzzleFlashSize;
+        float k = s.MuzzleFlashSize, ft = Mathf.Max(s.MuzzleFlashTime, 0.03f);
         Basis along = Explosion.BasisFromY(dir);
-        // flash: a 1 m ball at the muzzle and a 2 m by 0.7 m spike ahead of it, 2-3 frames
+        // flash: a 1 m ball at the muzzle and a 2 m by 0.7 m spike ahead of it, seen for MuzzleFlashTime
         F.Burst(world, new F.Spec
         {
-            Amount = 1, LifeMin = 0.045f, LifeMax = 0.05f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Tau = 100f,
-            SizeStart = 1.1f * k, SizeEnd = 1.3f * k, Draw = F.Draw.Glow, Intensity = 7f, CoolTime = 0.05f, HotColor = new Color(1f, 0.97f, 0.88f),
+            Amount = 1, LifeMin = ft * 0.9f, LifeMax = ft, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Tau = 100f,
+            SizeStart = 1.1f * k, SizeEnd = 1.3f * k, Draw = F.Draw.Glow, Intensity = 7f, CoolTime = ft, HotColor = new Color(1f, 0.97f, 0.88f),
             ColdColor = new Color(1f, 0.75f, 0.4f), VisibleRadius = 15f, EmitTime = 0f, FixedFps = 60, Velocity = shipVel, Inherit = 1f, MinAngle = 0.004f,
         }, at + dir * 0.3f * k, default, "GunFlashBall");
         var spike = F.Flame(16f, new Color(1f, 0.98f, 0.9f), new Color(1f, 0.88f, 0.55f), new Color(1f, 0.6f, 0.2f), 0f);
         world.AddChild(spike);
         // the flame cone runs base z=0 -> tip z=1; point +Z along the barrel
-        spike.GlobalTransform = new Transform3D(Basis.LookingAt(-dir, Vector3.Up).Scaled(new Vector3(0.3f * k, 0.3f * k, 2.0f * k)), at);
-        F.FreeAfter(spike, 0.04f);
+        spike.GlobalTransform = new Transform3D(Basis.LookingAt(-dir, Vector3.Up) * Basis.FromScale(new Vector3(0.3f * k, 0.3f * k, 2.0f * k)), at);   // scale along the cone's own axes (Basis.Scaled scales in world axes and flattens it to a disc)
+        F.FreeAfter(spike, ft * 0.6f);
         // side petals: hot gas spilling round the muzzle brake
         F.Burst(world, new F.Spec
         {
-            Amount = 8, LifeMin = 0.05f, LifeMax = 0.09f, EmitBox = Vector3.Zero, Direction = Vector3.Up, Spread = 70f, SpeedMin = 15f * k, SpeedMax = 30f * k,
+            Amount = 8, LifeMin = ft * 0.8f, LifeMax = ft * 1.3f, EmitBox = Vector3.Zero, Direction = Vector3.Up, Spread = 70f, SpeedMin = 15f * k, SpeedMax = 30f * k,
             Tau = 0.05f, SizeStart = 0.35f * k, SizeEnd = 0.6f * k, GrowthPow = 1f, FadeIn = 0.01f, FadeOut = 0.5f, Draw = F.Draw.Fireball, Heat = 11f, HeatBias = 0.2f,
             Velocity = shipVel, Inherit = 1f, VisibleRadius = 10f, EmitTime = 0f, FixedFps = 60,
         }, at + dir * 0.25f * k, along, "GunFlashPetals");
-        F.Light(world, at + dir * 0.6f, new Color(1f, 0.85f, 0.6f), 12f * k, 9f, 0.02f, 0.06f);
+        F.Light(world, at + dir * 0.6f, new Color(1f, 0.85f, 0.6f), 12f * k, 9f, ft * 0.4f, ft * 1.5f);
         // faint smoke: a pale puff, 1 m growing to 3 m, gone in about 1.5 s, carried a little by the muzzle blast
         if (s.MuzzleSmoke > 0.01f)
             F.Burst(world, new F.Spec
@@ -67,8 +67,8 @@ public static class GunFx
         F.Light(world, p, new Color(1f, 0.82f, 0.55f), 14f, 8f, 0.03f, 0.08f);
         F.Burst(world, new F.Spec
         {
-            Amount = 2, LifeMin = 0.05f, LifeMax = 0.06f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Tau = 100f,
-            SizeStart = 1.3f, SizeEnd = 1.8f, Draw = F.Draw.Glow, Intensity = 6f, CoolTime = 0.06f, HotColor = new Color(1f, 0.93f, 0.8f),
+            Amount = 2, LifeMin = 0.08f, LifeMax = 0.09f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Tau = 100f,
+            SizeStart = 1.3f, SizeEnd = 1.8f, Draw = F.Draw.Glow, Intensity = 6f, CoolTime = 0.09f, HotColor = new Color(1f, 0.93f, 0.8f),
             ColdColor = new Color(1f, 0.6f, 0.25f), VisibleRadius = 15f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.004f,
         }, p, default, "GunBurstFlash");
         // dark grey puff, 1.5 m growing to 4 m, gone in about 3 s
@@ -134,8 +134,8 @@ public static class GunFx
         F.Light(world, at + normal * 0.8f, new Color(1f, 0.82f, 0.55f), 14f, 9f, 0.03f, 0.1f);
         F.Burst(world, new F.Spec
         {
-            Amount = 2, LifeMin = 0.05f, LifeMax = 0.06f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Tau = 100f,
-            SizeStart = 1.5f, SizeEnd = 2f, Draw = F.Draw.Glow, Intensity = 6f, CoolTime = 0.06f, HotColor = new Color(1f, 0.93f, 0.8f),
+            Amount = 2, LifeMin = 0.08f, LifeMax = 0.09f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Tau = 100f,
+            SizeStart = 1.5f, SizeEnd = 2f, Draw = F.Draw.Glow, Intensity = 6f, CoolTime = 0.09f, HotColor = new Color(1f, 0.93f, 0.8f),
             ColdColor = new Color(1f, 0.6f, 0.25f), VisibleRadius = 15f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.004f,
         }, at + normal * 0.4f, default, "GunHitFlash");
         F.Burst(world, new F.Spec
