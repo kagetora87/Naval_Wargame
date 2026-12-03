@@ -1,19 +1,27 @@
-// Heat shimmer over the finished picture (ShimmerPost): where the strength map is lit, the image behind is read
-// a few pixels to the side, the offset boiling with two layers of noise. No colour of its own.
+// Heat shimmer over the finished picture (ShimmerPost draws each trail as a 2D strip): the image behind is read a
+// few pixels to the side, the offset boiling with two layers of noise. No colour of its own.
+// UV.x runs across the strip (0..1), UV.y is the point's age as a share of its life (0 = head, 1 = gone),
+// COLOR.a fades the whole trail with camera distance.
 shader_type canvas_item;
 render_mode unshaded, blend_disabled;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear, repeat_disable;
-uniform sampler2D map_tex : filter_linear, repeat_disable;
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 uniform float offset_px = 3.0;     // refraction offset at full strength, in pixels
 uniform float boil = 2.5;          // how fast the pattern churns
-uniform float debug_show = 0.0;    // 1: show the strength map instead (test runs)
+uniform float debug_show = 0.0;    // 1: paint the strength instead (test runs)
+
+varying float fade;
+
+void vertex() {
+	fade = COLOR.a;
+}
 
 void fragment() {
-	// the map comes out of a 3D viewport sRGB-encoded; undo that so the strength falls off as it was written
-	float s = pow(texture(map_tex, SCREEN_UV).r, 2.2);
-	if (s < 0.003) discard;
+	float across = UV.x * 2.0 - 1.0;
+	float edge = 1.0 - smoothstep(0.35, 1.0, abs(across));
+	float life = 1.0 - UV.y;
+	float s = clamp(edge * life * life * fade, 0.0, 1.0);
 	vec2 px = FRAGCOORD.xy;
 	vec2 n = texture(noise_tex, px / 90.0 + vec2(-TIME * boil * 0.11, TIME * 0.07)).rg
 	       + texture(noise_tex, px / 37.0 + vec2(TIME * boil * 0.17, -TIME * 0.05)).gr * 0.6;

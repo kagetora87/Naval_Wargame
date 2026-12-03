@@ -258,7 +258,7 @@ public partial class NavalGun : Node
         {
             s.Trail = new ShimmerTrail
             {
-                Name = "Shimmer", Life = Settings.ShimmerLife, WidthHead = Settings.ShimmerWidthHead, WidthTail = Settings.ShimmerWidthTail,
+                Life = Settings.ShimmerLife, WidthHead = Settings.ShimmerWidthHead, WidthTail = Settings.ShimmerWidthTail,
                 MinPixels = Settings.ShimmerMinPixels, FadeDistance = Settings.ShimmerFadeDistance,
             };
             ShimmerPost.Attach(World, s.Trail, Settings.ShimmerPixels);

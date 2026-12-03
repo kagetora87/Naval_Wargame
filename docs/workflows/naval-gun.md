@@ -16,7 +16,7 @@ First built for the 57 mm gun (`weapons/gun/`, spec `docs/specs/gun_57mm_design_
    small boat, impact on a ship (`HoleSpec.Gun()`, no fire). Events Fired / Hit / Missed / BoatDisabled.
 4. **Effects** (`GunFx.cs`): muzzle flash (2-3 frames), faint smoke, airburst with fragment cone and peppered
    water, ship impact, sea splash.
-5. **Heat-shimmer trail.** See the lesson below: it is a post-process, not a refracting mesh in the scene.
+5. **Heat-shimmer trail.** See the lessons below: 2D strips over the finished picture, not a refracting mesh in the scene.
 6. **Sounds.** Takeru's ElevenLabs takes live in `Generated Assets/57mm` on his PC (the key is only there).
    Stage them to the cloud, measure them (length, peak, spectrum pictures with ffmpeg `showspectrumpic`), convert
    with silence trim, peak levelling and mono ogg, and wire them in `GunFx`. Nobody in the cloud can hear them:
@@ -28,15 +28,21 @@ First built for the 57 mm gun (`weapons/gun/`, spec `docs/specs/gun_57mm_design_
 
 ## Lessons
 
-- **Refraction over the sea must be a post-process.** A spatial shader's screen texture is copied before the
-  transparent pass, and the ocean is transparent, so a refracting strip in the scene shows the picture without
-  the sea: a pale band. `ShimmerPost` draws the strips alone into a strength map (SubViewport with its own
-  World3D and a camera that copies the main one each frame) and one full-screen canvas rectangle bends the
-  finished picture where the map is lit. The map and the rectangle switch off when no trail exists.
-  Any later heat-haze effect (exhausts, fires) can add strips or sprites to the same map.
-- A 3D viewport's texture is sRGB-encoded when a canvas shader reads it; undo it (`pow(x, 2.2)`) before using
-  the value as a strength.
-- The map has no ships in it, so shimmer is not hidden by a hull in front of it. At 3 px for a quarter of a
-  second nobody has seen it; if it ever shows, cull trail points on the CPU with `HullProbe`.
+- **Refraction over the sea must be drawn over the finished picture.** A spatial shader's screen texture is
+  copied before the transparent pass, and the ocean is transparent, so a refracting strip in the scene shows the
+  picture without the sea: a pale band. `ShimmerPost` projects each trail to the screen and draws it as a 2D
+  strip on a canvas layer above the 3D picture; the canvas shader's screen texture is the finished image, ocean
+  included. Any later heat haze (exhausts, fires) can be drawn the same way.
+- **Do not use a full-screen map for it.** The first version drew the strips into a SubViewport strength map
+  and bent the picture with a full-screen rectangle: 5-6 ms a frame on Takeru's PC (measured in one run with
+  the shimmer on and off). Shading only the strips' own pixels costs next to nothing.
+- 2D strips are not hidden by a hull in front of them. At 3 px for a quarter of a second nobody has seen it;
+  if it ever shows, cull trail points on the CPU with `HullProbe`.
+- **A flash shorter than two frames may never be drawn.** The 0.04 s muzzle flash showed in one frame at 30 fps
+  and in none of the screenshots. Keep flashes at 0.08 s or more (`MuzzleFlashTime`), and in capture runs aim
+  the camera before the event and save the frames as rendered: a shot taken after moving the camera is a frame
+  late.
+- `Basis.Scaled()` scales along world axes. To stretch a mesh along its own axis use
+  `basis * Basis.FromScale(...)`; the flash cone was a flat disc until this was fixed.
 - Generated one-shot takes come back with very different levels (the gun reports peaked at -20 dB, the hull
   hits at 0 dB). Level every take to the same peak before wiring.
