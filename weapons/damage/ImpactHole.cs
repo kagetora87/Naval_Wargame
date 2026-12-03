@@ -496,14 +496,14 @@ public partial class ImpactHole : Node3D
     /// <summary>Aluminium: frozen silver runs down the hull from the lower lip, each ending in a bead; beads on the rim.</summary>
     private bool AddRuns(SurfaceTool st, float reach, float thick)
     {
-        int runs = _rng.RandiRange(6, 12);
+        int runs = _rng.RandiRange(3, 6);              // few, fat runs (many thin ones read as icicles)
         bool any = false;
         for (int k = 0; k < runs; k++)
         {
             float ang = Mathf.DegToRad(-90f + _rng.RandfRange(-65f, 65f));
             float rr = RootAt(ang) * R * 1.02f;
-            float len = _rng.RandfRange(0.1f, 0.4f) * R + 0.05f;
-            float rad = Mathf.Clamp(_rng.RandfRange(0.008f, 0.016f) * (R / 1.5f + 0.5f), 0.006f, 0.022f);
+            float len = _rng.RandfRange(0.08f, 0.25f) * R + 0.05f;
+            float rad = Mathf.Clamp(_rng.RandfRange(0.016f, 0.03f) * (R / 1.5f + 0.5f), 0.01f, 0.04f);
             float x0 = Mathf.Cos(ang) * rr, y0 = Mathf.Sin(ang) * rr;
             const int S = 10, RS = 7;
             var spine = new List<Vector3>();
@@ -522,7 +522,7 @@ public partial class ImpactHole : Node3D
             for (int s = 0; s < spine.Count; s++)
             {
                 float t = s / (float)(spine.Count - 1);
-                float r = rad * Mathf.Lerp(1f, 0.55f, t);
+                float r = rad * Mathf.Lerp(1f, 0.75f, t);
                 Vector3 c = spine[s];
                 Vector3 along = (s + 1 < spine.Count ? spine[s + 1] - c : c - spine[s - 1]).Normalized();
                 Vector3 side = along.Cross(Vector3.Back).Normalized();
@@ -611,7 +611,7 @@ public partial class ImpactHole : Node3D
         Vector3 x = y.Cross(z).Normalized();
         // the box reaches 3 m out and 11 m in, so superstructure faces set back from the hull side still catch it
         float depth = Mathf.Max(14f, 8f * R);
-        _streakDecal.Transform = new Transform3D(new Basis(x, y, z), z * (len * 0.5f + 0.8f * R) - y * (depth * 0.5f - 3f));
+        _streakDecal.Transform = new Transform3D(new Basis(x, y, z), z * (len * 0.5f + 0.5f * R) - y * (depth * 0.5f - 3f));
         _streakDecal.Size = new Vector3(R * 3.6f * Mathf.Max(Aspect, 1f), depth, len);
         _streakDecal.Modulate = new Color(1, 1, 1, Mathf.Lerp(0.75f, 1f, g));
     }

@@ -119,8 +119,11 @@ core = np.clip(1 - edge, 0, 1) ** 0.8 * (1 - v) ** 0.7
 core = core * np.where(v > 0.35, fing ** ((v - 0.35) * 3), 1.0)
 heat = np.clip(core * (0.9 + 0.3 * (nz2 - 0.5)), 0, 1)
 soot = srgb([18, 16, 15]); brown = srgb([92, 62, 40]); yel = srgb([150, 142, 118])
-col = np.where(heat[..., None] > 0.45, soot, np.where(heat[..., None] > 0.2, brown, yel))
-a = np.clip(heat * 1.6, 0, 0.95) * np.clip(v * 20, 0, 1) ** 0.3
+hc = heat[..., None]                 # smooth soot -> brown -> yellowed blend (hard bands read as camouflage)
+t1 = np.clip((hc - 0.12) / 0.2, 0, 1); t2 = np.clip((hc - 0.3) / 0.25, 0, 1)
+col = yel * (1 - t1) + brown * t1
+col = col * (1 - t2) + soot * t2
+a = np.clip(heat * 1.8, 0, 0.95) ** 1.2 * np.clip(v * 20, 0, 1) ** 0.3
 a = a * np.clip((1 - v) * 6, 0, 1)
 save(np.dstack([col, a]), "soot_streak.png", "RGBA")
 print("holegen: soot_streak.png")

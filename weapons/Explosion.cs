@@ -381,12 +381,12 @@ public partial class ShipFire : Node3D
             Amount = (int)Mathf.Max(8, 40 * k), LifeMin = 0.8f * ks, LifeMax = 1.4f * ks, EmitBox = box, EmitSphere = false, Direction = vent, Spread = 15f,
             SpeedMin = 2f * ks, SpeedMax = 5f * ks, Tau = 0.5f, Wind = Fx.Fx.WindVelocity(0.4f), RiseStart = 5f * ks, RiseEnd = 7f * ks,
             // on a hole: tongues the size of the opening licking out of the upper lip, not a ball covering it
-            SizeStart = Hole != null ? 0.55f * Hole.R : 2.2f * ks, SizeEnd = Hole != null ? 1.5f * Hole.R : 4.5f * ks, GrowthPow = 1.5f, FadeIn = 0.05f, FadeOut = 0.3f,
+            SizeStart = Hole != null ? 0.4f * Hole.R : 2.2f * ks, SizeEnd = Hole != null ? 1.2f * Hole.R : 4.5f * ks, GrowthPow = 1.5f, FadeIn = 0.05f, FadeOut = 0.3f,
             Draw = Fx.Fx.Draw.Fireball, Heat = 9f, HeatBias = 0.12f, SoftDistance = Hole != null ? 0.3f : 2f,
             VisibleRadius = 40f * ks, FixedFps = 30,
         }, "Flames");
         AddChild(_flames);
-        if (Hole != null) _flames.Position = new Vector3(0f, 0.35f * Hole.R, -0.3f * Hole.R);   // inside, under the upper lip: the lip hides their base
+        if (Hole != null) _flames.Position = new Vector3(0f, 0.6f * Hole.R, -0.25f * Hole.R);   // inside, under the upper lip: the lip hides their base and they never hang below the lower lip
         _column = Fx.Fx.Make(new Fx.Fx.Spec
         {
             Amount = (int)Mathf.Max(40, 360 * k), LifeMin = 40f * ks, LifeMax = 60f * ks, EmitBox = colBox, Direction = vent, Spread = 20f,

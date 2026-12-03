@@ -112,10 +112,10 @@ void fragment() {
 	vec3 oxide = vec3(0.4, 0.395, 0.37);
 	vec3 bare = mix(bareSteel, bareAlu, aluminium);
 	// outer face: soot with patches of bare metal toward the tip; inner face: charred primer
-	float bareAmt = smoothstep(0.8, 1.05, v + (n1 - 0.5) * 0.25) * 0.45;
+	float bareAmt = smoothstep(0.85, 1.05, v + (n1 - 0.5) * 0.25) * 0.25;    // mostly sooted: bare metal under fire light reads pink
 	vec3 outer = mix(soot, bare, bareAmt);
 	vec3 col = mix(outer, charP, inner);
-	float rough = mix(0.92, 0.55, bareAmt);
+	float rough = mix(0.92, 0.7, bareAmt);
 	float metal = bareAmt * (1.0 - inner);
 	// torn edge: a bright thin band of raw metal (exaggerated so it survives distance)
 	col = mix(col, bare * 1.1, edge);
@@ -224,7 +224,9 @@ void fragment() {
 	float crust = smoothstep(0.5, 0.7, texture(noise_tex, wp * 1.1 + 0.37).r) * aluminium;
 	vec3 bareA = mix(vec3(0.28, 0.29, 0.3), vec3(0.4, 0.39, 0.37), crust);
 	vec3 bare = mix(bareS, bareA, aluminium);
-	col = mix(col, mix(bare, cA * 4.0, (0.35 + 0.3 * n3) * (1.0 - aluminium * crust)), rim * (0.55 + 0.45 * n2));
+	// aluminium: the stripped band breaks into patches (an even band of light flecks reads as a lace collar)
+	float rimVis = rim * (0.55 + 0.45 * n2) * mix(1.0, smoothstep(0.42, 0.6, n2), aluminium);
+	col = mix(col, mix(bare, cA * 4.0, (0.35 + 0.3 * n3) * (1.0 - crust)), rimVis);
 	alpha = mix(alpha, 1.0, rim);
 	float crack = 0.0, crackEdge = 0.0;
 	for (int k = 0; k < 4; k++) {
