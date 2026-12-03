@@ -201,6 +201,29 @@ public partial class OceanTest
             GetTree().Quit();
             return;
         }
+        if (run == "sound")
+        {
+            // audio wiring check (no shots): which players exist and play when, and their audible level at the camera
+            Vector3 f0 = s.Forward;
+            _rig.SetView(s.GlobalPosition, YawTo(-f0), 600f, -55f);
+            float tOrder = _gameT;
+            var cell = _nsm.Cells.First(c => c.Launcher == "NSM_S" && c.Index == 1);
+            _ = _nsm.Fire(cell, _nsmTarget, NsmWaypoints(s.GlobalPosition, _nsmTarget.GlobalPosition), 0.5f).ContinueWith(t => { });
+            var seen = new HashSet<ulong>();
+            while (_gameT < tOrder + 40f)
+            {
+                await WaitFrames(3);
+                foreach (var p in GetTree().Root.FindChildren("*", "AudioStreamPlayer3D", true, false).Cast<AudioStreamPlayer3D>())
+                    if (p.Playing && seen.Add(p.GetInstanceId()))
+                        GD.Print($"sound t={_gameT - tOrder:0.00} {p.Stream.ResourcePath.GetFile()} parent {p.GetParent().Name} dist {p.GlobalPosition.DistanceTo(_rig.Camera.GlobalPosition):0} db {p.VolumeDb:0.0}");
+                if (!GetChildren().OfType<Missile>().Any() && _gameT > tOrder + 10f && seen.Count >= 5) break;
+            }
+            await WaitSeconds(1f);
+            foreach (var p in GetTree().Root.FindChildren("*", "AudioStreamPlayer3D", true, false).Cast<AudioStreamPlayer3D>())
+                GD.Print($"still t={_gameT - tOrder:0.00} {p.Stream.ResourcePath.GetFile()} playing {p.Playing} db {p.VolumeDb:0.0} parent {p.GetParent().Name}");
+            GetTree().Quit();
+            return;
+        }
         if (run == "track")
         {
             // RTS overhead like a player's view: is the missile readable after the booster drops, and does the
@@ -208,7 +231,7 @@ public partial class OceanTest
             var cell = _nsm.Cells.First(c => c.Launcher == "NSM_S" && c.Index == 2);
             Vector3 f = s.Forward, r = f.Cross(Vector3.Up).Normalized();
             Vector3 launchAt = s.GlobalPosition;
-            float t0 = _gameT + 1.5f;
+            float t0 = _gameT + NsmLauncher.OrderToIgnition;
             var mt = _nsm.Fire(cell, _nsmTarget, NsmWaypoints(s.GlobalPosition, _nsmTarget.GlobalPosition), 0.3f);
             Missile m = await mt;
             Vector3 port = -r;
@@ -241,7 +264,7 @@ public partial class OceanTest
             Vector3 f = s.Forward, r = f.Cross(Vector3.Up).Normalized();
             Vector3 flat = new Vector3(axis.X, 0, axis.Z).Normalized();
             if (Want("0")) await NsmShot($"{tag}_00_ready", mouth, YawTo(-flat * 0.5f - f * 0.9f + r * 0.2f), 26f, -12f);
-            float t0 = _gameT + 1.5f;                  // ignition: cover 0.8 + 0.6 + 0.1
+            float t0 = _gameT + NsmLauncher.OrderToIgnition;   // alarm, then cover 0.8 + 0.6 + 0.1
             var fire = _nsm.Fire(cell, _nsmTarget, NsmWaypoints(s.GlobalPosition, _nsmTarget.GlobalPosition), 0.3f);
             // ref1-like view: the racks sit forward of the superstructure, so look from the forward quarter on the
             // firing side, across the rack face, with the missile leaving across the frame

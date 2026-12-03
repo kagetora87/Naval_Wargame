@@ -86,3 +86,5 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-02 | NSM missile launch, flight, impact | Trail beading root cause (per-sub-step Trail), critic round 1 (8 findings) and fixes | 20 |
 | 2026-12-02 | NSM missile launch, flight, impact | Workflow write-up, salvo FPS run mode, PC capture round 2 and FPS check (8-missile salvo +1 ms, 8 impacts +5.6 ms) | 25 |
 | 2026-12-02 | NSM missile launch, flight, impact | Critic round 2 (8 verdicts, 4 new) and fixes: AgX-safe fire colours, soft backblast, grey launch cloud, fragments burn out, wider column; column check run | 25 |
+| 2026-12-02 | NSM missile launch, flight, impact | Takeru's catches: launch haze rode with the ship (Inherit 0.95 / Tau 15), missile vanished after booster drop (sub-pixel body, trail cut at 400 m); track run, fixes | 25 |
+| 2026-12-02 | NSM missile launch, flight, impact | Sounds from Takeru's generated MP3s: survey on PC, transfer, conversion (mono ogg, crossfaded loops), Sfx wiring (alarm 5 s before launch, launch, flight, detonation, ship fire), sound run | 30 |

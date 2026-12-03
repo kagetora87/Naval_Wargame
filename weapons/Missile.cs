@@ -50,6 +50,7 @@ public partial class Missile : Node3D
     // model
     private Node3D _model, _wingL, _wingR, _booster, _exB, _exS;
     private readonly System.Collections.Generic.List<MeshInstance3D> _farMeshes = new();
+    private AudioStreamPlayer3D _flightSfx;
     /// <summary>Far LOD never drawn narrower than this angle (rad, ~2.5 px at 1080p): a 0.66 m body is under a
     /// pixel from RTS height, so without it the missile vanished once the booster trail ended.</summary>
     private const float FarMinAngle = 0.002f, BodyWidth = 0.66f;
@@ -263,7 +264,7 @@ public partial class Missile : Node3D
                 Velocity = _tubeDir * Speed + CarrierVelocity;
                 GlobalPosition = _tubeStart + CarrierVelocity * t + _tubeDir * s;
             }
-            if (s >= TubeLength) Phase = "boost";
+            if (s >= TubeLength) { Phase = "boost"; _flightSfx = Sfx.Play(this, Sfx.Flight, Vector3.Zero, attach: true, fadeIn: 1.5f); }
             Orient(dt);
             UpdateFx(dt);
             return;
@@ -474,6 +475,7 @@ public partial class Missile : Node3D
             e.Emitting = false;
             Fx.Fx.FreeAfter(e, 3f);
         }
+        if (_flightSfx != null) { Sfx.Detach(_flightSfx, world); Sfx.FadeOut(_flightSfx, 0.12f); }
         Impact?.Invoke(this, at, dir, hit);
         QueueFree();
     }

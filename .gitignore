@@ -4,3 +4,6 @@
 /captures/*.csv
 /captures/*.translation
 /captures/**/*.import
+
+# source assets dropped in by hand (converted copies live under assets/)
+/Generated Assets/

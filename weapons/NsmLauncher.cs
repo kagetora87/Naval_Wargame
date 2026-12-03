@@ -10,6 +10,7 @@ namespace NavalWargame.Weapons;
 /// Fires Naval Strike Missiles from a ship's NSM racks (spec section 2). Works on any model that follows the
 /// naming convention: launcher X has cells X_1..N (empties at the cell mouths), rounds X_Round_N (the visible
 /// missile nose, hidden once fired) and hinged covers X_Cover_N. The firing axis is round -> mouth.
+///   T-5    order: salvo warning alarm on the ship (once per salvo)
 ///   T-1.5  cover opens (0.8 s)            T-0.1  igniter wisp
 ///   T+0    ignition: flame out of the front around the missile AND a backblast of fire out of the rear,
 ///          membrane fragments, rolling orange-brown smoke, a big warm-grey launch cloud, flash lights
@@ -22,6 +23,9 @@ public partial class NsmLauncher : Node
     public Ship Ship;
     public Node World;
     public const float CanisterLength = 4.27f;
+    /// <summary>Order to ignition (s): the alarm sounds on the order, the cover opens 1.5 s before ignition.</summary>
+    public const float OrderToIgnition = 5f;
+    private double _lastAlarm = -100.0;
 
     public sealed class Cell
     {
@@ -69,6 +73,14 @@ public partial class NsmLauncher : Node
     {
         if (c == null || c.Fired) return null;
         c.Fired = true;
+        // salvo warning on the order (one alarm covers every cell ordered within a few seconds), launch 5 s later
+        double now = Time.GetTicksMsec() / 1000.0;
+        if (now - _lastAlarm > 4.0)
+        {
+            _lastAlarm = now;
+            Sfx.Play(Ship, Sfx.Alarm, Ship.ToLocal(c.Mouth.GlobalPosition) with { Y = 6f }, attach: true);
+        }
+        await Wait(OrderToIgnition - 1.5f);
         // cover opens over 0.8 s, eased
         for (float t = 0f; t < 0.8f; t += (float)GetProcessDeltaTime())
         {
@@ -121,6 +133,7 @@ public partial class NsmLauncher : Node
         Basis along = Explosion.BasisFromY(dir);
         Basis backward = Explosion.BasisFromY(-dir);
         Vector3 wind = F.WindVelocity();
+        Sfx.Play(World, Sfx.Launch, mouth);
 
         // ---- backblast out of the rear: a rolling sheet of fire puffs, membrane fragments, brown smoke
         F.Burst(World, new F.Spec

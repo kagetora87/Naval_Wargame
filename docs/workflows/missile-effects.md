@@ -71,3 +71,25 @@ sea). First used for the Naval Strike Missile from the LCS 2's NSM racks. Spec: 
   and low `Roundness` so the atlas lobes light up.
 - Soot decals need a surface: the cell interior is black and the lid covers the lip, so the ring must reach ~0.55 m
   out onto the lip and the neighbouring lids.
+
+## Sounds
+
+- Source files arrive by hand in `Generated Assets/` (git-ignored, a source only). Convert the takes you use into
+  `assets/audio/weapons/` as mono Ogg Vorbis (q5): one-shots trimmed and peak-normalised to -1 dBFS; loops get a
+  1 s equal-power crossfade of the tail into the head and are levelled by RMS (flight -16, fire -18 dBFS), and
+  `loop=true` in their `.import`.
+- `weapons/Sfx.cs` holds one `Def` per sound (takes, level, unit size, range). Unit sizes are large because the
+  player listens from the RTS camera 500-1500 m away: launch 140, detonation 260, flight 45 (loud only near the
+  missile), fire 60, alarm 80.
+- Timing: the alarm sounds on the order (once per salvo), ignition follows `NsmLauncher.OrderToIgnition` (5 s)
+  later; the flight loop rides on the missile from tube exit and fades in over 1.5 s; the ship fire loop follows
+  the fire's strength and fades out with it.
+- Check the wiring with `NSM_RUN=sound` (headless, prints each player as it starts). Headless audio does not
+  advance in real time, so judge the mix by ear on a real PC.
+
+## Lessons (sounds and readability)
+
+- Smoke released from a moving ship belongs to the air within about a second: a long `Tau` with high `Inherit`
+  carries it along with the ship.
+- From RTS height a 0.66 m missile body is under a pixel: give the far LOD a minimum angular size and keep the
+  faint sustainer trail visible to a few km, or the missile "vanishes" once the booster trail ends.

@@ -53,7 +53,7 @@ public partial class Explosion : Node3D
     public override void _Ready()
     {
         _rng.Randomize();
-        GD.Print($"Explosion at {GlobalPosition} onShip={OnShip}");
+        Sfx.Play(GetParent(), Sfx.Detonation, GlobalPosition);
         if (!OnShip)
         {
             Splash.Water(GetParent(), GlobalPosition, 1f);
@@ -345,6 +345,7 @@ public partial class ShipFire : Node3D
     private float _t;
     private Fx.Fx.Emitter _flames, _column, _low;
     private Fx.Fx.FlashLight _light;
+    private AudioStreamPlayer3D _sfx;
 
     public override void _Ready()
     {
@@ -377,6 +378,7 @@ public partial class ShipFire : Node3D
         }, "SmokeLow");
         AddChild(_low);
         foreach (var e in new[] { _flames, _column, _low }) e.Emitting = true;
+        _sfx = Sfx.Play(this, Sfx.ShipFire, Vector3.Up * 3f, attach: true, fadeIn: 2.5f);
         _light = new Fx.Fx.FlashLight { LightColor = new Color(1f, 0.55f, 0.22f), OmniRange = 32f, Peak = 6f, Steady = 4f, Decay = 2f, Flicker = 0.5f, Life = Duration, ShadowEnabled = false };
         AddChild(_light);
         _light.Position = Vector3.Up * 3f;
@@ -392,8 +394,10 @@ public partial class ShipFire : Node3D
         float k = _t < 90f ? 1f : Mathf.Clamp(1f - (_t - 90f) / (Duration - 90f), 0f, 1f);
         _column.AmountRatio = Mathf.Max(k, 0.25f) * (_t < 90f ? 1f : 0.6f);
         _flames.AmountRatio = Mathf.Max(k, 0.3f);
+        if (_t > 3f && _sfx != null && IsInstanceValid(_sfx)) _sfx.VolumeDb = Sfx.ShipFire.Db + Mathf.LinearToDb(Mathf.Max(k, 0.3f));
         if (_t > Duration)
         {
+            Sfx.FadeOut(_sfx, 4f);
             foreach (var e in new[] { _flames, _column, _low }) e.Emitting = false;
             Fx.Fx.FreeAfter(this, 60f);
             SetProcess(false);
