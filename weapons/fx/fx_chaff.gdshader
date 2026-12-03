@@ -9,12 +9,12 @@ render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabl
 uniform sampler2D glint_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 sun_dir = vec3(0.4, 0.6, 0.3);     // world direction toward the sun
 uniform vec3 sun_color : source_color = vec3(1.0, 0.97, 0.9);
-uniform float intensity = 6.0;
+uniform float intensity = 10.0;
 uniform float sharpness = 0.07;                  // width of the glint (cosine); smaller = shorter blinks
 uniform float tumble_min = 1.5;                  // rad/s
 uniform float tumble_max = 5.0;
 uniform float ambient = 0.03;                    // dull sheen when no fibre is glinting (overcast floor)
-uniform float min_angle = 0.0009;                // smallest angular size (rad): ~1.5 px at 1080p
+uniform float min_angle = 0.0018;                // smallest angular size (rad): ~1.5 px wide at 1080p
 uniform float far_boost = 1.0;                   // brighter and larger far away, full at far_end
 uniform float far_start = 300.0;
 uniform float far_end = 1500.0;

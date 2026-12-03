@@ -152,8 +152,8 @@ public partial class OceanTest
             ChaffCloud c = clouds[0];
             float tb = cloudT[0];
             Vector3 toSun = Flat(ChaffCloud.SunDir());
-            float yawSun = YawTo(toSun);               // looking toward the sun: fibres glint
-            float yawAway = YawTo(-toSun);
+            float yawSun = YawTo(-toSun);              // camera on the far side, looking toward the sun: fibres glint
+            float yawAway = YawTo(toSun);              // sun behind the camera
             (float dt, string nm, float dist, float yaw, float pitch)[] plan =
             {
                 (0.1f, "a_B0.1_80", 80f, yawSun, -10f), (0.4f, "b_B0.4_80", 80f, yawSun, -10f), (2f, "c_B2_80", 80f, yawSun, -10f),
@@ -175,8 +175,9 @@ public partial class OceanTest
         if (run == "seduce")
         {
             bool fast = System.Environment.GetEnvironmentVariable("CHAFF_FAST_MISSILE") == "1";
-            Missile m = SpawnInbound(fast, fast ? 10500f : 6200f);
-            m.MaxRange = (fast ? 10500f : 6200f) + 2600f;
+            float r0 = fast ? 9200f : 5540f;            // just inside the trigger range: chaff fires at once
+            Missile m = SpawnInbound(fast, r0);
+            m.MaxRange = r0 + 1300f;                     // short fuel so the splash comes ~1 km past the cloud
             Vector3 ditchAt = Vector3.Zero;
             float ditchT = -1f;
             m.Ditched = (ms, at) => { ditchAt = at; ditchT = _gameT; Splash.Water(this, at, 1.6f); };

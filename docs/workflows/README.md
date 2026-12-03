@@ -10,6 +10,7 @@ Index of established workflows. Read this before starting a task and follow any 
 - [missile-effects.md](missile-effects.md): missile model, launch sequence, smooth flight (boost, sea skim, waypoints, terminal), impact explosion and smoke; headless flight plots, cloud/PC captures, critics.
 - [impact-holes.md](impact-holes.md): real hull openings from weapon hits (stencil cut, burnt compartment, torn lip, steel glow / aluminium slump), growing scorch, smoke from the hole, fire spread; review run.
 - [vertical-launch-missile.md](vertical-launch-missile.md): small missile fired straight up from a cell module (Light Missile on the LCS 2): model, tip-over flight, inspector settings resource, scaled explosion, hit roll and events, TEST boats, runs.
+- [chaff-decoy.md](chaff-decoy.md): soft-kill chaff from fixed decoy launchers: seeker-type hook, tube choice by geometry, cartridge arc and burst, glinting cloud, missile lure / fly-through / fuel-out splash, logic and look runs.
 
 Lessons that apply to every workflow:
 - Quit the game only through `GameQuit.Request(GetTree())`, never `GetTree().Quit()`: a quit with an ocean GPU readback in flight crashes at exit (access violation) on a real GPU.

@@ -72,11 +72,11 @@ public partial class ChaffCloud : Node3D, IDecoy
         float tau = bloom * 0.3f;
         var haze = F.Make(new F.Spec
         {
-            Amount = 70, LifeMin = hang * 0.92f, LifeMax = hang * 1.02f, EmitBox = new Vector3(w * 0.08f, 0, 0), Spread = 180f,
-            SpeedMin = w * 0.12f / tau, SpeedMax = w * 0.42f / tau, Tau = tau, Wind = _wind, RiseStart = -sink, RiseEnd = -sink,
+            Amount = 60, LifeMin = hang * 0.92f, LifeMax = hang * 1.02f, EmitBox = new Vector3(w * 0.15f, 0, 0), Spread = 180f,
+            SpeedMin = w * 0.1f / tau, SpeedMax = w * 0.45f / tau, Tau = tau, Wind = _wind, RiseStart = -sink, RiseEnd = -sink,
             Swirl = 0.35f, Turb = 0.4f, TurbScale = 18f,
-            SizeStart = w * 0.3f, SizeEnd = w * 0.55f, SizeRand = 0.3f, GrowthPow = 1.6f, FadeIn = bloom * 0.15f, FadeOut = 0.27f, Opacity = 0.42f,
-            ColorStart = new Color(0.79f, 0.82f, 0.85f), ColorEnd = new Color(0.8f, 0.83f, 0.86f), Roundness = 0.25f, Translucency = 0.6f,
+            SizeStart = w * 0.25f, SizeEnd = w * 0.5f, SizeRand = 0.35f, GrowthPow = 1.6f, FadeIn = bloom * 0.15f, FadeOut = 0.27f, Opacity = 0.34f,
+            ColorStart = new Color(0.68f, 0.72f, 0.76f), ColorEnd = new Color(0.7f, 0.74f, 0.78f), Roundness = 0.25f, Translucency = 0.6f,
             Density = 1f, VisibleRadius = 3000f, MinAngle = 0.006f, SoftDistance = 3f, Spin = 0.05f,
         }, "ChaffHaze");
         Burst(haze, along);

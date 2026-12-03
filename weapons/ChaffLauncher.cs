@@ -225,10 +225,9 @@ public partial class ChaffLauncher : Node, IDefence
         var round = new ChaffRound
         {
             Name = "ChaffRound", Velocity = dir * Settings.MuzzleSpeed + shipVel, Fuze = fuze, Launcher = this,
-            TopLevel = true,
+            TopLevel = true, Transform = new Transform3D(Basis.LookingAt(dir, Mathf.Abs(dir.Y) > 0.99f ? Vector3.Forward : Vector3.Up), mouth - dir * 0.3f),
         };
         World.AddChild(round);
-        round.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Mathf.Abs(dir.Y) > 0.99f ? Vector3.Forward : Vector3.Up), mouth - dir * 0.3f);
         if (tube.Round != null) tube.Round.Visible = false;
         GD.Print($"Chaff: fired {tube.Launcher}_{tube.Index} fuze {fuze:0.00} s, burst expected at {burst} ({(burst - mouth).Length():0} m from the tube)");
         Launched?.Invoke(round);
@@ -269,9 +268,9 @@ public partial class ChaffLauncher : Node, IDefence
 
     internal void Burst(ChaffRound r, Vector3 at, Vector3 dir)
     {
-        var cloud = new ChaffCloud { Name = "ChaffCloud", Settings = Settings, BurstDir = dir with { Y = 0 } };
+        // position before AddChild: _Ready (which places the effects) runs inside it; the world sits at the origin
+        var cloud = new ChaffCloud { Name = "ChaffCloud", Settings = Settings, BurstDir = dir with { Y = 0 }, Position = at };
         World.AddChild(cloud);
-        cloud.GlobalPosition = at;
         Sfx.Play(World, ChaffSfx.Burst, at);
         _clouds.Add(cloud);
         GD.Print($"Chaff: burst at {at} ({at.Y:0.0} m up), {Ship.GlobalPosition.DistanceTo(at):0} m from the ship");
