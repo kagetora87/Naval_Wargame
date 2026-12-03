@@ -69,15 +69,15 @@ public partial class OceanTest
         await Wait(t0 + 4f);
         if (want("b")) await NsmShot($"{tag}_b_I4_close_fwd", Hp(), yawFront, 22f, -12f);
         if (want("c")) await NsmShot($"{tag}_c_I4_close_aft", Hp(), yawAft, 22f, -12f);
-        if (!"defghijk".Any(c => want(c.ToString()))) return;
+        if (!"defghijklmn".Any(c => want(c.ToString()))) return;
         await Wait(t0 + 12f);
         if (want("d")) await NsmShot($"{tag}_d_I12_300m", Hp(), YawTo(n * 0.8f + f * 0.5f), 300f, -35f);
         if (want("e")) await NsmShot($"{tag}_e_I12_45m", Hp(), yawN, 45f, -18f);
-        if (!"fghijkl".Any(c => want(c.ToString()))) return;
+        if (!"fghijklmn".Any(c => want(c.ToString()))) return;
         await Wait(t0 + 30f);
         if (want("f")) await NsmShot($"{tag}_f_I30_close_low", Hp(), YawTo(n + f * 0.3f), 18f, 5f);
         if (want("g")) await NsmShot($"{tag}_g_I30_close_high", Hp(), YawTo(n - f * 0.2f), 18f, -40f);
-        if (!"hijkl".Any(c => want(c.ToString()))) return;
+        if (!"hijklmn".Any(c => want(c.ToString()))) return;
         await Wait(t0 + 70f);
         if (want("h")) await NsmShot($"{tag}_h_I70_120m", Hp() + Vector3.Up * 4f, yawN, 120f, -20f);
         if (want("i")) await NsmShot($"{tag}_i_I70_45m", Hp() + Vector3.Up * 3f, yawFront, 50f, -15f);
@@ -85,5 +85,10 @@ public partial class OceanTest
         if (want("k")) await NsmShot($"{tag}_k_I70_top", Hp(), yawN, 60f, -75f);
         if (System.Environment.GetEnvironmentVariable("HOLE_SIZES") == "1" && want("l"))
             await NsmShot($"{tag}_l_I70_sizes", tg.GlobalPosition + side * 15f + f * 8f + Vector3.Up * 4f, YawTo(side + f * 0.15f), 34f, -8f);
+        // across the wind, low: shows the column's lean, widening and meander
+        Vector3 wv = NavalWargame.Weapons.Fx.Fx.WindVelocity(1f) - tg.Forward * tg.Speed;
+        Vector3 cross = new Vector3(-wv.Z, 0f, wv.X).Normalized();
+        if (want("m")) await NsmShot($"{tag}_m_I70_crosswind_400m", Hp() + Vector3.Up * 40f, YawTo(cross), 400f, -6f);
+        if (want("n")) { await Wait(t0 + 74f); await NsmShot($"{tag}_n_I74_crosswind_400m", Hp() + Vector3.Up * 40f, YawTo(cross), 400f, -6f); }
     }
 }

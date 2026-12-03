@@ -383,21 +383,21 @@ public partial class ShipFire : Node3D
             // on a hole: tongues the size of the opening licking out of the upper lip, not a ball covering it
             SizeStart = Hole != null ? 0.4f * Hole.R : 2.2f * ks, SizeEnd = Hole != null ? 1.2f * Hole.R : 4.5f * ks, GrowthPow = 1.5f, FadeIn = 0.05f, FadeOut = 0.3f,
             Draw = Fx.Fx.Draw.Fireball, Heat = 9f, HeatBias = 0.12f, SoftDistance = Hole != null ? 0.3f : 2f,
-            VisibleRadius = 40f * ks, FixedFps = 30,
+            AlwaysProcess = true, VisibleRadius = 40f * ks, FixedFps = 30,
         }, "Flames");
         AddChild(_flames);
         if (Hole != null) _flames.Position = new Vector3(0f, 0.6f * Hole.R, -0.25f * Hole.R);   // inside, under the upper lip: the lip hides their base and they never hang below the lower lip
         _column = Fx.Fx.Make(new Fx.Fx.Spec
         {
-            Amount = (int)Mathf.Max(40, 360 * k), LifeMin = 40f * ks, LifeMax = 60f * ks, EmitBox = colBox, Direction = vent, Spread = 20f,
+            Amount = (int)Mathf.Max(40, 360 * k), LifeMin = 40f * ks, LifeMax = 60f * ks, EmitBox = colBox, Direction = vent, Spread = Hole != null ? 35f : 20f,
             // out of the opening at 3-6 m/s, slowed within ~1 R (short Tau), then buoyancy takes it up the side
             SpeedMin = Hole != null ? 3f * ks : 6f, SpeedMax = Hole != null ? 6f * ks : 10f, Tau = Hole != null ? 0.6f : 4f, Wind = Fx.Fx.WindVelocity(1f),
-            RiseStart = 9f * ks, RiseEnd = 3f * ks, Swirl = 1.2f * ks,
+            RiseStart = 9f * ks, RiseEnd = 2f * ks, Swirl = 1.2f * ks, Turb = 3.2f * ks, TurbScale = 12f * ks, Entrain = 2.6f * ks,
             SizeStart = Hole != null ? Mathf.Max(3f * Hole.R, 1f) * ks : 8f, SizeEnd = 55f * k, SizeRand = 0.3f, GrowthPow = 1.8f, FadeIn = 0.4f, FadeOut = 0.45f, Opacity = 1f,
             ColorStart = new Color(0.17f, 0.15f, 0.13f), ColorEnd = new Color(0.5f, 0.47f, 0.43f),
             // from a hole only the first moments glow (strong, slow-decaying glow turned the column into salmon-orange cotton)
             Emission = Hole != null ? 0.6f : 1.6f, EmissionDecay = Hole != null ? 0.3f : 1.5f, EmissionCore = 0.9f, EmissionColor = new Color(1f, 0.35f, 0.08f),
-            Roundness = 0.2f, Translucency = 0.12f, Density = 1.25f, VisibleRadius = 450f * ks, SoftDistance = Hole != null ? 0.4f : 3f * ks, MinAngle = 0.003f, FixedFps = 20,
+            Roundness = 0.2f, Translucency = 0.12f, Density = 1.25f, AlwaysProcess = true, VisibleRadius = 450f * ks, SoftDistance = Hole != null ? 0.4f : 3f * ks, MinAngle = 0.003f, FixedFps = 20,
         }, "SmokeColumn");
         AddChild(_column);
         _low = Fx.Fx.Make(new Fx.Fx.Spec
@@ -407,7 +407,7 @@ public partial class ShipFire : Node3D
             SizeStart = 3f * ks, SizeEnd = 9f * ks, FadeIn = 0.3f, FadeOut = 0.5f, Opacity = 0.9f,
             ColorStart = new Color(0.1f, 0.09f, 0.08f), ColorEnd = new Color(0.2f, 0.19f, 0.18f),
             Emission = 3f, EmissionDecay = 0.6f, EmissionCore = 0.7f, EmissionColor = new Color(1f, 0.4f, 0.1f), Translucency = 0.1f,
-            SoftDistance = Hole != null ? 0.3f : 2f, VisibleRadius = 80f * ks, FixedFps = 30,
+            SoftDistance = Hole != null ? 0.3f : 2f, AlwaysProcess = true, VisibleRadius = 80f * ks, FixedFps = 30,
         }, "SmokeLow");
         AddChild(_low);
         foreach (var e in new[] { _flames, _column, _low }) e.Emitting = true;
@@ -417,6 +417,8 @@ public partial class ShipFire : Node3D
         AddChild(_light);
         _light.Position = Hole != null ? new Vector3(0, 1.5f * Hole.R, 1.2f * Hole.R + 1f) : Vector3.Up * 3f;
     }
+
+    private readonly float _ph = GD.Randf() * Mathf.Tau;
 
     public override void _Process(double delta)
     {
@@ -428,7 +430,9 @@ public partial class ShipFire : Node3D
         float heavy = Mathf.Min(90f, Duration * 0.4f);
         float k = _t < heavy ? 1f : Mathf.Clamp(1f - (_t - heavy) / (Duration - heavy), 0f, 1f);
         Level = k;
-        _column.AmountRatio = Mathf.Max(k, 0.25f) * (_t < heavy ? 1f : 0.6f);
+        // a fire breathes: output swells and drops every few seconds, so the column comes out in puffs
+        float puff = 0.6f + 0.4f * Mathf.Clamp(0.6f * Mathf.Sin(_t * 1.9f + _ph) + 0.4f * Mathf.Sin(_t * 0.73f + 2f * _ph), -1f, 1f);
+        _column.AmountRatio = Mathf.Max(k, 0.25f) * (_t < heavy ? 1f : 0.6f) * puff;
         _flames.AmountRatio = Mathf.Max(k, 0.3f);
         if (_t > 3f && _sfx != null && IsInstanceValid(_sfx)) _sfx.VolumeDb = Sfx.ShipFire.Db + Mathf.LinearToDb(Mathf.Max(k, 0.3f));
         if (_t > Duration)
