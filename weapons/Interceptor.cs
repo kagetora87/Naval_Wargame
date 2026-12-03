@@ -52,7 +52,8 @@ public partial class Interceptor : Node3D
     private readonly Quaternion[] _finRest = new Quaternion[4];
     private readonly System.Collections.Generic.List<MeshInstance3D> _farMeshes = new();
     private MeshInstance3D _flameOuter, _flameCore;
-    private F.Emitter _trail, _sparks, _glow, _glint;
+    private F.Emitter _trail, _sparks;
+    private MeshInstance3D _glow, _glint;
     private F.FlashLight _light;
     private AudioStreamPlayer3D _flightSfx;
 
@@ -108,20 +109,18 @@ public partial class Interceptor : Node3D
         }, "RamSparks");
         _nozzle.AddChild(_sparks);
         // head glow: the brightest thing in the shot while the motor burns
-        _glow = F.Make(new F.Spec
+        _glow = GlowQuad(new F.Spec
         {
-            Amount = 6, LifeMin = 0.1f, LifeMax = 0.14f, EmitBox = Vector3.Zero, SpeedMin = 0f, SpeedMax = 0f, Inherit = 1f, Tau = 100f,
             SizeStart = 0.6f, SizeEnd = 0.6f, Draw = F.Draw.Glow, Intensity = 7f, CoolTime = 10f, Flicker = 0.35f,
-            HotColor = new Color(1f, 0.9f, 0.7f), ColdColor = new Color(1f, 0.9f, 0.7f), MinAngle = 0.004f, VisibleRadius = 60f, FixedFps = 60,
-        }, "RamGlow");
+            HotColor = new Color(1f, 0.9f, 0.7f), ColdColor = new Color(1f, 0.9f, 0.7f), MinAngle = 0.004f,
+        });
         _nozzle.AddChild(_glow);
         // coast glint: a 1-2 px cool-white point so the round can still be found after the trail ends
-        _glint = F.Make(new F.Spec
+        _glint = GlowQuad(new F.Spec
         {
-            Amount = 5, LifeMin = 0.1f, LifeMax = 0.14f, EmitBox = Vector3.Zero, SpeedMin = 0f, SpeedMax = 0f, Inherit = 1f, Tau = 100f,
             SizeStart = 0.16f, SizeEnd = 0.16f, Draw = F.Draw.Glow, Intensity = 1.3f, CoolTime = 10f, Flicker = 0.7f,
-            HotColor = new Color(0.9f, 0.95f, 1f), ColdColor = new Color(0.9f, 0.95f, 1f), MinAngle = 0.002f, VisibleRadius = 40f, FixedFps = 60,
-        }, "RamGlint");
+            HotColor = new Color(0.9f, 0.95f, 1f), ColdColor = new Color(0.9f, 0.95f, 1f), MinAngle = 0.002f,
+        });
         _model.AddChild(_glint);
         _glint.Position = new Vector3(0, 0, -Length * 0.5f);
         _light = new F.FlashLight
@@ -144,6 +143,18 @@ public partial class Interceptor : Node3D
         _endDelay = _rng.RandfRange(0.25f, 0.5f);
         PlaceInTube();
         _trail.ResetTrail();
+    }
+
+    /// <summary>A camera-facing additive glow fixed to the airframe (the spark shader billboards and sizes it).
+    /// Not a particle emitter: at 45 g, particles that inherit the emitter's velocity drift onto the body.</summary>
+    private static MeshInstance3D GlowQuad(F.Spec s)
+    {
+        s.Draw = F.Draw.Glow;
+        return new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = Vector2.One }, MaterialOverride = F.DrawMaterial(s), Scale = Vector3.One * s.SizeStart,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false, ExtraCullMargin = 50f,
+        };
     }
 
     /// <summary>Fins: 0 = wrapped round the body (tangent), 1 = sprung out.</summary>
@@ -185,7 +196,7 @@ public partial class Interceptor : Node3D
         }
         if (_done || !IsInstanceValid(this) || IsQueuedForDeletion()) return;
         float fd = (float)delta;
-        foreach (var e in new[] { _trail, _sparks, _glow, _glint })
+        foreach (var e in new[] { _trail, _sparks })
             if (e != null && IsInstanceValid(e)) e.Trail(fd);
         if (GetViewport().GetCamera3D() is Camera3D cam)
         {
@@ -215,7 +226,8 @@ public partial class Interceptor : Node3D
                 Phase = "boost";
                 _model.Scale = Vector3.One;
                 _flameOuter.Visible = _flameCore.Visible = true;
-                _trail.Emitting = _sparks.Emitting = _glow.Emitting = true;
+                _trail.Emitting = _sparks.Emitting = true;
+                _glow.Visible = true;
                 _trail.ResetTrail();
                 _finT = T;
                 _flightSfx = Sfx.Play(this, InterceptFx.FlightSfx, Vector3.Zero, attach: true, fadeIn: 0.15f);
@@ -318,10 +330,11 @@ public partial class Interceptor : Node3D
             _light.Steady = 2.5f * _burnFade;
             if (_burnFade <= 0f)
             {
-                _trail.Emitting = _sparks.Emitting = _glow.Emitting = false;
+                _trail.Emitting = _sparks.Emitting = false;
+                _glow.Visible = false;
                 _flameOuter.Visible = _flameCore.Visible = false;
                 _light.QueueFree();
-                _glint.Emitting = true;
+                _glint.Visible = true;
                 if (_flightSfx != null) { Sfx.FadeOut(_flightSfx, 0.4f); _flightSfx = null; }
             }
         }
@@ -402,15 +415,15 @@ public static class InterceptFx
         F.Burst(world, new F.Spec
         {
             Amount = 2, LifeMin = 0.16f, LifeMax = 0.2f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Tau = 100f,
-            SizeStart = 12f, SizeEnd = 17f, Draw = F.Draw.Glow, Intensity = 6f, CoolTime = 0.12f, HotColor = new Color(1f, 0.95f, 0.85f),
-            ColdColor = new Color(1f, 0.6f, 0.25f), VisibleRadius = 30f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.045f,
+            SizeStart = 8f, SizeEnd = 11f, Draw = F.Draw.Glow, Intensity = 7f, CoolTime = 0.12f, HotColor = new Color(1f, 0.95f, 0.85f),
+            ColdColor = new Color(1f, 0.6f, 0.25f), VisibleRadius = 30f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.028f,
         }, at, default, "KillFlash");
         // fireball, smeared along the incoming heading
         F.Burst(world, new F.Spec
         {
-            Amount = 8, LifeMin = 0.55f, LifeMax = 0.8f, EmitBox = new Vector3(1.2f, 0, 0), Direction = Vector3.Up, Spread = 50f,
+            Amount = 8, LifeMin = 0.38f, LifeMax = 0.52f, EmitBox = new Vector3(1.2f, 0, 0), Direction = Vector3.Up, Spread = 50f,
             SpeedMin = 4f, SpeedMax = 18f, Tau = 0.3f, Wind = wind, RiseStart = 1f, SizeStart = 4f, SizeEnd = 9f, SizeRand = 0.3f, GrowthPow = 3f,
-            FadeIn = 0.01f, FadeOut = 0.3f, Draw = F.Draw.Fireball, Heat = 12f, HeatBias = 0.25f, Spin = 0.5f,
+            FadeIn = 0.01f, FadeOut = 0.3f, Draw = F.Draw.Fireball, Heat = 14f, HeatBias = 0.12f, Spin = 0.5f,
             Velocity = threatVel * 0.12f, Inherit = 1f, VisibleRadius = 40f, EmitTime = 0.04f, SoftDistance = 1f, FixedFps = 60, MinAngle = 0.018f,
         }, at, along, "KillFireball");
         F.Burst(world, new F.Spec
@@ -443,7 +456,7 @@ public static class InterceptFx
             Vector3 scatter = b * new Vector3(Rng.RandfRange(-1f, 1f), 0f, Rng.RandfRange(-1f, 1f)) * 14f + Vector3.Up * Rng.RandfRange(-2f, 9f);
             var f = new Fragment
             {
-                Velocity = threatVel * Rng.RandfRange(0.3f, 0.6f) + scatter, Trail = i == 0, Hot = i == 0, TrailAmount = 1000, Seed = Rng.Randf() * 0.4f,
+                Velocity = threatVel * Rng.RandfRange(0.3f, 0.6f) + scatter, Trail = i == 0, Hot = false, TrailAmount = 1000, Seed = Rng.Randf() * 0.4f,
                 Mesh = pick.Mesh, MeshScale = i == 0 ? 1.1f : Rng.RandfRange(0.35f, 0.8f),
             };
             world.AddChild(f);
@@ -462,10 +475,10 @@ public static class InterceptFx
         F.Light(world, at, new Color(1f, 0.85f, 0.6f), 12f, 5f, 0.08f, 0.3f);
         F.Burst(world, new F.Spec
         {
-            Amount = 2, LifeMin = 0.12f, LifeMax = 0.16f, EmitBox = new Vector3(0.2f, 0, 0), Spread = 180f, SpeedMin = 1f, SpeedMax = 3f, Tau = 0.3f,
-            SizeStart = 1.0f, SizeEnd = 1.8f, FadeIn = 0.01f, FadeOut = 0.4f, Draw = F.Draw.Fireball, Heat = 8f, HeatBias = 0.1f,
-            VisibleRadius = 12f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.01f, SoftDistance = 0.5f,
-        }, at, along, "MissFire");
+            Amount = 2, LifeMin = 0.1f, LifeMax = 0.14f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Tau = 100f,
+            SizeStart = 3f, SizeEnd = 4f, Draw = F.Draw.Glow, Intensity = 5f, CoolTime = 0.14f, HotColor = new Color(1f, 0.97f, 0.9f),
+            ColdColor = new Color(1f, 0.75f, 0.4f), VisibleRadius = 12f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.012f,
+        }, at, default, "MissFlash");
         F.Burst(world, new F.Spec
         {
             Amount = 11, LifeMin = 0.2f, LifeMax = 0.5f, EmitBox = new Vector3(0.2f, 0, 0), Direction = Vector3.Up, Spread = 60f,

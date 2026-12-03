@@ -140,8 +140,8 @@ def fin_plate(bm, uvl, pts, normal, thick, mi, uv0=(0.05, 0.02), uv_scale=0.6):
 def build():
     T = OUT + "/textures/"
     PAINT = N.pbr("RAM_Paint", T + "ram_albedo.png", T + "ram_orm.png", T + "ram_normal.png")
-    DOME = N.pbr("RAM_Dome", color=(0.31, 0.26, 0.19), rough=0.1)
-    DOME.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.6
+    DOME = N.pbr("RAM_Dome", color=(0.62, 0.56, 0.46), rough=0.08)
+    DOME.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.72
     try:
         DOME.surface_render_method = "BLENDED"
     except AttributeError:
@@ -155,16 +155,16 @@ def build():
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new("UVMap")
     # body tube, tail lip to the dome seat
-    revolve(bm, uvl, [(0.0, R * 0.9), (0.03, R), (L - 0.14, R), (L - 0.13, 0.07)], 0, cap1=True)
+    revolve(bm, uvl, [(0.0, R * 0.9), (0.03, R), (L - 0.13, R)], 0, cap1=True)
     # recessed nozzle: dark steel, 0.10 exit, 0.05 deep
     revolve(bm, uvl, [(0.0, R * 0.9), (0.0, 0.05), (0.05, 0.035), (0.05, 0.0)], 2, uv=(0.5, 0.5))
     # seeker inside the dome: a dark gimbal drum with a lens face
     revolve(bm, uvl, [(L - 0.13, 0.045), (L - 0.085, 0.04), (L - 0.07, 0.026)], 3, seg=16, cap1=True, uv=(0.5, 0.5))
     # dome: rounded, slightly ogival, translucent
-    dome = [(L - 0.13, 0.07)]
+    dome = [(L - 0.13, R)]
     for k in range(1, 7):
         a = k / 7 * math.pi / 2
-        dome.append((L - 0.13 + 0.13 * math.sin(a) ** 0.9, 0.07 * math.cos(a) ** 0.8))
+        dome.append((L - 0.13 + 0.13 * math.sin(a) ** 0.9, R * math.cos(a) ** 0.8))
     rings = revolve(bm, uvl, dome, 1, uv=(0.5, 0.5))
     tip = bm.verts.new((0, L, 0))
     for i in range(32):

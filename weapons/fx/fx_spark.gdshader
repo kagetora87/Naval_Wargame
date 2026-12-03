@@ -38,7 +38,8 @@ void vertex() {
 void fragment() {
 	vec2 c = UV * 2.0 - 1.0;
 	float d = length(c * vec2(1.0, aligned ? 1.0 : 1.0));
-	float core = exp(-d * d * 7.0);
+	// falls to exactly zero at the quad edge (a plain gaussian leaves a faint square on big flashes)
+	float core = max(exp(-d * d * 7.0) - exp(-7.0), 0.0) * smoothstep(1.0, 0.8, d);
 	float t = clamp(v_age / cool_time, 0.0, 1.0);
 	vec3 col = mix(hot_color, cold_color, t);
 	float fl = 1.0 - flicker * 0.5 * (1.0 + sin(TIME * 23.0 + v_seed * 17.0));

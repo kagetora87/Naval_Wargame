@@ -302,8 +302,8 @@ public partial class PointDefenceLauncher : Node, IDefence
         }, mouth + dir * 0.2f, along, "RamMuzzleFlash");
         F.Burst(World, new F.Spec
         {
-            Amount = 3, LifeMin = 0.1f, LifeMax = 0.16f, EmitBox = new Vector3(0.08f, 0, 0), Direction = Vector3.Up, Spread = 40f,
-            SpeedMin = 3f, SpeedMax = 7f, Tau = 0.3f, Velocity = shipVel, Inherit = 1f, SizeStart = 0.3f, SizeEnd = 0.7f, FadeIn = 0.01f, FadeOut = 0.5f,
+            Amount = 3, LifeMin = 0.08f, LifeMax = 0.12f, EmitBox = new Vector3(0.04f, 0, 0), Direction = Vector3.Up, Spread = 12f,
+            SpeedMin = 3f, SpeedMax = 7f, Tau = 0.3f, Velocity = shipVel, Inherit = 1f, SizeStart = 0.25f, SizeEnd = 0.45f, FadeIn = 0.01f, FadeOut = 0.5f,
             Draw = F.Draw.Fireball, Heat = 10f, HeatBias = 0.35f, VisibleRadius = 12f, EmitTime = 0.05f, FixedFps = 60, SoftDistance = 0.3f, MinAngle = 0.0008f,
         }, mouth + dir * 0.2f, along, "RamMuzzleFire");
 
@@ -312,7 +312,7 @@ public partial class PointDefenceLauncher : Node, IDefence
         {
             Amount = 16, LifeMin = 3f, LifeMax = 6f, EmitBox = new Vector3(0.25f, 0, 0), Direction = Vector3.Up, Spread = 30f,
             SpeedMin = 3f, SpeedMax = 9f, Tau = 0.4f, Wind = wind, RiseStart = 0.4f, RiseEnd = 0.3f, Swirl = 0.4f,
-            SizeStart = 0.7f, SizeEnd = 2.8f, SizeRand = 0.3f, GrowthPow = 3f, FadeIn = 0.03f, FadeOut = 0.7f, Opacity = 0.5f,
+            SizeStart = 0.7f, SizeEnd = 2.8f, SizeRand = 0.3f, GrowthPow = 3f, FadeIn = 0.03f, FadeOut = 0.7f, Opacity = 0.6f, MinAngle = 0.0045f,
             ColorStart = new Color(0.62f, 0.6f, 0.57f), ColorEnd = new Color(0.8f, 0.79f, 0.77f),
             Emission = 0.8f, EmissionDecay = 0.08f, EmissionCore = 0.8f, EmissionColor = new Color(1f, 0.75f, 0.45f), Translucency = 0.5f,
             Velocity = shipVel, Inherit = 0.75f, VisibleRadius = 25f, EmitTime = 0.2f, SoftDistance = 0.6f,
@@ -334,8 +334,8 @@ public partial class PointDefenceLauncher : Node, IDefence
         // soot: a feathered ring on this cell's lip reaching onto the neighbouring covers, and the whole face greys
         var ring = new Decal
         {
-            TextureAlbedo = GD.Load<Texture2D>("res://assets/effects/soot_ring.png"), Size = new Vector3(0.95f, 0.35f, 0.95f),
-            Modulate = new Color(1, 1, 1, 0.9f), UpperFade = 0.3f, LowerFade = 0.3f,
+            TextureAlbedo = GD.Load<Texture2D>("res://assets/effects/soot_ring.png"), Size = new Vector3(0.62f, 0.35f, 0.62f),
+            Modulate = new Color(1, 1, 1, 1f), AlbedoMix = 1f, UpperFade = 0.3f, LowerFade = 0.3f,
         };
         c.Mouth.AddChild(ring);
         ring.GlobalTransform = new Transform3D(along, mouth - dir * 0.04f);

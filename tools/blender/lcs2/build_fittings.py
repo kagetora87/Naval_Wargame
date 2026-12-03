@@ -240,6 +240,14 @@ e.cyl(A + Vector((0, 0.5, 0.1)), A + Vector((0, 1.6, 0.1)), 0.5, DOME, seg=20)  
 e.dome(A + Vector((0, 1.6, 0.1)), 0.5, DOME, seg=20, rings=6)
 e.box(A + Vector((-0.62, 0.9, -0.1)), (0.25, 0.3, 0.45), PAINT, chamfer=0.04)    # FLIR box
 e.box(A + Vector((-0.62, 0.9, -0.33)), (0.18, 0.18, 0.02), GLASS)
+for _sx in (-1, 1):                                      # two stiffening ribs along each side of the box
+    for _ry in (0.35, -0.25):
+        e.box(A + Vector((_sx * 0.556, _ry, -0.2)), (0.03, 0.05, 1.8), PAINT, chamfer=0.008)
+import math as _math
+for (_tx, _ty) in ram_tubes:                             # raised rim round every tube mouth (the cover sits inside it)
+    _c = A + Vector((_tx, 0.05 + _ty, -1.2))
+    _ring = [tuple(_c + Vector((0.112 * _math.cos(_math.tau * _i / 24), 0.112 * _math.sin(_math.tau * _i / 24), 0))) for _i in range(24)]
+    e.tube(_ring + [_ring[0]], 0.007, PAINT, seg=6)
 sre = e.build(str_ob, tuple(A))
 # The 11-cell launcher box is built on its own, bored, then merged into SeaRAM_Elev (a boolean on the whole
 # part would also "solve" the open radome dome against its cylinder and drop the cylinder).
@@ -303,7 +311,7 @@ for k, (x, y) in enumerate(ram_tubes):
 for k, (x, y) in enumerate(ram_tubes):
     hp = A + Vector((x, 0.05 + y + 0.105, -1.205))
     cv = Part(f"SeaRAM_Cover_{k + 1:02d}")
-    cv.cyl(hp + Vector((0, -0.105, 0)), hp + Vector((0, -0.105, -0.02)), 0.105, WHITE, seg=16)
+    cv.cyl(hp + Vector((0, -0.105, 0)), hp + Vector((0, -0.105, -0.02)), 0.105, WHITE, seg=28)
     build_hinged(cv, sre, tuple(hp), rot(0, 0, 0))
     empty(f"SeaRAM_{k + 1:02d}", tuple(A + Vector((x, 0.05 + y, -1.2))), sre)
 empty("SeaRAM_Muzzle", tuple(A + Vector((0, 0.05, -1.25))), sre)
