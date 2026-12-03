@@ -5,10 +5,11 @@ import numpy as np
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-OUT = args[0] if args else r"D:/Naval Wargame/tools/blender/lcs2/out/lcs2.gltf"
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = args[0] if args else os.path.join(HERE, "out", "lcs2.gltf")
 AO_SIZE = int(args[1]) if len(args) > 1 else 4096
 AO_SAMPLES = int(args[2]) if len(args) > 2 else 48
-TEX = r"D:/Naval Wargame/tools/blender/lcs2/tex"
+TEX = os.path.join(HERE, "tex")
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 
 for o in [o for o in bpy.data.objects if o.type == 'CAMERA']:

@@ -3,7 +3,7 @@
 import bpy, sys, os, math
 import numpy as np
 
-OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else r"D:/Naval Wargame/tools/blender/lcs2/tex"
+OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else os.path.join(os.path.dirname(os.path.abspath(__file__)), "tex")
 os.makedirs(OUT, exist_ok=True)
 rng = np.random.default_rng(7)
 

@@ -14,7 +14,7 @@ public static class Sfx
     public sealed class Def
     {
         public string[] Takes;
-        public float Db, UnitSize = 60f, MaxDistance = 5000f, PitchRand = 0.06f;
+        public float Db, UnitSize = 60f, MaxDistance = 5000f, PitchRand = 0.06f, Pitch = 1f;
         public bool Loop;
     }
 
@@ -36,7 +36,7 @@ public static class Sfx
         var p = new AudioStreamPlayer3D
         {
             Stream = stream, UnitSize = d.UnitSize, MaxDistance = d.MaxDistance, VolumeDb = fadeIn > 0f ? -60f : d.Db,
-            PitchScale = 1f + Rng.RandfRange(-d.PitchRand, d.PitchRand), AttenuationFilterCutoffHz = 9000f, AttenuationFilterDb = -12f,
+            PitchScale = d.Pitch * (1f + Rng.RandfRange(-d.PitchRand, d.PitchRand)), AttenuationFilterCutoffHz = 9000f, AttenuationFilterDb = -12f,
         };
         if (attach && parent is Node3D) { parent.AddChild(p); p.Position = at; }
         else { parent.AddChild(p); p.TopLevel = true; p.GlobalPosition = at; }
