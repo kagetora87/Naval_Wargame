@@ -46,6 +46,7 @@ zero-padded or not. Cut the tube bores for real (boolean) so an empty cell has d
 - **Sound wiring**: `RAM_RUN=sound` (headless).
 - **Burst alone** (fastest look loop): `RAM_RUN=burst DIST=1000` fires the kill airburst and a self-destruct puff
   side by side with no flight to wait for, shots from I+0.04 to I+11 at the given camera distance.
+- **FPS** (PC, no `--fixed-fps`): `RAM_RUN=fps` prints frame ms idle, during a four-threat defence, and idle again.
 - Test runs force the hit roll with `launcher.RollOverride` (1 or 0). Do not set `PkSlow`/`PkFast` for that: the
   doctrine sizes the salvo from them, so a forced 1.0 turns the fast-threat salvo of 3 into 2.
 

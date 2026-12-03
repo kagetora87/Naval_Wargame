@@ -225,6 +225,32 @@ public partial class OceanTest
             return;
         }
 
+        if (run == "fps")
+        {
+            // cost of a busy defence, in one run (no fixed fps): idle, four fast threats 0.5 s apart drawing salvoes
+            // of 3, then idle again (A/B/A). 3 s windows of frame time.
+            async Task Window(string name)
+            {
+                ulong f0 = (ulong)Engine.GetFramesDrawn(), t0 = Time.GetTicksUsec();
+                while (Time.GetTicksUsec() - t0 < 3_000_000) await WaitFrames(1);
+                GD.Print($"ram-fps {name} {(Time.GetTicksUsec() - t0) / 1000.0 / ((ulong)Engine.GetFramesDrawn() - f0):0.00} ms");
+            }
+            _rig.SetView(s.GlobalPosition + threatDir * 250f, YawTo(threatDir.Cross(Vector3.Up) * 0.9f - threatDir * 0.25f), 800f, -38f);
+            await WaitSeconds(2f);
+            await Window("idle before");
+            _ram.MinRange = 150f;
+            for (int i = 0; i < 4; i++) { SpawnInbound(true, 3200f + 340f * i); }
+            while (rounds.Count == 0) await WaitFrames(1);
+            await Window("defending 0-3s");
+            await Window("defending 3-6s");
+            await Window("defending 6-9s");
+            await WaitSeconds(8f);
+            await Window("idle after");
+            GD.Print($"ram-fps rounds fired {_ram.Fired}, kills {_ram.Kills}; adapter: {RenderingServer.GetVideoAdapterName()}");
+            GetTree().Quit();
+            return;
+        }
+
         if (run == "burst")
         {
             // the kill airburst and the self-destruct puff by themselves (no flight to wait for), at RTS ranges
