@@ -71,8 +71,9 @@ public partial class OceanTest
         GetTree().ProcessFrame += () => _gameT += (float)GetProcessDeltaTime();
 
         // The cloud's software renderer needs seconds per full frame: draw the frames between shots at a tenth of
-        // the resolution and only the shot frames at full size (RAM_FAST=0 turns this off).
-        bool fastBetween = System.Environment.GetEnvironmentVariable("RAM_FAST") != "0";
+        // the resolution and only the shot frames at full size. Cloud runs only (NSM_NOLAND=1; RAM_FAST=0 turns it off):
+        // on a real GPU the window would just look broken to anyone watching.
+        bool fastBetween = System.Environment.GetEnvironmentVariable("NSM_NOLAND") == "1" && System.Environment.GetEnvironmentVariable("RAM_FAST") != "0";
         if (fastBetween) GetViewport().Scaling3DScale = 0.1f;
         async Task RShot(string name, Vector3 focus, float yaw, float dist, float pitch)
         {
