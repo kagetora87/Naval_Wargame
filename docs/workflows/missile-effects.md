@@ -93,3 +93,9 @@ sea). First used for the Naval Strike Missile from the LCS 2's NSM racks. Spec: 
   carries it along with the ship.
 - From RTS height a 0.66 m missile body is under a pixel: give the far LOD a minimum angular size and keep the
   faint sustainer trail visible to a few km, or the missile "vanishes" once the booster trail ends.
+- Stutters: measure frame pacing with `NSM_RUN=hitch` (per-frame times plus GC per frame) and find allocators
+  with `NSM_RUN=alloc`, both on a real PC without `--fixed-fps`. Godot ignores the csproj/runtimeconfig GC
+  settings, so the fix is in code: no per-frame arrays of 85 KB or more (they land on the large-object heap and
+  force blocking full collections). Reuse buffers; read GPU data back in strips under 64 KB.
+- Play the game with `Play.bat`, not inside the editor's Game view: the embedded view ran at 20 fps where the
+  game alone ran at 140.
