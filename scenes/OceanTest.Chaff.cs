@@ -122,6 +122,32 @@ public partial class OceanTest
             return;
         }
 
+        if (run == "fps")
+        {
+            // cost of chaff in one run (no fixed fps): idle, then two clouds (slow and fast inbounds) at 650 m
+            async Task Window(string name)
+            {
+                ulong f0 = (ulong)Engine.GetFramesDrawn(), t0 = Time.GetTicksUsec();
+                while (Time.GetTicksUsec() - t0 < 3_000_000) await WaitFrames(1);
+                double ms = (Time.GetTicksUsec() - t0) / 1000.0 / ((ulong)Engine.GetFramesDrawn() - f0);
+                GD.Print($"chaff-fps {name} {ms:0.00} ms");
+            }
+            _rig.SetView(s.GlobalPosition, YawTo(-f + f.Cross(Vector3.Up) * 0.8f), 650f, float.NaN);
+            await WaitSeconds(2f);
+            await Window("idle");
+            SpawnInbound(false, 5540f).MaxRange = 1e9f;
+            SpawnInbound(true, 9200f).MaxRange = 1e9f;
+            while (clouds.Count < 2 && _gameT < 30f) await WaitFrames(1);
+            await Window("two clouds blooming");
+            await WaitSeconds(5f);
+            await Window("two clouds +8s");
+            await WaitSeconds(12f);
+            await Window("two clouds +23s");
+            GD.Print($"adapter: {RenderingServer.GetVideoAdapterName()}");
+            GameQuit.Request(GetTree());
+            return;
+        }
+
         if (run == "launch")
         {
             // a slow inbound from far: chaff fires at 3 nm
