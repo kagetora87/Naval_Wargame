@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using NavalWargame.World;
 using NavalWargame.Ships;
 using NavalWargame.Weapons;
 
@@ -122,7 +123,7 @@ public partial class OceanTest
                 GD.Print($"ram-logic {(fast ? "fast" : "slow")}: trials {trials} destroyed {killed} leaked {leak} | rounds fired {_ram.Fired - f0} hits {kills} misses {misses} no-target {_ram.Wasted - w0} | " +
                          $"hit chance per resolved round {(kills + misses > 0 ? (float)kills / (kills + misses) : 0f):0.000} | first salvo sizes {string.Join(", ", salvos.OrderBy(p => p.Key).Select(p => $"{p.Key}x{p.Value}"))}");
             }
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
 
@@ -147,7 +148,7 @@ public partial class OceanTest
                     if (p.Playing && seen.Add(p.GetInstanceId()))
                         GD.Print($"sound t={_gameT - t0:0.00} {p.Stream.ResourcePath.GetFile()} pitch {p.PitchScale:0.00} db {p.VolumeDb:0.0} parent {p.GetParent().Name}");
             }
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
 
@@ -174,7 +175,7 @@ public partial class OceanTest
             await UntilGame(t0 + 3f); if (Want("06")) await RShot($"{tag}_06_mount_t3", muzzle.GlobalPosition, yawSide, 26f, -12f);
             await UntilGame(t0 + 8f); if (Want("07")) await RShot($"{tag}_07_mount_t8", muzzle.GlobalPosition, yawSide, 26f, -12f);
             if (Want("08")) await RShot($"{tag}_08_cells_after", muzzle.GlobalPosition, YawTo(Flat(Axis()) + Flat(Axis()).Cross(Vector3.Up).Normalized() * 0.45f), 5f, -8f);
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
 
@@ -206,11 +207,11 @@ public partial class OceanTest
                     await UntilGame(tm + dt);
                     if (Want(nm[..2])) await RShot($"{tag}_{nm}", last, yawR, 260f, -30f);
                 }
-                GetTree().Quit();
+                GameQuit.Request(GetTree());
                 return;
             }
             while (burstT < 0f && IsInstanceValid(m)) { _rig.SetView(m.GlobalPosition, yawR, 300f, -32f); await WaitFrames(1); }
-            if (burstT < 0f) { GD.Print("ram intercept run: no burst"); GetTree().Quit(); return; }
+            if (burstT < 0f) { GD.Print("ram intercept run: no burst"); GameQuit.Request(GetTree()); return; }
             float ti = burstT;
             foreach (var (dt, nm, dist, pitch) in new (float, string, float, float)[]
             {
@@ -222,7 +223,7 @@ public partial class OceanTest
                 Vector3 focus = burstAt + (nm.Contains("debris") || nm.Contains("splashes") ? -threatDir * 110f : Vector3.Zero);
                 if (Want(nm[..2])) await RShot($"{tag}_{nm}", focus, yawR, dist, pitch);
             }
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
 
@@ -248,7 +249,7 @@ public partial class OceanTest
             await WaitSeconds(8f);
             await Window("idle after");
             GD.Print($"ram-fps rounds fired {_ram.Fired}, kills {_ram.Kills}; adapter: {RenderingServer.GetVideoAdapterName()}");
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
 
@@ -269,7 +270,7 @@ public partial class OceanTest
                 await UntilGame(tb + dt);
                 if (Want(nm[..2])) await RShot($"{tag}_{nm}_{dist:0}m", at, yawB, dist, -35f);
             }
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
 
@@ -291,9 +292,9 @@ public partial class OceanTest
             await UntilGame(ti + 0.12f); if (Want("43")) await RShot($"{tag}_43_burst_1000m", burstAt, yaw, 1000f, -35f);
             await UntilGame(ti + 1.5f); if (Want("44")) await RShot($"{tag}_44_burst_I1.5_1000m", burstAt, yaw, 1000f, -35f);
             await UntilGame(t0 + 9f); if (Want("45")) await RShot($"{tag}_45_ship_t9", s.GlobalPosition, YawTo(-f + r * 0.6f), 420f, -30f);
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
-        GetTree().Quit();
+        GameQuit.Request(GetTree());
     }
 }

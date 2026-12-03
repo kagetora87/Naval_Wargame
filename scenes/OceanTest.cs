@@ -55,7 +55,7 @@ public partial class OceanTest : Node3D
         if (OS.GetCmdlineUserArgs().Contains("--terrain-preview"))
         {
             TerrainPreview.Write(_islands.Gen, ProjectSettings.GlobalizePath($"res://captures/terrain_preview_s{_islands.Gen.Seed}.png"), 2048, _islands.Roads);
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
 
@@ -155,6 +155,11 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--quit-test"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunQuitTest(); }).CallDeferred();
         }
         else if (args.Contains("--flythrough"))
         {
@@ -312,7 +317,7 @@ public partial class OceanTest : Node3D
             }
             GD.Print($"wake-detail {v.name}: {string.Join(", ", wd)}");
         }
-        GetTree().Quit();
+        GameQuit.Request(GetTree());
     }
 
     private async Task RunSprayCapture()
@@ -388,7 +393,7 @@ public partial class OceanTest : Node3D
         natural = 0;
         foreach (Ship s in _ships) natural += s.Spray.SplashCount;
         GD.Print($"splash events total {natural}; fps avg {_fpsSamples.Average():0.0}");
-        GetTree().Quit();
+        GameQuit.Request(GetTree());
     }
 
     private void SetDebugView(int mode)
@@ -428,10 +433,20 @@ public partial class OceanTest : Node3D
         float yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(a.yaw), Mathf.DegToRad(b.yaw), t));
         float dist = Mathf.Exp(Mathf.Lerp(Mathf.Log(a.dist), Mathf.Log(b.dist), t));
         _rig.SetView(focus, yaw, dist, Mathf.Lerp(a.pitch, b.pitch, t));
-        if (_flyTime >= FlyDuration) GetTree().Quit();
+        if (_flyTime >= FlyDuration) GameQuit.Request(GetTree());
     }
 
     // --- scripted screenshots -------------------------------------------------------------------
+
+    // Exit-crash test (temporary): run 3 s, then quit on a frame where an ocean readback is in flight.
+    private async Task RunQuitTest()
+    {
+        await WaitSeconds(3f);
+        int waited = 0;
+        while (_ocean.Fft.ReadbackIdle && waited++ < 120) await WaitFrames(1);
+        GD.Print($"quit test: quitting with readback pending = {!_ocean.Fft.ReadbackIdle}");
+        GameQuit.Request(GetTree());
+    }
 
     private async Task WaitFrames(int n)
     {
@@ -507,7 +522,7 @@ public partial class OceanTest : Node3D
             await Shot($"{tag}_m{mode}_c_ref", s0.GlobalPosition - s0.Forward * 20f, yawRef, 230f, -40f);
         }
         SetDebugView(0);
-        GetTree().Quit();
+        GameQuit.Request(GetTree());
     }
 
     private async Task RunCapture()
@@ -527,7 +542,7 @@ public partial class OceanTest : Node3D
             Mathf.RadToDeg(Mathf.Atan2(s2.Forward.X, s2.Forward.Z)) + 40f, 320f, -5f);
         float avg = _fpsSamples.Count > 0 ? _fpsSamples.Average() : 0f;
         GD.Print($"fps avg {avg:0.0} over {_fpsSamples.Count} frames (adapter: {RenderingServer.GetVideoAdapterName()})");
-        GetTree().Quit();
+        GameQuit.Request(GetTree());
     }
 
     /// <summary>Tree sway clip: hold a low view over a wood edge for 6 s at the game wind (7.5 m/s),
@@ -542,7 +557,7 @@ public partial class OceanTest : Node3D
         Wind.Speed = 15f;
         _islands.Forest?.ApplyWind();
         await WaitSeconds(6f);
-        GetTree().Quit();
+        GameQuit.Request(GetTree());
     }
 
     private static float YawTo(Vector3 dir) => Mathf.RadToDeg(Mathf.Atan2(dir.X, dir.Z));
@@ -576,7 +591,7 @@ public partial class OceanTest : Node3D
             GD.Print($"lcs2-fps {v.name}: {string.Join(", ", ms)}");
         }
         GD.Print($"adapter: {RenderingServer.GetVideoAdapterName()}");
-        GetTree().Quit();
+        GameQuit.Request(GetTree());
     }
 
     /// <summary>LCS 2 model review: reference-matched views, weapons slewed, far LOD. SHOTS env filters by letter.</summary>
@@ -639,7 +654,7 @@ public partial class OceanTest : Node3D
             foreach (string g in rig.DeployGroups) rig.SetDeploy(g, 0f, true);
             rig.SetDeploy(0f, true); rig.SetMount("Mk110", 0f, 0f, true);
         }
-        GetTree().Quit();
+        GameQuit.Request(GetTree());
     }
 
     /// <summary>Landmass look review: strategic, RTS, coast, deck-level and road views.</summary>
@@ -661,11 +676,11 @@ public partial class OceanTest : Node3D
                 tag = $"{baseTag}_d{m}";
                 await TerrainShots(tag, Want);
             }
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
         await TerrainShots(tag, Want);
-        GetTree().Quit();
+        GameQuit.Request(GetTree());
     }
 
     private async Task TerrainShots(string tag, System.Func<string, bool> Want)

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using NavalWargame.World;
 using NavalWargame.Ships;
 using NavalWargame.Weapons;
 
@@ -107,7 +108,7 @@ public partial class OceanTest
         if (run == "hole")
         {
             await RunHoleCapture(tag, Want);
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
         if (run == "column")
@@ -123,7 +124,7 @@ public partial class OceanTest
                 await UntilGame(t1 + st);
                 await NsmShot($"{tag}_col_{st:0}", _nsmTarget.GlobalPosition + Vector3.Up * 80f, YawTo(side), 700f, -3f);
             }
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
         if (run == "fps")
@@ -163,7 +164,7 @@ public partial class OceanTest
             await WaitSeconds(6f);
             await Window("target-view impacts +10s");
             GD.Print($"adapter: {RenderingServer.GetVideoAdapterName()}");
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
         if (run == "probe")
@@ -205,7 +206,7 @@ public partial class OceanTest
                 await NsmShot($"{tag}_decal", c2.Mouth.GlobalPosition, YawTo(fl + s.Forward * 0.25f), 7f, -12f);
                 await NsmShot($"{tag}_decal_deck", d2.GlobalPosition, YawTo(fl), 9f, -45f);
             }
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
         if (run == "alloc")
@@ -238,7 +239,7 @@ public partial class OceanTest
                 n.ProcessMode = pm;
             }
             ProcessMode = ProcessModeEnum.Inherit;
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
         if (run == "hitch")
@@ -309,7 +310,7 @@ public partial class OceanTest
             else GD.Print("nsm-hitch: no ShipFire found");
             System.IO.File.WriteAllText(ProjectSettings.GlobalizePath($"res://captures/{tag}_hitch.csv"), csv.ToString());
             GD.Print($"adapter: {RenderingServer.GetVideoAdapterName()}  window {DisplayServer.WindowGetSize()}");
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
         if (run == "sound")
@@ -332,7 +333,7 @@ public partial class OceanTest
             await WaitSeconds(1f);
             foreach (var p in GetTree().Root.FindChildren("*", "AudioStreamPlayer3D", true, false).Cast<AudioStreamPlayer3D>())
                 GD.Print($"still t={_gameT - tOrder:0.00} {p.Stream.ResourcePath.GetFile()} playing {p.Playing} db {p.VolumeDb:0.0} parent {p.GetParent().Name}");
-            GetTree().Quit();
+            GameQuit.Request(GetTree());
             return;
         }
         if (run == "track")
@@ -384,7 +385,7 @@ public partial class OceanTest
             await UntilGame(t0 + 0.08f); if (Want("a")) await NsmShot($"{tag}_01_ignition", cell.Mouth.GlobalPosition + Vector3.Up * 1f, yaw1, 18f, -8f);
             await UntilGame(t0 + 0.25f); if (Want("b")) await NsmShot($"{tag}_02_exit", cell.Mouth.GlobalPosition + flat * 3f + Vector3.Up * 1.5f, yaw1, 24f, -8f);
             await UntilGame(t0 + 0.6f); if (Want("c")) await NsmShot($"{tag}_03_clear", cell.Mouth.GlobalPosition + flat * 10f + Vector3.Up * 4f, yaw1, 50f, -8f);
-            if (only != "" && only.All(ch => ch <= 'c')) { GetTree().Quit(); return; }
+            if (only != "" && only.All(ch => ch <= 'c')) { GameQuit.Request(GetTree()); return; }
             Missile m = GetChildren().OfType<Missile>().LastOrDefault();
             await UntilGame(t0 + 1.6f);
             if (m != null && Want("d")) await NsmShot($"{tag}_04_boost_side", (m.GlobalPosition + cell.Mouth.GlobalPosition) * 0.5f, YawTo(-f + flat * 0.1f), 320f, -6f);
@@ -418,7 +419,7 @@ public partial class OceanTest
             Vector3 side = dir.Cross(Vector3.Up).Normalized();
             float ti = 0f;
             while (IsInstanceValid(m)) { ti = _gameT; await WaitFrames(1); }
-            if (hitAt == Vector3.Zero) { GD.Print("NSM impact run: no hit"); GetTree().Quit(); return; }
+            if (hitAt == Vector3.Zero) { GD.Print("NSM impact run: no hit"); GameQuit.Request(GetTree()); return; }
             float yawR = YawTo(-dir * 0.6f + side * 0.8f);     // RTS angle from the attacker's quarter
             float yawT = YawTo(side);
             foreach (var (dt, nm, dist, pitch, yaw) in new (float, string, float, float, float)[]
@@ -487,6 +488,6 @@ public partial class OceanTest
             System.IO.File.WriteAllText(ProjectSettings.GlobalizePath($"res://captures/{tag}_path.csv"), log.ToString());
             await WaitFrames(5);
         }
-        GetTree().Quit();
+        GameQuit.Request(GetTree());
     }
 }

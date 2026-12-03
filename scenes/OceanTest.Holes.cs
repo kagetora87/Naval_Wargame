@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using NavalWargame.World;
 using NavalWargame.Weapons;
 using NavalWargame.Weapons.Damage;
 
