@@ -162,9 +162,10 @@ public partial class OceanTest
             m.MissOffset = side * 14f;
             Vector3 hitAt = Vector3.Zero;
             bool wasHit = false;
+            Vector3 hitLocal = Vector3.Zero;
             m.Impact = (ms, at, d, hit) =>
             {
-                hitAt = at; wasHit = hit;
+                hitAt = at; wasHit = hit; hitLocal = tg.ToLocal(at);
                 Explosion.At(this, at, d, hit ? tg : null, hit ? Weapons.Damage.HoleSpec.LightMissile() : null, set.ExplosionSize);
                 if (hit) TestBoat.Disable(tg);
             };
@@ -182,9 +183,21 @@ public partial class OceanTest
             })
             {
                 await UntilGame(ti + dt);
-                Vector3 focus = wasHit ? tg.GlobalPosition + (hitAt - tg.GlobalPosition) with { Y = 0 } * 0.5f + Vector3.Up * 2f : hitAt + Vector3.Up * 2f;
+                Vector3 focus = wasHit ? tg.ToGlobal(hitLocal) : hitAt + Vector3.Up * 2f;      // the hit point rides with the target
                 if (Want(nm[..1])) await NsmShot($"{tag}_{run}_{nm}", focus + Vector3.Up * (pitch > -10f ? 6f : 0f), yaw, dist, pitch);
             }
+        }
+        else if (run == "salvo")
+        {
+            // logic check (headless): six missiles at each TEST boat in turn; every rolled hit must score a hit
+            Engine.TimeScale = 4.0;
+            int hits = 0, misses = 0, launched = 0;
+            _lm.Hit += (m, tg, at) => hits++;
+            _lm.Missed += (m, tg, at) => misses++;
+            for (int i = 0; i < 6; i++) { _ = _lm.Fire(_lm.NextCell(), _testBoats[i % 3], i * 0.5f); launched++; }
+            await WaitSeconds(6f);
+            while (GetChildren().OfType<LightMissile>().Any()) await WaitFrames(1);
+            GD.Print($"lm-salvo launched {launched} hits {hits} misses {misses} cells left {_lm.Remaining}");
         }
         else if (run == "sound")
         {

@@ -204,7 +204,7 @@ public partial class LightMissile : Node3D
         if (Target == null || !IsInstanceValid(Target)) return GlobalPosition + DirOf(_psi, 0f) * 1000f;
         Vector3 p = Target.GlobalPosition + Target.Forward * (Target.Speed * timeToGo + AimAlong * Target.Length * 0.5f);
         if (!WillHit) return (p + MissOffset) with { Y = 0f };
-        return p with { Y = _runH + Target.Heave };
+        return p with { Y = Mathf.Max(_runH + Target.Heave, 0.9f) };      // never aimed into the wave tops
     }
 
     public override void _Process(double delta)
