@@ -97,3 +97,4 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-02 | Add ragged impact holes | Critic round 2 (6 new, 4 kept: flames below lip, pink lip, lace rim and icicle runs, posterised streak) and fixes; round h9 | 35 |
 | 2026-12-02 | Add ragged impact holes | PC: branch switch, GPU captures pc1/pc2 (alu, steel, sizes), FPS check (+0.6-1.2 ms per burning hole, ~90 draws); salmon smoke fix | 25 |
 | 2026-12-02 | Add ragged impact holes | Workflow lessons, time log, report page | 15 |
+| 2026-12-02 | Add ragged impact holes | Takeru's smoke note: measured rope-like column, shared eddies + widening + puffing, found off-screen particle pause (fires had no column until looked at) and fixed, 4 cloud rounds | 60 |
