@@ -130,10 +130,23 @@ public partial class ImpactHole : Node3D
         _scorch.SetShaderParameter("scale_r", R);
         _scorch.SetShaderParameter("seed", (Seed % 1000) / 1000f);
         _scorch.SetShaderParameter("has_hole", FirePatch ? 0f : 1f);
-        _scorch.SetShaderParameter("growth", FirePatch ? 0f : 0.0f);
+        _scorch.SetShaderParameter("growth", 0f);
+        // 2-4 tear cracks running out from the lip (the only sharp features; spec 3)
+        int nc = FirePatch ? 0 : _rng.RandiRange(2, 4);
+        var cr = new Vector4[4];
+        for (int k = 0; k < 4; k++) cr[k] = k < nc ? new Vector4(_rng.Randf() * Mathf.Tau, _rng.RandfRange(0.2f, 0.5f), _rng.RandfRange(-0.25f, 0.25f), 1f) : Vector4.Zero;
+        _scorch.SetShaderParameter("cracks", cr);
         AddChild(new MeshInstance3D { Name = "HoleScorch", Mesh = ScorchMesh(), MaterialOverride = _scorch, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 
         if (!FirePatch) Open();
+        // the streak carries on over the deck edge and up the superstructure faces in its path: a projected decal
+        // (the sheet above only covers the plating the hole is in)
+        _streakDecal = new Decal
+        {
+            Name = "HoleStreak", TextureAlbedo = HoleTex.Streak, Modulate = new Color(1, 1, 1, 0f),
+            UpperFade = 0.15f, LowerFade = 0.15f, NormalFade = 0.55f, CullMask = 1,
+        };
+        AddChild(_streakDecal);
         UpdateStreakDir();
     }
 
@@ -212,13 +225,15 @@ public partial class ImpactHole : Node3D
         // low (2-3 lobes, 15-20 %) and mid (5-9 lobes, 6-10 %) frequencies only; nothing above 12
         int low = _rng.RandiRange(2, 3), mid = _rng.RandiRange(5, 9);
         float aLow = _rng.RandfRange(0.15f, 0.2f), aMid = _rng.RandfRange(0.06f, 0.1f);
-        float pLow = _rng.Randf() * Mathf.Tau, pMid = _rng.Randf() * Mathf.Tau, pLow2 = _rng.Randf() * Mathf.Tau;
+        float pLow = _rng.Randf() * Mathf.Tau, pMid = _rng.Randf() * Mathf.Tau, pLow2 = _rng.Randf() * Mathf.Tau, pHi = _rng.Randf() * Mathf.Tau;
+        int hi = _rng.RandiRange(10, 12);
         for (int i = 0; i < N; i++)
         {
             float a = i * Mathf.Tau / N;
             float c = Mathf.Cos(a - rot), s = Mathf.Sin(a - rot);
             float ell = 1f / Mathf.Sqrt(c * c / (Aspect * Aspect) + s * s);    // ellipse, long axis along the flight path
-            float lobes = 1f + aLow * Mathf.Sin(low * a + pLow) * 0.7f + aLow * 0.3f * Mathf.Sin((low + 1) * a + pLow2) + aMid * Mathf.Sin(mid * a + pMid);
+            float lobes = 1f + aLow * Mathf.Sin(low * a + pLow) * 0.7f + aLow * 0.3f * Mathf.Sin((low + 1) * a + pLow2) + aMid * Mathf.Sin(mid * a + pMid)
+                + 0.04f * Mathf.Sin(hi * a + pHi);
             _r[i] = ell * lobes;
         }
         // smooth once so no corner is sharper than the spec's minimum curvature
@@ -301,19 +316,33 @@ public partial class ImpactHole : Node3D
         st.Begin(Mesh.PrimitiveType.Triangles);
         float off = 0.012f + 0.004f * R;
         float jump = Mathf.Max(0.35f * R * (maxX - minX) / nx, 0.25f);
-        void V(int i, int j)
-        {
-            Vector3 p = pts[i, j].Value;
-            st.SetUV(new Vector2(p.X / R, p.Y / R));
-            st.AddVertex(p + Vector3.Back * off);
-        }
-        bool Ok(int i, int j) => pts[i, j].HasValue;
+        // a vertex next to a dropped cell fades out, so the sheet ends softly instead of on a straight line
+        var keep = new bool[nx, ny];
         for (int j = 0; j < ny; j++)
             for (int i = 0; i < nx; i++)
             {
-                if (!Ok(i, j) || !Ok(i + 1, j) || !Ok(i, j + 1) || !Ok(i + 1, j + 1)) continue;
-                float z0 = pts[i, j].Value.Z, z1 = pts[i + 1, j].Value.Z, z2 = pts[i, j + 1].Value.Z, z3 = pts[i + 1, j + 1].Value.Z;
-                if (Mathf.Max(Mathf.Max(z0, z1), Mathf.Max(z2, z3)) - Mathf.Min(Mathf.Min(z0, z1), Mathf.Min(z2, z3)) > jump * 2.5f) continue;
+                if (!pts[i, j].HasValue || !pts[i + 1, j].HasValue || !pts[i, j + 1].HasValue || !pts[i + 1, j + 1].HasValue) continue;
+                float a0 = pts[i, j].Value.Z, a1 = pts[i + 1, j].Value.Z, a2 = pts[i, j + 1].Value.Z, a3 = pts[i + 1, j + 1].Value.Z;
+                keep[i, j] = Mathf.Max(Mathf.Max(a0, a1), Mathf.Max(a2, a3)) - Mathf.Min(Mathf.Min(a0, a1), Mathf.Min(a2, a3)) <= Mathf.Max(jump * 2.5f, 1.0f);
+            }
+        bool Edge(int i, int j)
+        {
+            for (int b = j - 1; b <= j; b++)
+                for (int a = i - 1; a <= i; a++)
+                    if (a < 0 || b < 0 || a >= nx || b >= ny || !keep[a, b]) return true;
+            return false;
+        }
+        void V(int i, int j)
+        {
+            Vector3 p = pts[i, j].Value;
+            st.SetColor(new Color(1, 1, 1, Edge(i, j) ? 0f : 1f));
+            st.SetUV(new Vector2(p.X / R, p.Y / R));
+            st.AddVertex(p + Vector3.Back * off);
+        }
+        for (int j = 0; j < ny; j++)
+            for (int i = 0; i < nx; i++)
+            {
+                if (!keep[i, j]) continue;
                 V(i, j); V(i + 1, j + 1); V(i + 1, j);       // clockwise seen from outside (Godot front face)
                 V(i, j); V(i, j + 1); V(i + 1, j + 1);
             }
@@ -372,7 +401,7 @@ public partial class ImpactHole : Node3D
             // petal spans: random widths, small gaps between them are the tear cracks
             var w = new float[count];
             float sum = 0f;
-            for (int k = 0; k < count; k++) { w[k] = _rng.RandfRange(0.7f, 1.3f); sum += w[k]; }
+            for (int k = 0; k < count; k++) { w[k] = _rng.RandfRange(0.45f, 1.6f); sum += w[k]; }
             float a = _rng.Randf() * Mathf.Tau;
             for (int k = 0; k < count; k++)
             {
@@ -388,7 +417,7 @@ public partial class ImpactHole : Node3D
                 {
                     A0 = a + gap * 0.5f, A1 = a + span - gap * 0.5f,
                     Len = _rng.RandfRange(Spec.PetalLenMin, Spec.PetalLenMax) * (alu ? 0.8f : 1f),
-                    Bend = Mathf.DegToRad(outP ? _rng.RandfRange(10f, 40f) : _rng.RandfRange(30f, 70f) + 12f * lean),
+                    Bend = Mathf.DegToRad(outP ? _rng.RandfRange(10f, Outward ? 28f : 40f) : _rng.RandfRange(30f, 70f) + 12f * lean),
                     Curl = Mathf.DegToRad(_rng.RandfRange(25f, 70f)),
                     Sign = outP ? -1f : 1f,
                     Sag = alu ? (upper ? _rng.RandfRange(0.25f, 0.45f) : 0.12f) : 0.04f,
@@ -573,7 +602,22 @@ public partial class ImpactHole : Node3D
     {
         Vector2 d = StreakDirLocal();
         _scorch?.SetShaderParameter("streak_dir", d);
+        if (_streakDecal == null) return;
+        float g = Mathf.Clamp(_lastGrowth, 0f, 1f);
+        // full length from the start (the soot reaches the superstructure within seconds), darkening with growth
+        float len = Mathf.Max(_streakLen * R * Mathf.Lerp(0.6f, 1f, g), 0.5f);
+        Vector3 z = new Vector3(d.X, d.Y, 0f).Normalized();          // texture far end = decal +Z = up the streak
+        Vector3 y = Vector3.Back;                                    // projects along -Y = into the plating
+        Vector3 x = y.Cross(z).Normalized();
+        // the box reaches 3 m out and 11 m in, so superstructure faces set back from the hull side still catch it
+        float depth = Mathf.Max(14f, 8f * R);
+        _streakDecal.Transform = new Transform3D(new Basis(x, y, z), z * (len * 0.5f + 0.8f * R) - y * (depth * 0.5f - 3f));
+        _streakDecal.Size = new Vector3(R * 3.6f * Mathf.Max(Aspect, 1f), depth, len);
+        _streakDecal.Modulate = new Color(1, 1, 1, Mathf.Lerp(0.75f, 1f, g));
     }
+
+    private Decal _streakDecal;
+    private float _lastGrowth;
 
     private float _streakT;
 
@@ -602,6 +646,7 @@ public partial class ImpactHole : Node3D
             g = _growth;
         }
         _scorch.SetShaderParameter("growth", g);
+        _lastGrowth = g;
         _streakT += dt;
         if (_streakT > 1f) { _streakT = 0f; UpdateStreakDir(); }
 

@@ -83,5 +83,7 @@ public partial class OceanTest
         if (want("i")) await NsmShot($"{tag}_i_I70_45m", Hp() + Vector3.Up * 3f, yawFront, 50f, -15f);
         if (want("j")) await NsmShot($"{tag}_j_I70_800m", Hp(), YawTo(n * 0.8f + f * 0.5f), 800f, -35f);
         if (want("k")) await NsmShot($"{tag}_k_I70_top", Hp(), yawN, 60f, -75f);
+        if (System.Environment.GetEnvironmentVariable("HOLE_SIZES") == "1" && want("l"))
+            await NsmShot($"{tag}_l_I70_sizes", tg.GlobalPosition + side * 15f + f * 8f + Vector3.Up * 4f, YawTo(side + f * 0.15f), 34f, -8f);
     }
 }

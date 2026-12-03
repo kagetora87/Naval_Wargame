@@ -6,7 +6,8 @@ namespace NavalWargame.Weapons.Damage;
 public static class HoleTex
 {
     private const string Dir = "res://assets/effects/holes/";
-    private static Texture2D _ca, _cn, _co, _bn, _gr, _cr;
+    private static Texture2D _ca, _cn, _co, _bn, _gr, _cr, _st;
+    public static Texture2D Streak => _st ??= GD.Load<Texture2D>(Dir + "soot_streak.png");
     private static PackedScene _cav;
     public static Texture2D CharAlbedo => _ca ??= GD.Load<Texture2D>(Dir + "char_albedo.png");
     public static Texture2D CharNormal => _cn ??= GD.Load<Texture2D>(Dir + "char_normal.png");

@@ -386,16 +386,16 @@ public partial class ShipFire : Node3D
             VisibleRadius = 40f * ks, FixedFps = 30,
         }, "Flames");
         AddChild(_flames);
-        if (Hole != null) _flames.Position = new Vector3(0f, 0.45f * Hole.R, 0.1f * Hole.R);    // the upper lip
+        if (Hole != null) _flames.Position = new Vector3(0f, 0.35f * Hole.R, -0.3f * Hole.R);   // inside, under the upper lip: the lip hides their base
         _column = Fx.Fx.Make(new Fx.Fx.Spec
         {
             Amount = (int)Mathf.Max(40, 360 * k), LifeMin = 40f * ks, LifeMax = 60f * ks, EmitBox = colBox, Direction = vent, Spread = 20f,
             // out of the opening at 3-6 m/s, slowed within ~1 R (short Tau), then buoyancy takes it up the side
             SpeedMin = Hole != null ? 3f * ks : 6f, SpeedMax = Hole != null ? 6f * ks : 10f, Tau = Hole != null ? 0.6f : 4f, Wind = Fx.Fx.WindVelocity(1f),
             RiseStart = 9f * ks, RiseEnd = 3f * ks, Swirl = 1.2f * ks,
-            SizeStart = Hole != null ? Mathf.Max(1.2f * Hole.R, 1f) * ks : 8f, SizeEnd = 55f * k, SizeRand = 0.3f, GrowthPow = 1.8f, FadeIn = 0.4f, FadeOut = 0.45f, Opacity = 1f,
+            SizeStart = Hole != null ? Mathf.Max(3f * Hole.R, 1f) * ks : 8f, SizeEnd = 55f * k, SizeRand = 0.3f, GrowthPow = 1.8f, FadeIn = 0.4f, FadeOut = 0.45f, Opacity = 1f,
             ColorStart = new Color(0.17f, 0.15f, 0.13f), ColorEnd = new Color(0.5f, 0.47f, 0.43f),
-            Emission = 1.6f, EmissionDecay = 1.5f, EmissionCore = 0.9f, EmissionColor = new Color(1f, 0.35f, 0.08f),
+            Emission = 1.6f, EmissionDecay = Hole != null ? 0.6f : 1.5f, EmissionCore = 0.9f, EmissionColor = new Color(1f, 0.35f, 0.08f),
             Roundness = 0.2f, Translucency = 0.12f, Density = 1.25f, VisibleRadius = 450f * ks, SoftDistance = Hole != null ? 0.4f : 3f * ks, MinAngle = 0.003f, FixedFps = 20,
         }, "SmokeColumn");
         AddChild(_column);

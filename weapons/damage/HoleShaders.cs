@@ -126,8 +126,9 @@ void fragment() {
 	col = mix(col, oxide, ox * 0.35);
 	rough = mix(rough, 0.9, ox);
 	metal = mix(metal, 0.0, ox);
-	col = mix(col, vec3(0.5, 0.51, 0.52) * (0.8 + 0.3 * n2), bead);
-	rough = mix(rough, 0.38, bead);
+	// re-solidified runs: dull grey, soot-dusted on top (bright silver reads as icicles)
+	col = mix(col, vec3(0.3, 0.3, 0.31) * (0.75 + 0.3 * n2), bead);
+	rough = mix(rough, 0.55, bead);
 	metal = mix(metal, 1.0, bead);
 	ALBEDO = col;
 	ROUGHNESS = rough;
@@ -164,6 +165,7 @@ uniform float scale_r = 1.5;
 uniform float has_hole = 1.0;       // fire patches without an opening: no bare rim
 uniform float glow = 0.0;           // steel patch glowing before burn-through
 uniform float seed = 0.0;
+uniform vec4 cracks[4];       // angle, length (R), bend, on
 void fragment() {
 	vec2 p = UV;
 	float ang = atan(p.y, p.x) / 6.2831853;
@@ -179,7 +181,7 @@ void fragment() {
 	float below = clamp(-dot(normalize(p + 1e-4), sd), 0.0, 1.0);
 	float g = growth;
 	float gA = mix(0.6, 1.0, g), gC = mix(0.3, 1.0, g);
-	float sw = s * (1.0 + 0.45 * (n1 - 0.5) + 0.2 * (n2 - 0.5)) * (1.0 + 0.9 * below);
+	float sw = s * (1.0 + 0.25 * (n1 - 0.5) + 0.15 * (n2 - 0.5)) * (1.0 + 0.9 * below);
 	// upward streak: tapering plume, widening, fraying into fingers, leaning with the apparent wind
 	float along = dot(p, sd);
 	float across = dot(p, sp);
@@ -197,7 +199,7 @@ void fragment() {
 	vec3 cA = vec3(0.006, 0.005, 0.0048) * (0.7 + 0.6 * texture(grain_tex, wp * 0.9).r);
 	vec3 cB = vec3(0.107, 0.048, 0.021);
 	vec3 cBl = vec3(0.49, 0.46, 0.41);
-	vec3 cC = vec3(0.39, 0.35, 0.21);
+	vec3 cC = vec3(0.3, 0.27, 0.19);
 	float zA = 1.0 - smoothstep(eA - 0.12, eA + 0.12, d);
 	float zB = 1.0 - smoothstep(eB - 0.15, eB + 0.15, d);
 	float zC = 1.0 - smoothstep(eC - 0.4, eC + 0.1, d);
@@ -206,26 +208,47 @@ void fragment() {
 	col = mix(col, cA, zA);
 	float tB = clamp((d - eA) / max(eB - eA, 0.01), 0.0, 1.0);
 	float tC = clamp((d - eB) / max(eC - eB, 0.01), 0.0, 1.0);
-	float alpha = zC * mix(0.35, 0.0, tC);
+	float alpha = zC * mix(0.25, 0.0, tC);
 	alpha = mix(alpha, mix(0.7, 0.4, tB), zB);
 	alpha = mix(alpha, mix(0.95, 0.8, clamp((d - 1.0) / max(eA - 1.0, 0.01), 0.0, 1.0)), zA);
 	float heat = 1.0 - clamp((d - 1.0) / max(eC - 1.0, 0.01), 0.0, 1.0);
 	// stripped rim: bare metal 0.1-0.25 R outside the lip (steel temper bands / aluminium silver with oxide)
-	float rim = has_hole * (1.0 - smoothstep(1.04 + 0.1 * n2, 1.16 + 0.1 * n2, s));
+	float rw = 0.03 + 0.2 * n2 * n2 + 0.06 * n3;
+	float rim = has_hole * (1.0 - smoothstep(1.0 + rw, 1.05 + rw, s));
 	float rs = (s - 1.0) / 0.2;
 	vec3 temper = mix(vec3(0.045, 0.09, 0.22), vec3(0.11, 0.06, 0.16), smoothstep(0.1, 0.35, rs));
 	temper = mix(temper, vec3(0.19, 0.09, 0.037), smoothstep(0.35, 0.6, rs));
 	temper = mix(temper, vec3(0.51, 0.38, 0.11), smoothstep(0.6, 0.85, rs));
-	vec3 bareS = mix(temper, vec3(0.13, 0.125, 0.12), 0.55) * (0.8 + 0.4 * n3);
-	vec3 bareA = mix(vec3(0.3, 0.31, 0.32), vec3(0.36, 0.355, 0.33), smoothstep(0.5, 0.65, n3));
+	vec3 bareS = mix(temper, vec3(0.11, 0.105, 0.1), 0.75) * (0.8 + 0.4 * n3);
+	// oxide crust: matte, coarse broken patches (fine bright dots read as sparkle / frost at distance)
+	float crust = smoothstep(0.5, 0.7, texture(noise_tex, wp * 1.1 + 0.37).r) * aluminium;
+	vec3 bareA = mix(vec3(0.28, 0.29, 0.3), vec3(0.4, 0.39, 0.37), crust);
 	vec3 bare = mix(bareS, bareA, aluminium);
-	col = mix(col, mix(bare, cA * 4.0, 0.35 + 0.3 * n3), rim * (0.55 + 0.45 * n2));
+	col = mix(col, mix(bare, cA * 4.0, (0.35 + 0.3 * n3) * (1.0 - aluminium * crust)), rim * (0.55 + 0.45 * n2));
 	alpha = mix(alpha, 1.0, rim);
+	float crack = 0.0, crackEdge = 0.0;
+	for (int k = 0; k < 4; k++) {
+		if (cracks[k].w < 0.5) continue;
+		float ca = cracks[k].x;
+		vec2 cd = vec2(cos(ca), sin(ca));
+		vec2 cn = vec2(-cd.y, cd.x);
+		float r0 = texture(outline_tex, vec2(ca / 6.2831853, 0.5)).r;
+		float t = (dot(p, cd) - r0 * 0.97) / cracks[k].y;          // 0 at the lip, 1 at the crack tip
+		float off = dot(p, cn) - cracks[k].z * t * t * cracks[k].y;
+		float wdt = 0.035 * (1.0 - t) * (1.0 - t) + 0.004;
+		float on = step(0.0, t) * step(t, 1.0);
+		crack = max(crack, on * (1.0 - smoothstep(wdt * 0.5, wdt, abs(off))));
+		crackEdge = max(crackEdge, on * (1.0 - smoothstep(wdt, wdt * 1.8, abs(off))) * (1.0 - crack));
+	}
+	col = mix(col, bare * 1.2, crackEdge * 0.7);
+	col = mix(col, vec3(0.004), crack);
+	alpha = max(alpha, max(crack, crackEdge * 0.8));
+	alpha *= COLOR.a;
 	ALBEDO = col;
-	ROUGHNESS = mix(mix(0.6, 0.95, zA), mix(0.55, 0.5, aluminium), rim);
-	METALLIC = rim * 0.5;
+	ROUGHNESS = mix(mix(0.6, 0.95, zA), mix(mix(0.55, 0.6, aluminium), 0.92, crust), rim);
+	METALLIC = rim * 0.5 * (1.0 - crust);
 	vec3 bn = texture(blister_n, wp * 0.5).rgb;
-	NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), bn, clamp(zB * 0.9 + rim * 0.5, 0.0, 1.0));
+	NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), bn, clamp(zB * 0.9 + rim * 0.25, 0.0, 1.0));
 	// steel fire patch: dull red glow at the centre before burn-through
 	EMISSION = vec3(0.6, 0.09, 0.03) * glow * smoothstep(0.8, 1.0, heat) * (0.7 + 0.3 * sin(TIME * 2.0 + n1 * 6.0)) * 2.0;
 	ALPHA = clamp(alpha, 0.0, 1.0);

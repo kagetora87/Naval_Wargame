@@ -25,7 +25,7 @@ public static class HoleDamage
                 var vs = new HoleSpec
                 {
                     Name = "vent", DiameterMin = hole.R * 2f * 0.4f, DiameterMax = hole.R * 2f * 0.7f, AspectMin = 1f, AspectMax = 1.25f,
-                    PetalsMin = spec.PetalsMin - 1, PetalsMax = spec.PetalsMax - 2, PetalLenMin = spec.PetalLenMin, PetalLenMax = spec.PetalLenMax,
+                    PetalsMin = spec.PetalsMin - 1, PetalsMax = spec.PetalsMax - 2, PetalLenMin = 0.22f, PetalLenMax = 0.38f,
                     RadialC = 3.5f, StreakMin = 0.5f, StreakMax = 1.5f, Smoke = 0.3f, Fire = 0.3f, Vent = false, Cavity = "Light",
                     FireDuration = spec.FireDuration,
                 };

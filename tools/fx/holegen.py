@@ -102,3 +102,25 @@ save(np.dstack([grain, np.clip(blist + peel * 0.5, 0, 1), np.zeros_like(grain)])
 cr = pnoise(M, 21, 3.0, 2) * 0.8 + np.abs(pnoise(M, 22, 2.0, 5) - 0.5) * 0.6 + pnoise(M, 23, 1.5, 30) * 0.05
 save(normal_map(cr, 9.0), "crumple_normal.png")
 print("holegen: wrote", sorted(os.listdir(OUT)))
+
+# ---------------------------------------------------------------- upward soot streak (decal), 256 x 512
+# v = 0 at the hole (bottom of the image is the far end after the decal maps +V to +Z), tapering plume of soot
+# (zone A core), burnt brown fringe (zone B) and a yellowed edge (zone C), fraying into fingers toward the far end.
+W, H = 256, 512
+yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+v = yy / (H - 1)                     # 0 near the hole -> 1 far end
+u = (xx / (W - 1)) * 2 - 1           # -1..1 across
+nz = pnoise(512, 31, 2.2, 3)[:H, :W]
+nz2 = pnoise(512, 32, 1.6, 10)[:H, :W]
+width = 0.55 + 0.4 * v               # widening
+fing = 0.6 + 0.4 * np.sin(u * 9.0 + nz * 6.0)
+edge = np.abs(u) / width * (1 + (nz - 0.5) * 0.6)
+core = np.clip(1 - edge, 0, 1) ** 0.8 * (1 - v) ** 0.7
+core = core * np.where(v > 0.35, fing ** ((v - 0.35) * 3), 1.0)
+heat = np.clip(core * (0.9 + 0.3 * (nz2 - 0.5)), 0, 1)
+soot = srgb([18, 16, 15]); brown = srgb([92, 62, 40]); yel = srgb([150, 142, 118])
+col = np.where(heat[..., None] > 0.45, soot, np.where(heat[..., None] > 0.2, brown, yel))
+a = np.clip(heat * 1.6, 0, 0.95) * np.clip(v * 20, 0, 1) ** 0.3
+a = a * np.clip((1 - v) * 6, 0, 1)
+save(np.dstack([col, a]), "soot_streak.png", "RGBA")
+print("holegen: soot_streak.png")

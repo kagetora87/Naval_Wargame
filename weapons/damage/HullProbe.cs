@@ -27,7 +27,7 @@ public static class HullProbe
         {
             string nm = n.Name;
             if (nm.EndsWith("_Train") || nm.EndsWith("_Elev") || nm.EndsWith("_Rot") || nm.Contains("_Cover_") || nm.Contains("_Round_")
-                || nm.EndsWith("_Far") || nm.EndsWith("_Roll") || nm.Contains("_Door_")) return false;
+                || nm.EndsWith("_Far") || (nm.Contains("_Door_") && !nm.EndsWith("_Roll"))) return false;      // roller doors stay: they are plating most of the time
         }
         string s = mi.Name;
         return !(s.Contains("Rail") || s.Contains("Fitting") || s.Contains("Net") || s.Contains("Exhaust") || s.Contains("Anchor") || s.StartsWith("Hole"));
