@@ -232,14 +232,15 @@ public partial class NavalGun : Node
         float err = Mathf.RadToDeg(BarrelDir.AngleTo(_solution));
         if (_reloadLeft <= 0f && _sinceShot >= interval && err < Settings.AimTolerance)
         {
-            _sinceShot = _sinceShot < interval * 2f ? _sinceShot - interval : 0f;
-            FireRound();
+            bool burstStart = _sinceShot >= interval * 2f;
+            _sinceShot = burstStart ? 0f : _sinceShot - interval;
+            FireRound(burstStart);
         }
     }
 
     private float Gauss() => Mathf.Sqrt(-2f * Mathf.Log(Mathf.Max(_rng.Randf(), 1e-6f))) * Mathf.Cos(Mathf.Tau * _rng.Randf());
 
-    private void FireRound()
+    private void FireRound(bool burstStart)
     {
         Vector3 at = MuzzlePos;
         Vector3 dir = _solution;
@@ -256,12 +257,12 @@ public partial class NavalGun : Node
         s.Trail = new ShimmerTrail
         {
             Name = "Shimmer", Life = Settings.ShimmerLife, WidthHead = Settings.ShimmerWidthHead, WidthTail = Settings.ShimmerWidthTail,
-            MinPixels = Settings.ShimmerMinPixels, FadeDistance = Settings.ShimmerFadeDistance, OffsetPx = Settings.ShimmerPixels,
+            MinPixels = Settings.ShimmerMinPixels, FadeDistance = Settings.ShimmerFadeDistance,
         };
-        World.AddChild(s.Trail);
+        ShimmerPost.Attach(World, s.Trail, Settings.ShimmerPixels);
         s.Trail.Add(at + dir * 0.3f);
         Shells.Add(s);
-        GunFx.Muzzle(World, at, BarrelDir, shipVel, Settings);
+        GunFx.Muzzle(World, at, BarrelDir, shipVel, Settings, burstStart);
         Rounds--;
         _queue--;
         if (Rounds <= 0) { _reloadLeft = Settings.ReloadTime; GD.Print($"{Settings.DisplayName}: drum empty, reloading {Settings.ReloadTime:0} s"); }

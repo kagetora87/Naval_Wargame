@@ -5,14 +5,15 @@ namespace NavalWargame.Weapons.Gun;
 
 /// <summary>
 /// The air distortion a fast round leaves behind it: a camera-facing strip through the points the round passed,
-/// each shimmering for <see cref="Life"/> seconds and widening as it fades (shimmer.gdshader). Never narrower than
+/// each shimmering for <see cref="Life"/> seconds and widening as it fades. The strip is drawn into the strength
+/// map of <see cref="ShimmerPost"/>, which bends the finished picture (add trails with ShimmerPost.Attach). Never narrower than
 /// <see cref="MinPixels"/> on screen, so it still reads from RTS height; fades out past <see cref="FadeDistance"/>.
 /// The owner feeds points with <see cref="Add"/> and calls <see cref="Stop"/> when the round is gone; the strip
 /// frees itself once its last point has faded.
 /// </summary>
 public partial class ShimmerTrail : MeshInstance3D
 {
-    public float Life = 0.25f, WidthHead = 0.4f, WidthTail = 1.2f, MinPixels = 1.5f, FadeDistance = 2500f, OffsetPx = 3f;
+    public float Life = 0.25f, WidthHead = 0.4f, WidthTail = 1.2f, MinPixels = 1.5f, FadeDistance = 2500f;
 
     private struct P { public Vector3 Pos; public float T, S; }
     private readonly List<P> _pts = new();
@@ -30,8 +31,6 @@ public partial class ShimmerTrail : MeshInstance3D
         Mesh = _mesh;
         _shader ??= GD.Load<Shader>("res://weapons/gun/shimmer.gdshader");
         _mat = new ShaderMaterial { Shader = _shader };
-        _mat.SetShaderParameter("noise_tex", Fx.Fx.Noise);
-        _mat.SetShaderParameter("offset_px", OffsetPx);
         MaterialOverride = _mat;
         // the strip is rebuilt round the camera every frame; keep it out of culling trouble
         CustomAabb = new Aabb(new Vector3(-1e5f, -1e5f, -1e5f), new Vector3(2e5f, 2e5f, 2e5f));
@@ -52,6 +51,7 @@ public partial class ShimmerTrail : MeshInstance3D
         while (_pts.Count > 0 && _t - _pts[0].T > Life) _pts.RemoveAt(0);
         if (_stopped && _pts.Count < 2) { QueueFree(); return; }
         _mesh.ClearSurfaces();
+        // the camera of the map viewport copies the main one
         var cam = GetViewport()?.GetCamera3D();
         if (cam == null || _pts.Count < 2) return;
         Vector3 eye = cam.GlobalPosition;

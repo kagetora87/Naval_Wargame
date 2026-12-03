@@ -10,11 +10,18 @@ namespace NavalWargame.Weapons.Gun;
 /// </summary>
 public static class GunFx
 {
-    public static readonly Sfx.Def Report = new() { Takes = Sfx.Detonation.Takes, Db = -6f, UnitSize = 110f, MaxDistance = 6000f, Pitch = 2.1f, PitchRand = 0.05f };
-    public static readonly Sfx.Def BurstSound = new() { Takes = Sfx.Detonation.Takes, Db = -10f, UnitSize = 70f, MaxDistance = 4000f, Pitch = 2.5f, PitchRand = 0.08f };
+    // Takeru's generated takes (Generated Assets/57mm on his PC), trimmed and levelled to mono ogg.
+    /// <summary>One shot heard close to the gun.</summary>
+    public static readonly Sfx.Def Report = new() { Takes = new[] { "gun57_report_1.ogg", "gun57_report_2.ogg", "gun57_report_3.ogg" }, Db = 0f, UnitSize = 110f, MaxDistance = 6000f, PitchRand = 0.05f };
+    /// <summary>The rolling sound of a burst from far off: played once when a burst starts, carries further than the shots.</summary>
+    public static readonly Sfx.Def BurstFar = new() { Takes = new[] { "gun57_burst_far_1.ogg", "gun57_burst_far_2.ogg" }, Db = -6f, UnitSize = 220f, MaxDistance = 9000f, PitchRand = 0.04f };
+    public static readonly Sfx.Def BurstSound = new() { Takes = new[] { "gun57_airburst_1.ogg", "gun57_airburst_2.ogg" }, Db = -3f, UnitSize = 90f, MaxDistance = 5000f, PitchRand = 0.08f };
+    public static readonly Sfx.Def HullHit = new() { Takes = new[] { "gun57_hull_hit_1.ogg", "gun57_hull_hit_2.ogg", "gun57_hull_hit_3.ogg" }, Db = -2f, UnitSize = 100f, MaxDistance = 5000f, PitchRand = 0.08f };
+    public static readonly Sfx.Def SplashSound = new() { Takes = new[] { "gun57_splash_1.ogg", "gun57_splash_2.ogg", "gun57_splash_3.ogg" }, Db = -6f, UnitSize = 60f, MaxDistance = 3000f, PitchRand = 0.1f };
 
-    /// <summary>Flash, light and a faint puff at the muzzle. dir = barrel axis; shipVel is carried by the smoke.</summary>
-    public static void Muzzle(Node world, Vector3 at, Vector3 dir, Vector3 shipVel, NavalGunSettings s)
+    /// <summary>Flash, light and a faint puff at the muzzle. dir = barrel axis; shipVel is carried by the smoke.
+    /// burstStart = first round after a pause (adds the far-off burst sound).</summary>
+    public static void Muzzle(Node world, Vector3 at, Vector3 dir, Vector3 shipVel, NavalGunSettings s, bool burstStart = false)
     {
         float k = s.MuzzleFlashSize;
         Basis along = Explosion.BasisFromY(dir);
@@ -49,6 +56,7 @@ public static class GunFx
                 VisibleRadius = 12f, EmitTime = 0.06f, SoftDistance = 0.3f, FixedFps = 30,
             }, at + dir * 0.8f, along, "GunSmoke");
         Sfx.Play(world, Report, at);
+        if (burstStart) Sfx.Play(world, BurstFar, at);
     }
 
     /// <summary>3P proximity airburst at p, flying along dir: flash, dark puff, forward fragment cone and the
@@ -144,9 +152,13 @@ public static class GunFx
             Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.05f, SizeEnd = 0.03f, AlignVelocity = true, Stretch = 0.008f, Draw = F.Draw.Spark,
             Intensity = 9f, CoolTime = 0.4f, MinAngle = 0.0008f, VisibleRadius = 30f, EmitTime = 0.03f, FloorY = -0.3f, FixedFps = 60,
         }, at + normal * 0.2f, outward, "GunHitSparks");
-        Sfx.Play(world, BurstSound, at);
+        Sfx.Play(world, HullHit, at);
     }
 
     /// <summary>A shell landing in the sea: a thin white column about 4 m high.</summary>
-    public static void SeaSplash(Node world, Vector3 at) => Splash.Water(world, at with { Y = 0f }, 0.07f);
+    public static void SeaSplash(Node world, Vector3 at)
+    {
+        Splash.Water(world, at with { Y = 0f }, 0.07f);
+        Sfx.Play(world, SplashSound, at with { Y = 0f });
+    }
 }
