@@ -82,7 +82,7 @@ public partial class Explosion : Node3D
         {
             Amount = 18, LifeMin = 2.2f, LifeMax = 3.4f, EmitBox = new Vector3(4f, 0, 0), Direction = Vector3.Up, Spread = 55f,
             SpeedMin = 8f, SpeedMax = 22f, Tau = 0.45f, Wind = F.WindVelocity(0.3f), RiseStart = 5f, RiseEnd = 3f, Swirl = 1f,
-            SizeStart = 11f, SizeEnd = 26f, SizeRand = 0.35f, GrowthPow = 3f, FadeIn = 0.02f, FadeOut = 0.12f, Opacity = 1f,
+            SizeStart = 14f, SizeEnd = 32f, SizeRand = 0.35f, GrowthPow = 3f, FadeIn = 0.02f, FadeOut = 0.12f, Opacity = 1f,
             ColorStart = Colors.White, ColorEnd = Colors.White, Draw = F.Draw.Fireball, Heat = 7f, HeatBias = 0.05f, Spin = 0.4f,
             VisibleRadius = 80f, EmitTime = 0.25f, SoftDistance = 3f, FixedFps = 60,
         }, p + vent * 2f, up, "Fireball");
@@ -315,7 +315,11 @@ public partial class Fragment : Node3D
         Basis = new Basis(_spinAxis, _spin * dt) * Basis;
         _trail?.Trail(dt);
         _glow?.Trail(dt);
-        if (_glow != null && _t > 2.5f) _glow.Emitting = false;
+        // fragments burn out: the glow and the orange in their trail cool within ~1-2 s (no firework streaks)
+        float burn = Mathf.Exp(-_t / Mathf.Lerp(0.5f, 1.1f, Seed));
+        if (_trail != null && Hot) _trail.DrawMat.SetShaderParameter("emission", 4f * burn);
+        if (_glow != null) _glow.DrawMat.SetShaderParameter("intensity", 6f * burn);
+        if (_glow != null && burn < 0.08f) _glow.Emitting = false;
         if (GlobalPosition.Y < 0f || _t > 9f)
         {
             _landed = true;

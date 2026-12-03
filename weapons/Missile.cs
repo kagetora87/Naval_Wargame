@@ -393,15 +393,16 @@ public partial class Missile : Node3D
         }
         else if (Phase == "tube")
         {
-            // inside the canister the jet is cut short at the rear membrane: a short, fat stub (the backblast
-            // burst at the rear does the rest); it only stretches out once the missile is clear
-            float k = Mathf.Clamp(T / 0.08f, 0.3f, 1f);
-            _flameOuter.Scale = new Vector3(0.45f, 0.45f, 2.2f * k);
-            _flameCore.Scale = new Vector3(0.16f, 0.16f, 1f * k);
+            // inside the canister the jet is hidden: the backblast fire puffs out of the rear show it; the cone
+            // appears as the nozzle clears the mouth and stretches out over 0.25 s
+            _flameOuter.Visible = _flameCore.Visible = false;
+            _flameOuter.Scale = new Vector3(0.45f, 0.45f, 2.2f);
+            _flameCore.Scale = new Vector3(0.16f, 0.16f, 1f);
             _exitT = T;
         }
         else if (T - _exitT < 0.25f)
         {
+            _flameOuter.Visible = _flameCore.Visible = true;
             float k = Mathf.Clamp((T - _exitT) / 0.25f, 0f, 1f);
             _flameOuter.Scale = new Vector3(Mathf.Lerp(0.45f, 0.36f, k), Mathf.Lerp(0.45f, 0.36f, k), Mathf.Lerp(2.2f, 7.5f, k));
             _flameCore.Scale = new Vector3(Mathf.Lerp(0.16f, 0.13f, k), Mathf.Lerp(0.16f, 0.13f, k), Mathf.Lerp(1f, 3f, k));

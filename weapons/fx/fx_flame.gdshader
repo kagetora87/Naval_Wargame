@@ -9,8 +9,8 @@ uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform float intensity = 8.0;
 uniform float throttle = 1.0;         // 0 = out, 1 = full burn
 uniform vec3 core_color : source_color = vec3(1.0, 0.95, 0.85);
-uniform vec3 mid_color : source_color = vec3(1.0, 0.7, 0.25);
-uniform vec3 edge_color : source_color = vec3(1.0, 0.32, 0.06);
+uniform vec3 mid_color : source_color = vec3(1.0, 0.55, 0.1);
+uniform vec3 edge_color : source_color = vec3(1.0, 0.2, 0.02);
 uniform float diamonds = 1.0;
 uniform float scroll = 9.0;
 

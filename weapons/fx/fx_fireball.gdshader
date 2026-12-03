@@ -40,9 +40,10 @@ vec4 frame(float k, vec2 uv) {
 
 vec3 blackbody(float t) {
 	// 0 = dull red, 1 = white
-	vec3 c = mix(vec3(0.5, 0.05, 0.0), vec3(1.0, 0.32, 0.03), smoothstep(0.0, 0.35, t));
-	c = mix(c, vec3(1.0, 0.62, 0.18), smoothstep(0.3, 0.65, t));
-	c = mix(c, vec3(1.0, 0.93, 0.75), smoothstep(0.65, 1.0, t));
+	// pre-saturated: the AgX tonemapper desaturates bright orange toward salmon, so the mid tones lean red
+	vec3 c = mix(vec3(0.45, 0.03, 0.0), vec3(1.0, 0.18, 0.01), smoothstep(0.0, 0.35, t));
+	c = mix(c, vec3(1.0, 0.45, 0.05), smoothstep(0.3, 0.65, t));
+	c = mix(c, vec3(1.0, 0.85, 0.55), smoothstep(0.7, 1.0, t));
 	return c;
 }
 
@@ -62,7 +63,8 @@ void fragment() {
 	float hot = smoothstep(0.05, 0.4, t);
 	ALBEDO = soot_color * COLOR.rgb * (1.0 - hot);
 	ROUGHNESS = 1.0;
-	EMISSION = blackbody(t) * heat * t * t * 1.5;
+	// mid temperatures stay moderate (saturated orange), the hottest cores go far past the glow threshold
+	EMISSION = blackbody(t) * heat * (0.6 * t * t + 2.5 * pow(t, 6.0));
 	float scene_depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 sv = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene_depth, 1.0);
 	sv.xyz /= sv.w;

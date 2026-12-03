@@ -103,6 +103,22 @@ public partial class OceanTest
         await WaitFrames(20);
         GetTree().ProcessFrame += () => _gameT += (float)GetProcessDeltaTime();
 
+        if (run == "column")
+        {
+            // ship fire + smoke column alone on the target, side views: does the column climb as specified?
+            var fire = new Weapons.ShipFire { Ship = _nsmTarget };
+            _nsmTarget.AddChild(fire);
+            fire.GlobalPosition = _nsmTarget.GlobalPosition + Vector3.Up * 5f;
+            Vector3 side = _nsmTarget.Forward.Cross(Vector3.Up).Normalized();
+            float t1 = _gameT;
+            foreach (float st in new[] { 8f, 20f })
+            {
+                await UntilGame(t1 + st);
+                await NsmShot($"{tag}_col_{st:0}", _nsmTarget.GlobalPosition + Vector3.Up * 80f, YawTo(side), 700f, -3f);
+            }
+            GetTree().Quit();
+            return;
+        }
         if (run == "fps")
         {
             // salvo cost, in one run (no fixed fps): idle, then 8 missiles launched 0.4 s apart, then the impacts.
@@ -245,7 +261,7 @@ public partial class OceanTest
                 (0.04f, "20_I0.04", 300f, -38f, yawR), (0.2f, "21_I0.2", 300f, -38f, yawR), (0.6f, "22_I0.6", 300f, -38f, yawR),
                 (1.5f, "23_I1.5", 300f, -40f, yawR), (3f, "24_I3", 320f, -45f, yawR), (3.2f, "25_I3_top", 300f, -80f, yawT),
                 (6f, "26_I6", 380f, -38f, yawR), (10f, "27_I10_side", 420f, -8f, yawT), (16f, "28_I16_800m", 800f, -38f, yawR),
-                (24f, "29_I24_2km", 2000f, -30f, yawR),
+                (24f, "29_I24_2km", 2000f, -30f, yawR), (24.1f, "30_I24_2km_side", 2000f, -3f, yawT),
             })
             {
                 await UntilGame(ti + dt);

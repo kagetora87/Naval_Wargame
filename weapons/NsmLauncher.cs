@@ -11,7 +11,7 @@ namespace NavalWargame.Weapons;
 /// naming convention: launcher X has cells X_1..N (empties at the cell mouths), rounds X_Round_N (the visible
 /// missile nose, hidden once fired) and hinged covers X_Cover_N. The firing axis is round -> mouth.
 ///   T-1.5  cover opens (0.8 s)            T-0.1  igniter wisp
-///   T+0    ignition: flame out of the front around the missile AND a backblast tongue out of the rear,
+///   T+0    ignition: flame out of the front around the missile AND a backblast of fire out of the rear,
 ///          membrane fragments, rolling orange-brown smoke, a big warm-grey launch cloud, flash lights
 ///   T+0.35 missile clears the muzzle (Missile takes over)
 ///   T+4..  a grey cloud hangs at the muzzle and rear vent and drifts off with the wind (~30 s)
@@ -122,16 +122,11 @@ public partial class NsmLauncher : Node
         Basis backward = Explosion.BasisFromY(-dir);
         Vector3 wind = F.WindVelocity();
 
-        // ---- backblast out of the rear: flame tongue (0.5 s), fire puffs, membrane fragments, brown smoke
-        var tongue = F.Flame(7f, new Color(1f, 0.93f, 0.78f), new Color(1f, 0.62f, 0.2f), new Color(0.95f, 0.28f, 0.05f), 0f);
-        World.AddChild(tongue);
-        tongue.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up).Scaled(new Vector3(1.1f, 1.1f, 4f)), rear);
-        var tongueLife = new FlameFade { Flame = tongue, Hold = 0.25f, Fade = 0.35f, Length = 4f, Radius = 1.1f, Ship = Ship };
-        World.AddChild(tongueLife);
+        // ---- backblast out of the rear: a rolling sheet of fire puffs, membrane fragments, brown smoke
         F.Burst(World, new F.Spec
         {
-            Amount = 22, LifeMin = 0.5f, LifeMax = 1.1f, EmitBox = new Vector3(0.45f, 0, 0), Direction = Vector3.Up, Spread = 35f,
-            SpeedMin = 8f, SpeedMax = 24f, Tau = 0.25f, Wind = wind, RiseStart = 2f, SizeStart = 1.6f, SizeEnd = 4.5f, GrowthPow = 2f,
+            Amount = 34, LifeMin = 0.45f, LifeMax = 1.0f, EmitBox = new Vector3(0.45f, 0, 0), Direction = Vector3.Up, Spread = 30f,
+            SpeedMin = 10f, SpeedMax = 30f, Tau = 0.3f, Wind = wind, RiseStart = 2f, SizeStart = 1.8f, SizeEnd = 5.5f, GrowthPow = 2f,
             FadeIn = 0.01f, FadeOut = 0.3f, Draw = F.Draw.Fireball, Heat = 10f, HeatBias = 0.1f, VisibleRadius = 40f, EmitTime = 0.2f, FixedFps = 60,
         }, rear, backward, "BackblastFire");
         F.Burst(World, new F.Spec
@@ -147,7 +142,7 @@ public partial class NsmLauncher : Node
             SpeedMin = 10f, SpeedMax = 22f, Tau = 0.7f, Wind = wind, RiseStart = 1.5f, RiseEnd = 0.6f, Swirl = 0.6f,
             SizeStart = 2f, SizeEnd = 13f, SizeRand = 0.35f, GrowthPow = 3f, FadeIn = 0.03f, FadeOut = 0.5f, Opacity = 0.95f,
             ColorStart = new Color(0.5f, 0.44f, 0.36f), ColorEnd = new Color(0.66f, 0.63f, 0.58f),
-            Emission = 5f, EmissionDecay = 0.35f, EmissionColor = new Color(1f, 0.45f, 0.12f), Translucency = 0.25f,
+            Emission = 2.5f, EmissionDecay = 0.25f, EmissionCore = 0.8f, EmissionColor = new Color(1f, 0.42f, 0.08f), Translucency = 0.25f,
             Velocity = shipVel, Inherit = 0.75f, VisibleRadius = 70f, EmitTime = 0.5f, SoftDistance = 1.5f,
         }, rear, backward, "BackblastSmoke");
 
@@ -166,7 +161,7 @@ public partial class NsmLauncher : Node
             SpeedMin = 6f, SpeedMax = 16f, Tau = 0.9f, Wind = wind, RiseStart = 1.2f, RiseEnd = 0.4f, Swirl = 0.7f,
             SizeStart = 2.5f, SizeEnd = 14f, SizeRand = 0.4f, GrowthPow = 3.5f, FadeIn = 0.04f, FadeOut = 0.5f, Opacity = 0.95f,
             ColorStart = new Color(0.68f, 0.62f, 0.52f), ColorEnd = new Color(0.72f, 0.7f, 0.66f),
-            Emission = 3.5f, EmissionDecay = 0.45f, EmissionColor = new Color(1f, 0.5f, 0.16f), Translucency = 0.4f,
+            Emission = 1.6f, EmissionDecay = 0.25f, EmissionCore = 0.85f, EmissionColor = new Color(1f, 0.45f, 0.1f), Translucency = 0.4f,
             Velocity = shipVel, Inherit = 0.75f, VisibleRadius = 70f, EmitTime = 0.35f, SoftDistance = 1.5f,
         }, mouth + dir * 1.5f, along, "LaunchCloud");
 
@@ -207,32 +202,6 @@ public partial class NsmLauncher : Node
         }
         fan.Modulate = new Color(1, 1, 1, Mathf.Min(fan.Modulate.A + 0.3f, 0.75f));
         return m;
-    }
-}
-
-/// <summary>Holds a flame mesh at full burn, then shrinks and fades it (backblast tongue). Follows the ship.</summary>
-public partial class FlameFade : Node
-{
-    public MeshInstance3D Flame;
-    public Ship Ship;
-    public float Hold = 0.25f, Fade = 0.35f, Length = 6f, Radius = 0.5f;
-    private float _t;
-
-    public override void _Process(double delta)
-    {
-        float dt = (float)delta;
-        _t += dt;
-        if (Ship != null) Flame.GlobalPosition += Ship.Forward * Ship.Speed * dt;
-        float grow = Mathf.Clamp(_t / 0.06f, 0.2f, 1f);
-        float k = _t < Hold ? 1f : Mathf.Clamp(1f - (_t - Hold) / Fade, 0f, 1f);
-        ((ShaderMaterial)Flame.MaterialOverride).SetShaderParameter("throttle", k);
-        Basis b = Flame.GlobalBasis.Orthonormalized();
-        Flame.GlobalBasis = b.Scaled(new Vector3(Radius, Radius, Length * grow * (0.5f + 0.5f * k)));
-        if (_t > Hold + Fade)
-        {
-            Flame.QueueFree();
-            QueueFree();
-        }
     }
 }
 
