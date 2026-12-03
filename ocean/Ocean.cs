@@ -20,11 +20,16 @@ public partial class Ocean : Node3D
     public readonly OceanFft Fft = new();
     public readonly ShaderMaterial Material = new();
 
+    public const string Group = "ocean";
+
     private readonly MeshInstance3D _meshInstance = new();
     private float _readbackTimer;
 
     public override void _Ready()
     {
+        AddToGroup(Group);
+        // Closing the window must also go through GameQuit (pending GPU readbacks would crash the exit).
+        GetTree().AutoAcceptQuit = false;
         Material.Shader = GD.Load<Shader>("res://ocean/ocean_surface.gdshader");
         Material.RenderPriority = -1;
         _meshInstance.Mesh = BuildGrid();
@@ -45,6 +50,11 @@ public partial class Ocean : Node3D
     }
 
     public override void _ExitTree() => Fft.FreeResources();
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest) NavalWargame.World.GameQuit.Request(GetTree());
+    }
 
     public override void _Process(double delta)
     {

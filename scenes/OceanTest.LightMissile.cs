@@ -231,6 +231,6 @@ public partial class OceanTest
             await Window("target-view impacts +10s");
             GD.Print($"adapter: {RenderingServer.GetVideoAdapterName()}");
         }
-        GetTree().Quit();
+        NavalWargame.World.GameQuit.Request(GetTree());
     }
 }

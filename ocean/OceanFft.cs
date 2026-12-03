@@ -61,6 +61,13 @@ public class OceanFft
     private readonly bool[] _readbackPending = { false, false };
     private readonly int[] _stripsLeft = { 0, 0 };
     private readonly Rid[,] _strips = new Rid[2, Strips];
+    private bool _readbacksStopped;
+
+    /// <summary>True when no async readback is in flight (see GameQuit for why that matters at exit).</summary>
+    public bool ReadbackIdle => !_readbackPending[0] && !_readbackPending[1];
+
+    /// <summary>No new readbacks from now on; pending ones still complete.</summary>
+    public void StopReadbacks() => _readbacksStopped = true;
 
     public void Initialize() => RenderingServer.CallOnRenderThread(Callable.From(InitRd));
 
@@ -307,7 +314,7 @@ public class OceanFft
 
     private void RequestReadbackRt()
     {
-        if (!_initialized) return;
+        if (!_initialized || _readbacksStopped) return;
         for (int c = 0; c < 2; c++)
         {
             if (_readbackPending[c]) continue;

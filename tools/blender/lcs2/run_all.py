@@ -2,7 +2,6 @@
 #   blender -b --factory-startup --python run_all.py -- [out.blend]
 import bpy, bmesh, sys, math, os
 D = os.path.dirname(os.path.abspath(__file__)) if "__file__" in dir() else r"D:/Naval Wargame/tools/blender/lcs2"
-D = r"D:/Naval Wargame/tools/blender/lcs2"
 if D not in sys.path:
     sys.path.insert(0, D)
 import importlib, lcs2lib

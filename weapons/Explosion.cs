@@ -271,6 +271,8 @@ public partial class Fragment : Node3D
 {
     public Vector3 Velocity;
     public bool Trail, Hot;
+    /// <summary>Trail particle budget: raise it for fast fragments (about 3 x speed in m/s) or the trail turns into dots.</summary>
+    public int TrailAmount = 320;
     public float Seed;
     public Mesh Mesh;
     public float MeshScale = 1f;
@@ -293,7 +295,7 @@ public partial class Fragment : Node3D
         {
             _trail = Fx.Fx.Make(new Fx.Fx.Spec
             {
-                Amount = 320, LifeMin = 1.8f, LifeMax = 3.2f, EmitBox = new Vector3(0.1f, 0, 0), Spread = 60f, SpeedMin = 0.3f, SpeedMax = 1f,
+                Amount = TrailAmount, LifeMin = 1.8f, LifeMax = 3.2f, EmitBox = new Vector3(0.1f, 0, 0), Spread = 60f, SpeedMin = 0.3f, SpeedMax = 1f,
                 Inherit = 0.04f, Tau = 0.9f, Wind = Fx.Fx.WindVelocity(0.9f), RiseStart = 0.6f, RiseEnd = 1f, Swirl = 0.4f,
                 SizeStart = Mathf.Lerp(0.3f, 0.75f, Seed) * Size, SizeEnd = Mathf.Lerp(1.1f, 2.6f, Seed) * Size, SizeRand = 0.45f, GrowthPow = 2.2f, FadeIn = 0.03f, FadeOut = 0.75f,
                 Opacity = 0.7f, ColorStart = new Color(0.18f, 0.165f, 0.15f), ColorEnd = new Color(0.42f, 0.4f, 0.38f),

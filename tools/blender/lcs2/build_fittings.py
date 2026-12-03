@@ -229,26 +229,91 @@ ram_tubes = []
 e = Part("SeaRAM_Elev")
 A = Vector((0, 18.1, 29.5))
 e.cyl(A + Vector((-0.65, 0, 0)), A + Vector((0.65, 0, 0)), 0.18, PAINT, seg=10)
-e.box(A + Vector((0, 0.05, -0.2)), (1.1, 0.9, 2.0), PAINT, chamfer=0.08)    # 11-cell launcher box
 for k in range(11):
     row = 0 if k < 4 else (1 if k < 8 else 2)
     col = [k, k - 4, k - 8][row]
     ncol = [4, 4, 3][row]
     x = (col - (ncol - 1) / 2) * 0.24
     y = 0.28 - row * 0.24
-    e.cyl(A + Vector((x, 0.05 + y, -1.195)), A + Vector((x, 0.05 + y, -1.205)), 0.1, BLACK, seg=12)      # dark tube mouth
-    e.cyl(A + Vector((x, 0.05 + y, -1.2)), A + Vector((x, 0.05 + y, -1.24)), 0.055, WHITE, r1=0.012, seg=10)   # RAM seeker tip
     ram_tubes.append((x, y))
 e.cyl(A + Vector((0, 0.5, 0.1)), A + Vector((0, 1.6, 0.1)), 0.5, DOME, seg=20)   # radome body
 e.dome(A + Vector((0, 1.6, 0.1)), 0.5, DOME, seg=20, rings=6)
 e.box(A + Vector((-0.62, 0.9, -0.1)), (0.25, 0.3, 0.45), PAINT, chamfer=0.04)    # FLIR box
 e.box(A + Vector((-0.62, 0.9, -0.33)), (0.18, 0.18, 0.02), GLASS)
+for _sx in (-1, 1):                                      # two stiffening ribs along each side of the box
+    for _ry in (0.35, -0.25):
+        e.box(A + Vector((_sx * 0.556, _ry, -0.2)), (0.03, 0.05, 1.8), PAINT, chamfer=0.008)
+import math as _math
+for (_tx, _ty) in ram_tubes:                             # raised rim round every tube mouth (the cover sits inside it)
+    _c = A + Vector((_tx, 0.05 + _ty, -1.2))
+    _ring = [tuple(_c + Vector((0.112 * _math.cos(_math.tau * _i / 24), 0.112 * _math.sin(_math.tau * _i / 24), 0))) for _i in range(24)]
+    e.tube(_ring + [_ring[0]], 0.007, PAINT, seg=6)
 sre = e.build(str_ob, tuple(A))
+# The 11-cell launcher box is built on its own, bored, then merged into SeaRAM_Elev (a boolean on the whole
+# part would also "solve" the open radome dome against its cylinder and drop the cylinder).
+bx = Part("SeaRAM_BoxTmp")
+bx.box(A + Vector((0, 0.05, -0.2)), (1.1, 0.9, 2.0), PAINT, chamfer=0.08)
+box_ob = bx.build(str_ob, tuple(A))
+# Real tube bores: each of the 11 tubes is cut 0.5 m into the box front (boolean), so a fired cell is a dark hole
+# with depth. The bore walls and back go black.
+TUBE_R, TUBE_DEPTH = 0.1, 0.5
+import bpy as _bpy, bmesh as _bmesh
+from lcs2lib import mat as _mat
 for k, (x, y) in enumerate(ram_tubes):
-    hp = A + Vector((x, 0.05 + y + 0.105, -1.245))
+    c0 = G(A + Vector((x, 0.05 + y, -1.4)))
+    c1 = G(A + Vector((x, 0.05 + y, -1.2 + TUBE_DEPTH)))
+    _me = _bpy.data.meshes.new("ram_cut"); _b = _bmesh.new()
+    _bmesh.ops.create_cone(_b, cap_ends=True, segments=16, radius1=TUBE_R, radius2=TUBE_R, depth=(c1 - c0).length)
+    _bmesh.ops.rotate(_b, verts=_b.verts, cent=(0, 0, 0), matrix=__import__("mathutils").Matrix.Rotation(math.pi / 2, 3, "X"))
+    _bmesh.ops.translate(_b, verts=_b.verts, vec=(c0 + c1) / 2)
+    _bmesh.ops.recalc_face_normals(_b, faces=_b.faces)
+    _b.to_mesh(_me); _b.free()
+    _co = _bpy.data.objects.new("ram_cut", _me); _bpy.context.scene.collection.objects.link(_co)
+    _bpy.context.view_layer.update()
+    _m = box_ob.modifiers.new("cut", 'BOOLEAN'); _m.operation = 'DIFFERENCE'; _m.solver = 'EXACT'; _m.object = _co
+    _bpy.context.view_layer.objects.active = box_ob
+    _bpy.ops.object.modifier_apply(modifier=_m.name)
+    _bpy.data.objects.remove(_co, do_unlink=True); _bpy.data.meshes.remove(_me)
+for _i, _mm in enumerate(box_ob.data.materials):           # the boolean can leave an empty slot from the cutter
+    if _mm is None:
+        box_ob.data.materials[_i] = _mat("M_Black")
+if "M_Black" not in [m.name for m in box_ob.data.materials]:
+    box_ob.data.materials.append(_mat("M_Black"))
+_bi = [m.name for m in box_ob.data.materials].index("M_Black")
+_face_y = -(A.z - 1.2)                                   # Blender y of the box front face
+for _p in box_ob.data.polygons:
+    _c = box_ob.matrix_world @ _p.center
+    if _c.y < _face_y - 0.004 and _c.y > _face_y - TUBE_DEPTH - 0.01 and abs(_c.x) < 0.5 and 18.1 - 0.4 < _c.z < 18.1 + 0.5:
+        if any((Vector((_c.x - tx, _c.z - (18.15 + ty))).length < TUBE_R + 0.004) for tx, ty in ram_tubes):
+            _p.material_index = _bi
+# merge the bored box into SeaRAM_Elev (same origin), remapping material slots by name
+_names = [m.name for m in sre.data.materials]
+for _mm in box_ob.data.materials:
+    if _mm.name not in _names:
+        sre.data.materials.append(_mm); _names.append(_mm.name)
+_map = [_names.index(m.name) for m in box_ob.data.materials]
+_bmj = _bmesh.new(); _bmj.from_mesh(sre.data); _n0 = len(_bmj.faces)
+_bmj.from_mesh(box_ob.data); _bmj.faces.ensure_lookup_table()
+for _f in _bmj.faces[_n0:]:
+    _f.material_index = _map[_f.material_index]
+_bmj.to_mesh(sre.data); _bmj.free()
+_bpy.data.objects.remove(box_ob, do_unlink=True)
+# The round in each tube: seeker dome and the first of the body, its own object so a fired cell can hide it.
+for k, (x, y) in enumerate(ram_tubes):
+    c = A + Vector((x, 0.05 + y, 0))
+    rd_ = Part(f"SeaRAM_Round_{k + 1:02d}")
+    prof = [(-0.80, 0.063), (-1.02, 0.063), (-1.06, 0.060), (-1.10, 0.052), (-1.13, 0.040), (-1.15, 0.022), (-1.158, 0.006)]
+    for (z0, r0), (z1, r1) in zip(prof[:-1], prof[1:]):
+        rd_.cyl(c + Vector((0, 0, z0)), c + Vector((0, 0, z1)), r0, WHITE, r1=r1, seg=14, cap0=z0 == prof[0][0], cap1=z1 == prof[-1][0])
+    for sx in (-1, 1):                                    # the two forward antenna probes beside the dome
+        rd_.cyl(c + Vector((sx * 0.05, 0, -1.04)), c + Vector((sx * 0.05, 0, -1.17)), 0.006, DARK, seg=6)
+    rd_.build(sre, tuple(c + Vector((0, 0, -1.0))))
+for k, (x, y) in enumerate(ram_tubes):
+    hp = A + Vector((x, 0.05 + y + 0.105, -1.205))
     cv = Part(f"SeaRAM_Cover_{k + 1:02d}")
-    cv.cyl(hp + Vector((0, -0.105, 0)), hp + Vector((0, -0.105, -0.02)), 0.105, WHITE, seg=12)
+    cv.cyl(hp + Vector((0, -0.105, 0)), hp + Vector((0, -0.105, -0.02)), 0.105, WHITE, seg=28)
     build_hinged(cv, sre, tuple(hp), rot(0, 0, 0))
+    empty(f"SeaRAM_{k + 1:02d}", tuple(A + Vector((x, 0.05 + y, -1.2))), sre)
 empty("SeaRAM_Muzzle", tuple(A + Vector((0, 0.05, -1.25))), sre)
 
 # ---------------------------------------------------------------- Mast upper, radars, radomes
