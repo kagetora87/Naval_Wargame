@@ -49,6 +49,8 @@ public static partial class Fx
         public float Tau = 1.5f;
         public Vector3 Gravity, Wind;
         public float RiseStart, RiseEnd, Swirl;
+        /// <summary>Shared large-eddy velocity (m/s) and eddy size (m): columns meander and billow as a whole.</summary>
+        public float Turb, TurbScale = 12f, Entrain;
         public float SizeStart = 1f, SizeEnd = 4f, SizeRand = 0.3f, GrowthPow = 2f;
         public float FadeIn = 0.1f, FadeOut = 0.4f, Opacity = 1f;
         public Color ColorStart = new(0.7f, 0.7f, 0.7f), ColorEnd = new(0.7f, 0.7f, 0.7f);
@@ -65,6 +67,10 @@ public static partial class Fx
         public float Intensity = 6f, CoolTime = 0.8f, Flicker;
         public Color HotColor = new(1f, 0.85f, 0.55f), ColdColor = new(0.9f, 0.22f, 0.03f);
         public float VisibleRadius = 120f;
+        /// <summary>Godot only simulates GPU particles whose box passes camera culling, so a long-lived source
+        /// nobody has looked at yet has emitted nothing and a column appears from scratch when the camera pans
+        /// over. A box this large always contains the camera, so the system keeps running off screen.</summary>
+        public bool AlwaysProcess;
         public int FixedFps = 30;
     }
 
@@ -113,6 +119,9 @@ public static partial class Fx
         proc.SetShaderParameter("rise_start", s.RiseStart);
         proc.SetShaderParameter("rise_end", s.RiseEnd);
         proc.SetShaderParameter("swirl", s.Swirl);
+        proc.SetShaderParameter("turb", s.Turb);
+        proc.SetShaderParameter("turb_scale", s.TurbScale);
+        proc.SetShaderParameter("entrain", s.Entrain);
         proc.SetShaderParameter("size_start", s.SizeStart);
         proc.SetShaderParameter("size_end", s.SizeEnd);
         proc.SetShaderParameter("size_rand", s.SizeRand);
@@ -131,7 +140,7 @@ public static partial class Fx
         ShaderMaterial draw = DrawMaterial(s);
         _quad ??= new QuadMesh { Size = Vector2.One };
         var mesh = new QuadMesh { Size = Vector2.One, Material = draw };
-        float r = s.VisibleRadius;
+        float r = s.AlwaysProcess ? 6000f : s.VisibleRadius;
         var e = new Emitter
         {
             Name = name,

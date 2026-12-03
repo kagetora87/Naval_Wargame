@@ -24,6 +24,9 @@ uniform vec3 wind = vec3(0.0);                 // air velocity the smoke relaxes
 uniform float rise_start = 0.0;                // buoyant rise speed at birth (m/s)
 uniform float rise_end = 0.0;                  // ... and at end of life
 uniform float swirl = 0.0;                     // turbulent wander speed (m/s)
+uniform float turb = 0.0;                      // shared large-eddy velocity (m/s): bends and bulges a column as a whole
+uniform float turb_scale = 12.0;               // eddy size (m)
+uniform float entrain = 0.0;                   // sideways spread (m/s) growing with age: a plume widens as it climbs
 uniform float size_start = 1.0;
 uniform float size_end = 4.0;
 uniform float size_rand = 0.3;                 // +-fraction
@@ -87,6 +90,22 @@ void process() {
 	// swirl: slowly rotating wander unique per particle
 	float ph = hash(s + 12u) * 6.2831853 + age * (0.4 + hash(s + 13u) * 0.5);
 	target += swirl * vec3(sin(ph), 0.5 * sin(ph * 1.7 + 1.0), cos(ph * 0.8));
+	// large eddies: a field in world space and time, so neighbouring puffs move together (meander, lobes)
+	// instead of each wandering on its own around one straight centre line
+	if (entrain > 0.0) {
+		float ea = hash(s + 15u) * 6.2831853;
+		target += entrain * sqrt(hash(s + 16u)) * smoothstep(0.0, 0.25, x) * vec3(cos(ea), 0.0, sin(ea));
+	}
+	if (turb > 0.0) {
+		vec3 q = pos / turb_scale;
+		float tt = TIME;
+		vec3 e1 = vec3(sin(q.y * 1.3 + tt * 0.23 + 1.7 * sin(q.z * 0.9 + tt * 0.13)),
+			0.6 * sin(q.x * 1.1 + q.z * 0.8 - tt * 0.17),
+			sin(q.y * 1.1 - tt * 0.19 + 1.5 * sin(q.x * 0.7 - tt * 0.11)));
+		vec3 q2 = q * 2.3 + 4.1;
+		vec3 e2 = vec3(sin(q2.y * 1.2 + q2.z * 0.5 + tt * 0.41), 0.7 * sin(q2.x * 1.3 - tt * 0.37), sin(q2.y * 0.9 - q2.x * 0.6 - tt * 0.43));
+		target += turb * (e1 + 0.5 * e2);
+	}
 	VELOCITY += (target - VELOCITY) * (1.0 - exp(-DELTA / max(tau, 0.001)));
 	VELOCITY += gravity * DELTA;
 	pos += VELOCITY * DELTA;

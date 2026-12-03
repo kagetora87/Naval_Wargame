@@ -1,0 +1,97 @@
+using System.Collections.Generic;
+using Godot;
+using NavalWargame.Ships;
+
+namespace NavalWargame.Weapons.Damage;
+
+/// <summary>
+/// Ray tests against a ship's visible structure (hull, superstructure, decks), used to put holes, scorch and fire
+/// patches on the real surface. Each mesh gets one cached <see cref="TriangleMesh"/>; moving parts (mounts,
+/// rotors, covers, rounds), far LODs and thin fittings are skipped. Works on any ship model.
+/// </summary>
+public static class HullProbe
+{
+    public struct Hit
+    {
+        public Vector3 Point, Normal;        // world space
+        public MeshInstance3D Mesh;
+        public bool Ok;
+    }
+
+    private static readonly Dictionary<Mesh, TriangleMesh> Cache = new();
+    private static readonly Dictionary<Ship, List<MeshInstance3D>> Parts = new();
+
+    private static bool Structural(MeshInstance3D mi)
+    {
+        for (Node n = mi; n != null && n is not Ship; n = n.GetParent())
+        {
+            string nm = n.Name;
+            if (nm.EndsWith("_Train") || nm.EndsWith("_Elev") || nm.EndsWith("_Rot") || nm.Contains("_Cover_") || nm.Contains("_Round_")
+                || nm.EndsWith("_Far") || (nm.Contains("_Door_") && !nm.EndsWith("_Roll"))) return false;      // roller doors stay: they are plating most of the time
+        }
+        string s = mi.Name;
+        return !(s.Contains("Rail") || s.Contains("Fitting") || s.Contains("Net") || s.Contains("Exhaust") || s.Contains("Anchor") || s.StartsWith("Hole"));
+    }
+
+    public static List<MeshInstance3D> Meshes(Ship ship)
+    {
+        if (Parts.TryGetValue(ship, out var list) && list.Count > 0 && IsInstanceValid(list[0])) return list;
+        list = new List<MeshInstance3D>();
+        var stack = new Stack<Node>();
+        stack.Push(ship);
+        while (stack.Count > 0)
+        {
+            Node n = stack.Pop();
+            if (n is MeshInstance3D mi && mi.Mesh != null && Structural(mi)) list.Add(mi);
+            foreach (Node c in n.GetChildren()) stack.Push(c);
+        }
+        Parts[ship] = list;
+        return list;
+    }
+
+    private static bool IsInstanceValid(GodotObject o) => GodotObject.IsInstanceValid(o);
+
+    private static TriangleMesh Tri(Mesh m)
+    {
+        if (!Cache.TryGetValue(m, out var t)) { t = m.GenerateTriangleMesh(); Cache[m] = t; }
+        return t;
+    }
+
+    /// <summary>Nearest hit along a world ray (direction need not be normalised), within maxDist.</summary>
+    public static Hit Ray(Ship ship, Vector3 from, Vector3 dir, float maxDist = 400f, MeshInstance3D only = null)
+    {
+        dir = dir.Normalized();
+        var best = new Hit();
+        float bestD = maxDist;
+        foreach (var mi in only != null ? new List<MeshInstance3D> { only } : Meshes(ship))
+        {
+            if (!mi.IsVisibleInTree()) continue;
+            var tm = Tri(mi.Mesh);
+            if (tm == null) continue;
+            Transform3D inv = mi.GlobalTransform.AffineInverse();
+            var r = tm.IntersectRay(inv * from, (inv.Basis * dir).Normalized());
+            if (r == null || r.Count == 0) continue;
+            Vector3 p = mi.GlobalTransform * (Vector3)r["position"];
+            float d = (p - from).Length();
+            if (d >= bestD) continue;
+            Vector3 n = (mi.GlobalTransform.Basis.Inverse().Transposed() * (Vector3)r["normal"]).Normalized();
+            if (n.Dot(dir) > 0f) n = -n;      // face the ray (meshes may be single-sided either way)
+            bestD = d;
+            best = new Hit { Point = p, Normal = n, Mesh = mi, Ok = true };
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// Where a weapon flying along dir enters the ship near 'near': first along the flight path, then straight at
+    /// the ship's centre line as a fallback (grazing or proximity triggers).
+    /// </summary>
+    public static Hit Entry(Ship ship, Vector3 near, Vector3 dir)
+    {
+        dir = dir.Normalized();
+        var h = Ray(ship, near - dir * 40f, dir, 80f);
+        if (h.Ok) return h;
+        Vector3 c = ship.GlobalPosition with { Y = near.Y };
+        return Ray(ship, near + (near - c).Normalized() * 30f, c - near, 120f);
+    }
+}

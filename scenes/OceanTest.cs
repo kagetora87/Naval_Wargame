@@ -86,6 +86,7 @@ public partial class OceanTest : Node3D
             {
                 // Independence-class LCS 2 (Blender model, tools/blender/lcs2). Wake beam = centre hull + outriggers at the waterline.
                 s.ModelPath = "res://assets/ships/lcs2/lcs2.gltf";
+                s.Metal = Weapons.Damage.HullMetal.Aluminium;      // Independence class: all-aluminium hull
                 s.Length = 127.4f; s.Beam = 22f; s.Draft = 4.5f; s.Speed = 12f;
             }
             AddChild(s);

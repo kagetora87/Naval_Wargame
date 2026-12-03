@@ -41,11 +41,17 @@ public partial class Explosion : Node3D
     public Ship TargetShip;
     public Vector3 Dir = Vector3.Forward;      // missile flight direction
     public bool OnShip = true;
+    /// <summary>Hole the warhead leaves (null = NSM-class heavy missile).</summary>
+    public Damage.HoleSpec HoleSpec;
+    private Damage.HullProbe.Hit _entry;
     private readonly RandomNumberGenerator _rng = new();
 
-    public static Explosion At(Node world, Vector3 at, Vector3 dir, Ship ship)
+    public static Explosion At(Node world, Vector3 at, Vector3 dir, Ship ship, Damage.HoleSpec hole = null)
     {
-        var e = new Explosion { Dir = dir, TargetShip = ship, OnShip = ship != null, TopLevel = true, Position = at };
+        // find where the warhead actually enters the plating; the delay fuze fires just inside it
+        var entry = ship != null ? Damage.HullProbe.Entry(ship, at, dir) : default;
+        if (entry.Ok) at = entry.Point + dir.Normalized() * 1.2f;
+        var e = new Explosion { Dir = dir, TargetShip = ship, OnShip = ship != null, TopLevel = true, Position = at, HoleSpec = hole, _entry = entry };
         world.AddChild(e);      // _Ready runs inside AddChild, so the position is set first
         return e;
     }
@@ -162,7 +168,9 @@ public partial class Explosion : Node3D
         }
 
         // fire that keeps burning on the target, feeding the column
-        if (TargetShip != null)
+        if (TargetShip != null && _entry.Ok)
+            Damage.HoleDamage.Apply(TargetShip, _entry, Dir, HoleSpec ?? Damage.HoleSpec.HeavyMissile());
+        else if (TargetShip != null)
         {
             var fire = new ShipFire { Ship = TargetShip };
             TargetShip.AddChild(fire);
@@ -337,13 +345,20 @@ public partial class Fragment : Node3D
 
 /// <summary>
 /// Fire left burning in the hit ship: flames licking from the hole, a flickering light, and the billowing dark
-/// column (heavy for the first 90 s, then tapering). Parented to the ship so the source moves with it; the
-/// smoke itself is world-space, so the column trails behind a moving ship and leans with the wind.
+/// column (heavy for the first 90 s, then tapering). With a <see cref="Damage.ImpactHole"/> the fire sits just inside
+/// the opening: smoke rolls out of its upper half, turns up within about one hole radius and climbs the hull side,
+/// and the flames lick out and up along the plating. Parented to the ship (or the hole) so the source moves with
+/// it; the smoke itself is world-space, so the column trails behind a moving ship and leans with the wind.
 /// </summary>
 public partial class ShipFire : Node3D
 {
     public Ship Ship;
+    public Damage.ImpactHole Hole;
+    public float Strength = 1f;     // 1 = NSM hit; Hellfire ~0.2; patches 0.3-0.6
     public float Duration = 240f;
+    public bool Burning => _t < Duration;
+    /// <summary>Current fire level 0..1 (for the glow inside the hole).</summary>
+    public float Level { get; private set; } = 1f;
     private float _t;
     private Fx.Fx.Emitter _flames, _column, _low;
     private Fx.Fx.FlashLight _light;
@@ -351,40 +366,61 @@ public partial class ShipFire : Node3D
 
     public override void _Ready()
     {
+        float k = Mathf.Clamp(Strength, 0.05f, 2f);
+        float ks = Mathf.Sqrt(k);
+        // emitter frame: on a hole, local Z is out of the hull and Y up the plating; out-and-up is the vent direction
+        Vector3 vent = Vector3.Up;
+        Vector3 box = new Vector3(2.2f, 0.5f, 1.5f) * ks, colBox = new Vector3(2.5f, 0, 0) * ks;
+        if (Hole != null)
+        {
+            float r = Hole.R;
+            vent = new Vector3(0f, 0.55f, 0.85f).Normalized();
+            box = new Vector3(0.6f * r * Hole.Aspect, 0.2f * r, 0.1f * r);        // the upper half of the opening
+            colBox = new Vector3(0.6f * r * Hole.Aspect, 0.25f * r, 0.05f);
+        }
         _flames = Fx.Fx.Make(new Fx.Fx.Spec
         {
-            Amount = 40, LifeMin = 0.8f, LifeMax = 1.4f, EmitBox = new Vector3(2.2f, 0.5f, 1.5f), EmitSphere = false, Direction = Vector3.Up, Spread = 15f,
-            SpeedMin = 2f, SpeedMax = 5f, Tau = 0.5f, Wind = Fx.Fx.WindVelocity(0.4f), RiseStart = 5f, RiseEnd = 7f, SizeStart = 2.2f, SizeEnd = 4.5f,
-            GrowthPow = 1.5f, FadeIn = 0.05f, FadeOut = 0.3f, Draw = Fx.Fx.Draw.Fireball, Heat = 9f, HeatBias = 0.12f,
-            VisibleRadius = 40f, FixedFps = 30,
+            Amount = (int)Mathf.Max(8, 40 * k), LifeMin = 0.8f * ks, LifeMax = 1.4f * ks, EmitBox = box, EmitSphere = false, Direction = vent, Spread = 15f,
+            SpeedMin = 2f * ks, SpeedMax = 5f * ks, Tau = 0.5f, Wind = Fx.Fx.WindVelocity(0.4f), RiseStart = 5f * ks, RiseEnd = 7f * ks,
+            // on a hole: tongues the size of the opening licking out of the upper lip, not a ball covering it
+            SizeStart = Hole != null ? 0.4f * Hole.R : 2.2f * ks, SizeEnd = Hole != null ? 1.2f * Hole.R : 4.5f * ks, GrowthPow = 1.5f, FadeIn = 0.05f, FadeOut = 0.3f,
+            Draw = Fx.Fx.Draw.Fireball, Heat = 9f, HeatBias = 0.12f, SoftDistance = Hole != null ? 0.3f : 2f,
+            AlwaysProcess = true, VisibleRadius = 40f * ks, FixedFps = 30,
         }, "Flames");
         AddChild(_flames);
+        if (Hole != null) _flames.Position = new Vector3(0f, 0.6f * Hole.R, -0.25f * Hole.R);   // inside, under the upper lip: the lip hides their base and they never hang below the lower lip
         _column = Fx.Fx.Make(new Fx.Fx.Spec
         {
-            Amount = 360, LifeMin = 40f, LifeMax = 60f, EmitBox = new Vector3(2.5f, 0, 0), Direction = Vector3.Up, Spread = 20f,
-            SpeedMin = 6f, SpeedMax = 10f, Tau = 4f, Wind = Fx.Fx.WindVelocity(1f), RiseStart = 9f, RiseEnd = 3f, Swirl = 1.2f,
-            SizeStart = 8f, SizeEnd = 55f, SizeRand = 0.3f, GrowthPow = 1.8f, FadeIn = 0.4f, FadeOut = 0.45f, Opacity = 1f,
+            Amount = (int)Mathf.Max(40, 360 * k), LifeMin = 40f * ks, LifeMax = 60f * ks, EmitBox = colBox, Direction = vent, Spread = Hole != null ? 35f : 20f,
+            // out of the opening at 3-6 m/s, slowed within ~1 R (short Tau), then buoyancy takes it up the side
+            SpeedMin = Hole != null ? 3f * ks : 6f, SpeedMax = Hole != null ? 6f * ks : 10f, Tau = Hole != null ? 0.6f : 4f, Wind = Fx.Fx.WindVelocity(1f),
+            RiseStart = 9f * ks, RiseEnd = 2f * ks, Swirl = 1.2f * ks, Turb = 3.2f * ks, TurbScale = 12f * ks, Entrain = 2.6f * ks,
+            SizeStart = Hole != null ? Mathf.Max(3f * Hole.R, 1f) * ks : 8f, SizeEnd = 55f * k, SizeRand = 0.3f, GrowthPow = 1.8f, FadeIn = 0.4f, FadeOut = 0.45f, Opacity = 1f,
             ColorStart = new Color(0.17f, 0.15f, 0.13f), ColorEnd = new Color(0.5f, 0.47f, 0.43f),
-            Emission = 1.6f, EmissionDecay = 1.5f, EmissionCore = 0.9f, EmissionColor = new Color(1f, 0.35f, 0.08f),
-            Roundness = 0.2f, Translucency = 0.12f, Density = 1.25f, VisibleRadius = 450f, SoftDistance = 3f, MinAngle = 0.003f, FixedFps = 20,
+            // from a hole only the first moments glow (strong, slow-decaying glow turned the column into salmon-orange cotton)
+            Emission = Hole != null ? 0.6f : 1.6f, EmissionDecay = Hole != null ? 0.3f : 1.5f, EmissionCore = 0.9f, EmissionColor = new Color(1f, 0.35f, 0.08f),
+            Roundness = 0.2f, Translucency = 0.12f, Density = 1.25f, AlwaysProcess = true, VisibleRadius = 450f * ks, SoftDistance = Hole != null ? 0.4f : 3f * ks, MinAngle = 0.003f, FixedFps = 20,
         }, "SmokeColumn");
         AddChild(_column);
         _low = Fx.Fx.Make(new Fx.Fx.Spec
         {
-            Amount = 40, LifeMin = 6f, LifeMax = 9f, EmitBox = new Vector3(3f, 0.5f, 3f), EmitSphere = false, Direction = Vector3.Up, Spread = 30f,
-            SpeedMin = 2f, SpeedMax = 4f, Tau = 1.5f, Wind = Fx.Fx.WindVelocity(0.9f), RiseStart = 4f, RiseEnd = 4f, Swirl = 0.8f,
-            SizeStart = 3f, SizeEnd = 9f, FadeIn = 0.3f, FadeOut = 0.5f, Opacity = 0.9f,
+            Amount = (int)Mathf.Max(10, 40 * k), LifeMin = 6f * ks, LifeMax = 9f * ks, EmitBox = box * 1.2f, EmitSphere = false, Direction = vent, Spread = 30f,
+            SpeedMin = 2f * ks, SpeedMax = 4f * ks, Tau = 1.5f, Wind = Fx.Fx.WindVelocity(0.9f), RiseStart = 4f * ks, RiseEnd = 4f * ks, Swirl = 0.8f * ks,
+            SizeStart = 3f * ks, SizeEnd = 9f * ks, FadeIn = 0.3f, FadeOut = 0.5f, Opacity = 0.9f,
             ColorStart = new Color(0.1f, 0.09f, 0.08f), ColorEnd = new Color(0.2f, 0.19f, 0.18f),
             Emission = 3f, EmissionDecay = 0.6f, EmissionCore = 0.7f, EmissionColor = new Color(1f, 0.4f, 0.1f), Translucency = 0.1f,
-            VisibleRadius = 80f, FixedFps = 30,
+            SoftDistance = Hole != null ? 0.3f : 2f, AlwaysProcess = true, VisibleRadius = 80f * ks, FixedFps = 30,
         }, "SmokeLow");
         AddChild(_low);
         foreach (var e in new[] { _flames, _column, _low }) e.Emitting = true;
-        _sfx = Sfx.Play(this, Sfx.ShipFire, Vector3.Up * 3f, attach: true, fadeIn: 2.5f);
-        _light = new Fx.Fx.FlashLight { LightColor = new Color(1f, 0.55f, 0.22f), OmniRange = 32f, Peak = 6f, Steady = 4f, Decay = 2f, Flicker = 0.5f, Life = Duration, ShadowEnabled = false };
+        if (k >= 0.5f) _sfx = Sfx.Play(this, Sfx.ShipFire, Vector3.Up * 3f, attach: true, fadeIn: 2.5f);
+        // with a hole the warm light is inside it (Damage.ImpactHole); outside, a weaker one lights the smoke base
+        _light = new Fx.Fx.FlashLight { LightColor = new Color(1f, 0.55f, 0.22f), OmniRange = 32f * ks, Peak = 6f, Steady = Hole != null ? 2.5f : 4f, Decay = 2f, Flicker = 0.5f, Life = Duration, ShadowEnabled = false };
         AddChild(_light);
-        _light.Position = Vector3.Up * 3f;
+        _light.Position = Hole != null ? new Vector3(0, 1.5f * Hole.R, 1.2f * Hole.R + 1f) : Vector3.Up * 3f;
     }
+
+    private readonly float _ph = GD.Randf() * Mathf.Tau;
 
     public override void _Process(double delta)
     {
@@ -393,12 +429,17 @@ public partial class ShipFire : Node3D
         _column.Trail(dt);
         _low.Trail(dt);
         // heavy output 90 s, then taper with the fire
-        float k = _t < 90f ? 1f : Mathf.Clamp(1f - (_t - 90f) / (Duration - 90f), 0f, 1f);
-        _column.AmountRatio = Mathf.Max(k, 0.25f) * (_t < 90f ? 1f : 0.6f);
+        float heavy = Mathf.Min(90f, Duration * 0.4f);
+        float k = _t < heavy ? 1f : Mathf.Clamp(1f - (_t - heavy) / (Duration - heavy), 0f, 1f);
+        Level = k;
+        // a fire breathes: output swells and drops every few seconds, so the column comes out in puffs
+        float puff = 0.6f + 0.4f * Mathf.Clamp(0.6f * Mathf.Sin(_t * 1.9f + _ph) + 0.4f * Mathf.Sin(_t * 0.73f + 2f * _ph), -1f, 1f);
+        _column.AmountRatio = Mathf.Max(k, 0.25f) * (_t < heavy ? 1f : 0.6f) * puff;
         _flames.AmountRatio = Mathf.Max(k, 0.3f);
         if (_t > 3f && _sfx != null && IsInstanceValid(_sfx)) _sfx.VolumeDb = Sfx.ShipFire.Db + Mathf.LinearToDb(Mathf.Max(k, 0.3f));
         if (_t > Duration)
         {
+            Level = 0f;
             Sfx.FadeOut(_sfx, 4f);
             foreach (var e in new[] { _flames, _column, _low }) e.Emitting = false;
             Fx.Fx.FreeAfter(this, 60f);
