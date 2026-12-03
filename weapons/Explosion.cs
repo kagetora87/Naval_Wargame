@@ -83,7 +83,7 @@ public partial class Explosion : Node3D
             Amount = 14, LifeMin = 2.2f, LifeMax = 3.4f, EmitBox = new Vector3(2.5f, 0, 0), Direction = Vector3.Up, Spread = 55f,
             SpeedMin = 8f, SpeedMax = 22f, Tau = 0.45f, Wind = F.WindVelocity(0.3f), RiseStart = 5f, RiseEnd = 3f, Swirl = 1f,
             SizeStart = 7f, SizeEnd = 17f, SizeRand = 0.35f, GrowthPow = 3f, FadeIn = 0.02f, FadeOut = 0.12f, Opacity = 1f,
-            ColorStart = Colors.White, ColorEnd = Colors.White, Draw = F.Draw.Fireball, Heat = 10f, Spin = 0.4f,
+            ColorStart = Colors.White, ColorEnd = Colors.White, Draw = F.Draw.Fireball, Heat = 5.5f, HeatBias = -0.1f, Spin = 0.4f,
             VisibleRadius = 80f, EmitTime = 0.25f, SoftDistance = 3f, FixedFps = 60,
         }, p + vent * 2f, up, "Fireball");
         // inner bright core puffs (short, hotter)
@@ -91,15 +91,15 @@ public partial class Explosion : Node3D
         {
             Amount = 6, LifeMin = 0.7f, LifeMax = 1.1f, EmitBox = new Vector3(1.5f, 0, 0), Direction = Vector3.Up, Spread = 40f,
             SpeedMin = 4f, SpeedMax = 12f, Tau = 0.4f, RiseStart = 3f, SizeStart = 6f, SizeEnd = 11f, GrowthPow = 3f, FadeIn = 0.01f, FadeOut = 0.3f,
-            Draw = F.Draw.Fireball, Heat = 14f, HeatBias = 0.25f, VisibleRadius = 50f, EmitTime = 0f, FixedFps = 60,
+            Draw = F.Draw.Fireball, Heat = 9f, HeatBias = 0.1f, VisibleRadius = 50f, EmitTime = 0f, FixedFps = 60,
         }, p + vent * 1.5f, up, "FireCore");
 
         // sparks
         F.Burst(world, new F.Spec
         {
-            Amount = 190, LifeMin = 0.5f, LifeMax = 1.5f, EmitBox = new Vector3(1.5f, 0, 0), Direction = Vector3.Up, Spread = 80f,
-            SpeedMin = 40f, SpeedMax = 120f, Tau = 1.2f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.18f, SizeEnd = 0.1f,
-            AlignVelocity = true, Stretch = 0.02f, Draw = F.Draw.Spark, Intensity = 10f, CoolTime = 1.1f, MinAngle = 0.0009f,
+            Amount = 130, LifeMin = 0.4f, LifeMax = 1.3f, EmitBox = new Vector3(1.5f, 0, 0), Direction = Vector3.Up, Spread = 80f,
+            SpeedMin = 40f, SpeedMax = 120f, Tau = 1.2f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.12f, SizeEnd = 0.07f,
+            AlignVelocity = true, Stretch = 0.008f, Draw = F.Draw.Spark, Intensity = 10f, CoolTime = 1.1f, MinAngle = 0.0009f,
             VisibleRadius = 160f, EmitTime = 0.05f, FloorY = -0.5f, FixedFps = 60,
         }, p + vent * 1f, up, "Sparks");
         // embers drifting up in the smoke
@@ -356,8 +356,8 @@ public partial class ShipFire : Node3D
         {
             Amount = 360, LifeMin = 40f, LifeMax = 60f, EmitBox = new Vector3(2.5f, 0, 0), Direction = Vector3.Up, Spread = 20f,
             SpeedMin = 6f, SpeedMax = 10f, Tau = 4f, Wind = Fx.Fx.WindVelocity(1f), RiseStart = 6f, RiseEnd = 1.8f, Swirl = 1.2f,
-            SizeStart = 8f, SizeEnd = 40f, SizeRand = 0.3f, GrowthPow = 1.8f, FadeIn = 0.4f, FadeOut = 0.45f, Opacity = 1f,
-            ColorStart = new Color(0.13f, 0.115f, 0.1f), ColorEnd = new Color(0.38f, 0.36f, 0.34f),
+            SizeStart = 8f, SizeEnd = 55f, SizeRand = 0.3f, GrowthPow = 1.8f, FadeIn = 0.4f, FadeOut = 0.45f, Opacity = 1f,
+            ColorStart = new Color(0.13f, 0.115f, 0.1f), ColorEnd = new Color(0.46f, 0.44f, 0.41f),
             Emission = 1.6f, EmissionDecay = 1.5f, EmissionCore = 0.9f, EmissionColor = new Color(1f, 0.35f, 0.08f),
             Roundness = 0.35f, Translucency = 0.12f, Density = 1.25f, VisibleRadius = 450f, SoftDistance = 3f, MinAngle = 0.003f, FixedFps = 20,
         }, "SmokeColumn");

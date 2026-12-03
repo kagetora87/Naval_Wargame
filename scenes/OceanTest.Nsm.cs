@@ -116,16 +116,16 @@ public partial class OceanTest
             var fire = _nsm.Fire(cell, _nsmTarget, NsmWaypoints(s.GlobalPosition, _nsmTarget.GlobalPosition), 0.3f);
             // ref1-like view: the racks sit forward of the superstructure, so look from the forward quarter on the
             // firing side, across the rack face, with the missile leaving across the frame
-            Vector3 v1 = mouth;
+            // (the ship moves ~11 m/s, so read the mouth position at each shot)
             float yaw1 = YawTo(f * 0.8f + flat * 0.6f);
-            await UntilGame(t0 + 0.08f); if (Want("a")) await NsmShot($"{tag}_01_ignition", v1 + Vector3.Up * 2f, yaw1, 30f, -8f);
-            await UntilGame(t0 + 0.25f); if (Want("b")) await NsmShot($"{tag}_02_exit", v1 + flat * 4f + Vector3.Up * 2f, yaw1, 34f, -8f);
-            await UntilGame(t0 + 0.6f); if (Want("c")) await NsmShot($"{tag}_03_clear", v1 + flat * 12f + Vector3.Up * 4f, yaw1, 55f, -8f);
+            await UntilGame(t0 + 0.08f); if (Want("a")) await NsmShot($"{tag}_01_ignition", cell.Mouth.GlobalPosition + Vector3.Up * 1f, yaw1, 18f, -8f);
+            await UntilGame(t0 + 0.25f); if (Want("b")) await NsmShot($"{tag}_02_exit", cell.Mouth.GlobalPosition + flat * 3f + Vector3.Up * 1.5f, yaw1, 24f, -8f);
+            await UntilGame(t0 + 0.6f); if (Want("c")) await NsmShot($"{tag}_03_clear", cell.Mouth.GlobalPosition + flat * 10f + Vector3.Up * 4f, yaw1, 50f, -8f);
             Missile m = GetChildren().OfType<Missile>().LastOrDefault();
             await UntilGame(t0 + 1.6f);
-            if (m != null && Want("d")) await NsmShot($"{tag}_04_boost_side", (m.GlobalPosition + mouth) * 0.5f, YawTo(-f + flat * 0.1f), 320f, -6f);
+            if (m != null && Want("d")) await NsmShot($"{tag}_04_boost_side", (m.GlobalPosition + cell.Mouth.GlobalPosition) * 0.5f, YawTo(-f + flat * 0.1f), 320f, -6f);
             await UntilGame(t0 + 2.6f);
-            if (m != null && Want("e")) await NsmShot($"{tag}_05_apex_side", (m.GlobalPosition + mouth) * 0.5f + Vector3.Up * 10f, YawTo(-f), 460f, -4f);
+            if (m != null && Want("e")) await NsmShot($"{tag}_05_apex_side", (m.GlobalPosition + cell.Mouth.GlobalPosition) * 0.5f + Vector3.Up * 10f, YawTo(-f), 460f, -4f);
             await UntilGame(t0 + 3.5f);
             if (m != null && Want("f")) await NsmShot($"{tag}_06_separation", m.GlobalPosition - m.Velocity.Normalized() * 25f, YawTo(-m.Velocity.Normalized() + r * 0.0f) + 70f, 45f, -10f);
             await UntilGame(t0 + 4.5f);

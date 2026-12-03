@@ -109,9 +109,9 @@ public partial class Missile : Node3D
         // Thick white-grey booster trail: lumpy puffs, 0.6 m at the nozzle -> ~6 m, lingering ~22 s in the wind.
         _trail = Fx.Fx.Make(new Fx.Fx.Spec
         {
-            Amount = 2800, LifeMin = 16f, LifeMax = 24f, EmitBox = new Vector3(0.15f, 0, 0), Direction = Vector3.Back, Spread = 25f,
+            Amount = 7000, LifeMin = 16f, LifeMax = 24f, EmitBox = new Vector3(0.15f, 0, 0), Direction = Vector3.Back, Spread = 25f,
             SpeedMin = 2f, SpeedMax = 6f, Inherit = 0.08f, Tau = 1.2f, Wind = Fx.Fx.WindVelocity(0.8f), RiseStart = 0.4f, RiseEnd = 0.6f, Swirl = 0.5f,
-            SizeStart = 0.9f, SizeEnd = 7.5f, SizeRand = 0.35f, GrowthPow = 3.5f, FadeIn = 0.05f, FadeOut = 0.45f, Opacity = 0.85f,
+            SizeStart = 1.3f, SizeEnd = 7.5f, SizeRand = 0.35f, GrowthPow = 3.5f, FadeIn = 0.05f, FadeOut = 0.45f, Opacity = 0.85f,
             ColorStart = new Color(0.86f, 0.85f, 0.82f), ColorEnd = new Color(0.8f, 0.8f, 0.79f),
             Emission = 3.5f, EmissionDecay = 0.18f, EmissionColor = new Color(1f, 0.55f, 0.2f), Roundness = 0.5f, Translucency = 0.5f,
             VisibleRadius = 900f, MinAngle = 0.004f, SoftDistance = 1f, FixedFps = 60,
