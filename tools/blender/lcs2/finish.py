@@ -39,7 +39,7 @@ tinted("orange", (230, 95, 20), 0.5)
 tinted("red", (190, 40, 30), 0.5)
 tinted("fitdark", (98, 98, 95), 0.6)
 tinted("interior", (84, 83, 80), 0.7)
-tinted("bronze", (150, 118, 78), 0.3, 0.4)
+tinted("bronze", (184, 148, 92), 0.3, 0.5)
 
 # material -> (texture set, normal set, uv mode, tile metres, alpha)
 MATS = {
@@ -230,7 +230,7 @@ AO.filepath_raw = os.path.join(TEX, "lcs2_ao.png"); AO.file_format = 'PNG'; AO.s
 print("AO baked")
 
 # ------------------------------------------------------------------ far LOD: one joined, decimated silhouette mesh
-FAR_SRC = ["Hull_Centre", "Super_Bridge", "Super_Hangar", "Mast_Lower", "Plinth", "Radomes", "Mk110_Train",
+FAR_SRC = ["Hull_Centre", "Super_Bridge", "Super_Hangar", "Mast_Lower", "Plinth", "Radomes", "Mk110_Train", "Mk110_Cupola",
            "Mk110_Base", "NSM_P_Rack", "NSM_S_Rack", "SeaRAM_Train", "SeaRAM_Elev", "SeaRAM_Pedestal", "Mast_Lattice",
            "SeaGiraffe_Rot", "SSMM_Box"]
 copies = []

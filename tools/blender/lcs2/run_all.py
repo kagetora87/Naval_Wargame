@@ -64,6 +64,16 @@ box_cut(hangar, "hangar_bay", -9.8, 6.0, 8.6, 14.6, 13.0, 31.4)          # hanga
 box_cut(hangar, "door_p", -9.5, -0.9, 8.6, 14.5, 31.0, 32.5)             # port door opening
 box_cut(hangar, "door_s", -0.1, 5.1, 8.6, 14.5, 31.0, 32.5)              # starboard door opening
 
+# ---- Mk 110: real slot recess in the cupola front (spec frame: root at (0, 8.46, -31.649))
+box_cut(bpy.data.objects["Mk110_Cupola"], "mk110_slot", -0.375, 0.375, 8.46 - 0.61, 8.46 + 0.97, -31.649 - 1.2, -31.649 + 0.6)
+_cu = bpy.data.objects["Mk110_Cupola"]                     # slot floor, back wall and roof go dark like the photo; side walls stay grey
+_cu.data.materials.append(mat("M_Black")); _bi = len(_cu.data.materials) - 1
+for _p in _cu.data.polygons:
+    _c = _cu.matrix_world @ _p.center
+    _n = _cu.matrix_world.to_3x3() @ _p.normal
+    if abs(_c.x) < 0.37 and 7.84 < _c.z < 9.5 and -32.9 < -_c.y < -31.0 and (_n.y > 0.99 or _n.z > 0.99):
+        _p.material_index = _bi
+
 # ---- material assignment by face orientation for the big structures
 def assign(ob, rule):
     me = ob.data
@@ -120,7 +130,8 @@ for ob in bpy.data.objects:
         harden(ob, 25 if ob.name in ("Hull_Centre", "Super_Bridge", "Super_Hangar", "Mast_Lower") else 40)
 
 bpy.data.objects["SeaRAM"].scale = (1.2, 1.2, 1.2)    # read at RTS zoom
-harden(bpy.data.objects["Mk110_Train"], 15)               # keep the low-RCS cupola facets crisp
+harden(bpy.data.objects["Mk110_Train"], 15)
+harden(bpy.data.objects["Mk110_Cupola"], 15)               # keep the low-RCS cupola facets crisp
 tris = 0
 for ob in bpy.data.objects:
     if ob.type == 'MESH':

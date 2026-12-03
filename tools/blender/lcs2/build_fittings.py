@@ -40,9 +40,8 @@ def gring(y, pts):
 sk = [(0, -2.0), (0.9, -2.0), (1.5, -1.35), (1.5, 1.6), (0, 1.6)]                         # skirt plan, 3.6 x 3.0 m
 mid = [(0, -1.56), (0.7, -1.56), (1.2, -1.05), (1.05, 0.6), (0, 0.6)]                     # knuckle line
 top = [(0, -1.2), (0.35, -1.2), (0.4, -1.1), (0.4, -0.2), (0, -0.2)]                      # flat roof, forward of centre
-tr.cyl(O + Vector((0, -0.02, 0)), O + Vector((0, 0.06, 0)), 0.98, BLACK, seg=24)         # training bearing / seal
 tr.loft_rings([gring(0.06, sk), gring(0.36, sk)], PAINT)                                   # skirt band, 0.3 m, overhangs the pedestal
-tr.loft_rings([gring(0.36, sk), gring(1.3, mid), gring(2.06, top)], PAINT)                 # wedge
+tr.cyl(O + Vector((0, -0.02, 0)), O + Vector((0, 0.06, 0)), 0.98, BLACK, seg=24)         # training bearing / seal
 # recessed slot: dark floor, grey side walls standing out of the front face, arched shield in the upper part
 fy0, fz0, fy1, fz1 = 0.36, -2.0, 1.3, -1.56
 fd = Vector((0, fy1 - fy0, fz1 - fz0)).normalized()
@@ -55,41 +54,57 @@ fn2 = Vector((0, -fd2.z, fd2.y))
 def fpt2(t, x, off):
     return O + Vector((x, 1.3, -1.56)) + fd2 * t + fn2 * off
 L2 = (Vector((0, 2.06 - 1.3, -1.2 + 1.56))).length
-tr.prism([fpt(0.15, -0.455, -0.02), fpt(0.15, 0.455, -0.02), fpt(0.15, 0.455, 0.02), fpt(0.15, -0.455, 0.02)],
-         [fpt(L_, -0.455, -0.02), fpt(L_, 0.455, -0.02), fpt(L_, 0.455, 0.02), fpt(L_, -0.455, 0.02)], BLACK)          # slot floor, lower face
-tr.prism([fpt2(0, -0.455, -0.02), fpt2(0, 0.455, -0.02), fpt2(0, 0.455, 0.02), fpt2(0, -0.455, 0.02)],
-         [fpt2(L2 - 0.1, -0.455, -0.02), fpt2(L2 - 0.1, 0.455, -0.02), fpt2(L2 - 0.1, 0.455, 0.02), fpt2(L2 - 0.1, -0.455, 0.02)], BLACK)   # upper face
+# slot lip (black band) and dark void below the barrel; the 0.75 m recess itself is cut in run_all.py
+RT = O + Vector((0, 1.11, -1.649))                    # barrel root on the face plane (train frame)
+FN = Vector((0, 0.468, -1.0)).normalized()             # face outward normal
+def fp(x, yr, off):
+    return RT + Vector((x, yr, yr * 0.468)) + FN * off
+for x0, x1 in ((-0.405, -0.375), (0.375, 0.405)):
+    tr.prism([fp(x0, 0.1, -0.01), fp(x1, 0.1, -0.01), fp(x1, 0.1, 0.02), fp(x0, 0.1, 0.02)],
+             [fp(x0, 0.93, -0.01), fp(x1, 0.93, -0.01), fp(x1, 0.93, 0.02), fp(x0, 0.93, 0.02)], BLACK)
+tr.box(RT + Vector((0, -0.3, 0.585)), (0.74, 0.62, 0.02), BLACK)                       # deep black below the barrel
 tr.box(O + Vector((0, 0.95, 0.99)), (0.9, 1.0, 0.06), PAINT, pitch=-43)                  # access door on the rear slope
 gtr = tr.build(gun, (0, 7.0, GZ))
+cu = Part("Mk110_Cupola")                                                                  # wedge on its own, closed, so the slot can be cut cleanly
+cu.loft_rings([gring(0.36, sk), gring(1.3, mid), gring(2.06, top)], PAINT)
+cu.build(gtr, (0, 7.0, GZ))
 
 el = Part("Mk110_Elev")
 E = O + Vector((0, 1.11, -1.0))                                                           # exit about 0.75 m above the skirt
 el.cyl(E + Vector((-0.3, 0, 0)), E + Vector((0.3, 0, 0)), 0.28, PAINT, seg=12)           # trunnion cradle
 el.cyl(E, E + Vector((0, 0, -0.6)), 0.14, PAINT, seg=20)                                  # recoil jacket
-R0 = E + Vector((0, 0, -0.65))                                                              # barrel root at the slot plane
-el.cyl(R0 + Vector((0, 0, 0.15)), R0, 0.09, BLACK, seg=16)                                   # dark neck into the slot
-el.cyl(R0, R0 + Vector((0, 0, -0.12)), 0.11, PAINT, seg=20)                                 # rounded root collar
-el.cyl(R0 + Vector((0, 0, -0.12)), E + Vector((0, 0, -1.1)), 0.09, PAINT, r1=0.075, seg=20)
-# tan/bronze elevation weather shield: a 1.05 m radius cylinder segment about the trunnion line, recessed in the upper slot
-SC = R0 + Vector((0, 0, 1.1))
-prev = None
-for k in range(9):
-    phi = math.asin(0.38) + (math.asin(0.8) - math.asin(0.38)) * k / 8      # stops below the roof edge
-    pnt = SC + Vector((0, 1.05 * math.sin(phi), -1.05 * math.cos(phi)))
-    if prev is not None:
-        mid = (pnt + prev) / 2
-        seg_len = (pnt - prev).length
-        ang = math.degrees(math.atan2(pnt.y - prev.y, -(pnt.z - prev.z)))
-        el.box(tuple(mid), (0.75, 0.025, seg_len + 0.01), BRONZE, pitch=ang)
-        for sx_ in (-0.39, 0.39):
-            el.box(tuple(mid + Vector((sx_, 0, 0))), (0.04, 0.035, seg_len + 0.01), BLACK, pitch=ang)   # seal strips
-    prev = pnt
-el.box(R0 + Vector((0, -0.25, 0.0)), (0.27, 0.24, 0.15), DARK)                               # under-barrel mechanism
-for k in range(3):
-    el.box(R0 + Vector((-0.08 + 0.08 * k, -0.25, -0.08)), (0.03, 0.18, 0.02), METAL, roll=25 * (-1) ** k)   # zig-zag fitting
-el.box(R0 + Vector((0, 0.22, -0.05)), (0.12, 0.1, 0.15), DARK)                              # director bracket on the cradle
-el.cyl(R0 + Vector((0, 0.36, 0.1)), R0 + Vector((0, 0.36, -0.25)), 0.16, DOME, seg=20)       # director drum, above the barrel
-el.cyl(R0 + Vector((0, 0.36, -0.25)), R0 + Vector((0, 0.36, -0.31)), 0.16, DOME, r1=0.09, seg=20)   # shallow domed face
+R0 = E + Vector((0, 0, -0.649))                                                             # barrel root on the slot plane
+el.cyl(R0 + Vector((0, 0, 0.6)), R0 + Vector((0, 0, 0.28)), 0.07, BLACK, seg=16)               # dark neck, 0.14 m
+el.cyl(R0 + Vector((0, 0, 0.3)), E + Vector((0, 0, -1.1)), 0.1, PAINT, r1=0.075, seg=20)     # sleeve from inside the recess
+el.cyl(R0 + Vector((0, 0, 0.32)), R0 + Vector((0, 0, 0.31)), 0.085, PAINT, seg=20)            # rounded end (shoulder)
+# bronze elevation weather shield: convex cylinder face, R 1.05, axis athwartships at (y +0.5, z +1.432), filling
+# the slot from y +0.12 to the top, recessed 0.1-0.4 m behind the face plane
+def arc_pts(y0, y1, N=12):
+    out = []
+    for k in range(N + 1):
+        yy = y0 + (y1 - y0) * k / N
+        zz = 1.432 - math.sqrt(1.05 ** 2 - (yy - 0.5) ** 2)
+        out.append((R0 + Vector((0, yy, zz)), Vector((0, yy - 0.5, zz - 1.432)).normalized()))   # point, outward normal
+    return out
+def arc_slab(arc, x0, x1, t0, t1, m):
+    el.loft_rings([[p + Vector((x0, 0, 0)) + n * t0, p + Vector((x1, 0, 0)) + n * t0,
+                    p + Vector((x1, 0, 0)) + n * t1, p + Vector((x0, 0, 0)) + n * t1] for p, n in arc], m)
+arc_slab(arc_pts(0.12, 0.93), -0.365, 0.365, -0.02, 0.0, BRONZE)                           # one continuous curved plate
+for sx_ in (-0.345, 0.345):
+    arc_slab(arc_pts(0.135, 0.915), sx_ - 0.01, sx_ + 0.01, -0.005, 0.01, BLACK)            # seal lines standing just proud
+# drum: pale rounded pod, 0.32 m dia, sitting directly on the barrel root; short body, deep rounded face
+DC = R0 + Vector((0, 0.27, 0))
+rings = []
+for zc, r in ((0.34, 0.12), (0.33, 0.15), (0.31, 0.16), (0.20, 0.16), (0.16, 0.152), (0.125, 0.13), (0.10, 0.095), (0.085, 0.05), (0.08, 0.0)):
+    rr = max(r, 0.004)
+    rings.append([DC + Vector((rr * math.cos(2 * math.pi * t / 24), rr * math.sin(2 * math.pi * t / 24), zc)) for t in range(24)])
+el.loft_rings(rings, PAINT, cap0=True, cap1=True, smooth=True)
+el.box(R0 + Vector((0, 0.135, 0.32)), (0.16, 0.08, 0.22), DARK)                              # dark saddle between drum and cradle
+# lower mechanism: dark, tucked flush under the barrel root
+LB = R0 + Vector((0, -0.17, 0.12))
+el.box(LB, (0.22, 0.15, 0.26), BLACK)
+el.box(LB + Vector((0.08, -0.04, -0.14)), (0.05, 0.05, 0.04), DARK)
+el.box(LB + Vector((-0.07, -0.02, -0.14)), (0.04, 0.08, 0.04), DARK)
 el.cyl(E + Vector((0, 0, -1.1)), E + Vector((0, 0, -3.87)), 0.075, PAINT, r1=0.055, seg=20)   # barrel
 el.cyl(E + Vector((0, 0, -3.87)), E + Vector((0, 0, -4.12)), 0.08, METAL, seg=20, cap1=False)  # muzzle collar, open end
 mz = E + Vector((0, 0, -4.12))
