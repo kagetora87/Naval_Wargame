@@ -79,27 +79,29 @@ el.cyl(R0 + Vector((0, 0, 0.3)), E + Vector((0, 0, -1.1)), 0.1, PAINT, r1=0.075,
 el.cyl(R0 + Vector((0, 0, 0.32)), R0 + Vector((0, 0, 0.31)), 0.085, PAINT, seg=20)            # rounded end (shoulder)
 # bronze elevation weather shield: convex cylinder face, R 1.05, axis athwartships at (y +0.5, z +1.432), filling
 # the slot from y +0.12 to the top, recessed 0.1-0.4 m behind the face plane
-def arc_pts(y0, y1, N=12):
+# bronze elevation shield: a cylinder concentric with the trunnion (R 0.68 about E), so it slides over itself as the
+# gun elevates instead of swinging through the cupola; it runs from just above the barrel round the top into the mount
+def arc_pts(a0, a1, N=24):
     out = []
     for k in range(N + 1):
-        yy = y0 + (y1 - y0) * k / N
-        zz = 1.432 - math.sqrt(1.05 ** 2 - (yy - 0.5) ** 2)
-        out.append((R0 + Vector((0, yy, zz)), Vector((0, yy - 0.5, zz - 1.432)).normalized()))   # point, outward normal
+        ph = math.radians(a0 + (a1 - a0) * k / N)                                            # 0 = straight ahead, 90 = up
+        n = Vector((0, math.sin(ph), -math.cos(ph)))
+        out.append((E + n * 0.68, n))
     return out
 def arc_slab(arc, x0, x1, t0, t1, m):
     el.loft_rings([[p + Vector((x0, 0, 0)) + n * t0, p + Vector((x1, 0, 0)) + n * t0,
-                    p + Vector((x1, 0, 0)) + n * t1, p + Vector((x0, 0, 0)) + n * t1] for p, n in arc], m)
-arc_slab(arc_pts(0.12, 0.93), -0.365, 0.365, -0.02, 0.0, BRONZE)                           # one continuous curved plate
+                    p + Vector((x1, 0, 0)) + n * t1, p + Vector((x0, 0, 0)) + n * t1] for p, n in arc], m, smooth=True)
+arc_slab(arc_pts(18, 175), -0.365, 0.365, -0.02, 0.0, BRONZE)
 for sx_ in (-0.345, 0.345):
-    arc_slab(arc_pts(0.135, 0.915), sx_ - 0.01, sx_ + 0.01, -0.005, 0.01, BLACK)            # seal lines standing just proud
+    arc_slab(arc_pts(19, 174), sx_ - 0.01, sx_ + 0.01, -0.005, 0.01, BLACK)                 # seal lines standing just proud
 # drum: pale rounded pod, 0.32 m dia, sitting directly on the barrel root; short body, deep rounded face
-DC = R0 + Vector((0, 0.27, 0))
+DC = R0 + Vector((0, 0.27, 0))                                                             # pod stands in front of the bronze shield
 rings = []
 for zc, r in ((0.34, 0.12), (0.33, 0.15), (0.31, 0.16), (0.20, 0.16), (0.16, 0.152), (0.125, 0.13), (0.10, 0.095), (0.085, 0.05), (0.08, 0.0)):
     rr = max(r, 0.004)
-    rings.append([DC + Vector((rr * math.cos(2 * math.pi * t / 24), rr * math.sin(2 * math.pi * t / 24), zc)) for t in range(24)])
+    rings.append([DC + Vector((rr * math.cos(2 * math.pi * t / 24), rr * math.sin(2 * math.pi * t / 24), zc - 0.33)) for t in range(24)])
 el.loft_rings(rings, PAINT, cap0=True, cap1=True, smooth=True)
-el.box(R0 + Vector((0, 0.135, 0.32)), (0.16, 0.08, 0.22), DARK)                              # dark saddle between drum and cradle
+el.box(R0 + Vector((0, 0.135, -0.05)), (0.16, 0.08, 0.22), DARK)                              # dark saddle between drum and cradle
 # lower mechanism: dark, tucked flush under the barrel root
 LB = R0 + Vector((0, -0.17, 0.12))
 el.box(LB, (0.22, 0.15, 0.26), BLACK)
