@@ -168,7 +168,7 @@ public partial class NsmLauncher : Node
         // ---- lights: front flame and rear vent
         F.Light(World, rear - dir * 1.5f, new Color(1f, 0.65f, 0.3f), 30f, 12f, 0.3f, 0.8f);
 
-        // ---- lingering grey cloud at muzzle and rear vent: leaks for 10 s, hangs ~25-30 s
+        // ---- lingering grey cloud at muzzle and rear vent: leaks for ~4 s, hangs ~20 s where it was left
         var linger = new LingeringSmoke
         {
             Follow = c.Mouth,
@@ -211,7 +211,7 @@ public partial class LingeringSmoke : Node3D
     /// <summary>The fired cell (moves with the ship); the smoke leaks from points fixed to it.</summary>
     public Node3D Follow;
     public Vector3[] Local;
-    public float Delay = 1f, Leak = 9f;
+    public float Delay = 1f, Leak = 4f;
     private float _t;
     private readonly List<F.Emitter> _e = new();
 
@@ -225,7 +225,7 @@ public partial class LingeringSmoke : Node3D
                 var e = F.Make(new F.Spec
                 {
                     Amount = 70, LifeMin = 16f, LifeMax = 24f, EmitBox = new Vector3(0.6f, 0, 0), Direction = Vector3.Up, Spread = 60f,
-                    SpeedMin = 0.3f, SpeedMax = 0.9f, Inherit = 0.95f, Tau = 15f, Wind = F.WindVelocity(0.35f), RiseStart = 0.5f, RiseEnd = 0.3f, Swirl = 0.5f,
+                    SpeedMin = 0.3f, SpeedMax = 0.9f, Inherit = 0.6f, Tau = 1.2f, Wind = F.WindVelocity(0.35f), RiseStart = 0.5f, RiseEnd = 0.3f, Swirl = 0.5f,
                     SizeStart = 2.5f, SizeEnd = 13f, SizeRand = 0.35f, GrowthPow = 2f, FadeIn = 0.8f, FadeOut = 0.5f, Opacity = 0.7f,
                     ColorStart = new Color(0.55f, 0.55f, 0.54f), ColorEnd = new Color(0.64f, 0.64f, 0.63f), Translucency = 0.45f,
                     VisibleRadius = 60f, SoftDistance = 1.5f, FixedFps = 20,
@@ -238,8 +238,8 @@ public partial class LingeringSmoke : Node3D
         }
         if (_e.Count > 0 && IsInstanceValid(Follow))
         {
-            // leak points ride with the ship; puffs inherit most of its speed (air carried along in the lee
-            // of the rack) and only slowly fall behind
+            // leak points ride with the ship; the puffs are left in the air within about a second (they used to
+            // keep the ship's speed for ~15 s, so a long streak sailed along with the ship)
             for (int i = 0; i < _e.Count; i++)
             {
                 _e[i].GlobalPosition = Follow.GlobalTransform * Local[i];

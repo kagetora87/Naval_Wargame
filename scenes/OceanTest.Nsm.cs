@@ -201,7 +201,38 @@ public partial class OceanTest
             GetTree().Quit();
             return;
         }
-        if (run == "launch")
+        if (run == "track")
+        {
+            // RTS overhead like a player's view: is the missile readable after the booster drops, and does the
+            // launch smoke stay in the air or ride along with the ship? Fixed view over the launch spot.
+            var cell = _nsm.Cells.First(c => c.Launcher == "NSM_S" && c.Index == 2);
+            Vector3 f = s.Forward, r = f.Cross(Vector3.Up).Normalized();
+            Vector3 launchAt = s.GlobalPosition;
+            float t0 = _gameT + 1.5f;
+            var mt = _nsm.Fire(cell, _nsmTarget, NsmWaypoints(s.GlobalPosition, _nsmTarget.GlobalPosition), 0.3f);
+            Missile m = await mt;
+            Vector3 port = -r;
+            foreach (float st in new[] { 3f, 6f, 10f, 16f })
+            {
+                await UntilGame(t0 + st);
+                Vector3 focus = launchAt + f * 60f + port * 200f;
+                if (Want(((int)st).ToString())) await NsmShot($"{tag}_track_{st:0}", focus, YawTo(-f * 0.3f + port), 600f, -62f);
+                if (IsInstanceValid(m) && Want("m"))
+                {
+                    Vector3 mid = ((m.GlobalPosition + s.GlobalPosition) * 0.5f) with { Y = 0 };
+                    float sep = (m.GlobalPosition - s.GlobalPosition).Length();
+                    await NsmShot($"{tag}_trackm_{st:0}", mid, YawTo(-f * 0.3f + port), Mathf.Max(600f, sep * 1.1f), -60f);
+                }
+                if (IsInstanceValid(m))
+                {
+                    float d = m.GlobalPosition.DistanceTo(_rig.Camera.GlobalPosition);
+                    Vector2 px = _rig.Camera.UnprojectPosition(m.GlobalPosition);
+                    GD.Print($"track t={st:0} missile {m.GlobalPosition} phase {m.Phase} camdist {d:0} screen {px} ship {s.GlobalPosition}");
+                }
+                else GD.Print($"track t={st:0} missile gone");
+            }
+        }
+        else if (run == "launch")
         {
             var cell = _nsm.Cells.First(c => c.Launcher == "NSM_S" && c.Index == 2);
             Vector3 axis = NsmLauncher.Axis(cell);

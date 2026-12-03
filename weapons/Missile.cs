@@ -49,6 +49,10 @@ public partial class Missile : Node3D
 
     // model
     private Node3D _model, _wingL, _wingR, _booster, _exB, _exS;
+    private readonly System.Collections.Generic.List<MeshInstance3D> _farMeshes = new();
+    /// <summary>Far LOD never drawn narrower than this angle (rad, ~2.5 px at 1080p): a 0.66 m body is under a
+    /// pixel from RTS height, so without it the missile vanished once the booster trail ended.</summary>
+    private const float FarMinAngle = 0.002f, BodyWidth = 0.66f;
     private MeshInstance3D _flameOuter, _flameCore;
     private Fx.Fx.Emitter _trail, _sparks, _sustTrail, _sustGlow;
     private Fx.Fx.FlashLight _light;
@@ -96,6 +100,7 @@ public partial class Missile : Node3D
         {
             var mi = (MeshInstance3D)n;
             bool far = mi.Name.ToString().EndsWith("Far");
+            if (far) _farMeshes.Add(mi);
             mi.VisibilityRangeBegin = far ? 500f : 0f;
             mi.VisibilityRangeEnd = far ? 0f : 500f;
             mi.VisibilityRangeBeginMargin = mi.VisibilityRangeEndMargin = 40f;
@@ -134,10 +139,10 @@ public partial class Missile : Node3D
         // Sustainer: very faint thin trail plus a dull nozzle glow.
         _sustTrail = Fx.Fx.Make(new Fx.Fx.Spec
         {
-            Amount = 320, LifeMin = 1.6f, LifeMax = 2.4f, EmitBox = new Vector3(0.05f, 0, 0), Direction = Vector3.Back, Spread = 8f,
+            Amount = 400, LifeMin = 2f, LifeMax = 3f, EmitBox = new Vector3(0.05f, 0, 0), Direction = Vector3.Back, Spread = 8f,
             SpeedMin = 1f, SpeedMax = 3f, Tau = 0.8f, Wind = Fx.Fx.WindVelocity(0.8f), SizeStart = 0.25f, SizeEnd = 1.6f, GrowthPow = 2f,
-            FadeIn = 0.05f, FadeOut = 0.7f, Opacity = 0.12f, ColorStart = new Color(0.55f, 0.52f, 0.5f), ColorEnd = new Color(0.62f, 0.6f, 0.58f),
-            VisibleRadius = 400f, MinAngle = 0.0015f, FixedFps = 60,
+            FadeIn = 0.05f, FadeOut = 0.7f, Opacity = 0.18f, ColorStart = new Color(0.55f, 0.52f, 0.5f), ColorEnd = new Color(0.62f, 0.6f, 0.58f),
+            VisibleRadius = 3000f, MinAngle = 0.0015f, FixedFps = 60,   // stays readable from RTS height
         }, "SustainerTrail");
         _exS.AddChild(_sustTrail);
         _sustGlow = Fx.Fx.Make(new Fx.Fx.Spec
@@ -225,6 +230,12 @@ public partial class Missile : Node3D
         float fd = (float)delta;
         foreach (var e in new[] { _trail, _sparks, _sustTrail })
             if (e != null && IsInstanceValid(e)) e.Trail(fd);
+        if (GetViewport().GetCamera3D() is Camera3D cam)
+        {
+            float k = Mathf.Max(1f, GlobalPosition.DistanceTo(cam.GlobalPosition) * FarMinAngle / BodyWidth);
+            foreach (var mi in _farMeshes)
+                if (IsInstanceValid(mi)) mi.Scale = new Vector3(k, k, k);
+        }
     }
 
     private void Step(float dt)
