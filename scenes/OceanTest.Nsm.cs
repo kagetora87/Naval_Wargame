@@ -114,9 +114,10 @@ public partial class OceanTest
             if (Want("0")) await NsmShot($"{tag}_00_ready", mouth, YawTo(-flat * 0.5f - f * 0.9f + r * 0.2f), 26f, -12f);
             float t0 = _gameT + 1.5f;                  // ignition: cover 0.8 + 0.6 + 0.1
             var fire = _nsm.Fire(cell, _nsmTarget, NsmWaypoints(s.GlobalPosition, _nsmTarget.GlobalPosition), 0.3f);
-            // ref1 view: from aft along the ship, low, looking forward across the rack, missile leaving to port
-            Vector3 v1 = mouth - f * 2f;
-            float yaw1 = YawTo(-f * 1f - flat * 0.25f + Vector3.Up * 0.1f);
+            // ref1-like view: the racks sit forward of the superstructure, so look from the forward quarter on the
+            // firing side, across the rack face, with the missile leaving across the frame
+            Vector3 v1 = mouth;
+            float yaw1 = YawTo(f * 0.8f + flat * 0.6f);
             await UntilGame(t0 + 0.08f); if (Want("a")) await NsmShot($"{tag}_01_ignition", v1 + Vector3.Up * 2f, yaw1, 30f, -8f);
             await UntilGame(t0 + 0.25f); if (Want("b")) await NsmShot($"{tag}_02_exit", v1 + flat * 4f + Vector3.Up * 2f, yaw1, 34f, -8f);
             await UntilGame(t0 + 0.6f); if (Want("c")) await NsmShot($"{tag}_03_clear", v1 + flat * 12f + Vector3.Up * 4f, yaw1, 55f, -8f);

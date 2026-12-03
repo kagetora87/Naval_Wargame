@@ -147,7 +147,7 @@ public partial class NsmLauncher : Node
             SizeStart = 1.2f, SizeEnd = 9f, SizeRand = 0.35f, GrowthPow = 3f, FadeIn = 0.03f, FadeOut = 0.5f, Opacity = 0.95f,
             ColorStart = new Color(0.34f, 0.3f, 0.26f), ColorEnd = new Color(0.58f, 0.56f, 0.53f),
             Emission = 5f, EmissionDecay = 0.35f, EmissionColor = new Color(1f, 0.45f, 0.12f), Translucency = 0.25f,
-            VisibleRadius = 70f, EmitTime = 0.5f, SoftDistance = 1.5f,
+            Velocity = shipVel, Inherit = 0.75f, VisibleRadius = 70f, EmitTime = 0.5f, SoftDistance = 1.5f,
         }, rear, backward, "BackblastSmoke");
 
         // ---- front: fire licking out around the missile and smoke exhaled from the muzzle
@@ -166,14 +166,19 @@ public partial class NsmLauncher : Node
             SizeStart = 1.5f, SizeEnd = 9f, SizeRand = 0.4f, GrowthPow = 3f, FadeIn = 0.06f, FadeOut = 0.5f, Opacity = 0.9f,
             ColorStart = new Color(0.62f, 0.6f, 0.56f), ColorEnd = new Color(0.72f, 0.71f, 0.69f),
             Emission = 3.5f, EmissionDecay = 0.45f, EmissionColor = new Color(1f, 0.5f, 0.16f), Translucency = 0.4f,
-            VisibleRadius = 70f, EmitTime = 1.2f, SoftDistance = 1.5f,
+            Velocity = shipVel, Inherit = 0.75f, VisibleRadius = 70f, EmitTime = 1.2f, SoftDistance = 1.5f,
         }, mouth + dir * 1.5f, along, "LaunchCloud");
 
         // ---- lights: front flame and rear vent
         F.Light(World, rear - dir * 1.5f, new Color(1f, 0.65f, 0.3f), 30f, 12f, 0.3f, 0.8f);
 
         // ---- lingering grey cloud at muzzle and rear vent: leaks for 10 s, hangs ~25-30 s
-        var linger = new LingeringSmoke { At = new[] { mouth + dir * 0.6f, rear - dir * 0.6f }, Delay = 1.2f };
+        var linger = new LingeringSmoke
+        {
+            Follow = c.Mouth,
+            Local = new[] { c.Mouth.GlobalTransform.AffineInverse() * (mouth + dir * 0.6f), c.Mouth.GlobalTransform.AffineInverse() * (rear - dir * 0.6f) },
+            Delay = 1.2f,
+        };
         World.AddChild(linger);
 
         // ---- soot: ring around the cell lip, fan on the deck behind the rack (accumulates per shot)
@@ -233,7 +238,9 @@ public partial class FlameFade : Node
 /// <summary>Grey smoke leaking from the fired canister's muzzle and rear vent, left hanging in the air.</summary>
 public partial class LingeringSmoke : Node3D
 {
-    public Vector3[] At;
+    /// <summary>The fired cell (moves with the ship); the smoke leaks from points fixed to it.</summary>
+    public Node3D Follow;
+    public Vector3[] Local;
     public float Delay = 1f, Leak = 9f;
     private float _t;
     private readonly List<F.Emitter> _e = new();
@@ -243,20 +250,30 @@ public partial class LingeringSmoke : Node3D
         _t += (float)delta;
         if (_e.Count == 0 && _t > Delay)
         {
-            foreach (Vector3 p in At)
+            foreach (Vector3 lp in Local)
             {
                 var e = F.Make(new F.Spec
                 {
                     Amount = 40, LifeMin = 16f, LifeMax = 24f, EmitBox = new Vector3(0.4f, 0, 0), Direction = Vector3.Up, Spread = 60f,
-                    SpeedMin = 0.3f, SpeedMax = 0.9f, Tau = 1.5f, Wind = F.WindVelocity(0.35f), RiseStart = 0.5f, RiseEnd = 0.3f, Swirl = 0.5f,
+                    SpeedMin = 0.3f, SpeedMax = 0.9f, Inherit = 0.85f, Tau = 10f, Wind = F.WindVelocity(0.35f), RiseStart = 0.5f, RiseEnd = 0.3f, Swirl = 0.5f,
                     SizeStart = 1.6f, SizeEnd = 9f, SizeRand = 0.35f, GrowthPow = 2f, FadeIn = 1.2f, FadeOut = 0.55f, Opacity = 0.55f,
                     ColorStart = new Color(0.62f, 0.62f, 0.61f), ColorEnd = new Color(0.7f, 0.7f, 0.69f), Translucency = 0.45f,
                     VisibleRadius = 60f, SoftDistance = 1.5f, FixedFps = 20,
                 }, "Linger");
                 AddChild(e);
-                e.GlobalPosition = p;
+                e.GlobalPosition = Follow.GlobalTransform * lp;
                 e.Emitting = true;
                 _e.Add(e);
+            }
+        }
+        if (_e.Count > 0 && IsInstanceValid(Follow))
+        {
+            // leak points ride with the ship; puffs inherit most of its speed (air carried along in the lee
+            // of the rack) and only slowly fall behind
+            for (int i = 0; i < _e.Count; i++)
+            {
+                _e[i].GlobalPosition = Follow.GlobalTransform * Local[i];
+                _e[i].Trail((float)delta);
             }
         }
         if (_e.Count > 0)

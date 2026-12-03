@@ -44,6 +44,8 @@ public static partial class Fx
         public bool EmitSphere = true;
         public Vector3 Direction = Vector3.Up;
         public float Spread = 30f, SpeedMin = 1f, SpeedMax = 2f, Inherit;
+        /// <summary>Emitter velocity for bursts (e.g. the ship's), scaled by <see cref="Inherit"/>; moving emitters use Trail().</summary>
+        public Vector3 Velocity;
         public float Tau = 1.5f;
         public Vector3 Gravity, Wind;
         public float RiseStart, RiseEnd, Swirl;
@@ -99,6 +101,7 @@ public static partial class Fx
         proc.SetShaderParameter("speed_min", s.SpeedMin);
         proc.SetShaderParameter("speed_max", s.SpeedMax);
         proc.SetShaderParameter("inherit", s.Inherit);
+        proc.SetShaderParameter("emitter_velocity", s.Velocity);
         proc.SetShaderParameter("life_min", s.LifeMin);
         proc.SetShaderParameter("life_max", s.LifeMax);
         proc.SetShaderParameter("tau", s.Tau);
