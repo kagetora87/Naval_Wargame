@@ -110,6 +110,7 @@ public partial class NsmLauncher : Node
         Vector3 nose = mouth - dir * 0.2f;
         var m = Missile.Create(new Transform3D(Basis.LookingAt(dir, Vector3.Up), nose - dir * 3.06f));
         m.TubeLength = 4.08f + 0.2f;
+        m.TubeFrame = c.Mouth;
         m.Target = target;
         m.CarrierVelocity = shipVel;
         m.Seed = seed;

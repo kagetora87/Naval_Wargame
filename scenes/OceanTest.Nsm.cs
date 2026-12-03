@@ -103,6 +103,33 @@ public partial class OceanTest
         await WaitFrames(20);
         GetTree().ProcessFrame += () => _gameT += (float)GetProcessDeltaTime();
 
+        if (run == "probe")
+        {
+            // geometry check: each cell's mouth frame, round origin and mesh bounds, cover
+            foreach (var c in _nsm.Cells)
+            {
+                var t = c.Mouth.GlobalTransform;
+                GD.Print($"{c.Launcher}_{c.Index} mouth {t.Origin} -Z {-t.Basis.Z} Y {t.Basis.Y} axis {NsmLauncher.Axis(c)}");
+                if (c.Round != null)
+                {
+                    GD.Print($"   round origin {c.Round.GlobalPosition} -Z {-c.Round.GlobalBasis.Z}");
+                    foreach (var mi in c.Round.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Prepend(c.Round as MeshInstance3D).Where(x => x != null))
+                    {
+                        Aabb a = mi.GlobalTransform * mi.GetAabb();
+                        GD.Print($"   round mesh {mi.Name} center {a.GetCenter()} size {a.Size}");
+                    }
+                }
+                if (c.Cover != null) GD.Print($"   cover {c.Cover.GlobalPosition}");
+            }
+            foreach (var n in s.Rig.Model.FindChildren("NSM*", "", true, false).Cast<Node>().Take(80))
+                if (n is MeshInstance3D mi && !mi.Name.ToString().Contains("Round") && !mi.Name.ToString().Contains("Cover"))
+                {
+                    Aabb a = mi.GlobalTransform * mi.GetAabb();
+                    GD.Print($"mesh {mi.Name} center {a.GetCenter()} size {a.Size} -Z {-mi.GlobalBasis.Z}");
+                }
+            GetTree().Quit();
+            return;
+        }
         if (run == "launch")
         {
             var cell = _nsm.Cells.First(c => c.Launcher == "NSM_S" && c.Index == 2);

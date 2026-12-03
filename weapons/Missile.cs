@@ -34,6 +34,10 @@ public partial class Missile : Node3D
     public Vector3 Velocity { get; private set; }
     public float Speed { get; private set; }
     private Vector3 _tubeStart, _tubeDir;
+    /// <summary>The launch cell (rides with the ship, including its roll and pitch). While in the canister the
+    /// missile slides along the cell's own axis, so it stays inside the canister whatever the ship does.</summary>
+    public Node3D TubeFrame;
+    private Transform3D _tubeLocal;
     private float _psi, _gamma;          // heading (rad, atan2(x, -z) i.e. 0 = -Z, clockwise) and flight path angle
     private float _aLat, _gammaRate, _bank;
     private int _wp;
@@ -193,7 +197,8 @@ public partial class Missile : Node3D
 
     private void Orient(float dt)
     {
-        Vector3 f = Velocity.LengthSquared() > 1f ? Velocity.Normalized() : _tubeDir;
+        // in the canister the body lies along the tube; the ship's own speed must not swing the nose
+        Vector3 f = Phase == "tube" || Velocity.LengthSquared() <= 1f ? _tubeDir : Velocity.Normalized();
         var basis = Basis.LookingAt(f, Vector3.Up);
         float bankTarget = -Mathf.Atan2(_aLat, G);
         float maxRoll = Mathf.DegToRad(150f) * dt;
@@ -226,8 +231,21 @@ public partial class Missile : Node3D
         {
             float s = 0.5f * 70f * t * t;
             Speed = 70f * t;
-            Velocity = _tubeDir * Speed + CarrierVelocity;
-            GlobalPosition = _tubeStart + CarrierVelocity * t + _tubeDir * s;
+            if (TubeFrame != null && IsInstanceValid(TubeFrame))
+            {
+                if (t <= dt + 1e-4f) _tubeLocal = TubeFrame.GlobalTransform.AffineInverse() * new Transform3D(Basis.LookingAt(_tubeDir, Vector3.Up), _tubeStart);
+                Transform3D cur = TubeFrame.GlobalTransform * _tubeLocal;
+                _tubeDir = (-cur.Basis.Z).Normalized();
+                Velocity = _tubeDir * Speed + CarrierVelocity;
+                GlobalPosition = cur.Origin + _tubeDir * s;
+                _psi = Mathf.Atan2(_tubeDir.X, -_tubeDir.Z);
+                _gamma = Mathf.Asin(Mathf.Clamp(_tubeDir.Y, -1f, 1f));
+            }
+            else
+            {
+                Velocity = _tubeDir * Speed + CarrierVelocity;
+                GlobalPosition = _tubeStart + CarrierVelocity * t + _tubeDir * s;
+            }
             if (s >= TubeLength) Phase = "boost";
             Orient(dt);
             UpdateFx(dt);
