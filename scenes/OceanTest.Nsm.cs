@@ -201,6 +201,38 @@ public partial class OceanTest
             GetTree().Quit();
             return;
         }
+        if (run == "alloc")
+        {
+            // Where do the per-frame .NET allocations come from? KB allocated per frame with each system paused.
+            async Task<double> Kb(string name)
+            {
+                await WaitFrames(10);
+                long a0 = System.GC.GetTotalAllocatedBytes(true);
+                await WaitFrames(120);
+                double kb = (System.GC.GetTotalAllocatedBytes(true) - a0) / 1024.0 / 120.0;
+                GD.Print($"nsm-alloc {name}: {kb:0.0} KB/frame");
+                return kb;
+            }
+            Vector3 fw = s.Forward;
+            _rig.SetView(s.GlobalPosition, YawTo(-fw + fw.Cross(Vector3.Up) * 0.8f), 650f, float.NaN);
+            await WaitSeconds(2f);
+            await Kb("all");
+            var parts = new List<(string, Node)> { ("wakes", _wakes), ("ocean", _ocean), ("hud", _hud), ("camera-rig", _rig) };
+            if (_islands?.Lod != null) parts.Add(("terrain-lod", _islands.Lod));
+            parts.Add(("islands", _islands));
+            for (int i = 0; i < _ships.Count; i++) parts.Add(($"ship{i}", _ships[i]));
+            foreach (var (name, n) in parts)
+            {
+                if (n == null) continue;
+                var pm = n.ProcessMode;
+                n.ProcessMode = ProcessModeEnum.Disabled;
+                await Kb($"without-{name}");
+                n.ProcessMode = pm;
+            }
+            ProcessMode = ProcessModeEnum.Inherit;
+            GetTree().Quit();
+            return;
+        }
         if (run == "hitch")
         {
             // Frame pacing (no fixed fps): every frame's time and the .NET GC counts, in windows; spikes are frames
