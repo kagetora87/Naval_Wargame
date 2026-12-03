@@ -72,3 +72,8 @@ Stencil refs are literals in shader code, so each ref (1..120, cycling) has its 
 - Smoke from a hole: low, fast-decaying emission (0.6 / 0.3 s), or the whole lower column glows salmon orange.
 - Cloud (lavapipe) captures can drop or recolour particles; judge smoke and fire on the PC (pc rounds take ~20 s).
 - FPS (RTX 4060 laptop, editor binary): one burning heavy hole +0.6-1.2 ms, ~90 extra draw calls.
+- Godot only simulates GPU particles whose box passes camera culling. A ship fire nobody has looked at has
+  emitted nothing, so its column grows from scratch when the camera pans over (and review shots without an early
+  look show no smoke at all). `Fx.Spec.AlwaysProcess` gives the emitter a 6 km box so it keeps running.
+- Smoke columns: per-puff wobble alone gives a rope. Shared world-space eddies (`Turb`, `TurbScale`), sideways
+  spread growing with age (`Entrain`) and a breathing emission rate make it bend, widen and billow.
