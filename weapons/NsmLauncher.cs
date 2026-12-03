@@ -125,8 +125,8 @@ public partial class NsmLauncher : Node
         // ---- backblast out of the rear: flame tongue (0.5 s), fire puffs, membrane fragments, brown smoke
         var tongue = F.Flame(7f, new Color(1f, 0.93f, 0.78f), new Color(1f, 0.62f, 0.2f), new Color(0.95f, 0.28f, 0.05f), 0f);
         World.AddChild(tongue);
-        tongue.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up).Scaled(new Vector3(0.9f, 0.9f, 2.6f)), rear);
-        var tongueLife = new FlameFade { Flame = tongue, Hold = 0.2f, Fade = 0.3f, Length = 2.6f, Radius = 0.9f, Ship = Ship };
+        tongue.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up).Scaled(new Vector3(1.1f, 1.1f, 4f)), rear);
+        var tongueLife = new FlameFade { Flame = tongue, Hold = 0.25f, Fade = 0.35f, Length = 4f, Radius = 1.1f, Ship = Ship };
         World.AddChild(tongueLife);
         F.Burst(World, new F.Spec
         {
@@ -143,10 +143,10 @@ public partial class NsmLauncher : Node
         }, rear, backward, "Membrane");
         F.Burst(World, new F.Spec
         {
-            Amount = 34, LifeMin = 7f, LifeMax = 12f, EmitBox = new Vector3(0.5f, 0, 0), Direction = Vector3.Up, Spread = 28f,
+            Amount = 50, LifeMin = 8f, LifeMax = 14f, EmitBox = new Vector3(0.6f, 0, 0), Direction = Vector3.Up, Spread = 40f,
             SpeedMin = 10f, SpeedMax = 22f, Tau = 0.7f, Wind = wind, RiseStart = 1.5f, RiseEnd = 0.6f, Swirl = 0.6f,
-            SizeStart = 1.2f, SizeEnd = 9f, SizeRand = 0.35f, GrowthPow = 3f, FadeIn = 0.03f, FadeOut = 0.5f, Opacity = 0.95f,
-            ColorStart = new Color(0.34f, 0.3f, 0.26f), ColorEnd = new Color(0.58f, 0.56f, 0.53f),
+            SizeStart = 2f, SizeEnd = 13f, SizeRand = 0.35f, GrowthPow = 3f, FadeIn = 0.03f, FadeOut = 0.5f, Opacity = 0.95f,
+            ColorStart = new Color(0.5f, 0.44f, 0.36f), ColorEnd = new Color(0.66f, 0.63f, 0.58f),
             Emission = 5f, EmissionDecay = 0.35f, EmissionColor = new Color(1f, 0.45f, 0.12f), Translucency = 0.25f,
             Velocity = shipVel, Inherit = 0.75f, VisibleRadius = 70f, EmitTime = 0.5f, SoftDistance = 1.5f,
         }, rear, backward, "BackblastSmoke");
@@ -162,12 +162,12 @@ public partial class NsmLauncher : Node
         // ---- launch cloud: warm light grey, dense, ~13 m across, lit orange underneath while the flame burns
         F.Burst(World, new F.Spec
         {
-            Amount = 60, LifeMin = 8f, LifeMax = 14f, EmitBox = new Vector3(1.2f, 0, 0), Direction = Vector3.Up, Spread = 75f,
-            SpeedMin = 3f, SpeedMax = 9f, Tau = 0.9f, Wind = wind, RiseStart = 1.2f, RiseEnd = 0.4f, Swirl = 0.7f,
-            SizeStart = 1.5f, SizeEnd = 9f, SizeRand = 0.4f, GrowthPow = 3f, FadeIn = 0.06f, FadeOut = 0.5f, Opacity = 0.9f,
-            ColorStart = new Color(0.62f, 0.6f, 0.56f), ColorEnd = new Color(0.72f, 0.71f, 0.69f),
+            Amount = 90, LifeMin = 9f, LifeMax = 16f, EmitBox = new Vector3(1.5f, 0, 0), Direction = Vector3.Up, Spread = 80f,
+            SpeedMin = 6f, SpeedMax = 16f, Tau = 0.9f, Wind = wind, RiseStart = 1.2f, RiseEnd = 0.4f, Swirl = 0.7f,
+            SizeStart = 2.5f, SizeEnd = 14f, SizeRand = 0.4f, GrowthPow = 3.5f, FadeIn = 0.04f, FadeOut = 0.5f, Opacity = 0.95f,
+            ColorStart = new Color(0.68f, 0.62f, 0.52f), ColorEnd = new Color(0.72f, 0.7f, 0.66f),
             Emission = 3.5f, EmissionDecay = 0.45f, EmissionColor = new Color(1f, 0.5f, 0.16f), Translucency = 0.4f,
-            Velocity = shipVel, Inherit = 0.75f, VisibleRadius = 70f, EmitTime = 1.2f, SoftDistance = 1.5f,
+            Velocity = shipVel, Inherit = 0.75f, VisibleRadius = 70f, EmitTime = 0.35f, SoftDistance = 1.5f,
         }, mouth + dir * 1.5f, along, "LaunchCloud");
 
         // ---- lights: front flame and rear vent
@@ -183,10 +183,10 @@ public partial class NsmLauncher : Node
         World.AddChild(linger);
 
         // ---- soot: ring around the cell lip, fan on the deck behind the rack (accumulates per shot)
-        c.Soot = Mathf.Min(c.Soot + 0.55f, 0.8f);
+        c.Soot = Mathf.Min(c.Soot + 0.8f, 1f);
         var ring = new Decal
         {
-            TextureAlbedo = GD.Load<Texture2D>("res://assets/effects/soot_ring.png"), Size = new Vector3(1.6f, 0.9f, 1.6f),
+            TextureAlbedo = GD.Load<Texture2D>("res://assets/effects/soot_ring.png"), Size = new Vector3(2.6f, 0.9f, 2.6f),   // peak ~0.55 m out: the lip and the neighbouring lids
             Modulate = new Color(1, 1, 1, c.Soot), UpperFade = 0.3f, LowerFade = 0.3f,
         };
         c.Mouth.AddChild(ring);
@@ -255,10 +255,10 @@ public partial class LingeringSmoke : Node3D
             {
                 var e = F.Make(new F.Spec
                 {
-                    Amount = 40, LifeMin = 16f, LifeMax = 24f, EmitBox = new Vector3(0.4f, 0, 0), Direction = Vector3.Up, Spread = 60f,
-                    SpeedMin = 0.3f, SpeedMax = 0.9f, Inherit = 0.85f, Tau = 10f, Wind = F.WindVelocity(0.35f), RiseStart = 0.5f, RiseEnd = 0.3f, Swirl = 0.5f,
-                    SizeStart = 1.6f, SizeEnd = 9f, SizeRand = 0.35f, GrowthPow = 2f, FadeIn = 1.2f, FadeOut = 0.55f, Opacity = 0.55f,
-                    ColorStart = new Color(0.62f, 0.62f, 0.61f), ColorEnd = new Color(0.7f, 0.7f, 0.69f), Translucency = 0.45f,
+                    Amount = 70, LifeMin = 16f, LifeMax = 24f, EmitBox = new Vector3(0.6f, 0, 0), Direction = Vector3.Up, Spread = 60f,
+                    SpeedMin = 0.3f, SpeedMax = 0.9f, Inherit = 0.95f, Tau = 15f, Wind = F.WindVelocity(0.35f), RiseStart = 0.5f, RiseEnd = 0.3f, Swirl = 0.5f,
+                    SizeStart = 2.5f, SizeEnd = 13f, SizeRand = 0.35f, GrowthPow = 2f, FadeIn = 0.8f, FadeOut = 0.5f, Opacity = 0.7f,
+                    ColorStart = new Color(0.55f, 0.55f, 0.54f), ColorEnd = new Color(0.64f, 0.64f, 0.63f), Translucency = 0.45f,
                     VisibleRadius = 60f, SoftDistance = 1.5f, FixedFps = 20,
                 }, "Linger");
                 AddChild(e);

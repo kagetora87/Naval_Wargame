@@ -127,6 +127,21 @@ public partial class OceanTest
                     Aabb a = mi.GlobalTransform * mi.GetAabb();
                     GD.Print($"mesh {mi.Name} center {a.GetCenter()} size {a.Size} -Z {-mi.GlobalBasis.Z}");
                 }
+            if (System.Environment.GetEnvironmentVariable("NSM_DECALTEST") == "1")
+            {
+                var c2 = _nsm.Cells.First(c => c.Launcher == "NSM_S" && c.Index == 2);
+                Vector3 ax = NsmLauncher.Axis(c2);
+                var tex = GD.Load<Texture2D>("res://assets/effects/soot_ring.png");
+                var d1 = new Decal { TextureAlbedo = tex, Size = new Vector3(1.6f, 0.9f, 1.6f) };
+                c2.Mouth.AddChild(d1);
+                d1.GlobalTransform = new Transform3D(Weapons.Explosion.BasisFromY(ax), c2.Mouth.GlobalPosition - ax * 0.1f);
+                var d2 = new Decal { TextureAlbedo = tex, Size = new Vector3(4f, 4f, 4f) };
+                s.AddChild(d2);
+                d2.GlobalPosition = c2.Mouth.GlobalPosition + Vector3.Down * 2f + s.Forward * 3f;
+                Vector3 fl = new Vector3(ax.X, 0, ax.Z).Normalized();
+                await NsmShot($"{tag}_decal", c2.Mouth.GlobalPosition, YawTo(fl + s.Forward * 0.25f), 7f, -12f);
+                await NsmShot($"{tag}_decal_deck", d2.GlobalPosition, YawTo(fl), 9f, -45f);
+            }
             GetTree().Quit();
             return;
         }
