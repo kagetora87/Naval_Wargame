@@ -89,3 +89,11 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-02 | NSM missile launch, flight, impact | Takeru's catches: launch haze rode with the ship (Inherit 0.95 / Tau 15), missile vanished after booster drop (sub-pixel body, trail cut at 400 m); track run, fixes | 25 |
 | 2026-12-02 | NSM missile launch, flight, impact | Sounds from Takeru's generated MP3s: survey on PC, transfer, conversion (mono ogg, crossfaded loops), Sfx wiring (alarm 5 s before launch, launch, flight, detonation, ship fire), sound run | 30 |
 | 2026-12-02 | NSM missile launch, flight, impact | FPS triage on Takeru's PC (editor Game view was the 20 fps; Play.bat), hitch and alloc runs, stutter root cause (gen2 GC from wake and ocean readback allocations) and fix, re-measure: worst frame 116 -> 34 ms, gen2 GCs 4-5 per 10 s -> 1 per run | 40 |
+| 2026-12-02 | Add ragged impact holes | Wishlist read, workflow/NSM code survey, references, Fable design spec | 35 |
+| 2026-12-02 | Add ragged impact holes | HullProbe, stencil cut shaders (A/B), cavity shader, first in-game stencil test (depth_test_inverted fix) | 60 |
+| 2026-12-02 | Add ragged impact holes | Blender cavity variants (4), holegen textures, BC7 imports | 45 |
+| 2026-12-02 | Add ragged impact holes | ImpactHole outline/scorch/lip/runs, HoleDamage, FireSpread, ShipFire from the opening, review run mode; cloud review rounds h1-h6 and fixes (winding, louvres, overbright cavity, rim look, soot zones) | 150 |
+| 2026-12-02 | Add ragged impact holes | Critic round 1 (8 findings, all kept) and fixes; streak decal root cause (too short, projection box missed set-back superstructure); rounds h7-h8 | 90 |
+| 2026-12-02 | Add ragged impact holes | Critic round 2 (6 new, 4 kept: flames below lip, pink lip, lace rim and icicle runs, posterised streak) and fixes; round h9 | 35 |
+| 2026-12-02 | Add ragged impact holes | PC: branch switch, GPU captures pc1/pc2 (alu, steel, sizes), FPS check (+0.6-1.2 ms per burning hole, ~90 draws); salmon smoke fix | 25 |
+| 2026-12-02 | Add ragged impact holes | Workflow lessons, time log, report page | 15 |

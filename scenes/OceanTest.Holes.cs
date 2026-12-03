@@ -73,11 +73,11 @@ public partial class OceanTest
         await Wait(t0 + 12f);
         if (want("d")) await NsmShot($"{tag}_d_I12_300m", Hp(), YawTo(n * 0.8f + f * 0.5f), 300f, -35f);
         if (want("e")) await NsmShot($"{tag}_e_I12_45m", Hp(), yawN, 45f, -18f);
-        if (!"fghijk".Any(c => want(c.ToString()))) return;
+        if (!"fghijkl".Any(c => want(c.ToString()))) return;
         await Wait(t0 + 30f);
         if (want("f")) await NsmShot($"{tag}_f_I30_close_low", Hp(), YawTo(n + f * 0.3f), 18f, 5f);
         if (want("g")) await NsmShot($"{tag}_g_I30_close_high", Hp(), YawTo(n - f * 0.2f), 18f, -40f);
-        if (!"hijk".Any(c => want(c.ToString()))) return;
+        if (!"hijkl".Any(c => want(c.ToString()))) return;
         await Wait(t0 + 70f);
         if (want("h")) await NsmShot($"{tag}_h_I70_120m", Hp() + Vector3.Up * 4f, yawN, 120f, -20f);
         if (want("i")) await NsmShot($"{tag}_i_I70_45m", Hp() + Vector3.Up * 3f, yawFront, 50f, -15f);

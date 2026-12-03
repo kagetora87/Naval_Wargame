@@ -63,3 +63,12 @@ Stencil refs are literals in shader code, so each ref (1..120, cycling) has its 
 - Bright metal on the rim reflects the sky and reads as ice or foam. Keep bare aluminium around 0.3 albedo and
   dust it with soot; oxide crust must be a subtle, fine pattern or it looks like camouflage.
 - The cavity's fire glow must stay low and at the back; a strong emission turns the opening into a flat orange disc.
+- The upward soot streak is a `Decal` child of the hole. Make it full length from the start and push its box well
+  into the ship (3 m out, ~11 m in) so superstructure faces set back from the hull side catch it; a short, shallow
+  box only covered plating already under the scorch sheet, so it looked missing. Blend its soot/brown/yellow bands
+  smoothly or they read as camouflage.
+- Bare metal under the fire light reads pink. Keep lips mostly sooted; aluminium runs few, fat and dull grey (thin
+  bright runs read as icicles); break the stripped rim into patches.
+- Smoke from a hole: low, fast-decaying emission (0.6 / 0.3 s), or the whole lower column glows salmon orange.
+- Cloud (lavapipe) captures can drop or recolour particles; judge smoke and fire on the PC (pc rounds take ~20 s).
+- FPS (RTX 4060 laptop, editor binary): one burning heavy hole +0.6-1.2 ms, ~90 extra draw calls.
