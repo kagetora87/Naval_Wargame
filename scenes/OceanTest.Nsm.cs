@@ -103,6 +103,46 @@ public partial class OceanTest
         await WaitFrames(20);
         GetTree().ProcessFrame += () => _gameT += (float)GetProcessDeltaTime();
 
+        if (run == "fps")
+        {
+            // salvo cost, in one run (no fixed fps): idle, then 8 missiles launched 0.4 s apart, then the impacts.
+            // 3 s windows, frame ms and CPU process ms.
+            async Task<string> Window(string name)
+            {
+                ulong f0 = (ulong)Engine.GetFramesDrawn(), t0 = Time.GetTicksUsec();
+                double cpu = 0; int n = 0;
+                while (Time.GetTicksUsec() - t0 < 3_000_000) { await WaitFrames(1); cpu += Performance.GetMonitor(Performance.Monitor.TimeProcess); n++; }
+                double ms = (Time.GetTicksUsec() - t0) / 1000.0 / ((ulong)Engine.GetFramesDrawn() - f0);
+                string r = $"{name} {ms:0.00} ms (cpu {cpu / n * 1000:0.00})";
+                GD.Print("nsm-fps " + r);
+                return r;
+            }
+            Vector3 fw = s.Forward;
+            _rig.SetView(s.GlobalPosition, YawTo(-fw + fw.Cross(Vector3.Up) * 0.8f), 650f, float.NaN);
+            await WaitSeconds(2f);
+            await Window("launch-view idle");
+            var tg = _nsmTarget;
+            var salvo = new List<Missile>();
+            foreach (var c in _nsm.Cells)
+            {
+                _ = _nsm.Fire(c, tg, NsmWaypoints(s.GlobalPosition, tg.GlobalPosition), salvo.Count * 0.13f).ContinueWith(t => { });
+                salvo.Add(null);
+                await WaitSeconds(0.4f);
+            }
+            await Window("launch-view salvo");
+            await Window("launch-view salvo +3s");
+            _rig.SetView(tg.GlobalPosition, YawTo(-fw), 650f, float.NaN);
+            await WaitSeconds(2f);
+            await Window("target-view before impact");
+            while (GetChildren().OfType<Missile>().Any()) await WaitFrames(1);
+            await WaitSeconds(1f);
+            await Window("target-view impacts +1s");
+            await WaitSeconds(6f);
+            await Window("target-view impacts +10s");
+            GD.Print($"adapter: {RenderingServer.GetVideoAdapterName()}");
+            GetTree().Quit();
+            return;
+        }
         if (run == "probe")
         {
             // geometry check: each cell's mouth frame, round origin and mesh bounds, cover
