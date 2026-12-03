@@ -8,8 +8,8 @@ using NavalWargame.Weapons;
 namespace NavalWargame.Scenes;
 
 /// <summary>
-/// Point-defence (SeaRAM) test hooks. F6 sends a slow test missile at the LCS 2, F7 a fast one, and the ship's
-/// mount defends by itself. F8 switches the point defence of the F5 target ship on or off (off at start, so F5
+/// Point-defence (SeaRAM) test hooks. F9 sends a slow test missile at the LCS 2, F10 a fast one, and the ship's
+/// mount defends by itself. F11 switches the point defence of the F5 target ship on or off (off at start, so F5
 /// strikes still land). `-- --capture-ram [tag]` takes scripted review shots; RAM_RUN picks the part:
 /// launch (default), intercept, miss, salvo, logic (headless hit-chance and salvo statistics), sound.
 /// </summary>

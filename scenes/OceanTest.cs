@@ -214,7 +214,7 @@ public partial class OceanTest : Node3D
         _fpsSamples.Add((float)Engine.GetFramesPerSecond());
         if (_hud.Visible)
             _hud.Text = $"FPS {Engine.GetFramesPerSecond():0}   altitude {(int)_rig.Camera.GlobalPosition.Y} m   fleet {_fleetKnots:0} kn ([ ])   F4 bow splash   F5 fire NSM   F3 debug view\n" +
-                $"F6 inbound slow missile   F7 inbound fast missile   F8 target ship defence{RamHud()}\n" +
+                $"F9 inbound slow missile   F10 inbound fast missile   F11 target ship defence{RamHud()}\n" +
                 "WASD pan · wheel zoom · Q/E or MMB rotate";
     }
 
@@ -232,9 +232,9 @@ public partial class OceanTest : Node3D
             if (key.Keycode == Key.Bracketleft) SetFleetSpeed(_fleetKnots - 2f, false);
             if (key.Keycode == Key.F4 && !key.Echo) NearestShip(_rig.Focus)?.Spray.Splash(0.8f);
             if (key.Keycode == Key.F5 && !key.Echo) FireNsm(GD.Randf());
-            if (key.Keycode == Key.F6 && !key.Echo) SpawnInbound(false);
-            if (key.Keycode == Key.F7 && !key.Echo) SpawnInbound(true);
-            if (key.Keycode == Key.F8 && !key.Echo) ToggleTargetDefence();
+            if (key.Keycode == Key.F9 && !key.Echo) SpawnInbound(false);
+            if (key.Keycode == Key.F10 && !key.Echo) SpawnInbound(true);
+            if (key.Keycode == Key.F11 && !key.Echo) ToggleTargetDefence();
         }
     }
 

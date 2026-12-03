@@ -14,7 +14,7 @@ parts that are new. Spec: `docs/specs/searam_design_spec.md`.
 | `weapons/Interceptor.cs` | interceptor flight, hit roll, fuze; `InterceptFx` (kill airburst, self-destruct puff, sounds) |
 | `tools/blender/ram/build_ram.py` | bpy script: interceptor model and textures (`assets/weapons/ram/`) |
 | `tools/blender/bpy_cli.py` | lets the ship build scripts run in the cloud with the `bpy` pip module (`BLENDER="python3 ../bpy_cli.py" sh build.sh`) |
-| `scenes/OceanTest.Ram.cs` | F6/F7/F8 test keys and `--capture-ram` runs |
+| `scenes/OceanTest.Ram.cs` | F9/F10/F11 test keys and `--capture-ram` runs |
 
 ## How the pieces fit
 
