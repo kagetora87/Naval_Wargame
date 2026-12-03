@@ -78,3 +78,11 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-02 | Build the LCS 2 class ship model | Mk 110 slot round 3 from Fable's exact-shape comparison: real boolean recess (wedge split into Mk110_Cupola), continuous curved bronze plate, rebuilt drum, sleeve into the recess, lower mechanism; coplanar/gap fixes; captures | 45 |
 | 2026-12-02 | Build the LCS 2 class ship model | Mk 110 two Fable critic rounds and fixes (rounded pod on the barrel root, dark slot interior, dark under-barrel mechanism, thin seal strips, brighter glossier bronze); captures, commit | 25 |
 | 2026-12-02 | Build the LCS 2 class ship model | Mk 110 elevation clearance: self-sweep of the barrel against the mount, bronze shield made concentric with the trunnion, pod moved in front, elevation capture shots | 25 |
+| 2026-12-02 | NSM missile launch, flight, impact | Design spec by Fable 5.2 from the launch photo and Defilade references | 20 |
+| 2026-12-02 | NSM missile launch, flight, impact | First build: effect textures (fxgen), Blender missile and debris, particle/flame shaders, launcher sequence, explosion, flight model and path tuning | 36 |
+| 2026-12-02 | NSM missile launch, flight, impact | Impact smoke not showing: measured with isolated bursts, root cause Godot explosiveness is a lifetime fraction (EmitTime added); lighter smoke, fragment trails | 40 |
+| 2026-12-02 | NSM missile launch, flight, impact | PC capture round 1 (land, 1920x1080) and fixes: beaded trail, blade backblast, flat fireball, far column, launch framing, smoke riding with the ship | 40 |
+| 2026-12-02 | NSM missile launch, flight, impact | Takeru's catch: missile skewed through the canister (oriented by ground velocity); now slides along the cell axis in the cell's frame | 13 |
+| 2026-12-02 | NSM missile launch, flight, impact | Trail beading root cause (per-sub-step Trail), critic round 1 (8 findings) and fixes | 20 |
+| 2026-12-02 | NSM missile launch, flight, impact | Workflow write-up, salvo FPS run mode, PC capture round 2 and FPS check (8-missile salvo +1 ms, 8 impacts +5.6 ms) | 25 |
+| 2026-12-02 | NSM missile launch, flight, impact | Critic round 2 (8 verdicts, 4 new) and fixes: AgX-safe fire colours, soft backblast, grey launch cloud, fragments burn out, wider column; column check run | 25 |
