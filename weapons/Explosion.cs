@@ -395,7 +395,8 @@ public partial class ShipFire : Node3D
             RiseStart = 9f * ks, RiseEnd = 3f * ks, Swirl = 1.2f * ks,
             SizeStart = Hole != null ? Mathf.Max(3f * Hole.R, 1f) * ks : 8f, SizeEnd = 55f * k, SizeRand = 0.3f, GrowthPow = 1.8f, FadeIn = 0.4f, FadeOut = 0.45f, Opacity = 1f,
             ColorStart = new Color(0.17f, 0.15f, 0.13f), ColorEnd = new Color(0.5f, 0.47f, 0.43f),
-            Emission = 1.6f, EmissionDecay = Hole != null ? 0.6f : 1.5f, EmissionCore = 0.9f, EmissionColor = new Color(1f, 0.35f, 0.08f),
+            // from a hole only the first moments glow (strong, slow-decaying glow turned the column into salmon-orange cotton)
+            Emission = Hole != null ? 0.6f : 1.6f, EmissionDecay = Hole != null ? 0.3f : 1.5f, EmissionCore = 0.9f, EmissionColor = new Color(1f, 0.35f, 0.08f),
             Roundness = 0.2f, Translucency = 0.12f, Density = 1.25f, VisibleRadius = 450f * ks, SoftDistance = Hole != null ? 0.4f : 3f * ks, MinAngle = 0.003f, FixedFps = 20,
         }, "SmokeColumn");
         AddChild(_column);
