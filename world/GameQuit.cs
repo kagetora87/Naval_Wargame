@@ -9,6 +9,7 @@ namespace NavalWargame.World;
 /// finalizes the RenderingDevice, and that finalize completes every still-pending async GPU readback by
 /// calling its callback. The ocean's buoyancy readbacks (TextureGetDataAsync) use C# callbacks, so a quit
 /// with one in flight calls into the dead runtime: an access violation at exit (0xC0000005) on a real GPU.
+/// Measured on the PC 2026-12-03: quitting with a readback in flight crashed 3 of 34 runs, through GameQuit 0 of 30.
 /// So: pause the tree, stop new readbacks, let the GPU frames finish until none are pending, then quit.
 /// </summary>
 public static class GameQuit
@@ -22,13 +23,6 @@ public static class GameQuit
     {
         if (_quitting) return;
         _quitting = true;
-        if (System.Environment.GetEnvironmentVariable("QUIT_UNSAFE") == "1")
-        {
-            // Temporary A/B switch for the exit-crash test: the old immediate quit.
-            GD.Print("GameQuit: immediate quit (QUIT_UNSAFE)");
-            tree.Quit(exitCode);
-            return;
-        }
         tree.Paused = true;
         var oceans = new List<Ocean>();
         foreach (Node n in tree.GetNodesInGroup(Ocean.Group))

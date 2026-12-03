@@ -156,11 +156,6 @@ public partial class OceanTest : Node3D
             _hud.Visible = false;
             Callable.From(() => { _ = RunCapture(); }).CallDeferred();
         }
-        else if (args.Contains("--quit-test"))
-        {
-            _hud.Visible = false;
-            Callable.From(() => { _ = RunQuitTest(); }).CallDeferred();
-        }
         else if (args.Contains("--flythrough"))
         {
             _hud.Visible = false;
@@ -437,16 +432,6 @@ public partial class OceanTest : Node3D
     }
 
     // --- scripted screenshots -------------------------------------------------------------------
-
-    // Exit-crash test (temporary): run 3 s, then quit on a frame where an ocean readback is in flight.
-    private async Task RunQuitTest()
-    {
-        await WaitSeconds(3f);
-        int waited = 0;
-        while (_ocean.Fft.ReadbackIdle && waited++ < 120) await WaitFrames(1);
-        GD.Print($"quit test: quitting with readback pending = {!_ocean.Fft.ReadbackIdle}");
-        GameQuit.Request(GetTree());
-    }
 
     private async Task WaitFrames(int n)
     {

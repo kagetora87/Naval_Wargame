@@ -9,3 +9,7 @@ Index of established workflows. Read this before starting a task and follow any 
 - [ship-model-blender.md](ship-model-blender.md): build a rigged ship model from reference photos with headless Blender scripts (spec, same-angle renders, sweep check, generated PBR textures, AO atlas, far LOD), the generic Godot ModelRig, captures, critics, FPS.
 - [missile-effects.md](missile-effects.md): missile model, launch sequence, smooth flight (boost, sea skim, waypoints, terminal), impact explosion and smoke; headless flight plots, cloud/PC captures, critics.
 - [impact-holes.md](impact-holes.md): real hull openings from weapon hits (stencil cut, burnt compartment, torn lip, steel glow / aluminium slump), growing scorch, smoke from the hole, fire spread; review run.
+
+Lessons that apply to every workflow:
+- Quit the game only through `GameQuit.Request(GetTree())`, never `GetTree().Quit()`: a quit with an ocean GPU readback in flight crashes at exit (access violation) on a real GPU.
+- When the exit code matters on the PC, launch `Godot_v4.7.2-stable_mono_win64.exe`, not the `_console.exe` wrapper: the wrapper returns 0 even when the game crashed.

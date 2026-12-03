@@ -105,3 +105,5 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-03 | Finish the point-defence interceptor | PC capture and FPS runs through Remote Control (6 picture runs, 1 FPS run, about 2 min of launches; one refused request, one parked session overnight), FPS run mode, picture transfer by captures branch | 25 |
 | 2026-12-03 | Finish the point-defence interceptor | Merge main (impact holes), numbers re-check | 6 |
 | 2026-12-03 | Finish the point-defence interceptor | Critic pass 2 on PC pictures (8 findings, 6 kept) and fixes: fog square on flashes, kill puff, fireball core, launch smoke colour and density, trail beads; cloud re-check | 14 |
+| 2026-12-03 | Fix game crash on exit | Read ocean readback code and Godot 4.7.2 shutdown order (cause: .NET shut down before RenderingDevice finalize runs pending async readback callbacks), GameQuit drain, quit-test mode, cloud build | 22 |
+| 2026-12-03 | Fix game crash on exit | PC A/B quit test through Remote Control (64 launches: 40 wasted on missing exit codes and the _console.exe wrapper hiding the crash code; old quit 3/34 crashes, GameQuit 0/30), remove test switch | 20 |
