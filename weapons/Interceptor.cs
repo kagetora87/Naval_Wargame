@@ -94,10 +94,10 @@ public partial class Interceptor : Node3D
         {
             Amount = 6500, LifeMin = 3.6f, LifeMax = 5f, EmitBox = new Vector3(0.05f, 0, 0), Direction = Vector3.Back, Spread = 14f,
             SpeedMin = 1f, SpeedMax = 3f, Inherit = 0.04f, Tau = 1.0f, Wind = F.WindVelocity(0.8f), RiseStart = 0.1f, RiseEnd = 0.2f, Swirl = 0.25f,
-            SizeStart = 0.4f, SizeEnd = 1.5f, SizeRand = 0.3f, GrowthPow = 1.6f, FadeIn = 0.03f, FadeOut = 0.75f, Opacity = 0.32f,
+            SizeStart = 0.4f, SizeEnd = 1.5f, SizeRand = 0.3f, GrowthPow = 1.6f, FadeIn = 0.03f, FadeOut = 0.75f, Opacity = 0.5f,
             ColorStart = new Color(0.86f, 0.86f, 0.85f), ColorEnd = new Color(0.86f, 0.86f, 0.85f),
             Emission = 0.8f, EmissionDecay = 0.05f, EmissionColor = new Color(1f, 0.8f, 0.55f), Roundness = 0.5f, Translucency = 0.6f,
-            VisibleRadius = 700f, MinAngle = 0.0011f, SoftDistance = 0.4f, FixedFps = 60,
+            VisibleRadius = 700f, MinAngle = 0.0026f, SoftDistance = 0.4f, FixedFps = 60,
         }, "RamTrail");
         _nozzle.AddChild(_trail);
         _sparks = F.Make(new F.Spec
@@ -112,7 +112,7 @@ public partial class Interceptor : Node3D
         {
             Amount = 6, LifeMin = 0.1f, LifeMax = 0.14f, EmitBox = Vector3.Zero, SpeedMin = 0f, SpeedMax = 0f, Inherit = 1f, Tau = 100f,
             SizeStart = 0.6f, SizeEnd = 0.6f, Draw = F.Draw.Glow, Intensity = 7f, CoolTime = 10f, Flicker = 0.35f,
-            HotColor = new Color(1f, 0.9f, 0.7f), ColdColor = new Color(1f, 0.9f, 0.7f), MinAngle = 0.0022f, VisibleRadius = 60f, FixedFps = 60,
+            HotColor = new Color(1f, 0.9f, 0.7f), ColdColor = new Color(1f, 0.9f, 0.7f), MinAngle = 0.004f, VisibleRadius = 60f, FixedFps = 60,
         }, "RamGlow");
         _nozzle.AddChild(_glow);
         // coast glint: a 1-2 px cool-white point so the round can still be found after the trail ends
@@ -120,7 +120,7 @@ public partial class Interceptor : Node3D
         {
             Amount = 5, LifeMin = 0.1f, LifeMax = 0.14f, EmitBox = Vector3.Zero, SpeedMin = 0f, SpeedMax = 0f, Inherit = 1f, Tau = 100f,
             SizeStart = 0.16f, SizeEnd = 0.16f, Draw = F.Draw.Glow, Intensity = 1.3f, CoolTime = 10f, Flicker = 0.7f,
-            HotColor = new Color(0.9f, 0.95f, 1f), ColdColor = new Color(0.9f, 0.95f, 1f), MinAngle = 0.0013f, VisibleRadius = 40f, FixedFps = 60,
+            HotColor = new Color(0.9f, 0.95f, 1f), ColdColor = new Color(0.9f, 0.95f, 1f), MinAngle = 0.002f, VisibleRadius = 40f, FixedFps = 60,
         }, "RamGlint");
         _model.AddChild(_glint);
         _glint.Position = new Vector3(0, 0, -Length * 0.5f);
@@ -397,38 +397,40 @@ public static class InterceptFx
         F.Light(world, at, new Color(1f, 0.85f, 0.6f), 40f, 10f, 0.12f, 0.5f);
         // sized up from the spec's first numbers: the burst usually happens 2-3 km from the ship, and at the spec size
         // it was a few pixels from the RTS camera. Still about a third of the NSM hit's fireball and no column.
+        // Every part also has an on-screen size floor (MinAngle; 0.01 rad is ~13 px at 1080p) so the burst reads
+        // from RTS height at any range: flash ~40 px, fireball ~15 px a sprite, puff ~12 px a sprite.
         F.Burst(world, new F.Spec
         {
-            Amount = 2, LifeMin = 0.1f, LifeMax = 0.13f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Tau = 100f,
+            Amount = 2, LifeMin = 0.16f, LifeMax = 0.2f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Tau = 100f,
             SizeStart = 12f, SizeEnd = 17f, Draw = F.Draw.Glow, Intensity = 6f, CoolTime = 0.12f, HotColor = new Color(1f, 0.95f, 0.85f),
-            ColdColor = new Color(1f, 0.6f, 0.25f), VisibleRadius = 30f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.009f,
+            ColdColor = new Color(1f, 0.6f, 0.25f), VisibleRadius = 30f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.045f,
         }, at, default, "KillFlash");
         // fireball, smeared along the incoming heading
         F.Burst(world, new F.Spec
         {
             Amount = 8, LifeMin = 0.55f, LifeMax = 0.8f, EmitBox = new Vector3(1.2f, 0, 0), Direction = Vector3.Up, Spread = 50f,
             SpeedMin = 4f, SpeedMax = 18f, Tau = 0.3f, Wind = wind, RiseStart = 1f, SizeStart = 4f, SizeEnd = 9f, SizeRand = 0.3f, GrowthPow = 3f,
-            FadeIn = 0.01f, FadeOut = 0.3f, Draw = F.Draw.Fireball, Heat = 8f, HeatBias = 0.1f, Spin = 0.5f,
-            Velocity = threatVel * 0.12f, Inherit = 1f, VisibleRadius = 40f, EmitTime = 0.04f, SoftDistance = 1f, FixedFps = 60, MinAngle = 0.004f,
+            FadeIn = 0.01f, FadeOut = 0.3f, Draw = F.Draw.Fireball, Heat = 12f, HeatBias = 0.25f, Spin = 0.5f,
+            Velocity = threatVel * 0.12f, Inherit = 1f, VisibleRadius = 40f, EmitTime = 0.04f, SoftDistance = 1f, FixedFps = 60, MinAngle = 0.018f,
         }, at, along, "KillFireball");
         F.Burst(world, new F.Spec
         {
             Amount = 48, LifeMin = 0.3f, LifeMax = 0.9f, EmitBox = new Vector3(0.8f, 0, 0), Direction = Vector3.Up, Spread = 75f,
             SpeedMin = 30f, SpeedMax = 90f, Tau = 1.2f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.1f, SizeEnd = 0.06f,
-            AlignVelocity = true, Stretch = 0.008f, Draw = F.Draw.Spark, Intensity = 9f, CoolTime = 0.8f, MinAngle = 0.0009f,
+            AlignVelocity = true, Stretch = 0.008f, Draw = F.Draw.Spark, Intensity = 9f, CoolTime = 0.8f, MinAngle = 0.0014f,
             VisibleRadius = 110f, EmitTime = 0.03f, FloorY = -0.5f, FixedFps = 60,
         }, at, along, "KillSparks");
-        // grey puff: ~8 m at once, ~14 m by 4 s, gone by 9-11 s; belongs to the air, not to any ship. Mid grey, not
-        // black: dark smoke over a dark sea cannot be seen from RTS height.
+        // grey puff: ~8 m at once, ~14 m by 4 s, gone by 9-11 s; belongs to the air, not to any ship. Light grey, not
+        // black: measured from 1000 m, a dark grey puff (albedo 0.26-0.55) could not be told from the dark sea.
         F.Burst(world, new F.Spec
         {
             Amount = 18, LifeMin = 7.5f, LifeMax = 11f, EmitBox = new Vector3(1.8f, 0, 0), Direction = Vector3.Up, Spread = 180f,
             SpeedMin = 2f, SpeedMax = 9f, Tau = 0.6f, Wind = wind, RiseStart = 0.8f, RiseEnd = 0.4f, Swirl = 0.6f,
             SizeStart = 3.5f, SizeEnd = 9f, SizeRand = 0.35f, GrowthPow = 2.5f, FadeIn = 0.03f, FadeOut = 0.55f, Opacity = 0.85f,
-            ColorStart = new Color(0.26f, 0.25f, 0.24f), ColorEnd = new Color(0.55f, 0.54f, 0.52f),
+            ColorStart = new Color(0.46f, 0.45f, 0.44f), ColorEnd = new Color(0.78f, 0.77f, 0.75f),
             Emission = 2f, EmissionDecay = 0.15f, EmissionCore = 0.7f, EmissionColor = new Color(1f, 0.4f, 0.1f),
             Roundness = 0.3f, Translucency = 0.25f, Density = 1.2f, Velocity = threatVel * 0.05f, Inherit = 1f,
-            VisibleRadius = 80f, EmitTime = 0.1f, SoftDistance = 1.5f, MinAngle = 0.005f,
+            VisibleRadius = 80f, EmitTime = 0.1f, SoftDistance = 1.5f, MinAngle = 0.014f,
         }, at, along, "KillPuff");
 
         // wreckage keeps 30-60 % of its speed and falls on along the track: the biggest piece trails smoke
@@ -441,7 +443,7 @@ public static class InterceptFx
             Vector3 scatter = b * new Vector3(Rng.RandfRange(-1f, 1f), 0f, Rng.RandfRange(-1f, 1f)) * 14f + Vector3.Up * Rng.RandfRange(-2f, 9f);
             var f = new Fragment
             {
-                Velocity = threatVel * Rng.RandfRange(0.3f, 0.6f) + scatter, Trail = i == 0, Hot = i == 0, Seed = Rng.Randf() * 0.4f,
+                Velocity = threatVel * Rng.RandfRange(0.3f, 0.6f) + scatter, Trail = i == 0, Hot = i == 0, TrailAmount = 1000, Seed = Rng.Randf() * 0.4f,
                 Mesh = pick.Mesh, MeshScale = i == 0 ? 1.1f : Rng.RandfRange(0.35f, 0.8f),
             };
             world.AddChild(f);
@@ -462,7 +464,7 @@ public static class InterceptFx
         {
             Amount = 2, LifeMin = 0.12f, LifeMax = 0.16f, EmitBox = new Vector3(0.2f, 0, 0), Spread = 180f, SpeedMin = 1f, SpeedMax = 3f, Tau = 0.3f,
             SizeStart = 1.0f, SizeEnd = 1.8f, FadeIn = 0.01f, FadeOut = 0.4f, Draw = F.Draw.Fireball, Heat = 8f, HeatBias = 0.1f,
-            VisibleRadius = 12f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.002f, SoftDistance = 0.5f,
+            VisibleRadius = 12f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.01f, SoftDistance = 0.5f,
         }, at, along, "MissFire");
         F.Burst(world, new F.Spec
         {
@@ -476,7 +478,7 @@ public static class InterceptFx
             Amount = 5, LifeMin = 2.2f, LifeMax = 3.2f, EmitBox = new Vector3(0.4f, 0, 0), Spread = 180f, SpeedMin = 1f, SpeedMax = 3f,
             Tau = 0.5f, Wind = F.WindVelocity(), RiseStart = 0.3f, SizeStart = 1.0f, SizeEnd = 2.6f, GrowthPow = 2.5f, FadeIn = 0.03f, FadeOut = 0.6f,
             Opacity = 0.6f, ColorStart = new Color(0.5f, 0.49f, 0.48f), ColorEnd = new Color(0.68f, 0.67f, 0.66f), Translucency = 0.4f,
-            Velocity = vel * 0.04f, Inherit = 1f, VisibleRadius = 30f, EmitTime = 0.05f, MinAngle = 0.0025f, SoftDistance = 0.8f,
+            Velocity = vel * 0.04f, Inherit = 1f, VisibleRadius = 30f, EmitTime = 0.05f, MinAngle = 0.008f, SoftDistance = 0.8f,
         }, at, along, "MissPuff");
     }
 }

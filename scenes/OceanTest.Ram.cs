@@ -11,7 +11,8 @@ namespace NavalWargame.Scenes;
 /// Point-defence (SeaRAM) test hooks. F9 sends a slow test missile at the LCS 2, F10 a fast one, and the ship's
 /// mount defends by itself. F11 switches the point defence of the F5 target ship on or off (off at start, so F5
 /// strikes still land). `-- --capture-ram [tag]` takes scripted review shots; RAM_RUN picks the part:
-/// launch (default), intercept, miss, salvo, logic (headless hit-chance and salvo statistics), sound.
+/// launch (default), intercept, miss, salvo, burst (the airburst alone, DIST = camera distance), logic (headless
+/// hit-chance and salvo statistics), sound.
 /// </summary>
 public partial class OceanTest
 {
@@ -151,7 +152,7 @@ public partial class OceanTest
 
         if (run == "launch")
         {
-            _ram.PkSlow = 1f;
+            _ram.RollOverride = 1f;
             _ram.Enabled = false;
             // pre-point: a far threat is tracked (mount slews onto it) but not yet engaged
             Missile m = SpawnInbound(false, 4200f);
@@ -178,7 +179,7 @@ public partial class OceanTest
 
         if (run == "intercept" || run == "miss")
         {
-            _ram.PkSlow = run == "miss" ? 0f : 1f;
+            _ram.RollOverride = run == "miss" ? 0f : 1f;
             Missile m = SpawnInbound(false, 3600f);
             while (rounds.Count == 0) await WaitFrames(1);
             float t0 = launchT[0];
@@ -224,10 +225,31 @@ public partial class OceanTest
             return;
         }
 
+        if (run == "burst")
+        {
+            // the kill airburst and the self-destruct puff by themselves (no flight to wait for), at RTS ranges
+            Vector3 at = s.GlobalPosition + threatDir * 700f + Vector3.Up * 10f;
+            Vector3 side = threatDir.Cross(Vector3.Up).Normalized();
+            float yawB = YawTo(side * 0.85f - threatDir * 0.5f);
+            float.TryParse(System.Environment.GetEnvironmentVariable("DIST") ?? "1000", out float dist);
+            _rig.SetView(at, yawB, dist, -35f);
+            await WaitFrames(4);
+            float tb = _gameT;
+            InterceptFx.Kill(this, at, -threatDir * 290f);
+            InterceptFx.SelfDestruct(this, at + side * dist * 0.2f, threatDir * 600f);
+            foreach (var (dt, nm) in new[] { (0.04f, "50_I0.04"), (0.15f, "51_I0.15"), (0.4f, "52_I0.4"), (1.5f, "53_I1.5"), (5f, "54_I5"), (11f, "55_I11") })
+            {
+                await UntilGame(tb + dt);
+                if (Want(nm[..2])) await RShot($"{tag}_{nm}_{dist:0}m", at, yawB, dist, -35f);
+            }
+            GetTree().Quit();
+            return;
+        }
+
         if (run == "salvo")
         {
             // a fast threat draws a salvo of 3: RTS views of the launch streaks, the coast and the burst
-            _ram.PkFast = 1f;
+            _ram.RollOverride = 1f;
             Missile m = SpawnInbound(true, 5200f);
             while (rounds.Count == 0) await WaitFrames(1);
             float t0 = launchT[0];

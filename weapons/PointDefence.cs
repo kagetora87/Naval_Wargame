@@ -61,6 +61,8 @@ public partial class PointDefenceLauncher : Node, IDefence
     /// <summary>Seconds without any track before the mount returns to its stowed pose.</summary>
     public float StowAfter = 6f;
     public bool Enabled = true;
+    /// <summary>Test runs only: the hit chance each round rolls against, without changing the doctrine's salvo size.</summary>
+    public float? RollOverride;
 
     /// <summary>The doctrine hook: decides when to fire and how many rounds. See <see cref="PointDefenceDoctrine"/>.</summary>
     public DoctrineHook Doctrine = PointDefenceDoctrine.Default;
@@ -281,7 +283,7 @@ public partial class PointDefenceLauncher : Node, IDefence
 
         var m = new Interceptor
         {
-            Name = "Interceptor", Track = t, Pk = Pk(t), Owner = this, TubeFrame = c.Mouth, TubeDir = dir, CarrierVelocity = shipVel,
+            Name = "Interceptor", Track = t, Pk = RollOverride ?? Pk(t), Owner = this, TubeFrame = c.Mouth, TubeDir = dir, CarrierVelocity = shipVel,
             Seed = _rng.Randf(),
         };
         World.AddChild(m);
