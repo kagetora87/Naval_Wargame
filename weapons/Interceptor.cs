@@ -475,10 +475,10 @@ public static class InterceptFx
         }, at, along, "MissSparks");
         F.Burst(world, new F.Spec
         {
-            Amount = 5, LifeMin = 2.2f, LifeMax = 3.2f, EmitBox = new Vector3(0.4f, 0, 0), Spread = 180f, SpeedMin = 1f, SpeedMax = 3f,
+            Amount = 7, LifeMin = 2.2f, LifeMax = 3.2f, EmitBox = new Vector3(0.4f, 0, 0), Spread = 180f, SpeedMin = 1f, SpeedMax = 3f,
             Tau = 0.5f, Wind = F.WindVelocity(), RiseStart = 0.3f, SizeStart = 1.0f, SizeEnd = 2.6f, GrowthPow = 2.5f, FadeIn = 0.03f, FadeOut = 0.6f,
-            Opacity = 0.6f, ColorStart = new Color(0.5f, 0.49f, 0.48f), ColorEnd = new Color(0.68f, 0.67f, 0.66f), Translucency = 0.4f,
-            Velocity = vel * 0.04f, Inherit = 1f, VisibleRadius = 30f, EmitTime = 0.05f, MinAngle = 0.008f, SoftDistance = 0.8f,
+            Opacity = 0.8f, ColorStart = new Color(0.6f, 0.59f, 0.58f), ColorEnd = new Color(0.8f, 0.79f, 0.78f), Translucency = 0.4f,
+            Velocity = vel * 0.04f, Inherit = 1f, VisibleRadius = 30f, EmitTime = 0.05f, MinAngle = 0.011f, SoftDistance = 0.8f,
         }, at, along, "MissPuff");
     }
 }
