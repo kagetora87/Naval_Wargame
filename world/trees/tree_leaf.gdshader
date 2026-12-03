@@ -17,6 +17,7 @@ void vertex() {
 	mw = model_weight(origin, CAMERA_POSITION_WORLD);
 	if (mw <= 0.0) VERTEX = vec3(0.0);
 	NORMAL = normalize(NORMAL + vec3(0.0, 0.7, 0.0));
+	VERTEX += tree_wind(VERTEX, COLOR, MODEL_MATRIX, TIME);
 	ao = COLOR.r;
 	tint = mix(vec3(1.06, 1.0, 0.82), vec3(0.88, 1.0, 1.04), INSTANCE_CUSTOM.r) * leaf_tone;
 }

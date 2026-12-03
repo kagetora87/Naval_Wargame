@@ -33,6 +33,9 @@ void vertex() {
 	vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), cross(view, right), smoothstep(0.25, 0.6, abs(view.y))));
 	float above = (centre.y - origin.y) * sqrt(max(1.0 - view.y * view.y, 0.0));
 	vec3 world = vec3(centre.x, origin.y, centre.z) + up * above + (right * VERTEX.x + up * VERTEX.y) * imp_radius * 2.0 * s;
+	// Same sway as the models: the quad's top follows the tip, its foot stays planted.
+	float tq = clamp(VERTEX.y + 0.5, 0.0, 1.0);
+	world += wind_sway(origin, TIME, tq) * s;
 	iw = 1.0 - model_weight(origin, CAMERA_POSITION_WORLD);
 	if (iw <= 0.0) world = vec3(0.0);
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;

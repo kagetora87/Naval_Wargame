@@ -13,7 +13,7 @@ namespace NavalWargame.World;
 /// </summary>
 public partial class TerrainWorld : Node3D
 {
-    private const int CacheVersion = 8;
+    private const int CacheVersion = 13;
 
     public TerrainGenerator Gen;
     public Roads Roads;
@@ -33,9 +33,9 @@ public partial class TerrainWorld : Node3D
     public void Generate()
     {
         ulong t0 = Time.GetTicksMsec();
-        Gen = new TerrainGenerator();
+        Gen = new TerrainGenerator(MapSeed());
         Roads = new Roads(Gen);
-        string cache = ProjectSettings.GlobalizePath($"user://terrain_cache_v{CacheVersion}.bin");
+        string cache = ProjectSettings.GlobalizePath($"user://terrain_cache_v{CacheVersion}_s{Gen.Seed}.bin");
         if (!LoadCache(cache))
         {
             Gen.Generate(s => GD.Print("terrain: " + s));
@@ -46,6 +46,14 @@ public partial class TerrainWorld : Node3D
         BuildTextures();
     }
 
+    /// <summary>Map seed: `-- --seed=N`, else env MAP_SEED, else 11.</summary>
+    public static int MapSeed()
+    {
+        foreach (string a in OS.GetCmdlineUserArgs())
+            if (a.StartsWith("--seed=") && int.TryParse(a[7..], out int s)) return s;
+        return int.TryParse(System.Environment.GetEnvironmentVariable("MAP_SEED"), out int e) ? e : 11;
+    }
+
     // --- cache --------------------------------------------------------------------------------
 
     private void SaveCache(string path)
@@ -53,7 +61,7 @@ public partial class TerrainWorld : Node3D
         using var fs = File.Create(path);
         using var bw = new BinaryWriter(fs);
         bw.Write(CacheVersion);
-        bw.Write(Gen.Sites.Count);
+        bw.Write(Gen.LayoutHash());
         foreach (float[] a in new[] { Gen.Heights, Gen.Flow, Gen.Deposit, Gen.Cliff, Gen.Flat, Roads.Mask })
         {
             var bytes = new byte[a.Length * 4];
@@ -67,6 +75,7 @@ public partial class TerrainWorld : Node3D
             bw.Write((int)r.Kind);
             bw.Write(r.HalfWidth);
             bw.Write(r.Length);
+            bw.Write(r.Depth);
             bw.Write(r.Points.Count);
             foreach (Vector3 p in r.Points)
             {
@@ -85,7 +94,7 @@ public partial class TerrainWorld : Node3D
             using var fs = File.OpenRead(path);
             using var br = new BinaryReader(fs);
             if (br.ReadInt32() != CacheVersion) return false;
-            if (br.ReadInt32() != Gen.Sites.Count) return false; // layout changed
+            if (br.ReadInt32() != Gen.LayoutHash()) return false; // layout changed (sites moved, added or removed)
             int n = TerrainGenerator.Res * TerrainGenerator.Res;
             float[] Read()
             {
@@ -104,7 +113,7 @@ public partial class TerrainWorld : Node3D
             int rc = br.ReadInt32();
             for (int k = 0; k < rc; k++)
             {
-                var r = new Roads.Road { Kind = (Roads.Kind)br.ReadInt32(), HalfWidth = br.ReadSingle(), Length = br.ReadSingle() };
+                var r = new Roads.Road { Kind = (Roads.Kind)br.ReadInt32(), HalfWidth = br.ReadSingle(), Length = br.ReadSingle(), Depth = br.ReadInt32() };
                 int pc = br.ReadInt32();
                 for (int j = 0; j < pc; j++) r.Points.Add(new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle()));
                 Roads.List.Add(r);
@@ -260,6 +269,7 @@ public partial class TerrainWorld : Node3D
             mat.SetShaderParameter("is_track", k == Roads.Kind.Track);
             AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         }
+        if (!OS.GetCmdlineUserArgs().Contains("--no-sites")) AddChild(new SitePlaceholders { Terrain = this });
     }
 
     // --- queries ------------------------------------------------------------------------------

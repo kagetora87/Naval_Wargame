@@ -54,7 +54,7 @@ public partial class OceanTest : Node3D
         GD.Print($"terrain generated in {Time.GetTicksMsec() - t0} ms");
         if (OS.GetCmdlineUserArgs().Contains("--terrain-preview"))
         {
-            TerrainPreview.Write(_islands.Gen, ProjectSettings.GlobalizePath("res://captures/terrain_preview.png"), 2048, _islands.Roads);
+            TerrainPreview.Write(_islands.Gen, ProjectSettings.GlobalizePath($"res://captures/terrain_preview_s{_islands.Gen.Seed}.png"), 2048, _islands.Roads);
             GetTree().Quit();
             return;
         }
@@ -119,6 +119,10 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunWakeCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--tree-clip"))
+        {
+            Callable.From(() => { _ = RunTreeClip(); }).CallDeferred();
         }
         else if (args.Contains("--capture-terrain"))
         {
@@ -515,6 +519,21 @@ public partial class OceanTest : Node3D
         GetTree().Quit();
     }
 
+    /// <summary>Tree sway clip: hold a low view over a wood edge for 6 s at the game wind (7.5 m/s),
+    /// then 6 s at a 15 m/s gale. Record with `--write-movie clip.avi --fixed-fps 30 -- --tree-clip`.</summary>
+    private async Task RunTreeClip()
+    {
+        await WaitFrames(20);
+        // View over the densest wood from 200 m, high enough (100 m up) to clear uphill canopy.
+        Vector3 wood = _islands.Forest?.DensestWood() ?? Vector3.Zero;
+        _rig.SetView(wood, 40f, 200f, -30f);
+        await WaitSeconds(6f);
+        Wind.Speed = 15f;
+        _islands.Forest?.ApplyWind();
+        await WaitSeconds(6f);
+        GetTree().Quit();
+    }
+
     private static float YawTo(Vector3 dir) => Mathf.RadToDeg(Mathf.Atan2(dir.X, dir.Z));
 
     /// <summary>Frame time with the LCS 2 model shown, hidden, shown again, at a close and an RTS view (one run, A/B/A).</summary>
@@ -619,12 +638,32 @@ public partial class OceanTest : Node3D
         string[] args = OS.GetCmdlineUserArgs();
         string tag = args.Length > 1 ? args[^1] : "t1";
         string only = System.Environment.GetEnvironmentVariable("SHOTS") ?? "";
-        bool Want(string k) => only == "" || only.Contains(k);
+        bool Want(string k) => only == "" || System.Array.IndexOf(only.Split(','), k) >= 0;
+        // TDEBUG="3,4,5": repeat the chosen shots in each terrain debug view (see terrain.gdshader).
+        string dbg = System.Environment.GetEnvironmentVariable("TDEBUG") ?? "";
+        if (dbg != "")
+        {
+            string baseTag = tag;
+            foreach (string m in ("0," + dbg).Split(','))
+            {
+                _islands.Material.SetShaderParameter("debug_view", int.Parse(m));
+                tag = $"{baseTag}_d{m}";
+                await TerrainShots(tag, Want);
+            }
+            GetTree().Quit();
+            return;
+        }
+        await TerrainShots(tag, Want);
+        GetTree().Quit();
+    }
+
+    private async Task TerrainShots(string tag, System.Func<string, bool> Want)
+    {
         TerrainGenerator g = _islands.Gen;
         Vector2 P(string site) => g.Sites.Find(x => x.Name == site)?.Pos ?? Vector2.Zero;
         Vector3 F(Vector2 p) => new(p.X, Mathf.Max(_islands.HeightAt(p), 0f), p.Y);
         if (Want("1")) await Shot($"{tag}_01_strategic", new Vector3(0, 0, 0), -20f, 30000f, -62f);
-        if (Want("2")) await Shot($"{tag}_02_rts_massif", F(P("A base").Lerp(P("A ridge radar"), 0.4f)), 160f, 6500f, -34f);
+        if (Want("2")) await Shot($"{tag}_02_rts_massif", F(P("A base").Lerp(P("A radar"), 0.4f)), 160f, 6500f, -34f);
         if (Want("3"))
         {
             Vector2 c = _islands.CoastNear(new Vector2(2600, -1500));
@@ -643,6 +682,20 @@ public partial class OceanTest : Node3D
         }
         if (Want("6")) await Shot($"{tag}_06_harbour", F(P("B base").Lerp(P("B harbour"), 0.5f)), 200f, 2600f, -32f);
         if (Want("7")) await Shot($"{tag}_07_table", F(P("C plateau")), 250f, 9000f, -28f);
-        GetTree().Quit();
+        if (Want("8"))
+        {
+            // Road junction close-up: the end of the first branch road.
+            var j = _islands.Roads.List.Find(r => r.Depth >= 1);
+            if (j != null) await Shot($"{tag}_08_junction", j.Points[^1], 120f, 260f, -38f);
+        }
+        if (Want("9")) await Shot($"{tag}_09_depot_missile", F(P("A depot").Lerp(P("A missile 1"), 0.5f)), 30f, 4200f, -40f);
+        // Site close-ups (placeholder buildings and how the roads meet them).
+        if (Want("10")) await Shot($"{tag}_10_base", F(P("A base")), 35f, 1500f, -38f);
+        if (Want("11")) await Shot($"{tag}_11_harbour", F(P("A harbour")), 200f, 1100f, -34f);
+        if (Want("12")) await Shot($"{tag}_12_shipyard", F(P("A shipyard")), 140f, 1100f, -34f);
+        if (Want("13")) await Shot($"{tag}_13_radar", F(P("A radar")), 60f, 600f, -52f);
+        if (Want("14")) await Shot($"{tag}_14_missile", F(P("A missile 1")), 250f, 450f, -45f);
+        if (Want("15")) await Shot($"{tag}_15_depot", F(P("A depot")), 300f, 900f, -40f);
+        if (Want("16")) await Shot($"{tag}_16_pier", F(P("A pier")), 110f, 600f, -30f);
     }
 }
