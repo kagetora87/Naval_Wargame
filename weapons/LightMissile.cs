@@ -110,7 +110,7 @@ public partial class LightMissile : Node3D
             SpeedMin = 1f, SpeedMax = 4f, Inherit = 0.05f, Tau = 0.9f, Wind = F.WindVelocity(0.8f), RiseStart = 0.2f, RiseEnd = 0.4f, Swirl = 0.35f,
             SizeStart = 0.55f, SizeEnd = 2.7f, SizeRand = 0.3f, GrowthPow = 3f, FadeIn = 0.04f, FadeOut = 0.5f, Opacity = 0.7f,
             ColorStart = new Color(0.86f, 0.86f, 0.84f), ColorEnd = new Color(0.82f, 0.82f, 0.81f),
-            Emission = 3f, EmissionDecay = 0.08f, EmissionColor = new Color(1f, 0.6f, 0.25f), Roundness = 0.5f, Translucency = 0.55f,
+            Emission = 3f, EmissionDecay = 0.02f, EmissionColor = new Color(1f, 0.6f, 0.25f), Roundness = 0.5f, Translucency = 0.55f,
             VisibleRadius = 700f, MinAngle = 0.0032f, SoftDistance = 0.5f, FixedFps = 60,
         }, "LightBoostTrail");
         _ex.AddChild(_trail);
@@ -122,7 +122,7 @@ public partial class LightMissile : Node3D
             SpeedMin = 1f, SpeedMax = 3f, Inherit = 0.05f, Tau = 0.9f, Wind = F.WindVelocity(0.8f),
             SizeStart = 0.5f, SizeEnd = 1.3f, SizeRand = 0.2f, GrowthPow = 2f, FadeIn = 0.02f, FadeOut = 0.6f, Opacity = 0.6f,
             ColorStart = new Color(0.9f, 0.89f, 0.86f), ColorEnd = new Color(0.84f, 0.84f, 0.83f),
-            Emission = 3f, EmissionDecay = 0.12f, EmissionColor = new Color(1f, 0.6f, 0.25f), Roundness = 0.5f, Translucency = 0.55f,
+            Emission = 3f, EmissionDecay = 0.03f, EmissionColor = new Color(1f, 0.6f, 0.25f), Roundness = 0.5f, Translucency = 0.55f,
             VisibleRadius = 700f, MinAngle = 0.0032f, SoftDistance = 0.5f, FixedFps = 60,
         }, "LightBoostCore");
         _ex.AddChild(_core);

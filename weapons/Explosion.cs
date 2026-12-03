@@ -414,7 +414,8 @@ public partial class ShipFire : Node3D
         AddChild(_column);
         _low = Fx.Fx.Make(new Fx.Fx.Spec
         {
-            Amount = (int)Mathf.Max(10, 40 * k), LifeMin = 6f * ks, LifeMax = 9f * ks, EmitBox = box * 1.2f, EmitSphere = false, Direction = vent, Spread = 30f,
+            // small fires: enough puffs to overlap on a ship under way (10 gave separate dark blobs along the hull)
+            Amount = k < 0.2f ? 40 : (int)Mathf.Max(10, 40 * k), LifeMin = 6f * ks, LifeMax = 9f * ks, EmitBox = box * 1.2f, EmitSphere = false, Direction = vent, Spread = 30f,
             SpeedMin = 2f * ks, SpeedMax = 4f * ks, Tau = 1.5f, Wind = Fx.Fx.WindVelocity(0.9f), RiseStart = 4f * ks, RiseEnd = 4f * ks, Swirl = 0.8f * ks,
             SizeStart = 3f * ks, SizeEnd = 9f * ks, FadeIn = 0.3f, FadeOut = 0.5f, Opacity = 0.9f,
             ColorStart = new Color(0.1f, 0.09f, 0.08f), ColorEnd = new Color(0.2f, 0.19f, 0.18f),
