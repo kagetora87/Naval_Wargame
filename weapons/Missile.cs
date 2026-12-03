@@ -219,6 +219,12 @@ public partial class Missile : Node3D
             left -= h;
             Step(h);
         }
+        // trails once per rendered frame with the whole frame's movement, so the puffs of one frame spread
+        // over the full segment (per-sub-step calls left only the last 20 ms covered: beaded trails)
+        if (!IsInstanceValid(this) || IsQueuedForDeletion()) return;
+        float fd = (float)delta;
+        foreach (var e in new[] { _trail, _sparks, _sustTrail })
+            if (e != null && IsInstanceValid(e)) e.Trail(fd);
     }
 
     private void Step(float dt)
@@ -370,8 +376,6 @@ public partial class Missile : Node3D
 
     private void UpdateFx(float dt)
     {
-        if (_trail != null) { _trail.Trail(dt); _sparks.Trail(dt); }
-        _sustTrail.Trail(dt);
         if (_inFlight) return;
         if (T > BurnTime - 0.2f && _burnFade > 0f)
         {
