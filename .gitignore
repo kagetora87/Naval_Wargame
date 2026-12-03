@@ -3,3 +3,4 @@
 /build/
 /captures/*.csv
 /captures/*.translation
+/captures/**/*.import
