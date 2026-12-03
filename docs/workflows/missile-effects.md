@@ -38,7 +38,11 @@ sea). First used for the Naval Strike Missile from the LCS 2's NSM racks. Spec: 
 6. **Look captures.** `--fixed-fps 30` makes shot times game seconds on any GPU.
    `NSM_RUN=launch` (ignition, exit, boost side views, separation, launcher cloud at 8/14/24 s, the fired cell) and
    `NSM_RUN=impact` (a missile spawned 1.7 km out; shots from I+0.04 s to I+24 s at 300 m, top-down, 800 m, 2 km).
-   In the cloud add `NSM_NOLAND=1` (land costs minutes per frame on the software GPU).
+   In the cloud add `NSM_NOLAND=1` (land costs minutes per frame on the software GPU). `SHOTS=abc` (launch letters
+   a-m, impact numbers 20-29) limits a run; a launch run with only a-c quits right after them.
+   `NSM_RUN=fxtest` fires isolated bursts side by side for A/B checks; `NSM_RUN=probe` prints every cell's mouth,
+   axis and round geometry (headless), and with `NSM_DECALTEST=1` (rendered) shows test decals at a cell and on deck.
+   On the PC (real GPU, land on), the same runs take ~25 s each at 1920x1080.
 7. **Critics.** Up to 2 Fable 5.2 passes on in-game images with the references and the bar.
 8. **FPS.** On Takeru's PC, release build, salvo launch and impact A/B.
 
@@ -52,3 +56,18 @@ sea). First used for the Naval Strike Missile from the LCS 2's NSM racks. Spec: 
   pursue the predicted intercept until the nose is on, then track the line to it with a critically damped
   cross-track loop, and give the weave as a commanded offset; blend the hand-over over 1.5 s.
 - Fixed sub-steps (20 ms) in the missile's own process keep the flight the same at any frame rate or time scale.
+  But call the trail emitters' `Trail()` once per rendered frame with the frame's delta (not per sub-step), and let
+  moving emitters step every frame (`Trail()` clears `FixedFps`); otherwise each frame's puffs bunch up and the trail
+  turns into beads.
+- Godot's `explosiveness` is a fraction of the lifetime, so a 26 s smoke burst at 0.75 trickles out over 6.5 s and
+  never reads as a burst. Bursts take `EmitTime` (seconds) instead; `Fx.Burst` converts it.
+- `_Ready` runs inside `AddChild`: set `TopLevel`/`Position` before adding effect nodes, or they start at the origin.
+- While in the canister, orient the missile along the cell axis and move it in the cell's frame. Orienting by ground
+  velocity let the ship's own speed skew it ~25 deg through the canister walls.
+- The ship moves ~11 m/s. Smoke that should hang around the launcher leaks from points fixed to the cell and
+  inherits most of the ship's velocity (long `Tau`), or it is left 100 m astern within seconds. Capture shots must
+  read the cell position at shot time.
+- Dark smoke over a dark sea vanishes from RTS height: keep impact smoke albedo >= 0.17 at the base, ~0.45 at the top,
+  and low `Roundness` so the atlas lobes light up.
+- Soot decals need a surface: the cell interior is black and the lid covers the lip, so the ring must reach ~0.55 m
+  out onto the lip and the neighbouring lids.
