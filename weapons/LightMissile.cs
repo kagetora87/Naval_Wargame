@@ -53,7 +53,7 @@ public partial class LightMissile : Node3D
 
     private Node3D _model, _ex;
     private MeshInstance3D _far, _flameOuter, _flameCore;
-    private F.Emitter _trail, _sparks, _thin, _glow;
+    private F.Emitter _trail, _core, _sparks, _thin, _glow;
     private F.FlashLight _light;
     private AudioStreamPlayer3D _flightSfx;
     private const float FarMinAngle = 0.002f;
@@ -114,6 +114,18 @@ public partial class LightMissile : Node3D
             VisibleRadius = 700f, MinAngle = 0.0032f, SoftDistance = 0.5f, FixedFps = 60,
         }, "LightBoostTrail");
         _ex.AddChild(_trail);
+        // The trail's young puffs are smaller than the gap between them at flight speed, so right behind the
+        // missile they read as beads. A dense short-lived core fills the first ~100 m until the puffs have grown.
+        _core = F.Make(new F.Spec
+        {
+            Amount = 1800, LifeMin = 0.45f, LifeMax = 0.7f, EmitBox = new Vector3(0.05f, 0, 0), Direction = Vector3.Back, Spread = 10f,
+            SpeedMin = 1f, SpeedMax = 3f, Inherit = 0.05f, Tau = 0.9f, Wind = F.WindVelocity(0.8f),
+            SizeStart = 0.5f, SizeEnd = 1.3f, SizeRand = 0.2f, GrowthPow = 2f, FadeIn = 0.02f, FadeOut = 0.6f, Opacity = 0.6f,
+            ColorStart = new Color(0.9f, 0.89f, 0.86f), ColorEnd = new Color(0.84f, 0.84f, 0.83f),
+            Emission = 3f, EmissionDecay = 0.12f, EmissionColor = new Color(1f, 0.6f, 0.25f), Roundness = 0.5f, Translucency = 0.55f,
+            VisibleRadius = 700f, MinAngle = 0.0032f, SoftDistance = 0.5f, FixedFps = 60,
+        }, "LightBoostCore");
+        _ex.AddChild(_core);
         _sparks = F.Make(new F.Spec
         {
             Amount = 30, LifeMin = 0.15f, LifeMax = 0.35f, EmitBox = new Vector3(0.04f, 0, 0), Direction = Vector3.Back, Spread = 14f,
@@ -125,9 +137,9 @@ public partial class LightMissile : Node3D
         // After burnout: a faint grey-brown haze line, 2-3 s long, readable from RTS height as a 1 px line.
         _thin = F.Make(new F.Spec
         {
-            Amount = 420, LifeMin = 2f, LifeMax = 3f, EmitBox = new Vector3(0.03f, 0, 0), Direction = Vector3.Back, Spread = 8f,
-            SpeedMin = 0.5f, SpeedMax = 2f, Tau = 0.8f, Wind = F.WindVelocity(0.8f), SizeStart = 0.14f, SizeEnd = 0.55f, GrowthPow = 2f,
-            FadeIn = 0.05f, FadeOut = 0.7f, Opacity = 0.13f, ColorStart = new Color(0.56f, 0.53f, 0.5f), ColorEnd = new Color(0.62f, 0.6f, 0.58f),
+            Amount = 1800, LifeMin = 2f, LifeMax = 3f, EmitBox = new Vector3(0.03f, 0, 0), Direction = Vector3.Back, Spread = 8f,
+            SpeedMin = 0.5f, SpeedMax = 2f, Tau = 0.8f, Wind = F.WindVelocity(0.8f), SizeStart = 0.4f, SizeEnd = 0.8f, GrowthPow = 2f,
+            FadeIn = 0.05f, FadeOut = 0.7f, Opacity = 0.1f, ColorStart = new Color(0.56f, 0.53f, 0.5f), ColorEnd = new Color(0.62f, 0.6f, 0.58f),
             VisibleRadius = 3000f, MinAngle = 0.0014f, FixedFps = 60,
         }, "LightThinTrail");
         _ex.AddChild(_thin);
@@ -160,7 +172,7 @@ public partial class LightMissile : Node3D
         _runH = S.TerminalAltitude > 0f ? S.TerminalAltitude : Target != null ? Mathf.Clamp(Target.Beam * 0.3f, 1.2f, 5f) : 3f;
         Orient(_tubeDir);
         _flameOuter.Visible = _flameCore.Visible = false;
-        _trail.Emitting = _sparks.Emitting = _glow.Emitting = true;
+        _trail.Emitting = _core.Emitting = _sparks.Emitting = _glow.Emitting = true;
         _trail.ResetTrail();
         if (_inFlight)
         {
@@ -171,7 +183,7 @@ public partial class LightMissile : Node3D
             _glowT = 10f;
             _gamma = Mathf.Asin(Mathf.Clamp(_tubeDir.Y, -1f, 1f));
             _psi = Mathf.Atan2(_tubeDir.X, -_tubeDir.Z);
-            _trail.Emitting = _sparks.Emitting = _glow.Emitting = false;
+            _trail.Emitting = _core.Emitting = _sparks.Emitting = _glow.Emitting = false;
             _light.QueueFree();
             _light = null;
             _thin.Emitting = true;
@@ -219,6 +231,7 @@ public partial class LightMissile : Node3D
         if (_done || !IsInstanceValid(this) || IsQueuedForDeletion()) return;
         float fd = (float)delta;
         if (_trail != null && IsInstanceValid(_trail)) _trail.Trail(fd);
+        if (_core != null && IsInstanceValid(_core)) _core.Trail(fd);
         if (_sparks != null && IsInstanceValid(_sparks)) _sparks.Trail(fd);
         _thin.Trail(fd);
         if (_glow != null && IsInstanceValid(_glow)) _glow.Trail(fd);
@@ -390,7 +403,7 @@ public partial class LightMissile : Node3D
             if (_burnFade <= 0f)
             {
                 _burnt = true;
-                _trail.Emitting = _sparks.Emitting = false;
+                _trail.Emitting = _core.Emitting = _sparks.Emitting = false;
                 _flameOuter.Visible = _flameCore.Visible = false;
                 _light?.QueueFree();
                 _light = null;
