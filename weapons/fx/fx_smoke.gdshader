@@ -17,6 +17,9 @@ uniform float soft_distance = 2.0;
 uniform float near_fade = 2.0;
 uniform float min_angle = 0.0025;     // keep at least this angular size (RTS distance readability)
 uniform float density = 1.0;
+uniform float far_boost = 1.0;        // extra opacity far away (readability from RTS height), full at far_end
+uniform float far_start = 300.0;
+uniform float far_end = 1500.0;
 
 varying float v_age;
 varying float v_rot;
@@ -62,5 +65,6 @@ void fragment() {
 	sv.xyz /= sv.w;
 	float soft = clamp((VERTEX.z - sv.z) / soft_distance, 0.0, 1.0);
 	float near = smoothstep(near_fade * 0.5, near_fade * 2.0, -VERTEX.z);
-	ALPHA = clamp(tex.a * COLOR.a * density, 0.0, 1.0) * soft * near;
+	float far_k = mix(1.0, far_boost, smoothstep(far_start, far_end, -VERTEX.z));
+	ALPHA = clamp(tex.a * COLOR.a * density * far_k, 0.0, 1.0) * soft * near;
 }

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ChaffSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/ChaffSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Chaff"
+AffectedSeekerTypes = PackedStringArray("NSM")
+SeductionChance = 1.0
+SeekerReach = 15000.0
+FireRangeSubsonic = 5556.0
+FireRangeSupersonic = 9260.0
+FireAtAllThreats = true
+RoundsPerResponse = 1
+RoundInterval = 0.25
+MuzzleSpeed = 34.0
+BurstHeight = 30.5
+BloomTime = 2.0
+HangTime = 30.0
+CloudWidth = 40.0
+SinkRate = 0.4
+FarBoost = 1.6

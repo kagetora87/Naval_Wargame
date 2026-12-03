@@ -5,9 +5,6 @@ using NavalWargame.Ships;
 
 namespace NavalWargame.Weapons;
 
-/// <summary>How an incoming projectile finds its target. Decoys care: chaff works on radar seekers only.</summary>
-public enum SeekerKind { Radar, ElectroOptical }
-
 /// <summary>
 /// Anything in flight that a ship's defences may react to (missiles now; rockets, shells, drones later).
 /// Implement it, then call <see cref="ThreatPicture.Register"/> on launch and <see cref="ThreatPicture.Unregister"/>
@@ -19,10 +16,27 @@ public interface IThreat
     Vector3 ThreatVelocity { get; }
     /// <summary>The ship it is flying at, or null if unknown (then closest approach decides who is threatened).</summary>
     Ship ThreatTarget { get; }
-    SeekerKind Seeker { get; }
+    /// <summary>Free-text seeker type (the seeker-type hook). Decoys compare it with their list of types they fool,
+    /// e.g. <see cref="ChaffSettings.AffectedSeekerTypes"/>. Entered by the designer in each weapon's settings.</summary>
+    string SeekerType { get; }
     bool ThreatAlive { get; }
     /// <summary>Destroyed in the air by a defence. Returns false if it was already gone.</summary>
     bool Destroy(Vector3 at);
+    /// <summary>Already lured onto a decoy (it no longer homes on its ship).</summary>
+    bool Seduced { get; }
+    /// <summary>Lure the seeker onto a decoy. Returns false if it cannot be lured now (already seduced, gone).</summary>
+    bool Seduce(IDecoy decoy);
+}
+
+/// <summary>Something a seeker can be lured onto (a chaff cloud). A seduced missile steers at
+/// <see cref="DecoyPosition"/>, flies through it and tells the decoy with <see cref="Passed"/>.</summary>
+public interface IDecoy
+{
+    Vector3 DecoyPosition { get; }
+    float DecoyRadius { get; }
+    bool DecoyAlive { get; }
+    /// <summary>A seduced projectile has just flown through (point, flight direction, speed).</summary>
+    void Passed(Vector3 at, Vector3 dir, float speed);
 }
 
 /// <summary>One incoming projectile as a ship sees it. Refreshed every frame by the ship's <see cref="ThreatPicture"/>;
@@ -36,7 +50,7 @@ public sealed class Track
     /// <summary>Game seconds since this ship first held the track.</summary>
     public float Age;
     public bool Fast => Speed >= ThreatPicture.FastSpeed;
-    public SeekerKind Seeker => Threat.Seeker;
+    public string SeekerType => Threat.SeekerType;
     public bool Alive => Threat != null && Threat.ThreatAlive;
 
     // ---- engagement bookkeeping (any defence)

@@ -6,11 +6,13 @@ namespace NavalWargame.Weapons;
 /// <summary>The missile as an incoming projectile for ship defences (see Threats.cs).</summary>
 public partial class Missile : IThreat
 {
-    /// <summary>NSM homes on an imaging infrared picture, so chaff does nothing to it.</summary>
-    public SeekerKind Seeker { get; set; } = SeekerKind.ElectroOptical;
+    /// <summary>Seeker-type hook: a free-text type from the weapon's settings (<see cref="NsmSettings.SeekerType"/>).
+    /// Decoys fool a missile only when its type is on their list.</summary>
+    public string SeekerType { get; set; } = NsmSettings.Default.SeekerType;
     public Vector3 ThreatPosition => GlobalPosition;
     public Vector3 ThreatVelocity => Velocity;
-    public Ship ThreatTarget => Target;
+    /// <summary>Null once a decoy has pulled the missile off: it no longer homes on that ship.</summary>
+    public Ship ThreatTarget => Seduced ? null : Target;
     public bool ThreatAlive => IsInstanceValid(this) && !_done && IsInsideTree();
 
     public override void _EnterTree() => ThreatPicture.Register(this);

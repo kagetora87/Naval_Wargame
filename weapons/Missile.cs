@@ -27,6 +27,12 @@ public partial class Missile : Node3D
     public float Seed;
     /// <summary>Velocity of the launching ship; the missile rides it while in the canister.</summary>
     public Vector3 CarrierVelocity;
+    /// <summary>Distance (m) the missile can fly; past it the fuel is gone and it noses over into the sea.</summary>
+    public float MaxRange = NsmSettings.Default.MaxRange;
+    /// <summary>Distance flown so far (m).</summary>
+    public float Flown { get; private set; }
+    /// <summary>Called when the missile runs out of fuel and splashes (no warhead). Default: a water splash.</summary>
+    public Action<Missile, Vector3> Ditched;
 
     // state
     public float T { get; private set; }
@@ -277,7 +283,13 @@ public partial class Missile : Node3D
         bool terminal = false;
         Vector3 aim;
         float distT = 1e9f;
-        if (_wp < Waypoints.Count)
+        float? hOverride = null;
+        if (_lure != DecoyState.None)
+        {
+            aim = DecoyGuidance(pos, out float hDecoy);
+            hOverride = hDecoy;
+        }
+        else if (_wp < Waypoints.Count)
         {
             aim = Waypoints[_wp];
             Vector2 to = new(aim.X - pos.X, aim.Z - pos.Z);
@@ -294,12 +306,14 @@ public partial class Missile : Node3D
             aim = Target != null ? Target.GlobalPosition : pos + DirOf(_psi, 0) * 1000f;
             terminal = true;
         }
-        if (Target != null) distT = new Vector2(Target.GlobalPosition.X - pos.X, Target.GlobalPosition.Z - pos.Z).Length();
+        if (Target != null && _lure == DecoyState.None) distT = new Vector2(Target.GlobalPosition.X - pos.X, Target.GlobalPosition.Z - pos.Z).Length();
 
         float aLimit = (_onLine ? 6f : 4f) * G;
         float aCmd;
         if (t < 0.5f)
             aCmd = 0f;                                         // hold the launch line while the missile clears the ship
+        else if (_lure is DecoyState.Through or DecoyState.Ditching)
+            aCmd = 0f;                                         // straight on along the line through the cloud
         else if (terminal && Target != null)
         {
             // Predicted intercept point (target moves slowly; one iteration is enough).
@@ -341,7 +355,11 @@ public partial class Missile : Node3D
         // vertical: pitch program in boost, then critically damped altitude hold
         float h = pos.Y;
         float gammaCmd;
-        if (t < 0.3f) gammaCmd = _gamma;
+        if (_lure == DecoyState.Ditching)
+            gammaCmd = Mathf.DegToRad(-12f);                     // fuel gone: nose over into the sea
+        else if (hOverride is float hd && t >= 1.6f)
+            gammaCmd = Mathf.Clamp(Mathf.Atan2(hd - h, Speed * 2.5f), Mathf.DegToRad(-5f), Mathf.DegToRad(8f));
+        else if (t < 0.3f) gammaCmd = _gamma;
         else if (t < 1.6f)
             gammaCmd = Mathf.Lerp(Mathf.DegToRad(22f), 0f, Mathf.SmoothStep(0f, 1f, (t - 0.3f) / 1.3f));
         else
@@ -361,6 +379,12 @@ public partial class Missile : Node3D
         pos += Velocity * dt;
         GlobalPosition = pos;
         Orient(dt);
+        if (Phase != "tube") Flown += Speed * dt;
+        if (Flown >= MaxRange && _lure != DecoyState.Ditching)
+        {
+            _lure = DecoyState.Ditching;
+            GD.Print($"NSM fuel out t={t:0.00} flown={Flown:0} m at {pos}");
+        }
 
         Log?.AppendLine($"{t:0.000},{pos.X:0.00},{pos.Y:0.00},{pos.Z:0.00},{_aLat / G:0.000},{Phase},{Speed:0.0},{Mathf.RadToDeg(_bank):0.0}");
 
@@ -381,7 +405,67 @@ public partial class Missile : Node3D
                 return;
             }
         }
-        if (pos.Y < 0.3f && t > 1f) Finish(new Vector3(pos.X, 0, pos.Z), Velocity.Normalized(), false);
+        if (pos.Y < 0.3f && t > 1f)
+        {
+            if (_lure == DecoyState.Ditching) Ditch(new Vector3(pos.X, 0, pos.Z));
+            else Finish(new Vector3(pos.X, 0, pos.Z), Velocity.Normalized(), false);
+        }
+    }
+
+    // ---------------------------------------------------------------- decoys
+    private enum DecoyState { None, Lured, Through, Ditching }
+    private DecoyState _lure = DecoyState.None;
+    private IDecoy _decoy;
+    private Vector3 _decoyLast;
+
+    public bool Seduced => _lure != DecoyState.None;
+
+    public bool Seduce(IDecoy decoy)
+    {
+        if (_done || _lure != DecoyState.None || decoy == null || !decoy.DecoyAlive) return false;
+        _decoy = decoy;
+        _decoyLast = decoy.DecoyPosition;
+        _lure = DecoyState.Lured;
+        _onLine = false;
+        GD.Print($"NSM seduced by decoy t={T:0.00} at {GlobalPosition} decoy {_decoyLast} range {GlobalPosition.DistanceTo(_decoyLast):0} m");
+        return true;
+    }
+
+    /// <summary>Steers at the decoy's centre (climbing to it if needed); once the cloud is behind, holds the
+    /// heading it flew through on at cruise height until the fuel is gone.</summary>
+    private Vector3 DecoyGuidance(Vector3 pos, out float hTarget)
+    {
+        hTarget = CruiseAlt;
+        if (_lure != DecoyState.Lured) return pos + DirOf(_psi, 0) * 1000f;
+        if (_decoy != null && _decoy.DecoyAlive) _decoyLast = _decoy.DecoyPosition;
+        Vector3 c = _decoyLast;
+        Vector3 fwd = DirOf(_psi, _gamma);
+        Vector3 rel = c - pos;
+        float r = _decoy?.DecoyRadius ?? 10f;
+        hTarget = Mathf.Clamp(c.Y, CruiseAlt, 80f);
+        // behind us now (or we are inside it and it starts to fall behind): through
+        if (rel.Dot(fwd) < 0f && rel.Length() < Mathf.Max(3f * r, 60f) || rel.Dot(fwd) < -200f)
+        {
+            _lure = DecoyState.Through;
+            GD.Print($"NSM through decoy t={T:0.00} at {pos} miss {(rel - fwd * rel.Dot(fwd)).Length():0.0} m from centre");
+            if (_decoy != null && _decoy.DecoyAlive) _decoy.Passed(pos, fwd, Speed);
+            _decoy = null;
+            hTarget = CruiseAlt;
+            return pos + DirOf(_psi, 0) * 1000f;
+        }
+        return c;
+    }
+
+    /// <summary>Out of fuel: a plain splash where it hits the sea, no warhead.</summary>
+    private void Ditch(Vector3 at)
+    {
+        Node world = GetParent();
+        if (Ditched != null) Ditched(this, at);
+        else Splash.Water(world, at, 1.6f);
+        Action<Missile, Vector3, Vector3, bool> keep = Impact;
+        Impact = null;                       // not a warhead impact
+        Finish(at, Velocity.Normalized(), false);
+        Impact = keep;
     }
 
     private float _burnFade = 1f;

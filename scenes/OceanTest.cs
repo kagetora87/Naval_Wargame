@@ -98,6 +98,7 @@ public partial class OceanTest : Node3D
         SetupNsm();
         SetupLightMissile();
         SetupPointDefence();
+        SetupChaff();
 
         _hud = new Label { Position = new Vector2(16, 12) };
         _hud.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.9f));
@@ -141,6 +142,11 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunLightMissileCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-chaff"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunChaffCapture(); }).CallDeferred();
         }
         else if (args.Contains("--capture-ram"))
         {
@@ -221,7 +227,7 @@ public partial class OceanTest : Node3D
         _fpsSamples.Add((float)Engine.GetFramesPerSecond());
         if (_hud.Visible)
             _hud.Text = $"FPS {Engine.GetFramesPerSecond():0}   altitude {(int)_rig.Camera.GlobalPosition.Y} m   fleet {_fleetKnots:0} kn ([ ])   F4 bow splash   F5 fire NSM   F6 {_lm?.Settings?.DisplayName ?? "light missile"} at TEST boat   F7 at ship   F3 debug view\n" +
-                $"F9 inbound slow missile   F10 inbound fast missile   F11 target ship defence{RamHud()}\n" +
+                $"F9 inbound slow missile   F10 inbound fast missile   F11 target ship defence{RamHud()}{ChaffHud()}\n" +
                 "WASD pan · wheel zoom · Q/E or MMB rotate";
     }
 
@@ -244,6 +250,7 @@ public partial class OceanTest : Node3D
             if (key.Keycode == Key.F9 && !key.Echo) SpawnInbound(false);
             if (key.Keycode == Key.F10 && !key.Echo) SpawnInbound(true);
             if (key.Keycode == Key.F11 && !key.Echo) ToggleTargetDefence();
+            if (key.Keycode == Key.F12 && !key.Echo) ToggleOwnPointDefence();
         }
     }
 

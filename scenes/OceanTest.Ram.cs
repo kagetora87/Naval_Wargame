@@ -53,6 +53,7 @@ public partial class OceanTest
     {
         if (_ramTarget == null) return;
         _ramTarget.Enabled = !_ramTarget.Enabled;
+        if (_chaffTarget != null) _chaffTarget.Enabled = _ramTarget.Enabled;
         GD.Print($"Target ship point defence {(_ramTarget.Enabled ? "ON" : "OFF")}");
     }
 
