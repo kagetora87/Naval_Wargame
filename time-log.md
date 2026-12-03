@@ -112,3 +112,7 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-03 | Add Hellfire-style light missile | Takeru's asks: flight parameters (boost, midcourse, terminal) and display name as settings | 6 |
 | 2026-12-03 | Add Hellfire-style light missile | Cloud render round 1 (launch, boat; ~35 min of software rendering in the background) and fixes: trail density, door timer on game time, pink small-fire smoke; workflow write-up | 40 |
 | 2026-12-03 | Add Hellfire-style light missile | Merge main (point defence, exit-crash fix; 2 conflicts), cloud render round 2 (cells, launch, ship, miss, boat; ~65 min in the background), low aim-point fix, headless salvo check 6/6 | 75 |
+| 2026-12-03 | Add Hellfire-style light missile | PC capture run 1 (5 runs, 47 pictures, fps run; branch switch and back) and fetching the pictures | 12 |
+| 2026-12-03 | Add Hellfire-style light missile | Critic round 1 (Fable, 47 PC pictures vs spec; 11 findings, 6 kept) | 2 |
+| 2026-12-03 | Add Hellfire-style light missile | Critic round 1 fixes: near-nozzle trail core, thin trail, nozzle glow, residue ring on fired cells (decal sat below the divider tops), debris reach, small-fire smoke; 3 cloud check renders (~20 min in the background) | 33 |
+| 2026-12-03 | Add Hellfire-style light missile | PC capture run 2 (main fps baseline, 5 runs, 47 pictures, 2 fps runs) | 9 |
