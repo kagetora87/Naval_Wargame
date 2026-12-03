@@ -31,6 +31,7 @@ public partial class OceanTest : Node3D
     };
 
     private const float FlyDuration = 20f;
+    private const int Lcs2Index = 2;
 
     private Ocean _ocean;
     private TerrainWorld _islands;
@@ -72,14 +73,21 @@ public partial class OceanTest : Node3D
         _wakes = new WakeSystem { Ocean = _ocean };
         AddChild(_wakes);
 
-        foreach (float[] spec in ShipSpecs)
+        for (int si = 0; si < ShipSpecs.Length; si++)
         {
+            float[] spec = ShipSpecs[si];
             var s = new Ship
             {
                 Position = new Vector3(spec[0], 0f, spec[1]),
                 HeadingDeg = spec[2], Length = spec[3], Beam = spec[4], Speed = spec[5],
                 Ocean = _ocean, Islands = _islands,
             };
+            if (si == Lcs2Index)
+            {
+                // Independence-class LCS 2 (Blender model, tools/blender/lcs2). Wake beam = centre hull + outriggers at the waterline.
+                s.ModelPath = "res://assets/ships/lcs2/lcs2.gltf";
+                s.Length = 127.4f; s.Beam = 22f; s.Draft = 4.5f; s.Speed = 12f;
+            }
             AddChild(s);
             s.Prewarm(80f);
             _wakes.AddShip(s);
@@ -118,6 +126,16 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunTerrainCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--fps-lcs2"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunLcs2Fps(); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-lcs2"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunLcs2Capture(); }).CallDeferred();
         }
         else if (args.Contains("--capture"))
         {
@@ -505,6 +523,103 @@ public partial class OceanTest : Node3D
         Wind.Speed = 15f;
         _islands.Forest?.ApplyWind();
         await WaitSeconds(6f);
+        GetTree().Quit();
+    }
+
+    private static float YawTo(Vector3 dir) => Mathf.RadToDeg(Mathf.Atan2(dir.X, dir.Z));
+
+    /// <summary>Frame time with the LCS 2 model shown, hidden, shown again, at a close and an RTS view (one run, A/B/A).</summary>
+    private async Task RunLcs2Fps()
+    {
+        await WaitSeconds(3f);
+        Ship s = _ships[Lcs2Index];
+        Vector3 f = s.Forward, r = f.Cross(Vector3.Up).Normalized();
+        var views = new (string name, float dist, float pitch)[] { ("close", 200f, -25f), ("rts", 650f, float.NaN), ("far", 2200f, float.NaN) };
+        foreach (var v in views)
+        {
+            var ms = new List<string>();
+            foreach (bool on in new[] { true, false, true })
+            {
+                s.Rig.Model.Visible = on;
+                s.Rig.ProcessMode = on ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+                _rig.SetView(s.GlobalPosition, YawTo(-f - r * 0.8f), v.dist, v.pitch);
+                await WaitSeconds(1.5f);
+                ulong f0 = (ulong)Engine.GetFramesDrawn(), t0 = Time.GetTicksUsec();
+                double cpu = 0; int n = 0;
+                while (Time.GetTicksUsec() - t0 < 3_000_000)
+                {
+                    await WaitFrames(1);
+                    cpu += Performance.GetMonitor(Performance.Monitor.TimeProcess); n++;
+                }
+                double frame = (Time.GetTicksUsec() - t0) / 1000.0 / ((ulong)Engine.GetFramesDrawn() - f0);
+                ms.Add($"{(on ? "on" : "off")} {frame:0.00} ms (cpu {cpu / n * 1000:0.00})");
+            }
+            GD.Print($"lcs2-fps {v.name}: {string.Join(", ", ms)}");
+        }
+        GD.Print($"adapter: {RenderingServer.GetVideoAdapterName()}");
+        GetTree().Quit();
+    }
+
+    /// <summary>LCS 2 model review: reference-matched views, weapons slewed, far LOD. SHOTS env filters by letter.</summary>
+    private async Task RunLcs2Capture()
+    {
+        await WaitFrames(30);
+        string[] args = OS.GetCmdlineUserArgs();
+        string tag = args.Length > 1 ? args[^1] : "l1";
+        string only = System.Environment.GetEnvironmentVariable("SHOTS") ?? "";
+        bool Want(string k) => only == "" || only.Contains(k);
+        Ship s = _ships[Lcs2Index];
+        ModelRig rig = s.Rig;
+        foreach (var m in rig.Mounts.Values) GD.Print($"mount {m.Name}: train={(m.Train != null)} elev={(m.Elev != null)}");
+        ModelRig.DumpMaterials(rig.Model);
+        Vector3 f = s.Forward, r = f.Cross(Vector3.Up).Normalized();
+        Vector3 c = s.GlobalPosition;
+        if (Want("a")) await Shot($"{tag}_a_rts", c, YawTo(-f - r * 0.8f), 650f);
+        if (Want("b")) await Shot($"{tag}_b_bowquarter", c, YawTo(f - r * 0.9f), 240f, -33f);
+        if (Want("c")) await Shot($"{tag}_c_frombow", c + f * 10f, YawTo(f + r * 0.05f), 125f, -40f);
+        if (Want("d")) await Shot($"{tag}_d_stern", c - f * 20f, YawTo(-f + r * 0.08f), 150f, -10f);
+        if (Want("e")) await Shot($"{tag}_e_top", c, YawTo(-f), 280f, -86f);
+        if (Want("f"))
+        {
+            rig.SetMount("Mk110", 0.12f, 0.3f, true);
+            rig.SetMount("SeaRAM", 0.1f, 0.35f, true);
+            rig.SetDeploy(1f, true);
+            rig.SetDeploy("NSM", 1f, true); rig.SetDeploy("SeaRAM", 1f, true); rig.SetDeploy("Hangar", 1f, true);
+            await Shot($"{tag}_f_weapons", c + f * 20f, YawTo(f + r * 0.9f), 110f, -30f);
+            rig.SetMount("Mk110", 0f, 0f, true);
+            rig.SetMount("SeaRAM", 0f, 0f, true); rig.SetDeploy(0f, true);
+            foreach (string g in rig.DeployGroups) rig.SetDeploy(g, 0f, true);
+        }
+        if (Want("g")) await Shot($"{tag}_g_far", c, YawTo(-f - r * 0.8f), 2200f);
+        if (Want("h")) await Shot($"{tag}_h_smoke", c + f * 5f, YawTo(-f * 0.3f + r), 170f, -22f);
+        if (Want("i")) await Shot($"{tag}_i_bow_anchor", s.GlobalPosition + f * 63f + Vector3.Up * 5f, YawTo(f + r * 0.8f), 16f, -12f);
+        if (Want("j")) await Shot($"{tag}_j_mast", s.GlobalPosition - f * 12f + Vector3.Up * 20f, YawTo(-f + r * 0.4f), 45f, -12f);
+        if (Want("k")) await Shot($"{tag}_k_foredeck", s.GlobalPosition + f * 25f + Vector3.Up * 8f, YawTo(f + r * 0.15f), 50f, -38f);
+        if (Want("o")) await Shot($"{tag}_o_gun_close", s.GlobalPosition + f * 30f + Vector3.Up * 8.5f, YawTo(f + r * 0.35f + Vector3.Up * 0.2f), 9f, -14f);
+        if (Want("p")) await Shot($"{tag}_p_chaff", s.GlobalPosition - f * 12.6f + r * 13.4f + Vector3.Up * 9.8f, YawTo(r + f * 0.6f), 6f, -22f);
+        if (Want("q")) await Shot($"{tag}_q_gun_port", s.GlobalPosition + f * 31.6f + Vector3.Up * 8.4f, YawTo(f * 0.55f - r), 7f, -4f);
+        if (Want("r"))
+        {
+            foreach (float e in new[] { 0.4f, 0.8f, 1f })
+            {
+                rig.SetMount("Mk110", 0f, e, true);
+                await Shot($"{tag}_r_gun_elev{(int)(e * 100)}", s.GlobalPosition + f * 31.6f + Vector3.Up * 8.4f, YawTo(f * 0.55f - r), 7f, -4f);
+                await Shot($"{tag}_r_gun_front{(int)(e * 100)}", s.GlobalPosition + f * 30f + Vector3.Up * 8.5f, YawTo(f + r * 0.35f + Vector3.Up * 0.2f), 9f, -14f);
+            }
+            rig.SetMount("Mk110", 0f, 0f, true);
+        }
+        if (Want("l"))
+        {
+            rig.SetDeploy("NSM", 1f, true); rig.SetDeploy(1f, true);
+            await Shot($"{tag}_l_open_cells", s.GlobalPosition + f * 22f + Vector3.Up * 8f, YawTo(f - r * 0.6f), 22f, -30f);
+            rig.SetDeploy("Hangar", 1f, true);
+            await Shot($"{tag}_m_hangar_open", s.GlobalPosition - f * 30f + Vector3.Up * 10f, YawTo(-f + r * 0.2f), 40f, -8f);
+            rig.SetDeploy("SeaRAM", 1f, true);
+            rig.SetMount("Mk110", 0f, 0.05f, true);
+            await Shot($"{tag}_n_muzzle_searam", s.GlobalPosition + f * 34.7f + Vector3.Up * 8.8f, YawTo(f + r * 0.15f), 6f, -4f);
+            foreach (string g in rig.DeployGroups) rig.SetDeploy(g, 0f, true);
+            rig.SetDeploy(0f, true); rig.SetMount("Mk110", 0f, 0f, true);
+        }
         GetTree().Quit();
     }
 

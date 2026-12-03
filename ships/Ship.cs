@@ -35,6 +35,9 @@ public partial class Ship : Node3D
     [Export] public float Speed = 11f;        // m/s (~21 kn)
     [Export] public float HeadingDeg;          // 0 = -Z (north), clockwise
     [Export] public Color HullColor = new(0.36f, 0.38f, 0.41f);
+    /// <summary>Imported model (glb) to use instead of the placeholder hull; driven by a <see cref="ModelRig"/>.</summary>
+    [Export] public string ModelPath = "";
+    public ModelRig Rig { get; private set; }
 
     public Ocean Ocean;
     public TerrainWorld Islands;
@@ -81,7 +84,15 @@ public partial class Ship : Node3D
     {
         _visual = new Node3D();
         AddChild(_visual);
-        BuildVisual();
+        if (ModelPath != "" && GD.Load<PackedScene>(ModelPath) is PackedScene ps)
+        {
+            var model = ps.Instantiate<Node3D>();
+            _visual.AddChild(model);
+            Rig = new ModelRig { Model = model, Ship = this };
+            AddChild(Rig);
+        }
+        else
+            BuildVisual();
         Rotation = new Vector3(0f, -Mathf.DegToRad(HeadingDeg), 0f);
         Spray = new ShipSpray { Ship = this };
         AddChild(Spray);

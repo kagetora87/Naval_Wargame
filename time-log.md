@@ -50,3 +50,31 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-02 | Generate landmasses and roads procedurally | Hairpin routing (48 moves), meadow wander, placeholder site buildings, capture views | 14 |
 | 2026-12-02 | Generate landmasses and roads procedurally | PC rounds q/r (site close-ups), cut-wall fix (profile grade = route grade), SHOTS fix, report v2 | 16 |
 | 2026-12-02 | Make the terrain look better | Tree sway: shared wind (Wind.cs), river tree_wind port to model and impostor shaders, --tree-clip mode, 3 clip rounds (framing) via procedural thread's PC slot | 20 |
+| 2026-12-02 | Make the terrain look better | Critic pass 1 (10 findings) and fixes, round p4 | 5 |
+| 2026-12-02 | Make the terrain look better | Debug cached-load hang (site list/offset), fix, rounds p5-p6 | 8 |
+| 2026-12-02 | Make the terrain look better | Critic pass 2 (8 findings) and fixes: per-pixel rock strata, scree halo, verges, pad embankments, grass contrast; rounds p7, p8 | 30 |
+| 2026-12-02 | Make the terrain look better | FPS check on/no-trees/no-land per view; tree model range fix (coast trees 14 ms -> ~3.5 ms) | 8 |
+| 2026-12-02 | Make the terrain look better | Workflow write-up, time log, report | 8 |
+| 2026-12-02 | Build the LCS 2 class ship model | Read refs/workflows, design spec (Fable 5.2 subagent, parallel), Blender MCP found outdated (blocked) | 5 |
+| 2026-12-02 | Build the LCS 2 class ship model | Hull + superstructure base-form scripts (lofts), headless check renders | 5 |
+| 2026-12-02 | Build the LCS 2 class ship model | Weapons, sensors, mast, rails, emitters as pivot parts; same-angle renders vs 5 photos, layout fix | 7 |
+| 2026-12-02 | Build the LCS 2 class ship model | numpy PBR textures, projection UVs, UV2 AO atlas bake, far LOD, glTF export, one-command build | 9 |
+| 2026-12-02 | Build the LCS 2 class ship model | Godot ModelRig (0-1 mounts, radar spin, doors, smoke, LOD ranges), own branch, import, first captures | 14 |
+| 2026-12-02 | Build the LCS 2 class ship model | Sweep check script (3 clashes fixed), smoke visibility | 8 |
+| 2026-12-02 | Build the LCS 2 class ship model | Critic pass 1 (10 findings, 8 kept) and fixes | 8 |
+| 2026-12-02 | Build the LCS 2 class ship model | Critic pass 2 (6 findings, 5 kept), FPS check A/B/A | 10 |
+| 2026-12-02 | Build the LCS 2 class ship model | Pass 2 fixes, sweep re-check, final captures | 11 |
+| 2026-12-02 | Build the LCS 2 class ship model | Workflow write-up, time log, commit, report page | 8 |
+| 2026-12-02 | Build the LCS 2 class ship model | Review fixes: published dimensions + overhead-photo measurement, full-beam flight deck, shoulder/superstructure moved, raked bow, NSM fixed, bearing rings/trunnions, sweep, captures | 25 |
+| 2026-12-02 | Build the LCS 2 class ship model | Round 3: re-measure mount layout/NSM/mast from photos, anchor research, stem anchor + chain shot + windlass, hull weathering, geom_check (coplanar + gap) script and fixes (scratch copy while terrain used the repo) | 45 |
+| 2026-12-02 | Build the LCS 2 class ship model | Round 3 captures, critic pass (8 findings), fixes (NSM direction, gun position, mast top, anchor, weathering, smoke), checks, captures | 35 |
+| 2026-12-02 | Build the LCS 2 class ship model | Round 4: non-skid mapped from photos (separate tile panels), flat foredeck, net flaps removed, weathering, launcher cell covers/interiors/missile tips, gun bore, roller hangar doors + bay (boolean cut, cutter winding fix), rig deploy groups, checks, captures | 50 |
+| 2026-12-02 | Build the LCS 2 class ship model | Round 4 critic pass (6 findings) and fixes (plate-grid weathering, lighter smaller tiles, grey NSM canisters, recessed VLS cells, hangar frames/lights, slimmer barrel), build.sh failure guard, checks, captures | 45 |
+| 2026-12-02 | Build the LCS 2 class ship model | Round 5: cupola reshaped from photo 1 (flat slotted front, cheek facets, sloped roof, fluted shroud), radome on the cradle above the barrel, continuous lifelines bow to flight deck, Mk 137-style chaff launchers with open tubes and hideable rounds, checks, captures | 40 |
+| 2026-12-02 | Build the LCS 2 class ship model | Round 5 critic pass (6 findings) and fixes: tapering cupola with readable slot, grey radome drum and tapered barrel, thin three-wire lifelines, chaff moved to side-deck platforms with grey tubes on dark frames, softer plate weathering; checks, captures | 30 |
+| 2026-12-02 | Build the LCS 2 class ship model | Gun mount from Takeru's Mk 110 photo (skirt band + hip roof with ridge, front slot, forward-facing fire-control director); NSM noses split into NSM_*_Round_N for the missile thread; checks, captures | 25 |
+| 2026-12-02 | Build the LCS 2 class ship model | Gun critic pass (4 findings) and second Mk 110 rebuild: pedestal with toothed ring, floating skirt, truncated wedge with flat roof and knuckled sides, wide recessed slot with arched shield, director drum in the slot, raised barrel exit, muzzle collar; checks, captures | 25 |
+| 2026-12-02 | Build the LCS 2 class ship model | Mk 110 slot/director repair from Fable's photo comparison: tan/bronze recessed weather shield (1.05 m arc), domed drum above the barrel, under-barrel mechanism, root collar, black slot reveal; checks, captures | 20 |
+| 2026-12-02 | Build the LCS 2 class ship model | Mk 110 slot round 3 from Fable's exact-shape comparison: real boolean recess (wedge split into Mk110_Cupola), continuous curved bronze plate, rebuilt drum, sleeve into the recess, lower mechanism; coplanar/gap fixes; captures | 45 |
+| 2026-12-02 | Build the LCS 2 class ship model | Mk 110 two Fable critic rounds and fixes (rounded pod on the barrel root, dark slot interior, dark under-barrel mechanism, thin seal strips, brighter glossier bronze); captures, commit | 25 |
+| 2026-12-02 | Build the LCS 2 class ship model | Mk 110 elevation clearance: self-sweep of the barrel against the mount, bronze shield made concentric with the trunnion, pod moved in front, elevation capture shots | 25 |
