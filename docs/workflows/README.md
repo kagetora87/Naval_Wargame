@@ -11,6 +11,7 @@ Index of established workflows. Read this before starting a task and follow any 
 - [impact-holes.md](impact-holes.md): real hull openings from weapon hits (stencil cut, burnt compartment, torn lip, steel glow / aluminium slump), growing scorch, smoke from the hole, fire spread; review run.
 - [vertical-launch-missile.md](vertical-launch-missile.md): small missile fired straight up from a cell module (Light Missile on the LCS 2): model, tip-over flight, inspector settings resource, scaled explosion, hit roll and events, TEST boats, runs.
 - [naval-gun.md](naval-gun.md): deck gun (57 mm gun on the LCS 2): inspector settings from public figures, ballistics, proximity and impact fuzes, muzzle and airburst effects, heat shimmer drawn over the finished picture, generated sounds, runs.
+- [crew-figures.md](crew-figures.md): crew figures on ships (skinned stylised figures, face variants, procedural poses), crew-served machine guns, blast reactions (thrown overboard, splat decals), re-manning; runs.
 
 Lessons that apply to every workflow:
 - Quit the game only through `GameQuit.Request(GetTree())`, never `GetTree().Quit()`: a quit with an ocean GPU readback in flight crashes at exit (access violation) on a real GPU.
