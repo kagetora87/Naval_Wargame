@@ -696,7 +696,10 @@ public partial class OceanTest : Node3D
             rig.SetDeploy("Hangar", 0f, true);
         }
         if (Want("l")) await Shot($"{tag}_l_gun_vls", C() + f * 50f + Vector3.Up * 8f, YawTo(-f * 0.5f + r), 28f, -25f);
-        if (Want("m")) await Shot($"{tag}_m_midships_boats", C() - f * 6f + Vector3.Up * 10f, YawTo(-r), 40f, -15f);
+        if (Want("m")) await Shot($"{tag}_m_midships_boats", C() - f * 14f + Vector3.Up * 8f, YawTo(-r), 40f, -15f);
+        // Takeru's DDG-81 model renders: starboard stern quarter (ref6) and high starboard overhead (ref9)
+        if (Want("n")) await Shot($"{tag}_n_ref6_sternquarter_stbd", C() - f * 15f + Vector3.Up * 10f, YawTo(f * 0.75f - r * 0.6f), 170f, -24f);
+        if (Want("o")) await Shot($"{tag}_o_ref9_overhead_stbd", C() - f * 8f + Vector3.Up * 6f, YawTo(-r), 200f, -42f);
         GameQuit.Request(GetTree());
     }
 
