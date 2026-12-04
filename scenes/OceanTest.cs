@@ -98,6 +98,7 @@ public partial class OceanTest : Node3D
         SetupNsm();
         SetupLightMissile();
         SetupGun();
+        SetupCrew();
         SetupPointDefence();
         SetupChaff();
 
@@ -153,6 +154,11 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunGunCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-crew"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunCrewCapture(); }).CallDeferred();
         }
         else if (args.Contains("--capture-ram"))
         {
@@ -233,7 +239,7 @@ public partial class OceanTest : Node3D
         _fpsSamples.Add((float)Engine.GetFramesPerSecond());
         if (_hud.Visible)
             _hud.Text = $"FPS {Engine.GetFramesPerSecond():0}   altitude {(int)_rig.Camera.GlobalPosition.Y} m   fleet {_fleetKnots:0} kn ([ ])   F4 bow splash   F5 fire NSM   F6 {_lm?.Settings?.DisplayName ?? "light missile"} at TEST boat   F7 at ship   F3 debug view\n" +
-                $"F9 inbound slow missile   F10 inbound fast missile   F11 target ship defence{RamHud()}{GunHud()}{ChaffHud()}\n" +
+                $"F9 inbound slow missile   F10 inbound fast missile   F11 target ship defence{RamHud()}{GunHud()}{CrewHud()}{ChaffHud()}\n" +
                 "WASD pan · wheel zoom · Q/E or MMB rotate";
     }
 
@@ -258,6 +264,7 @@ public partial class OceanTest : Node3D
             if (key.Keycode == Key.F10 && !key.Echo) SpawnInbound(true);
             if (key.Keycode == Key.F11 && !key.Echo) ToggleTargetDefence();
             if (key.Keycode == Key.F12 && !key.Echo) ToggleOwnPointDefence();
+            if (key.Keycode == Key.M && !key.Echo) { if (key.ShiftPressed) TestBlast(); else FireMgs(); }   // machine guns at the nearest TEST boat (Shift: test blast by the starboard gun)
         }
     }
 

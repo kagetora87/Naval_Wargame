@@ -79,6 +79,9 @@ public partial class NavalGunSettings : Resource
     /// <summary>Damage to a ship per impact hit, as a share of a light-missile hit (9 kg warhead). Estimate:
     /// the explosive fill is roughly a tenth of a 9 kg warhead, so a hit is a small skin hole with no fire.</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float ShipDamagePerHit = 0.1f;
+    /// <summary>Blast size announced to nearby crew per burst or impact, in explosion units (1 = heavy anti-ship
+    /// missile). Crew settings turn it into knock-over and kill distances.</summary>
+    [Export(PropertyHint.Range, "0,0.5,0.005")] public float BlastSize = 0.15f;
 
     [ExportGroup("Look")]
     /// <summary>Muzzle flash size scale (1 = a 2 m by 0.7 m flash ahead of the muzzle, 0.04 s).</summary>
