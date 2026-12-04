@@ -114,6 +114,7 @@ public static class DamageSelfTest
         for (float t = 0f; t < 900f; t += 1f)
         {
             sink.Step(1f);
+            if (t % 10f == 0f) GD.Print($"    flood t={t + 1:0} s water={sink.Water:0} t settle={sink.Settle(5f):0.00} m trim={sink.TrimDeg:0.0} deg speed x{sink.SpeedFactor:0.00}");
             if (tFounder < 0f && sink.Foundering) { tFounder = t; trimAt = sink.TrimDeg; }
             if (sink.Sunk) { tSunk = t; break; }
             if (t == 10f) Check(sink.Water > 0f && !sink.Foundering, $"10 s after: {sink.Water:0} t of water, still afloat, settled {sink.Settle(5f):0.00} m");
