@@ -46,6 +46,30 @@ public partial class NsmLauncher : Node
     public override void _Ready()
     {
         Node model = Ship.Rig.Model;
+        string extLauncher = WeaponSettings?.LauncherModelPath ?? "";
+        if (!string.IsNullOrEmpty(extLauncher) && ResourceLoader.Exists(extLauncher) && GD.Load<PackedScene>(extLauncher) is PackedScene lps)
+        {
+            foreach (var (side, yawDeg) in new[] { ("NSM_S", 80f), ("NSM_P", -80f) })
+            {
+                if (model.FindChild(side, true, false) is not Node3D mount) continue;
+                // Hide the stock NSM rack meshes under this mount and fit the Mk 141 quad canister launcher in its place
+                foreach (Node ch in mount.GetChildren())
+                    if (ch is Node3D n3) n3.Visible = false;
+                var rack = lps.Instantiate<Node3D>();
+                rack.Name = $"{side}_Mk141";
+                rack.Rotation = new Vector3(0f, Mathf.DegToRad(yawDeg), 0f);
+                mount.AddChild(rack);
+                for (int k = 1; k <= 8; k++)
+                {
+                    if (rack.FindChild($"Cell_{k}", true, false) is not Node3D mouth) break;
+                    var round = rack.FindChild($"Round_{k}", true, false) as Node3D;
+                    var cover = rack.FindChild($"Cover_{k}", true, false) as Node3D;
+                    Cells.Add(new Cell { Launcher = side, Index = k, Mouth = mouth, Round = round, Cover = cover, CoverRest = cover?.Basis ?? Basis.Identity });
+                }
+            }
+            GD.Print($"NsmLauncher ({WeaponSettings?.ShortName ?? "Harpoon"} Mk141): {Cells.Count} cells on {Ship.Name}");
+            return;
+        }
         foreach (string side in new[] { "NSM_S", "NSM_P" })
             for (int k = 1; k <= 8; k++)
             {
@@ -141,14 +165,23 @@ public partial class NsmLauncher : Node
             Sfx.Play(Ship, Sfx.Alarm, Ship.ToLocal(c.Mouth.GlobalPosition) with { Y = 6f }, attach: true);
         }
         await Wait(OrderToIgnition - 1.5f);
-        // cover opens over 0.8 s, eased
-        for (float t = 0f; t < 0.8f; t += (float)GetProcessDeltaTime())
+        bool frangible = WeaponSettings?.FrangibleCover ?? false;
+        if (frangible)
         {
-            SetCover(c, Mathf.SmoothStep(0f, 1f, t / 0.8f));
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            // Frangible fiberglass cap stays sealed until the missile punches through at ignition
+            await Wait(1.4f);
         }
-        SetCover(c, 1f);
-        await Wait(0.6f);
+        else
+        {
+            // Hinged cover opens over 0.8 s, eased
+            for (float t = 0f; t < 0.8f; t += (float)GetProcessDeltaTime())
+            {
+                SetCover(c, Mathf.SmoothStep(0f, 1f, t / 0.8f));
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            SetCover(c, 1f);
+            await Wait(0.6f);
+        }
         // igniter wisp from the muzzle
         Vector3 dir = Axis(c);
         Vector3 mouth = c.Mouth.GlobalPosition;
@@ -181,6 +214,18 @@ public partial class NsmLauncher : Node
         Vector3 rear = mouth - dir * CanisterLength;
         Vector3 shipVel = Ship.Forward * Ship.Speed;
         if (c.Round != null) c.Round.Visible = false;
+        if ((ws.FrangibleCover) && c.Cover != null)
+        {
+            c.Cover.Visible = false;
+            // Bursting tan fiberglass front cap fragments
+            F.Burst(World, new F.Spec
+            {
+                Amount = 14, LifeMin = 0.6f, LifeMax = 1.2f, EmitBox = new Vector3(0.28f, 0, 0), Direction = Vector3.Up, Spread = 38f,
+                SpeedMin = 14f, SpeedMax = 28f, Tau = 2f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.14f, SizeEnd = 0.12f, FadeIn = 0.01f, FadeOut = 0.15f,
+                ColorStart = new Color(0.68f, 0.60f, 0.46f), ColorEnd = new Color(0.45f, 0.40f, 0.32f), Roundness = 0.2f, Density = 3f, Translucency = 0f,
+                MinAngle = 0.0006f, VisibleRadius = 40f, EmitTime = 0f, FloorY = -0.5f,
+            }, mouth, Explosion.BasisFromY(dir), "FrangibleCap");
+        }
 
         // the missile: nose 0.2 m inside the mouth, tail (body) 3.06 m behind it
         Vector3 nose = mouth - dir * 0.2f;

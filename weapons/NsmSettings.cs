@@ -118,6 +118,15 @@ public partial class NsmSettings : Resource, IReadout
     /// <summary>Default Home-On-Jam toggle in the Fire Mission Planner.</summary>
     [Export] public bool DefaultHomeOnJam;
 
+    [ExportGroup("Visuals")]
+    /// <summary>3D missile model (glTF) loaded by <see cref="Missile"/>.</summary>
+    [Export(PropertyHint.File, "*.gltf,*.glb")] public string ModelPath = "res://assets/weapons/nsm/nsm.gltf";
+    /// <summary>Optional external quad-launcher model (glTF) mounted in place of the ship's NSM racks (e.g. Harpoon Mk 141).</summary>
+    [Export(PropertyHint.File, "*.gltf,*.glb")] public string LauncherModelPath = "";
+    /// <summary>True when canister muzzle caps are frangible fiberglass membranes burst at ignition (Mk 141 Harpoon)
+    /// instead of hinged lids that open before launch (NSM).</summary>
+    [Export] public bool FrangibleCover;
+
     [ExportGroup("Damage")]
     /// <summary>Warhead file for the damage rules (explosion units, blast and fragment shares, fire factor, kinetic
     /// hit points). The explosion's look stays set by the shared explosion effect (size 1).</summary>

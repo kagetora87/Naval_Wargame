@@ -42,4 +42,7 @@ AllowBol = true
 BolEnableDistance = 12000.0
 AllowHomeOnJam = true
 DefaultHomeOnJam = true
+ModelPath = "res://assets/weapons/harpoon/harpoon.gltf"
+LauncherModelPath = "res://assets/weapons/harpoon/mk141_launcher.gltf"
+FrangibleCover = true
 WarheadFile = "res://weapons/warheads/harpoon_warhead.tres"

@@ -214,7 +214,8 @@ public partial class Missile : Node3D
 
     public override void _Ready()
     {
-        if (DisplayServer.GetName() != "headless" && GD.Load<PackedScene>("res://assets/weapons/nsm/nsm.gltf") is PackedScene ps)
+        string modelPath = !string.IsNullOrEmpty(Settings?.ModelPath) ? Settings.ModelPath : "res://assets/weapons/nsm/nsm.gltf";
+        if (DisplayServer.GetName() != "headless" && ResourceLoader.Exists(modelPath) && GD.Load<PackedScene>(modelPath) is PackedScene ps)
         {
             _model = ps.Instantiate<Node3D>();
             AddChild(_model);

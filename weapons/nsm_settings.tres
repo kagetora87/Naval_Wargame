@@ -43,3 +43,6 @@ AllowBol = false
 BolEnableDistance = 12000.0
 AllowHomeOnJam = false
 DefaultHomeOnJam = false
+ModelPath = "res://assets/weapons/nsm/nsm.gltf"
+LauncherModelPath = ""
+FrangibleCover = false
