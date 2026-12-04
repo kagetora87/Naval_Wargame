@@ -48,9 +48,13 @@ public partial class ShipVision : Node
         if (Ship != null && IsInstanceValid(Ship)) Apply(1f);
     }
 
+    /// <summary>Look checks only: draw the ship this much (0-1) whatever is seen; NaN = normal behaviour.</summary>
+    public float ForceShown = float.NaN;
+
     public override void _Process(double delta)
     {
         if (Ship == null || Settings == null) return;
+        if (!float.IsNaN(ForceShown)) { Shown = Mathf.Clamp(ForceShown, 0f, 1f); Apply(Shown); return; }
         float dt = (float)delta;
         var rules = VisionRules.Load();
         bool own = Ship.Side == rules.PlayerSide;
@@ -134,6 +138,9 @@ public partial class ShipVision : Node
                 void fragment() {
                 	ALBEDO = vec3(0.0);
                 	ALPHA = 0.0;
+                	// a hair behind the real surface (depth runs from 1 near to 0 far): the part drawn next must win
+                	// against its own mask, and two shader programs do not round a surface's depth alike
+                	DEPTH = FRAGCOORD.z * 0.999;
                 }
                 """,
         },
@@ -204,6 +211,10 @@ public partial class ShipVision : Node
         {
             Name = MaskName, Mesh = mi.Mesh, MaterialOverride = Mask, Layers = mi.Layers,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            // drawn exactly when its part is: a far-LOD hull's mask must not hide the near model, and the other way round
+            VisibilityRangeBegin = mi.VisibilityRangeBegin, VisibilityRangeEnd = mi.VisibilityRangeEnd,
+            VisibilityRangeBeginMargin = mi.VisibilityRangeBeginMargin, VisibilityRangeEndMargin = mi.VisibilityRangeEndMargin,
+            LodBias = mi.LodBias, ExtraCullMargin = mi.ExtraCullMargin,
         };
         mi.AddChild(mask);
         _masks.Add(mask);
