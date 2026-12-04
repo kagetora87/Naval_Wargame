@@ -141,9 +141,10 @@ public partial class ShipVision : Node
                 void fragment() {
                 	ALBEDO = vec3(0.0);
                 	ALPHA = 0.0;
-                	// a hair behind the real surface (depth runs from 1 near to 0 far): the part drawn next must win
-                	// against its own mask, and two shader programs do not round a surface's depth alike
-                	DEPTH = FRAGCOORD.z * 0.999;
+                	// a hair behind the real surface (depth runs from 1 near to 0 far), in case two shader programs do
+                	// not round a surface's depth alike. Keep it tiny: anything within this of the nearest surface
+                	// (a panel on the plating) is drawn twice and reads more solid. 3 mm per 100 m of distance.
+                	DEPTH = FRAGCOORD.z * 0.99997;
                 }
                 """,
         },

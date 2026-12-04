@@ -99,7 +99,12 @@ public partial class WakeSystem : Node3D
             _geo.Clear();
             Rebuild(ship, _geo);
             if (ship.Shown < 1f)
-                for (int i = 0; i < _geo.C.Count; i++) _geo.C[i] *= ship.Shown;     // fog of war: the wake fades with its ship
+            {
+                // fog of war: the wake fades with its ship. Squared, because the ocean's foam saturates: half the wake
+                // strength is still nearly full white at the stern.
+                float k = ship.Shown * ship.Shown;
+                for (int i = 0; i < _geo.C.Count; i++) _geo.C[i] *= k;
+            }
             if (ship == Ships[0])
             {
                 foreach ((Vector3 p, Color c) in Calibration)

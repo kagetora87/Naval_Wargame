@@ -81,5 +81,6 @@ void fragment() {
 	sv.xyz /= sv.w;
 	float soft = clamp((VERTEX.z - sv.z) / soft_distance, 0.0, 1.0);
 	float near = smoothstep(near_fade_start, near_fade_end, -VERTEX.z);
-	ALPHA = clamp(alpha * soft * near, 0.0, 1.0) * shown;
+	// squared: many puffs overlap, so a plain share would leave the clump far more solid than the half-faded ship
+	ALPHA = clamp(alpha * soft * near, 0.0, 1.0) * shown * shown;
 }
