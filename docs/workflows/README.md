@@ -13,6 +13,7 @@ Index of established workflows. Read this before starting a task and follow any 
 - [chaff-decoy.md](chaff-decoy.md): soft-kill chaff from fixed decoy launchers: seeker-type hook, tube choice by geometry, cartridge arc and burst, glinting cloud, missile lure / fly-through / fuel-out splash, logic and look runs.
 - [naval-gun.md](naval-gun.md): deck gun (57 mm gun on the LCS 2): inspector settings from public figures, ballistics, proximity and impact fuzes, muzzle and airburst effects, heat shimmer drawn over the finished picture, generated sounds, runs.
 - [crew-figures.md](crew-figures.md): crew figures on ships (skinned stylised figures, face variants, procedural poses), crew-served machine guns, blast reactions (thrown overboard, splat decals), re-manning; runs.
+- [tuning-screen.md](tuning-screen.md): developer-only in-game Tuning screen (F1): edit every settings file live, save back into the .tres files; how to make a new system's settings show up with units, help and tags.
 
 Lessons that apply to every workflow:
 - Quit the game only through `GameQuit.Request(GetTree())`, never `GetTree().Quit()`: a quit with an ocean GPU readback in flight crashes at exit (access violation) on a real GPU.

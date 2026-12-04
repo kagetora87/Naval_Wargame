@@ -91,14 +91,17 @@ public partial class NavalGunSettings : Resource
     [Export(PropertyHint.Range, "0.03,0.3,0.01")] public float MuzzleFlashTime = 0.08f;
     /// <summary>Opacity of the faint smoke from the muzzle (0-1).</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float MuzzleSmoke = 0.25f;
-    /// <summary>Heat-shimmer trail behind the round: refraction offset at the head (pixels), width at the head and
-    /// the tail (m, never under ShimmerMinPixels on screen), how long a point of the trail keeps shimmering (s), and
-    /// the camera distance beyond which it fades out (m). Estimates from the design spec.</summary>
+    /// <summary>Heat-shimmer trail behind the round: refraction offset at the head (pixels). Estimate from the design spec.</summary>
     [Export(PropertyHint.Range, "0,12,0.1")] public float ShimmerPixels = 3f;
+    /// <summary>Shimmer trail width at the head (m), never under ShimmerMinPixels on screen. Estimate.</summary>
     [Export(PropertyHint.Range, "0.1,5,0.05")] public float ShimmerWidthHead = 0.4f;
+    /// <summary>Shimmer trail width at the tail (m), never under ShimmerMinPixels on screen. Estimate.</summary>
     [Export(PropertyHint.Range, "0.1,5,0.05")] public float ShimmerWidthTail = 1.2f;
+    /// <summary>Narrowest the shimmer trail is drawn on screen (pixels). Estimate.</summary>
     [Export(PropertyHint.Range, "0.5,6,0.1")] public float ShimmerMinPixels = 1.5f;
+    /// <summary>How long a point of the trail keeps shimmering (s). Estimate.</summary>
     [Export(PropertyHint.Range, "0.05,3,0.05")] public float ShimmerLife = 0.25f;
+    /// <summary>Camera distance beyond which the shimmer fades out (m). Estimate.</summary>
     [Export] public float ShimmerFadeDistance = 2500f;
 
     public static NavalGunSettings Load() =>

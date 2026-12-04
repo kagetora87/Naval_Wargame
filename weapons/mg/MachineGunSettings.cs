@@ -22,11 +22,13 @@ public partial class MachineGunSettings : Resource
     [Export] public bool AutoEngage = false;
     /// <summary>Rounds per minute while the trigger is held. Placeholder.</summary>
     [Export(PropertyHint.Range, "60,1500,10")] public float RateOfFire = 500f;
-    /// <summary>Rounds per fire order (one burst), and the pause between bursts when several are queued (s).</summary>
+    /// <summary>Rounds per fire order (one burst).</summary>
     [Export(PropertyHint.Range, "1,200,1")] public int RoundsPerBurst = 20;
+    /// <summary>Pause between bursts when several are queued (s).</summary>
     [Export(PropertyHint.Range, "0,5,0.05")] public float BurstPause = 0.6f;
-    /// <summary>Rounds in the ammunition box; seconds for the gunner to fit a new box. Placeholders.</summary>
+    /// <summary>Rounds in the ammunition box. Placeholder.</summary>
     [Export(PropertyHint.Range, "10,1000,1")] public int BoxRounds = 100;
+    /// <summary>Seconds for the gunner to fit a new box (s). Placeholder.</summary>
     [Export] public float ReloadTime = 8f;
     /// <summary>Spread of the rounds, one standard deviation (mrad), gun plus a gunner on a moving deck.
     /// Together with the range this decides how many rounds hit. Placeholder.</summary>
@@ -39,10 +41,11 @@ public partial class MachineGunSettings : Resource
     [Export(PropertyHint.Range, "0,150,1")] public float RestTrain = 90f;
 
     [ExportGroup("Sound")]
-    /// <summary>Firing loop (in assets/audio/weapons/), its level, and how long it takes to die away once the
-    /// gunner lets go of the trigger.</summary>
+    /// <summary>Firing loop sound file (in assets/audio/weapons/).</summary>
     [Export] public string FireSound = "mg_fire_loop_1.ogg";
+    /// <summary>Level of the firing loop (dB).</summary>
     [Export(PropertyHint.Range, "-30,12,0.5")] public float FireSoundDb = 0f;
+    /// <summary>How long the loop takes to die away once the gunner lets go of the trigger (s).</summary>
     [Export(PropertyHint.Range, "0.05,2,0.01")] public float FireSoundFadeOut = 0.35f;
 
     [ExportGroup("Mount")]
@@ -82,9 +85,11 @@ public partial class MachineGunSettings : Resource
     /// <summary>Muzzle flash size (m) and how long it is seen (s; under about 0.07 s it can fall between frames).</summary>
     [Export(PropertyHint.Range, "0.1,2,0.05")] public float MuzzleFlashSize = 0.5f;
     [Export(PropertyHint.Range, "0.03,0.2,0.01")] public float MuzzleFlashTime = 0.07f;
-    /// <summary>Tracer streak length (m), width (m, never under 1.5 px on screen) and brightness.</summary>
+    /// <summary>Tracer streak length (m).</summary>
     [Export(PropertyHint.Range, "1,60,0.5")] public float TracerLength = 12f;
+    /// <summary>Tracer streak width (m), never under 1.5 px on screen.</summary>
     [Export(PropertyHint.Range, "0.02,1,0.01")] public float TracerWidth = 0.12f;
+    /// <summary>Tracer brightness.</summary>
     [Export(PropertyHint.Range, "0.5,30,0.5")] public float TracerGlow = 8f;
 
     public const string Path = "res://weapons/mg/machine_gun_settings.tres";

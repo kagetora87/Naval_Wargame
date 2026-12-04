@@ -8,6 +8,10 @@ config/description="Global-scale modern naval wargame. Prototype: ocean environm
 run/main_scene="res://scenes/ocean_test.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 
+[autoload]
+
+Tuning="*res://dev/tuning/TuningScreen.cs"
+
 [display]
 
 window/size/viewport_width=1920

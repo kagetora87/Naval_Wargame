@@ -240,13 +240,14 @@ public partial class OceanTest : Node3D
         if (_hud.Visible)
             _hud.Text = $"FPS {Engine.GetFramesPerSecond():0}   altitude {(int)_rig.Camera.GlobalPosition.Y} m   fleet {_fleetKnots:0} kn ([ ])   F4 bow splash   F5 fire NSM   F6 {_lm?.Settings?.DisplayName ?? "light missile"} at TEST boat   F7 at ship   F3 debug view\n" +
                 $"F9 inbound slow missile   F10 inbound fast missile   F11 target ship defence{RamHud()}{GunHud()}{CrewHud()}{ChaffHud()}\n" +
-                "WASD pan · wheel zoom · Q/E or MMB rotate";
+                "WASD pan · wheel zoom · Q/E or MMB rotate · F1 tuning";
     }
 
     private int _debugView;
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (NavalWargame.Dev.Tuning.TuningScreen.HasKeys) return;   // keys belong to the Tuning screen (F1)
         // F3 cycles the ocean debug view: normal / raw wake texture / final foam.
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F3 })
             SetDebugView((_debugView + 1) % 3);
