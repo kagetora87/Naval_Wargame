@@ -293,16 +293,23 @@ public partial class FireMissionPlanner : PanelContainer
         _guidanceOpt.Selected = ws.GuidanceMode == MissileGuidanceMode.FireAndForget ? 1 : 0;
         _terminalOpt.Selected = ws.DefaultTerminalProfile == MissileTerminalProfile.PopUp ? 1 : 0;
         _hojCheck.ButtonPressed = ws.DefaultHomeOnJam;
-        _seekerSlider.Value = Mathf.Clamp(ws.SeekerOnDistance / 1000f, 3f, 28f);
-        _bolEnableSlider.Value = Mathf.Clamp(ws.BolEnableDistance / 1000f, 1f, 60f);
-        _bolDestructSlider.MaxValue = Mathf.Max(ws.MaxRange / 1000f, 20f);
-        _bolDestructSlider.Value = Mathf.Clamp(ws.MaxRange * 0.5f / 1000f, 10f, ws.MaxRange / 1000f);
+        float defaultSeekerM = ws.SeekerOnDistance;
         if (preferredTrack != null && shooterNode != null && IsInstanceValid(shooterNode))
         {
             Vector3 d = (TrackFiles.EstimateNow(preferredTrack) - shooterNode.GlobalPosition) with { Y = 0f };
-            if (d.LengthSquared() > 1f)
+            float dist = d.Length();
+            if (dist > 1f)
+            {
                 _bolBearingSlider.Value = Mathf.Wrap(Mathf.RadToDeg(Mathf.Atan2(d.X, -d.Z)), 0f, 360f);
+                // On short-range shots (< default search box), size the initial RBL seeker-on distance to ~45% of
+                // target range so the seeker doesn't turn on immediately at launch and lock intervening shipping.
+                if (dist < defaultSeekerM) defaultSeekerM = Mathf.Min(defaultSeekerM, dist * 0.45f);
+            }
         }
+        _seekerSlider.Value = Mathf.Clamp(defaultSeekerM / 1000f, 3f, 28f);
+        _bolEnableSlider.Value = Mathf.Clamp(ws.BolEnableDistance / 1000f, 1f, 60f);
+        _bolDestructSlider.MaxValue = Mathf.Max(ws.MaxRange / 1000f, 20f);
+        _bolDestructSlider.Value = Mathf.Clamp(ws.MaxRange * 0.5f / 1000f, 10f, ws.MaxRange / 1000f);
         Visible = true;
         RebuildTrackList();
         Refresh();

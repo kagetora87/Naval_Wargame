@@ -475,7 +475,7 @@ public partial class Missile : Node3D
             Vector2 leg = new(next.X - aim.X, next.Z - aim.Z);
             float theta = to.Length() > 1f && leg.Length() > 1f ? to.AngleTo(leg) : 0f;
             float aMax = 4f * G;
-            float lead = Speed * Speed / aMax * Mathf.Tan(Mathf.Abs(theta) * 0.5f);
+            float lead = Mathf.Min(Speed * Speed / aMax * Mathf.Tan(Mathf.Abs(theta) * 0.5f), 900f);
             if (to.Length() < Mathf.Max(lead, 60f)) _wp++;
         }
         else if (!_locked && LaunchMode == MissileLaunchMode.Bol)
@@ -692,8 +692,10 @@ public partial class Missile : Node3D
 
         if (!_seekerOn)
         {
-            // Keep seeker off until cruise and after planned waypoints; RBL enables within SeekerOnDistance, BOL after BolEnableDistance
-            bool armed = !_trackCued || (Phase == "cruise" && _wp >= Waypoints.Count);
+            // Keep seeker off until cruise, after planned waypoints, descended out of high-altitude air-drop,
+            // and past minimum arming distance; RBL enables within SeekerOnDistance, BOL after BolEnableDistance.
+            bool atCruiseAlt = pos.Y <= Mathf.Max(CruiseAlt * 5f, 45f);
+            bool armed = !_trackCued || (Phase == "cruise" && _wp >= Waypoints.Count && atCruiseAlt && Flown >= 600f);
             if (LaunchMode == MissileLaunchMode.Bol)
             {
                 if (armed && Flown >= BolEnableDistance)
