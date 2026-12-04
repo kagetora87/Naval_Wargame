@@ -15,6 +15,14 @@ public partial class NsmSettings : Resource
     /// <summary>Distance flown (m) after which the fuel is gone: a missile that has lost its target (decoyed, or
     /// target gone) noses over into the sea here.</summary>
     [Export] public float MaxRange = 185000f;
+    /// <summary>The seeker switches on when the missile comes within this distance (m) of where the target was
+    /// expected to be at launch. Until then it flies to that point blind and no decoy can lure it. 0 = always on.
+    /// Placeholder.</summary>
+    [Export] public float SeekerOnDistance = 15000f;
+    /// <summary>Full width (degrees) of the cone ahead of the nose that the seeker sees. Placeholder.</summary>
+    [Export(PropertyHint.Range, "1,180,1")] public float SeekerConeWidth = 40f;
+    /// <summary>Furthest distance (m) at which the seeker sees a ship or a decoy. Placeholder.</summary>
+    [Export] public float SeekerRange = 15000f;
 
     private static NsmSettings _default;
     public static NsmSettings Default => _default ??=

@@ -20,7 +20,7 @@ public static class ChaffDoctrine
         if (t.Threat.Seduced) return new DefenceOrder(0, "already decoyed");
         if (t.Range > d.MaxRange) return new DefenceOrder(0, "outside trigger range");
         if (!d.CanEngage(t)) return new DefenceOrder(0, "seeker not affected");
-        if (t.LastResponse.TryGetValue(d.DefenceName, out float last) && c.Now - last < c.Settings.HangTime)
+        if (t.LastResponse.TryGetValue(d.DefenceName, out float last) && c.Now - last < c.Settings.FadeOutTime)
             return new DefenceOrder(0, "cloud already up");
         return new DefenceOrder(Mathf.Min(c.Settings.RoundsPerResponse, d.Ready), t.Fast ? "supersonic, 5 nm" : "subsonic, 3 nm");
     }
@@ -295,7 +295,10 @@ public partial class ChaffLauncher : Node, IDefence
             foreach (IThreat th in ThreatPicture.InFlight)
             {
                 if (!th.ThreatAlive || th.Seduced || !Susceptible(th)) continue;
-                if (th.ThreatPosition.DistanceTo(c.DecoyPosition) > Settings.SeekerReach) continue;
+                // the missile's seeker must be on and see the cloud (cone width and range from its own settings)
+                if (!th.SeekerSees(c.DecoyPosition)) continue;
+                float chance = Settings.ChanceAt(c.Age);
+                if (chance <= 0f) continue;
                 // only threats this ship is defending against (aimed at it, or passing close)
                 bool ours = false;
                 foreach (Track t in Picture.Tracks)
@@ -303,7 +306,7 @@ public partial class ChaffLauncher : Node, IDefence
                 if (!ours) continue;
                 ulong id = th is GodotObject go ? go.GetInstanceId() : (ulong)th.GetHashCode();
                 if (!_rolled.Add((id, c.GetInstanceId()))) continue;
-                float roll = RollOverride ?? Settings.SeductionChance;
+                float roll = RollOverride ?? chance;
                 bool lured = _rng.Randf() < roll;
                 GD.Print($"Chaff: seduction roll {(lured ? "LURED" : "not lured")} (chance {roll:0.00}) threat at {th.ThreatPosition.DistanceTo(c.DecoyPosition):0} m from the cloud");
                 if (lured && th.Seduce(c))

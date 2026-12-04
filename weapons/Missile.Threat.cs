@@ -9,6 +9,18 @@ public partial class Missile : IThreat
     /// <summary>Seeker-type hook: a free-text type from the weapon's settings (<see cref="NsmSettings.SeekerType"/>).
     /// Decoys fool a missile only when its type is on their list.</summary>
     public string SeekerType { get; set; } = NsmSettings.Default.SeekerType;
+    /// <summary>See <see cref="NsmSettings.SeekerOnDistance"/>. Latches on once switched on.</summary>
+    public bool SeekerActive => _seekerOn;
+    public bool SeekerSees(Vector3 point)
+    {
+        if (!_seekerOn) return false;
+        Vector3 rel = point - GlobalPosition;
+        float d = rel.Length();
+        if (d > SeekerRange) return false;
+        if (d < 1f) return true;
+        Vector3 nose = Velocity.LengthSquared() > 1f ? Velocity.Normalized() : -GlobalBasis.Z;
+        return nose.AngleTo(rel / d) <= Mathf.DegToRad(SeekerConeWidth * 0.5f);
+    }
     public Vector3 ThreatPosition => GlobalPosition;
     public Vector3 ThreatVelocity => Velocity;
     /// <summary>Null once a decoy has pulled the missile off: it no longer homes on that ship.</summary>

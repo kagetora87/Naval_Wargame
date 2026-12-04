@@ -20,8 +20,20 @@ public partial class ChaffSettings : Resource
     [Export] public string[] AffectedSeekerTypes = { "NSM" };
     /// <summary>Chance (0-1) that an affected missile is lured onto a cloud. Rolled once per missile and cloud.</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float SeductionChance = 1f;
-    /// <summary>A missile is lured only while it is within this distance of the cloud (m).</summary>
-    [Export] public float SeekerReach = 15000f;
+    /// <summary>Seconds after the burst during which the cloud lures at the full <see cref="SeductionChance"/>.
+    /// Placeholder.</summary>
+    [Export] public float EffectiveTime = 10f;
+    /// <summary>Seconds after the burst by which the chance has faded to zero (it falls in a straight line from
+    /// <see cref="EffectiveTime"/>). The cloud stays visible until <see cref="HangTime"/>. Placeholder.</summary>
+    [Export] public float FadeOutTime = 20f;
+
+    /// <summary>Chance a cloud of this age lures a missile whose seeker sees it.</summary>
+    public float ChanceAt(float age)
+    {
+        if (age <= EffectiveTime) return SeductionChance;
+        if (age >= FadeOutTime) return 0f;
+        return SeductionChance * (1f - (age - EffectiveTime) / Mathf.Max(FadeOutTime - EffectiveTime, 0.01f));
+    }
 
     [ExportGroup("Engagement")]
     /// <summary>Range (m) at which the ship fires against a subsonic threat. 3 nm = 5556 m.</summary>

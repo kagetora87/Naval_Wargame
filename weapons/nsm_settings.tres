@@ -6,3 +6,6 @@
 script = ExtResource("1")
 SeekerType = "NSM"
 MaxRange = 185000.0
+SeekerOnDistance = 15000.0
+SeekerConeWidth = 40.0
+SeekerRange = 15000.0

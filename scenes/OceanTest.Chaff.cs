@@ -89,11 +89,18 @@ public partial class OceanTest
                 for (int i = 0; i < trials; i++)
                 {
                     _chaff.Reload();
+                    // CHAFF_EFFECTIVE=<full s>,<zero s> overrides the luring window
+                    if (System.Environment.GetEnvironmentVariable("CHAFF_EFFECTIVE") is string ce && ce.Split(',') is { Length: 2 } cp
+                        && float.TryParse(cp[0], out float ce0) && float.TryParse(cp[1], out float ce1))
+                    { _chaff.Settings = (ChaffSettings)_chaff.Settings.Duplicate(); _chaff.Settings.EffectiveTime = ce0; _chaff.Settings.FadeOutTime = ce1; }
                     _chaff.ClearClouds();
                     int lured0 = _chaff.Lured;
                     bool hit = false, ditch = false;
                     Missile m = SpawnInbound(fast, fast ? 11000f : 7000f);
                     if (other) m.SeekerType = "Test: not on the chaff list";
+                    // seeker overrides for tests: CHAFF_SEEKER_ON=<m from expected point>, CHAFF_SEEKER_CONE=<deg>
+                    if (float.TryParse(System.Environment.GetEnvironmentVariable("CHAFF_SEEKER_ON"), out float son)) m.SeekerOnDistance = son;
+                    if (float.TryParse(System.Environment.GetEnvironmentVariable("CHAFF_SEEKER_CONE"), out float scone)) m.SeekerConeWidth = scone;
                     m.MaxRange = (fast ? 11000f : 7000f) + 5000f;    // short fuel so a lured missile splashes within the run
                     m.Impact = (ms, at, d, h) => hit = h;
                     m.Ditched = (ms, at) => { ditch = true; ditchAt.Add(at.DistanceTo(s.GlobalPosition)); Splash.Water(this, at, 0.7f); };

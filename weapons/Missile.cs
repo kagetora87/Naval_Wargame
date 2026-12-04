@@ -33,6 +33,14 @@ public partial class Missile : Node3D
     public float Flown { get; private set; }
     /// <summary>Called when the missile runs out of fuel and splashes (no warhead). Default: a water splash.</summary>
     public Action<Missile, Vector3> Ditched;
+    /// <summary>Distance (m) from the expected target point at which the seeker switches on (0 = always on).</summary>
+    public float SeekerOnDistance = NsmSettings.Default.SeekerOnDistance;
+    /// <summary>Where the target was expected to be, worked out once at launch (its position then, led by its
+    /// velocity over the flight time). The missile flies here blind until the seeker switches on.</summary>
+    public Vector3? ExpectedTargetPoint { get; private set; }
+    /// <summary>Full width (degrees) of the seeker's cone, and how far it sees (m). See <see cref="NsmSettings"/>.</summary>
+    public float SeekerConeWidth = NsmSettings.Default.SeekerConeWidth, SeekerRange = NsmSettings.Default.SeekerRange;
+    private bool _seekerOn, _locked;
 
     // state
     public float T { get; private set; }
@@ -280,6 +288,9 @@ public partial class Missile : Node3D
 
         // ---------------------------------------------------------------- guidance
         Vector3 pos = GlobalPosition;
+        UpdateSeeker(pos, t);
+        // until the seeker has the ship, fly to where it was expected to be at launch
+        Vector3 homeOn = _locked || Target == null || ExpectedTargetPoint == null ? (Target?.GlobalPosition ?? pos) : ExpectedTargetPoint.Value;
         bool terminal = false;
         Vector3 aim;
         float distT = 1e9f;
@@ -294,13 +305,15 @@ public partial class Missile : Node3D
             aim = Waypoints[_wp];
             Vector2 to = new(aim.X - pos.X, aim.Z - pos.Z);
             // fly-by: switch early by the turn lead R tan(theta/2) so the arc rolls out on the next leg
-            Vector3 next = _wp + 1 < Waypoints.Count ? Waypoints[_wp + 1] : (Target != null ? Target.GlobalPosition : aim);
+            Vector3 next = _wp + 1 < Waypoints.Count ? Waypoints[_wp + 1] : (Target != null ? homeOn : aim);
             Vector2 leg = new(next.X - aim.X, next.Z - aim.Z);
             float theta = to.Length() > 1f && leg.Length() > 1f ? to.AngleTo(leg) : 0f;
             float aMax = 4f * G;
             float lead = Speed * Speed / aMax * Mathf.Tan(Mathf.Abs(theta) * 0.5f);
             if (to.Length() < Mathf.Max(lead, 60f)) _wp++;
         }
+        else if (Target != null && !_locked)
+            aim = homeOn;                                      // seeker off or searching: steer for the expected point
         else
         {
             aim = Target != null ? Target.GlobalPosition : pos + DirOf(_psi, 0) * 1000f;
@@ -433,6 +446,31 @@ public partial class Missile : Node3D
 
     /// <summary>Steers at the decoy's centre (climbing to it if needed); once the cloud is behind, holds the
     /// heading it flew through on at cruise height until the fuel is gone.</summary>
+    /// <summary>Seeker: the expected target point is fixed on the first guidance step; the seeker switches on within
+    /// <see cref="SeekerOnDistance"/> of it, and locks the ship once the ship is inside its cone and range.</summary>
+    private void UpdateSeeker(Vector3 pos, float t)
+    {
+        if (ExpectedTargetPoint == null && Target != null)
+        {
+            float d = new Vector2(Target.GlobalPosition.X - pos.X, Target.GlobalPosition.Z - pos.Z).Length();
+            ExpectedTargetPoint = Target.GlobalPosition + Target.Forward * Target.Speed * (d / Mathf.Max(CruiseSpeed, 50f));
+        }
+        if (!_seekerOn)
+        {
+            float dE = ExpectedTargetPoint is Vector3 e ? new Vector2(e.X - pos.X, e.Z - pos.Z).Length() : 0f;
+            if (SeekerOnDistance <= 0f || ExpectedTargetPoint == null || dE <= Mathf.Max(SeekerOnDistance, 300f))
+            {
+                _seekerOn = true;
+                GD.Print($"NSM seeker on t={t:0.00} {dE:0} m from the expected target point");
+            }
+        }
+        if (_seekerOn && !_locked && Target != null && _lure == DecoyState.None && SeekerSees(Target.GlobalPosition))
+        {
+            _locked = true;
+            GD.Print($"NSM seeker locked the ship t={t:0.00} at {pos.DistanceTo(Target.GlobalPosition):0} m");
+        }
+    }
+
     private Vector3 DecoyGuidance(Vector3 pos, out float hTarget)
     {
         hTarget = CruiseAlt;

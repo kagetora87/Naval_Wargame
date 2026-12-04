@@ -58,3 +58,9 @@ fired). Firing axis = round -> muzzle. Works on any ship model with these names.
   forward scatter toward the sun (`HazeSunScatter`) so they still show against the sea's sun glitter.
 - The cloud renderer cannot fit even two cloud shots in 2 minutes on a slow day; check look fixes on the PC
   (`SHOTS=d,g,h CHAFF_RUN=cloud` takes ~20 s there).
+- Seeker model (added 2026-12-03 on Takeru's ask): each missile fixes an expected target point at launch, flies
+  there blind and switches its seeker on within `SeekerOnDistance` of it; the seeker sees only inside
+  `SeekerConeWidth` (full width) and `SeekerRange` (NsmSettings). It locks the ship, or is lured by a cloud, only
+  when it sees it. A cloud lures at full chance until `EffectiveTime`, fading to zero at `FadeOutTime`
+  (ChaffSettings); it stays visible to `HangTime`, and the ship re-fires after `FadeOutTime`. Test overrides:
+  `CHAFF_SEEKER_ON`, `CHAFF_SEEKER_CONE`, `CHAFF_EFFECTIVE=<full>,<zero>` with `CHAFF_RUN=logic`.

@@ -19,6 +19,11 @@ public interface IThreat
     /// <summary>Free-text seeker type (the seeker-type hook). Decoys compare it with their list of types they fool,
     /// e.g. <see cref="ChaffSettings.AffectedSeekerTypes"/>. Entered by the designer in each weapon's settings.</summary>
     string SeekerType { get; }
+    /// <summary>The seeker is switched on (searching). Before that the missile flies to its expected target point
+    /// blind, and decoys cannot lure it.</summary>
+    bool SeekerActive { get; }
+    /// <summary>The seeker is on and the point lies inside its cone and range.</summary>
+    bool SeekerSees(Vector3 point);
     bool ThreatAlive { get; }
     /// <summary>Destroyed in the air by a defence. Returns false if it was already gone.</summary>
     bool Destroy(Vector3 at);
