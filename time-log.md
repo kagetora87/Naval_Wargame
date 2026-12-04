@@ -136,3 +136,4 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-03 | Add crew figures and bow machine guns | Critic pass 1 (Fable 5.2) + director: fixed shelter ray starting under the deck, darker splat, bulkhead range setting, capture aiming; headless checks | 16 |
 | 2026-12-03 | Add crew figures and bow machine guns | PC round 2 pictures, critic pass 2 + director (remaining findings were a door panel, red mist timing, and the boat's own sinking look) | 6 |
 | 2026-12-03 | Add crew figures and bow machine guns | Report page with 7 PC pictures, time log, project notes | 8 |
+| 2026-12-03 | Add crew figures and bow machine guns | Takeru's M240 sound as a seamless loop with fade-out, guns rest outboard; headless check | 12 |
