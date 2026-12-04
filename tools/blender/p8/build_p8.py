@@ -87,28 +87,28 @@ def generate_textures():
     # U = longitudinal (0 tail .. 1 nose) for fuselage, V = around circumference (0 belly, 0.25 stbd, 0.5 top, 0.75 port, 1.0 belly)
     W, H = 2048, 2048
     n = fbm_noise(H, W, 101, (10, 32, 96))
-    # Light maritime tactical grey (FS 36495 / 36375 feel from P-8 Plain.png: sRGB ~186/190/194, soft cool-grey)
+    # Light-medium maritime tactical grey (slightly greyer & semi-glossy per P-8A naval paint)
     alb = np.empty((H, W, 3), np.float32)
-    alb[..., 0] = 0.70 + 0.055 * (n - 0.5)
-    alb[..., 1] = 0.72 + 0.055 * (n - 0.5)
-    alb[..., 2] = 0.74 + 0.055 * (n - 0.5)
+    alb[..., 0] = 0.56 + 0.035 * (n - 0.5)
+    alb[..., 1] = 0.59 + 0.035 * (n - 0.5)
+    alb[..., 2] = 0.62 + 0.035 * (n - 0.5)
 
     hgt = np.zeros((H, W), np.float32)
-    rough = 0.44 + 0.14 * n
-    metal = np.full((H, W), 0.06, np.float32)
+    rough = 0.27 + 0.09 * n
+    metal = np.full((H, W), 0.08, np.float32)
 
     u = np.linspace(0, 1, W)[None, :]
     v = np.linspace(0, 1, H)[:, None]
 
-    # Subtle skin panel grid (circumferential frame joints + longitudinal stringers)
-    for pu in np.linspace(0.06, 0.94, 24):
-        m = np.abs(u - pu) < 0.0008
-        hgt[np.broadcast_to(m, (H, W))] -= 0.28
-        alb[np.broadcast_to(m, (H, W))] *= 0.945
-    for pv in np.linspace(0.05, 0.95, 16):
-        m = np.abs(v - pv) < 0.0007
-        hgt[np.broadcast_to(m, (H, W))] -= 0.22
-        alb[np.broadcast_to(m, (H, W))] *= 0.955
+    # Very subtle 737 barrel-section breaks only (dialed way back so fuselage reads smooth and sleek)
+    for pu in (0.18, 0.38, 0.58, 0.78, 0.88):
+        m = np.abs(u - pu) < 0.0006
+        hgt[np.broadcast_to(m, (H, W))] -= 0.08
+        alb[np.broadcast_to(m, (H, W))] *= 0.985
+    for pv in (0.14, 0.36, 0.64, 0.86):
+        m = np.abs(v - pv) < 0.0005
+        hgt[np.broadcast_to(m, (H, W))] -= 0.05
+        alb[np.broadcast_to(m, (H, W))] *= 0.990
 
     # Subtle grime/weathering streak along lower belly (v < 0.08 or v > 0.92)
     belly = np.clip(1.0 - np.minimum(v, 1.0 - v) / 0.10, 0.0, 1.0)
@@ -172,30 +172,30 @@ def generate_textures():
     W2, H2 = 1024, 1024
     n2 = fbm_noise(H2, W2, 202, (8, 24, 64))
     walb = np.empty((H2, W2, 3), np.float32)
-    walb[..., 0] = 0.69 + 0.05 * (n2 - 0.5)
-    walb[..., 1] = 0.71 + 0.05 * (n2 - 0.5)
-    walb[..., 2] = 0.73 + 0.05 * (n2 - 0.5)
+    walb[..., 0] = 0.55 + 0.032 * (n2 - 0.5)
+    walb[..., 1] = 0.58 + 0.032 * (n2 - 0.5)
+    walb[..., 2] = 0.61 + 0.032 * (n2 - 0.5)
     whgt = np.zeros((H2, W2), np.float32)
-    wrough = 0.46 + 0.12 * n2
-    wmetal = np.full((H2, W2), 0.08, np.float32)
+    wrough = 0.29 + 0.09 * n2
+    wmetal = np.full((H2, W2), 0.10, np.float32)
 
     u2 = np.linspace(0, 1, W2)[None, :]  # chord: 0 leading edge .. 1 trailing edge
     v2 = np.linspace(0, 1, H2)[:, None]  # span: 0 root .. 1 tip
-    # Bare-metal leading edge anti-ice slat strip (u2 < 0.09)
+    # Bare-metal leading edge anti-ice slat strip (u2 < 0.085)
     le = np.broadcast_to(u2 < 0.085, (H2, W2))
-    walb[le] = np.array([0.74, 0.76, 0.78], np.float32)
-    wrough[le] = 0.25
-    wmetal[le] = 0.68
+    walb[le] = np.array([0.70, 0.72, 0.75], np.float32)
+    wrough[le] = 0.22
+    wmetal[le] = 0.72
     # Flap / aileron hinge line (u2 ~ 0.72) & spoiler line (u2 ~ 0.58)
     for ch in (0.14, 0.58, 0.72):
-        m = np.broadcast_to(np.abs(u2 - ch) < 0.0025, (H2, W2))
-        walb[m] *= 0.84
-        whgt[m] -= 0.45
-    # Rib lines along span
-    for sp in np.linspace(0.08, 0.92, 14):
-        m = np.broadcast_to(np.abs(v2 - sp) < 0.0018, (H2, W2))
-        walb[m] *= 0.92
-        whgt[m] -= 0.25
+        m = np.broadcast_to(np.abs(u2 - ch) < 0.0022, (H2, W2))
+        walb[m] *= 0.90
+        whgt[m] -= 0.30
+    # Subtle rib lines along span
+    for sp in np.linspace(0.10, 0.90, 8):
+        m = np.broadcast_to(np.abs(v2 - sp) < 0.0014, (H2, W2))
+        walb[m] *= 0.965
+        whgt[m] -= 0.12
 
     save_png(walb, os.path.join(TEX, "p8_wing_albedo.png"), srgb=True)
     save_png(normal_from_height(whgt, strength=2.0), os.path.join(TEX, "p8_wing_normal.png"), srgb=False)
@@ -355,13 +355,15 @@ def build_p8():
                      os.path.join(TEX, "p8_wing_albedo.png"),
                      os.path.join(TEX, "p8_wing_normal.png"),
                      os.path.join(TEX, "p8_wing_orm.png"))
-    m_nacelle = pbr_mat("P8_Nacelle", None, rough=0.42, metal=0.08, base_color=(0.50, 0.53, 0.56))
+    m_nacelle = pbr_mat("P8_Nacelle", None, rough=0.28, metal=0.10, base_color=(0.30, 0.33, 0.37))
     m_glass = pbr_mat("P8_Glass", None, rough=0.05, metal=0.20, base_color=(0.025, 0.04, 0.065))
     m_metal = pbr_mat("P8_Metal", None, rough=0.22, metal=0.88, base_color=(0.72, 0.74, 0.77))
     m_dark = pbr_mat("P8_Dark", None, rough=0.45, metal=0.65, base_color=(0.10, 0.11, 0.13))
     m_tire = pbr_mat("P8_Tire", None, rough=0.85, metal=0.05, base_color=(0.05, 0.05, 0.055))
-    m_harpoon = pbr_mat("P8_HarpoonWhite", None, rough=0.42, metal=0.05, base_color=(0.86, 0.87, 0.85))
-    m_hp_tip = pbr_mat("P8_HarpoonBand", None, rough=0.45, metal=0.05, base_color=(0.64, 0.54, 0.42))
+    m_harpoon = pbr_mat("P8_HarpoonBody", None, rough=0.34, metal=0.06, base_color=(0.78, 0.80, 0.81))
+    m_hp_nose = pbr_mat("P8_HarpoonRadome", None, rough=0.26, metal=0.04, base_color=(0.86, 0.85, 0.82))
+    m_hp_band = pbr_mat("P8_HarpoonBand", None, rough=0.40, metal=0.05, base_color=(0.82, 0.68, 0.14))
+    m_hp_fin = pbr_mat("P8_HarpoonFin", None, rough=0.38, metal=0.18, base_color=(0.46, 0.48, 0.50))
 
     root = bpy.data.objects.new("P8_Poseidon", None)
     bpy.context.scene.collection.objects.link(root)
@@ -498,13 +500,13 @@ def build_p8():
         ]
         loft_wing_surface(bm_w, uvw, hstab_st, side=side, mat_idx=0, camber=0.0)
 
-    # Vertical stabilizer + Boeing 737 curved dorsal fillet (height ~10.8 m above centreline)
-    # Build vertical fin by lofting symmetric airfoil stations along Z!
+    # Vertical stabilizer + Boeing 737 curved dorsal fillet (root seated deep into sloping tail cone so zero aft gap!)
     v_foil = naca_airfoil_2d(n_half=10, thick=0.11, camber=0.0)
     v_stations = [
-        ( 1.75, -10.20, 9.60, 0.06),  # long 737 dorsal fillet root
-        ( 2.55, -12.60, 7.20, 0.09),  # dorsal fillet transition
-        ( 4.10, -14.10, 5.40, 0.105),
+        ( 1.02, -10.40, 9.20, 0.07),  # deep root embedded inside sloping tail cone (y=-19.6 -> tz~1.42)
+        ( 1.85, -10.80, 8.85, 0.08),  # fuselage dorsal crown exit
+        ( 2.65, -12.70, 7.05, 0.095), # dorsal fillet transition
+        ( 4.15, -14.15, 5.35, 0.105),
         ( 7.20, -16.45, 3.65, 0.10),
         (10.55, -19.00, 1.95, 0.092), # top of vertical fin
     ]
@@ -514,7 +516,7 @@ def build_p8():
         for (fx, ft) in v_foil:
             ring.append((ft * (tr / 0.11) * chord, le_y - fx * chord, sz))
         v_rings.append(ring)
-    loft_rings(bm_w, uvw, v_rings, [0.0, 0.2, 0.45, 0.72, 1.0], mat_idx=0, cap_start=False, cap_end=True, smooth=True)
+    loft_rings(bm_w, uvw, v_rings, [0.0, 0.12, 0.28, 0.48, 0.74, 1.0], mat_idx=0, cap_start=False, cap_end=True, smooth=True)
 
     make_obj("P8_Wings_Tail", bm_w, [m_wing], root)
 
@@ -611,30 +613,62 @@ def build_p8():
         drop_pos = (px, py + 0.15, pz - 0.72)
         make_empty(f"Pylon_{idx}", root, loc=drop_pos)
 
-        # Visible air-launched AGM-84D Harpoon suspended under each pylon (Round_1..4 — hidden when fired!)
+        # Detailed air-launched AGM-84D Harpoon (no ship booster: 3.84 m cylindrical body, rounded ogive nosecone,
+        # yellow live-warhead band, 4 clipped-delta cruciform mid-wings, 4 aft cruciform control fins, flush belly J402 intake)
         bh = bmesh.new()
         uvh = bh.loops.layers.uv.new("UVMap")
         R = 0.1715
-        h_prof = [(-1.90, R * 0.80), (-1.70, R), (1.30, R), (1.65, R * 0.65), (1.92, 0.02)]
-        hrings, huv = [], []
-        for (hy, hr) in h_prof:
-            hrings.append([(math.cos(2 * math.pi * k / 16) * hr, hy, math.sin(2 * math.pi * k / 16) * hr) for k in range(16)])
-            huv.append((hy + 1.90) / 3.84)
-        loft_rings(bh, uvh, hrings, huv, mat_idx=0, cap_start=True, cap_end=True, smooth=True)
-        # 4 mid-wings + 4 tail fins on carried Harpoon
+        # Boat-tail nozzle -> main cylindrical body -> yellow warhead band -> ogive radome nosecone
+        segs_hp = [
+            # (y_start, y_end, r_start, r_end, mat_idx)
+            (-1.92, -1.76, R * 0.72, R * 0.96, 4),  # dark metallic exhaust boat-tail
+            (-1.76,  0.55, R,        R,        0),  # aft & mid white/light-grey fuselage
+            ( 0.55,  0.67, R * 1.003, R * 1.003, 2),# yellow live-warhead tactical band
+            ( 0.67,  1.24, R,        R,        0),  # forward guidance section
+        ]
+        for (ys, ye, rs, re, midx) in segs_hp:
+            r0 = [(math.cos(2 * math.pi * k / 18) * rs, ys, math.sin(2 * math.pi * k / 18) * rs) for k in range(18)]
+            r1 = [(math.cos(2 * math.pi * k / 18) * re, ye, math.sin(2 * math.pi * k / 18) * re) for k in range(18)]
+            loft_rings(bh, uvh, [r0, r1], [0.0, 1.0], mat_idx=midx, cap_start=(ys < -1.90), cap_end=False, smooth=True)
+        # Smooth 6-station ogive radome nosecone (y = 1.24 .. 1.92)
+        nose_rings, nose_u = [], []
+        for idx_n in range(7):
+            t = idx_n / 6.0
+            yn = 1.24 + 0.68 * t
+            rn = max(R * math.cos(t * math.pi * 0.5) ** 0.72, 0.008)
+            nose_rings.append([(math.cos(2 * math.pi * k / 18) * rn, yn, math.sin(2 * math.pi * k / 18) * rn) for k in range(18)])
+            nose_u.append(t)
+        loft_rings(bh, uvh, nose_rings, nose_u, mat_idx=1, cap_start=False, cap_end=True, smooth=True)
+
+        # Flush ventral J402 turbojet air intake scoop under aft body
+        scoop_r0 = [(math.cos(2 * math.pi * k / 10) * 0.065, -0.78, -R - 0.02 + math.sin(2 * math.pi * k / 10) * 0.045) for k in range(10)]
+        scoop_r1 = [(math.cos(2 * math.pi * k / 10) * 0.055, -1.25, -R + 0.01 + math.sin(2 * math.pi * k / 10) * 0.035) for k in range(10)]
+        loft_rings(bh, uvh, [scoop_r0, scoop_r1], [0.0, 1.0], mat_idx=4, cap_start=True, cap_end=True, smooth=True)
+
+        # 4 clipped-delta cruciform mid-wings + 4 aft cruciform control fins (real AGM-84D 91.4 cm span -> half-span 0.457 m!)
         for deg in (45, 135, 225, 315):
             a = math.radians(deg)
             ca, sa = math.cos(a), math.sin(a)
-            for (y0, y1, yt0, yt1, rt) in ((-0.35, 0.35, -0.22, 0.12, 0.45), (-1.78, -1.42, -1.80, -1.56, 0.40)):
-                v0 = bh.verts.new((ca * R * 0.9, y0, sa * R * 0.9))
-                v1 = bh.verts.new((ca * R * 0.9, y1, sa * R * 0.9))
-                v2 = bh.verts.new((ca * rt, yt1, sa * rt))
-                v3 = bh.verts.new((ca * rt, yt0, sa * rt))
-                f = bh.faces.new((v0, v1, v2, v3))
-                f.material_index = 0
-                for lp in f.loops:
-                    lp[uvh].uv = (0.5, 0.5)
-        make_obj(f"Round_{idx}", bh, [m_harpoon, m_hp_tip], root, loc=drop_pos)
+            tx, tz = -sa * 0.010, ca * 0.010  # crisp fin thickness
+            for (y_le_r, y_te_r, y_le_t, y_te_t, r_tip) in (
+                ( 0.16, -0.46, -0.14, -0.42, 0.46),  # Harpoon clipped-delta mid-wing
+                (-1.46, -1.78, -1.62, -1.78, 0.41),  # Harpoon aft cruciform tail fin
+            ):
+                p_base = [
+                    (ca * R * 0.92 + tx, y_le_r, sa * R * 0.92 + tz),
+                    (ca * R * 0.92 + tx, y_te_r, sa * R * 0.92 + tz),
+                    (ca * R * 0.92 - tx, y_te_r, sa * R * 0.92 - tz),
+                    (ca * R * 0.92 - tx, y_le_r, sa * R * 0.92 - tz),
+                ]
+                p_tip = [
+                    (ca * r_tip + tx * 0.4, y_le_t, sa * r_tip + tz * 0.4),
+                    (ca * r_tip + tx * 0.4, y_te_t, sa * r_tip + tz * 0.4),
+                    (ca * r_tip - tx * 0.4, y_te_t, sa * r_tip - tz * 0.4),
+                    (ca * r_tip - tx * 0.4, y_le_t, sa * r_tip - tz * 0.4),
+                ]
+                loft_rings(bh, uvh, [p_base, p_tip], [0.0, 1.0], mat_idx=3, cap_start=False, cap_end=True, smooth=False)
+
+        make_obj(f"Round_{idx}", bh, [m_harpoon, m_hp_nose, m_hp_band, m_hp_fin, m_dark], root, loc=drop_pos)
 
     make_obj("P8_Pylons", bm_p, [m_nacelle], root)
 
