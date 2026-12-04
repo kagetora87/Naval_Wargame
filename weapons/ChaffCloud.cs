@@ -50,13 +50,14 @@ public partial class ChaffCloud : Node3D, IDecoy
             ColdColor = new Color(1f, 0.85f, 0.6f), VisibleRadius = 2500f, EmitTime = 0f, FixedFps = 60, MinAngle = 0.004f,
         }, GlobalPosition, default, "ChaffBurstFlash");
         F.Light(world, GlobalPosition, new Color(1f, 0.92f, 0.75f), 18f, 4f, 0.06f, 0.2f);
-        F.Burst(world, new F.Spec
+        var burstSmoke = F.Burst(world, new F.Spec
         {
             Amount = 8, LifeMin = 1.6f, LifeMax = 2.4f, EmitBox = new Vector3(0.6f, 0, 0), Spread = 180f, SpeedMin = 4f, SpeedMax = 9f,
             Tau = 0.25f, Wind = _wind, SizeStart = 3.5f, SizeEnd = 8f, SizeRand = 0.3f, GrowthPow = 3f, FadeIn = 0.02f, FadeOut = 0.7f,
             Opacity = 0.55f, ColorStart = new Color(0.6f, 0.6f, 0.58f), ColorEnd = new Color(0.7f, 0.7f, 0.68f), Translucency = 0.4f,
             VisibleRadius = 2500f, EmitTime = 0.05f, MinAngle = 0.003f, SoftDistance = 1f,
         }, GlobalPosition, default, "ChaffBurstSmoke");
+        Silver(burstSmoke.DrawMat);
 
         // fibre bundles opening: short bright hairline streaks flung out in the first moments
         F.Burst(world, new F.Spec
@@ -97,6 +98,7 @@ public partial class ChaffCloud : Node3D, IDecoy
             haze.DrawMat.SetShaderParameter("atlas", HazeTex);
             haze.DrawMat.SetShaderParameter("atlas_grid", 2f);
             haze.DrawMat.SetShaderParameter("far_boost", Settings.FarBoost);
+            Silver(haze.DrawMat);
             lobes.Add(haze);
         }
 
@@ -132,6 +134,16 @@ public partial class ChaffCloud : Node3D, IDecoy
         GetParent().AddChild(n);
         // stretch the throw ~1.2x along the cartridge's flight
         n.GlobalTransform = new Transform3D(along * Basis.FromScale(new Vector3(1f, 1.2f, 1f)), GlobalPosition + offset);
+    }
+
+    /// <summary>Haze lighting: a silver floor (no dark shadow side) and forward scatter toward the sun.</summary>
+    private void Silver(ShaderMaterial m)
+    {
+        m.SetShaderParameter("glow_floor", Settings.HazeGlowFloor);
+        m.SetShaderParameter("scatter", Settings.HazeSunScatter);
+        m.SetShaderParameter("scatter_pow", 1.5f); // broad lobe: with a 38 deg sun and a camera looking a little down
+                                                    // the angle to the sun is still ~50 deg
+        m.SetShaderParameter("sun_dir", SunDir());
     }
 
     public static ShaderMaterial GlintMaterial(float farBoost)
@@ -183,13 +195,18 @@ public partial class ChaffCloud : Node3D, IDecoy
         for (int k = 0; k < 4; k++)
         {
             Vector3 p = at - dir * (4f + 10f * k);
-            F.Burst(world, new F.Spec
+            var wake = F.Burst(world, new F.Spec
             {
                 Amount = 10, LifeMin = 3.5f, LifeMax = 5f, EmitBox = new Vector3(3f, 0, 0), Direction = Vector3.Up, Spread = 30f,
                 SpeedMin = 10f, SpeedMax = 26f, Tau = 0.8f, Wind = _wind, Swirl = 1.6f, SizeStart = 4f, SizeEnd = 12f, GrowthPow = 2f,
                 FadeIn = 0.05f, FadeOut = 0.6f, Opacity = 0.5f * fade, ColorStart = new Color(0.8f, 0.83f, 0.86f), ColorEnd = new Color(0.8f, 0.83f, 0.86f),
                 Roundness = 0.25f, Translucency = 0.6f, VisibleRadius = 3000f, EmitTime = 0.05f, MinAngle = 0.004f, SoftDistance = 2f,
-            }, p, along, "ChaffWake").DrawMat.SetShaderParameter("atlas", HazeTex);
+            }, p, along, "ChaffWake");
+            // same soft torn wisps as the cloud body: the haze atlas is 2x2 (with the smoke default of 4 each card
+            // showed a quarter of a wisp, cut off with straight edges)
+            wake.DrawMat.SetShaderParameter("atlas", HazeTex);
+            wake.DrawMat.SetShaderParameter("atlas_grid", 2f);
+            Silver(wake.DrawMat);
         }
         var flare = F.Make(new F.Spec
         {

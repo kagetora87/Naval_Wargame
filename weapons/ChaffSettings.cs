@@ -55,6 +55,11 @@ public partial class ChaffSettings : Resource
     /// <summary>Extra opacity and glint brightness far from the camera (1 = real look, which all but vanishes past
     /// 1 km). Applied from 300 m, full at 1500 m.</summary>
     [Export(PropertyHint.Range, "1,3,0.05")] public float FarBoost = 1.6f;
+    /// <summary>Self-lit share of the haze colour, so its shadow side stays silver-grey, never a dark smudge.</summary>
+    [Export(PropertyHint.Range, "0,1,0.01")] public float HazeGlowFloor = 0.3f;
+    /// <summary>Forward scatter: how much brighter (and warmer) the haze gets when the camera looks toward the
+    /// sun, so the cloud still stands out against the sea's sun glitter.</summary>
+    [Export(PropertyHint.Range, "0,4,0.05")] public float HazeSunScatter = 1.5f;
 
     private static ChaffSettings _default;
     public static ChaffSettings Default => _default ??=

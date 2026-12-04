@@ -19,6 +19,10 @@ uniform float min_angle = 0.0024;                // smallest angular size (rad):
 uniform float far_boost = 1.0;                   // brighter and larger far away, full at far_end
 uniform float far_start = 300.0;
 uniform float far_end = 1500.0;
+// past keep_dist every glint is already drawn at min_angle size, so their overlap grows with distance squared and
+// a far cloud adds up to one solid white star; thin them out by (keep_dist / dist)^2 to hold the on-screen density
+uniform float keep_dist = 300.0;
+uniform float keep_min = 0.02;
 
 varying float v_glint;
 varying float v_frame;
@@ -45,6 +49,8 @@ void vertex() {
 	v_frame = floor(h1(seed + 6.0) * 4.0);
 	// needle along the fibre's direction on screen
 	float sx = max(length(MODEL_MATRIX[0].xyz), dist * min_angle * far_k);
+	float keep = clamp(keep_dist * keep_dist / max(dist * dist, 1.0), keep_min, 1.0);
+	if (h1(seed + 7.0) > keep) sx = 0.0;
 	vec3 y = axis - to_cam * dot(axis, to_cam);
 	y = length(y) > 1e-3 ? normalize(y) : normalize(INV_VIEW_MATRIX[1].xyz);
 	vec3 x = normalize(cross(y, to_cam));

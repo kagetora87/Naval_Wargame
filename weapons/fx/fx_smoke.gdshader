@@ -20,6 +20,13 @@ uniform float density = 1.0;
 uniform float far_boost = 1.0;        // extra opacity far away (readability from RTS height), full at far_end
 uniform float far_start = 300.0;
 uniform float far_end = 1500.0;
+// self-lit silver for thin veils (chaff haze): a floor so the shadow side never goes darker than a cool grey,
+// plus forward scattering that brightens and warms the veil when the camera looks toward the sun. 0 = off.
+uniform float glow_floor = 0.0;
+uniform float scatter = 0.0;
+uniform float scatter_pow = 4.0;
+uniform vec3 sun_dir = vec3(0.4, 0.6, 0.3);
+uniform vec3 scatter_color : source_color = vec3(1.0, 0.95, 0.85);
 
 varying float v_age;
 varying float v_rot;
@@ -60,6 +67,11 @@ void fragment() {
 	float e = emission * exp(-v_age / max(emission_decay, 0.01));
 	e *= mix(1.0, smoothstep(0.35, 0.95, tex.a) * tex.b, emission_core);
 	EMISSION = emission_color * e;
+	if (glow_floor + scatter > 0.0) {
+		vec3 lv = normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz);
+		float fwd = pow(max(dot(-VIEW, lv), 0.0), scatter_pow);
+		EMISSION += ALBEDO * glow_floor + COLOR.rgb * scatter_color * scatter * fwd;
+	}
 	float scene_depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 sv = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene_depth, 1.0);
 	sv.xyz /= sv.w;
