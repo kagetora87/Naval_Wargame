@@ -43,7 +43,7 @@ ylr(fwd, [(16.0, -1, 7.6 - C, 11.9, 19.9), (16.0 + C, -1, 7.6, 11.9, 19.9), (20.
 # mast house behind the bridge
 ylr(fwd, [(11.6, -1, 2.6, 9.0, 20.5), (12.6, -1, 3.2, 9.0, 20.5), (17.0, -1, 3.2, 9.0, 20.5), (18.4, -1, 2.4, 9.0, 20.5)], "M_Super", rake=0)
 # forward stack house: elongated hexagon, louvred intakes on the sides
-ylr(fwd, [(0.6, -1, 3.2, 9.0, 22.5), (2.8, -1, 5.4, 9.0, 22.5), (10.6, -1, 5.4, 9.0, 22.5), (12.8, -1, 3.6, 9.0, 22.5)], "M_Super", rake=6)
+ylr(fwd, [(0.6, -1, 3.2, 9.0, 20.6), (2.8, -1, 5.4, 9.0, 20.6), (10.6, -1, 5.4, 9.0, 20.6), (12.8, -1, 3.6, 9.0, 20.6)], "M_Super", rake=6)
 # 02 level round the base of the forward stack house (ledge with lifelines, windows below it)
 ylr(fwd, [(0.6, -1, 5.6, 9.0, 12.0), (1.6, -1, 7.4, 9.0, 12.0), (14.4, -1, 7.4, 9.0, 12.0)], "M_Super", rake=6)
 fwd.build(parent=ROOT)
@@ -102,7 +102,7 @@ aft = Part("Super_Aft")
 # aft deckhouse set well in from the deck edge (01-level walkway, boats and davit alongside it): lower 02-03 level block
 ylr(aft, [(-31.2, -1, 3.8, 6.2, 14.4), (-29.2, -1, 5.8, 6.2, 14.4), (-12.4, -1, 5.8, 6.2, 14.4), (-10.0, -1, 3.6, 6.2, 14.4)], "M_Super", rake=8)
 # aft stack house rising from it, set back from its front so the SATCOM dishes stand on the step
-ylr(aft, [(-26.0, -1, 3.2, 14.3, 21.5), (-24.2, -1, 5.0, 14.3, 21.5), (-16.6, -1, 5.0, 14.3, 21.5), (-14.6, -1, 3.2, 14.3, 21.5)], "M_Super", rake=6)
+ylr(aft, [(-26.0, -1, 3.2, 14.3, 19.8), (-24.2, -1, 5.0, 14.3, 19.8), (-16.6, -1, 5.0, 14.3, 19.8), (-14.6, -1, 3.2, 14.3, 19.8)], "M_Super", rake=6)
 # stepped director platforms for the tandem aft SPG-62s
 ylr(aft, [(-31.0, -1, 1.7, 14.3, 16.8), (-30.4, -1, 2.3, 14.3, 16.8), (-29.6, -1, 2.3, 14.3, 16.8), (-28.9, -1, 1.8, 14.3, 16.8)], "M_Super", lean=6, rake=6)
 ylr(aft, [(-29.0, -1, 1.9, 14.3, 19.0), (-28.4, -1, 2.4, 14.3, 19.0), (-26.6, -1, 2.4, 14.3, 19.0), (-25.9, -1, 2.0, 14.3, 19.0)], "M_Super", lean=6, rake=6)

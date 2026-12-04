@@ -167,7 +167,7 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
 paint_set("paint", (132, 131, 126))
 paint_set("paintfit", (128, 126, 120), N=512, tile=2.4, seams=False)
 paint_set("radome", (196, 196, 190), N=512, tile=4.0, seams=False, rough0=0.38)
-paint_set("spy", (146, 144, 136), N=512, tile=3.7, seams=False, rough0=0.42)
+paint_set("spy", (176, 176, 170), N=512, tile=3.7, seams=False, rough0=0.42)
 
 # ------------------------------------------------------------------ SPY face element lattice (normal only)
 N = 512; ppu = N / 3.7
@@ -285,9 +285,10 @@ def side(starboard):
         dy = y - yc
         ports = np.maximum(ports, ((dy / 0.17) ** 2 + ((z - zc) / 0.11) ** 2 < 1).astype(float))
         below = np.clip((zc - z) / max(zc + 0.3, 0.1), 0, 1) * (z < zc) * (z > -0.3)
-        width = 0.16 + 0.45 * below
-        trail = dy + 0.6 * (zc - z) * (z < zc)
-        core = np.clip(1 - np.abs(trail) / width, 0, 1) * (z < zc + 0.05) * (z > -0.3)
+        below = np.clip((zc - z) / 2.2, 0, 1) * (z < zc)          # short (2.2 m), nearly vertical weeps
+        width = 0.12 + 0.2 * below
+        trail = dy + 0.08 * (zc - z) * (z < zc)
+        core = np.clip(1 - np.abs(trail) / width, 0, 1) * (z < zc + 0.05) * (z > zc - 2.2)
         fade = np.clip(1.15 - below, 0, 1)
         wet = np.maximum(wet, core * fade * (0.5 + 0.5 * drip))
         if int(abs(yc)) % 3 == 0:
@@ -297,7 +298,7 @@ def side(starboard):
         below = np.clip((zc - z) / Lr, 0, 1) * (z < zc)
         core = np.clip(1 - np.abs(y - yc) / (wd * (1 - 0.5 * below)), 0, 1) * (z < zc) * (z > zc - Lr)
         rust = np.maximum(rust, core * np.clip(1.1 - below, 0, 1) * (0.6 + 0.4 * drip))
-    alb = alb * (1 - wet[..., None] * 0.45) + wet[..., None] * 0.45 * srgb((70, 70, 66))
+    alb = alb * (1 - wet[..., None] * 0.22) + wet[..., None] * 0.22 * srgb((70, 70, 66))
     alb = alb * (1 - rust[..., None] * 0.6) + rust[..., None] * 0.6 * srgb((120, 70, 40))
     alb = alb * (1 - ports[..., None]) + ports[..., None] * srgb((22, 22, 22))
     h = h - ports * 2.0
@@ -388,6 +389,7 @@ alb = np.where(st[..., None], srgb((200, 160, 30)), srgb((25, 25, 25))) * (0.85 
 save("hazard_albedo", alb)
 N = 256
 vv, uu = np.mgrid[0:N, 0:N] / N
-grid = np.clip(np.maximum(line_mask(uu, 0.0625, 4, N), line_mask(vv, 0.0625, 4, N)) * 1.0 + 0.12, 0, 1)
-save("net_albedo", np.ones((N, N, 3)) * srgb((45, 46, 46)), alpha=grid)
+# open mesh (about 25% cover, so the mips stay under the alpha-scissor threshold and the net reads as mesh, not a wall)
+grid = np.clip(np.maximum(line_mask(uu, 0.125, 2.5, N), line_mask(vv, 0.125, 2.5, N)), 0, 1)
+save("net_albedo", np.ones((N, N, 3)) * srgb((150, 151, 147)), alpha=grid)
 print("TEXGEN DONE")

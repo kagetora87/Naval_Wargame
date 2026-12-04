@@ -139,7 +139,7 @@ faces = [("FwdS", 29.3, 7.6, 33.0, 7.6 - C, 14.6, 1), ("FwdP", 29.3, 7.6, 33.0, 
 for nm, ya, xa, yb, xb, zc, s in faces:
     base, n, up, e = chamfer_face(ya, xa, yb, xb, 11.9, 17.2, side=s)
     c = base + up * ((zc - 11.9) / up.z)
-    oct8 = octagon(3.7)
+    oct8 = octagon(4.3)
     plate(spy, c, n, offset_poly(oct8, -0.15), 0.05, "M_Fit", up=up)
     plate(spy, c + n * 0.05, n, oct8, 0.06, "M_SPY", up=up)
 spy.build(parent=ROOT)
@@ -221,12 +221,12 @@ rings = []
 for k in range(7):
     t = k / 6
     c = foot.lerp(top, t)
-    w = 1.1 - 0.62 * t; d = 0.85 - 0.45 * t
+    w = 1.5 - 0.85 * t; d = 1.1 - 0.55 * t
     rings.append([c + Vector((sx * w, sy * d, 0)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
 mp.rings(rings, "M_Super")
 j30 = pole_at(30.0)
 for s in (-1, 1):
-    mp.cyl((s * 2.6, 19.2, 19.9), j30 + Vector((s * 0.6, 0.2, 0)), 0.38, "M_Super", r1=0.26, seg=12)
+    mp.cyl((s * 2.6, 19.2, 19.9), j30 + Vector((s * 0.6, 0.2, 0)), 0.55, "M_Super", r1=0.38, seg=14)
 # platforms with railings
 for z, (hx, fy, ay) in ((25.0, (1.6, 1.9, 1.2)), (30.0, (1.9, 2.2, 1.3)), (36.0, (1.3, 1.6, 1.0))):
     c = pole_at(z)
@@ -279,7 +279,7 @@ for s in (-1, 1):
     b2 = Vector((s * 4.5, pole_at(36).y - 0.4, 35.9))
     hy.cyl(b2, Vector((s * 3.5, 22.0, 20.2)), 0.012, "M_Metal", seg=3)
     hy.cyl((s * 6.5, pole_at(30).y - 0.4, 30.9), (s * 6.6, pole_at(30).y - 0.4, 37.5), 0.03, "M_Fit", r1=0.012, seg=4)
-for x, y, z in ((2.4, 4.4, 22.75), (-2.4, 4.4, 22.75), (2.4, -22.8, 21.75), (-2.4, -22.8, 21.75), (4.2, -24.0, 14.45), (-4.2, -24.0, 14.45)):
+for x, y, z in ((2.6, 4.4, 20.6), (-2.6, 4.4, 20.6), (2.6, -22.8, 19.8), (-2.6, -22.8, 19.8), (4.2, -24.0, 14.45), (-4.2, -24.0, 14.45)):
     hy.cyl((x, y, z), (x, y, z + 8.0), 0.035, "M_Fit", r1=0.012, seg=4)
 fine(hy.build(parent=ROOT))
 
@@ -298,7 +298,7 @@ def bell(part, c, r):
         for (r0, h0), (r1, h1) in zip(pts[:-1], pts[1:]):
             part.cyl((cx + r0 * ca, cy + r0 * sa, cz + h0), (cx + r1 * ca, cy + r1 * sa, cz + h1), 0.05, "M_Exhaust", seg=4)
 EXH = []
-for cy, top in ((6.7, 22.5), (-20.3, 21.5)):
+for cy, top in ((6.7, 20.6), (-20.3, 19.8)):
     # fore-aft triple: two gas-turbine bells with the smaller generator bell between them
     for dy, r in ((2.3, 1.0), (0.0, 0.68), (-2.3, 1.0)):
         bell(st, (0.0, cy + dy, top + 0.25), r)
@@ -307,7 +307,7 @@ for cy, top in ((6.7, 22.5), (-20.3, 21.5)):
     plan = [(-2.0, cy - 3.9), (2.0, cy - 3.9), (2.4, cy - 3.3), (2.4, cy + 3.3), (2.0, cy + 3.9), (-2.0, cy + 3.9), (-2.4, cy + 3.3), (-2.4, cy - 3.3)]
     st.prism(plan, top - 0.05, top + 0.3, "M_Super", lean=8)
 # louvred intake panels on the stack house sides (leaning with the wall, proud 0.06): (y0, y1, z0, z1, xb, zb)
-for (y0, y1, z0, z1, xb, zb) in ((3.6, 9.8, 15.0, 19.8, 5.4, 9.0), (-23.4, -17.4, 15.6, 19.4, 5.0, 14.3),
+for (y0, y1, z0, z1, xb, zb) in ((3.6, 9.8, 13.6, 18.4, 5.4, 9.0), (-23.4, -17.4, 15.2, 18.6, 5.0, 14.3),
                                   (-24.5, -13.0, 10.4, 13.2, 5.8, 6.2)):
     n = 3 if y1 - y0 < 8 else 4
     for s in (-1, 1):
