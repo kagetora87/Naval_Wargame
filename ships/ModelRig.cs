@@ -28,11 +28,22 @@ public partial class ModelRig : Node
         ["Mk110"] = new() { TrainMin = -150, TrainMax = 150, ElevMin = -5, ElevMax = 77, TrainSpeed = 40, ElevSpeed = 30 },
         ["SeaRAM"] = new() { TrainMin = -155, TrainMax = 155, ElevMin = -10, ElevMax = 80, StowYaw = 180, TrainSpeed = 60, ElevSpeed = 50 },
         ["EO_Ball"] = new() { TrainMin = -170, TrainMax = 170, ElevMin = -20, ElevMax = 80, TrainSpeed = 60, ElevSpeed = 40 },
+        // Flight II Arleigh Burke (DDG-51) weapon & fire-control mounts
+        ["Mk45"] = new() { TrainMin = -150, TrainMax = 150, ElevMin = -15, ElevMax = 65, TrainSpeed = 30, ElevSpeed = 20 },
+        ["CIWS_Fwd"] = new() { TrainMin = -150, TrainMax = 150, ElevMin = -25, ElevMax = 85, TrainSpeed = 115, ElevSpeed = 100 },
+        ["CIWS_Aft"] = new() { TrainMin = -155, TrainMax = 155, ElevMin = -25, ElevMax = 85, StowYaw = 180, TrainSpeed = 115, ElevSpeed = 100 },
+        ["SPG62_Fwd"] = new() { TrainMin = -150, TrainMax = 150, ElevMin = -10, ElevMax = 85, TrainSpeed = 50, ElevSpeed = 40 },
+        ["SPG62_Aft_P"] = new() { TrainMin = -140, TrainMax = 80, ElevMin = -10, ElevMax = 85, StowYaw = 180, TrainSpeed = 50, ElevSpeed = 40 },
+        ["SPG62_Aft_S"] = new() { TrainMin = -80, TrainMax = 140, ElevMin = -10, ElevMax = 85, StowYaw = 180, TrainSpeed = 50, ElevSpeed = 40 },
+        ["Mk38_P"] = new() { TrainMin = -85, TrainMax = 85, ElevMin = -15, ElevMax = 60, StowYaw = -90, TrainSpeed = 60, ElevSpeed = 45 },
+        ["Mk38_S"] = new() { TrainMin = -85, TrainMax = 85, ElevMin = -15, ElevMax = 60, StowYaw = 90, TrainSpeed = 60, ElevSpeed = 45 },
+        ["Torpedo_P"] = new() { TrainMin = -45, TrainMax = 45, ElevMin = 0, ElevMax = 0, StowYaw = -90, TrainSpeed = 20, ElevSpeed = 0 },
+        ["Torpedo_S"] = new() { TrainMin = -45, TrainMax = 45, ElevMin = 0, ElevMax = 0, StowYaw = 90, TrainSpeed = 20, ElevSpeed = 0 },
     };
 
     public static readonly Dictionary<string, float> SpinRpm = new()
     {
-        ["SeaGiraffe"] = 60f, ["NavRadar_Fwd"] = 24f, ["NavRadar_Mast"] = 24f,
+        ["SeaGiraffe"] = 60f, ["NavRadar_Fwd"] = 24f, ["NavRadar_Mast"] = 24f, ["SPS67"] = 15f,
     };
 
     public sealed class Mount
