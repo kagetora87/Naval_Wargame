@@ -22,7 +22,8 @@ public partial class ModelRig : Node
         public float TrainSpeed = 30f, ElevSpeed = 20f;     // deg/s slew rates
     }
 
-    /// <summary>Per-mount limits by mount name; mounts not listed get the defaults.</summary>
+    /// <summary>Fallback per-mount limits by mount name, used only when the ship class has no mount file in
+    /// `res://ships/mounts/&lt;class&gt;/` (see <see cref="Mounts.MountSettings"/>); mounts in neither get the defaults.</summary>
     public static readonly Dictionary<string, MountLimits> Limits = new()
     {
         ["Mk110"] = new() { TrainMin = -150, TrainMax = 150, ElevMin = -5, ElevMax = 77, TrainSpeed = 40, ElevSpeed = 30 },
@@ -43,6 +44,7 @@ public partial class ModelRig : Node
         ["Davit_S"] = new() { TrainMin = 0, TrainMax = 180, ElevMin = 0, ElevMax = 0, TrainSpeed = 15, ElevSpeed = 0 },
     };
 
+    /// <summary>Fallback antenna rpm by spinner name, used only when the class has no spinner file.</summary>
     public static readonly Dictionary<string, float> SpinRpm = new()
     {
         ["SeaGiraffe"] = 60f, ["NavRadar_Fwd"] = 24f, ["NavRadar_Mast"] = 24f, ["SPS67"] = 15f, ["NavRadar"] = 24f,
@@ -53,6 +55,8 @@ public partial class ModelRig : Node
         public string Name;
         public Node3D Train, Elev;
         public MountLimits L;
+        /// <summary>Class mount file (Tuning screen); copied into <see cref="L"/> every frame so edits apply live.</summary>
+        public Mounts.MountSettings Settings;
         public float Train01, Elev01;          // commanded
         public float TrainDeg, ElevDeg;        // current (slewing)
         public bool Instant;
@@ -60,8 +64,12 @@ public partial class ModelRig : Node
 
     public Node3D Model;
     public Ship Ship;
+    /// <summary>Folder of this ship class's mount and spinner files (e.g. res://ships/mounts/ddg51/); empty = fallbacks only.</summary>
+    public string MountsDir = "";
     public float FarDistance = 1400f;
     public readonly Dictionary<string, Mount> Mounts = new();
+    private readonly Dictionary<string, Mounts.MountSettings> _mountFiles = new();
+    private readonly Dictionary<string, Mounts.SpinnerSettings> _spinnerFiles = new();
     private readonly List<(Node3D node, float rpm, string key)> _spinners = new();
     private readonly HashSet<string> _stopped = new();
 
@@ -81,6 +89,7 @@ public partial class ModelRig : Node
 
     public override void _Ready()
     {
+        LoadClassFiles();
         Scan(Model);
         foreach (var m in Mounts.Values) Apply(m);
         SetupMaterials(Model);
@@ -91,6 +100,24 @@ public partial class ModelRig : Node
     }
 
     // ---------------------------------------------------------------- discovery
+    /// <summary>Reads every MountSettings / SpinnerSettings file in <see cref="MountsDir"/>, keyed by node name.</summary>
+    private void LoadClassFiles()
+    {
+        if (string.IsNullOrEmpty(MountsDir)) return;
+        using var d = DirAccess.Open(MountsDir);
+        if (d == null) return;
+        foreach (string f in d.GetFiles())
+        {
+            string file = f.EndsWith(".remap") ? f[..^6] : f;
+            if (!file.EndsWith(".tres")) continue;
+            var res = ResourceLoader.Load(MountsDir.PathJoin(file));
+            if (res is Mounts.MountSettings ms && ms.MountName != "") _mountFiles[ms.MountName] = ms;
+            else if (res is Mounts.SpinnerSettings ss && ss.SpinnerName != "") _spinnerFiles[ss.SpinnerName] = ss;
+        }
+    }
+
+    /// <summary>Current rpm of a spinner: its class file (live) if there is one, else the fallback.</summary>
+    private float RpmOf(string key, float fallback) => _spinnerFiles.TryGetValue(key, out var s) ? s.Rpm : fallback;
     private void Scan(Node n)
     {
         foreach (Node c in n.GetChildren())
@@ -117,7 +144,15 @@ public partial class ModelRig : Node
     {
         if (!Mounts.TryGetValue(name, out var m))
         {
-            m = new Mount { Name = name, L = Limits.TryGetValue(name, out var l) ? l : new MountLimits() };
+            m = new Mount { Name = name };
+            if (_mountFiles.TryGetValue(name, out var file))
+            {
+                m.Settings = file;
+                m.L = new MountLimits();
+                file.CopyTo(m.L);
+            }
+            else
+                m.L = Limits.TryGetValue(name, out var l) ? l : new MountLimits();
             Mounts[name] = m;
         }
         return m;
@@ -219,12 +254,13 @@ public partial class ModelRig : Node
         float dt = (float)delta;
         foreach (var m in Mounts.Values)
         {
+            m.Settings?.CopyTo(m.L);           // Tuning-screen edits apply live
             m.TrainDeg = Mathf.MoveToward(m.TrainDeg, TrainDegFor(m), m.L.TrainSpeed * dt);
             m.ElevDeg = Mathf.MoveToward(m.ElevDeg, ElevDegFor(m), m.L.ElevSpeed * dt);
             Apply(m);
         }
         foreach (var (n, rpm, key) in _spinners)
-            if (!_stopped.Contains(key)) n.RotateY(-rpm / 60f * Mathf.Tau * dt);
+            if (!_stopped.Contains(key)) n.RotateY(-RpmOf(key, rpm) / 60f * Mathf.Tau * dt);
         bool moved = false;
         foreach (var g in new List<string>(_groups.Keys))
         {

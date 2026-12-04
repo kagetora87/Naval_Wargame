@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="SpinnerSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/SpinnerSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "LCS 2 · Mast nav radar antenna"
+SpinnerName = "NavRadar_Mast"
+Rpm = 24.0

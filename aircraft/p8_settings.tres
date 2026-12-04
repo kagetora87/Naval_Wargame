@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="AircraftSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://aircraft/AircraftSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "P-8A Poseidon · Flight & weapons"
+CruiseSpeed = 190.0
+SpeedChangeRate = 25.0
+CruiseAltitude = 850.0
+ClimbRate = 35.0
+TurnRate = 16.0
+MaxBank = 32.0
+RollRate = 40.0
+BankPerHeadingError = 1.1
+ArrivalRadius = 1200.0
+OrbitRadius = 2200.0
+OrbitPace = 0.65
+MinPatrolBoxSize = 4000.0
+PatrolCornerInset = 800.0
+FireAlignTolerance = 15.0
+ReleaseInterval = 1.2
+WeaponFile = "res://weapons/harpoon_settings.tres"
+RadarFile = "res://sensors/radar/sets/apy10.tres"
+RadarOnAtStart = true
+ModelPath = "res://assets/aircraft/p8/p8.gltf"
+FarModelDistance = 4500.0

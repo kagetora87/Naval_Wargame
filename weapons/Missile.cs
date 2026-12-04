@@ -475,7 +475,7 @@ public partial class Missile : Node3D
             Vector2 leg = new(next.X - aim.X, next.Z - aim.Z);
             float theta = to.Length() > 1f && leg.Length() > 1f ? to.AngleTo(leg) : 0f;
             float aMax = 4f * G;
-            float lead = Speed * Speed / aMax * Mathf.Tan(Mathf.Abs(theta) * 0.5f);
+            float lead = Mathf.Min(Speed * Speed / aMax * Mathf.Tan(Mathf.Abs(theta) * 0.5f), 900f);
             if (to.Length() < Mathf.Max(lead, 60f)) _wp++;
         }
         else if (!_locked && LaunchMode == MissileLaunchMode.Bol)
@@ -565,23 +565,34 @@ public partial class Missile : Node3D
         else if (popUpActive)
         {
             float apex = Mathf.Max(Settings.PopUpApexHeight, 40f);
-            if (!_popUpDiving && (h >= apex * 0.88f || distT < 620f)) _popUpDiving = true;
+            // Begin pitch-over early enough to crest cleanly and dive onto the deck (never overfly!)
+            if (!_popUpDiving && (h >= apex * 0.78f || distT < Mathf.Max(Settings.PopUpStartDistance * 0.58f, 900f)))
+                _popUpDiving = true;
             if (!_popUpDiving)
-                gammaCmd = Mathf.Clamp(Mathf.Atan2(apex - h, Mathf.Max(distT * 0.35f, 120f)), Mathf.DegToRad(8f), Mathf.DegToRad(28f));
+                gammaCmd = Mathf.Clamp(Mathf.Atan2(apex - h, Mathf.Max(distT * 0.30f, 180f)), Mathf.DegToRad(8f), Mathf.DegToRad(26f));
             else
-                gammaCmd = Mathf.Clamp(Mathf.Atan2(6f - h, Mathf.Max(distT, 40f)), Mathf.DegToRad(-38f), Mathf.DegToRad(-6f));
+            {
+                // Track exact 3D elevation angle to the target's deck/superstructure (no artificial steep floor that splashes short!)
+                float targetY = Mathf.Clamp(_aimOffsetLocal.Y + 2f, 3.5f, 8f);
+                gammaCmd = Mathf.Clamp(Mathf.Atan2(targetY - h, Mathf.Max(distT, 20f)), Mathf.DegToRad(-42f), Mathf.DegToRad(2f));
+            }
         }
         else
         {
             float hT = terminal && distT < 4500f ? TerminalAlt : CruiseAlt;
             if (terminal && Target != null && distT < 350f) hT = Mathf.Lerp(_aimOffsetLocal.Y, hT, distT / 350f);
-            float maxDownDeg = h > 60f ? -18f : -5f;
+            // Smooth proportional flare during air-launch descent so high-altitude drops never undershoot into the sea
+            float maxDownDeg = Settings != null && h > Settings.AirDescentAbove
+                ? -Mathf.Lerp(5f, Settings.AirDescentMaxDive, Mathf.Clamp((h - Settings.AirDescentAbove) / 140f, 0f, 1f))
+                : -5f;
             gammaCmd = Mathf.Clamp(Mathf.Atan2(hT - h, Speed * 2.5f), Mathf.DegToRad(maxDownDeg), Mathf.DegToRad(8f));
         }
-        float gRate = (gammaCmd - _gamma) / (popUpActive ? 0.28f : 0.5f);
-        float gRateMax = (popUpActive ? 5f : gammaCmd > _gamma ? 2f : (t < SepTime ? 3f : 1f)) * G / Mathf.Max(Speed, 30f);
+        bool flaring = h < 180f && _gamma < Mathf.DegToRad(-4f) && gammaCmd > _gamma;
+        float gRate = (gammaCmd - _gamma) / (popUpActive ? 0.16f : flaring ? 0.28f : 0.5f);
+        float gLimit = popUpActive ? 11f : flaring ? 5f : gammaCmd > _gamma ? 2.5f : (t < SepTime ? 3f : 1.5f);
+        float gRateMax = gLimit * G / Mathf.Max(Speed, 30f);
         gRate = Mathf.Clamp(gRate, -gRateMax, gRateMax);
-        _gammaRate = Mathf.MoveToward(_gammaRate, gRate, gRateMax / 0.4f * dt);
+        _gammaRate = Mathf.MoveToward(_gammaRate, gRate, gRateMax / (popUpActive ? 0.12f : 0.35f) * dt);
         _gamma += _gammaRate * dt;
         _apex = Mathf.Max(_apex, h);
 
@@ -692,8 +703,10 @@ public partial class Missile : Node3D
 
         if (!_seekerOn)
         {
-            // Keep seeker off until cruise and after planned waypoints; RBL enables within SeekerOnDistance, BOL after BolEnableDistance
-            bool armed = !_trackCued || (Phase == "cruise" && _wp >= Waypoints.Count);
+            // Keep seeker off until cruise, after planned waypoints, descended out of high-altitude air-drop,
+            // and past minimum arming distance; RBL enables within SeekerOnDistance, BOL after BolEnableDistance.
+            bool atCruiseAlt = pos.Y <= Mathf.Max(CruiseAlt * 5f, 45f);
+            bool armed = !_trackCued || (Phase == "cruise" && _wp >= Waypoints.Count && atCruiseAlt && Flown >= 600f);
             if (LaunchMode == MissileLaunchMode.Bol)
             {
                 if (armed && Flown >= BolEnableDistance)

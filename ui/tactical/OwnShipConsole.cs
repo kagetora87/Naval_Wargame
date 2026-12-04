@@ -36,7 +36,7 @@ public partial class OwnShipConsole : PanelContainer
     private HullCanvas _hullCanvas;
     private GridContainer _systemsGrid;
     private readonly Dictionary<string, Label> _systemPills = new();
-    private Label _courseVal, _speedVal, _missionVal, _weaponsVal;
+    private Label _courseVal, _speedVal, _missionVal, _linkVal, _weaponsVal;
     private Button _btnPatrolBox, _btnFireMission;
     private Node _builtSystemsFor;
 
@@ -114,6 +114,7 @@ public partial class OwnShipConsole : PanelContainer
         root.AddChild(S.MakeKvRow("Course", out _courseVal));
         root.AddChild(S.MakeKvRow("Speed", out _speedVal));
         root.AddChild(S.MakeKvRow("Mission", out _missionVal));
+        root.AddChild(S.MakeKvRow("Link 16", out _linkVal));
         root.AddChild(S.MakeKvRow("AShM Cells", out _weaponsVal));
 
         root.AddChild(S.MakeDivider());
@@ -246,6 +247,9 @@ public partial class OwnShipConsole : PanelContainer
             _speedVal.Text = $"{ac.Speed * 1.94384f:0} kn · {ac.GlobalPosition.Y:0} m";
             _missionVal.Text = ac.MissionStatus;
             _missionVal.AddThemeColorOverride("font_color", ac.PendingFire != null ? S.Hostile : S.Friendly);
+            var (lUp, lReason) = Sensors.Link.Link16.StatusOf(ac);
+            _linkVal.Text = lReason;
+            _linkVal.AddThemeColorOverride("font_color", lUp ? S.HealthGood : S.HealthCrit);
             int ready = ac.Launcher?.ReadyCount ?? 0;
             int max = ac.Launcher?.MaxCells ?? 4;
             _weaponsVal.Text = $"AGM-84D: {ready} / {max} READY";
@@ -306,6 +310,10 @@ public partial class OwnShipConsole : PanelContainer
             : sh.MissionStatus;
         _missionVal.Text = mission;
         _missionVal.AddThemeColorOverride("font_color", sh.Sunk || state?.Foundering == true ? S.HealthCrit : S.TextPrimary);
+
+        var (shLinkUp, shLinkReason) = Sensors.Link.Link16.StatusOf(sh);
+        _linkVal.Text = shLinkReason;
+        _linkVal.AddThemeColorOverride("font_color", shLinkUp ? S.HealthGood : S.HealthCrit);
 
         // Anti-ship missile readiness (NSM or Harpoon)
         var launcher = FindNsmLauncher?.Invoke(sh);

@@ -19,6 +19,10 @@ own `.tres` files, so they become the shipped values. Spec: `docs/specs/tuning_s
 
 ## Making a new system show up (no screen code needed)
 
+**Standing rule (Takeru, 2026-12-04):** every new mechanic gets its numbers in a Tuning-visible settings file
+when it is built, not hard-coded. That covers per-class numbers (aircraft flight, turret arcs and slew rates in
+`ships/mounts/<class>/`) and shared rules (`ships/orders/rts_order_rules.tres`, `weapons/route_rules.tres`).
+
 1. Put the numbers in a `[GlobalClass]` Resource with `[Export]` fields and a `.tres` beside it (as in
    [vertical-launch-missile.md](vertical-launch-missile.md) step 3). The screen finds every `.tres` with a
    script class anywhere under `res://` (except `captures/`, `addons/`, hidden folders).
@@ -72,3 +76,8 @@ In the real game, `-- --tuning-open` opens the panel at start.
 - A label with `ClipText` and `ShrinkBegin` collapses to zero width in an `HBoxContainer`; give it `ExpandFill`.
 - The camera polls `Input.IsKeyPressed`, so key events being consumed by the panel is not enough: game code that
   polls keys checks `TuningScreen.HasKeys`.
+- Windows checkouts have CRLF line endings (`core.autocrlf=true`). Save keeps the file's own line ending, or every
+  line of the file shows as changed.
+- Thousands of short-lived `Variant`s (the self-test reads every field of every file) left for the GC crash the
+  exit (0xC0000005 in `Variant.Disposer.Finalize`) once .NET shuts down before the engine. `GameQuit` forces a
+  collection while the engine is still alive.

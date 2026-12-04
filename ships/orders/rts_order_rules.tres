@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RtsOrderRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/orders/RtsOrderRules.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Ship orders · Move & patrol"
+TransitSpeed = 11.0
+ArrivalRadius = 220.0
+StopOnArrival = true
+PatrolSpeed = 10.0
+MinPatrolBoxSize = 1200.0
+PatrolCornerInset = 250.0
+PatrolCornerRadius = 350.0
+FallbackTurnRate = 12.0

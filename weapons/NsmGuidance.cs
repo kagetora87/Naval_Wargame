@@ -70,6 +70,9 @@ public static class NsmGuidance
         }
         if (track.Quality < s.MinTrackQuality)
             return LaunchCheck.Deny($"quality {track.Quality:0.00} < {s.MinTrackQuality:0.00}");
+        var l16 = Sensors.Link.Link16Rules.Load();
+        if (l16.MinLaunchTq > 0 && track.Hits > 0 && track.TrackQuality < l16.MinLaunchTq)
+            return LaunchCheck.Deny($"track quality TQ{track.TrackQuality} < TQ{l16.MinLaunchTq}");
         if (s.MaxTrackError > 0f && track.Error > s.MaxTrackError)
             return LaunchCheck.Deny($"error {track.Error:0} m > {s.MaxTrackError:0} m");
         if (s.RejectAirTracks && track.Category == TrackCategory.Air)

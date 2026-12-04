@@ -39,10 +39,12 @@ public readonly struct RouteIssue
 /// </summary>
 public static class RouteAnalyzer
 {
-    public const float CruiseSpeed = 290f;
-    public const float CruiseTurnRadius = CruiseSpeed * CruiseSpeed / (4f * Missile.G); // ~2,143 m
-    public const float MinFinalLeg = 1200f;
-    public const float FriendlyCorridorMargin = 350f;
+    /// <summary>Thresholds live from <see cref="RouteRules"/> (route_rules.tres, Tuning screen).</summary>
+    private static RouteRules R => RouteRules.Load();
+    public static float CruiseSpeed => R.PlanningSpeed;
+    public static float CruiseTurnRadius => R.CruiseTurnRadius;
+    public static float MinFinalLeg => R.MinFinalLeg;
+    public static float FriendlyCorridorMargin => R.FriendlyClearance;
 
     public static List<RouteIssue> Analyze(
         Node3D shooter,
@@ -92,11 +94,11 @@ public static class RouteAnalyzer
             // Terrain collision along leg (cruise alt = 8 m)
             if (hasIslands && len > 100f)
             {
-                int steps = Mathf.Clamp(Mathf.CeilToInt(len / 150f), 2, 200);
+                int steps = Mathf.Clamp(Mathf.CeilToInt(len / Mathf.Max(R.TerrainSampleSpacing, 10f)), 2, 400);
                 for (int s = 1; s < steps; s++)
                 {
                     Vector3 p = a.Lerp(b, (float)s / steps);
-                    if (islands.HeightAt(new Vector2(p.X, p.Z)) > 6.5f)
+                    if (islands.HeightAt(new Vector2(p.X, p.Z)) > R.TerrainHeight)
                     {
                         issues.Add(new RouteIssue(leg, -1, RouteIssueSeverity.Danger, "TERRAIN", $"Leg {leg + 1} crosses land (missile will impact terrain)"));
                         break;
@@ -127,7 +129,7 @@ public static class RouteAnalyzer
             Vector2 outLeg = new(pts[vIdx + 1].X - pts[vIdx].X, pts[vIdx + 1].Z - pts[vIdx].Z);
             float inLen = inLeg.Length();
             float outLen = outLeg.Length();
-            if (inLen < 50f || outLen < 50f)
+            if (inLen < R.MinLegLength || outLen < R.MinLegLength)
             {
                 issues.Add(new RouteIssue(vIdx, wi, RouteIssueSeverity.Danger, "TOO CLOSE", $"WP{wi + 1} is too close to an adjacent point (will overshoot)"));
                 continue;
@@ -135,11 +137,11 @@ public static class RouteAnalyzer
             float theta = Mathf.Abs(inLeg.AngleTo(outLeg)); // 0 = straight, Pi = 180 deg U-turn
             float lead = theta >= Mathf.DegToRad(155f) ? 1e6f : CruiseTurnRadius * Mathf.Tan(theta * 0.5f);
 
-            if (theta > Mathf.DegToRad(130f))
+            if (theta > Mathf.DegToRad(R.SharpTurnAngle))
             {
                 issues.Add(new RouteIssue(vIdx, wi, RouteIssueSeverity.Danger, "SHARP TURN", $"WP{wi + 1} turn ({Mathf.RadToDeg(theta):0}°) is too sharp — missile will overshoot"));
             }
-            else if (lead > inLen * 0.92f || lead > outLen * 0.92f)
+            else if (lead > inLen * R.TurnRoomShare || lead > outLen * R.TurnRoomShare)
             {
                 bool isLastToTarget = hasIp && wi == wpCount - 1;
                 string why = isLastToTarget

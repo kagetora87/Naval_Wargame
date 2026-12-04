@@ -344,14 +344,15 @@ public partial class NtdsOverlay : Control
             DrawOwnAircraftSymbol(ac, pt, selected, font);
         }
 
-        // 4. Radar tracks held by player's side
+        // 4. Radar tracks held by player's side (fade tracks the selected unit cannot see via own sensor or Link 16)
         foreach (var t in TrackFiles.Of(playerSide))
         {
             Vector3 est = TrackFiles.EstimateNow(t);
             if (!Project(est + Vector3.Up * 6f, out Vector2 pt)) continue;
             _trackHits.Add((t, pt));
             bool selected = t == selTrack;
-            DrawTrackSymbol(t, est, pt, selected, font);
+            bool unitCanSee = TrackFiles.CanUnitSeeTrack(activeShooter, t, out string linkSource);
+            DrawTrackSymbol(t, est, pt, selected, unitCanSee, linkSource, font);
         }
 
         // 5. Mode banners (Patrol Box / Waypoint drag / Waypoint placement)
@@ -422,24 +423,26 @@ public partial class NtdsOverlay : Control
             DrawString(font, pt + new Vector2(r + 7f, 9f), $"{sh.CurrentHeadingDeg:000}° · {sh.Speed * 1.94384f:0} kn", HorizontalAlignment.Left, -1, 10, S.TextMuted);
     }
 
-    private void DrawTrackSymbol(RadarTrack t, Vector3 est, Vector2 pt, bool selected, Font font)
+    private void DrawTrackSymbol(RadarTrack t, Vector3 est, Vector2 pt, bool selected, bool unitCanSee, string linkSource, Font font)
     {
         Color baseC = S.ColorFor(t.Disposition);
         float alpha = t.State == TrackState.Tentative ? 0.55f + 0.30f * Mathf.Sin(_pulse * 6f)
             : t.State == TrackState.Coasting ? 0.62f
             : 1.0f;
+        if (!unitCanSee) alpha *= Sensors.Link.Link16Rules.Load().FadedTrackAlpha;
         Color c = new(baseC.R, baseC.G, baseC.B, alpha);
         Color glow = new(baseC.R, baseC.G, baseC.B, (selected ? 0.45f : 0.24f) * alpha);
         float r = selected ? 14f : 11.5f;
         bool air = t.Category == TrackCategory.Air;
 
-        // Uncertainty ring for coasting or large-error tracks
-        if (t.State == TrackState.Coasting || t.Error > 250f)
+        // Uncertainty ring for coasting, large-error, or low-TQ OTH tracks
+        float uncRadius = Mathf.Max(t.Error, !t.VisuallySighted && t.TrackQuality < 12 ? Sensors.Link.Link16Rules.Load().UncertaintyForTq(t.TrackQuality) * 0.5f : 0f);
+        if (t.State == TrackState.Coasting || uncRadius > 250f)
         {
-            if (Project(est + Vector3.Right * t.Error + Vector3.Up * 6f, out Vector2 errPt))
+            if (Project(est + Vector3.Right * uncRadius + Vector3.Up * 6f, out Vector2 errPt))
             {
-                float er = Mathf.Clamp(pt.DistanceTo(errPt), r + 5f, 90f);
-                DrawDashedCircle(pt, er, new Color(baseC.R, baseC.G, baseC.B, 0.32f), 1.2f, 18);
+                float er = Mathf.Clamp(pt.DistanceTo(errPt), r + 5f, 95f);
+                DrawDashedCircle(pt, er, new Color(baseC.R, baseC.G, baseC.B, 0.32f * alpha), 1.2f, 18);
             }
         }
 
@@ -546,13 +549,15 @@ public partial class NtdsOverlay : Control
         if (selected)
             DrawCornerBrackets(pt, r + 7f, 6f, Colors.White, 2.0f);
 
-        // Track ID & status tag (show [EMIT] when an active-radar missile is emitting)
+        // Track ID & status tag (show [EMIT], [L16], [NO LINK], and Link 16 TQ)
         string stateTag = t.State == TrackState.Tentative ? " ?" : t.State == TrackState.Coasting ? " CST" : "";
         string emitTag = t.Echo?.Body is Weapons.Missile em && em.EmittingRadar ? " [EMIT]" : "";
-        DrawString(font, pt + new Vector2(r + 7f, -4f), $"{t.Name}{stateTag}{emitTag}", HorizontalAlignment.Left, -1, 11, selected ? Colors.White : c);
-        string sub = t.Category == TrackCategory.Unknown ? $"Q:{t.Quality * 100f:0}%"
-            : $"{t.Category.ToString().ToUpper()[..3]}/{t.Size.ToString().ToUpper()[..3]} · {speed * 1.94384f:0}kn";
-        DrawString(font, pt + new Vector2(r + 7f, 9f), sub, HorizontalAlignment.Left, -1, 10, S.TextMuted);
+        string linkTag = !unitCanSee ? " [NO LINK]" : linkSource.StartsWith("LINK 16") ? " [L16]" : "";
+        Color titleC = selected ? new Color(1f, 1f, 1f, unitCanSee ? 1f : Mathf.Max(alpha * 2f, 0.45f)) : c;
+        DrawString(font, pt + new Vector2(r + 7f, -4f), $"{t.Name}{stateTag}{emitTag}{linkTag}", HorizontalAlignment.Left, -1, 11, titleC);
+        string sub = t.Category == TrackCategory.Unknown ? $"TQ{t.TrackQuality:00} · Q:{t.Quality * 100f:0}%"
+            : $"TQ{t.TrackQuality:00} · {t.Category.ToString().ToUpper()[..3]}/{t.Size.ToString().ToUpper()[..3]} · {speed * 1.94384f:0}kn";
+        DrawString(font, pt + new Vector2(r + 7f, 9f), sub, HorizontalAlignment.Left, -1, 10, new Color(S.TextMuted.R, S.TextMuted.G, S.TextMuted.B, alpha));
     }
 
     private void DrawOwnAircraftSymbol(Aircraft.Aircraft ac, Vector2 pt, bool selected, Font font)
@@ -628,7 +633,7 @@ public partial class NtdsOverlay : Control
         var pts3d = new List<Vector3> { ownUnit.GlobalPosition with { Y = 0f } };
         if (waypoints != null) pts3d.AddRange(waypoints);
         Vector3 est = TrackFiles.EstimateNow(track);
-        Vector3 ip = Weapons.NsmGuidance.PredictIntercept(pts3d[^1], est, track.Velocity, 290f);
+        Vector3 ip = Weapons.NsmGuidance.PredictIntercept(pts3d[^1], est, track.Velocity, RouteAnalyzer.CruiseSpeed);
         pts3d.Add(ip);
 
         var issues = GetRouteIssues?.Invoke();

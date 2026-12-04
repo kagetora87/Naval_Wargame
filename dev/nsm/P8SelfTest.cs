@@ -48,6 +48,34 @@ public static class P8SelfTest
             Check(p8.Launcher != null && p8.Launcher.ReadyCount == 4, $"P-8A starts with 4 ready AGM-84D Harpoons (got {p8.Launcher?.ReadyCount})");
             Check(p8.RadarSet != null && p8.RadarSet.ShortName == "AN/APY-10", $"P-8A loads AN/APY-10 radar ({p8.RadarSet?.ShortName})");
 
+            // 1b. Tuning-screen settings files are the live source of these numbers
+            Check(p8.Settings.ResourcePath == AircraftSettings.P8Path, $"P-8A reads its numbers from {AircraftSettings.P8Path} ({p8.Settings.ResourcePath})");
+            Check(RouteRules.Load().ResourcePath == RouteRules.Path, "route warnings read from route_rules.tres");
+            Check(Ships.Orders.RtsOrderRules.Load().ResourcePath == Ships.Orders.RtsOrderRules.Path, "ship orders read from rts_order_rules.tres");
+            Check(NsmSettings.Harpoon.AirDropTime > 0f, $"Harpoon air-drop time read from harpoon_settings.tres ({NsmSettings.Harpoon.AirDropTime:0.00} s)");
+            {
+                var model = new Node3D { Name = "RigTestModel" };
+                var mount = new Node3D { Name = "Mk45" };
+                model.AddChild(mount);
+                mount.AddChild(new Node3D { Name = "Mk45_Train" });
+                var rig = new ModelRig { Model = model, MountsDir = "res://ships/mounts/ddg51/" };
+                world.AddChild(model);
+                world.AddChild(rig);
+                bool found = rig.Mounts.TryGetValue("Mk45", out var mk45);
+                Check(found && mk45.Settings != null && Mathf.IsEqualApprox(mk45.L.ElevMin, mk45.Settings.ElevMin),
+                    $"DDG-51 Mk 45 limits come from ships/mounts/ddg51/mk45.tres (elev {mk45?.L.ElevMin:0}..{mk45?.L.ElevMax:0} deg)");
+                if (found && mk45.Settings != null)
+                {
+                    float old = mk45.Settings.TrainSpeed;
+                    mk45.Settings.TrainSpeed = 77f;   // what the Tuning screen does
+                    rig._Process(0.016);
+                    Check(Mathf.IsEqualApprox(mk45.L.TrainSpeed, 77f), $"editing the mount file applies live (train speed {mk45.L.TrainSpeed:0} deg/s)");
+                    mk45.Settings.TrainSpeed = old;
+                }
+                rig.QueueFree();
+                model.QueueFree();
+            }
+
             // 2. Spawn enemy warship 42 km to the North (well over surface horizon, inside P-8's ~138 km horizon)
             var enemy = new Ship
             {
@@ -93,13 +121,19 @@ public static class P8SelfTest
             friendlyShip.OrderPatrolBox(new Vector3(0f, 0f, 0f), new Vector3(3000f, 0f, 3000f));
             Check(friendlyShip.PatrolBox.HasValue && friendlyShip.MissionStatus == "PATROL BOX", "Ship accepted Combat Patrol Box order");
 
-            // 4. P-8A Firing-Angle Manoeuvre + Air-Launched Harpoon Release
-            // Point P-8 away from enemy (heading 180° South while enemy is North at -Z)
+            // 4. P-8A Firing-Angle Manoeuvre + Air-Launched Pop-Up Harpoon Full Flight to Hit
+            // Move enemy to 10 km North so we can verify full air-drop -> smooth sea-skim flare -> Pop-Up climb/dive -> HIT!
+            enemy.GlobalPosition = new Vector3(0f, 0f, -10000f);
+            p8.GlobalPosition = new Vector3(0f, 850f, 0f);
             p8.SetHeadingImmediate(180f);
+            // Refresh track at 10 km
+            TrackFiles.Report(0, RadarEcho.For(enemy), new RadarReturn { Db = 22f, Range = 10000f, CrossSection = 1000f, Blocked = "" },
+                enemy.GlobalPosition, 30f, "AN/APY-10", null, p8);
+            track = TrackFiles.Find(0, enemy);
             if (track != null)
             {
-                var fm = p8.Launcher.QueueRbl(track, 1, Array.Empty<Vector3>());
-                Check(fm != null && p8.PendingFire != null, "P-8A queued RBL Harpoon fire mission");
+                var fm = p8.Launcher.QueueRbl(track, 1, Array.Empty<Vector3>(), MissileTerminalProfile.PopUp, homeOnJam: false, seekerOnDistance: 4500f);
+                Check(fm != null && p8.PendingFire != null, "P-8A queued RBL Pop-Up Harpoon fire mission");
                 p8._Process(0.05);
                 Check(p8.Launcher.ReadyCount == 4 && p8.MissionStatus == "ALIGNING FIRE ANGLE",
                     $"P-8A holds fire while turning onto firing heading ({p8.MissionStatus}, ready={p8.Launcher.ReadyCount})");
@@ -116,13 +150,28 @@ public static class P8SelfTest
                 if (fm.FiredMissiles.Count == 1)
                 {
                     var m = fm.FiredMissiles[0];
+                    bool hitEnemy = false;
+                    float maxPopApex = 0f;
+                    m.Impact = (ms, at, d, hit) => { hitEnemy = hit && (ms.StruckShip == enemy || ms.LockedShip == enemy); };
                     Check(m.Phase == "drop" && m.GlobalPosition.Y > 500f, $"Air-launched Harpoon detaches in free-fall drop phase ({m.Phase}, alt={m.GlobalPosition.Y:0} m)");
                     // Step 1.2 s so gravity separation completes and J402 turbojet ignites into cruise
-                    for (int i = 0; i < 24; i++) m._Process(0.05);
-                    Check(m.Phase == "cruise", $"After safe drop clearance, J402 turbojet ignites into cruise (phase={m.Phase})");
-                    // Step missile for 15 s and verify it descends briskly toward sea-skim
-                    for (int i = 0; i < 300; i++) m._Process(0.05);
-                    Check(m.GlobalPosition.Y < 200f, $"Air-launched Harpoon descends toward sea-skim (alt={m.GlobalPosition.Y:0} m after 15 s)");
+                    for (int i = 0; i < 24; i++) { m._Process(0.05); enemy._Process(0.05); }
+                    Check(m.Phase == "cruise" && !m.EmittingRadar, $"After safe drop clearance, J402 turbojet ignites into cruise with seeker still OFF (phase={m.Phase}, emitting={m.EmittingRadar})");
+                    // Step remaining flight (up to 65 s) to verify clean flare (no early splash), Pop-Up climb & dive, and HIT!
+                    bool dippedLow = false;
+                    for (int i = 0; i < 1300 && GodotObject.IsInstanceValid(m) && !hitEnemy; i++)
+                    {
+                        m._Process(0.05);
+                        enemy._Process(0.05);
+                        if (GodotObject.IsInstanceValid(m))
+                        {
+                            if (m.GlobalPosition.Y < 25f) dippedLow = true;
+                            if (dippedLow && m.GlobalPosition.Y > maxPopApex) maxPopApex = m.GlobalPosition.Y;
+                        }
+                    }
+                    Check(dippedLow, "Air-launched Harpoon flared smoothly to sea-skim without splashing early");
+                    Check(maxPopApex > 55f, $"Air-launched Harpoon executed terminal Pop-Up climb (apex={maxPopApex:0} m)");
+                    Check(hitEnemy, "Air-launched Pop-Up Harpoon dove onto and HIT EnemyCruiser (no splash short, no overfly)");
                 }
             }
         }

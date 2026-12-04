@@ -293,16 +293,23 @@ public partial class FireMissionPlanner : PanelContainer
         _guidanceOpt.Selected = ws.GuidanceMode == MissileGuidanceMode.FireAndForget ? 1 : 0;
         _terminalOpt.Selected = ws.DefaultTerminalProfile == MissileTerminalProfile.PopUp ? 1 : 0;
         _hojCheck.ButtonPressed = ws.DefaultHomeOnJam;
-        _seekerSlider.Value = Mathf.Clamp(ws.SeekerOnDistance / 1000f, 3f, 28f);
-        _bolEnableSlider.Value = Mathf.Clamp(ws.BolEnableDistance / 1000f, 1f, 60f);
-        _bolDestructSlider.MaxValue = Mathf.Max(ws.MaxRange / 1000f, 20f);
-        _bolDestructSlider.Value = Mathf.Clamp(ws.MaxRange * 0.5f / 1000f, 10f, ws.MaxRange / 1000f);
+        float defaultSeekerM = ws.SeekerOnDistance;
         if (preferredTrack != null && shooterNode != null && IsInstanceValid(shooterNode))
         {
             Vector3 d = (TrackFiles.EstimateNow(preferredTrack) - shooterNode.GlobalPosition) with { Y = 0f };
-            if (d.LengthSquared() > 1f)
+            float dist = d.Length();
+            if (dist > 1f)
+            {
                 _bolBearingSlider.Value = Mathf.Wrap(Mathf.RadToDeg(Mathf.Atan2(d.X, -d.Z)), 0f, 360f);
+                // On short-range shots (< default search box), size the initial RBL seeker-on distance to ~45% of
+                // target range so the seeker doesn't turn on immediately at launch and lock intervening shipping.
+                if (dist < defaultSeekerM) defaultSeekerM = Mathf.Min(defaultSeekerM, dist * 0.45f);
+            }
         }
+        _seekerSlider.Value = Mathf.Clamp(defaultSeekerM / 1000f, 3f, 28f);
+        _bolEnableSlider.Value = Mathf.Clamp(ws.BolEnableDistance / 1000f, 1f, 60f);
+        _bolDestructSlider.MaxValue = Mathf.Max(ws.MaxRange / 1000f, 20f);
+        _bolDestructSlider.Value = Mathf.Clamp(ws.MaxRange * 0.5f / 1000f, 10f, ws.MaxRange / 1000f);
         Visible = true;
         RebuildTrackList();
         Refresh();
@@ -434,6 +441,9 @@ public partial class FireMissionPlanner : PanelContainer
         if (TargetTrack == null)
             return LaunchCheck.Deny("No target track selected");
 
+        if (!TrackFiles.CanUnitSeeTrack(shooterNode, TargetTrack, out string linkSrc))
+            return LaunchCheck.Deny($"Track not held by {shooterNode.Name} ({linkSrc})");
+
         var gate = NsmGuidance.CanFireOn(ws, TargetTrack, shooterNode.GlobalPosition);
         totalRouteMeters = ComputeRouteDistance(shooterNode.GlobalPosition, TargetTrack, Waypoints);
         if (!gate.Allowed)
@@ -471,7 +481,7 @@ public partial class FireMissionPlanner : PanelContainer
                 prev = w;
             }
         }
-        Vector3 ip = NsmGuidance.PredictIntercept(prev, TrackFiles.EstimateNow(track), track.Velocity, 290f) with { Y = 0f };
+        Vector3 ip = NsmGuidance.PredictIntercept(prev, TrackFiles.EstimateNow(track), track.Velocity, RouteAnalyzer.CruiseSpeed) with { Y = 0f };
         sum += prev.DistanceTo(ip);
         return sum;
     }
@@ -501,7 +511,7 @@ public partial class FireMissionPlanner : PanelContainer
             var t = current[i];
             _listedTracks.Add(t);
             string cls = t.Category == TrackCategory.Unknown ? "Unclass" : $"{t.Category}/{t.Size}";
-            _targetOpt.AddItem($"{t.Name}  [{t.State}]  {cls}  (Q {t.Quality * 100f:0}%)");
+            _targetOpt.AddItem($"{t.Name}  [{t.State}]  {cls}  (TQ{t.TrackQuality:00} · {t.Quality * 100f:0}%)");
             if (t == TargetTrack) selIdx = i;
         }
         if (selIdx < 0 && _listedTracks.Count > 0)
@@ -587,7 +597,7 @@ public partial class FireMissionPlanner : PanelContainer
         }
         else if (TargetTrack != null && shooterNode != null)
         {
-            float tof = routeM / 290f;
+            float tof = routeM / Mathf.Max(RouteAnalyzer.CruiseSpeed, 1f);
             _routeLbl.Text = $"{Waypoints.Count}/{MaxWaypoints} WPs · Route {routeM / 1000f:0.0} km · Est. TOF {tof:0} s";
         }
         else

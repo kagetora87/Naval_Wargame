@@ -43,6 +43,9 @@ public partial class Ship : Node3D
     [Export] public Color HullColor = new(0.36f, 0.38f, 0.41f);
     /// <summary>Imported model (glb) to use instead of the placeholder hull; driven by a <see cref="ModelRig"/>.</summary>
     [Export] public string ModelPath = "";
+    /// <summary>Folder of this class's turret/radar settings files (res://ships/mounts/&lt;class&gt;/). Empty = the folder
+    /// named after the model's own folder (assets/ships/ddg51/ddg51.gltf -> res://ships/mounts/ddg51/).</summary>
+    [Export] public string MountsDir = "";
     /// <summary>Hull plating: steel edges glow when holed, aluminium (LCS 2) slumps and beads.</summary>
     [Export] public Weapons.Damage.HullMetal Metal = Weapons.Damage.HullMetal.Steel;
     public ModelRig Rig { get; private set; }
@@ -80,6 +83,10 @@ public partial class Ship : Node3D
     /// <summary>Radar file (res://sensors/radar/classes/&lt;class&gt;_radar.tres): the class's radars and its echo (radar
     /// track files). Empty = no radar and invisible to radar.</summary>
     [Export] public string RadarPath = "";
+    /// <summary>Link 16 override: null = use Link16Rules.DefaultShipsEquipped.</summary>
+    public bool? Link16Equipped;
+    /// <summary>Whether Link 16 is currently switched on for this ship (can still be knocked out by battle damage).</summary>
+    public bool Link16Enabled = true;
     /// <summary>Set by the fog of war: how much of the ship is drawn (0 hidden to 1). Its wake follows.</summary>
     public float Shown = 1f;
     /// <summary>Heading now (deg, 0 = north, clockwise).</summary>
@@ -119,22 +126,24 @@ public partial class Ship : Node3D
         PatrolCorners = null;
         MoveTarget = seaPos with { Y = 0f };
         if (float.IsNaN(TargetSpeed) || TargetSpeed < 4f)
-            TargetSpeed = Mathf.Max(Speed, 11f);
+            TargetSpeed = Mathf.Max(Speed, Orders.RtsOrderRules.Load().TransitSpeed);
     }
 
     /// <summary>RTS Combat Patrol Box: transit to the box spanned by two sea corners and patrol its perimeter.</summary>
     public void OrderPatrolBox(Vector3 cornerA, Vector3 cornerB)
     {
+        var rules = Orders.RtsOrderRules.Load();
         float minX = Mathf.Min(cornerA.X, cornerB.X);
         float maxX = Mathf.Max(cornerA.X, cornerB.X);
         float minZ = Mathf.Min(cornerA.Z, cornerB.Z);
         float maxZ = Mathf.Max(cornerA.Z, cornerB.Z);
-        if (maxX - minX < 1200f) { float cx = 0.5f * (minX + maxX); minX = cx - 600f; maxX = cx + 600f; }
-        if (maxZ - minZ < 1200f) { float cz = 0.5f * (minZ + maxZ); minZ = cz - 600f; maxZ = cz + 600f; }
+        float minSide = rules.MinPatrolBoxSize;
+        if (maxX - minX < minSide) { float cx = 0.5f * (minX + maxX); minX = cx - minSide * 0.5f; maxX = cx + minSide * 0.5f; }
+        if (maxZ - minZ < minSide) { float cz = 0.5f * (minZ + maxZ); minZ = cz - minSide * 0.5f; maxZ = cz + minSide * 0.5f; }
 
         PatrolBox = new Rect2(minX, minZ, maxX - minX, maxZ - minZ);
-        float ix = Mathf.Min(250f, (maxX - minX) * 0.15f);
-        float iz = Mathf.Min(250f, (maxZ - minZ) * 0.15f);
+        float ix = Mathf.Min(rules.PatrolCornerInset, (maxX - minX) * 0.15f);
+        float iz = Mathf.Min(rules.PatrolCornerInset, (maxZ - minZ) * 0.15f);
         PatrolCorners = new[]
         {
             new Vector3(minX + ix, 0f, minZ + iz),
@@ -153,7 +162,7 @@ public partial class Ship : Node3D
         PatrolIndex = best;
         MoveTarget = null;
         if (float.IsNaN(TargetSpeed) || TargetSpeed < 4f)
-            TargetSpeed = Mathf.Max(Speed, 10f);
+            TargetSpeed = Mathf.Max(Speed, rules.PatrolSpeed);
     }
 
     public void ClearOrders()
@@ -201,7 +210,7 @@ public partial class Ship : Node3D
         {
             var model = ps.Instantiate<Node3D>();
             _visual.AddChild(model);
-            Rig = new ModelRig { Model = model, Ship = this };
+            Rig = new ModelRig { Model = model, Ship = this, MountsDir = ResolveMountsDir() };
             AddChild(Rig);
         }
         else
@@ -227,6 +236,13 @@ public partial class Ship : Node3D
     }
 
     public Vector3 Forward => -GlobalTransform.Basis.Z;
+
+    private string ResolveMountsDir()
+    {
+        if (!string.IsNullOrEmpty(MountsDir)) return MountsDir;
+        string cls = ModelPath.GetBaseDir().GetFile();   // res://assets/ships/ddg51/ddg51.gltf -> "ddg51"
+        return string.IsNullOrEmpty(cls) ? "" : $"res://ships/mounts/{cls}/";
+    }
 
     /// <summary>Fills the trail as if the ship had already been steaming for this long.</summary>
     public void Prewarm(float seconds)
@@ -270,20 +286,22 @@ public partial class Ship : Node3D
     private void StepOrders(float dt)
     {
         if (Sunk) return;
+        if (PatrolCorners == null && MoveTarget == null) return;
+        var rules = Orders.RtsOrderRules.Load();
         Vector3 flat = GlobalPosition with { Y = 0f };
         Vector3? dest = null;
         if (PatrolCorners != null && PatrolCorners.Length > 0)
         {
-            if (flat.DistanceTo(PatrolCorners[PatrolIndex]) < 350f)
+            if (flat.DistanceTo(PatrolCorners[PatrolIndex]) < rules.PatrolCornerRadius)
                 PatrolIndex = (PatrolIndex + 1) % PatrolCorners.Length;
             dest = PatrolCorners[PatrolIndex];
         }
         else if (MoveTarget is Vector3 mt)
         {
-            if (flat.DistanceTo(mt) < 220f)
+            if (flat.DistanceTo(mt) < rules.ArrivalRadius)
             {
                 MoveTarget = null;
-                TargetSpeed = 0f;
+                if (rules.StopOnArrival) TargetSpeed = 0f;
                 return;
             }
             dest = mt;
@@ -297,7 +315,8 @@ public partial class Ship : Node3D
         else
         {
             float err = Mathf.PosMod(desired - CurrentHeadingDeg + 180f, 360f) - 180f;
-            float step = Mathf.Clamp(err, -12f * dt, 12f * dt);
+            float turn = rules.FallbackTurnRate * dt;
+            float step = Mathf.Clamp(err, -turn, turn);
             Rotation = new Vector3(0f, -Mathf.DegToRad(CurrentHeadingDeg + step), 0f);
         }
     }

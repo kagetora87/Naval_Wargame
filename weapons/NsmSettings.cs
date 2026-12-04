@@ -118,6 +118,18 @@ public partial class NsmSettings : Resource, IReadout
     /// <summary>Default Home-On-Jam toggle in the Fire Mission Planner.</summary>
     [Export] public bool DefaultHomeOnJam;
 
+    [ExportGroup("Air launch")]
+    /// <summary>Free-fall time (s) after an aircraft releases the missile, before its turbojet lights: lets it drop clear
+    /// of the wing. Real AGM-84D: roughly 1 s. Estimate.</summary>
+    [Export(PropertyHint.Range, "0.2,5,0.05")] public float AirDropTime = 0.9f;
+    /// <summary>Lowest speed (m/s) the missile is given at release, even if the aircraft is flying slower. Placeholder.</summary>
+    [Export] public float AirDropMinSpeed = 180f;
+    /// <summary>Steepest dive (deg) while descending from release altitude to sea-skim cruise. Placeholder.</summary>
+    [Export(PropertyHint.Range, "5,45,1")] public float AirDescentMaxDive = 18f;
+    /// <summary>Above this height (m) the missile uses the steeper air-launch descent; below it, the normal gentle
+    /// sea-skim altitude hold. Placeholder.</summary>
+    [Export] public float AirDescentAbove = 60f;
+
     [ExportGroup("Visuals")]
     /// <summary>3D missile model (glTF) loaded by <see cref="Missile"/>.</summary>
     [Export(PropertyHint.File, "*.gltf,*.glb")] public string ModelPath = "res://assets/weapons/nsm/nsm.gltf";

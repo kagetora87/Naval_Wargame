@@ -36,6 +36,12 @@ public static class GameQuit
         }
         if (frames >= MaxWaitFrames) GD.PushWarning($"GameQuit: ocean readbacks still pending after {frames} frames");
         GD.Print($"GameQuit: readbacks drained after {frames} frames");
+        // Finalize unreachable C# wrappers (Variants, Godot objects) now, while the engine is alive. Left for later, a GC
+        // during .NET shutdown runs Variant finalizers into the torn-down engine: the same 0xC0000005 at exit
+        // (seen 2026-12-04 after the Tuning self-test, which creates thousands of short-lived Variants).
+        System.GC.Collect();
+        System.GC.WaitForPendingFinalizers();
+        System.GC.Collect();
         tree.Quit(exitCode);
     }
 }
