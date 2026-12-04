@@ -279,10 +279,13 @@ public static class VisionSelfTest
             await Wait(tree, 1f);
             Check(ev.SeenNow && _e.Visible && ev.Shown > 0.2f && ev.Shown < 0.8f, $"1 s after coming into sight: fading in ({ev.Shown:0.00})");
             var fading = part?.MaterialOverride as BaseMaterial3D;
-            Check(fading != null && fading != partMaterial && fading.Transparency == BaseMaterial3D.TransparencyEnum.AlphaHash && Mathf.Abs(fading.AlbedoColor.A - ev.Shown) < 0.1f && part.Transparency == 0f,
-                $"its parts dissolve to match (own copy of the material, {fading?.AlbedoColor.A:0.00} of its pixels drawn, not see-through)");
+            Check(fading != null && fading != partMaterial && fading.Transparency == BaseMaterial3D.TransparencyEnum.Alpha && Mathf.Abs(part.Transparency - (1f - ev.Shown)) < 0.1f,
+                $"its parts are see-through to match ({part?.Transparency:0.00}), with their own copy of the material");
+            Check(part.GetNodeOrNull("FogMask") is MeshInstance3D, "and a depth mask so the inside of the hull does not show through");
             await Wait(tree, 1.6f);
-            Check(ev.Shown == 1f && part.MaterialOverride == partMaterial && _e.Shown == 1f, "after the fade-in time: fully drawn, with its own material back");
+            Check(ev.Shown == 1f && part.MaterialOverride == partMaterial && part.Transparency == 0f && _e.Shown == 1f, "after the fade-in time: fully drawn, with its own material back");
+            await Wait(tree, 0.1f);
+            Check(part.GetNodeOrNull("FogMask") == null, "and the depth mask is gone");
             Check(sighted == 1 && lost == 0, "one \"sighted\" event");
 
             EnemyAt(far);

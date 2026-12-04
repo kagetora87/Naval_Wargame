@@ -92,7 +92,7 @@ public partial class ShipVision : Node
         Apply(rules.RevealAll ? 1f : Shown);
     }
 
-    /// <summary>Draws the ship this much (0-1): hidden at 0, dissolving in between, untouched at 1.</summary>
+    /// <summary>Draws the ship this much (0-1): hidden at 0, see-through as one solid shape in between, untouched at 1.</summary>
     private void Apply(float shown)
     {
         Ship.Shown = shown;
@@ -104,28 +104,48 @@ public partial class ShipVision : Node
         if (!visible) return;
         if (shown >= 1f) { Restore(); return; }
         Fade(Ship, shown);
-        foreach (var (dup, alpha) in _dups.Values)
-            dup.AlbedoColor = dup.AlbedoColor with { A = alpha * shown };
     }
 
     // ---- how parts fade
-    // Solid parts dissolve: each ordinary material gets a copy for this ship that drops a growing share of its pixels
-    // (alpha hash). The part stays solid where it is still drawn, so nothing inside the hull shows through, as it
-    // would with see-through blending. Parts with their own shaders fall back to plain see-through; particle effects
-    // take an `instance uniform float shown` if their shader has one, otherwise they switch off below half.
-    private readonly Dictionary<Material, (BaseMaterial3D dup, float alpha)> _dups = new();
+    // Plain see-through blending shows the inside of the hull and the far side through the plating. So a fading ship is
+    // drawn in two steps, after the sea: first a depth mask of every solid part (it draws nothing, it only claims the
+    // nearest surface), then the parts themselves, see-through, which now pass only where they are that nearest
+    // surface. The ship fades as one solid shape with the sea showing through it evenly. Each ordinary material gets a
+    // copy for this ship (blended, drawn after the mask). Parts with their own shaders just turn see-through; particle
+    // effects take an `instance uniform float shown` if their shader has one, otherwise they switch off below half.
+    private const int MaskPriority = 2, PartPriority = 3;
+    private const string MaskName = "FogMask";
+    private readonly Dictionary<Material, BaseMaterial3D> _dups = new();
     private readonly List<(MeshInstance3D mi, int surface, Material original, Material mine)> _swapped = new();
-    private readonly HashSet<ulong> _handled = new(), _dissolving = new();
+    private readonly List<MeshInstance3D> _masks = new();
+    private readonly HashSet<ulong> _handled = new();
     private readonly List<GeometryInstance3D> _switchedOff = new();
     private static readonly StringName ShownParam = "shown";
+    private static ShaderMaterial _mask;
+
+    private static ShaderMaterial Mask => _mask ??= new ShaderMaterial
+    {
+        RenderPriority = MaskPriority,
+        Shader = new Shader
+        {
+            Code = """
+                shader_type spatial;
+                render_mode unshaded, depth_draw_always, cull_disabled, shadows_disabled;
+                void fragment() {
+                	ALBEDO = vec3(0.0);
+                	ALPHA = 0.0;
+                }
+                """,
+        },
+    };
 
     private void Fade(Node n, float shown)
     {
+        if (n.Name == MaskName) return;
         if (n is MeshInstance3D mi && mi.Mesh != null)
         {
-            ulong id = mi.GetInstanceId();
-            if (_handled.Add(id) && Swap(mi)) _dissolving.Add(id);
-            if (!_dissolving.Contains(id)) mi.Transparency = 1f - shown;
+            if (_handled.Add(mi.GetInstanceId())) Swap(mi);
+            mi.Transparency = 1f - shown;
         }
         else if (n is GpuParticles3D or CpuParticles3D)
         {
@@ -146,37 +166,56 @@ public partial class ShipVision : Node
         return m is ShaderMaterial sm && sm.Shader != null && sm.Shader.Code.Contains("instance uniform float shown");
     }
 
-    private bool Swap(MeshInstance3D mi)
+    private static bool Solid(Material m) => m is BaseMaterial3D { Transparency: BaseMaterial3D.TransparencyEnum.Disabled };
+
+    /// <summary>Gives a part its own blended copies of its ordinary materials and, when it is all solid, a depth mask.</summary>
+    private void Swap(MeshInstance3D mi)
     {
+        bool solid;
         if (mi.MaterialOverride != null)
         {
-            if (mi.MaterialOverride is not BaseMaterial3D b) return false;
+            if (mi.MaterialOverride is not BaseMaterial3D b) return;
+            solid = Solid(b);
             var d = Dup(b);
             _swapped.Add((mi, -1, b, d));
             mi.MaterialOverride = d;
-            return true;
         }
-        int n = mi.Mesh.GetSurfaceCount();
-        if (n == 0) return false;
-        for (int s = 0; s < n; s++)
-            if ((mi.GetSurfaceOverrideMaterial(s) ?? mi.Mesh.SurfaceGetMaterial(s)) is not BaseMaterial3D) return false;
-        for (int s = 0; s < n; s++)
+        else
         {
-            Material over = mi.GetSurfaceOverrideMaterial(s);
-            var d = Dup((BaseMaterial3D)(over ?? mi.Mesh.SurfaceGetMaterial(s)));
-            _swapped.Add((mi, s, over, d));
-            mi.SetSurfaceOverrideMaterial(s, d);
+            int n = mi.Mesh.GetSurfaceCount();
+            if (n == 0) return;
+            solid = true;
+            for (int s = 0; s < n; s++)
+            {
+                Material m = mi.GetSurfaceOverrideMaterial(s) ?? mi.Mesh.SurfaceGetMaterial(s);
+                if (m is not BaseMaterial3D) return;
+                solid &= Solid(m);
+            }
+            for (int s = 0; s < n; s++)
+            {
+                Material over = mi.GetSurfaceOverrideMaterial(s);
+                var d = Dup((BaseMaterial3D)(over ?? mi.Mesh.SurfaceGetMaterial(s)));
+                _swapped.Add((mi, s, over, d));
+                mi.SetSurfaceOverrideMaterial(s, d);
+            }
         }
-        return true;
+        if (!solid || mi.Skin != null) return;
+        var mask = new MeshInstance3D
+        {
+            Name = MaskName, Mesh = mi.Mesh, MaterialOverride = Mask, Layers = mi.Layers,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        mi.AddChild(mask);
+        _masks.Add(mask);
     }
 
     private BaseMaterial3D Dup(BaseMaterial3D b)
     {
-        if (_dups.TryGetValue(b, out var have)) return have.dup;
+        if (_dups.TryGetValue(b, out var have)) return have;
         var d = (BaseMaterial3D)b.Duplicate();
-        if (d.Transparency is BaseMaterial3D.TransparencyEnum.Disabled or BaseMaterial3D.TransparencyEnum.AlphaScissor)
-            d.Transparency = BaseMaterial3D.TransparencyEnum.AlphaHash;
-        _dups[b] = (d, b.AlbedoColor.A);
+        if (d.Transparency == BaseMaterial3D.TransparencyEnum.Disabled) d.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+        d.RenderPriority = PartPriority;
+        _dups[b] = d;
         return d;
     }
 
@@ -190,11 +229,13 @@ public partial class ShipVision : Node
             else if (mi.Mesh != null && surface < mi.Mesh.GetSurfaceCount() && mi.GetSurfaceOverrideMaterial(surface) == mine) mi.SetSurfaceOverrideMaterial(surface, original);
         }
         _swapped.Clear();
+        foreach (var m in _masks)
+            if (IsInstanceValid(m)) m.QueueFree();
+        _masks.Clear();
         foreach (var g in _switchedOff)
             if (IsInstanceValid(g)) g.Visible = true;
         _switchedOff.Clear();
         _handled.Clear();
-        _dissolving.Clear();
         Reset(Ship);
     }
 
