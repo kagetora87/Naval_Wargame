@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HullClassSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullClassSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Placeholder warship"
+Sections = PackedStringArray("placeholder_warship_1_bow.tres", "placeholder_warship_2_forward.tres", "placeholder_warship_3_bridge.tres", "placeholder_warship_4_machinery.tres", "placeholder_warship_5_stern.tres")
+PropulsionSystems = PackedStringArray("Engines_P", "Engines_S")
+ReserveBuoyancy = 1000.0
+HullHeight = 15.0
+DamageControlTeams = 2
+FireFightRate = 0.02
+BreachRepairRate = 0.05
+SystemRepairTime = 120.0
+PumpRate = 1.0

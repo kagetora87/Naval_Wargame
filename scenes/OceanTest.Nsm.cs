@@ -44,6 +44,7 @@ public partial class OceanTest
         {
             Name = "NsmTarget", Position = best, HeadingDeg = shooter.HeadingDeg + 150f, Length = 127.4f, Beam = 22f, Draft = 4.5f, Speed = 5f,
             ModelPath = "res://assets/ships/lcs2/lcs2.gltf", Ocean = _ocean, Islands = _islands,
+            HullClassPath = "res://ships/hulls/lcs2/lcs2_hull.tres",
             Metal = System.Environment.GetEnvironmentVariable("HOLE_METAL") == "steel" ? Weapons.Damage.HullMetal.Steel : Weapons.Damage.HullMetal.Aluminium,
         };
         AddChild(_nsmTarget);

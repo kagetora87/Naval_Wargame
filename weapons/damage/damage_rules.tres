@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="DamageRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/damage/rules/DamageRules.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Damage rules"
+Enabled = true
+BlastRadiusPerUnit = 15.0
+FragmentRadiusPerUnit = 40.0
+FireRadiusPerUnit = 10.0
+MinRadius = 2.0
+BlastDamagePerUnit = 1000.0
+FragmentDamagePerUnit = 200.0
+InternalBurstFactor = 1.0
+NoneBlast = 1.0
+NoneFragment = 1.0
+NoneFire = 1.0
+NoneKinetic = 1.0
+LightBlast = 0.75
+LightFragment = 0.75
+LightFire = 0.75
+LightKinetic = 0.75
+MediumBlast = 0.5
+MediumFragment = 0.5
+MediumFire = 0.5
+MediumKinetic = 0.5
+HeavyBlast = 0.25
+HeavyFragment = 0.25
+HeavyFire = 0.25
+HeavyKinetic = 0.25
+KnockoutChanceBase = 0.05
+KnockoutChancePerSectionHp = 0.5
+FireChancePerUnit = 0.5
+FireStartIntensity = 0.3
+FireGrowthRate = 0.01
+FireDamagePerSecond = 5.0
+FireSpreadChance = 0.01
+FireMaxDuration = 600.0
+BreachHeight = 1.0
+FloodRatePerHp = 0.005
+DestroyedSectionFloodRate = 5.0
+FloodSpeedLoss = 0.5
+SettleBeforeSinking = 1.5
+TrimBeforeSinking = 3.0
+SinkTime = 60.0
+SinkTrim = 12.0

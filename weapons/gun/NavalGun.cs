@@ -106,6 +106,7 @@ public partial class NavalGun : Node
     public bool Engage(Ship target, int rounds = 0)
     {
         if (target == null || _mount?.Train == null) return false;
+        if (!Ships.Hulls.DamageSystem.IsUp(Ship, Mount)) return false;
         if (!InRange(target))
         {
             GD.Print($"{Settings.DisplayName}: target out of range ({(target.GlobalPosition - Ship.GlobalPosition).Length():0} m)");
@@ -216,7 +217,8 @@ public partial class NavalGun : Node
             _reloadLeft -= dt;
             if (_reloadLeft <= 0f) { Rounds = Settings.ReadyRounds; GD.Print($"{Settings.DisplayName}: reloaded ({Rounds})"); }
         }
-        if (Target != null && (!IsInstanceValid(Target) || !InRange(Target))) { Target = null; _queue = 0; }
+        if (Target != null && (!IsInstanceValid(Target) || Target.Sunk || !InRange(Target))) { Target = null; _queue = 0; }
+        if (_queue > 0 && !Ships.Hulls.DamageSystem.IsUp(Ship, Mount)) { GD.Print($"{Settings.DisplayName}: {Mount} is knocked out"); _queue = 0; }
         if (Target == null || _queue <= 0)
         {
             _haveSolution = false;
@@ -343,7 +345,7 @@ public partial class NavalGun : Node
                 Vector3 at = p0 + seg * f;
                 s.Done = true; s.End = at;
                 GunFx.SeaSplash(World, at);
-                Blasts.Report(World, at, Settings.BlastSize * 0.6f);
+                Blasts.Report(World, at, Settings.BlastSize * 0.6f, null, Settings.Warhead);
                 if (Debug && t != null) GD.Print($"gun-debug splash t={s.T:0.00} at {at} boat now {t.GlobalPosition} off {(at - t.GlobalPosition)}");
                 Missed?.Invoke(s, t, at);
                 return;
@@ -352,7 +354,7 @@ public partial class NavalGun : Node
             {
                 s.Done = true; s.End = s.Pos;
                 GunFx.Airburst(World, s.Pos, dir, Settings.FragmentConeAngle, Settings.FragmentReach);
-                Blasts.Report(World, s.Pos, Settings.BlastSize);
+                Blasts.Report(World, s.Pos, Settings.BlastSize, null, Settings.Warhead);
                 Missed?.Invoke(s, t, s.Pos);
                 return;
             }
@@ -372,7 +374,7 @@ public partial class NavalGun : Node
     {
         s.Done = true; s.End = at;
         GunFx.Airburst(World, at, dir, Settings.FragmentConeAngle, Settings.FragmentReach);
-        Blasts.Report(World, at, Settings.BlastSize);
+        Blasts.Report(World, at, Settings.BlastSize, null, Settings.Warhead);
         // do the fragments reach the boat? it must lie within the cone (allowing for its size) and the reach
         Vector3 to = t.GlobalPosition + Vector3.Up * 0.8f - at;
         float dist = Mathf.Max(to.Length() - t.Length * 0.25f, 0f);
@@ -420,7 +422,7 @@ public partial class NavalGun : Node
     {
         s.Done = true; s.End = hit.Point;
         GunFx.ShipImpact(World, hit.Point, hit.Normal);
-        Blasts.Report(World, hit.Point, Settings.BlastSize, t);
+        Blasts.Report(World, hit.Point, Settings.BlastSize, t, Settings.Warhead);
         HoleDamage.Apply(t, hit, dir, HoleSpec.Gun());
         Hit?.Invoke(s, t, hit.Point, Settings.ShipDamagePerHit);
     }

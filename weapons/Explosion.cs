@@ -49,14 +49,15 @@ public partial class Explosion : Node3D
     private Damage.HullProbe.Hit _entry;
     private readonly RandomNumberGenerator _rng = new();
 
-    public static Explosion At(Node world, Vector3 at, Vector3 dir, Ship ship, Damage.HoleSpec hole = null, float size = 1f)
+    public static Explosion At(Node world, Vector3 at, Vector3 dir, Ship ship, Damage.HoleSpec hole = null, float size = 1f,
+        Damage.Rules.WarheadSettings warhead = null)
     {
         // find where the warhead actually enters the plating; the delay fuze fires just inside it
         var entry = ship != null ? Damage.HullProbe.Entry(ship, at, dir) : default;
         if (entry.Ok) at = entry.Point + dir.Normalized() * 1.2f * Mathf.Min(size, 1f);
         var e = new Explosion { Dir = dir, TargetShip = ship, OnShip = ship != null, TopLevel = true, Position = at, HoleSpec = hole, _entry = entry, Size = Mathf.Clamp(size, 0.05f, 3f) };
         world.AddChild(e);      // _Ready runs inside AddChild, so the position is set first
-        Blasts.Report(world, at, e.Size, entry.Ok ? ship : null);
+        Blasts.Report(world, at, e.Size, entry.Ok ? ship : null, warhead);
         return e;
     }
 

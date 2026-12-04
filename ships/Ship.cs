@@ -40,6 +40,15 @@ public partial class Ship : Node3D
     /// <summary>Hull plating: steel edges glow when holed, aluminium (LCS 2) slumps and beads.</summary>
     [Export] public Weapons.Damage.HullMetal Metal = Weapons.Damage.HullMetal.Steel;
     public ModelRig Rig { get; private set; }
+    /// <summary>Hull class file for the damage rules (res://ships/hulls/&lt;class&gt;/&lt;class&gt;_hull.tres); empty = visual damage only.</summary>
+    [Export] public string HullClassPath = "";
+    /// <summary>Damage state under the damage rules (null without a hull class).</summary>
+    public Hulls.ShipDamage Damage { get; private set; }
+    /// <summary>Set by the damage rules: how far the ship has settled from flooding or sinking (m), its trim from
+    /// flooding (deg, positive = bow up), the share of ordered speed it can make, and whether it has gone under.</summary>
+    public float DamageSettle, DamageTrimDeg;
+    public float SpeedFactor = 1f;
+    public bool Sunk;
 
     public Ocean Ocean;
     public TerrainWorld Islands;
@@ -98,6 +107,11 @@ public partial class Ship : Node3D
         Rotation = new Vector3(0f, -Mathf.DegToRad(HeadingDeg), 0f);
         Spray = new ShipSpray { Ship = this };
         AddChild(Spray);
+        if (Hulls.HullClassSettings.Load(HullClassPath) is { } hull)
+        {
+            Damage = new Hulls.ShipDamage { Ship = this, Hull = hull, Name = "Damage" };
+            AddChild(Damage);
+        }
     }
 
     public Vector3 Forward => -GlobalTransform.Basis.Z;
@@ -120,7 +134,7 @@ public partial class Ship : Node3D
         float dt = (float)delta;
         Time += dt;
         if (float.IsNaN(TargetSpeed)) TargetSpeed = Speed;
-        Speed = Mathf.MoveToward(Speed, TargetSpeed, Acceleration * dt);
+        Speed = Mathf.MoveToward(Speed, TargetSpeed * Mathf.Clamp(SpeedFactor, 0f, 1f), Acceleration * dt);
         Odometer += Speed * dt;
         Steer(dt);
         Vector3 pos = GlobalPosition + Forward * Speed * dt;
@@ -152,7 +166,12 @@ public partial class Ship : Node3D
 
     private void UpdateBuoyancy(float dt)
     {
-        if (Ocean == null) return;
+        if (Ocean == null)
+        {
+            _visual.Position = new Vector3(0f, -DamageSettle, 0f);
+            _visual.Rotation = new Vector3(Mathf.DegToRad(DamageTrimDeg), 0f, 0f);
+            return;
+        }
         Vector3 f = Forward;
         Vector3 s = f.Cross(Vector3.Up).Normalized();
         var p = new Vector2(GlobalPosition.X, GlobalPosition.Z);
@@ -168,7 +187,7 @@ public partial class Ship : Node3D
         _heave = Mathf.Lerp(_heave, heave * 0.8f, k);
         _pitch = Mathf.Lerp(_pitch, Mathf.Atan2(bow - stern, Length * 0.7f) * 0.7f, k);
         _roll = Mathf.Lerp(_roll, Mathf.Atan2(stbd - port, Beam * 0.9f) * 0.35f + Mathf.Sin(Time * 0.55f) * 0.01f, k);
-        _visual.Position = new Vector3(0f, _heave, 0f);
+        _visual.Position = new Vector3(0f, _heave - DamageSettle, 0f);
         // Stem tip (local z = -L/2) after pitch: y = heave + (L/2) sin(pitch).
         // The water height comes from an async GPU readback whose two cascades update in steps on
         // different frames, so a frame-to-frame difference spikes. The plunge rate is the least-squares
@@ -181,7 +200,7 @@ public partial class Ship : Node3D
         while (_immHistory.Count > 2 && Time - _immHistory.Peek().t > 0.35f)
             _immHistory.Dequeue();
         StemPlungeSpeed = Slope(_immHistory);
-        _visual.Rotation = new Vector3(_pitch, 0f, _roll);
+        _visual.Rotation = new Vector3(_pitch + Mathf.DegToRad(DamageTrimDeg), 0f, _roll);
     }
 
     // --- placeholder geometry -----------------------------------------------------------------

@@ -82,6 +82,10 @@ public partial class NavalGunSettings : Resource
     /// <summary>Blast size announced to nearby crew per burst or impact, in explosion units (1 = heavy anti-ship
     /// missile). Crew settings turn it into knock-over and kill distances.</summary>
     [Export(PropertyHint.Range, "0,0.5,0.005")] public float BlastSize = 0.15f;
+    /// <summary>Warhead file for the damage rules (explosion units, blast and fragment shares, fire factor, kinetic
+    /// hit points). The explosion's look stays set by BlastSize.</summary>
+    [Export(PropertyHint.File, "*.tres")] public string WarheadFile = "res://weapons/warheads/gun_57mm_he.tres";
+    public Weapons.Damage.Rules.WarheadSettings Warhead => Weapons.Damage.Rules.WarheadSettings.Load(WarheadFile);
 
     [ExportGroup("Look")]
     /// <summary>Muzzle flash size scale (1 = a 2 m by 0.7 m flash ahead of the muzzle, 0.04 s).</summary>

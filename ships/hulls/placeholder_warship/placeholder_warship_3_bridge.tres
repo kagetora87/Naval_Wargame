@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HullSectionSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullSectionSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Warship · 3 Bridge"
+From = 0.4
+To = 0.6
+HitPoints = 1000.0
+Armour = 0
+FloodCapacity = 300.0
+Systems = PackedStringArray("Bridge", "Radar")

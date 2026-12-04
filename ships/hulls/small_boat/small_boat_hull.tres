@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HullClassSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullClassSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Small boat"
+Sections = PackedStringArray("small_boat_1_boat.tres")
+PropulsionSystems = PackedStringArray("Engine")
+ReserveBuoyancy = 10.0
+HullHeight = 2.0
+DamageControlTeams = 1
+FireFightRate = 0.02
+BreachRepairRate = 0.005
+SystemRepairTime = 120.0
+PumpRate = 0.1

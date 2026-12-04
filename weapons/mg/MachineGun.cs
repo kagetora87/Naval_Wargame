@@ -106,6 +106,7 @@ public partial class MachineGun : Node
     public bool Engage(Ship target, int rounds = 0)
     {
         if (target == null || Train == null) return false;
+        if (!Ships.Hulls.DamageSystem.IsUp(Ship, Name)) return false;
         if (!InRange(target)) { GD.Print($"{Settings.DisplayName}: target out of range"); return false; }
         if (target != Target) _queue = 0;
         Target = target;
@@ -188,7 +189,8 @@ public partial class MachineGun : Node
             if (Manned) _reloadLeft -= dt;      // only a gunner fits a new box
             if (_reloadLeft <= 0f) Rounds = Settings.BoxRounds;
         }
-        if (Target != null && (!IsInstanceValid(Target) || !InRange(Target))) { Target = null; _queue = 0; }
+        if (Target != null && (!IsInstanceValid(Target) || Target.Sunk || !InRange(Target))) { Target = null; _queue = 0; }
+        if (_queue > 0 && !Ships.Hulls.DamageSystem.IsUp(Ship, Name)) _queue = 0;
         if (Settings.AutoEngage && Manned && (Target == null || _queue <= 0) && Targets != null)
         {
             _autoLook -= dt;
@@ -196,7 +198,7 @@ public partial class MachineGun : Node
             {
                 _autoLook = 1f;
                 foreach (var t in Targets())
-                    if (IsInstanceValid(t) && IsSmallBoat(t) && InRange(t) && !(_boatDamage.TryGetValue(t, out var d) && d.dmg >= 1f) && CanBear(Solution(t)))
+                    if (IsInstanceValid(t) && !t.Sunk && IsSmallBoat(t) && InRange(t) && !(_boatDamage.TryGetValue(t, out var d) && d.dmg >= 1f) && CanBear(Solution(t)))
                     { Engage(t); break; }
             }
         }
@@ -312,6 +314,7 @@ public partial class MachineGun : Node
     private void Strike(Ship t, HullProbe.Hit hit, Vector3 dir)
     {
         MgFx.Strike(World, hit.Point, hit.Normal);
+        Ships.Hulls.DamageSystem.Kinetic(t, hit.Point, Settings.Warhead);
         if (!IsSmallBoat(t))
         {
             Hit?.Invoke(t, hit.Point);      // ShipDamagePerHit is 0 by design: sparks only

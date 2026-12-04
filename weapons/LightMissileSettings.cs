@@ -63,6 +63,10 @@ public partial class LightMissileSettings : Resource
     [ExportGroup("Damage")]
     /// <summary>Explosion size relative to the heavy anti-ship missile (1 = 30 m fireball).</summary>
     [Export(PropertyHint.Range, "0.05,1,0.01")] public float ExplosionSize = 0.25f;
+    /// <summary>Warhead file for the damage rules (explosion units, blast and fragment shares, fire factor, kinetic
+    /// hit points). The explosion's look stays set by ExplosionSize.</summary>
+    [Export(PropertyHint.File, "*.tres")] public string WarheadFile = "res://weapons/warheads/light_missile_warhead.tres";
+    public Damage.Rules.WarheadSettings Warhead => Damage.Rules.WarheadSettings.Load(WarheadFile);
 
     public static LightMissileSettings Load() =>
         GD.Load<LightMissileSettings>("res://weapons/light_missile_settings.tres") ?? new LightMissileSettings();

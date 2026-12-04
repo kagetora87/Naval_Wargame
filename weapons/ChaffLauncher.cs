@@ -110,7 +110,7 @@ public partial class ChaffLauncher : Node, IDefence
     // ---------------------------------------------------------------- IDefence
     public float RangeFor(Track t) => t.Fast ? Settings.FireRangeSupersonic : Settings.FireRangeSubsonic;
     public float Pk(Track t) => Susceptible(t.Threat) ? Settings.SeductionChance : 0f;
-    public bool CanEngage(Track t) => Ready > 0 && (Settings.FireAtAllThreats || Susceptible(t.Threat));
+    public bool CanEngage(Track t) => Ready > 0 && Tubes.Exists(x => !x.Fired && Ships.Hulls.DamageSystem.IsUp(Ship, x.Launcher)) && (Settings.FireAtAllThreats || Susceptible(t.Threat));
 
     public Vector3 Axis(Tube t) =>
         t.Round != null ? (t.Muzzle.GlobalPosition - t.Round.GlobalPosition).Normalized() : t.Muzzle.GlobalBasis.Y;
@@ -175,7 +175,7 @@ public partial class ChaffLauncher : Node, IDefence
         float spd = Mathf.Max(t.Speed, 50f);
         foreach (Tube tube in Tubes)
         {
-            if (tube.Fired) continue;
+            if (tube.Fired || !Ships.Hulls.DamageSystem.IsUp(Ship, tube.Launcher)) continue;
             var (burst, fuze) = PredictBurst(tube);
             // the threat reaches the cloud about when it would have reached the ship
             float tArr = Mathf.Max(t.Position.DistanceTo(burst) / spd, fuze + Settings.BloomTime);

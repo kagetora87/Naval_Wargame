@@ -116,7 +116,7 @@ public partial class PointDefenceLauncher : Node, IDefence
 
     public bool CanEngage(Track t)
     {
-        if (_mount?.Train == null || Ready <= 0) return false;
+        if (_mount?.Train == null || Ready <= 0 || !Ships.Hulls.DamageSystem.IsUp(Ship, Mount)) return false;
         AimAngles(InterceptPoint(t), out float trainDeg, out float elevDeg);
         var l = _mount.L;
         return trainDeg >= l.TrainMin && trainDeg <= l.TrainMax && elevDeg >= l.ElevMin && elevDeg <= l.ElevMax;

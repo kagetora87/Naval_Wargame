@@ -46,6 +46,10 @@ public partial class OceanTest : Node3D
 
     public override void _Ready()
     {
+        // Look-review runs fire several heavy hits at one target; under the damage rules it would sink mid-run.
+        // DAMAGE_RULES=0 (or the hole review) switches the rules off for this run only; nothing is saved.
+        if (System.Environment.GetEnvironmentVariable("DAMAGE_RULES") == "0" || System.Environment.GetEnvironmentVariable("NSM_RUN") == "hole")
+            Weapons.Damage.Rules.DamageRules.Load().Enabled = false;
         BuildEnvironment();
         _islands = new TerrainWorld();
         AddChild(_islands);
@@ -89,6 +93,8 @@ public partial class OceanTest : Node3D
                 s.Metal = Weapons.Damage.HullMetal.Aluminium;      // Independence class: all-aluminium hull
                 s.Length = 127.4f; s.Beam = 22f; s.Draft = 4.5f; s.Speed = 12f;
             }
+            // damage rules (ships/hulls): the LCS 2 has its own hull class, the placeholder hulls share one
+            s.HullClassPath = si == Lcs2Index ? "res://ships/hulls/lcs2/lcs2_hull.tres" : "res://ships/hulls/placeholder_warship/placeholder_warship_hull.tres";
             AddChild(s);
             s.Prewarm(80f);
             _wakes.AddShip(s);

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HullSectionSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullSectionSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "LCS 2 · 1 Bow"
+From = 0.0
+To = 0.31
+HitPoints = 1000.0
+Armour = 0
+FloodCapacity = 300.0
+Systems = PackedStringArray("Mk110", "MG_P", "MG_S")

@@ -231,7 +231,7 @@ public static class TuningCatalog
     private sealed record FieldDoc(string Doc, string Unit);
 
     private static readonly Regex FieldRx = new(@"\[Export[^\]]*\]\s*(?:\[[^\]]*\]\s*)*public\s+(?:static\s+)?[\w\.<>\[\], ]+?\s+(\w+)\s*(?:=|;|\{)");
-    private static readonly Regex UnitRx = new(@"\((m/s|deg/s|1/m|mrad|dB|deg|degrees|pixels|km|kn|knots|m|s|g|0-1)(?=[,);\s])");
+    private static readonly Regex UnitRx = new(@"\((m/s|deg/s|1/m|mrad|dB|deg|degrees|pixels|km|kn|knots|HP/s|HP|t/s|t|x|m|s|g|0-1)(?=[,);\s])");
 
     /// <summary>
     /// Reads the `///` comment above each `[Export]` field. A field with no comment of its own directly after a

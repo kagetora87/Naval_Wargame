@@ -49,7 +49,14 @@ public partial class ModelRig : Node
     public Ship Ship;
     public float FarDistance = 1400f;
     public readonly Dictionary<string, Mount> Mounts = new();
-    private readonly List<(Node3D node, float rpm)> _spinners = new();
+    private readonly List<(Node3D node, float rpm, string key)> _spinners = new();
+    private readonly HashSet<string> _stopped = new();
+
+    /// <summary>Damage rules: a knocked-out system whose name matches a spinner (a radar) stops turning until repaired.</summary>
+    public void SetSystemUp(string system, bool up)
+    {
+        if (up) _stopped.Remove(system); else _stopped.Add(system);
+    }
     private readonly List<(Node3D node, float sign)> _doors = new();
     /// <summary>Hinged launcher cell covers (X_Cover_N): turn about their local X, open = 110 deg outward.</summary>
     private readonly List<(Node3D node, Basis rest, string group)> _covers = new();
@@ -83,7 +90,7 @@ public partial class ModelRig : Node
                 else if (nm.EndsWith("_Rot"))
                 {
                     string key = nm[..^4];
-                    _spinners.Add((c3, SpinRpm.TryGetValue(key, out float r) ? r : 20f));
+                    _spinners.Add((c3, SpinRpm.TryGetValue(key, out float r) ? r : 20f, key));
                 }
                 else if (nm.Contains("_Cover_")) { string g = nm[..nm.IndexOf("_Cover_")]; _covers.Add((c3, c3.Basis, g)); _groups.TryAdd(g, (0f, 0f)); }
                 else if (nm.EndsWith("_Roll")) { string g = nm[..^5]; _rolls.Add((c3, g)); _groups.TryAdd(g, (0f, 0f)); }
@@ -203,8 +210,8 @@ public partial class ModelRig : Node
             m.ElevDeg = Mathf.MoveToward(m.ElevDeg, ElevDegFor(m), m.L.ElevSpeed * dt);
             Apply(m);
         }
-        foreach (var (n, rpm) in _spinners)
-            n.RotateY(-rpm / 60f * Mathf.Tau * dt);
+        foreach (var (n, rpm, key) in _spinners)
+            if (!_stopped.Contains(key)) n.RotateY(-rpm / 60f * Mathf.Tau * dt);
         bool moved = false;
         foreach (var g in new List<string>(_groups.Keys))
         {

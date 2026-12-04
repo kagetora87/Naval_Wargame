@@ -24,6 +24,12 @@ public partial class NsmSettings : Resource
     /// <summary>Furthest distance (m) at which the seeker sees a ship or a decoy. Placeholder.</summary>
     [Export] public float SeekerRange = 15000f;
 
+    [ExportGroup("Damage")]
+    /// <summary>Warhead file for the damage rules (explosion units, blast and fragment shares, fire factor, kinetic
+    /// hit points). The explosion's look stays set by the shared explosion effect (size 1).</summary>
+    [Export(PropertyHint.File, "*.tres")] public string WarheadFile = "res://weapons/warheads/nsm_warhead.tres";
+    public Weapons.Damage.Rules.WarheadSettings Warhead => Weapons.Damage.Rules.WarheadSettings.Load(WarheadFile);
+
     private static NsmSettings _default;
     public static NsmSettings Default => _default ??=
         ResourceLoader.Exists("res://weapons/nsm_settings.tres") ? GD.Load<NsmSettings>("res://weapons/nsm_settings.tres") : new NsmSettings();

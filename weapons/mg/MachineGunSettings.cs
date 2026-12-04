@@ -92,6 +92,11 @@ public partial class MachineGunSettings : Resource
     /// <summary>Tracer brightness.</summary>
     [Export(PropertyHint.Range, "0.5,30,0.5")] public float TracerGlow = 8f;
 
+    /// <summary>Round file for the damage rules (explosion units, blast and fragment shares, fire factor, kinetic
+    /// hit points). The explosion's look stays set by the tracer and strike effects.</summary>
+    [Export(PropertyHint.File, "*.tres")] public string WarheadFile = "res://weapons/warheads/mg_762_ball.tres";
+    public Weapons.Damage.Rules.WarheadSettings Warhead => Weapons.Damage.Rules.WarheadSettings.Load(WarheadFile);
+
     public const string Path = "res://weapons/mg/machine_gun_settings.tres";
     public static MachineGunSettings Load() => ResourceLoader.Exists(Path) ? GD.Load<MachineGunSettings>(Path) : new MachineGunSettings();
 }

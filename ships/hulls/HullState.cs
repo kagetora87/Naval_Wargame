@@ -1,0 +1,307 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using NavalWargame.Weapons.Damage.Rules;
+
+namespace NavalWargame.Ships.Hulls;
+
+/// <summary>
+/// The live damage state of one ship under the damage rules: section hit points, knocked-out systems, fires, flood
+/// water, damage control and sinking. Plain C# with no scene nodes, so the Tuning screen readouts and the headless
+/// self-test run exactly the code the game runs. <see cref="ShipDamage"/> wraps it for a ship in the scene.
+/// </summary>
+public sealed class HullState
+{
+    public sealed class Section
+    {
+        public HullSectionSettings S;
+        public int Index;
+        public float Hp;
+        public bool Destroyed;
+        public float Water;            // t
+        public float Breach;           // flood rate, t/s
+        public float Fire;             // intensity 0-1 (0 = no fire)
+        public float FireAge;          // s
+        public float MaxHp => S.HitPoints;
+    }
+
+    public sealed class SystemState
+    {
+        public string Name;
+        public int Section;
+        public bool Down;
+        public bool Permanent;         // its section is destroyed
+        public float Repair;           // 0-1 progress
+    }
+
+    public readonly HullClassSettings Hull;
+    public readonly DamageRules Rules;
+    public readonly List<Section> Sections = new();
+    public readonly Dictionary<string, SystemState> Systems = new();
+    public bool Foundering { get; private set; }
+    public bool Sunk { get; private set; }
+    public float SinkProgress { get; private set; }      // 0-1 once foundering
+    public float Time { get; private set; }
+
+    public event Action<string, bool> SystemChanged;     // name, up
+    public event Action<Section> SectionDestroyed;
+    public event Action<Section> FireStarted;
+    public event Action<Section> FireOut;
+    public event Action Foundered;
+    public event Action WentUnder;
+    /// <summary>Every hit: section, damage dealt (HP).</summary>
+    public event Action<Section, float> Damaged;
+
+    private readonly RandomNumberGenerator _rng = new();
+
+    public HullState(HullClassSettings hull, DamageRules rules, ulong seed = 0)
+    {
+        Hull = hull; Rules = rules;
+        if (seed != 0) _rng.Seed = seed; else _rng.Randomize();
+        int i = 0;
+        foreach (var s in hull.SectionList)
+        {
+            Sections.Add(new Section { S = s, Index = i, Hp = s.HitPoints });
+            foreach (string name in s.Systems)
+                Systems.TryAdd(name, new SystemState { Name = name, Section = i });
+            i++;
+        }
+    }
+
+    public float Water => Sections.Sum(s => s.Water);
+    public float Capacity => Sections.Sum(s => s.S.FloodCapacity);
+    public float FloodShare => Mathf.Clamp(Water / Mathf.Max(Hull.ReserveBuoyancy, 1f), 0f, 1f);
+    public bool IsUp(string system) => !Systems.TryGetValue(system, out var s) || !s.Down;
+    /// <summary>Nothing is getting worse: no fire, no breach, no water left to pump.</summary>
+    public bool Quiet => Sections.All(s => s.Fire <= 0f && s.Breach <= 0f) && Water <= 0.01f;
+
+    /// <summary>Section at a share of the hull length (0 = stem, 1 = stern), or the nearest one.</summary>
+    public int SectionAt(float along)
+    {
+        int best = 0; float bestD = float.MaxValue;
+        foreach (var s in Sections)
+        {
+            if (along >= s.S.From && along <= s.S.To) return s.Index;
+            float d = Mathf.Min(Mathf.Abs(along - s.S.From), Mathf.Abs(along - s.S.To));
+            if (d < bestD) { bestD = d; best = s.Index; }
+        }
+        return best;
+    }
+
+    // ---- hits ---------------------------------------------------------------------------------------------------
+
+    /// <summary>A warhead bursting inside one section (direct hit), with no other section in reach.</summary>
+    public void DirectHit(int section, WarheadSettings w, bool belowBreachHeight) =>
+        Explosion(w, i => i == section ? 0f : float.PositiveInfinity, section, belowBreachHeight);
+
+    /// <summary>
+    /// A burst near or inside the hull. <paramref name="distanceTo"/> gives the distance (m) from the burst to each
+    /// section; <paramref name="inside"/> is the section it bursts inside (-1 for a burst outside the hull).
+    /// The round's own kinetic damage goes to the inside section.
+    /// </summary>
+    public void Explosion(WarheadSettings w, Func<int, float> distanceTo, int inside, bool belowBreachHeight)
+    {
+        if (Foundering) return;
+        foreach (var s in Sections)
+        {
+            float d = distanceTo(s.Index);
+            if (float.IsInfinity(d)) continue;
+            float dmg = Rules.ExplosionDamage(w, d, s.S.Armour, s.Index == inside);
+            if (s.Index == inside) dmg += Rules.KineticDamage(w, s.S.Armour);
+            if (dmg > 0f) Hit(s, dmg, belowBreachHeight, rollKnockouts: true);
+            if (s.Fire <= 0f && !s.Destroyed && _rng.Randf() < Rules.FireChance(w, d)) StartFire(s);
+        }
+    }
+
+    /// <summary>A round with no explosive striking one section.</summary>
+    public void Kinetic(int section, WarheadSettings w, bool belowBreachHeight)
+    {
+        if (Foundering) return;
+        var s = Sections[section];
+        float dmg = Rules.KineticDamage(w, s.S.Armour);
+        if (dmg > 0f) Hit(s, dmg, belowBreachHeight, rollKnockouts: true);
+    }
+
+    private void Hit(Section s, float dmg, bool breach, bool rollKnockouts)
+    {
+        if (breach) s.Breach += Rules.FloodRatePerHp * dmg;
+        if (s.Destroyed) return;
+        Damaged?.Invoke(s, dmg);
+        // knock-out roll per system in the section, on the share of the section's hit points this hit took
+        foreach (var sys in Systems.Values)
+        {
+            if (sys.Section != s.Index || sys.Down) continue;
+            float chance = rollKnockouts ? Rules.KnockoutChance(dmg, s.MaxHp)
+                : Mathf.Clamp(Rules.KnockoutChancePerSectionHp * dmg / Mathf.Max(s.MaxHp, 1f), 0f, 1f);  // fire: no per-hit base chance
+            if (_rng.Randf() < chance) SetDown(sys, permanent: false);
+        }
+        s.Hp -= dmg;
+        if (s.Hp <= 0f)
+        {
+            s.Hp = 0f;
+            s.Destroyed = true;
+            s.Breach += Rules.DestroyedSectionFloodRate;
+            foreach (var sys in Systems.Values)
+                if (sys.Section == s.Index) SetDown(sys, permanent: true);
+            SectionDestroyed?.Invoke(s);
+        }
+    }
+
+    private void SetDown(SystemState sys, bool permanent)
+    {
+        bool was = sys.Down;
+        sys.Down = true; sys.Repair = 0f;
+        sys.Permanent |= permanent;
+        if (!was) SystemChanged?.Invoke(sys.Name, false);
+    }
+
+    private void StartFire(Section s)
+    {
+        s.Fire = Mathf.Max(Rules.FireStartIntensity, 0.01f);
+        s.FireAge = 0f;
+        FireStarted?.Invoke(s);
+    }
+
+    // ---- time ---------------------------------------------------------------------------------------------------
+
+    public void Step(float dt)
+    {
+        if (Sunk || dt <= 0f) return;
+        Time += dt;
+        if (Foundering)
+        {
+            SinkProgress = Mathf.Min(SinkProgress + dt / Mathf.Max(Rules.SinkTime, 0.1f), 1f);
+            if (SinkProgress >= 1f) { Sunk = true; WentUnder?.Invoke(); }
+            return;
+        }
+        StepFires(dt);
+        StepDamageControl(dt);
+        StepFlooding(dt);
+    }
+
+    private void StepFires(float dt)
+    {
+        foreach (var s in Sections)
+        {
+            if (s.Fire <= 0f) continue;
+            s.FireAge += dt;
+            s.Fire = Mathf.Min(s.Fire + Rules.FireGrowthRate * dt, 1f);
+            float dmg = Rules.FireDamagePerSecond * s.Fire * Rules.Armour(s.S.Armour, DamageType.Fire) * dt;
+            if (dmg > 0f) Hit(s, dmg, breach: false, rollKnockouts: false);
+            if (s.Fire > 0.5f)
+                foreach (int n in new[] { s.Index - 1, s.Index + 1 })
+                    if (n >= 0 && n < Sections.Count && Sections[n].Fire <= 0f && !Sections[n].Destroyed
+                        && _rng.Randf() < Rules.FireSpreadChance * s.Fire * dt)
+                        StartFire(Sections[n]);
+            if (s.FireAge >= Rules.FireMaxDuration) { s.Fire = 0f; FireOut?.Invoke(s); }
+        }
+    }
+
+    private void StepDamageControl(float dt)
+    {
+        int teams = Hull.DamageControlTeams;
+        // worst fire first, then worst breach, then systems that can be repaired
+        foreach (var s in Sections.Where(x => x.Fire > 0f).OrderByDescending(x => x.Fire).ToList())
+        {
+            if (teams <= 0) return;
+            teams--;
+            s.Fire -= Hull.FireFightRate * dt;
+            if (s.Fire <= 0f) { s.Fire = 0f; FireOut?.Invoke(s); }
+        }
+        foreach (var s in Sections.Where(x => x.Breach > 0f).OrderByDescending(x => x.Breach))
+        {
+            if (teams <= 0) return;
+            teams--;
+            s.Breach = Mathf.Max(s.Breach - Hull.BreachRepairRate * dt, 0f);
+        }
+        if (Hull.SystemRepairTime <= 0f) return;
+        foreach (var sys in Systems.Values.Where(x => x.Down && !x.Permanent))
+        {
+            if (teams <= 0) return;
+            teams--;
+            sys.Repair += dt / Hull.SystemRepairTime;
+            if (sys.Repair >= 1f) { sys.Down = false; sys.Repair = 0f; SystemChanged?.Invoke(sys.Name, true); }
+        }
+    }
+
+    private void StepFlooding(float dt)
+    {
+        foreach (var s in Sections) s.Water += s.Breach * dt;
+        // pumps, shared over the flooded sections by their water
+        float w = Water;
+        if (w > 0f && Hull.PumpRate > 0f)
+        {
+            float k = Mathf.Max(1f - Hull.PumpRate * dt / w, 0f);
+            foreach (var s in Sections) s.Water *= k;
+        }
+        // a full section spills into its neighbours
+        for (int pass = 0; pass < Sections.Count; pass++)
+        {
+            bool moved = false;
+            foreach (var s in Sections)
+            {
+                float extra = s.Water - s.S.FloodCapacity;
+                if (extra <= 1e-4f) continue;
+                var open = new[] { s.Index - 1, s.Index + 1 }.Where(n => n >= 0 && n < Sections.Count
+                    && Sections[n].Water < Sections[n].S.FloodCapacity).ToList();
+                if (open.Count == 0) continue;
+                s.Water = s.S.FloodCapacity;
+                foreach (int n in open) Sections[n].Water += extra / open.Count;
+                moved = true;
+            }
+            if (!moved) break;
+        }
+        bool allFull = Sections.All(s => s.Water >= s.S.FloodCapacity - 1e-3f);
+        if (Water >= Hull.ReserveBuoyancy || (allFull && Sections.Any(s => s.Breach > 0f)))
+        {
+            Foundering = true;
+            Foundered?.Invoke();
+        }
+    }
+
+    // ---- what the ship shows ------------------------------------------------------------------------------------
+
+    /// <summary>Share of ordered speed the ship can make (0-1): propulsion left, less the flooding loss.</summary>
+    public float SpeedFactor
+    {
+        get
+        {
+            if (Foundering) return 0f;
+            var prop = Hull.PropulsionSystems;
+            float up = prop.Length == 0 ? 1f : prop.Count(IsUp) / (float)prop.Length;
+            return up * (1f - Rules.FloodSpeedLoss * FloodShare);
+        }
+    }
+
+    /// <summary>Trim direction from the water: +1 all at the bow, -1 all at the stern.</summary>
+    private float WaterBias
+    {
+        get
+        {
+            float w = Water;
+            if (w <= 0f) return 0f;
+            return Mathf.Clamp(Sections.Sum(s => s.Water * (0.5f - s.S.Centre)) / w * 2f, -1f, 1f);
+        }
+    }
+
+    /// <summary>How far down the ship sits (m) from flooding, and on sinking.</summary>
+    public float Settle(float draft) =>
+        Rules.SettleBeforeSinking * FloodShare
+        + (Foundering ? (draft + Hull.HullHeight + 5f) * Mathf.SmoothStep(0f, 1f, SinkProgress) : 0f);
+
+    /// <summary>Pitch from flooding (deg, positive = bow up, like the wave pitch).</summary>
+    public float TrimDeg =>
+        -WaterBias * (Rules.TrimBeforeSinking * FloodShare + (Foundering ? Rules.SinkTrim * Mathf.SmoothStep(0f, 1f, SinkProgress) : 0f));
+
+    public string Describe()
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var s in Sections)
+            sb.Append($"{s.S.DisplayName}: {s.Hp:0}/{s.MaxHp:0} HP{(s.Destroyed ? " DESTROYED" : "")}, water {s.Water:0.0} t, breach {s.Breach:0.00} t/s{(s.Fire > 0f ? $", fire {s.Fire:0.00}" : "")}\n");
+        var down = Systems.Values.Where(x => x.Down).Select(x => x.Name + (x.Permanent ? "(lost)" : "")).ToList();
+        sb.Append($"water {Water:0.0}/{Hull.ReserveBuoyancy:0} t, speed x{SpeedFactor:0.00}, down: {(down.Count == 0 ? "none" : string.Join(", ", down))}"
+            + (Foundering ? $", SINKING {SinkProgress * 100f:0}%" : ""));
+        return sb.ToString();
+    }
+}

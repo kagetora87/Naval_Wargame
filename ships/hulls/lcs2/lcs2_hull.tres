@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HullClassSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullClassSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "LCS 2"
+Sections = PackedStringArray("lcs2_1_bow.tres", "lcs2_2_forward.tres", "lcs2_3_bridge.tres", "lcs2_4_machinery.tres", "lcs2_5_stern.tres")
+PropulsionSystems = PackedStringArray("GasTurbine_P", "GasTurbine_S", "Diesel_P", "Diesel_S", "Waterjets_P", "Waterjets_S")
+ReserveBuoyancy = 1000.0
+HullHeight = 15.0
+DamageControlTeams = 2
+FireFightRate = 0.02
+BreachRepairRate = 0.05
+SystemRepairTime = 120.0
+PumpRate = 1.0

@@ -50,6 +50,8 @@ public partial class TuningScreen : CanvasLayer
     {
         if (!Available) { QueueFree(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--tuning-selftest")) { Callable.From(() => TuningSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--damage-selftest")) { Callable.From(() => Damage.DamageSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--damage-fill")) { Callable.From(() => Damage.DamageSelfTest.Fill(GetTree())).CallDeferred(); return; }
         _instance = this;
         Layer = 90;
         ProcessMode = ProcessModeEnum.Always;
@@ -353,6 +355,16 @@ public partial class TuningScreen : CanvasLayer
         else if (_current != null)
         {
             AddFileHeader(_current, compact: false);
+            _readout = null;
+            if (_current.Res is NavalWargame.Weapons.Damage.Rules.IReadout)
+            {
+                // worked-out numbers (radii, hits to sink, ...), refreshed after every edit
+                var rbox = AddGroup(_current, "Readout (worked out from the numbers)");
+                _readout = S.Label("", S.Text2, S.Small);
+                _readout.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                rbox.AddChild(Margin(_readout, 14, 6, 14, 8));
+                RefreshReadout();
+            }
             string group = null;
             VBoxContainer box = _page;
             foreach (var x in _current.Fields)
@@ -438,6 +450,14 @@ public partial class TuningScreen : CanvasLayer
 
     private void RefreshRows() { foreach (var r in _rows) r.Refresh(); }
 
+    private Label _readout;
+    private void RefreshReadout()
+    {
+        if (_readout == null || !IsInstanceValid(_readout) || _current?.Res is not NavalWargame.Weapons.Damage.Rules.IReadout ro) return;
+        try { _readout.Text = ro.Readout(); }
+        catch (Exception e) { _readout.Text = "Readout failed: " + e.Message; }
+    }
+
     private void OnChanged(TuningField f)
     {
         if (f != null && _lit?.F == f) SetHelp(f);
@@ -445,6 +465,7 @@ public partial class TuningScreen : CanvasLayer
         else foreach (var r in _rows) if (r.F == f) r.Refresh();
         RefreshSystemList();
         UpdateChip();
+        RefreshReadout();
     }
 
     // ---- help strip --------------------------------------------------------------------------------------------
@@ -852,8 +873,18 @@ public partial class TuningScreen : CanvasLayer
         // d: search across all systems
         _search.Text = "range"; SetQuery("range");
         await Shot("d_search");
-        // e: closed with unsaved edits (chip)
         _search.Text = ""; SetQuery("");
+        // f, g, h: damage rules, a hull class and a warhead with their worked-out readouts; h after an edit
+        foreach (var (shot, end) in new[] { ("f_rules", "damage_rules.tres"), ("g_hull", "lcs2_hull.tres"), ("h_warhead", "nsm_warhead.tres") })
+        {
+            if (only.Length > 0 && !only.Contains(shot[0])) continue;
+            _current = _files.FirstOrDefault(f => f.Path.EndsWith(end)) ?? _current;
+            BuildPage(); RefreshSystemList();
+            if (shot == "h_warhead" && _current.Fields.FirstOrDefault(f => f.Name == "ExplosionUnits") is { } eu) { Edit(eu, 2f); SetHelp(eu); }
+            GD.Print($"tuning readout {shot}: {_readout?.Text.Replace('\n', '|')}");
+            await Shot(shot);
+        }
+        // e: closed with unsaved edits (chip)
         SetOpen(false);
         var chipNode = GetNode<Control>("ChipRoot/Chip");
         GD.Print($"tuning chip visible={chipNode.IsVisibleInTree()} rect={chipNode.GetGlobalRect()} text={_chip.Text}");

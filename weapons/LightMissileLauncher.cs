@@ -149,6 +149,7 @@ public partial class LightMissileLauncher : Node
     public async Task<List<LightMissile>> Engage(Ship target)
     {
         var fired = new List<LightMissile>();
+        if (!Ships.Hulls.DamageSystem.IsUp(Ship, Module)) { GD.Print($"LightMissileLauncher: {Module} is knocked out"); return fired; }
         if (target == null || !InRange(target))
         {
             GD.Print($"LightMissileLauncher: target out of range ({(target == null ? 0 : (target.GlobalPosition - Ship.GlobalPosition).Length()):0} m)");
@@ -219,9 +220,10 @@ public partial class LightMissileLauncher : Node
             m.MissOffset = side * (half + Settings.MissDistance) + los * _rng.RandfRange(-0.5f, 0.5f) * Settings.MissDistance;
         }
         float size = Settings.ExplosionSize;
+        var warhead = Settings.Warhead;
         m.Impact = (ms, at, d, hit) =>
         {
-            Explosion.At(World, at, d, hit ? target : null, hit ? Damage.HoleSpec.LightMissile() : null, size);
+            Explosion.At(World, at, d, hit ? target : null, hit ? Damage.HoleSpec.LightMissile() : null, size, warhead);
             if (hit) Hit?.Invoke(ms, target, at);
             else Missed?.Invoke(ms, target, at);
         };

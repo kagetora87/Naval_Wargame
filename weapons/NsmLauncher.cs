@@ -57,7 +57,7 @@ public partial class NsmLauncher : Node
     public Cell NextCell(string launcher = null)
     {
         foreach (var c in Cells)
-            if (!c.Fired && (launcher == null || c.Launcher == launcher)) return c;
+            if (!c.Fired && (launcher == null || c.Launcher == launcher) && Ships.Hulls.DamageSystem.IsUp(Ship, c.Launcher)) return c;
         return null;
     }
 
@@ -128,7 +128,8 @@ public partial class NsmLauncher : Node
         m.Seed = seed;
         m.Waypoints.AddRange(waypoints);
         World.AddChild(m);
-        m.Impact = (ms, at, d, hit) => Explosion.At(World, at, d, hit ? target : null);
+        var warhead = NsmSettings.Default.Warhead;
+        m.Impact = (ms, at, d, hit) => Explosion.At(World, at, d, hit ? target : null, warhead: warhead);
 
         Basis along = Explosion.BasisFromY(dir);
         Basis backward = Explosion.BasisFromY(-dir);
