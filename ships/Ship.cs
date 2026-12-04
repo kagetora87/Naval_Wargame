@@ -29,6 +29,12 @@ public struct TrailPoint
 /// </summary>
 public partial class Ship : Node3D
 {
+    /// <summary>Every live ship currently in the scene tree (for sensors and seekers).</summary>
+    public static readonly List<Ship> All = new();
+
+    public override void _EnterTree() { if (!All.Contains(this)) All.Add(this); }
+    public override void _ExitTree() => All.Remove(this);
+
     [Export] public float Length = 150f;
     [Export] public float Beam = 20f;
     [Export] public float Draft = 7f;

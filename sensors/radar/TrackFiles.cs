@@ -9,6 +9,7 @@ namespace NavalWargame.Sensors.Radar;
 public enum TrackState { Tentative, Firm, Coasting }
 public enum TrackCategory { Unknown, Surface, Air }
 public enum TrackSize { Unknown, Small, Medium, Large }
+public enum TrackDisposition { Unknown, Hostile, Neutral, Friendly }
 
 /// <summary>One track file: what a side believes about one contact. Position and velocity are estimates built from noisy
 /// detections, never the contact's true values.</summary>
@@ -32,6 +33,8 @@ public class RadarTrack
     public int Hits;
     public TrackCategory Category;
     public TrackSize Size;
+    /// <summary>Player-assigned tactical disposition (NTDS symbology color/shape); defaults to Unknown.</summary>
+    public TrackDisposition Disposition = TrackDisposition.Unknown;
     internal readonly List<double> RecentHits = new();
     public string Name => $"T{Side}{Number:000}";
     public bool Live => State != TrackState.Tentative;
@@ -91,12 +94,12 @@ public static class TrackFiles
         }
         else
         {
-            // alpha-beta filter on the horizontal position
+            // alpha-beta filter on the horizontal position (clamp velocity-gain dt so rapid multi-radar hits stay stable)
             float dt = (float)(Now - t.LastUpdate);
             Vector3 predicted = t.Position + t.Velocity * dt;
             Vector3 residual = (measured - predicted) with { Y = 0f };
             t.Position = predicted + residual * a;
-            if (dt > 0.05f) t.Velocity += residual * (a * a / (2f - a)) / dt;
+            if (dt > 0.05f) t.Velocity += residual * (a * a / (2f - a)) / Mathf.Max(dt, 1.5f);
             t.Error = Mathf.Lerp(t.Error, error * Mathf.Sqrt(a / (2f - a)), a);   // a filtered estimate is steadier than one detection
             t.Quality = Mathf.Lerp(t.Quality, q, Mathf.Clamp(rules.QualitySmoothing, 0.05f, 1f));
             t.LastUpdate = Now;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using NavalWargame.Sensors.Radar;
 using NavalWargame.Ships;
 using NavalWargame.Weapons.Fx;
 
@@ -40,7 +41,51 @@ public partial class Missile : Node3D
     public Vector3? ExpectedTargetPoint { get; private set; }
     /// <summary>Full width (degrees) of the seeker's cone, and how far it sees (m). See <see cref="NsmSettings"/>.</summary>
     public float SeekerConeWidth = NsmSettings.Default.SeekerConeWidth, SeekerRange = NsmSettings.Default.SeekerRange;
-    private bool _seekerOn, _locked;
+    /// <summary>Track cueing: the radar track this missile was fired on (null = legacy direct-target mode).</summary>
+    public RadarTrack CuedTrack { get; private set; }
+    /// <summary>True when this missile was cued from a radar track instead of a direct ship reference.</summary>
+    public bool TrackCued => _trackCued;
+    /// <summary>Side that launched this missile (-1 = unknown).</summary>
+    public int LaunchSide = -1;
+    /// <summary>Launching ship (for datalink range, terrain lookup, and self-exclusion).</summary>
+    public Ship LauncherShip;
+    /// <summary>Midcourse guidance hook: FireAndForget vs MidcourseUpdate (defaults to <see cref="NsmSettings.GuidanceMode"/>).</summary>
+    public MissileGuidanceMode GuidanceMode = NsmSettings.Default.GuidanceMode;
+    /// <summary>Expected target size class (for ATR seeker pairing), copied from the cued track.</summary>
+    public TrackSize ExpectedSize = TrackSize.Unknown;
+    /// <summary>The ship the passive IR seeker actually paired onto (may differ from the cued track's ship).</summary>
+    public Ship LockedShip { get; private set; }
+    /// <summary>Number of midcourse datalink track updates received in flight.</summary>
+    public int MidcourseUpdates { get; private set; }
+    /// <summary>True once the missile has flown past <see cref="ExpectedTargetPoint"/> without locking any ship.</summary>
+    public bool PassedExpected { get; private set; }
+    private bool _trackCued, _seekerOn, _locked;
+    private float _datalinkTimer, _candTime;
+    private Ship _candShip;
+
+    /// <summary>
+    /// Cues this missile from a radar track instead of a ground-truth ship. The launch aimpoint is computed strictly
+    /// from the track's estimated position and velocity; <see cref="Target"/> stays null until the passive IR seeker
+    /// acquires and pairs onto a real ship in the terminal basket.
+    /// </summary>
+    public void CueFromTrack(RadarTrack track, Ship launcher = null, MissileGuidanceMode? mode = null)
+    {
+        _trackCued = true;
+        CuedTrack = track;
+        LauncherShip = launcher;
+        LaunchSide = launcher != null ? launcher.Side : (track?.Side ?? -1);
+        GuidanceMode = mode ?? NsmSettings.Default.GuidanceMode;
+        ExpectedSize = track?.Size ?? TrackSize.Unknown;
+        Target = null;
+        LockedShip = null;
+        _locked = false;
+        PassedExpected = false;
+        if (track != null)
+        {
+            Vector3 from = IsInsideTree() ? GlobalPosition : _tubeStart;
+            ExpectedTargetPoint = NsmGuidance.PredictIntercept(from, TrackFiles.EstimateNow(track), track.Velocity, CruiseSpeed, MaxRange);
+        }
+    }
 
     // state
     public float T { get; private set; }
@@ -101,102 +146,104 @@ public partial class Missile : Node3D
 
     public override void _Ready()
     {
-        _model = GD.Load<PackedScene>("res://assets/weapons/nsm/nsm.gltf").Instantiate<Node3D>();
-        AddChild(_model);
-        _wingL = _model.FindChild("NSM_Wing_L", true, false) as Node3D;
-        _wingR = _model.FindChild("NSM_Wing_R", true, false) as Node3D;
-        _booster = _model.FindChild("NSM_Booster", true, false) as Node3D;
-        _exB = _model.FindChild("Exhaust_Booster", true, false) as Node3D;
-        _exS = _model.FindChild("Exhaust_Sustainer", true, false) as Node3D;
-        _wingRestL = _wingL.Quaternion;
-        _wingRestR = _wingR.Quaternion;
-        SetWings(0f);
-        foreach (Node n in _model.FindChildren("*", "MeshInstance3D", true, false))
+        if (DisplayServer.GetName() != "headless" && GD.Load<PackedScene>("res://assets/weapons/nsm/nsm.gltf") is PackedScene ps)
         {
-            var mi = (MeshInstance3D)n;
-            bool far = mi.Name.ToString().EndsWith("Far");
-            if (far) _farMeshes.Add(mi);
-            mi.VisibilityRangeBegin = far ? 500f : 0f;
-            mi.VisibilityRangeEnd = far ? 0f : 500f;
-            mi.VisibilityRangeBeginMargin = mi.VisibilityRangeEndMargin = 40f;
-            mi.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
-            mi.CastShadow = far ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On;
+            _model = ps.Instantiate<Node3D>();
+            AddChild(_model);
+            _wingL = _model.FindChild("NSM_Wing_L", true, false) as Node3D;
+            _wingR = _model.FindChild("NSM_Wing_R", true, false) as Node3D;
+            _booster = _model.FindChild("NSM_Booster", true, false) as Node3D;
+            _exB = _model.FindChild("Exhaust_Booster", true, false) as Node3D;
+            _exS = _model.FindChild("Exhaust_Sustainer", true, false) as Node3D;
+            _wingRestL = _wingL.Quaternion;
+            _wingRestR = _wingR.Quaternion;
+            SetWings(0f);
+            foreach (Node n in _model.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                var mi = (MeshInstance3D)n;
+                bool far = mi.Name.ToString().EndsWith("Far");
+                if (far) _farMeshes.Add(mi);
+                mi.VisibilityRangeBegin = far ? 500f : 0f;
+                mi.VisibilityRangeEnd = far ? 0f : 500f;
+                mi.VisibilityRangeBeginMargin = mi.VisibilityRangeEndMargin = 40f;
+                mi.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
+                mi.CastShadow = far ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On;
+            }
+
+            // Booster flame: outer plume ~7.5 m (two missile lengths, as in the launch photo) and a white core.
+            _flameOuter = Fx.Fx.Flame(5f, new Color(1f, 0.92f, 0.75f), new Color(1f, 0.66f, 0.22f), new Color(1f, 0.3f, 0.05f), 0f);
+            _flameOuter.Scale = new Vector3(0.36f, 0.36f, 7.5f);
+            _exB.AddChild(_flameOuter);
+            _flameCore = Fx.Fx.Flame(14f, new Color(1f, 0.97f, 0.9f), new Color(1f, 0.88f, 0.6f), new Color(1f, 0.6f, 0.2f), 1f);
+            _flameCore.Scale = new Vector3(0.13f, 0.13f, 3f);
+            _exB.AddChild(_flameCore);
+
+            // Thick white-grey booster trail: lumpy puffs, 0.6 m at the nozzle -> ~6 m, lingering ~22 s in the wind.
+            _trail = Fx.Fx.Make(new Fx.Fx.Spec
+            {
+                Amount = 7000, LifeMin = 16f, LifeMax = 24f, EmitBox = new Vector3(0.15f, 0, 0), Direction = Vector3.Back, Spread = 25f,
+                SpeedMin = 2f, SpeedMax = 6f, Inherit = 0.08f, Tau = 1.2f, Wind = Fx.Fx.WindVelocity(0.8f), RiseStart = 0.4f, RiseEnd = 0.6f, Swirl = 0.5f,
+                SizeStart = 1.3f, SizeEnd = 7.5f, SizeRand = 0.35f, GrowthPow = 3.5f, FadeIn = 0.05f, FadeOut = 0.45f, Opacity = 0.85f,
+                ColorStart = new Color(0.86f, 0.85f, 0.82f), ColorEnd = new Color(0.8f, 0.8f, 0.79f),
+                Emission = 3.5f, EmissionDecay = 0.18f, EmissionColor = new Color(1f, 0.55f, 0.2f), Roundness = 0.5f, Translucency = 0.5f,
+                VisibleRadius = 900f, MinAngle = 0.004f, SoftDistance = 1f, FixedFps = 60,
+            }, "BoosterTrail");
+            _exB.AddChild(_trail);
+            _sparks = Fx.Fx.Make(new Fx.Fx.Spec
+            {
+                Amount = 90, LifeMin = 0.2f, LifeMax = 0.45f, EmitBox = new Vector3(0.12f, 0, 0), Direction = Vector3.Back, Spread = 12f,
+                SpeedMin = 20f, SpeedMax = 45f, Inherit = 0.85f, Tau = 0.6f, Gravity = new Vector3(0, -9.8f, 0),
+                SizeStart = 0.06f, SizeEnd = 0.04f, AlignVelocity = true, Stretch = 0.015f, Draw = Fx.Fx.Draw.Spark,
+                Intensity = 9f, CoolTime = 0.4f, MinAngle = 0.0008f, VisibleRadius = 200f, FixedFps = 60,
+            }, "BoosterSparks");
+            _exB.AddChild(_sparks);
+
+            // Sustainer: very faint thin trail plus a dull nozzle glow.
+            _sustTrail = Fx.Fx.Make(new Fx.Fx.Spec
+            {
+                Amount = 400, LifeMin = 2f, LifeMax = 3f, EmitBox = new Vector3(0.05f, 0, 0), Direction = Vector3.Back, Spread = 8f,
+                SpeedMin = 1f, SpeedMax = 3f, Tau = 0.8f, Wind = Fx.Fx.WindVelocity(0.8f), SizeStart = 0.25f, SizeEnd = 1.6f, GrowthPow = 2f,
+                FadeIn = 0.05f, FadeOut = 0.7f, Opacity = 0.18f, ColorStart = new Color(0.55f, 0.52f, 0.5f), ColorEnd = new Color(0.62f, 0.6f, 0.58f),
+                VisibleRadius = 3000f, MinAngle = 0.0015f, FixedFps = 60,   // stays readable from RTS height
+            }, "SustainerTrail");
+            _exS.AddChild(_sustTrail);
+            _sustGlow = Fx.Fx.Make(new Fx.Fx.Spec
+            {
+                Amount = 6, LifeMin = 0.15f, LifeMax = 0.2f, EmitBox = Vector3.Zero, SpeedMin = 0f, SpeedMax = 0f, Inherit = 1f, Tau = 100f,
+                SizeStart = 0.22f, SizeEnd = 0.22f, Draw = Fx.Fx.Draw.Glow, Intensity = 1.6f, CoolTime = 10f, Flicker = 0.4f,
+                HotColor = new Color(1f, 0.5f, 0.15f), ColdColor = new Color(1f, 0.5f, 0.15f), MinAngle = 0.0009f, VisibleRadius = 50f,
+            }, "SustainerGlow");
+            _exS.AddChild(_sustGlow);
+
+            _light = new Fx.Fx.FlashLight
+            {
+                LightColor = new Color(1f, 0.72f, 0.38f), OmniRange = 40f, Peak = 14f, Hold = 0.15f, Decay = 0.25f, Steady = 7f, Flicker = 0.35f, Life = 1e9f,
+                ShadowEnabled = false, OmniAttenuation = 1.4f,
+            };
+            _exB.AddChild(_light);
+            _light.Position = new Vector3(0, 0, 1.2f);
         }
-
-        // Booster flame: outer plume ~7.5 m (two missile lengths, as in the launch photo) and a white core.
-        _flameOuter = Fx.Fx.Flame(5f, new Color(1f, 0.92f, 0.75f), new Color(1f, 0.66f, 0.22f), new Color(1f, 0.3f, 0.05f), 0f);
-        _flameOuter.Scale = new Vector3(0.36f, 0.36f, 7.5f);
-        _exB.AddChild(_flameOuter);
-        _flameCore = Fx.Fx.Flame(14f, new Color(1f, 0.97f, 0.9f), new Color(1f, 0.88f, 0.6f), new Color(1f, 0.6f, 0.2f), 1f);
-        _flameCore.Scale = new Vector3(0.13f, 0.13f, 3f);
-        _exB.AddChild(_flameCore);
-
-        // Thick white-grey booster trail: lumpy puffs, 0.6 m at the nozzle -> ~6 m, lingering ~22 s in the wind.
-        _trail = Fx.Fx.Make(new Fx.Fx.Spec
-        {
-            Amount = 7000, LifeMin = 16f, LifeMax = 24f, EmitBox = new Vector3(0.15f, 0, 0), Direction = Vector3.Back, Spread = 25f,
-            SpeedMin = 2f, SpeedMax = 6f, Inherit = 0.08f, Tau = 1.2f, Wind = Fx.Fx.WindVelocity(0.8f), RiseStart = 0.4f, RiseEnd = 0.6f, Swirl = 0.5f,
-            SizeStart = 1.3f, SizeEnd = 7.5f, SizeRand = 0.35f, GrowthPow = 3.5f, FadeIn = 0.05f, FadeOut = 0.45f, Opacity = 0.85f,
-            ColorStart = new Color(0.86f, 0.85f, 0.82f), ColorEnd = new Color(0.8f, 0.8f, 0.79f),
-            Emission = 3.5f, EmissionDecay = 0.18f, EmissionColor = new Color(1f, 0.55f, 0.2f), Roundness = 0.5f, Translucency = 0.5f,
-            VisibleRadius = 900f, MinAngle = 0.004f, SoftDistance = 1f, FixedFps = 60,
-        }, "BoosterTrail");
-        _exB.AddChild(_trail);
-        _sparks = Fx.Fx.Make(new Fx.Fx.Spec
-        {
-            Amount = 90, LifeMin = 0.2f, LifeMax = 0.45f, EmitBox = new Vector3(0.12f, 0, 0), Direction = Vector3.Back, Spread = 12f,
-            SpeedMin = 20f, SpeedMax = 45f, Inherit = 0.85f, Tau = 0.6f, Gravity = new Vector3(0, -9.8f, 0),
-            SizeStart = 0.06f, SizeEnd = 0.04f, AlignVelocity = true, Stretch = 0.015f, Draw = Fx.Fx.Draw.Spark,
-            Intensity = 9f, CoolTime = 0.4f, MinAngle = 0.0008f, VisibleRadius = 200f, FixedFps = 60,
-        }, "BoosterSparks");
-        _exB.AddChild(_sparks);
-
-        // Sustainer: very faint thin trail plus a dull nozzle glow.
-        _sustTrail = Fx.Fx.Make(new Fx.Fx.Spec
-        {
-            Amount = 400, LifeMin = 2f, LifeMax = 3f, EmitBox = new Vector3(0.05f, 0, 0), Direction = Vector3.Back, Spread = 8f,
-            SpeedMin = 1f, SpeedMax = 3f, Tau = 0.8f, Wind = Fx.Fx.WindVelocity(0.8f), SizeStart = 0.25f, SizeEnd = 1.6f, GrowthPow = 2f,
-            FadeIn = 0.05f, FadeOut = 0.7f, Opacity = 0.18f, ColorStart = new Color(0.55f, 0.52f, 0.5f), ColorEnd = new Color(0.62f, 0.6f, 0.58f),
-            VisibleRadius = 3000f, MinAngle = 0.0015f, FixedFps = 60,   // stays readable from RTS height
-        }, "SustainerTrail");
-        _exS.AddChild(_sustTrail);
-        _sustGlow = Fx.Fx.Make(new Fx.Fx.Spec
-        {
-            Amount = 6, LifeMin = 0.15f, LifeMax = 0.2f, EmitBox = Vector3.Zero, SpeedMin = 0f, SpeedMax = 0f, Inherit = 1f, Tau = 100f,
-            SizeStart = 0.22f, SizeEnd = 0.22f, Draw = Fx.Fx.Draw.Glow, Intensity = 1.6f, CoolTime = 10f, Flicker = 0.4f,
-            HotColor = new Color(1f, 0.5f, 0.15f), ColdColor = new Color(1f, 0.5f, 0.15f), MinAngle = 0.0009f, VisibleRadius = 50f,
-        }, "SustainerGlow");
-        _exS.AddChild(_sustGlow);
-
-        _light = new Fx.Fx.FlashLight
-        {
-            LightColor = new Color(1f, 0.72f, 0.38f), OmniRange = 40f, Peak = 14f, Hold = 0.15f, Decay = 0.25f, Steady = 7f, Flicker = 0.35f, Life = 1e9f,
-            ShadowEnabled = false, OmniAttenuation = 1.4f,
-        };
-        _exB.AddChild(_light);
-        _light.Position = new Vector3(0, 0, 1.2f);
 
         GlobalPosition = _tubeStart;
         _psi = Mathf.Atan2(_tubeDir.X, -_tubeDir.Z);
         _gamma = Mathf.Asin(Mathf.Clamp(_tubeDir.Y, -1f, 1f));
         Velocity = Vector3.Zero;
         Orient(0f);
-        _trail.Emitting = true;
-        _sparks.Emitting = true;
-        _trail.ResetTrail();
+        if (_trail != null) { _trail.Emitting = true; _trail.ResetTrail(); }
+        if (_sparks != null) _sparks.Emitting = true;
         if (_inFlight)
         {
             T = SepTime + 1f;
             Phase = "cruise";
-            _trail.Emitting = _sparks.Emitting = false;
-            _trail.QueueFree();
-            _trail = null;
-            _sparks = null;
-            _flameOuter.Visible = _flameCore.Visible = false;
+            if (_trail != null) { _trail.Emitting = false; _trail.QueueFree(); _trail = null; }
+            if (_sparks != null) { _sparks.Emitting = false; _sparks = null; }
+            if (_flameOuter != null) _flameOuter.Visible = false;
+            if (_flameCore != null) _flameCore.Visible = false;
             _burnFade = 0f;
-            _light.QueueFree();
-            _booster.Visible = false;
-            _sustTrail.Emitting = _sustGlow.Emitting = true;
+            _light?.QueueFree();
+            if (_booster != null) _booster.Visible = false;
+            if (_sustTrail != null) _sustTrail.Emitting = true;
+            if (_sustGlow != null) _sustGlow.Emitting = true;
             SetWings(1f);
             Velocity = DirOf(_psi, _gamma) * Speed;
         }
@@ -204,6 +251,7 @@ public partial class Missile : Node3D
 
     private void SetWings(float deploy01)
     {
+        if (_wingL == null || _wingR == null) return;
         // Wings fold aft over the top of the body (about the hinge's vertical axis); the left one rides 2.5 cm higher.
         float k = 1f - Mathf.SmoothStep(0f, 1f, deploy01);
         float over = deploy01 > 0.85f ? Mathf.Sin((deploy01 - 0.85f) / 0.15f * Mathf.Pi) * 0.06f : 0f;   // small overshoot settle
@@ -288,9 +336,10 @@ public partial class Missile : Node3D
 
         // ---------------------------------------------------------------- guidance
         Vector3 pos = GlobalPosition;
-        UpdateSeeker(pos, t);
-        // until the seeker has the ship, fly to where it was expected to be at launch
-        Vector3 homeOn = _locked || Target == null || ExpectedTargetPoint == null ? (Target?.GlobalPosition ?? pos) : ExpectedTargetPoint.Value;
+        UpdateSeeker(pos, t, dt);
+        // until the seeker has paired onto a ship, fly to the expected target point
+        Vector3 homeOn = _locked && Target != null ? Target.GlobalPosition
+            : ExpectedTargetPoint ?? (Target?.GlobalPosition ?? pos);
         bool terminal = false;
         Vector3 aim;
         float distT = 1e9f;
@@ -305,19 +354,30 @@ public partial class Missile : Node3D
             aim = Waypoints[_wp];
             Vector2 to = new(aim.X - pos.X, aim.Z - pos.Z);
             // fly-by: switch early by the turn lead R tan(theta/2) so the arc rolls out on the next leg
-            Vector3 next = _wp + 1 < Waypoints.Count ? Waypoints[_wp + 1] : (Target != null ? homeOn : aim);
+            Vector3 next = _wp + 1 < Waypoints.Count ? Waypoints[_wp + 1] : (Target != null || ExpectedTargetPoint != null ? homeOn : aim);
             Vector2 leg = new(next.X - aim.X, next.Z - aim.Z);
             float theta = to.Length() > 1f && leg.Length() > 1f ? to.AngleTo(leg) : 0f;
             float aMax = 4f * G;
             float lead = Speed * Speed / aMax * Mathf.Tan(Mathf.Abs(theta) * 0.5f);
             if (to.Length() < Mathf.Max(lead, 60f)) _wp++;
         }
-        else if (Target != null && !_locked)
-            aim = homeOn;                                      // seeker off or searching: steer for the expected point
+        else if (!_locked && ExpectedTargetPoint is Vector3 exp)
+        {
+            Vector3 toExp = (exp - pos) with { Y = 0f };
+            float dExp = toExp.Length();
+            Vector3 fwdFlat = DirOf(_psi, 0f);
+            if (!PassedExpected && (dExp < 150f || (dExp < 600f && toExp.Dot(fwdFlat) < 0f)))
+                PassedExpected = true;
+            aim = PassedExpected ? pos + fwdFlat * 1000f : exp;     // once past an empty basket, fly straight until lock or fuel out
+        }
+        else if (Target != null && _locked)
+        {
+            aim = Target.GlobalPosition;
+            terminal = true;
+        }
         else
         {
-            aim = Target != null ? Target.GlobalPosition : pos + DirOf(_psi, 0) * 1000f;
-            terminal = true;
+            aim = pos + DirOf(_psi, 0) * 1000f;
         }
         if (Target != null && _lure == DecoyState.None) distT = new Vector2(Target.GlobalPosition.X - pos.X, Target.GlobalPosition.Z - pos.Z).Length();
 
@@ -446,15 +506,37 @@ public partial class Missile : Node3D
 
     /// <summary>Steers at the decoy's centre (climbing to it if needed); once the cloud is behind, holds the
     /// heading it flew through on at cruise height until the fuel is gone.</summary>
-    /// <summary>Seeker: the expected target point is fixed on the first guidance step; the seeker switches on within
-    /// <see cref="SeekerOnDistance"/> of it, and locks the ship once the ship is inside its cone and range.</summary>
-    private void UpdateSeeker(Vector3 pos, float t)
+    /// <summary>Seeker and midcourse datalink: in track-cued mode, refreshes <see cref="ExpectedTargetPoint"/> over
+    /// the datalink when <see cref="GuidanceMode"/> is <see cref="MissileGuidanceMode.MidcourseUpdate"/>, activates the
+    /// passive IR seeker within <see cref="SeekerOnDistance"/>, and scans all live ships to pair onto the best match by
+    /// <see cref="NsmGuidance"/> rules. Legacy direct-target mode keeps the pre-assigned <see cref="Target"/>.</summary>
+    private void UpdateSeeker(Vector3 pos, float t, float dt)
     {
-        if (ExpectedTargetPoint == null && Target != null)
+        var settings = NsmSettings.Default;
+        if (!_trackCued && ExpectedTargetPoint == null && Target != null)
         {
             float d = new Vector2(Target.GlobalPosition.X - pos.X, Target.GlobalPosition.Z - pos.Z).Length();
             ExpectedTargetPoint = Target.GlobalPosition + Target.Forward * Target.Speed * (d / Mathf.Max(CruiseSpeed, 50f));
         }
+
+        // Midcourse datalink updates (before the terminal seeker switches on)
+        if (_trackCued && !_seekerOn && _lure == DecoyState.None && GuidanceMode == MissileGuidanceMode.MidcourseUpdate && CuedTrack != null)
+        {
+            _datalinkTimer += dt;
+            if (_datalinkTimer >= Mathf.Max(settings.DatalinkInterval, 0.2f))
+            {
+                _datalinkTimer = 0f;
+                if (NsmGuidance.CanReceiveUpdate(settings, GuidanceMode, CuedTrack, pos, LauncherShip, out _))
+                {
+                    ExpectedTargetPoint = NsmGuidance.PredictIntercept(pos, TrackFiles.EstimateNow(CuedTrack), CuedTrack.Velocity, CruiseSpeed, MaxRange);
+                    if (CuedTrack.Size != TrackSize.Unknown) ExpectedSize = CuedTrack.Size;
+                    PassedExpected = false;
+                    MidcourseUpdates++;
+                    GD.Print($"NSM datalink update #{MidcourseUpdates} t={t:0.00} expected={ExpectedTargetPoint.Value:0}");
+                }
+            }
+        }
+
         if (!_seekerOn)
         {
             float dE = ExpectedTargetPoint is Vector3 e ? new Vector2(e.X - pos.X, e.Z - pos.Z).Length() : 0f;
@@ -464,9 +546,57 @@ public partial class Missile : Node3D
                 GD.Print($"NSM seeker on t={t:0.00} {dE:0} m from the expected target point");
             }
         }
-        if (_seekerOn && !_locked && Target != null && _lure == DecoyState.None && SeekerSees(Target.GlobalPosition))
+
+        if (!_seekerOn || _lure != DecoyState.None) return;
+
+        if (_trackCued)
+        {
+            Vector3 nose = Velocity.LengthSquared() > 1f ? Velocity.Normalized() : DirOf(_psi, _gamma);
+            if (_locked)
+            {
+                bool dead = LockedShip == null || !IsInstanceValid(LockedShip) || !LockedShip.IsInsideTree() || LockedShip.Sunk;
+                bool lost = !dead && settings.ReacquireOnLoss && pos.DistanceTo(LockedShip.GlobalPosition) > 250f
+                    && !NsmGuidance.SeekerCanSeeShip(settings, pos, nose, SeekerRange, SeekerConeWidth, LockedShip, LauncherShip);
+                if (dead || lost)
+                {
+                    GD.Print($"NSM seeker lost lock on {(LockedShip != null && IsInstanceValid(LockedShip) ? LockedShip.Name : "?")} t={t:0.00}");
+                    _locked = false;
+                    LockedShip = null;
+                    Target = null;
+                    _onLine = false;
+                    _candShip = null;
+                    _candTime = 0f;
+                }
+            }
+            if (!_locked)
+            {
+                Ship cand = NsmGuidance.SelectTarget(settings, pos, nose, SeekerRange, SeekerConeWidth,
+                    ExpectedTargetPoint ?? pos, ExpectedSize, LaunchSide, LauncherShip, out float score);
+                if (cand != null)
+                {
+                    if (cand == _candShip) _candTime += dt;
+                    else { _candShip = cand; _candTime = dt; }
+                    if (_candTime >= settings.LockConfirmTime)
+                    {
+                        _locked = true;
+                        LockedShip = cand;
+                        Target = cand;
+                        _candShip = null;
+                        _candTime = 0f;
+                        GD.Print($"NSM seeker paired onto {cand.Name} t={t:0.00} range={pos.DistanceTo(cand.GlobalPosition):0} m score={score:0} m");
+                    }
+                }
+                else
+                {
+                    _candShip = null;
+                    _candTime = 0f;
+                }
+            }
+        }
+        else if (!_locked && Target != null && SeekerSees(Target.GlobalPosition))
         {
             _locked = true;
+            LockedShip = Target;
             GD.Print($"NSM seeker locked the ship t={t:0.00} at {pos.DistanceTo(Target.GlobalPosition):0} m");
         }
     }
@@ -510,7 +640,7 @@ public partial class Missile : Node3D
 
     private void UpdateFx(float dt)
     {
-        if (_inFlight) return;
+        if (_inFlight || _model == null) return;
         if (T > BurnTime - 0.2f && _burnFade > 0f)
         {
             _burnFade = Mathf.Max(0f, _burnFade - dt / 0.2f);
@@ -547,6 +677,7 @@ public partial class Missile : Node3D
     {
         Phase = "cruise";
         GD.Print($"NSM booster separation t={T:0.00} alt={GlobalPosition.Y:0.0} speed={Speed:0} downrange={(GlobalPosition - _tubeStart).Length():0}");
+        if (_booster == null) return;
         Node world = GetParent();
         Transform3D gt = _booster.GlobalTransform;
         // The booster keeps its trail node (burnt out) and the flame; detach it as a tumbling body.
@@ -590,6 +721,7 @@ public partial class Missile : Node3D
         Node world = GetParent();
         foreach (var e in new[] { _sustTrail })
         {
+            if (e == null || !IsInstanceValid(e)) continue;
             Transform3D tt = e.GlobalTransform;
             e.GetParent().RemoveChild(e);
             world.AddChild(e);

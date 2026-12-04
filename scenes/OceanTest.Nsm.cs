@@ -47,7 +47,9 @@ public partial class OceanTest
             HullClassPath = "res://ships/hulls/lcs2/lcs2_hull.tres",
             VisionPath = "res://ships/vision/classes/lcs2_vision.tres",
             RadarPath = "res://sensors/radar/classes/lcs2_radar.tres",
-            Side = System.Environment.GetEnvironmentVariable("FOG_SIDES") == "1" ? 1 : 0,   // fog of war: another side only when asked
+            Side = System.Environment.GetEnvironmentVariable("FOG_SIDES") == "0"
+                || (System.Environment.GetEnvironmentVariable("FOG_SIDES") != "1"
+                    && OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--capture") || a.StartsWith("--fps") || a == "--flythrough")) ? 0 : 1,
             Metal = System.Environment.GetEnvironmentVariable("HOLE_METAL") == "steel" ? Weapons.Damage.HullMetal.Steel : Weapons.Damage.HullMetal.Aluminium,
         };
         AddChild(_nsmTarget);
@@ -76,7 +78,16 @@ public partial class OceanTest
         if (_nsm == null) return;
         var cell = _nsm.NextCell();
         if (cell == null) { GD.Print("NSM: all cells fired"); return; }
-        Vector3 p = _ships[Lcs2Index].GlobalPosition;
+        Ship shooter = _ships[Lcs2Index];
+        Vector3 p = shooter.GlobalPosition;
+        var track = Sensors.Radar.TrackFiles.Find(shooter.Side, _nsmTarget);
+        if (track != null && _nsm.CanFire(track).Allowed)
+        {
+            Vector3 est = Sensors.Radar.TrackFiles.EstimateNow(track);
+            GD.Print($"NSM firing on track {track.Name} (q={track.Quality:0.00}, err=±{track.Error:0} m)");
+            await _nsm.Fire(cell, track, NsmWaypoints(p, est), seed);
+            return;
+        }
         await _nsm.Fire(cell, _nsmTarget, NsmWaypoints(p, _nsmTarget.GlobalPosition), seed);
     }
 

@@ -1,0 +1,433 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using NavalWargame.Sensors.Radar;
+using NavalWargame.Ships;
+using NavalWargame.Ships.Vision;
+using S = NavalWargame.Ui.Tactical.TacticalStyle;
+
+namespace NavalWargame.Ui.Tactical;
+
+/// <summary>
+/// Full-screen modernized NTDS tactical overlay projected onto the 3D viewport.
+/// Renders:
+///   - Own-side ships (cyan glowing NTDS surface frames + bow tick + velocity leader + Own Ship selection bracket)
+///   - Radar tracks held by the player's side (modernized NTDS Hostile diamond / Unknown trefoil-frame / Neutral square /
+///     Friendly circle, Air half-arch frames, coasting dashed rings, tentative pulsing ticks, velocity leaders, labels)
+///   - Targeting vector line between Selected Own Ship and Selected Track (with range & bearing)
+///   - Live Fire Mission waypoint route preview (Own Ship -> Waypoints -> Expected Intercept)
+/// Handles dual selection:
+///   - Left-click on an own-side ship selects/switches Own Ship (without clearing Selected Track)
+///   - Left-click on a radar track selects Selected Track (without clearing Own Ship)
+///   - Left-click on empty sea places a waypoint when WaypointPlacementActive is true
+///   - Right-click clears Selected Track (or exits waypoint placement mode)
+/// </summary>
+public partial class NtdsOverlay : Control
+{
+    public Camera3D Camera;
+    public Func<Ship> GetOwnShip;
+    public Func<RadarTrack> GetSelectedTrack;
+    public Func<bool> IsWaypointMode;
+    public Func<IReadOnlyList<Vector3>> GetWaypoints;
+    public Func<RadarTrack> GetMissionTrack;
+
+    public event Action<Ship> OwnShipClicked;
+    public event Action<RadarTrack> TrackClicked;
+    public event Action<Vector3> SeaWaypointClicked;
+    public event Action RightClicked;
+
+    private const float PickRadiusPx = 24f;
+    private float _pulse;
+    private readonly List<(Ship ship, Vector2 screen)> _shipHits = new();
+    private readonly List<(RadarTrack track, Vector2 screen)> _trackHits = new();
+
+    public override void _Ready()
+    {
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore; // UI panels consume their own clicks; _UnhandledInput handles viewport clicks
+    }
+
+    public override void _Process(double delta)
+    {
+        _pulse += (float)delta;
+        QueueRedraw();
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (!Visible || Camera == null || !IsInstanceValid(Camera)) return;
+        if (Dev.Tuning.TuningScreen.HasKeys) return;
+        if (@event is not InputEventMouseButton mb || !mb.Pressed) return;
+
+        if (mb.ButtonIndex == MouseButton.Right)
+        {
+            RightClicked?.Invoke();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (mb.ButtonIndex != MouseButton.Left) return;
+
+        Vector2 click = mb.Position;
+
+        // Waypoint placement mode takes priority on left-click over the sea
+        if (IsWaypointMode != null && IsWaypointMode())
+        {
+            if (ScreenToSea(click, out Vector3 seaPt))
+            {
+                SeaWaypointClicked?.Invoke(seaPt);
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
+
+        // Check radar tracks first (small/distant contacts), then own-side ships
+        RadarTrack bestTrack = null;
+        float bestTrackD = PickRadiusPx;
+        foreach (var (t, pt) in _trackHits)
+        {
+            float d = click.DistanceTo(pt);
+            if (d < bestTrackD) { bestTrackD = d; bestTrack = t; }
+        }
+
+        Ship bestShip = null;
+        float bestShipD = PickRadiusPx + 4f;
+        foreach (var (sh, pt) in _shipHits)
+        {
+            float d = click.DistanceTo(pt);
+            if (d < bestShipD) { bestShipD = d; bestShip = sh; }
+        }
+
+        if (bestTrack != null && (bestShip == null || bestTrackD <= bestShipD))
+        {
+            TrackClicked?.Invoke(bestTrack);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (bestShip != null)
+        {
+            OwnShipClicked?.Invoke(bestShip);
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    public bool ScreenToSea(Vector2 screenPos, out Vector3 world)
+    {
+        world = Vector3.Zero;
+        if (Camera == null || !IsInstanceValid(Camera)) return false;
+        Vector3 origin = Camera.ProjectRayOrigin(screenPos);
+        Vector3 dir = Camera.ProjectRayNormal(screenPos);
+        if (Mathf.Abs(dir.Y) < 1e-4f) return false;
+        float t = -origin.Y / dir.Y;
+        if (t <= 0f || t > 300000f) return false;
+        world = origin + dir * t;
+        world.Y = 0f;
+        return true;
+    }
+
+    private bool Project(Vector3 world, out Vector2 screen)
+    {
+        screen = Vector2.Zero;
+        if (Camera == null || !IsInstanceValid(Camera)) return false;
+        if (Camera.IsPositionBehind(world)) return false;
+        screen = Camera.UnprojectPosition(world);
+        Rect2 vp = GetViewportRect();
+        return screen.X >= -60f && screen.X <= vp.Size.X + 60f && screen.Y >= -60f && screen.Y <= vp.Size.Y + 60f;
+    }
+
+    public override void _Draw()
+    {
+        _shipHits.Clear();
+        _trackHits.Clear();
+        if (Camera == null || !IsInstanceValid(Camera)) return;
+
+        int playerSide = VisionRules.Load().PlayerSide;
+        Ship ownShip = GetOwnShip?.Invoke();
+        RadarTrack selTrack = GetSelectedTrack?.Invoke();
+        RadarTrack missionTrack = GetMissionTrack?.Invoke();
+        Font font = ThemeDB.FallbackFont;
+
+        // 1. Fire mission route preview (drawn underneath symbols)
+        if (ownShip != null && IsInstanceValid(ownShip) && missionTrack != null)
+            DrawMissionRoute(ownShip, missionTrack, GetWaypoints?.Invoke(), font);
+
+        // 2. Targeting vector line between Selected Own Ship and Selected Track
+        if (ownShip != null && IsInstanceValid(ownShip) && selTrack != null)
+        {
+            Vector3 est = TrackFiles.EstimateNow(selTrack);
+            if (Project(ownShip.GlobalPosition, out Vector2 a) && Project(est, out Vector2 b))
+            {
+                Color vc = S.ColorFor(selTrack.Disposition);
+                DrawDashedLine(a, b, new Color(vc.R, vc.G, vc.B, 0.45f), 1.4f, 8f);
+                Vector2 mid = (a + b) * 0.5f;
+                Vector3 delta = (est - ownShip.GlobalPosition) with { Y = 0f };
+                float km = delta.Length() / 1000f;
+                float brg = Mathf.Wrap(Mathf.RadToDeg(Mathf.Atan2(delta.X, -delta.Z)), 0f, 360f);
+                DrawString(font, mid + new Vector2(8f, -6f), $"{brg:000}° · {km:0.0} km", HorizontalAlignment.Left, -1, 11, new Color(vc.R, vc.G, vc.B, 0.90f));
+            }
+        }
+
+        // 3. Own-side ships
+        foreach (var sh in Ship.All)
+        {
+            if (sh == null || !IsInstanceValid(sh) || !sh.IsInsideTree() || sh.Sunk || sh.Side != playerSide) continue;
+            if (!Project(sh.GlobalPosition + Vector3.Up * 6f, out Vector2 pt)) continue;
+            _shipHits.Add((sh, pt));
+            bool selected = sh == ownShip;
+            DrawOwnShipSymbol(sh, pt, selected, font);
+        }
+
+        // 4. Radar tracks held by player's side
+        foreach (var t in TrackFiles.Of(playerSide))
+        {
+            Vector3 est = TrackFiles.EstimateNow(t);
+            if (!Project(est + Vector3.Up * 6f, out Vector2 pt)) continue;
+            _trackHits.Add((t, pt));
+            bool selected = t == selTrack;
+            DrawTrackSymbol(t, est, pt, selected, font);
+        }
+
+        // 5. Waypoint placement crosshair banner
+        if (IsWaypointMode != null && IsWaypointMode())
+        {
+            Rect2 vp = GetViewportRect();
+            string msg = "WAYPOINT MODE: LEFT-CLICK SEA TO PLACE WAYPOINT  ·  RIGHT-CLICK TO EXIT";
+            Vector2 center = new(vp.Size.X * 0.5f, vp.Size.Y - 42f);
+            Rect2 pill = new(center - new Vector2(240f, 14f), new Vector2(480f, 28f));
+            DrawRect(pill, S.PanelBgDeep, true);
+            DrawRect(pill, S.RouteCyan, false, 1.5f);
+            DrawString(font, new Vector2(pill.Position.X + 18f, pill.Position.Y + 18f), msg, HorizontalAlignment.Left, -1, 11, S.RouteCyan);
+        }
+    }
+
+    private void DrawOwnShipSymbol(Ship sh, Vector2 pt, bool selected, Font font)
+    {
+        Color c = S.Friendly;
+        Color glow = new(c.R, c.G, c.B, selected ? 0.42f : 0.22f);
+        float r = selected ? 13f : 10f;
+
+        // Outer glow halo + crisp NTDS friendly circle
+        DrawArc(pt, r + 2.5f, 0f, Mathf.Tau, 28, glow, selected ? 4.5f : 3f, true);
+        DrawArc(pt, r, 0f, Mathf.Tau, 28, c, selected ? 2.0f : 1.5f, true);
+        DrawCircle(pt, 2.2f, c);
+
+        // Velocity / heading leader
+        Vector3 ahead = sh.GlobalPosition + sh.Forward * Mathf.Max(sh.Speed * 22f, 220f);
+        if (Project(ahead + Vector3.Up * 6f, out Vector2 pAhead))
+        {
+            Vector2 dir = (pAhead - pt).Normalized();
+            float len = Mathf.Clamp(pt.DistanceTo(pAhead), 14f, 44f);
+            DrawLine(pt + dir * r, pt + dir * (r + len), new Color(c.R, c.G, c.B, 0.85f), 1.5f, true);
+        }
+
+        // Corner command bracket when selected as Own Ship
+        if (selected)
+        {
+            float b = r + 7f;
+            float tk = 6f;
+            DrawCornerBrackets(pt, b, tk, c, 2.0f);
+        }
+
+        // Tag
+        string tag = sh.Name;
+        DrawString(font, pt + new Vector2(r + 7f, -4f), tag, HorizontalAlignment.Left, -1, 11, selected ? Colors.White : new Color(c.R, c.G, c.B, 0.90f));
+        if (selected)
+            DrawString(font, pt + new Vector2(r + 7f, 9f), $"{sh.CurrentHeadingDeg:000}° · {sh.Speed * 1.94384f:0} kn", HorizontalAlignment.Left, -1, 10, S.TextMuted);
+    }
+
+    private void DrawTrackSymbol(RadarTrack t, Vector3 est, Vector2 pt, bool selected, Font font)
+    {
+        Color baseC = S.ColorFor(t.Disposition);
+        float alpha = t.State == TrackState.Tentative ? 0.55f + 0.30f * Mathf.Sin(_pulse * 6f)
+            : t.State == TrackState.Coasting ? 0.62f
+            : 1.0f;
+        Color c = new(baseC.R, baseC.G, baseC.B, alpha);
+        Color glow = new(baseC.R, baseC.G, baseC.B, (selected ? 0.45f : 0.24f) * alpha);
+        float r = selected ? 14f : 11.5f;
+        bool air = t.Category == TrackCategory.Air;
+
+        // Uncertainty ring for coasting or large-error tracks
+        if (t.State == TrackState.Coasting || t.Error > 250f)
+        {
+            if (Project(est + Vector3.Right * t.Error + Vector3.Up * 6f, out Vector2 errPt))
+            {
+                float er = Mathf.Clamp(pt.DistanceTo(errPt), r + 5f, 90f);
+                DrawDashedCircle(pt, er, new Color(baseC.R, baseC.G, baseC.B, 0.32f), 1.2f, 18);
+            }
+        }
+
+        // Stylized NTDS frame by Affiliation & Category
+        if (t.Disposition == TrackDisposition.Hostile)
+        {
+            if (air)
+            {
+                // Hostile Air: inverted V / pointed roof arch
+                Vector2[] pts = { pt + new Vector2(-r, r * 0.45f), pt + new Vector2(-r, -r * 0.1f), pt + new Vector2(0, -r * 1.15f), pt + new Vector2(r, -r * 0.1f), pt + new Vector2(r, r * 0.45f) };
+                DrawPolyline(pts, glow, 4.5f, true);
+                DrawPolyline(pts, c, 1.8f, true);
+            }
+            else
+            {
+                // Hostile Surface: sharp layered diamond + inner core
+                Vector2[] pts = { pt + new Vector2(0, -r), pt + new Vector2(r, 0), pt + new Vector2(0, r), pt + new Vector2(-r, 0), pt + new Vector2(0, -r) };
+                DrawColoredPolygon(new[] { pts[0], pts[1], pts[2], pts[3] }, new Color(baseC.R, baseC.G, baseC.B, 0.14f * alpha));
+                DrawPolyline(pts, glow, 4.5f, true);
+                DrawPolyline(pts, c, 1.8f, true);
+            }
+        }
+        else if (t.Disposition == TrackDisposition.Neutral)
+        {
+            if (air)
+            {
+                Vector2[] pts = { pt + new Vector2(-r, r * 0.4f), pt + new Vector2(-r, -r * 0.9f), pt + new Vector2(r, -r * 0.9f), pt + new Vector2(r, r * 0.4f) };
+                DrawPolyline(pts, glow, 4.2f, true);
+                DrawPolyline(pts, c, 1.8f, true);
+            }
+            else
+            {
+                float ch = r * 0.25f;
+                Vector2[] pts =
+                {
+                    pt + new Vector2(-r + ch, -r), pt + new Vector2(r - ch, -r),
+                    pt + new Vector2(r, -r + ch), pt + new Vector2(r, r - ch),
+                    pt + new Vector2(r - ch, r), pt + new Vector2(-r + ch, r),
+                    pt + new Vector2(-r, r - ch), pt + new Vector2(-r, -r + ch),
+                    pt + new Vector2(-r + ch, -r),
+                };
+                DrawColoredPolygon(pts[..8], new Color(baseC.R, baseC.G, baseC.B, 0.12f * alpha));
+                DrawPolyline(pts, glow, 4.2f, true);
+                DrawPolyline(pts, c, 1.7f, true);
+            }
+        }
+        else if (t.Disposition == TrackDisposition.Friendly)
+        {
+            if (air)
+            {
+                DrawArc(pt, r, Mathf.Pi, Mathf.Tau, 18, glow, 4.2f, true);
+                DrawArc(pt, r, Mathf.Pi, Mathf.Tau, 18, c, 1.8f, true);
+                DrawLine(pt + new Vector2(-r, 0), pt + new Vector2(-r, r * 0.45f), c, 1.8f);
+                DrawLine(pt + new Vector2(r, 0), pt + new Vector2(r, r * 0.45f), c, 1.8f);
+            }
+            else
+            {
+                DrawArc(pt, r, 0f, Mathf.Tau, 24, glow, 4.2f, true);
+                DrawArc(pt, r, 0f, Mathf.Tau, 24, c, 1.8f, true);
+            }
+        }
+        else
+        {
+            // Unknown: stylized NTDS clover/trefoil lobes (surface = 4-lobe quatrefoil frame, air = top clover arch)
+            if (air)
+            {
+                DrawArc(pt + new Vector2(0, -r * 0.45f), r * 0.58f, Mathf.Pi * 0.9f, Mathf.Tau * 1.05f, 16, glow, 4.2f, true);
+                DrawArc(pt + new Vector2(0, -r * 0.45f), r * 0.58f, Mathf.Pi * 0.9f, Mathf.Tau * 1.05f, 16, c, 1.8f, true);
+                DrawArc(pt + new Vector2(-r * 0.52f, 0), r * 0.48f, Mathf.Pi * 0.65f, Mathf.Pi * 1.6f, 12, c, 1.8f, true);
+                DrawArc(pt + new Vector2(r * 0.52f, 0), r * 0.48f, -Mathf.Pi * 0.6f, Mathf.Pi * 0.35f, 12, c, 1.8f, true);
+            }
+            else
+            {
+                // Sleek bracketed quatrefoil
+                float lr = r * 0.56f;
+                float off = r * 0.52f;
+                Vector2[] dirs = { new(0, -off), new(off, 0), new(0, off), new(-off, 0) };
+                float[] starts = { Mathf.Pi * 1.15f, -Mathf.Pi * 0.35f, Mathf.Pi * 0.15f, Mathf.Pi * 0.65f };
+                for (int i = 0; i < 4; i++)
+                {
+                    DrawArc(pt + dirs[i], lr, starts[i], starts[i] + Mathf.Pi * 0.7f, 10, glow, 4.2f, true);
+                    DrawArc(pt + dirs[i], lr, starts[i], starts[i] + Mathf.Pi * 0.7f, 10, c, 1.8f, true);
+                }
+            }
+        }
+
+        // Center pip
+        DrawCircle(pt, 2.2f, c);
+
+        // Velocity leader from track's estimated velocity
+        float speed = new Vector2(t.Velocity.X, t.Velocity.Z).Length();
+        if (speed > 1.5f)
+        {
+            Vector3 ahead = est + t.Velocity * 25f;
+            if (Project(ahead + Vector3.Up * 6f, out Vector2 pAhead))
+            {
+                Vector2 dir = (pAhead - pt).Normalized();
+                float len = Mathf.Clamp(pt.DistanceTo(pAhead), 12f, 44f);
+                DrawLine(pt + dir * r, pt + dir * (r + len), c, 1.5f, true);
+            }
+        }
+
+        // Selected target reticle
+        if (selected)
+            DrawCornerBrackets(pt, r + 7f, 6f, Colors.White, 2.0f);
+
+        // Track ID & status tag
+        string stateTag = t.State == TrackState.Tentative ? " ?" : t.State == TrackState.Coasting ? " CST" : "";
+        DrawString(font, pt + new Vector2(r + 7f, -4f), $"{t.Name}{stateTag}", HorizontalAlignment.Left, -1, 11, selected ? Colors.White : c);
+        string sub = t.Category == TrackCategory.Unknown ? $"Q:{t.Quality * 100f:0}%"
+            : $"{t.Category.ToString().ToUpper()[..3]}/{t.Size.ToString().ToUpper()[..3]} · {speed * 1.94384f:0}kn";
+        DrawString(font, pt + new Vector2(r + 7f, 9f), sub, HorizontalAlignment.Left, -1, 10, S.TextMuted);
+    }
+
+    private void DrawMissionRoute(Ship ownShip, RadarTrack track, IReadOnlyList<Vector3> waypoints, Font font)
+    {
+        var pts3d = new List<Vector3> { ownShip.GlobalPosition };
+        if (waypoints != null) pts3d.AddRange(waypoints);
+        Vector3 est = TrackFiles.EstimateNow(track);
+        Vector3 ip = Weapons.NsmGuidance.PredictIntercept(pts3d[^1], est, track.Velocity, 290f);
+        pts3d.Add(ip);
+
+        for (int i = 0; i < pts3d.Count - 1; i++)
+        {
+            if (Project(pts3d[i] + Vector3.Up * 6f, out Vector2 a) && Project(pts3d[i + 1] + Vector3.Up * 6f, out Vector2 b))
+            {
+                DrawLine(a, b, new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.25f), 4.5f, true);
+                DrawDashedLine(a, b, S.RouteCyan, 1.8f, 10f);
+                float km = new Vector2(pts3d[i + 1].X - pts3d[i].X, pts3d[i + 1].Z - pts3d[i].Z).Length() / 1000f;
+                DrawString(font, (a + b) * 0.5f + new Vector2(6f, -6f), $"{km:0.0} km", HorizontalAlignment.Left, -1, 10, S.RouteCyan);
+            }
+        }
+
+        // Draw numbered waypoint diamonds
+        if (waypoints != null)
+        {
+            for (int i = 0; i < waypoints.Count; i++)
+            {
+                if (!Project(waypoints[i] + Vector3.Up * 6f, out Vector2 wp)) continue;
+                const float r = 7f;
+                Vector2[] d = { wp + new Vector2(0, -r), wp + new Vector2(r, 0), wp + new Vector2(0, r), wp + new Vector2(-r, 0), wp + new Vector2(0, -r) };
+                DrawColoredPolygon(d[..4], new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.25f));
+                DrawPolyline(d, S.RouteCyan, 1.8f, true);
+                DrawString(font, wp + new Vector2(10f, 4f), $"WP{i + 1}", HorizontalAlignment.Left, -1, 10, S.RouteCyan);
+            }
+        }
+
+        // Predicted intercept X marker
+        if (Project(ip + Vector3.Up * 6f, out Vector2 ip2))
+        {
+            const float x = 6f;
+            DrawLine(ip2 + new Vector2(-x, -x), ip2 + new Vector2(x, x), S.Hostile, 1.8f, true);
+            DrawLine(ip2 + new Vector2(x, -x), ip2 + new Vector2(-x, x), S.Hostile, 1.8f, true);
+            DrawString(font, ip2 + new Vector2(9f, 4f), "IP", HorizontalAlignment.Left, -1, 10, S.Hostile);
+        }
+    }
+
+    private void DrawCornerBrackets(Vector2 pt, float b, float tk, Color c, float w)
+    {
+        // Top-left
+        DrawLine(pt + new Vector2(-b, -b), pt + new Vector2(-b + tk, -b), c, w);
+        DrawLine(pt + new Vector2(-b, -b), pt + new Vector2(-b, -b + tk), c, w);
+        // Top-right
+        DrawLine(pt + new Vector2(b, -b), pt + new Vector2(b - tk, -b), c, w);
+        DrawLine(pt + new Vector2(b, -b), pt + new Vector2(b, -b + tk), c, w);
+        // Bottom-left
+        DrawLine(pt + new Vector2(-b, b), pt + new Vector2(-b + tk, b), c, w);
+        DrawLine(pt + new Vector2(-b, b), pt + new Vector2(-b, b - tk), c, w);
+        // Bottom-right
+        DrawLine(pt + new Vector2(b, b), pt + new Vector2(b - tk, b), c, w);
+        DrawLine(pt + new Vector2(b, b), pt + new Vector2(b, b - tk), c, w);
+    }
+
+    private void DrawDashedCircle(Vector2 center, float radius, Color c, float width, int dashes)
+    {
+        float step = Mathf.Tau / dashes;
+        for (int i = 0; i < dashes; i++)
+            DrawArc(center, radius, i * step, i * step + step * 0.55f, 4, c, width, true);
+    }
+}

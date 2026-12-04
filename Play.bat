@@ -17,4 +17,8 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+if not exist ".godot\imported" (
+  echo Importing Godot assets for first run...
+  "%GODOT%" --headless --import --path "%~dp0."
+)
 start "" "%GODOT%" --path "%~dp0."

@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using NavalWargame.CameraRig;
+using NavalWargame.Sensors.Radar;
+using NavalWargame.Ships;
+using NavalWargame.Ships.Vision;
+using NavalWargame.Weapons;
+using S = NavalWargame.Ui.Tactical.TacticalStyle;
+
+namespace NavalWargame.Ui.Tactical;
+
+/// <summary>
+/// Root CanvasLayer for the tactical CIC interface:
+///   - <see cref="NtdsOverlay"/>: modernized NTDS symbols for own-side ships and radar tracks, selection reticles, route preview
+///   - <see cref="ContactCard"/>: fixed-size top-left card for the selected radar track
+///   - <see cref="OwnShipConsole"/>: top-right console for the selected own ship (hull section health, systems, status, functions)
+///   - <see cref="FireMissionPlanner"/>: bottom-center planner for track targeting, weapon assignment, flight profile &amp; waypoints
+/// Dual selection scheme:
+///   - Selecting a radar track NEVER deselects your Own Ship.
+///   - Selecting an own-side ship switches Own Ship without closing the Contact Card.
+///   - Right-click exits waypoint mode first, else clears the Selected Track; Esc clears Selected Track, then Own Ship.
+/// </summary>
+public partial class TacticalHud : CanvasLayer
+{
+    public RtsCamera CameraRig;
+    public Func<Ship, NsmLauncher> FindNsmLauncher;
+
+    public NtdsOverlay Overlay { get; private set; }
+    public ContactCard ContactCard { get; private set; }
+    public OwnShipConsole OwnShipConsole { get; private set; }
+    public FireMissionPlanner Planner { get; private set; }
+
+    public Ship SelectedOwnShip { get; private set; }
+    public RadarTrack SelectedTrack { get; private set; }
+
+    public override void _Ready()
+    {
+        Layer = 20;
+        FindNsmLauncher ??= DefaultFindLauncher;
+
+        Overlay = new NtdsOverlay
+        {
+            Name = "NtdsOverlay",
+            Camera = CameraRig?.Camera,
+            GetOwnShip = () => SelectedOwnShip,
+            GetSelectedTrack = () => SelectedTrack,
+            IsWaypointMode = () => Planner.Visible && Planner.WaypointMode,
+            GetWaypoints = () => Planner.Waypoints,
+            GetMissionTrack = () => Planner.Visible ? Planner.TargetTrack : null,
+        };
+        Overlay.OwnShipClicked += SelectOwnShip;
+        Overlay.TrackClicked += SelectTrack;
+        Overlay.SeaWaypointClicked += pt => Planner.AddWaypoint(pt);
+        Overlay.RightClicked += OnRightClick;
+        AddChild(Overlay);
+
+        ContactCard = new ContactCard
+        {
+            Name = "ContactCard",
+            GetOwnShip = () => SelectedOwnShip,
+        };
+        ContactCard.Closed += () => SelectedTrack = null;
+        ContactCard.FocusRequested += FocusTrack;
+        ContactCard.FireMissionRequested += OpenFireMissionForTrack;
+        AddChild(ContactCard);
+
+        OwnShipConsole = new OwnShipConsole
+        {
+            Name = "OwnShipConsole",
+            FindNsmLauncher = FindNsmLauncher,
+        };
+        OwnShipConsole.Closed += () => SelectedOwnShip = null;
+        OwnShipConsole.FireMissionRequested += sh => Planner.Open(sh, SelectedTrack);
+        AddChild(OwnShipConsole);
+
+        Planner = new FireMissionPlanner
+        {
+            Name = "FireMissionPlanner",
+            FindNsmLauncher = FindNsmLauncher,
+        };
+        AddChild(Planner);
+    }
+
+    public void SelectOwnShip(Ship ship)
+    {
+        if (ship != null && (!IsInstanceValid(ship) || ship.Sunk)) ship = null;
+        SelectedOwnShip = ship;
+        OwnShipConsole.SetShip(ship);
+        if (Planner.Visible && ship != null)
+            Planner.Open(ship, Planner.TargetTrack ?? SelectedTrack);
+    }
+
+    public void SelectTrack(RadarTrack track)
+    {
+        SelectedTrack = track;
+        ContactCard.SetTrack(track);
+    }
+
+    private void FocusTrack(RadarTrack track)
+    {
+        if (CameraRig == null || track == null) return;
+        Vector3 est = TrackFiles.EstimateNow(track);
+        CameraRig.Focus = est with { Y = 0f };
+    }
+
+    private void OpenFireMissionForTrack(RadarTrack track)
+    {
+        if (SelectedOwnShip == null || !IsInstanceValid(SelectedOwnShip) || SelectedOwnShip.Sunk)
+        {
+            // Auto-select the first NSM-equipped friendly ship if none is selected yet
+            int side = VisionRules.Load().PlayerSide;
+            Ship best = Ship.All.FirstOrDefault(s => IsInstanceValid(s) && !s.Sunk && s.Side == side && FindNsmLauncher(s) != null)
+                ?? Ship.All.FirstOrDefault(s => IsInstanceValid(s) && !s.Sunk && s.Side == side);
+            if (best != null) SelectOwnShip(best);
+        }
+        Planner.Open(SelectedOwnShip, track);
+    }
+
+    private void OnRightClick()
+    {
+        if (Planner.Visible && Planner.WaypointMode)
+            Planner.ExitWaypointMode();
+        else if (SelectedTrack != null)
+            SelectTrack(null);
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (!Visible || Dev.Tuning.TuningScreen.HasKeys) return;
+        if (@event is InputEventKey ke && ke.Pressed && !ke.Echo && ke.Keycode == Key.Escape)
+        {
+            if (Planner.Visible && Planner.WaypointMode) Planner.ExitWaypointMode();
+            else if (Planner.Visible) Planner.Close();
+            else if (SelectedTrack != null) SelectTrack(null);
+            else if (SelectedOwnShip != null) SelectOwnShip(null);
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    private NsmLauncher DefaultFindLauncher(Ship ship)
+    {
+        if (ship == null || !IsInstanceValid(ship)) return null;
+        foreach (Node n in GetTree().Root.FindChildren("*", "NsmLauncher", true, false))
+            if (n is NsmLauncher l && l.Ship == ship) return l;
+        return null;
+    }
+}

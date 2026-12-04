@@ -1,0 +1,241 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using NavalWargame.Ships;
+using NavalWargame.Ships.Hulls;
+using NavalWargame.Weapons;
+using S = NavalWargame.Ui.Tactical.TacticalStyle;
+
+namespace NavalWargame.Ui.Tactical;
+
+/// <summary>
+/// Top-right Own-Ship Console for the currently selected friendly ship.
+/// Displays:
+///   - Top-down hull model colored live by <see cref="HullState.Sections"/> health (with fire &amp; flooding indicators)
+///   - Equipment / ship-system health grid (<see cref="HullState.Systems"/>)
+///   - Status readout (course, ordered heading, speed, mission/condition, NSM readiness)
+///   - Function buttons at the bottom (FIRE MISSION opens the Fire Mission Planner)
+/// Stays selected until deselected or switched to another own-side ship.
+/// </summary>
+public partial class OwnShipConsole : PanelContainer
+{
+    public const float ConsoleWidth = 340f;
+
+    public Func<Ship, NsmLauncher> FindNsmLauncher;
+    public event Action Closed;
+    public event Action<Ship> FireMissionRequested;
+
+    public Ship OwnShip { get; private set; }
+
+    private Label _nameLbl, _classLbl, _hullSummary;
+    private HullCanvas _hullCanvas;
+    private GridContainer _systemsGrid;
+    private readonly Dictionary<string, Label> _systemPills = new();
+    private Label _courseVal, _speedVal, _missionVal, _weaponsVal;
+    private Button _btnFireMission;
+    private Ship _builtSystemsFor;
+
+    private sealed partial class HullCanvas : Control
+    {
+        public HullState State;
+        public override void _Draw() => S.DrawHullDiagram(this, new Rect2(Vector2.Zero, GetRect().Size), State);
+    }
+
+    public override void _Ready()
+    {
+        CustomMinimumSize = new Vector2(ConsoleWidth, 0);
+        SetAnchorsPreset(LayoutPreset.TopRight);
+        GrowHorizontal = GrowDirection.Begin;
+        OffsetLeft = -ConsoleWidth - 14f;
+        OffsetRight = -14f;
+        OffsetTop = 14f;
+        MouseFilter = MouseFilterEnum.Stop;
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBg, 5, 10));
+
+        var root = new VBoxContainer();
+        root.AddThemeConstantOverride("separation", 6);
+        AddChild(root);
+
+        // ---- Header
+        var header = new HBoxContainer();
+        var titleBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        titleBox.AddThemeConstantOverride("separation", 0);
+        _nameLbl = S.MakeLabel("OWN SHIP", 15, S.Friendly);
+        _classLbl = S.MakeLabel("WARSHIP", 10, S.TextMuted);
+        titleBox.AddChild(_nameLbl);
+        titleBox.AddChild(_classLbl);
+        var close = S.MakeButton("×", S.TextMuted);
+        close.CustomMinimumSize = new Vector2(26, 22);
+        close.Pressed += () => { SetShip(null); Closed?.Invoke(); };
+        header.AddChild(titleBox);
+        header.AddChild(close);
+        root.AddChild(header);
+
+        root.AddChild(S.MakeDivider());
+
+        // ---- Hull section health model
+        var hullHdr = new HBoxContainer();
+        var hl = S.MakeLabel("HULL INTEGRITY BY SECTION", 10, S.Friendly);
+        hl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _hullSummary = S.MakeLabel("100%", 11, S.HealthGood);
+        hullHdr.AddChild(hl);
+        hullHdr.AddChild(_hullSummary);
+        root.AddChild(hullHdr);
+
+        _hullCanvas = new HullCanvas { CustomMinimumSize = new Vector2(0, 74), MouseFilter = MouseFilterEnum.Ignore };
+        root.AddChild(_hullCanvas);
+
+        // ---- Equipment health
+        root.AddChild(S.MakeLabel("EQUIPMENT & SYSTEMS", 10, S.Friendly));
+        var sysScroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(0, 96),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        _systemsGrid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _systemsGrid.AddThemeConstantOverride("h_separation", 6);
+        _systemsGrid.AddThemeConstantOverride("v_separation", 4);
+        sysScroll.AddChild(_systemsGrid);
+        root.AddChild(sysScroll);
+
+        root.AddChild(S.MakeDivider());
+
+        // ---- Status
+        root.AddChild(S.MakeLabel("STATUS", 10, S.Friendly));
+        root.AddChild(S.MakeKvRow("Course", out _courseVal));
+        root.AddChild(S.MakeKvRow("Speed", out _speedVal));
+        root.AddChild(S.MakeKvRow("Mission", out _missionVal));
+        root.AddChild(S.MakeKvRow("NSM Cells", out _weaponsVal));
+
+        root.AddChild(S.MakeDivider());
+
+        // ---- Function buttons
+        var fnRow = new HBoxContainer();
+        fnRow.AddThemeConstantOverride("separation", 6);
+        _btnFireMission = S.MakeButton("FIRE MISSION", S.Hostile, primary: true);
+        _btnFireMission.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnFireMission.Pressed += () => { if (OwnShip != null) FireMissionRequested?.Invoke(OwnShip); };
+        fnRow.AddChild(_btnFireMission);
+        root.AddChild(fnRow);
+
+        Visible = false;
+    }
+
+    public void SetShip(Ship ship)
+    {
+        OwnShip = ship;
+        Visible = ship != null && IsInstanceValid(ship);
+        if (Visible) Refresh();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Visible || OwnShip == null) return;
+        if (!IsInstanceValid(OwnShip) || !OwnShip.IsInsideTree())
+        {
+            SetShip(null);
+            Closed?.Invoke();
+            return;
+        }
+        Refresh();
+    }
+
+    private void RebuildSystems(HullState state)
+    {
+        foreach (Node c in _systemsGrid.GetChildren()) c.QueueFree();
+        _systemPills.Clear();
+        _builtSystemsFor = OwnShip;
+        if (state == null || state.Systems.Count == 0)
+        {
+            _systemsGrid.AddChild(S.MakeLabel("No damage model", 11, S.TextDim));
+            return;
+        }
+        foreach (string name in state.Systems.Keys.OrderBy(k => k))
+        {
+            var pill = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            pill.AddThemeStyleboxOverride("panel", S.PanelBox(S.Divider, S.PanelBgDeep, 3, 4));
+            var row = new HBoxContainer();
+            var nm = S.MakeLabel(name, 10, S.TextPrimary);
+            nm.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            nm.ClipText = true;
+            var st = S.MakeLabel("UP", 10, S.HealthGood);
+            row.AddChild(nm);
+            row.AddChild(st);
+            pill.AddChild(row);
+            _systemsGrid.AddChild(pill);
+            _systemPills[name] = st;
+        }
+    }
+
+    private void Refresh()
+    {
+        var sh = OwnShip;
+        if (sh == null) return;
+        HullState state = sh.Damage?.State;
+
+        _nameLbl.Text = sh.Name;
+        _classLbl.Text = state?.Hull?.DisplayName?.ToUpper() ?? $"SURFACE VESSEL · SIDE {sh.Side}";
+
+        _hullCanvas.State = state;
+        _hullCanvas.QueueRedraw();
+
+        if (_builtSystemsFor != sh) RebuildSystems(state);
+
+        if (state != null)
+        {
+            float hp = state.Sections.Sum(x => x.Hp);
+            float maxHp = Mathf.Max(state.Sections.Sum(x => x.MaxHp), 1f);
+            float ratio = hp / maxHp;
+            string extra = "";
+            if (state.Sections.Any(x => x.Fire > 0.05f)) extra += " · FIRE";
+            if (state.Water > 1f) extra += $" · FLOOD {state.Water:0}t";
+            _hullSummary.Text = $"{ratio * 100f:0}%{extra}";
+            _hullSummary.AddThemeColorOverride("font_color", S.HealthColor(ratio, state.Sunk));
+
+            foreach (var (name, lbl) in _systemPills)
+            {
+                if (!state.Systems.TryGetValue(name, out var sys)) continue;
+                if (!sys.Down) { lbl.Text = "UP"; lbl.AddThemeColorOverride("font_color", S.HealthGood); }
+                else if (sys.Permanent) { lbl.Text = "LOST"; lbl.AddThemeColorOverride("font_color", S.HealthCrit); }
+                else { lbl.Text = $"DMG {sys.Repair * 100f:0}%"; lbl.AddThemeColorOverride("font_color", S.HealthWarn); }
+            }
+        }
+        else
+        {
+            _hullSummary.Text = sh.Sunk ? "SUNK" : "100%";
+            _hullSummary.AddThemeColorOverride("font_color", sh.Sunk ? S.HealthCrit : S.HealthGood);
+        }
+
+        // Course & speed
+        float hdg = sh.CurrentHeadingDeg;
+        string ordHdg = sh.Handling != null && !float.IsNaN(sh.Handling.OrderedHeadingDeg) ? $" → {sh.Handling.OrderedHeadingDeg:000}°" : "";
+        _courseVal.Text = $"{hdg:000}°{ordHdg}";
+        float kn = sh.Speed * 1.94384f;
+        string ordSpd = !float.IsNaN(sh.TargetSpeed) && Mathf.Abs(sh.TargetSpeed - sh.Speed) > 0.3f ? $" → {sh.TargetSpeed * 1.94384f:0.0} kn" : "";
+        _speedVal.Text = $"{kn:0.0} kn{ordSpd}";
+
+        // Mission / state
+        string mission = sh.Sunk ? "SUNK"
+            : state?.Foundering == true ? "FOUNDERING"
+            : state != null && !state.Quiet ? "DAMAGE CONTROL"
+            : sh.Speed < 0.5f ? "ALL STOP"
+            : "STEAMING · ON STATION";
+        _missionVal.Text = mission;
+        _missionVal.AddThemeColorOverride("font_color", sh.Sunk || state?.Foundering == true ? S.HealthCrit : S.TextPrimary);
+
+        // NSM readiness
+        var launcher = FindNsmLauncher?.Invoke(sh);
+        if (launcher != null)
+        {
+            int ready = launcher.Cells.Count(c => !c.Fired && DamageSystem.IsUp(sh, c.Launcher));
+            _weaponsVal.Text = $"{ready} / {launcher.Cells.Count} READY";
+            _weaponsVal.AddThemeColorOverride("font_color", ready > 0 ? S.HealthGood : S.HealthWarn);
+        }
+        else
+        {
+            _weaponsVal.Text = "NONE FITTED";
+            _weaponsVal.AddThemeColorOverride("font_color", S.TextDim);
+        }
+    }
+}

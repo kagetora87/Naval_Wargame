@@ -39,6 +39,7 @@ public partial class OceanTest : Node3D
     private RtsCamera _rig;
     private DirectionalLight3D _sun;
     private Label _hud;
+    private Ui.Tactical.TacticalHud _tacticalHud;
     private readonly List<Ship> _ships = new();
     private readonly List<float> _fpsSamples = new();
     private bool _flythrough;
@@ -123,6 +124,18 @@ public partial class OceanTest : Node3D
         AddChild(layer);
 
         string[] args = OS.GetCmdlineUserArgs();
+        bool interactive = !args.Any(a => a.StartsWith("--capture") || a.StartsWith("--fps") || a == "--flythrough" || a == "--tree-clip");
+        if (interactive)
+        {
+            _tacticalHud = new Ui.Tactical.TacticalHud
+            {
+                Name = "TacticalHud",
+                CameraRig = _rig,
+                FindNsmLauncher = sh => sh == _ships[Lcs2Index] ? _nsm : null,
+            };
+            AddChild(_tacticalHud);
+            _tacticalHud.SelectOwnShip(_ships[Lcs2Index]);
+        }
         if (args.Contains("--fps-spray"))
         {
             _hud.Visible = false;

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
+using NavalWargame.Sensors.Radar;
 using NavalWargame.Ships;
 using F = NavalWargame.Weapons.Fx.Fx;
 
@@ -68,8 +69,34 @@ public partial class NsmLauncher : Node
         return a.Normalized();
     }
 
-    /// <summary>Opens the cover, then launches. Returns the missile once it is out of the tube.</summary>
-    public async Task<Missile> Fire(Cell c, Ship target, IEnumerable<Vector3> waypoints, float seed = 0f)
+    /// <summary>Can this launcher fire an NSM at <paramref name="track"/> under the current track-cueing rules?</summary>
+    public LaunchCheck CanFire(RadarTrack track)
+    {
+        if (Ship == null || Ship.Sunk) return LaunchCheck.Deny("launcher ship sunk");
+        if (NextCell() == null) return LaunchCheck.Deny("no ready cells");
+        return NsmGuidance.CanFireOn(NsmSettings.Default, track, Ship.GlobalPosition);
+    }
+
+    /// <summary>Opens the cover, then launches on a radar track (sensor-to-track pairing). Returns null if the track
+    /// fails the launch gate or the cell is already fired.</summary>
+    public async Task<Missile> Fire(Cell c, RadarTrack track, IEnumerable<Vector3> waypoints, float seed = 0f, MissileGuidanceMode? mode = null)
+    {
+        if (c == null || c.Fired) return null;
+        var check = NsmGuidance.CanFireOn(NsmSettings.Default, track, Ship.GlobalPosition);
+        if (!check.Allowed)
+        {
+            GD.Print($"NsmLauncher: launch on {track?.Name ?? "null"} denied ({check.Reason})");
+            return null;
+        }
+        return await FireCore(c, null, track, waypoints, seed, mode);
+    }
+
+    /// <summary>Opens the cover, then launches (legacy direct-target overload for visual/capture tests). Returns the
+    /// missile once it is out of the tube.</summary>
+    public Task<Missile> Fire(Cell c, Ship target, IEnumerable<Vector3> waypoints, float seed = 0f) =>
+        FireCore(c, target, null, waypoints, seed, null);
+
+    private async Task<Missile> FireCore(Cell c, Ship target, RadarTrack track, IEnumerable<Vector3> waypoints, float seed, MissileGuidanceMode? mode)
     {
         if (c == null || c.Fired) return null;
         c.Fired = true;
@@ -100,7 +127,7 @@ public partial class NsmLauncher : Node
             ColorEnd = new Color(0.8f, 0.8f, 0.78f), VisibleRadius = 20f,
         }, mouth, along, "Igniter");
         await Wait(0.1f);
-        return Launch(c, target, waypoints, seed);
+        return Launch(c, target, track, waypoints, seed, mode);
     }
 
     private async Task Wait(float s) => await ToSignal(GetTree().CreateTimer(s, false), SceneTreeTimer.SignalName.Timeout);
@@ -110,7 +137,7 @@ public partial class NsmLauncher : Node
         if (c.Cover != null) c.Cover.Basis = c.CoverRest * new Basis(Vector3.Right, Mathf.DegToRad(110f * open01));
     }
 
-    private Missile Launch(Cell c, Ship target, IEnumerable<Vector3> waypoints, float seed)
+    private Missile Launch(Cell c, Ship target, RadarTrack track, IEnumerable<Vector3> waypoints, float seed, MissileGuidanceMode? mode)
     {
         Vector3 dir = Axis(c);
         Vector3 mouth = c.Mouth.GlobalPosition;
@@ -123,13 +150,16 @@ public partial class NsmLauncher : Node
         var m = Missile.Create(new Transform3D(Basis.LookingAt(dir, Vector3.Up), nose - dir * 3.06f));
         m.TubeLength = 4.08f + 0.2f;
         m.TubeFrame = c.Mouth;
-        m.Target = target;
+        if (track != null)
+            m.CueFromTrack(track, Ship, mode);
+        else
+            m.Target = target;
         m.CarrierVelocity = shipVel;
         m.Seed = seed;
-        m.Waypoints.AddRange(waypoints);
+        if (waypoints != null) m.Waypoints.AddRange(waypoints);
         World.AddChild(m);
         var warhead = NsmSettings.Default.Warhead;
-        m.Impact = (ms, at, d, hit) => Explosion.At(World, at, d, hit ? target : null, warhead: warhead);
+        m.Impact = (ms, at, d, hit) => Explosion.At(World, at, d, hit ? (ms.LockedShip ?? target) : null, warhead: warhead);
 
         Basis along = Explosion.BasisFromY(dir);
         Basis backward = Explosion.BasisFromY(-dir);
