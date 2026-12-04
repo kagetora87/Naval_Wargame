@@ -80,7 +80,7 @@ public partial class OceanTest : Node3D
         _wakes = new WakeSystem { Ocean = _ocean };
         AddChild(_wakes);
 
-        _ddg51 = OS.GetCmdlineUserArgs().Any(a => a == "--ddg51" || a == "--capture-ddg51");
+        _ddg51 = OS.GetCmdlineUserArgs().Any(a => a == "--ddg51" || a == "--capture-ddg51" || a == "--fps-ddg51");
         for (int si = 0; si < ShipSpecs.Length; si++)
         {
             float[] spec = ShipSpecs[si];
@@ -173,6 +173,11 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunLcs2Fps(); }).CallDeferred();
+        }
+        else if (args.Contains("--fps-ddg51"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunLcs2Fps(Ddg51Index, "ddg51"); }).CallDeferred();
         }
         else if (args.Contains("--capture-lm"))
         {
@@ -622,10 +627,10 @@ public partial class OceanTest : Node3D
     private static float YawTo(Vector3 dir) => Mathf.RadToDeg(Mathf.Atan2(dir.X, dir.Z));
 
     /// <summary>Frame time with the LCS 2 model shown, hidden, shown again, at a close and an RTS view (one run, A/B/A).</summary>
-    private async Task RunLcs2Fps()
+    private async Task RunLcs2Fps(int index = -1, string label = "lcs2")
     {
         await WaitSeconds(3f);
-        Ship s = _ships[Lcs2Index];
+        Ship s = _ships[index < 0 ? Lcs2Index : index];
         Vector3 f = s.Forward, r = f.Cross(Vector3.Up).Normalized();
         var views = new (string name, float dist, float pitch)[] { ("close", 200f, -25f), ("rts", 650f, float.NaN), ("far", 2200f, float.NaN) };
         foreach (var v in views)
@@ -647,7 +652,7 @@ public partial class OceanTest : Node3D
                 double frame = (Time.GetTicksUsec() - t0) / 1000.0 / ((ulong)Engine.GetFramesDrawn() - f0);
                 ms.Add($"{(on ? "on" : "off")} {frame:0.00} ms (cpu {cpu / n * 1000:0.00})");
             }
-            GD.Print($"lcs2-fps {v.name}: {string.Join(", ", ms)}");
+            GD.Print($"{label}-fps {v.name}: {string.Join(", ", ms)}");
         }
         GD.Print($"adapter: {RenderingServer.GetVideoAdapterName()}");
         GameQuit.Request(GetTree());
