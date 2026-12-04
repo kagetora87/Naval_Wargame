@@ -84,6 +84,7 @@ public partial class Aircraft : Node3D
     private Vector3 _orbitCenter;
     private float _orbitAngle;
     private bool _echoSideSet;
+    private AudioStreamPlayer3D _engineSfx;
 
     public override void _EnterTree()
     {
@@ -122,6 +123,9 @@ public partial class Aircraft : Node3D
 
         Launcher = new P8Launcher { Name = "P8Launcher", Aircraft = this, World = World ?? GetParent() };
         AddChild(Launcher);
+
+        if (DisplayServer.GetName() != "headless")
+            _engineSfx = Sfx.Play(this, Sfx.JetEngine, Vector3.Zero, attach: true, fadeIn: 1.0f);
 
         ApplyTransform();
     }

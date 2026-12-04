@@ -27,6 +27,8 @@ public static class Sfx
     public static readonly Def LightFlight = new() { Takes = Flight.Takes, Db = -7f, UnitSize = 35f, MaxDistance = 2500f, Loop = true, Pitch = 1.5f };
     public static readonly Def LightDetonation = new() { Takes = Detonation.Takes, Db = -3f, UnitSize = 150f, MaxDistance = 6000f, Pitch = 1.35f };
     public static readonly Def ShipFire = new() { Takes = new[] { "ship_fire_1.ogg", "ship_fire_2.ogg", "ship_fire_3.ogg" }, Db = -2f, UnitSize = 60f, MaxDistance = 3000f, Loop = true };
+    public static readonly Def AirLaunch = new() { Takes = Launch.Takes, Db = -3f, UnitSize = 130f, MaxDistance = 4500f, Pitch = 1.08f };
+    public static readonly Def JetEngine = new() { Takes = new[] { "res://assets/audio/aircraft/jet_airplane_flying.mp3" }, Db = -2f, UnitSize = 110f, MaxDistance = 3800f, PitchRand = 0.03f, Loop = true };
 
     private static readonly RandomNumberGenerator Rng = new();
 
@@ -34,9 +36,11 @@ public static class Sfx
     /// <paramref name="at"/>); otherwise it stays at world position <paramref name="at"/>. One-shots free themselves.</summary>
     public static AudioStreamPlayer3D Play(Node parent, Def d, Vector3 at, bool attach = false, float fadeIn = 0f)
     {
-        var stream = GD.Load<AudioStream>(Dir + d.Takes[Rng.RandiRange(0, d.Takes.Length - 1)]);
+        string take = d.Takes[Rng.RandiRange(0, d.Takes.Length - 1)];
+        var stream = GD.Load<AudioStream>(take.StartsWith("res://") ? take : Dir + take);
         if (stream == null) return null;
         if (stream is AudioStreamOggVorbis ogg) ogg.Loop = d.Loop;
+        else if (stream is AudioStreamMP3 mp3) mp3.Loop = d.Loop;
         var p = new AudioStreamPlayer3D
         {
             Stream = stream, UnitSize = d.UnitSize, MaxDistance = d.MaxDistance, VolumeDb = fadeIn > 0f ? -60f : d.Db,

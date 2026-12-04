@@ -419,7 +419,8 @@ public partial class Missile : Node3D
                 Phase = "cruise";
                 if (_sustTrail != null) _sustTrail.Emitting = true;
                 if (_sustGlow != null) _sustGlow.Emitting = true;
-                _flightSfx = Sfx.Play(this, Sfx.Flight, Vector3.Zero, attach: true, fadeIn: 1.0f);
+                Sfx.Play(GetParent() ?? this, Sfx.AirLaunch, GlobalPosition);
+                _flightSfx = Sfx.Play(this, Sfx.Flight, Vector3.Zero, attach: true, fadeIn: 0.8f);
             }
             return;
         }
