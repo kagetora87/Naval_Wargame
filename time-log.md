@@ -132,3 +132,7 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-03 | Add crew figures and bow machine guns | Blasts event hub, MachineGun + settings + effects + tracers, CrewFigure poses and states, ShipCrew (stations, blasts, ducking, re-manning), splat decals, test scene and runs; headless path run (23 hits in 235 rounds at 700 m, gunners thrown, re-manned) | 22 |
 | 2026-12-03 | Add crew figures and bow machine guns | Cloud render rounds at 960x540 (look, fire, blast, splat): fixed face seam on the back of the head, face scale, gunner reach, tracer timing, moving-focus stills; workflow write-up | 20 |
 | 2026-12-03 | Add crew figures and bow machine guns | Takeru's ask: stride matched to leg movement (distance-driven stance, body vault), foot-slide measuring run | 12 |
+| 2026-12-03 | Add crew figures and bow machine guns | PC round 1 via Remote Control: switch folder, build, import, look/fire/blast/splat pictures, FPS run (crew within noise), switch back; pictures via terrain-captures | 7 |
+| 2026-12-03 | Add crew figures and bow machine guns | Critic pass 1 (Fable 5.2) + director: fixed shelter ray starting under the deck, darker splat, bulkhead range setting, capture aiming; headless checks | 16 |
+| 2026-12-03 | Add crew figures and bow machine guns | PC round 2 pictures, critic pass 2 + director (remaining findings were a door panel, red mist timing, and the boat's own sinking look) | 6 |
+| 2026-12-03 | Add crew figures and bow machine guns | Report page with 7 PC pictures, time log, project notes | 8 |
