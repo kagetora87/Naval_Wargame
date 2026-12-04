@@ -10,7 +10,7 @@ namespace NavalWargame.Crew;
 /// One crew figure (assets/crew/crew.gltf, spec docs/specs/crew_mg_design_spec.md): a skinned 'toy sailor' posed
 /// procedurally. Each pose is a set of bone rotations given in the figure's own axes (X right, Y up, the figure faces
 /// -Z) relative to the parent bone's rest, blended by 0-1 controls:
-///   idle   arms hang, slow sway, head turns          walk   legs and arms swing, body bobs (0.8 s cycle)
+///   idle   arms hang, slow sway, head turns          walk   stride locked to distance walked (no foot slide)
 ///   gun    hands on the spade grips (GunElev01 follows the barrel), Recoil() shakes it
 ///   duck   bent low behind the gun                   flail  windmilling arms and kicking legs while thrown
 ///   float  on the back in the lifejacket, arms out
@@ -40,6 +40,11 @@ public partial class CrewFigure : Node3D
     private MeshInstance3D _mesh;
     private readonly Dictionary<string, int> _bone = new();
     private readonly Dictionary<int, Basis> _restG = new();       // global rest basis per bone (skeleton space)
+    /// <summary>Hip to sole (m) and the leg swing each way (deg) while walking: one full stride cycle (two steps)
+    /// covers 4 L sin A of deck.</summary>
+    private const float LegLength = 0.62f, StrideAngle = 25f;
+    private static readonly float StrideCycle = 4f * LegLength * Mathf.Sin(Mathf.DegToRad(StrideAngle));
+    private float _walkDist;
     private float _t, _phase, _recoil, _duck, _duckLeft, _floatT, _walkBlend, _gunBlend;
     private Vector3 _vel, _spinAxis;
     private float _spinRate;
@@ -188,6 +193,7 @@ void fragment() {
         float total = (_walkTo - _walkFrom).Length();
         float f = total > 0.01f ? 1f - (_walkTo - p).Length() / total : 1f;
         p.Y = Mathf.Lerp(_walkFrom.Y, _walkTo.Y, Mathf.Clamp(f, 0f, 1f));
+        _walkDist += (p - Position).Length();
         Position = p;
         float yaw = Mathf.Atan2(-n.X, -n.Z);
         Rotation = new Vector3(0f, Mathf.LerpAngle(Rotation.Y, yaw, Mathf.Min(1f, dt * 8f)), 0f);
@@ -251,6 +257,15 @@ void fragment() {
         if (Settings.FloatTime > 0f && _floatT > Settings.FloatTime) { Mode = State.Gone; QueueFree(); }
     }
 
+    /// <summary>Sole of a foot (side -1 left, +1 right) in world space, as posed (walk checks).</summary>
+    public Vector3 Sole(int side)
+    {
+        if (_sk == null || !_bone.TryGetValue(side < 0 ? "Leg_L" : "Leg_R", out int i)) return GlobalPosition;
+        Vector3 rest = new(side * 0.115f, 0f, 0f);
+        Vector3 posed = _sk.GetBoneGlobalPose(i) * (_sk.GetBoneGlobalRest(i).AffineInverse() * rest);
+        return _sk.ToGlobal(posed);
+    }
+
     // ---------------------------------------------------------------- pose
     private static Basis Rx(float deg) => new(Vector3.Right, Mathf.DegToRad(deg));
     private static Basis Ry(float deg) => new(Vector3.Up, Mathf.DegToRad(deg));
@@ -278,15 +293,21 @@ void fragment() {
         float aL = 0f, aR = 0f, aLout = -8f, aRout = 8f, fL = 8f, fR = 8f;
         float lL = 0f, lR = 0f, lLout = 0f, lRout = 0f, bob = 0f;
 
-        // ---- walk (0.8 s cycle)
+        // ---- walk, driven by distance walked so the planted foot never slides: the stance leg's foot moves back
+        // under the hip at exactly the walking speed (foot offset L sin(theta) runs linearly from +L sin A to
+        // -L sin A over half a stride), and the body vaults over the stiff stance leg (no knee) so that foot stays
+        // on the deck
         if (_walkBlend > 0f)
         {
-            float w = Mathf.Sin(t * Mathf.Tau / 0.8f), k = _walkBlend;
-            lL = Mathf.Lerp(lL, 30f * w, k); lR = Mathf.Lerp(lR, -30f * w, k);
-            aL = Mathf.Lerp(aL, -35f * w, k); aR = Mathf.Lerp(aR, 35f * w, k);
+            float k = _walkBlend;
+            float u = Mathf.PosMod(_walkDist / StrideCycle, 1f);
+            float tri = u < 0.5f ? 1f - 4f * u : -3f + 4f * u;                     // left leg: stance 0-0.5, swing 0.5-1
+            float th = Mathf.RadToDeg(Mathf.Asin(Mathf.Sin(Mathf.DegToRad(StrideAngle)) * tri));
+            lL = Mathf.Lerp(lL, th, k); lR = Mathf.Lerp(lR, -th, k);
+            aL = Mathf.Lerp(aL, -th * 1.2f, k); aR = Mathf.Lerp(aR, th * 1.2f, k);
             fL = Mathf.Lerp(fL, 20f, k); fR = Mathf.Lerp(fR, 20f, k);
-            spineX = Mathf.Lerp(spineX, -5f, k);
-            bob = 0.03f * Mathf.Abs(Mathf.Cos(t * Mathf.Tau / 0.8f)) * k;
+            spineX = Mathf.Lerp(spineX, -4f, k);
+            bob = LegLength * (Mathf.Cos(Mathf.DegToRad(th)) - Mathf.Cos(Mathf.DegToRad(StrideAngle))) * k;
         }
         // ---- on the gun: hands on the grips 0.42 ahead of the chest; the grips drop as the barrel rises
         if (_gunBlend > 0f)

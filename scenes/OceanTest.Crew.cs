@@ -87,7 +87,34 @@ public partial class OceanTest
         Vector3 L(float x, float y, float z) => model.GlobalTransform * new Vector3(x, y, z);
         MachineGun gS = _mgs[0], gP = _mgs[1];
 
-        if (run == "path")
+        if (run == "stride")
+        {
+            // foot slide while walking: the lower foot's movement over the deck (ship-model space) per frame
+            var w = _crew.Figures.First(c => c.Name == "Crew_7");
+            w.WalkTo(_crew.Deck(new Vector3(5f, 9f, 52f)));
+            float worst = 0f, sum = 0f; int n = 0;
+            Vector3 prevL = Vector3.Zero, prevR = Vector3.Zero; bool have = false;
+            float t0 = _gameT;
+            while (w.Mode == CrewFigure.State.Walk && _gameT < t0 + 15f)
+            {
+                await WaitFrames(1);
+                Vector3 fl = model.ToLocal(w.Sole(-1)), fr = model.ToLocal(w.Sole(1));
+                if (have && _gameT > t0 + 0.4f)
+                {
+                    // both soles sit at the same height (the body vaults over the stance leg), so the planted foot is the
+                    // one moving least; the swing foot moves at about twice the walking speed
+                    float sL = ((fl - prevL) with { Y = 0 }).Length(), sR = ((fr - prevR) with { Y = 0 }).Length();
+                    bool leftDown = sL <= sR;
+                    float slide = Mathf.Min(sL, sR);
+                    float body = (float)GetProcessDeltaTime() * _crew.Settings.WalkSpeed;
+                    worst = Mathf.Max(worst, slide / Mathf.Max(body, 1e-4f)); sum += slide / Mathf.Max(body, 1e-4f); n++;
+                    if (n % 6 == 0) GD.Print($"crew-stride t={_gameT - t0:0.00} soleL y={fl.Y:0.000} soleR y={fr.Y:0.000} stance={(leftDown ? "L" : "R")} slide/body={slide / Mathf.Max(body, 1e-4f):0.00}");
+                }
+                prevL = fl; prevR = fr; have = true;
+            }
+            GD.Print($"crew-stride planted-foot slide as a share of walking speed: mean {sum / Mathf.Max(n, 1):0.00}, worst {worst:0.00} over {n} frames");
+        }
+        else if (run == "path")
         {
             // numbers: figures on the deck (heights), gun arcs, a burst at a boat until disabled
             foreach (var c in _crew.Figures) GD.Print($"crew-path {c.Name} local {c.Position} parent {c.GetParent().Name} face {c.FaceIndex} mode {c.Mode}");
