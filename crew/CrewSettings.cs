@@ -11,7 +11,7 @@ namespace NavalWargame.Crew;
 public partial class CrewSettings : Resource
 {
     [ExportGroup("Blast")]
-    /// <summary>Within this distance of a size-1 blast a figure is killed and leaves a red splat (m; scales with size).</summary>
+    /// <summary>Within this distance of a size-1 blast a figure is killed and leaves a red splat (m) (scales with size).</summary>
     [Export] public float SplatRadius = 6f;
     /// <summary>Within this distance of a size-1 blast a figure is thrown (overboard if it clears the deck) (m).</summary>
     [Export] public float KnockRadius = 24f;
@@ -28,6 +28,7 @@ public partial class CrewSettings : Resource
     [ExportGroup("Crew")]
     /// <summary>Seconds before another crew member walks over to an unmanned machine gun (0 = never).</summary>
     [Export] public float RemanDelay = 12f;
+    /// <summary>Walking speed of a crew member (m/s).</summary>
     [Export] public float WalkSpeed = 1.4f;
     /// <summary>Crew near the main gun's line of fire duck for this long when it fires (s).</summary>
     [Export] public float DuckTime = 1.2f;
@@ -35,11 +36,12 @@ public partial class CrewSettings : Resource
     [Export] public float VisibleRange = 900f;
 
     [ExportGroup("Splat")]
-    /// <summary>Splat size range (m) and how long it takes to dry from fresh red to dark (s).</summary>
+    /// <summary>Splat size range (m).</summary>
     [Export] public float SplatSizeMin = 1.2f;
     [Export] public float SplatSizeMax = 1.8f;
-    /// <summary>A killed figure splats on the nearest bulkhead within this many metres, else on the deck.</summary>
+    /// <summary>A killed figure splats on the nearest bulkhead within this distance (m), else on the deck.</summary>
     [Export] public float SplatWallRange = 8f;
+    /// <summary>Seconds a splat takes to dry from fresh red to dark (s).</summary>
     [Export] public float SplatDryTime = 20f;
 
     public const string Path = "res://crew/crew_settings.tres";

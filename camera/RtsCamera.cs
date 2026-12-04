@@ -80,12 +80,13 @@ public partial class RtsCamera : Node3D
     {
         float dt = (float)delta;
         var move = Vector2.Zero;
-        if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) move.Y -= 1;
-        if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) move.Y += 1;
-        if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) move.X -= 1;
-        if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) move.X += 1;
-        if (Input.IsKeyPressed(Key.Q)) Yaw += dt * 1.2f;
-        if (Input.IsKeyPressed(Key.E)) Yaw -= dt * 1.2f;
+        bool keys = !NavalWargame.Dev.Tuning.TuningScreen.HasKeys;   // the Tuning screen (F1) has the keyboard
+        if (keys && (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up))) move.Y -= 1;
+        if (keys && (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down))) move.Y += 1;
+        if (keys && (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left))) move.X -= 1;
+        if (keys && (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right))) move.X += 1;
+        if (keys && Input.IsKeyPressed(Key.Q)) Yaw += dt * 1.2f;
+        if (keys && Input.IsKeyPressed(Key.E)) Yaw -= dt * 1.2f;
         float fast = Input.IsKeyPressed(Key.Shift) ? 3f : 1f;
         if (move != Vector2.Zero)
         {
