@@ -73,6 +73,8 @@ public partial class Missile : Node3D
     public bool LockedByHoj { get; private set; }
     /// <summary>The actual ship physically struck on impact (may be any ship in the missile's path, including friendlies).</summary>
     public Ship StruckShip { get; private set; }
+    /// <summary>True when the missile physically impacted solid terrain (island/cliff).</summary>
+    public bool HitLand { get; private set; }
     /// <summary>Number of midcourse datalink track updates received in flight.</summary>
     public int MidcourseUpdates { get; private set; }
     /// <summary>True once the missile has flown past <see cref="ExpectedTargetPoint"/> without locking any ship.</summary>
@@ -533,6 +535,7 @@ public partial class Missile : Node3D
         _gamma += _gammaRate * dt;
         _apex = Mathf.Max(_apex, h);
 
+        Vector3 prevPos = pos;
         Velocity = DirOf(_psi, _gamma) * Speed;
         pos += Velocity * dt;
         GlobalPosition = pos;
@@ -569,6 +572,14 @@ public partial class Missile : Node3D
                     return;
                 }
             }
+        }
+        // solid land impact (exterior terrain surface)
+        if (Phase != "tube" && t > 0.5f && World.TerrainWorld.SegmentHitsLand(prevPos, pos, out Vector3 landHit))
+        {
+            HitLand = true;
+            GD.Print($"{Settings?.ShortName ?? "Missile"} IMPACTED TERRAIN t={t:0.00} at {landHit}");
+            Finish(landHit, Velocity.Normalized(), false);
+            return;
         }
         if (pos.Y < 0.3f && t > 1f)
         {
@@ -899,11 +910,20 @@ public partial class TumblingBooster : Node3D
         }
         Velocity += Vector3.Down * Missile.G * dt;
         Velocity -= Velocity * (Velocity.Length() * 0.0035f) * dt;      // empty case: high drag
+        Vector3 prevB = GlobalPosition;
         GlobalPosition += Velocity * dt;
         GlobalBasis = new Basis(_spinAxis, _spin * dt) * GlobalBasis;
         _wisp.Trail(dt);
         if (_t > 1.5f) _wisp.Emitting = false;
-        if (GlobalPosition.Y < 0f)
+        if (World.TerrainWorld.SegmentHitsLand(prevB, GlobalPosition, out Vector3 bLand))
+        {
+            _splashed = true;
+            _t = 0f;
+            GlobalPosition = bLand;
+            foreach (Node c in GetChildren())
+                if (c is Node3D n && c != _wisp) n.Visible = false;
+        }
+        else if (GlobalPosition.Y < 0f)
         {
             _splashed = true;
             _t = 0f;

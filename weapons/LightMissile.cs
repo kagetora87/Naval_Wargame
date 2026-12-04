@@ -373,6 +373,15 @@ public partial class LightMissile : Node3D
                 }
             }
         }
+        if (T > 0.5f && World.TerrainWorld.SegmentHitsLand(prev, pos, out Vector3 landHit))
+        {
+            Explosion.At(GetParent(), landHit, Velocity.Normalized(), null, size: 0.3f, onLand: true);
+            Action<LightMissile, Vector3, Vector3, bool> keep = Impact;
+            Impact = null;
+            Finish(landHit, Velocity.Normalized(), false);
+            Impact = keep;
+            return;
+        }
         if (pos.Y < 0.2f && T > 1f) Finish(new Vector3(pos.X, 0f, pos.Z), Velocity.Normalized(), false);
         else if (T > 90f) Finish(pos, Velocity.Normalized(), false);
     }

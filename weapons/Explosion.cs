@@ -41,6 +41,7 @@ public partial class Explosion : Node3D
     public Ship TargetShip;
     public Vector3 Dir = Vector3.Forward;      // missile flight direction
     public bool OnShip = true;
+    public bool OnLand;
     /// <summary>Hole the warhead leaves (null = NSM-class heavy missile).</summary>
     public Damage.HoleSpec HoleSpec;
     /// <summary>Linear size of the whole effect: 1 = heavy anti-ship missile (30 m fireball), ~0.3 = light missile.
@@ -50,12 +51,12 @@ public partial class Explosion : Node3D
     private readonly RandomNumberGenerator _rng = new();
 
     public static Explosion At(Node world, Vector3 at, Vector3 dir, Ship ship, Damage.HoleSpec hole = null, float size = 1f,
-        Damage.Rules.WarheadSettings warhead = null)
+        Damage.Rules.WarheadSettings warhead = null, bool onLand = false)
     {
         // find where the warhead actually enters the plating; the delay fuze fires just inside it
         var entry = ship != null ? Damage.HullProbe.Entry(ship, at, dir) : default;
         if (entry.Ok) at = entry.Point + dir.Normalized() * 1.2f * Mathf.Min(size, 1f);
-        var e = new Explosion { Dir = dir, TargetShip = ship, OnShip = ship != null, TopLevel = true, Position = at, HoleSpec = hole, _entry = entry, Size = Mathf.Clamp(size, 0.05f, 3f) };
+        var e = new Explosion { Dir = dir, TargetShip = ship, OnShip = ship != null, OnLand = onLand && ship == null, TopLevel = true, Position = at, HoleSpec = hole, _entry = entry, Size = Mathf.Clamp(size, 0.05f, 3f) };
         world.AddChild(e);      // _Ready runs inside AddChild, so the position is set first
         Blasts.Report(world, at, e.Size, entry.Ok ? ship : null, warhead);
         return e;
@@ -68,11 +69,48 @@ public partial class Explosion : Node3D
         float zt = Mathf.Lerp(1f, z, 0.6f);                 // lifetimes shrink less than sizes
         int Cnt(int n) => Mathf.Max(2, Mathf.RoundToInt(n * Mathf.Pow(z, 0.8f)));
         Sfx.Play(GetParent(), z < 0.6f ? Sfx.LightDetonation : Sfx.Detonation, GlobalPosition);
-        if (!OnShip)
+        if (!OnShip && !OnLand)
         {
             Splash.Water(GetParent(), GlobalPosition, z);
             F.Light(GetParent(), GlobalPosition + Vector3.Up * 2f, new Color(1f, 0.9f, 0.75f), 60f * z, 6f, 0.08f, 0.3f);
             Fx.Fx.FreeAfter(this, 1f);
+            return;
+        }
+        if (OnLand)
+        {
+            Node landWorld = GetParent();
+            Vector3 lp = GlobalPosition;
+            Vector3 lBack = new Vector3(-Dir.X, 0, -Dir.Z).Normalized();
+            Vector3 lVent = (lBack * 0.35f + Vector3.Up * 0.93f).Normalized();
+            Basis lUp = BasisFromY(lVent);
+            F.Light(landWorld, lp + lVent * 4f * z, new Color(1f, 0.82f, 0.55f), 120f * Mathf.Sqrt(z), 18f * Mathf.Sqrt(z), 0.15f, 1.0f * zt);
+            F.Burst(landWorld, new F.Spec
+            {
+                Amount = Cnt(14), LifeMin = 1.8f * zt, LifeMax = 2.8f * zt, EmitBox = new Vector3(3.5f * z, 0, 0), Direction = Vector3.Up, Spread = 55f,
+                SpeedMin = 8f * z, SpeedMax = 20f * z, Tau = 0.5f, Wind = F.WindVelocity(0.3f), RiseStart = 5f * z, RiseEnd = 2.5f * z, Swirl = 1f,
+                SizeStart = 12f * z, SizeEnd = 28f * z, SizeRand = 0.35f, GrowthPow = 3f, FadeIn = 0.02f, FadeOut = 0.18f, Opacity = 1f,
+                ColorStart = Colors.White, ColorEnd = Colors.White, Draw = F.Draw.Fireball, Heat = 7f, HeatBias = 0.05f, Spin = 0.4f,
+                VisibleRadius = 90f, EmitTime = 0.2f * zt, SoftDistance = 2.5f * z, FixedFps = 60,
+            }, lp + lVent * 2f * z, lUp, "LandFireball");
+            // Earth / rock plume & dark smoke billow
+            F.Burst(landWorld, new F.Spec
+            {
+                Amount = Cnt(40), LifeMin = 10f * zt, LifeMax = 18f * zt, EmitBox = new Vector3(4f * z, 0, 0), Direction = Vector3.Up, Spread = 45f,
+                SpeedMin = 12f * z, SpeedMax = 28f * z, Tau = 1.8f * zt, Wind = F.WindVelocity(0.8f), RiseStart = 7f * Mathf.Sqrt(z), RiseEnd = 2f * Mathf.Sqrt(z), Swirl = 1.4f,
+                SizeStart = 10f * z, SizeEnd = 38f * z, SizeRand = 0.35f, GrowthPow = 2.4f, FadeIn = 0.2f, FadeOut = 0.4f, Opacity = 0.95f,
+                ColorStart = new Color(0.24f, 0.20f, 0.16f), ColorEnd = new Color(0.46f, 0.43f, 0.39f),
+                Emission = 1.6f, EmissionDecay = 0.4f, EmissionCore = 0.5f, EmissionColor = new Color(1f, 0.38f, 0.1f),
+                Roundness = 0.25f, Translucency = 0.12f, Density = 1.3f, VisibleRadius = 240f, EmitTime = 0.35f * zt, SoftDistance = 2.5f * z,
+            }, lp + lVent * 3f * z, lUp, "LandPlume");
+            F.Burst(landWorld, new F.Spec
+            {
+                Amount = Cnt(70), LifeMin = 1.2f, LifeMax = 3.5f * zt, EmitBox = new Vector3(2f * z, 0, 0), Direction = Vector3.Up, Spread = 65f,
+                SpeedMin = 20f * Mathf.Sqrt(z), SpeedMax = 75f * Mathf.Sqrt(z), Tau = 3f, Gravity = new Vector3(0, -9.8f, 0),
+                SizeStart = 0.3f * Mathf.Sqrt(z), SizeEnd = 0.3f * Mathf.Sqrt(z), FadeIn = 0.01f, FadeOut = 0.1f,
+                ColorStart = new Color(0.18f, 0.15f, 0.12f), ColorEnd = new Color(0.14f, 0.12f, 0.10f), Roundness = 0.2f, Translucency = 0f, Density = 3f,
+                MinAngle = 0.0012f, VisibleRadius = 160f, EmitTime = 0.1f,
+            }, lp + lVent, lUp, "LandRocks");
+            Fx.Fx.FreeAfter(this, 2f);
             return;
         }
         Node world = GetParent();

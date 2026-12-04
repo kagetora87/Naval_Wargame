@@ -159,6 +159,26 @@ public static class HarpoonSelfTest
                 elapsed += 0.2f;
             }
             Check(blockHit && blockStruck == blocker, $"missile physically struck blocking friendly ship ({blockStruck?.Name ?? "none"}) instead of ghosting through");
+            blocker.QueueFree();
+
+            // Solid terrain impact: island ridge at z = -2000..-3500 stops missile at its exterior leading edge
+            TerrainWorld.GroundHeightOverride = p => p.Y <= -2000f && p.Y >= -3500f ? 80f : -10f;
+            var mLand = Missile.CreateInFlight(Off + new Vector3(0, 8f, -500f), Vector3.Forward, 290f);
+            mLand.CueBol(Vector3.Forward, 15000f, 30000f, blue, hp);
+            bool hitLand = false;
+            Vector3 landAt = Vector3.Zero;
+            mLand.Impact = (ms, at, dir, hit) => { hitLand = ms.HitLand; landAt = at; };
+            root.AddChild(mLand);
+
+            elapsed = 0f;
+            while (GodotObject.IsInstanceValid(mLand) && elapsed < 25f)
+            {
+                await WaitGame(tree, 0.2f);
+                elapsed += 0.2f;
+            }
+            TerrainWorld.GroundHeightOverride = null;
+            Check(hitLand && Mathf.Abs(landAt.Z - (-2000f)) < 15f,
+                $"missile impacted solid island exterior at z={landAt.Z:0} m (expected -2000 m, HitLand={hitLand})");
 
             // Max 8 waypoints enforcement
             var planner = new FireMissionPlanner();
@@ -169,6 +189,7 @@ public static class HarpoonSelfTest
         catch (Exception e) { GD.Print("  FAIL exception: " + e); _fails++; }
         finally
         {
+            TerrainWorld.GroundHeightOverride = null;
             root.QueueFree();
             TrackFiles.Clear();
             Conditions.Use(null);

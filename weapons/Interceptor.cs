@@ -292,6 +292,7 @@ public partial class Interceptor : Node3D
         }
         if (pos.Y < 5f && _dir.Y < 0f && Outcome == null) Steer(new Vector3(_dir.X, 0.02f, _dir.Z).Normalized(), dt);
 
+        Vector3 prevPos = GlobalPosition;
         Velocity = _dir * Speed;
         GlobalPosition += Velocity * dt;
         Orient();
@@ -301,6 +302,13 @@ public partial class Interceptor : Node3D
         {
             _sinceEnd += dt;
             if (_sinceEnd > _endDelay) { InterceptFx.SelfDestruct(GetParent(), GlobalPosition + _dir * Length * 0.5f, Velocity); Detonated(); return; }
+        }
+        if (T > 0.2f && World.TerrainWorld.SegmentHitsLand(prevPos, GlobalPosition, out Vector3 landHit))
+        {
+            if (Outcome == null) Resolve("miss");
+            Explosion.At(GetParent(), landHit, _dir, null, size: 0.25f, onLand: true);
+            Detonated();
+            return;
         }
         if (GlobalPosition.Y < 0.2f)
         {

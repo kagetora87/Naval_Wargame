@@ -15,6 +15,62 @@ public partial class TerrainWorld : Node3D
 {
     private const int CacheVersion = 13;
 
+    /// <summary>Active terrain in the scene (for projectile/terrain collision).</summary>
+    public static TerrainWorld Current { get; private set; }
+    /// <summary>Optional ground-height override (m) for headless self-tests.</summary>
+    public static Func<Vector2, float> GroundHeightOverride;
+
+    public override void _EnterTree() => Current = this;
+    public override void _ExitTree() { if (Current == this) Current = null; }
+
+    /// <summary>Ground elevation (m) at world XZ; returns &lt; 0 over open sea or when no terrain is active.</summary>
+    public static float SampleGroundHeight(Vector2 xz)
+    {
+        if (GroundHeightOverride != null) return GroundHeightOverride(xz);
+        if (Current != null && GodotObject.IsInstanceValid(Current) && Current.Visible && Current.Gen != null)
+            return Current.HeightAt(xz);
+        return -999f;
+    }
+
+    /// <summary>
+    /// Tests whether the segment <paramref name="from"/> -&gt; <paramref name="to"/> intersects solid land above sea
+    /// level. Returns the exterior surface entry point in <paramref name="hitPoint"/> using sub-stepping + binary search.
+    /// </summary>
+    public static bool SegmentHitsLand(Vector3 from, Vector3 to, out Vector3 hitPoint)
+    {
+        hitPoint = to;
+        if (GroundHeightOverride == null && (Current == null || !GodotObject.IsInstanceValid(Current) || !Current.Visible || Current.Gen == null))
+            return false;
+        float dist = from.DistanceTo(to);
+        int steps = Mathf.Clamp(Mathf.CeilToInt(dist / 2f), 1, 16);
+        float prevT = 0f;
+        for (int i = 1; i <= steps; i++)
+        {
+            float t = (float)i / steps;
+            Vector3 p = from.Lerp(to, t);
+            float gh = SampleGroundHeight(new Vector2(p.X, p.Z));
+            if (gh > 0.05f && p.Y <= gh)
+            {
+                // Binary search along [prevT, t] to pinpoint the exterior surface
+                float lo = prevT, hi = t;
+                for (int b = 0; b < 5; b++)
+                {
+                    float mid = 0.5f * (lo + hi);
+                    Vector3 mp = from.Lerp(to, mid);
+                    float mgh = SampleGroundHeight(new Vector2(mp.X, mp.Z));
+                    if (mgh > 0.05f && mp.Y <= mgh) hi = mid;
+                    else lo = mid;
+                }
+                Vector3 hp = from.Lerp(to, hi);
+                float hgh = SampleGroundHeight(new Vector2(hp.X, hp.Z));
+                hitPoint = new Vector3(hp.X, Mathf.Max(hp.Y, hgh), hp.Z);
+                return true;
+            }
+            prevT = t;
+        }
+        return false;
+    }
+
     public TerrainGenerator Gen;
     public Roads Roads;
     public ImageTexture HeightTexture;   // RF, metres

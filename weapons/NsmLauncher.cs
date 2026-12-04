@@ -207,7 +207,7 @@ public partial class NsmLauncher : Node
         if (waypoints != null) m.Waypoints.AddRange(waypoints);
         World.AddChild(m);
         var warhead = ws.Warhead;
-        m.Impact = (ms, at, d, hit) => Explosion.At(World, at, d, hit ? (ms.StruckShip ?? ms.LockedShip ?? target) : null, warhead: warhead);
+        m.Impact = (ms, at, d, hit) => Explosion.At(World, at, d, hit ? (ms.StruckShip ?? ms.LockedShip ?? target) : null, warhead: warhead, onLand: ms.HitLand);
 
         Basis along = Explosion.BasisFromY(dir);
         Basis backward = Explosion.BasisFromY(-dir);
