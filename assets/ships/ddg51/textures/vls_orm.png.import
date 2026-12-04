@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dqt3w7fmh5xj6"
+uid="uid://c08yxx3wj33rq"
 path="res://.godot/imported/vls_orm.png-1dee1087cc14627eb56c0f8ec7368544.ctex"
 metadata={
 "vram_texture": false
@@ -16,7 +16,7 @@ dest_files=["res://.godot/imported/vls_orm.png-1dee1087cc14627eb56c0f8ec7368544.
 [params]
 
 compress/mode=0
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

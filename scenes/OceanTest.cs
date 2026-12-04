@@ -32,6 +32,8 @@ public partial class OceanTest : Node3D
 
     private const float FlyDuration = 20f;
     private const int Lcs2Index = 2;
+    private const int Ddg51Index = 0;
+    private bool _ddg51;
 
     private Ocean _ocean;
     private TerrainWorld _islands;
@@ -78,6 +80,7 @@ public partial class OceanTest : Node3D
         _wakes = new WakeSystem { Ocean = _ocean };
         AddChild(_wakes);
 
+        _ddg51 = OS.GetCmdlineUserArgs().Any(a => a == "--ddg51" || a == "--capture-ddg51");
         for (int si = 0; si < ShipSpecs.Length; si++)
         {
             float[] spec = ShipSpecs[si];
@@ -87,6 +90,12 @@ public partial class OceanTest : Node3D
                 HeadingDeg = spec[2], Length = spec[3], Beam = spec[4], Speed = spec[5],
                 Ocean = _ocean, Islands = _islands,
             };
+            if (si == Ddg51Index && _ddg51)
+            {
+                // Arleigh Burke Flight IIA (Blender model, tools/blender/ddg51), shown with --ddg51 / --capture-ddg51
+                s.ModelPath = "res://assets/ships/ddg51/ddg51.gltf";
+                s.Length = 155.3f; s.Beam = 20.1f; s.Draft = 6.6f;
+            }
             if (si == Lcs2Index)
             {
                 // Independence-class LCS 2 (Blender model, tools/blender/lcs2). Wake beam = centre hull + outriggers at the waterline.
@@ -199,6 +208,11 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunNsmCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-ddg51"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunDdg51Capture(); }).CallDeferred();
         }
         else if (args.Contains("--capture-lcs2"))
         {
@@ -640,6 +654,52 @@ public partial class OceanTest : Node3D
     }
 
     /// <summary>LCS 2 model review: reference-matched views, weapons slewed, far LOD. SHOTS env filters by letter.</summary>
+    /// <summary>DDG-51 look shots: the reference photo angles (ref1 starboard bow quarter, ref2 port stern quarter,
+    /// ref3 foredeck from the starboard bridge wing), RTS heights, far LOD, mounts trained, hangar doors open.
+    /// SHOTS=abc picks shots; the last argument is the tag.</summary>
+    private async Task RunDdg51Capture()
+    {
+        await WaitFrames(30);
+        string[] args = OS.GetCmdlineUserArgs();
+        string tag = args.Length > 1 ? args[^1] : "d1";
+        string only = System.Environment.GetEnvironmentVariable("SHOTS") ?? "";
+        bool Want(string k) => only == "" || only.Contains(k);
+        Ship s = _ships[Ddg51Index];
+        ModelRig rig = s.Rig;
+        foreach (var m in rig.Mounts.Values) GD.Print($"mount {m.Name}: train={(m.Train != null)} elev={(m.Elev != null)}");
+        Vector3 f = s.Forward, r = f.Cross(Vector3.Up).Normalized();
+        Vector3 C() => s.GlobalPosition;
+        if (Want("a")) await Shot($"{tag}_a_ref1_bowquarter", C() + Vector3.Up * 10f, YawTo(-f * 0.75f - r), 235f, -11f);
+        if (Want("b")) await Shot($"{tag}_b_ref2_sternquarter", C() - f * 35f + Vector3.Up * 14f, YawTo(f + r * 0.42f), 150f, -3f);
+        if (Want("c"))
+        {
+            Vector3 cam = C() + f * 27f + r * 8.6f + Vector3.Up * 19f, foc = C() + f * 50f + Vector3.Up * 8.5f;
+            Vector3 d = foc - cam;
+            await Shot($"{tag}_c_ref3_foredeck", foc, YawTo(new Vector3(d.X, 0, d.Z)), d.Length(), -Mathf.RadToDeg(Mathf.Asin(-d.Y / d.Length())));
+        }
+        if (Want("d")) await Shot($"{tag}_d_rts300", C(), YawTo(-f - r * 0.8f), 420f);
+        if (Want("e")) await Shot($"{tag}_e_rts600", C(), YawTo(f * 0.4f - r), 800f);
+        if (Want("f")) await Shot($"{tag}_f_top", C(), YawTo(-f), 330f, -86f);
+        if (Want("g")) await Shot($"{tag}_g_far", C(), YawTo(-f - r * 0.8f), 2300f);
+        if (Want("h")) await Shot($"{tag}_h_bridge_spy", C() + f * 25f + Vector3.Up * 15f, YawTo(-f * 0.6f - r), 55f, -12f);
+        if (Want("i")) await Shot($"{tag}_i_mast_stacks", C() + f * 5f + Vector3.Up * 24f, YawTo(-f * 0.2f + r), 60f, -14f);
+        if (Want("j")) await Shot($"{tag}_j_hangars", C() - f * 55f + Vector3.Up * 7f, YawTo(f + r * 0.25f), 45f, -14f);
+        if (Want("k"))
+        {
+            rig.SetMount("Mk45", 0.08f, 0.4f, true); rig.SetMount("CIWS_Aft", 0.12f, 0.5f, true); rig.SetMount("CIWS_Fwd", 0.9f, 0.3f, true);
+            rig.SetMount("SPG62_Fwd", 0.15f, 0.3f, true); rig.SetMount("SPG62_Aft_P", 0.1f, 0.3f, true); rig.SetMount("SPG62_Aft_S", 0.9f, 0.3f, true);
+            rig.SetMount("Mk38_S", 0.05f, 0.3f, true); rig.SetMount("Torpedo_S", 0.1f, 0f, true);
+            rig.SetDeploy("Hangar", 1f, true);
+            await Shot($"{tag}_k_trained", C() + Vector3.Up * 8f, YawTo(-f * 0.3f - r), 170f, -24f);
+            await Shot($"{tag}_k2_hangars_open", C() - f * 55f + Vector3.Up * 7f, YawTo(f + r * 0.25f), 45f, -14f);
+            foreach (var m in rig.Mounts.Keys) rig.SetMount(m, 0f, 0f, true);
+            rig.SetDeploy("Hangar", 0f, true);
+        }
+        if (Want("l")) await Shot($"{tag}_l_gun_vls", C() + f * 50f + Vector3.Up * 8f, YawTo(-f * 0.5f + r), 28f, -25f);
+        if (Want("m")) await Shot($"{tag}_m_midships_boats", C() - f * 6f + Vector3.Up * 10f, YawTo(-r), 40f, -15f);
+        GameQuit.Request(GetTree());
+    }
+
     private async Task RunLcs2Capture()
     {
         await WaitFrames(30);
