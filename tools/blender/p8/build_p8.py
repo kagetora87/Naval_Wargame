@@ -360,10 +360,6 @@ def build_p8():
     m_metal = pbr_mat("P8_Metal", None, rough=0.22, metal=0.88, base_color=(0.72, 0.74, 0.77))
     m_dark = pbr_mat("P8_Dark", None, rough=0.45, metal=0.65, base_color=(0.10, 0.11, 0.13))
     m_tire = pbr_mat("P8_Tire", None, rough=0.85, metal=0.05, base_color=(0.05, 0.05, 0.055))
-    m_harpoon = pbr_mat("P8_HarpoonBody", None, rough=0.34, metal=0.06, base_color=(0.78, 0.80, 0.81))
-    m_hp_nose = pbr_mat("P8_HarpoonRadome", None, rough=0.26, metal=0.04, base_color=(0.86, 0.85, 0.82))
-    m_hp_band = pbr_mat("P8_HarpoonBand", None, rough=0.40, metal=0.05, base_color=(0.82, 0.68, 0.14))
-    m_hp_fin = pbr_mat("P8_HarpoonFin", None, rough=0.38, metal=0.18, base_color=(0.46, 0.48, 0.50))
 
     root = bpy.data.objects.new("P8_Poseidon", None)
     bpy.context.scene.collection.objects.link(root)
@@ -593,8 +589,10 @@ def build_p8():
 
     make_obj("P8_Engines", bm_e, [m_nacelle, m_metal, m_dark], root)
 
-    # ================================================================ 4. 4 Underwing Weapon Pylons + 4 Visible AGM-84D Harpoons
-    # Positioned outboard of engines (matching P-8 with Harpoon.png: inboard & outboard stations on each wing!)
+    # ================================================================ 4. 4 Underwing Weapon Pylons (Pylon_1..4)
+    # No baked-in missiles! Real in-game ordnance (assets/weapons/harpoon/harpoon.gltf) mounts onto Pylon_1..4 at runtime
+    # and physically detaches on release. Pylon_1..4 origin sits at the Harpoon tail (y_mid - 1.92 m) so harpoon.gltf
+    # (which spans y = 0..3.84 m) centers cleanly under the pylon rack.
     pylon_coords = [
         (-7.60, 0.55, -0.58),  # Pylon 1: port inboard
         (+7.60, 0.55, -0.58),  # Pylon 2: stbd inboard
@@ -609,66 +607,8 @@ def build_p8():
         r_bot = [(px + math.cos(2 * math.pi * k / 12) * 0.08, py + 0.10 + math.sin(2 * math.pi * k / 12) * 1.05, pz - 0.52) for k in range(12)]
         loft_rings(bm_p, uvp, [r_top, r_bot], [0.0, 1.0], mat_idx=0, cap_start=True, cap_end=True, smooth=True)
 
-        # Release empty Pylon_1..4 right below pylon rack
-        drop_pos = (px, py + 0.15, pz - 0.72)
-        make_empty(f"Pylon_{idx}", root, loc=drop_pos)
-
-        # Detailed air-launched AGM-84D Harpoon (no ship booster: 3.84 m cylindrical body, rounded ogive nosecone,
-        # yellow live-warhead band, 4 clipped-delta cruciform mid-wings, 4 aft cruciform control fins, flush belly J402 intake)
-        bh = bmesh.new()
-        uvh = bh.loops.layers.uv.new("UVMap")
-        R = 0.1715
-        # Boat-tail nozzle -> main cylindrical body -> yellow warhead band -> ogive radome nosecone
-        segs_hp = [
-            # (y_start, y_end, r_start, r_end, mat_idx)
-            (-1.92, -1.76, R * 0.72, R * 0.96, 4),  # dark metallic exhaust boat-tail
-            (-1.76,  0.55, R,        R,        0),  # aft & mid white/light-grey fuselage
-            ( 0.55,  0.67, R * 1.003, R * 1.003, 2),# yellow live-warhead tactical band
-            ( 0.67,  1.24, R,        R,        0),  # forward guidance section
-        ]
-        for (ys, ye, rs, re, midx) in segs_hp:
-            r0 = [(math.cos(2 * math.pi * k / 18) * rs, ys, math.sin(2 * math.pi * k / 18) * rs) for k in range(18)]
-            r1 = [(math.cos(2 * math.pi * k / 18) * re, ye, math.sin(2 * math.pi * k / 18) * re) for k in range(18)]
-            loft_rings(bh, uvh, [r0, r1], [0.0, 1.0], mat_idx=midx, cap_start=(ys < -1.90), cap_end=False, smooth=True)
-        # Smooth 6-station ogive radome nosecone (y = 1.24 .. 1.92)
-        nose_rings, nose_u = [], []
-        for idx_n in range(7):
-            t = idx_n / 6.0
-            yn = 1.24 + 0.68 * t
-            rn = max(R * math.cos(t * math.pi * 0.5) ** 0.72, 0.008)
-            nose_rings.append([(math.cos(2 * math.pi * k / 18) * rn, yn, math.sin(2 * math.pi * k / 18) * rn) for k in range(18)])
-            nose_u.append(t)
-        loft_rings(bh, uvh, nose_rings, nose_u, mat_idx=1, cap_start=False, cap_end=True, smooth=True)
-
-        # Flush ventral J402 turbojet air intake scoop under aft body
-        scoop_r0 = [(math.cos(2 * math.pi * k / 10) * 0.065, -0.78, -R - 0.02 + math.sin(2 * math.pi * k / 10) * 0.045) for k in range(10)]
-        scoop_r1 = [(math.cos(2 * math.pi * k / 10) * 0.055, -1.25, -R + 0.01 + math.sin(2 * math.pi * k / 10) * 0.035) for k in range(10)]
-        loft_rings(bh, uvh, [scoop_r0, scoop_r1], [0.0, 1.0], mat_idx=4, cap_start=True, cap_end=True, smooth=True)
-
-        # 4 clipped-delta cruciform mid-wings + 4 aft cruciform control fins (real AGM-84D 91.4 cm span -> half-span 0.457 m!)
-        for deg in (45, 135, 225, 315):
-            a = math.radians(deg)
-            ca, sa = math.cos(a), math.sin(a)
-            tx, tz = -sa * 0.010, ca * 0.010  # crisp fin thickness
-            for (y_le_r, y_te_r, y_le_t, y_te_t, r_tip) in (
-                ( 0.16, -0.46, -0.14, -0.42, 0.46),  # Harpoon clipped-delta mid-wing
-                (-1.46, -1.78, -1.62, -1.78, 0.41),  # Harpoon aft cruciform tail fin
-            ):
-                p_base = [
-                    (ca * R * 0.92 + tx, y_le_r, sa * R * 0.92 + tz),
-                    (ca * R * 0.92 + tx, y_te_r, sa * R * 0.92 + tz),
-                    (ca * R * 0.92 - tx, y_te_r, sa * R * 0.92 - tz),
-                    (ca * R * 0.92 - tx, y_le_r, sa * R * 0.92 - tz),
-                ]
-                p_tip = [
-                    (ca * r_tip + tx * 0.4, y_le_t, sa * r_tip + tz * 0.4),
-                    (ca * r_tip + tx * 0.4, y_te_t, sa * r_tip + tz * 0.4),
-                    (ca * r_tip - tx * 0.4, y_te_t, sa * r_tip - tz * 0.4),
-                    (ca * r_tip - tx * 0.4, y_le_t, sa * r_tip - tz * 0.4),
-                ]
-                loft_rings(bh, uvh, [p_base, p_tip], [0.0, 1.0], mat_idx=3, cap_start=False, cap_end=True, smooth=False)
-
-        make_obj(f"Round_{idx}", bh, [m_harpoon, m_hp_nose, m_hp_band, m_hp_fin, m_dark], root, loc=drop_pos)
+        # Hardpoint empty Pylon_1..4 at the real Harpoon's tail origin (midpoint y = py + 0.15 -> tail y = py + 0.15 - 1.92)
+        make_empty(f"Pylon_{idx}", root, loc=(px, py - 1.77, pz - 0.72))
 
     make_obj("P8_Pylons", bm_p, [m_nacelle], root)
 

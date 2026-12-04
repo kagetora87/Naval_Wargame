@@ -19,8 +19,8 @@ public partial class P8Launcher : Node
     public sealed class Pylon
     {
         public int Index;
-        public Node3D DropPoint;
-        public Node3D RoundMesh;
+        public Node3D Hardpoint;
+        public Node3D MountedOrdnance;
         public Vector3 FallbackLocalOffset;
         public bool Fired;
     }
@@ -40,24 +40,42 @@ public partial class P8Launcher : Node
 
     private static readonly Vector3[] FallbackOffsets =
     {
-        new(-7.60f, -1.30f, -0.70f),
-        new(+7.60f, -1.30f, -0.70f),
-        new(-9.60f, -1.12f, +0.25f),
-        new(+9.60f, -1.12f, +0.25f),
+        new(-7.60f, -1.30f, +1.22f),
+        new(+7.60f, -1.30f, +1.22f),
+        new(-9.60f, -1.12f, +2.17f),
+        new(+9.60f, -1.12f, +2.17f),
     };
 
     public override void _Ready()
     {
         Node model = Aircraft?.Model;
+        string ordnancePath = WeaponSettings?.ModelPath ?? "res://assets/weapons/harpoon/harpoon.gltf";
+        PackedScene ordnanceScene = DisplayServer.GetName() != "headless"
+            && !string.IsNullOrEmpty(ordnancePath)
+            && ResourceLoader.Exists(ordnancePath)
+            ? GD.Load<PackedScene>(ordnancePath)
+            : null;
+
         for (int i = 1; i <= 4; i++)
         {
-            var drop = model?.FindChild($"Pylon_{i}", true, false) as Node3D;
-            var round = model?.FindChild($"Round_{i}", true, false) as Node3D;
+            var hardpoint = model?.FindChild($"Pylon_{i}", true, false) as Node3D;
+            Node3D mounted = null;
+            if (hardpoint != null && ordnanceScene != null)
+            {
+                // Mount the REAL in-game Harpoon asset onto the pylon hardpoint (air-launched AGM-84D: no ship booster!)
+                mounted = ordnanceScene.Instantiate<Node3D>();
+                mounted.Name = $"MountedHarpoon_{i}";
+                hardpoint.AddChild(mounted);
+                foreach (Node n in mounted.FindChildren("*Booster*", "", true, false))
+                    if (n is Node3D b3) b3.Visible = false;
+                foreach (Node n in mounted.FindChildren("*", "MeshInstance3D", true, false))
+                    if (n is MeshInstance3D mi && mi.Name.ToString().EndsWith("Far")) mi.Visible = false;
+            }
             Pylons.Add(new Pylon
             {
                 Index = i,
-                DropPoint = drop,
-                RoundMesh = round,
+                Hardpoint = hardpoint,
+                MountedOrdnance = mounted,
                 FallbackLocalOffset = FallbackOffsets[i - 1],
             });
         }
@@ -129,22 +147,26 @@ public partial class P8Launcher : Node
         return fm;
     }
 
-    /// <summary>Releases one air-launched AGM-84D Harpoon from the next ready wing pylon.</summary>
+    /// <summary>Detaches one air-launched AGM-84D Harpoon from its wing pylon (free-fall drop then J402 turbojet ignition).</summary>
     internal Missile ReleaseRound(PendingAirFireMission fm)
     {
         var p = NextPylon();
         if (p == null || Aircraft == null) return null;
         p.Fired = true;
-        if (p.RoundMesh != null && IsInstanceValid(p.RoundMesh))
-            p.RoundMesh.Visible = false;
 
         var ws = WeaponSettings ?? NsmSettings.Harpoon;
-        Vector3 dropPos = p.DropPoint != null && IsInstanceValid(p.DropPoint)
-            ? p.DropPoint.GlobalPosition
+        Vector3 dropPos = p.Hardpoint != null && IsInstanceValid(p.Hardpoint)
+            ? p.Hardpoint.GlobalPosition
             : Aircraft.GlobalTransform * p.FallbackLocalOffset;
-        Vector3 dropDir = (Aircraft.Forward + Vector3.Down * 0.14f).Normalized();
 
-        var m = Missile.CreateInFlight(dropPos, dropDir, Mathf.Max(Aircraft.Speed, 190f));
+        // Detach the mounted real Harpoon from the pylon at the exact moment the live Missile takes over
+        if (p.MountedOrdnance != null && IsInstanceValid(p.MountedOrdnance))
+        {
+            p.MountedOrdnance.QueueFree();
+            p.MountedOrdnance = null;
+        }
+
+        var m = Missile.CreateAirDropped(dropPos, Aircraft.Forward, Mathf.Max(Aircraft.Speed, 180f), dropDuration: 0.9f);
         m.Name = "AGM-84D";
         m.ApplySettings(ws);
         m.LaunchSide = Aircraft.Side;

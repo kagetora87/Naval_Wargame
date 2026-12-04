@@ -116,7 +116,10 @@ public static class P8SelfTest
                 if (fm.FiredMissiles.Count == 1)
                 {
                     var m = fm.FiredMissiles[0];
-                    Check(m.Phase == "cruise" && m.GlobalPosition.Y > 500f, $"Air-launched Harpoon starts in cruise at P-8 altitude ({m.GlobalPosition.Y:0} m)");
+                    Check(m.Phase == "drop" && m.GlobalPosition.Y > 500f, $"Air-launched Harpoon detaches in free-fall drop phase ({m.Phase}, alt={m.GlobalPosition.Y:0} m)");
+                    // Step 1.2 s so gravity separation completes and J402 turbojet ignites into cruise
+                    for (int i = 0; i < 24; i++) m._Process(0.05);
+                    Check(m.Phase == "cruise", $"After safe drop clearance, J402 turbojet ignites into cruise (phase={m.Phase})");
                     // Step missile for 15 s and verify it descends briskly toward sea-skim
                     for (int i = 0; i < 300; i++) m._Process(0.05);
                     Check(m.GlobalPosition.Y < 200f, $"Air-launched Harpoon descends toward sea-skim (alt={m.GlobalPosition.Y:0} m after 15 s)");

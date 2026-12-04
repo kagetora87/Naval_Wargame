@@ -56,6 +56,23 @@ def aim(cam, pos, target):
 if __name__ == "__main__":
     sc, cam = setup_scene()
     bpy.ops.import_scene.gltf(filepath=os.path.join(ASSETS, "p8.gltf"))
+
+    # Mount the REAL in-game Harpoon asset (assets/weapons/harpoon/harpoon.gltf, booster hidden) onto Pylon_1..4!
+    harpoon_gltf = os.path.join(ROOT, "assets/weapons/harpoon/harpoon.gltf")
+    pylons = [o for o in bpy.data.objects if o.name.startswith("Pylon_")]
+    for py in pylons:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=harpoon_gltf)
+        added = [o for o in bpy.data.objects if o not in before]
+        roots = [o for o in added if o.parent is None]
+        for r in roots:
+            r.parent = py
+            r.location = (0.0, 0.0, 0.0)
+            r.rotation_euler = (0.0, 0.0, 0.0)
+        for o in added:
+            if "Booster" in o.name or o.name.endswith("Far"):
+                o.hide_render = True
+
     for o in bpy.data.objects:
         if o.name.endswith("Far"):
             o.hide_render = True

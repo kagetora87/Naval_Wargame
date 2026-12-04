@@ -198,13 +198,28 @@ public partial class Missile : Node3D
         return m;
     }
 
-    private bool _inFlight;
+    private bool _inFlight, _airDropped;
+    private float _dropDuration = 0.9f, _dropTimer;
 
     /// <summary>A missile already in cruise (booster gone, wings out) at a point, heading along dir.</summary>
     public static Missile CreateInFlight(Vector3 at, Vector3 dir, float speed = 290f)
     {
         var m = Create(new Transform3D(Basis.LookingAt(dir, Vector3.Up), at));
         m._inFlight = true;
+        m.Speed = speed;
+        return m;
+    }
+
+    /// <summary>
+    /// An air-launched boosterless missile (e.g. AGM-84D Harpoon from a P-8A pylon): detaches cleanly from the
+    /// aircraft at its exact velocity, free-falls under gravity for <paramref name="dropDuration"/> s to safely clear
+    /// the wing, then ignites its turbojet sustainer and glides down to sea-skim cruise.
+    /// </summary>
+    public static Missile CreateAirDropped(Vector3 at, Vector3 dir, float speed = 190f, float dropDuration = 0.9f)
+    {
+        var m = Create(new Transform3D(Basis.LookingAt(dir, Vector3.Up), at));
+        m._airDropped = true;
+        m._dropDuration = Mathf.Max(dropDuration, 0.2f);
         m.Speed = speed;
         return m;
     }
@@ -300,10 +315,8 @@ public partial class Missile : Node3D
         Orient(0f);
         if (_trail != null) { _trail.Emitting = true; _trail.ResetTrail(); }
         if (_sparks != null) _sparks.Emitting = true;
-        if (_inFlight)
+        if (_inFlight || _airDropped)
         {
-            T = SepTime + 1f;
-            Phase = "cruise";
             if (_trail != null) { _trail.Emitting = false; _trail.QueueFree(); _trail = null; }
             if (_sparks != null) { _sparks.Emitting = false; _sparks = null; }
             if (_flameOuter != null) _flameOuter.Visible = false;
@@ -311,10 +324,26 @@ public partial class Missile : Node3D
             _burnFade = 0f;
             _light?.QueueFree();
             if (_booster != null) _booster.Visible = false;
-            if (_sustTrail != null) _sustTrail.Emitting = true;
-            if (_sustGlow != null) _sustGlow.Emitting = true;
+            if (_model != null)
+                foreach (Node n in _model.FindChildren("*Booster*", "", true, false))
+                    if (n is Node3D b3) b3.Visible = false;
             SetWings(1f);
             Velocity = DirOf(_psi, _gamma) * Speed;
+            if (_airDropped)
+            {
+                Phase = "drop";
+                _dropTimer = 0f;
+                T = SepTime + 1f;
+                if (_sustTrail != null) _sustTrail.Emitting = false;
+                if (_sustGlow != null) _sustGlow.Emitting = false;
+            }
+            else
+            {
+                T = SepTime + 1f;
+                Phase = "cruise";
+                if (_sustTrail != null) _sustTrail.Emitting = true;
+                if (_sustGlow != null) _sustGlow.Emitting = true;
+            }
         }
     }
 
@@ -376,6 +405,24 @@ public partial class Missile : Node3D
         float t = T;
 
         // ---------------------------------------------------------------- propulsion
+        if (Phase == "drop")
+        {
+            _dropTimer += dt;
+            Velocity += Vector3.Down * G * dt;
+            GlobalPosition += Velocity * dt;
+            Speed = Velocity.Length();
+            _psi = Mathf.Atan2(Velocity.X, -Velocity.Z);
+            _gamma = Mathf.Asin(Mathf.Clamp(Velocity.Y / Mathf.Max(Speed, 1f), -1f, 1f));
+            Orient(dt);
+            if (_dropTimer >= _dropDuration)
+            {
+                Phase = "cruise";
+                if (_sustTrail != null) _sustTrail.Emitting = true;
+                if (_sustGlow != null) _sustGlow.Emitting = true;
+                _flightSfx = Sfx.Play(this, Sfx.Flight, Vector3.Zero, attach: true, fadeIn: 1.0f);
+            }
+            return;
+        }
         if (Phase == "tube")
         {
             float s = 0.5f * 70f * t * t;
