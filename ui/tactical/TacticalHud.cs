@@ -62,7 +62,7 @@ public partial class TacticalHud : CanvasLayer
         Overlay.OwnShipClicked += SelectOwnShip;
         Overlay.OwnAircraftClicked += SelectOwnAircraft;
         Overlay.TrackClicked += SelectTrack;
-        Overlay.SeaWaypointClicked += pt => Planner.AddWaypoint(pt);
+        Overlay.SeaWaypointClicked += pt => { if (Planner.AddWaypoint(pt)) UiSfx.PlayWaypoint(this); };
         Overlay.SeaMoveOrderClicked += OnMoveOrder;
         Overlay.PatrolBoxDefined += OnPatrolBoxDefined;
         Overlay.WaypointDragged += (idx, pt) => Planner.MoveWaypoint(idx, pt);
@@ -130,21 +130,39 @@ public partial class TacticalHud : CanvasLayer
             Planner.ExitWaypointMode();
     }
 
-    private void OnMoveOrder(Vector3 seaPt)
+    private void OnMoveOrder(Vector3 seaPt, bool append)
     {
+        bool ordered = false;
         if (SelectedOwnShip != null && IsInstanceValid(SelectedOwnShip) && !SelectedOwnShip.Sunk)
-            SelectedOwnShip.OrderMoveTo(seaPt);
+        {
+            if (append) SelectedOwnShip.AppendMoveWaypoint(seaPt);
+            else SelectedOwnShip.OrderMoveTo(seaPt);
+            ordered = true;
+        }
         else if (SelectedOwnAircraft != null && IsInstanceValid(SelectedOwnAircraft))
-            SelectedOwnAircraft.OrderMoveTo(seaPt);
+        {
+            if (append) SelectedOwnAircraft.AppendMoveWaypoint(seaPt);
+            else SelectedOwnAircraft.OrderMoveTo(seaPt);
+            ordered = true;
+        }
+        if (!ordered) return;
+        if (append) UiSfx.PlayWaypoint(this);
+        else UiSfx.PlayMoveConfirm(this);
     }
 
     private void OnPatrolBoxDefined(Vector3 cornerA, Vector3 cornerB)
     {
         PatrolBoxMode = false;
         if (SelectedOwnShip != null && IsInstanceValid(SelectedOwnShip) && !SelectedOwnShip.Sunk)
+        {
             SelectedOwnShip.OrderPatrolBox(cornerA, cornerB);
+            UiSfx.PlayMoveConfirm(this);
+        }
         else if (SelectedOwnAircraft != null && IsInstanceValid(SelectedOwnAircraft))
+        {
             SelectedOwnAircraft.OrderPatrolBox(cornerA, cornerB);
+            UiSfx.PlayMoveConfirm(this);
+        }
     }
 
     public void SelectTrack(RadarTrack track)

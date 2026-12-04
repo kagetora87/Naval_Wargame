@@ -44,6 +44,13 @@ public partial class RouteRules : Resource, IReadout
     /// Placeholder.</summary>
     [Export] public float TerrainSampleSpacing = 150f;
 
+    [ExportGroup("Air launch")]
+    /// <summary>Effective average glide-slope angle (deg) used to estimate horizontal distance needed for an
+    /// air-launched missile to descend and flare to sea-skimming altitude. Estimate.</summary>
+    [Export(PropertyHint.Range, "3,30,0.5")] public float AirDescentEffectiveAngle = 11.5f;
+    /// <summary>Extra horizontal run (m) for free-fall separation and sea-skim flare pullout after air drop. Estimate.</summary>
+    [Export(PropertyHint.Range, "0,3000,50")] public float AirDescentFlareMargin = 600f;
+
     private static RouteRules _loaded;
 
     public static RouteRules Load()
@@ -55,8 +62,28 @@ public partial class RouteRules : Resource, IReadout
 
     public float CruiseTurnRadius => PlanningSpeed * PlanningSpeed / (Mathf.Max(CruiseTurnG, 0.1f) * Missile.G);
 
+    /// <summary>Horizontal distance (m) an air-launched missile needs to descend from <paramref name="releaseAlt"/>
+    /// and flare to sea-skimming altitude.</summary>
+    public float MinAirDescentRun(float releaseAlt, NsmSettings ws)
+    {
+        float dropH = Mathf.Max(releaseAlt - 8f, 0f);
+        if (dropH < 20f) return 0f;
+        float dropRun = ws != null ? ws.AirDropTime * 190f : 170f;
+        float tanA = Mathf.Tan(Mathf.DegToRad(Mathf.Clamp(AirDescentEffectiveAngle, 2f, 45f)));
+        return dropRun + dropH / tanA + AirDescentFlareMargin;
+    }
+
+    /// <summary>Recommended minimum total route distance (m) for an air-launched missile to reach sea-skim and complete
+    /// a clean terminal seeker run.</summary>
+    public float MinAirLaunchRange(float releaseAlt, NsmSettings ws)
+    {
+        float descent = MinAirDescentRun(releaseAlt, ws);
+        return descent > 0f ? descent + MinFinalLeg : 0f;
+    }
+
     public string Readout() =>
         $"Cruise turn radius {CruiseTurnRadius:0} m at {PlanningSpeed:0} m/s and {CruiseTurnG:0.#} g: a 90° turn needs " +
         $"{CruiseTurnRadius:0} m of each leg.\nFinal leg ≥ {MinFinalLeg:0} m; friendly clearance {FriendlyClearance:0} m; " +
-        $"land above {TerrainHeight:0.#} m every {TerrainSampleSpacing:0} m.";
+        $"land above {TerrainHeight:0.#} m every {TerrainSampleSpacing:0} m.\n" +
+        $"Air drop from 850 m needs ≥ {MinAirDescentRun(850f, null) / 1000f:0.1} km to sea-skim ({MinAirLaunchRange(850f, null) / 1000f:0.1} km recommended).";
 }

@@ -174,6 +174,43 @@ public static class P8SelfTest
                     Check(hitEnemy, "Air-launched Pop-Up Harpoon dove onto and HIT EnemyCruiser (no splash short, no overfly)");
                 }
             }
+
+            // 6. Air-launch descent range feasibility warnings in RouteAnalyzer
+            p8.GlobalPosition = new Vector3(0f, 850f, 0f);
+            var closeEnemy = new Ship { Name = "CloseEnemy", Side = 1, Position = new Vector3(0f, 0f, -2500f), Speed = 0f, Length = 150f, Beam = 20f, RadarPath = "res://sensors/radar/classes/lcs2_radar.tres" };
+            world.AddChild(closeEnemy);
+            TrackFiles.Report(0, RadarEcho.For(closeEnemy), new RadarReturn { Db = 25f, Range = 2500f, CrossSection = 1000f, Blocked = "" },
+                closeEnemy.GlobalPosition, 20f, "AN/APY-10", null, p8);
+            var closeTrack = TrackFiles.Find(0, closeEnemy);
+            var shortIssues = NavalWargame.Ui.Tactical.RouteAnalyzer.Analyze(p8, NsmSettings.Harpoon, MissileLaunchMode.Rbl, closeTrack, Array.Empty<Vector3>(), Vector3.Forward, 40000f);
+            string diag = $"track={(closeTrack != null ? closeTrack.Name : "null")}, alt={p8.GlobalPosition.Y:0}, minSea={RouteRules.Load().MinAirDescentRun(p8.GlobalPosition.Y, NsmSettings.Harpoon):0}, issues={string.Join(",", shortIssues.ConvertAll(x => x.ShortTag))}";
+            Check(shortIssues.Exists(i => i.Severity == NavalWargame.Ui.Tactical.RouteIssueSeverity.Danger && i.ShortTag == "TOO CLOSE / ALT"),
+                $"RouteAnalyzer flags TOO CLOSE / ALT Danger when 850 m P-8 plans 2.5 km Harpoon shot ({diag})");
+            var longIssues = NavalWargame.Ui.Tactical.RouteAnalyzer.Analyze(p8, NsmSettings.Harpoon, MissileLaunchMode.Rbl, track, Array.Empty<Vector3>(), Vector3.Forward, 40000f);
+            Check(!longIssues.Exists(i => i.ShortTag == "TOO CLOSE / ALT"),
+                "RouteAnalyzer clears TOO CLOSE / ALT on 10 km P-8 Harpoon shot");
+
+            // 7. Shift+RMB queued movement waypoints on Aircraft & Ship
+            p8.OrderMoveTo(new Vector3(0f, 0f, -600f));
+            p8.AppendMoveWaypoint(new Vector3(1200f, 0f, -600f));
+            Check(p8.MoveWaypoints.Count == 2, $"P-8A queued 2 movement waypoints ({p8.MoveWaypoints.Count})");
+            for (int i = 0; i < 200 && p8.MoveWaypoints.Count > 1; i++) p8._Process(0.05);
+            Check(p8.MoveWaypoints.Count == 1 && p8.MoveWaypoints[0].X > 1000f,
+                $"P-8A advanced to second queued movement waypoint (remaining={p8.MoveWaypoints.Count})");
+
+            var wpShip = new Ship { Name = "TestLcs", Side = 0, Position = Vector3.Zero, Speed = 20f, Length = 127f, Beam = 31f };
+            world.AddChild(wpShip);
+            wpShip.OrderMoveTo(new Vector3(0f, 0f, -120f));
+            wpShip.AppendMoveWaypoint(new Vector3(500f, 0f, -120f));
+            Check(wpShip.MoveWaypoints.Count == 2, $"Ship queued 2 movement waypoints ({wpShip.MoveWaypoints.Count})");
+            for (int i = 0; i < 300 && wpShip.MoveWaypoints.Count > 1; i++) wpShip._Process(0.05);
+            Check(wpShip.MoveWaypoints.Count == 1 && wpShip.MoveWaypoints[0].X > 400f,
+                $"Ship advanced to second queued movement waypoint (remaining={wpShip.MoveWaypoints.Count})");
+
+            // 8. UI SFX settings & organized asset paths
+            var sfx = NavalWargame.Ui.Tactical.UiSfxSettings.Load();
+            Check(sfx.Enabled && ResourceLoader.Exists(sfx.ClickSound) && ResourceLoader.Exists(sfx.WaypointSound) && ResourceLoader.Exists(sfx.MoveSound),
+                "UiSfxSettings loads and all 3 UI audio clips exist in res://assets/audio/ui/");
         }
         finally
         {

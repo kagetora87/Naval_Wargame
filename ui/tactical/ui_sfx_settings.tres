@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UiSfxSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/tactical/UiSfxSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "UI sound effects"
+Enabled = true
+ClickDb = -8.0
+WaypointDb = -6.0
+MoveDb = -6.0
+PitchJitter = 0.025
+ClickSound = "res://assets/audio/ui/ui_click.mp3"
+WaypointSound = "res://assets/audio/ui/waypoint_place.mp3"
+MoveSound = "res://assets/audio/ui/move_confirm.mp3"

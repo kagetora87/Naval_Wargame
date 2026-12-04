@@ -136,6 +136,10 @@ public partial class OwnShipConsole : PanelContainer
         fnRow.AddChild(_btnFireMission);
         root.AddChild(fnRow);
 
+        var moveHint = S.MakeLabel("RMB sea: Move · Shift+RMB: Queue Waypoint", 10, S.TextDim);
+        moveHint.HorizontalAlignment = HorizontalAlignment.Center;
+        root.AddChild(moveHint);
+
         Visible = false;
     }
 

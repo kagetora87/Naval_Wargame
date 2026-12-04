@@ -78,8 +78,9 @@ public partial class Aircraft : Node3D
     public bool Link16Enabled = true;
     public int RadarScans { get; private set; }
 
-    // RTS Orders
-    public Vector3? MoveTarget { get; private set; }
+    // RTS Orders (queued movement waypoints + Combat Patrol Box)
+    public readonly List<Vector3> MoveWaypoints = new();
+    public Vector3? MoveTarget => MoveWaypoints.Count > 0 ? MoveWaypoints[0] : null;
     public Rect2? PatrolBox { get; private set; }
     public Vector3[] PatrolCorners { get; private set; }
     public int PatrolIndex { get; private set; }
@@ -93,7 +94,8 @@ public partial class Aircraft : Node3D
             if (PendingFire != null)
                 return _inFireWindow ? $"DROPPING HARPOON ({PendingFire.RemainingRounds} LEFT)" : "ALIGNING FIRE ANGLE";
             if (PatrolBox.HasValue) return "SURFACE PATROL";
-            if (MoveTarget.HasValue) return _orbitingMove ? "ORBITING WAYPOINT" : "TRANSITING";
+            if (MoveWaypoints.Count > 1) return $"TRANSITING ({MoveWaypoints.Count} WPs)";
+            if (MoveWaypoints.Count == 1) return _orbitingMove ? "ORBITING WAYPOINT" : "TRANSITING";
             return "ORBITING";
         }
     }
@@ -159,12 +161,24 @@ public partial class Aircraft : Node3D
         ApplyTransform();
     }
 
-    /// <summary>RTS Move Order: fly to <paramref name="seaPos"/> and orbit on station.</summary>
+    /// <summary>RTS Move Order: replace current movement orders, fly to <paramref name="seaPos"/> and orbit on station.</summary>
     public void OrderMoveTo(Vector3 seaPos)
     {
         PatrolBox = null;
         PatrolCorners = null;
-        MoveTarget = seaPos with { Y = 0f };
+        MoveWaypoints.Clear();
+        MoveWaypoints.Add(seaPos with { Y = 0f });
+        _orbitingMove = false;
+        _orbitCenter = seaPos with { Y = 0f };
+    }
+
+    /// <summary>Shift+Right-Click Move Waypoint: append <paramref name="seaPos"/> to the aircraft's movement sequence.</summary>
+    public void AppendMoveWaypoint(Vector3 seaPos)
+    {
+        PatrolBox = null;
+        PatrolCorners = null;
+        if (_orbitingMove) MoveWaypoints.Clear();
+        MoveWaypoints.Add(seaPos with { Y = 0f });
         _orbitingMove = false;
         _orbitCenter = seaPos with { Y = 0f };
     }
@@ -201,7 +215,7 @@ public partial class Aircraft : Node3D
             if (d < bestD) { bestD = d; best = i; }
         }
         PatrolIndex = best;
-        MoveTarget = null;
+        MoveWaypoints.Clear();
         _orbitingMove = false;
     }
 
@@ -278,14 +292,23 @@ public partial class Aircraft : Node3D
             return HeadingOf(PatrolCorners[PatrolIndex] - flatPos);
         }
 
-        if (MoveTarget is Vector3 mt)
+        if (MoveWaypoints.Count > 0)
         {
+            Vector3 mt = MoveWaypoints[0];
             float d = flatPos.DistanceTo(mt);
             if (!_orbitingMove && d < arrive)
             {
-                _orbitingMove = true;
-                _orbitCenter = mt;
-                _orbitAngle = Mathf.Atan2(flatPos.Z - mt.Z, flatPos.X - mt.X);
+                if (MoveWaypoints.Count > 1)
+                {
+                    MoveWaypoints.RemoveAt(0);
+                    mt = MoveWaypoints[0];
+                }
+                else
+                {
+                    _orbitingMove = true;
+                    _orbitCenter = mt;
+                    _orbitAngle = Mathf.Atan2(flatPos.Z - mt.Z, flatPos.X - mt.X);
+                }
             }
             if (!_orbitingMove)
                 return HeadingOf(mt - flatPos);
