@@ -49,3 +49,12 @@ fired). Firing axis = round -> muzzle. Works on any ship model with these names.
   through it, and keeping the tube that leaves the ship furthest from that line.
 - A real-size cloud is a few pixels from RTS height; readability needs a deliberate boost (settings `FarBoost`).
 - Integrate a short ballistic arc exactly (p0 + v0 t - g t^2/2): Euler drift put bursts 4 m low.
+- Sprites on a 2x2 atlas (`chaff_haze.png`) must set `atlas_grid` 2 on every material that uses it; the smoke
+  shader's default of 4 shows a quarter of each wisp with straight cut edges ("semi-transparent squares").
+- Thin wisp textures need alpha falling to exactly zero before the tile edge (tools/fx/chaffgen.py radial window).
+- Tiny additive sprites: no mipmaps (an averaged thin needle samples near black), and thin them out with distance
+  once they hit their minimum on-screen size (fx_chaff `keep_dist`), or a far cloud adds up to one white star.
+- Thin lit veils: give them a self-lit floor (`HazeGlowFloor`) so the shadow side never reads as a dark smudge, and
+  forward scatter toward the sun (`HazeSunScatter`) so they still show against the sea's sun glitter.
+- The cloud renderer cannot fit even two cloud shots in 2 minutes on a slow day; check look fixes on the PC
+  (`SHOTS=d,g,h CHAFF_RUN=cloud` takes ~20 s there).
