@@ -68,3 +68,30 @@ whole model can be changed by editing numbers.
   `matrix_world`.
 - Export glTF + separate PNGs, not GLB: Godot extracts GLB-embedded images to new files, which doubles the repo size.
 - Sunlit haze grey clips to white in game at about sRGB 150. About 128,126,120 (warm) reads like the photos.
+
+## Second ship: Arleigh Burke Flight IIA (tools/blender/ddg51)
+
+Rebuilt from 3 photos after a critic rejected an outside blockout (wrong variant, primitives). Same steps,
+with these changes that later ships should copy:
+
+- **Coordinates.** Build directly in Blender = spec space (+Y bow, +X starboard, +Z up, Z 0 waterline). Godot's
+  glTF import gives the same frame as the LCS 2, and there is no axis conversion to get wrong.
+- **`ddglib.py`.** Station table with monotone cubic interpolation (`pchip`), `section(y)` with a constant
+  point count (V forward, U amidships, flat aft; knuckle crisp forward and fading aft; cambered deck),
+  `hull_hb(y, z)` so deckhouse walls can sit flush on the deck edge, `yloft` deckhouse blocks lofted along Y
+  (tumblehome lean, chamfered ends by shrinking the end stations, raked end faces), `Part.lathe/dome/plate`.
+- **Transom.** The first hull ring is a full section moved onto the raked transom plane (`transom_y(z)`),
+  capped; the stem collapses to a 0.1 m strip so the loft keeps one topology.
+- **Text in textures.** The cloud `bpy` module has no GPU, so the Workbench text render fails;
+  `texgen.py` draws hull numbers and the transom name with PIL (falls back to Blender on a desktop).
+- **Unique deck maps.** Foredeck (gun circle, VERTREP box) and flight deck (circle, lineup, foul line) get
+  their own UV modes in `finish.py`; transom faces get `M_Transom`.
+- **Sweep check baseline.** `sweep_check.py` records the contacts in the stowed pose first and reports only
+  new ones, so pedestals standing on decks need no exclusion lists.
+- **Fine parts.** Builders mark small parts with `fine(...)`; `post.py` renames them `Fine_*`, and
+  `ModelRig.Fine`/`NoShadow` hide them past 450 m and keep them out of sun shadows (generic, no per-ship list).
+- **Cloud build.** `pip install bpy`, then `BLENDER="python3 ../bpy_cli.py" ./build.sh`. AO 4096 at 24
+  samples takes about 10 minutes on the cloud CPU (2048/16 about 2 minutes for look checks).
+- **Captures.** `-- --ddg51` swaps ship 0 for the DDG; `-- --capture-ddg51 <tag>` (SHOTS=a..m) gives the
+  three reference angles, RTS heights, far LOD, close-ups and a trained/hangars-open pose. The ocean scene
+  does not reach the first shot within the 2-minute limit on the cloud, so captures run on Takeru's PC.

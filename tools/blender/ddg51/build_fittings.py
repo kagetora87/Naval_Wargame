@@ -166,7 +166,7 @@ def ciws(name, base):
     eob = e.build(parent=tob, pivot=(bx, by, pz))
     empty(name + "_Muzzle", (bx, by + 1.75, pz - 0.35), eob)
 
-ciws("CIWS_Aft", (0, -32.8, 14.5))
+ciws("CIWS_Aft", (0, -32.8, 12.8))
 # forward CIWS (DDG-80 fit) on a pedestal at the front of the 02 level
 ped = Part("CIWS_Fwd_Pedestal")
 ped.rings([[(-1.7, y, 11.9), (1.7, y, 11.9), (1.45, y, 14.4), (-1.45, y, 14.4)] for y in (33.1, 36.4)], "M_Super")
@@ -202,8 +202,8 @@ def spg62(name, base, stow_aft=False):
     e.build(parent=tob, pivot=(bx, by, pz))
 
 spg62("SPG62_Fwd", (0, 24.4, 21.2))
-spg62("SPG62_Aft_P", (0, -27.0, 20.5))      # forward, upper of the tandem pair
-spg62("SPG62_Aft_S", (0, -29.8, 19.0))      # aft, lower
+spg62("SPG62_Aft_P", (0, -27.45, 19.0))      # forward, upper of the tandem pair
+spg62("SPG62_Aft_S", (0, -29.95, 16.8))      # aft, lower
 
 # forward director pedestal on the bridge roof
 dp = Part("Director_Fwd_Pedestal")
@@ -279,42 +279,50 @@ for s in (-1, 1):
     b2 = Vector((s * 4.5, pole_at(36).y - 0.4, 35.9))
     hy.cyl(b2, Vector((s * 3.5, 22.0, 20.2)), 0.012, "M_Metal", seg=3)
     hy.cyl((s * 6.5, pole_at(30).y - 0.4, 30.9), (s * 6.6, pole_at(30).y - 0.4, 37.5), 0.03, "M_Fit", r1=0.012, seg=4)
-for x, y, z in ((2.4, 4.4, 22.75), (-2.4, 4.4, 22.75), (2.4, -22.8, 21.75), (-2.4, -22.8, 21.75), (5.0, -29.0, 17.15), (-5.0, -29.0, 17.15)):
+for x, y, z in ((2.4, 4.4, 22.75), (-2.4, 4.4, 22.75), (2.4, -22.8, 21.75), (-2.4, -22.8, 21.75), (4.2, -24.0, 14.45), (-4.2, -24.0, 14.45)):
     hy.cyl((x, y, z), (x, y, z + 8.0), 0.035, "M_Fit", r1=0.012, seg=4)
 fine(hy.build(parent=ROOT))
 
 # ================================================================== stacks: uptake clusters and louvred intakes
 st = Part("Stacks")
-for cy, top in ((6.6, 22.5), (-20.6, 21.5)):
-    for x, dy, r in ((-1.3, 0.9, 0.95), (1.3, 0.9, 0.95), (-0.75, -1.5, 0.45), (0.75, -1.5, 0.45)):
-        b = Vector((x, cy + dy, top - 0.3)); t = b + Vector((0, -math.tan(math.radians(10)) * 2.9, 2.9))
-        rings = []
-        ax = (t - b).normalized()
-        for (rr, h) in ((r, 0.0), (r, 2.72), (r + 0.07, 2.78), (r + 0.07, 2.9), (r - 0.08, 2.9), (r - 0.08, 2.2)):
-            c = b + ax * h
-            rings.append([c + Vector((rr * math.cos(2 * math.pi * i / 20), rr * math.sin(2 * math.pi * i / 20), 0)) for i in range(20)])
-        st.rings(rings, "M_Exhaust", cap0=False, cap1=True, smooth=True)
-    # stack top cap plate (raised rim round the cluster)
-    plan = [(-2.6, cy - 2.6), (2.6, cy - 2.6), (2.6, cy + 2.2), (1.8, cy + 2.6), (-1.8, cy + 2.6), (-2.6, cy + 2.2)]
+def bell(part, c, r):
+    """Flared, ribbed exhaust bell (refs: ribbed trumpet uptakes): hollow, dark inside."""
+    prof = [(r, 0.0), (r * 0.9, 0.7), (r * 0.92, 1.4), (r * 1.05, 2.1), (r * 1.2, 2.55), (r * 1.24, 2.7),
+            (r * 1.12, 2.7), (r * 0.98, 2.2), (r * 0.82, 1.4), (r * 0.78, 1.0), (0.0, 1.0)]
+    part.lathe(prof, c, "M_Exhaust", seg=24)
+    cx, cy, cz = c
+    for k in range(10):
+        a = 2 * math.pi * (k + 0.5) / 10
+        ca, sa = math.cos(a), math.sin(a)
+        pts = [(rr + 0.04, h) for rr, h in prof[:5]]
+        for (r0, h0), (r1, h1) in zip(pts[:-1], pts[1:]):
+            part.cyl((cx + r0 * ca, cy + r0 * sa, cz + h0), (cx + r1 * ca, cy + r1 * sa, cz + h1), 0.05, "M_Exhaust", seg=4)
+EXH = []
+for cy, top in ((6.7, 22.5), (-20.3, 21.5)):
+    # fore-aft triple: two gas-turbine bells with the smaller generator bell between them
+    for dy, r in ((2.3, 1.0), (0.0, 0.68), (-2.3, 1.0)):
+        bell(st, (0.0, cy + dy, top + 0.25), r)
+        if r > 0.9:
+            EXH.append((0.0, cy + dy, top + 2.95))
+    plan = [(-2.0, cy - 3.9), (2.0, cy - 3.9), (2.4, cy - 3.3), (2.4, cy + 3.3), (2.0, cy + 3.9), (-2.0, cy + 3.9), (-2.4, cy + 3.3), (-2.4, cy - 3.3)]
     st.prism(plan, top - 0.05, top + 0.3, "M_Super", lean=8)
-# louvred intake panels on the stack house sides (leaning with the wall, proud 0.06)
-for (y0, y1, z0, z1, xb, zb) in ((3.6, 9.4, 17.0, 20.6, 6.6, 11.9), (-23.4, -17.6, 16.2, 19.6, 8.2, 8.95)):
+# louvred intake panels on the stack house sides (leaning with the wall, proud 0.06): (y0, y1, z0, z1, xb, zb)
+for (y0, y1, z0, z1, xb, zb) in ((3.6, 9.8, 15.0, 19.8, 5.4, 9.0), (-23.4, -17.4, 15.6, 19.4, 5.0, 14.3),
+                                  (-24.5, -13.0, 10.4, 13.2, 5.8, 6.2)):
+    n = 3 if y1 - y0 < 8 else 4
     for s in (-1, 1):
-        for k in range(3):
-            yc = y0 + (y1 - y0) * (k + 0.5) / 3
+        for k in range(n):
+            yc = y0 + (y1 - y0) * (k + 0.5) / n
             zc = (z0 + z1) / 2
-            if zb == 8.95 and zc > 17.2:
-                xw = 6.4 - T10 * (zc - 17.0)
-            else:
-                xw = xb - T10 * (zc - zb)
-            st.box((s * (xw + 0.03), yc, zc), (0.06, (y1 - y0) / 3 - 0.25, z1 - z0), "M_Louvre", roll=-s * 10)
+            xw = xb - T10 * (zc - zb)
+            st.box((s * (xw + 0.03), yc, zc), (0.06, (y1 - y0) / n - 0.25, z1 - z0), "M_Louvre", roll=-s * 10)
 st.build(parent=ROOT)
-for i, (x, y, z) in enumerate(((-1.3, 7.5, 24.0), (1.3, 7.5, 24.0), (-1.3, -19.7, 23.0), (1.3, -19.7, 23.0))):
-    empty(f"Exhaust_GT_{i + 1}", (x, y - 0.3, z), ROOT)
+for i, (x, y, z) in enumerate(EXH):
+    empty(f"Exhaust_GT_{i + 1}", (x, y, z), ROOT)
 
 # ================================================================== domes, EW, decoys
 dm = Part("Domes")
-for x, y, z, r, h in ((4.6, 18.3, 19.9, 0.75, 1.0), (-4.6, 18.3, 19.9, 0.75, 1.0), (5.0, -13.3, 17.2, 0.5, 0.6), (-5.0, -13.3, 17.2, 0.5, 0.6)):
+for x, y, z, r, h in ((4.6, 18.3, 19.9, 0.75, 1.0), (-4.6, 18.3, 19.9, 0.75, 1.0), (3.0, -12.6, 14.4, 0.5, 0.6), (-3.0, -12.6, 14.4, 0.5, 0.6)):
     dm.lathe([(0.35, 0.0), (0.35, 0.7), (0.0, 0.7)], (x, y, z), "M_Fit", seg=12)
     dm.dome((x, y, z + 0.7 + 0.9), r, h, "M_Radome", skirt=0.9, seg=24)
 dm.build(parent=ROOT)
@@ -330,7 +338,7 @@ ew.build(parent=ROOT)
 sr = Part("SRBOC")
 for s in (-1, 1):
     for y in (8.0, 10.6):
-        x = s * 7.6; z = 11.95
+        x = s * 7.3; z = 9.1
         sr.box((x, y, z + 0.25), (1.1, 1.1, 0.5), "M_Fit", bevel=0.08)
         for k in range(6):
             row = k // 3; col = k % 3
@@ -366,21 +374,27 @@ def rhib(part, cx, cy, cz, L=7.0, B=2.6):
         part.box((cx, yy, cz - 0.25), (B * 0.8, 0.25, 0.5), "M_Fit")
 
 bt = Part("Boats")
-rhib(bt, 2.7, -8.0, 9.4)
-rhib(bt, 5.7, -8.0, 9.4)
+# two RHIBs in cradles on the starboard 01 deck beside the aft deckhouse, davit between them
+rhib(bt, 7.6, -23.4, 6.55)
+rhib(bt, 7.6, -14.6, 6.55)
 # life raft canister racks (white capsules, 4 per rack)
-for x, y, z, side in ((8.9, -9.0, 9.1, 1), (-8.9, -6.4, 9.1, -1), (-8.9, -9.8, 9.1, -1), (8.0, -45.0, 11.8, 1), (-8.0, -45.0, 11.8, -1)):
+for x, y, z, side in ((8.9, -2.0, 6.25, 1), (-8.9, -6.4, 6.25, -1), (-8.9, -9.8, 6.25, -1), (8.0, -46.0, 9.1, 1), (-8.0, -46.0, 9.1, -1)):
     bt.box((x, y, z + 0.15), (0.9, 2.9, 0.3), "M_Fit")
     for k in range(4):
         yy = y - 1.2 + 0.8 * k
         bt.lathe([(0.0, -0.6), (0.18, -0.58), (0.3, -0.45), (0.3, 0.45), (0.18, 0.58), (0.0, 0.6)], (x, yy, z + 0.6), "M_White", seg=12, axis='Y', yaw=90)
 fine(bt.build(parent=ROOT))
-mount("Davit_S", (8.3, -11.4, 9.1))
+DV = (8.7, -19.0, 6.25)
+mount("Davit_S", DV)
 dv = Part("Davit_S_Train")
-dv.lathe([(0.4, 0.0), (0.4, 0.3), (0.22, 0.4), (0.18, 4.5), (0.0, 4.5)], (8.3, -11.4, 9.1), "M_Fit", seg=12)
-dv.box((8.3 - 2.3, -11.4, 13.4), (5.0, 0.35, 0.45), "M_Fit", bevel=0.06, roll=8)
-dv.cyl((8.3 - 4.7, -11.4, 14.2), (8.3 - 4.7, -11.4, 11.8), 0.015, "M_Metal", seg=3)
-dv.build(parent=bpy.data.objects["Davit_S"], pivot=(8.3, -11.4, 9.1))
+dx, dy, dz = DV
+dv.lathe([(0.38, 0.0), (0.38, 0.3), (0.22, 0.4), (0.18, 3.6), (0.0, 3.6)], DV, "M_Fit", seg=12)
+# jib stows fore-aft along the deck edge (pointing forward over the forward boat); trains outboard 0..180
+dv.box((dx, dy + 2.1, 3.55 + dz), (0.35, 4.6, 0.42), "M_Fit", bevel=0.06)
+dv.cyl((dx, dy + 0.4, dz + 2.4), (dx, dy + 1.8, dz + 3.4), 0.1, "M_Fit", seg=6)                  # brace
+dv.lathe([(0.2, -0.1), (0.2, 0.1), (0.0, 0.1)], (dx, dy + 4.3, dz + 3.3), "M_Fit", seg=10, axis='Y')  # sheave
+dv.cyl((dx, dy + 4.3, dz + 3.2), (dx, dy + 4.3, dz + 1.6), 0.015, "M_Metal", seg=3)
+dv.build(parent=bpy.data.objects["Davit_S"], pivot=DV)
 
 # ================================================================== Mk 32 torpedo tubes and Mk 38 guns
 def torpedo(name, base, s):
@@ -417,8 +431,13 @@ def mk38(name, base):
     eob = e.build(parent=tob, pivot=(bx, by, pz))
     empty(name + "_Muzzle", (bx, by + 2.6, pz), eob)
 
-mk38("Mk38_P", (-8.4, -2.4, 9.1))
-mk38("Mk38_S", (8.4, -2.6, 9.1))
+# Mk 38s on raised gun tubs in the midships well (clear the lifelines at full depression)
+mp38 = Part("Mk38_Pedestals")
+for bx, by in ((-8.2, -3.2), (8.2, -6.5)):
+    mp38.lathe([(1.05, 0.0), (1.05, 0.55), (0.0, 0.55)], (bx, by, 6.25), "M_Super", seg=20)
+mp38.build(parent=ROOT)
+mk38("Mk38_P", (-8.2, -3.2, 6.8))
+mk38("Mk38_S", (8.2, -6.5, 6.8))
 
 # ================================================================== forecastle gear: anchors, windlasses, chain, bollards, chocks
 fc = Part("Forecastle")
@@ -487,15 +506,22 @@ for s in (-1, 1):
     pts = [(s * (HB_DE(y) - 0.12), y, deck_z(y) + 0.05) for y in np.arange(35.0, 76.5, 3.0)]
     lifeline(pts)
     # 01 level walkway between the masses (top edge of the midships block)
-    pts = [(s * (HB_DE(y) - 0.2 - T10 * 2.85 - 0.08), y, 9.1) for y in np.arange(-30.0, 0.5, 3.0)]
+    for y0, y1 in ((-52.6, -25.0), (0.0, 14.2)):
+        pts = [(s * (HB_DE(y) - 0.2 - T10 * 2.85 - 0.08), y, 9.1) for y in np.linspace(y0, y1, int((y1 - y0) / 3) + 1)]
+        lifeline(pts)
+    # main deck edge along the midships well, and across the well ends on the 01 deck
+    pts = [(s * (HB_DE(y) - 0.12), y, deck_z(y) + 0.05) for y in np.linspace(-25.0, 0.0, 9)]
     lifeline(pts)
+    for y in (-25.08, 0.08):
+        lifeline([(s * 6.2, y, 9.1), (s * (HB_DE(y) - 0.2 - T10 * 2.85 - 0.1), y, 9.1)])
     # 02 level ledge round the forward deckhouse
-    pts = [(s * (HB_DE(y) - 0.2 - T10 * 5.85 - 0.08), y, 12.0) for y in np.arange(1.0, 31.5, 3.0)]
+    pts = [(s * (HB_DE(y) - 0.2 - T10 * (12.15 - deck_z(y)) - 0.08), y, 12.0) for y in np.arange(14.6, 31.2, 3.0)]
     lifeline(pts, h=1.0)
+    lifeline([(s * (7.4 - T10 * 3.0 - 0.08), y, 12.0) for y in np.linspace(1.8, 14.2, 5)], h=1.0)
 fine(ll.build(parent=ROOT))
 nt = Part("FlightDeck_Nets")
 for s in (-1, 1):
-    ys = np.arange(-53.0, -77.0, -3.0)
+    ys = np.arange(-57.0, -77.0, -3.0)
     for y0, y1 in zip(ys[:-1], ys[1:]):
         xa = HB_DE(y0) - 0.05; xb = HB_DE(y1) - 0.05
         out = Vector((s * math.sin(math.radians(15)), 0, math.cos(math.radians(15))))
@@ -519,20 +545,60 @@ fine(nt.build(parent=ROOT))
 hd = Part("Hangar_Frames")
 for s in (-1, 1):
     cx = s * 6.6
-    hd.box((cx, -53.12, 9.35), (5.6, 0.25, 0.5), "M_Fit")
+    hd.box((cx, -53.12, 8.6), (5.6, 0.25, 0.5), "M_Fit")
     for dx in (-2.8, 2.8):
-        hd.box((cx + dx, -53.12, 6.4), (0.3, 0.25, 5.4), "M_Fit")
+        hd.box((cx + dx, -53.12, 6.1), (0.3, 0.25, 4.9), "M_Fit")
     for dx in (-1.6, 0.0, 1.6):
-        hd.box((cx + dx, -53.1, 9.75), (0.5, 0.2, 0.18), "M_White")                              # flood lights
-hd.box((0, -53.05, 7.4), (2.4, 0.1, 0.9), "M_Glass")                                             # LSO station window
+        hd.box((cx + dx, -53.1, 8.95), (0.5, 0.2, 0.16), "M_White")                              # flood lights
+hd.box((0, -53.05, 7.0), (2.4, 0.1, 0.9), "M_Glass")                                             # LSO station window
 hd.build(parent=ROOT)
 for s, nm in ((-1, "Hangar_Door_P_Roll"), (1, "Hangar_Door_S_Roll")):
     cx = s * 6.6
     d = Part(nm)
-    for k in range(8):
-        z1 = 9.1 - k * 0.675; z0 = z1 - 0.66
+    for k in range(7):
+        z1 = 8.35 - k * 0.675; z0 = z1 - 0.66
         d.box((cx, -52.75, (z0 + z1) / 2), (5.0, 0.12, 0.66), "M_Fit", bevel=0.03)
-    d.build(parent=ROOT, pivot=(cx, -52.75, 9.1))
+    d.build(parent=ROOT, pivot=(cx, -52.75, 8.35))
+
+
+# ================================================================== watertight doors and hatches on the deckhouse walls
+dr = Part("Doors")
+def wall_door(s, y, xb, z0, zd, lean=10.0, w=0.9, h=1.85):
+    """Door on a side wall leaning inboard by `lean`; xb = wall half-width at z0; zd = door sill height."""
+    t = math.tan(math.radians(lean))
+    zc = zd + h / 2
+    x = xb - t * (zc - z0)
+    n = Vector((s * math.cos(math.radians(lean)), 0, math.sin(math.radians(lean))))
+    up = Vector((-s * math.sin(math.radians(lean)), 0, math.cos(math.radians(lean))))
+    c = Vector((s * x, y, zc))
+    r = 0.12
+    rounded = []
+    for cx, cy, a0 in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90), (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
+        for k in range(3):
+            a = math.radians(a0 + 45 * k)
+            rounded.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    plate(dr, c, n, offset_poly(rounded, -0.07), 0.03, "M_Fit", up=up)          # frame
+    plate(dr, c + n * 0.03, n, rounded, 0.03, "M_Fit", up=up)                     # leaf
+    for dv in (-0.55, 0.0, 0.55):                                                 # dogs / handles
+        hp = c + n * 0.06 + up * dv + Vector((0, 0.32, 0))
+        dr.box(hp, (0.06, 0.16, 0.05), "M_Metal")
+for s_ in (-1, 1):
+    for y in (6.0, 24.0):
+        dz = deck_z(y)
+        wall_door(s_, y, HB_DE(y) - 0.20, dz - 0.15, dz + 0.25)
+    for y in (-30.0, -33.0):
+        wall_door(s_, y, HB_DE(y) - 0.20, 6.25, 6.6, w=0.85, h=1.75)
+    wall_door(s_, -27.6, 5.8, 6.2, 9.2)
+# hatch and ladder on the SPY block side up to the bridge wings
+for s_ in (-1, 1):
+    x = 7.6 - T10 * (13.0 - 11.9)
+    for k in range(9):
+        z = 12.4 + k * 0.5
+        xw = 7.6 - T10 * (z - 11.9) + 0.18
+        dr.cyl((s_ * xw, 22.3, z), (s_ * xw, 22.9, z), 0.025, "M_Metal", seg=5)
+    for yy in (22.3, 22.9):
+        dr.cyl((s_ * (7.6 - T10 * 0.5 + 0.18), yy, 12.2), (s_ * (7.6 - T10 * 4.6 + 0.18), yy, 16.6), 0.035, "M_Metal", seg=5)
+dr.build(parent=ROOT)
 
 import json
 ROOT["fine_parts"] = json.dumps(FINE)

@@ -19,7 +19,7 @@ def box_cut(target, name, x0, x1, y0, y1, z0, z1):
 
 hg = bpy.data.objects["Super_Hangars"]
 for s in (-1, 1):
-    box_cut(hg, "bay", s * 6.6 - 2.5, s * 6.6 + 2.5, -53.5, -41.0, 3.6, 9.05)
+    box_cut(hg, "bay", s * 6.6 - 2.5, s * 6.6 + 2.5, -53.5, -41.0, 3.6, 8.4)
 
 def assign(ob, rule):
     me = ob.data
@@ -52,13 +52,13 @@ def super_rule(f, cur):
     if n.z > 0.7:
         return "M_Deck"
     return "M_Super"
-for nm in ("Super_Fwd", "Super_Mid", "Super_Aft", "Super_Hangars", "Super_BridgeWings", "Super_CIWSPlatform",
-           "CIWS_Fwd_Pedestal", "Director_Fwd_Pedestal", "Super_Breakwater"):
+for nm in ("Super_Fwd", "Super_Mid", "Super_Aft", "Super_Hangars", "Super_BridgeWings", "Super_HangarFairing",
+           "CIWS_Fwd_Pedestal", "Director_Fwd_Pedestal", "Super_Breakwater", "Mk38_Pedestals"):
     assign(bpy.data.objects[nm], super_rule)
 
 def hangar_rule(f, cur):
     c = f.calc_center_median(); n = f.normal
-    if abs(abs(c.x) - 6.6) < 2.52 and -53.4 < c.y < -40.9 and 3.6 < c.z < 9.1 and not (n.y < -0.9 and c.y < -52.95):
+    if abs(abs(c.x) - 6.6) < 2.52 and -53.4 < c.y < -40.9 and 3.6 < c.z < 8.45 and not (n.y < -0.9 and c.y < -52.95):
         return "M_Interior"
     return super_rule(f, cur)
 assign(bpy.data.objects["Super_Hangars"], hangar_rule)

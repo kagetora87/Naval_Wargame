@@ -235,7 +235,7 @@ print("AO baked")
 FAR_SRC = ["Hull", "Super_Fwd", "Super_Bridge", "Super_Mid", "Super_Aft", "Super_Hangars", "Super_Breakwater", "Mast", "Stacks",
            "Domes", "Mk45_Train", "Mk45_Elev", "VLS_Fwd_Deck", "VLS_Aft_Deck", "SPY_Faces", "SPS67_Rot", "CIWS_Aft_Train",
            "CIWS_Aft_Elev", "CIWS_Fwd_Train", "CIWS_Fwd_Elev", "CIWS_Fwd_Pedestal", "SPG62_Fwd_Elev", "SPG62_Aft_P_Elev",
-           "SPG62_Aft_S_Elev", "Director_Fwd_Pedestal", "Super_BridgeWings"]
+           "SPG62_Aft_S_Elev", "Director_Fwd_Pedestal", "Super_BridgeWings", "Super_HangarFairing"]
 copies = []
 for n in FAR_SRC:
     o = bpy.data.objects.get(n)

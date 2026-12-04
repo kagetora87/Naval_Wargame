@@ -10,6 +10,6 @@ echo "$OUT" | grep -q "TOTAL TRIS" || { echo "run_all failed:"; echo "$OUT" | ta
 [ "$1" = "notex" ] || $B -b --factory-startup --python texgen.py -- "$HERE/tex" 2>&1 | grep -E "DONE|Error|Traceback" || true
 $B -b ddg51.blend --python finish.py -- "$HERE/out/ddg51.gltf" ${AO_SIZE:-4096} ${AO_SAMPLES:-64} 2>&1 | grep -E "AO baked|far tris|EXPORTED|Error|Traceback" || true
 A="${INSTALL_TO:-../../../assets/ships/ddg51}"
-rm -rf "$A" && mkdir -p "$A/textures"
+mkdir -p "$A/textures"   # keep the .import files (BC7 settings); only the gltf, bin and pngs are replaced
 cp out/ddg51.gltf out/ddg51.bin "$A/" && cp out/textures/*.png "$A/textures/"
 echo "installed to assets/ships/ddg51"

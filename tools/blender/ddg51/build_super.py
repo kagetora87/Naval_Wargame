@@ -32,7 +32,7 @@ def ylr(part, stations, m, lean=10.0, rake=10.0):
 fwd = Part("Super_Fwd")
 # lower house, flush with the hull deck edge (01-02 levels), chamfered forward corners
 st = []
-for y in (0.0, 4.0, 8.0, 12.0, 16.0, 20.0, 24.0, 28.0, 31.0):
+for y in (14.0, 18.0, 22.0, 26.0, 29.0, 31.0):
     st.append((y, -1, HB_DE(y) - 0.20, deck_z(y) - 0.15, 12.0))
 st.append((34.6, -1, HB_DE(34.6) - 3.4, deck_z(34.6) - 0.15, 12.0))
 ylr(fwd, st, "M_Super", rake=8)
@@ -41,9 +41,11 @@ C = 3.7
 ylr(fwd, [(16.0, -1, 7.6 - C, 11.9, 19.9), (16.0 + C, -1, 7.6, 11.9, 19.9), (20.4, -1, 7.6, 11.9, 19.9),
           (21.4, -1, 7.6, 11.9, 17.2), (29.3, -1, 7.6, 11.9, 17.2), (33.0, -1, 7.6 - C, 11.9, 17.2)], "M_Super", rake=0)
 # mast house behind the bridge
-ylr(fwd, [(11.6, -1, 2.6, 11.9, 20.5), (12.6, -1, 3.2, 11.9, 20.5), (17.0, -1, 3.2, 11.9, 20.5), (18.4, -1, 2.4, 11.9, 20.5)], "M_Super", rake=0)
+ylr(fwd, [(11.6, -1, 2.6, 9.0, 20.5), (12.6, -1, 3.2, 9.0, 20.5), (17.0, -1, 3.2, 9.0, 20.5), (18.4, -1, 2.4, 9.0, 20.5)], "M_Super", rake=0)
 # forward stack house: elongated hexagon, louvred intakes on the sides
-ylr(fwd, [(0.6, -1, 3.6, 11.9, 22.5), (3.0, -1, 6.6, 11.9, 22.5), (10.0, -1, 6.6, 11.9, 22.5), (12.6, -1, 3.8, 11.9, 22.5)], "M_Super", rake=6)
+ylr(fwd, [(0.6, -1, 3.2, 9.0, 22.5), (2.8, -1, 5.4, 9.0, 22.5), (10.6, -1, 5.4, 9.0, 22.5), (12.8, -1, 3.6, 9.0, 22.5)], "M_Super", rake=6)
+# 02 level round the base of the forward stack house (ledge with lifelines, windows below it)
+ylr(fwd, [(0.6, -1, 5.6, 9.0, 12.0), (1.6, -1, 7.4, 9.0, 12.0), (14.4, -1, 7.4, 9.0, 12.0)], "M_Super", rake=6)
 fwd.build(parent=ROOT)
 
 # bridge (pilot house): three-facet front, windows canted out, roof eyebrow
@@ -90,47 +92,55 @@ wings.build(parent=ROOT)
 
 # ------------------------------------------------------------------ midships and aft mass
 mid = Part("Super_Mid")
-st = [(y, -1, HB_DE(y) - 0.20, 6.25, 9.1) for y in (-36.0, -30.0, -24.0, -18.0, -12.0, -6.0, 0.2)]
-ylr(mid, st, "M_Super", rake=0)
+# 01 level flush with the hull side under each mass; between them a well down to the main deck (refs 6, 9:
+# boats, davit and Mk 38s stand on the main deck beside the aft deckhouse)
+ylr(mid, [(y, -1, HB_DE(y) - 0.20, 6.25, 9.1) for y in (-36.0, -31.0, -25.0)], "M_Super", rake=0)
+ylr(mid, [(y, -1, HB_DE(y) - 0.20, 6.25, 9.1) for y in (0.0, 4.0, 8.0, 11.0, 14.2)], "M_Super", rake=0)
 mid.build(parent=ROOT)
 
 aft = Part("Super_Aft")
-ylr(aft, [(-31.2, -1, 5.6, 8.95, 17.2), (-28.6, -1, 8.2, 8.95, 17.2), (-14.6, -1, 8.2, 8.95, 17.2), (-12.0, -1, 5.6, 8.95, 17.2)], "M_Super", rake=8)
-# aft stack house
-ylr(aft, [(-26.4, -1, 3.4, 17.0, 21.5), (-24.0, -1, 6.4, 17.0, 21.5), (-17.0, -1, 6.4, 17.0, 21.5), (-14.6, -1, 3.6, 17.0, 21.5)], "M_Super", rake=6)
-# director platforms for the tandem aft SPG-62s (two steps) and the CIWS platform aft of them
-ylr(aft, [(-31.2, -1, 1.9, 17.0, 19.0), (-30.4, -1, 2.6, 17.0, 19.0), (-28.8, -1, 2.6, 17.0, 19.0), (-28.2, -1, 2.0, 17.0, 19.0)], "M_Super", lean=6, rake=6)
-ylr(aft, [(-28.4, -1, 1.9, 17.0, 20.5), (-27.8, -1, 2.4, 17.0, 20.5), (-26.2, -1, 2.4, 17.0, 20.5), (-25.6, -1, 1.9, 17.0, 20.5)], "M_Super", lean=6, rake=6)
+# aft deckhouse set well in from the deck edge (01-level walkway, boats and davit alongside it): lower 02-03 level block
+ylr(aft, [(-31.2, -1, 3.8, 6.2, 14.4), (-29.2, -1, 5.8, 6.2, 14.4), (-12.4, -1, 5.8, 6.2, 14.4), (-10.0, -1, 3.6, 6.2, 14.4)], "M_Super", rake=8)
+# aft stack house rising from it, set back from its front so the SATCOM dishes stand on the step
+ylr(aft, [(-26.0, -1, 3.2, 14.3, 21.5), (-24.2, -1, 5.0, 14.3, 21.5), (-16.6, -1, 5.0, 14.3, 21.5), (-14.6, -1, 3.2, 14.3, 21.5)], "M_Super", rake=6)
+# stepped director platforms for the tandem aft SPG-62s
+ylr(aft, [(-31.0, -1, 1.7, 14.3, 16.8), (-30.4, -1, 2.3, 14.3, 16.8), (-29.6, -1, 2.3, 14.3, 16.8), (-28.9, -1, 1.8, 14.3, 16.8)], "M_Super", lean=6, rake=6)
+ylr(aft, [(-29.0, -1, 1.9, 14.3, 19.0), (-28.4, -1, 2.4, 14.3, 19.0), (-26.6, -1, 2.4, 14.3, 19.0), (-25.9, -1, 2.0, 14.3, 19.0)], "M_Super", lean=6, rake=6)
+# CIWS pedestal on the 01 deck aft of the deckhouse, ahead of the aft VLS
+ylr(aft, [(-34.6, -1, 1.7, 8.95, 12.8), (-34.0, -1, 2.2, 8.95, 12.8), (-31.4, -1, 2.2, 8.95, 12.8), (-31.0, -1, 1.8, 8.95, 12.8)], "M_Super", lean=5, rake=5)
 aft.build(parent=ROOT)
-
-# CIWS platform cantilevered off the aft face of the aft deckhouse, with a solid apron
-cp = Part("Super_CIWSPlatform")
-plan = [(-2.2, -34.4), (2.2, -34.4), (2.6, -33.4), (2.6, -31.0), (-2.6, -31.0), (-2.6, -33.4)]
-cp.rings([[(x, y, 14.2) for x, y in plan], [(x, y, 14.5) for x, y in plan]], "M_Super")
-for x0, y0, x1, y1 in ((-2.2, -34.4, 2.2, -34.4), (2.2, -34.4, 2.6, -33.4), (-2.2, -34.4, -2.6, -33.4)):
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    cp.box((cx, cy, 14.95), (math.hypot(x1 - x0, y1 - y0) + 0.05, 0.08, 0.9), "M_Super", yaw=math.degrees(math.atan2(y1 - y0, x1 - x0)) * -1 if x1 != x0 else 0)
-cp.cyl((0, -32.9, 14.2), (0, -31.6, 11.5), 0.25, "M_Super", seg=8)
-cp.build(parent=ROOT)
 
 # ------------------------------------------------------------------ hangars
 hg = Part("Super_Hangars")
-for s in (-1, 1):
+# one full-width block from the flight deck to the 01 level, flush with the hull side (refs: the hangar roof is
+# the 01 deck carrying the aft VLS); vertical to the main-deck line, then the 10 deg tumblehome of the block ahead
+rings = []
+for y in (-53.0, -49.0, -45.0, -41.0, -37.4, -36.0):
+    xb = HB_DE(y) - 0.20
+    xt = xb - T10 * (9.1 - 6.25)
+    rings.append([(-xb, y, 3.65), (xb, y, 3.65), (xb, y, 6.25), (xt, y, 9.1), (-xt, y, 9.1), (-xb, y, 6.25)])
+hg.rings(rings, "M_Super")
+hg.build(parent=ROOT)
+# concave fairings sweeping the hangar side walls down to the flight deck (refs 3, 4)
+hf = Part("Super_HangarFairing")
+for s_ in (-1, 1):
     rings = []
-    for y in (-53.0, -49.0, -45.0, -41.0, -37.4, -36.0):
-        xb = HB_DE(y) - 0.20
-        x64 = xb + 2.7 * math.tan(math.radians(7))          # continue the hull flare up to the main-deck line
-        xt = x64 - T10 * (11.8 - 6.4)
-        if y > -37.5:                                          # forward corners chamfered into the missile deck
-            xt -= 0.0
-        ring = [(3.6, y, 3.65), (xb, y, 3.65), (x64, y, 6.4), (xt, y, 11.8), (3.6, y, 11.8)]
-        if s < 0:
+    for k in range(9):
+        y = -56.9 + 3.95 * k / 8
+        u = (y + 57.0) / 4.0
+        zt = 9.1 - math.sqrt(max(0.0, 1 - u * u)) * 5.45
+        xo = HB_DE(y) - 0.20
+        if zt > 6.25:
+            xo2 = xo - T10 * (zt - 6.25)
+        else:
+            xo2 = xo
+        xi = xo - 0.9
+        ring = [(xi, y, 3.6), (xo, y, 3.6), (xo, y, min(zt, 6.25)), (xo2, y, zt + 0.01), (xi, y, zt + 0.01)]
+        if s_ < 0:
             ring = [(-x, yy, z) for x, yy, z in reversed(ring)]
         rings.append(ring)
-    hg.rings(rings, "M_Super")
-# centre block between the hangars (LSO station, aft VLS on top)
-hg.rings([[(-3.68, y, 3.65), (3.68, y, 3.65), (3.68, y, 9.1), (-3.68, y, 9.1)] for y in (-53.0, -36.0)], "M_Super")
-hg.build(parent=ROOT)
+    hf.rings(rings, "M_Super")
+hf.build(parent=ROOT)
 
 # forward breakwater: shallow V across the foredeck
 bw = Part("Super_Breakwater")

@@ -241,3 +241,14 @@ Shading is smooth with weighted normals. Hard edges are used only at real crease
 8. White domes (SATCOM and CIWS) against the grey, and the SPG-62 dishes.
 9. The white shadowed bow number, the black boot-top line and the sheer rise to the raked stem.
 10. At zoom: boats in the gap, lifelines, nets, rust streaks and the transom name.
+
+## Revision 2 (2026-12-04, Takeru's DDG-81 model refs 4-9)
+- Aft deckhouse narrowed to 11.6 m (hw 5.8, from the main deck to 14.4), stack house hw 5.0 to 21.5; stepped
+  SPG-62 platforms (16.8 / 19.0) behind it, CIWS on its own pedestal ahead of the aft VLS.
+- 01 level flush with the hull side under each mass only; between them (y -25..0) a well down to the main deck
+  holding the two RHIBs, the starboard davit between them (jib stows fore-aft, trains outboard 0-180), the Mk 38s
+  on raised tubs and the raft racks.
+- Hangar block full width, flush with the hull, roof at the 01 level (aft VLS on it), concave fairings down to
+  the flight deck; hangar doors 4.7 m.
+- Forward stack house hw 5.4 on an 02-level ledge (hw 7.4). Uptakes: fore-aft triple of flared, ribbed bells
+  (gas turbine, generator, gas turbine).

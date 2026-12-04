@@ -32,10 +32,13 @@ SHOTS = {
     # ref2: DDG-89 port stern quarter, low
     "ref2_stern": ((-40.0, -165.0, 8.0), (-2.0, -40.0, 18.0), 45),
     # ref3: from the starboard bridge wing looking forward and down at the gun and forward VLS
-    "ref3_foredeck": ((7.5, 27.0, 21.5), (-1.5, 58.0, 6.0), 22),
+    "ref3_foredeck": ((8.6, 27.5, 19.0), (-1.0, 52.0, 8.0), 24),
     "profile": ((260.0, 0.0, 8.0), (0.0, 0.0, 12.0), 50),
     "top": ((0.0, 0.0, 420.0), (0.0, 0.0, 0.0), 50),
     "rts300": ((160.0, -120.0, 260.0), (0.0, 0.0, 5.0), 50),
+    # Takeru's DDG-81 model renders: high starboard overhead (ref9) and starboard stern quarter (ref6)
+    "ref9_over": ((150.0, -10.0, 150.0), (0.0, -8.0, 6.0), 40),
+    "ref6_sq": ((95.0, -150.0, 70.0), (0.0, -15.0, 10.0), 45),
 }
 for name, (p, t, lens) in SHOTS.items():
     if ONLY and name not in ONLY:
