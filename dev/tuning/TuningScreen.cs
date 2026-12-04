@@ -38,7 +38,8 @@ public partial class TuningScreen : CanvasLayer
     private LineEdit _search;
     private Label _keysLabel, _status, _chip, _helpTitle, _helpMeta;
     private RichTextLabel _helpText;
-    private VBoxContainer _systemList, _page;
+    private VBoxContainer _systemList, _page, _fileHeader;
+    private Button _fileSave, _fileRevert;
     private ScrollContainer _pageScroll;
     private Button _saveAll, _undoButton;
     private ConfirmationDialog _confirm, _quitDialog;
@@ -194,8 +195,12 @@ public partial class TuningScreen : CanvasLayer
         listScroll.AddChild(_systemList);
         var vline = new ColorRect { Color = S.PanelEdge, CustomMinimumSize = new Vector2(1, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
         body.AddChild(vline);
-        _pageScroll = new ScrollContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        body.AddChild(_pageScroll);
+        var right = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        body.AddChild(right);
+        _fileHeader = new VBoxContainer();
+        right.AddChild(_fileHeader);
+        _pageScroll = new ScrollContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        right.AddChild(_pageScroll);
         _page = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _pageScroll.AddChild(_page);
 
@@ -233,7 +238,7 @@ public partial class TuningScreen : CanvasLayer
         chipBox.GrowHorizontal = Control.GrowDirection.Begin;
         chipBox.Name = "Chip";
         AddChild(new Control { Name = "ChipRoot", MouseFilter = Control.MouseFilterEnum.Ignore, Theme = _root.Theme });
-        GetNode<Control>("ChipRoot").SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        GetNode<Control>("ChipRoot").SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         GetNode<Control>("ChipRoot").AddChild(chipBox);
 
         _confirm = new ConfirmationDialog { Title = "Tuning", OkButtonText = "Revert", Exclusive = true };
@@ -294,7 +299,7 @@ public partial class TuningScreen : CanvasLayer
             var f = _files.First(x => x.Path == b.GetMeta("path").AsString());
             int matches = _query.Length > 0 ? f.Fields.Count(x => x.Matches(_query)) : 0;
             int unsaved = f.UnsavedCount;
-            string suffix = _query.Length > 0 ? $"  ({matches})" : unsaved > 0 ? $"  ● {unsaved}" : "";
+            string suffix = (unsaved > 0 ? $"  ● {unsaved}" : "") + (_query.Length > 0 ? $"  ({matches})" : "");
             b.Text = "  " + f.Title + suffix;
             bool sel = f == _current && _query.Length == 0;
             var bg = sel ? new Color("1B4A66") : new Color(0, 0, 0, 0);
@@ -306,6 +311,13 @@ public partial class TuningScreen : CanvasLayer
         int total = _files.Sum(f => f.UnsavedCount);
         _saveAll.Text = total > 0 ? $"Save all ({total})" : "Save all";
         _saveAll.Disabled = !_files.Any(f => f.Unsaved);
+        if (_fileSave != null && _current != null)
+        {
+            int n = _current.UnsavedCount;
+            _fileSave.Text = n > 0 ? $"Save ({n})" : "Save";
+            _fileSave.Disabled = _fileRevert.Disabled = n == 0;
+            if (n > 0) _fileSave.AddThemeColorOverride("font_color", S.Unsaved); else _fileSave.RemoveThemeColorOverride("font_color");
+        }
         _undoButton.Disabled = _undo.Count == 0;
     }
 
@@ -321,6 +333,8 @@ public partial class TuningScreen : CanvasLayer
     private void BuildPage()
     {
         foreach (Node n in _page.GetChildren()) { _page.RemoveChild(n); n.QueueFree(); }
+        foreach (Node n in _fileHeader.GetChildren()) { _fileHeader.RemoveChild(n); n.QueueFree(); }
+        _fileSave = _fileRevert = null;
         _rows.Clear();
         if (_files == null || _files.Count == 0) { _page.AddChild(Margin(S.Label("No settings files found.", S.Text2), 14, 14, 14, 14)); return; }
         if (_query.Length > 0)
@@ -365,17 +379,19 @@ public partial class TuningScreen : CanvasLayer
         top.AddChild(title);
         if (!compact)
         {
-            var save = new Button { Text = "Save", TooltipText = "Write this file (Ctrl+S)", CustomMinimumSize = new Vector2(64, 28), FocusMode = Control.FocusModeEnum.None };
+            var save = new Button { Text = "Save", TooltipText = "Write these values into the project file the shipped game reads (Ctrl+S)", CustomMinimumSize = new Vector2(64, 28), FocusMode = Control.FocusModeEnum.None };
             save.Pressed += () => Save(f);
             save.SetMeta("save_for", f.Path);
             var revert = new Button { Text = "Revert file", TooltipText = "Reload the saved values from the file", CustomMinimumSize = new Vector2(0, 28), FocusMode = Control.FocusModeEnum.None };
             revert.Pressed += () => Confirm($"Put back the saved values of {f.Title}? Unsaved changes in this file are lost.", () => RevertFile(f));
             revert.SetMeta("revert_for", f.Path);
             top.AddChild(revert); top.AddChild(save);
+            _fileSave = save; _fileRevert = revert;
         }
         v.AddChild(top);
         v.AddChild(S.Label(f.Path.Replace("res://", ""), S.Text2, S.Small - 1));
-        _page.AddChild(Margin(v, 12, compact ? 10 : 10, 12, 6));
+        if (compact) _page.AddChild(Margin(v, 12, 10, 12, 6));
+        else { _fileHeader.AddChild(Margin(v, 12, 10, 12, 8)); _fileHeader.AddChild(Line()); }
         v.MouseEntered += () => SetHelp(null, f);
     }
 
@@ -424,6 +440,7 @@ public partial class TuningScreen : CanvasLayer
 
     private void OnChanged(TuningField f)
     {
+        if (f != null && _lit?.F == f) SetHelp(f);
         if (f == null) RefreshRows();
         else foreach (var r in _rows) if (r.F == f) r.Refresh();
         RefreshSystemList();
@@ -432,8 +449,18 @@ public partial class TuningScreen : CanvasLayer
 
     // ---- help strip --------------------------------------------------------------------------------------------
 
+    private Row _lit;
+    private void Highlight(Row r)
+    {
+        if (_lit == r) return;
+        _lit?.SetLit(false);
+        _lit = r;
+        r?.SetLit(true);
+    }
+
     private void SetHelp(TuningField f, TuningFile file = null)
     {
+        if (f != null && _lit?.F != f) Highlight(_rows.FirstOrDefault(r => r.F == f));
         if (f == null)
         {
             _helpTitle.Text = file?.Title ?? "Point at a setting to see what it does.";
@@ -445,8 +472,9 @@ public partial class TuningScreen : CanvasLayer
         _helpText.Text = f.Doc.Length > 0 ? f.Doc : "No description in the settings file.";
         var meta = new List<string> { f.Name };
         if (f.HasRange) meta.Add($"range {NumberBox.Format(f.Min, f.Type == Variant.Type.Int)} to {NumberBox.Format(f.Max, f.Type == Variant.Type.Int)}");
-        meta.Add($"default {Show(f, f.Default)}");
+        if (f.Unsaved) meta.Add($"now {Show(f, f.Value)}");
         meta.Add($"saved {Show(f, f.Saved)}");
+        meta.Add($"default {Show(f, f.Default)}");
         _helpMeta.Text = string.Join("   ·   ", meta);
     }
 
@@ -565,10 +593,12 @@ public partial class TuningScreen : CanvasLayer
         public Row(TuningScreen s, TuningField f, bool alt)
         {
             _s = s; F = f;
-            _bg = S.Box(alt ? S.RowAlt : new Color(0, 0, 0, 0), radius: 0, padX: 0, padY: 0);
+            _baseBg = alt ? S.RowAlt : new Color(0, 0, 0, 0);
+            _bg = S.Box(_baseBg, radius: 0, padX: 0, padY: 0);
             Root = new PanelContainer { CustomMinimumSize = new Vector2(0, S.Row), MouseFilter = Control.MouseFilterEnum.Pass };
             Root.AddThemeStyleboxOverride("panel", _bg);
             Root.MouseEntered += () => s.SetHelp(f);
+            Root.MouseEntered += () => s.Highlight(this);
             var hb = new HBoxContainer();
             hb.AddThemeConstantOverride("separation", 4);
             Root.AddChild(Margin(hb, 4, 2, 10, 2));
@@ -585,7 +615,7 @@ public partial class TuningScreen : CanvasLayer
             _label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             labelBox.AddChild(_label);
-            _tag = S.Label("", S.Text2, S.Small - 2);
+            _tag = S.Label("", S.Text2, S.Small);
             if (f.Status == TuningStatus.Placeholder) { _tag.Text = "placeholder"; _tag.AddThemeColorOverride("font_color", S.Placeholder); }
             else if (f.Status == TuningStatus.Estimate) { _tag.Text = "estimate"; _tag.AddThemeColorOverride("font_color", S.Estimate); }
             _tag.Visible = _tag.Text.Length > 0;
@@ -599,18 +629,20 @@ public partial class TuningScreen : CanvasLayer
             _unit.CustomMinimumSize = new Vector2(34, 0);
             hb.AddChild(_unit);
 
-            _revert = SmallButton("↶", "Revert: put back the saved value");
+            _revert = SmallButton("Saved", "Put back the value saved in the file");
             _revert.Pressed += () => s.Edit(F, F.Saved);
-            _reset = SmallButton("⟲", "Reset: put back the default value from the code");
+            _reset = SmallButton("Default", "Put back the default value built into the code");
             _reset.Pressed += () => s.Edit(F, F.Default);
             hb.AddChild(_revert); hb.AddChild(_reset);
         }
 
         private Button SmallButton(string text, string tip)
         {
-            var b = new Button { Text = text, TooltipText = tip, CustomMinimumSize = new Vector2(28, 26), FocusMode = Control.FocusModeEnum.None };
-            b.AddThemeFontSizeOverride("font_size", S.Body);
-            b.MouseEntered += () => _s.SetHelp(F);
+            var b = new Button { Text = text, TooltipText = tip, CustomMinimumSize = new Vector2(0, 24), FocusMode = Control.FocusModeEnum.None };
+            b.AddThemeFontSizeOverride("font_size", S.Small - 1);
+            foreach (string st in new[] { "normal", "hover", "pressed", "disabled" })
+                b.AddThemeStyleboxOverride(st, S.Box(st == "hover" ? new Color("2F3C4A") : new Color("26313D"), st == "hover" ? S.Accent : S.PanelEdge, 1, padX: 5, padY: 1));
+            b.MouseEntered += () => { _s.SetHelp(F); _s._helpMeta.Text = (b == _revert ? "Saved: put back " : "Default: put back ") + Show(F, b == _revert ? F.Saved : F.Default); };
             return b;
         }
 
@@ -737,11 +769,19 @@ public partial class TuningScreen : CanvasLayer
             _reset.Disabled = !nd;
         }
 
+        private readonly Color _baseBg;
+        public void SetLit(bool on)
+        {
+            _bg.BgColor = on ? new Color(S.Accent, 0.12f) : _baseBg;
+            _bg.BorderColor = S.Accent;
+            _bg.BorderWidthLeft = on ? 3 : 0;
+        }
+
         public void Flash()
         {
             var tw = Root.CreateTween();
             _bg.BgColor = new Color(S.Accent, 0.35f);
-            tw.TweenProperty(_bg, "bg_color", new Color(0, 0, 0, 0), 0.6f).SetDelay(0.15f);
+            tw.TweenProperty(_bg, "bg_color", _baseBg, 0.6f).SetDelay(0.15f);
         }
 
         private static bool LooksLikeFile(string t) => System.Text.RegularExpressions.Regex.IsMatch(t, @"^[\w\-/\.:]+\.(ogg|wav|mp3|png|jpg|tres|tscn|glb|gltf)$");
@@ -808,6 +848,8 @@ public partial class TuningScreen : CanvasLayer
         // e: closed with unsaved edits (chip)
         _search.Text = ""; SetQuery("");
         SetOpen(false);
+        var chipNode = GetNode<Control>("ChipRoot/Chip");
+        GD.Print($"tuning chip visible={chipNode.IsVisibleInTree()} rect={chipNode.GetGlobalRect()} text={_chip.Text}");
         await Shot("e_chip");
         foreach (var f in _files) f.RevertToSaved();
         GameQuit.Request(GetTree());

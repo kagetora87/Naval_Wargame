@@ -182,12 +182,12 @@ public partial class NumberBox : LineEdit
     public static string Format(double v, bool isInt)
     {
         string s = isInt ? Math.Round(v).ToString("0", CultureInfo.InvariantCulture)
-            : v.ToString("0.0#####", CultureInfo.InvariantCulture);
+            : v.ToString("0.######", CultureInfo.InvariantCulture);   // whole numbers without ".0"
         bool neg = s.StartsWith('-');
         if (neg) s = s[1..];
         int dot = s.IndexOf('.');
         string ip = dot >= 0 ? s[..dot] : s, fp = dot >= 0 ? s[dot..] : "";
-        if (ip.Length > 4)
+        if (ip.Length >= 4)
         {
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < ip.Length; i++)
