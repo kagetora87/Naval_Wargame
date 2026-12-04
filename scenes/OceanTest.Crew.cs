@@ -10,8 +10,8 @@ using NavalWargame.Weapons.Mg;
 namespace NavalWargame.Scenes;
 
 /// <summary>
-/// Crew figures and the bow machine guns on the LCS 2. F12 orders a burst from both machine guns at the nearest
-/// intact TEST boat; Shift+F12 sets off a test blast (light-missile size) on the starboard foredeck edge, by the gun.
+/// Crew figures and the bow machine guns on the LCS 2. M orders a burst from both machine guns at the nearest
+/// intact TEST boat; Shift+M sets off a test blast (light-missile size) on the starboard foredeck edge, by the gun.
 /// `-- --capture-crew [tag]` takes the review shots (run with `--fixed-fps 30`); CREW_RUN picks the part:
 /// look (default), fire, blast, path (headless numbers), fps. SHOTS limits the shot letters.
 /// </summary>
@@ -69,7 +69,7 @@ public partial class OceanTest
         Explosion.At(this, at, dir, s, Weapons.Damage.HoleSpec.LightMissile(), size);
     }
 
-    private string CrewHud() => _mgs.Count == 0 ? "" : $"   F12 {_mgs[0].Settings.DisplayName}s at TEST boat ({string.Join("/", _mgs.Select(g => g.Manned ? g.Rounds.ToString() : "unmanned"))}), Shift+F12 test blast";
+    private string CrewHud() => _mgs.Count == 0 ? "" : $"   M {_mgs[0].Settings.DisplayName}s at TEST boat ({string.Join("/", _mgs.Select(g => g.Manned ? g.Rounds.ToString() : "unmanned"))}), Shift+M test blast";
 
     // ------------------------------------------------------------------ capture
     private async Task RunCrewCapture()

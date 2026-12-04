@@ -257,7 +257,7 @@ public partial class OceanTest : Node3D
             if (key.Keycode == Key.F9 && !key.Echo) SpawnInbound(false);
             if (key.Keycode == Key.F10 && !key.Echo) SpawnInbound(true);
             if (key.Keycode == Key.F11 && !key.Echo) ToggleTargetDefence();
-            if (key.Keycode == Key.F12 && !key.Echo) { if (key.ShiftPressed) TestBlast(); else FireMgs(); }   // machine guns at the nearest TEST boat (Shift: test blast by the starboard gun)
+            if (key.Keycode == Key.M && !key.Echo) { if (key.ShiftPressed) TestBlast(); else FireMgs(); }   // machine guns at the nearest TEST boat (Shift: test blast by the starboard gun)
         }
     }
 

@@ -17,7 +17,7 @@ nine crew and two bow machine guns (spec `docs/specs/crew_mg_design_spec.md`).
 | `crew/CrewFx.cs` | splash, red mist, splat decal (nearest bulkhead within 4 m, else the deck; dries darker) |
 | `weapons/Blasts.cs` | every detonation announces itself (`Explosion.At`, 57 mm bursts and impacts); anything can react |
 | `weapons/mg/` | `MachineGun`, `MachineGunSettings` (+ `.tres`), `MgFx` (flash card, sparks, splash, tracer streaks in one mesh) |
-| `scenes/OceanTest.Crew.cs` | keys F12 / Shift+F12, `CREW_RUN=look|fire|blast|splat|path|fps` with `-- --capture-crew <tag>` |
+| `scenes/OceanTest.Crew.cs` | keys M / Shift+M, `CREW_RUN=look|fire|blast|splat|path|fps` with `-- --capture-crew <tag>` |
 
 ## Steps
 
