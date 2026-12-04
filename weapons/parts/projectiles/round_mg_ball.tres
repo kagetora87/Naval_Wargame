@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ProjectileSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/parts/ProjectileSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Machine-gun ball round"
+MuzzleVelocity = 890.0
+Mass = 0.0098
+Calibre = 7.62
+FormFactor = 0.210509
+SelfDestructTime = 6.0
+SpentSpeed = 120.0
+WarheadFile = "res://weapons/warheads/mg_762_ball.tres"

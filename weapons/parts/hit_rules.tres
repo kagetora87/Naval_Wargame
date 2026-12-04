@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="HitRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/parts/HitRules.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Hit rules"
+ReadoutRanges = "500, 1000, 2000, 4000, 8000"

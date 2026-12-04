@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TargetSizeSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/parts/TargetSizeSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Small boat"
+Length = 9.0
+Beam = 2.6
+Height = 1.5
+Order = 0

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ProjectileSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/parts/ProjectileSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "57 mm 3P round"
+MuzzleVelocity = 1035.0
+Mass = 2.4
+Calibre = 57.0
+FormFactor = 0.191944
+SelfDestructTime = 25.0
+SpentSpeed = 0.0
+WarheadFile = "res://weapons/warheads/gun_57mm_he.tres"
