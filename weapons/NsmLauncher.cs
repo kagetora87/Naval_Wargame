@@ -153,7 +153,11 @@ public partial class NsmLauncher : Node
         if (track != null)
             m.CueFromTrack(track, Ship, mode);
         else
+        {
             m.Target = target;
+            m.LauncherShip = Ship;
+            m.LaunchSide = Ship.Side;
+        }
         m.CarrierVelocity = shipVel;
         m.Seed = seed;
         if (waypoints != null) m.Waypoints.AddRange(waypoints);

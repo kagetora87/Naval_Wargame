@@ -25,6 +25,8 @@ public partial class Missile : IThreat
     public Vector3 ThreatVelocity => Velocity;
     /// <summary>Null once a decoy has pulled the missile off, or before a track-cued missile has paired onto a ship.</summary>
     public Ship ThreatTarget => Seduced ? null : (LockedShip ?? Target);
+    public Ship ThreatLauncher => LauncherShip;
+    public int ThreatSide => LaunchSide;
     public bool ThreatAlive => IsInstanceValid(this) && !_done && IsInsideTree();
 
     public override void _EnterTree() => ThreatPicture.Register(this);

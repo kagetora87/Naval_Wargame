@@ -539,8 +539,11 @@ public partial class Missile : Node3D
 
         if (!_seekerOn)
         {
+            // In track-cued mode, keep the seeker off until booster separation (cruise) and after any planned waypoints
+            // so the missile never locks onto nearby craft while boosting/turning off the launcher.
+            bool armed = !_trackCued || (Phase == "cruise" && _wp >= Waypoints.Count);
             float dE = ExpectedTargetPoint is Vector3 e ? new Vector2(e.X - pos.X, e.Z - pos.Z).Length() : 0f;
-            if (SeekerOnDistance <= 0f || ExpectedTargetPoint == null || dE <= Mathf.Max(SeekerOnDistance, 300f))
+            if (armed && (SeekerOnDistance <= 0f || ExpectedTargetPoint == null || dE <= Mathf.Max(SeekerOnDistance, 300f)))
             {
                 _seekerOn = true;
                 GD.Print($"NSM seeker on t={t:0.00} {dE:0} m from the expected target point");

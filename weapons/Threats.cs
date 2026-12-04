@@ -16,6 +16,10 @@ public interface IThreat
     Vector3 ThreatVelocity { get; }
     /// <summary>The ship it is flying at, or null if unknown (then closest approach decides who is threatened).</summary>
     Ship ThreatTarget { get; }
+    /// <summary>Ship that launched this projectile (if known); its own defences ignore its outgoing shots.</summary>
+    Ship ThreatLauncher => null;
+    /// <summary>Side that launched this projectile (-1 = unknown).</summary>
+    int ThreatSide => -1;
     /// <summary>Free-text seeker type (the seeker-type hook). Decoys compare it with their list of types they fool,
     /// e.g. <see cref="ChaffSettings.AffectedSeekerTypes"/>. Entered by the designer in each weapon's settings.</summary>
     string SeekerType { get; }
@@ -139,6 +143,18 @@ public partial class ThreatPicture : Node
             if (All[i] == null || !All[i].ThreatAlive) All.RemoveAt(i);
         foreach (IThreat th in All)
         {
+            // Never treat a ship's own outgoing projectile as an incoming threat (unless it locked back onto us)
+            if (th.ThreatLauncher == Ship && th.ThreatTarget != Ship)
+            {
+                if (_byThreat.TryGetValue(th, out Track ownT)) Drop(ownT);
+                continue;
+            }
+            // Ignore friendly outgoing projectiles during boost/turn-out unless they are actually locked onto this ship
+            if (th.ThreatSide >= 0 && th.ThreatSide == Ship.Side && th.ThreatTarget != Ship && th is Missile fm && fm.T < 15f)
+            {
+                if (_byThreat.TryGetValue(th, out Track frT)) Drop(frT);
+                continue;
+            }
             Vector3 rel = th.ThreatPosition - own;
             float range = rel.Length();
             Vector3 relVel = th.ThreatVelocity - ownVel;
