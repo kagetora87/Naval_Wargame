@@ -26,6 +26,7 @@ public static class HullProbe
         for (Node n = mi; n != null && n is not Ship; n = n.GetParent())
         {
             string nm = n.Name;
+            if (nm.StartsWith("Crew") || nm.StartsWith("MG_Mount")) return false;      // crew figures and machine guns are not plating
             if (nm.EndsWith("_Train") || nm.EndsWith("_Elev") || nm.EndsWith("_Rot") || nm.Contains("_Cover_") || nm.Contains("_Round_")
                 || nm.EndsWith("_Far") || (nm.Contains("_Door_") && !nm.EndsWith("_Roll"))) return false;      // roller doors stay: they are plating most of the time
         }
