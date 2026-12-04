@@ -21,7 +21,7 @@ uniform float far_start = 300.0;
 uniform float far_end = 1500.0;
 // past keep_dist every glint is already drawn at min_angle size, so their overlap grows with distance squared and
 // a far cloud adds up to one solid white star; thin them out by (keep_dist / dist)^2 to hold the on-screen density
-uniform float keep_dist = 300.0;
+uniform float keep_dist = 650.0;
 uniform float keep_min = 0.02;
 
 varying float v_glint;
