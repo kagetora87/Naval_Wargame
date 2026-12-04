@@ -35,16 +35,17 @@ public partial class Aircraft : Node3D
 
     public int Side;
     public string Callsign = "P-8A Poseidon";
-    public string ModelPath = "res://assets/aircraft/p8/p8.gltf";
-    public string RadarSetPath = "res://sensors/radar/sets/apy10.tres";
+    /// <summary>Class settings file (Tuning screen): flight, orders, weapon release, radar and model.</summary>
+    public string SettingsPath = AircraftSettings.P8Path;
     /// <summary>World node where air-launched missiles and FX are spawned.</summary>
     public Node World;
 
-    public float CruiseSpeed = 190f;      // m/s (~370 kn)
-    public float CruiseAltitude = 850f;   // m (~2,800 ft maritime patrol altitude)
-    public float TurnRateDeg = 16f;       // deg/s max sustained turn rate
-    public float MaxBankDeg = 32f;        // deg visual roll in turns
-    public float FireAlignToleranceDeg = 15f;
+    /// <summary>Live class settings (same cached instance the Tuning screen edits).</summary>
+    public AircraftSettings Settings => _settings ??= AircraftSettings.Load(SettingsPath);
+    private AircraftSettings _settings;
+
+    public float CruiseSpeed => Settings.CruiseSpeed;
+    public float CruiseAltitude => Settings.CruiseAltitude;
 
     /// <summary>Current heading (degrees clockwise from North / -Z, matching Ship convention).</summary>
     public float HeadingDeg { get; private set; }
@@ -54,7 +55,22 @@ public partial class Aircraft : Node3D
 
     public Node3D Model { get; private set; }
     public P8Launcher Launcher { get; private set; }
-    public RadarSettings RadarSet { get; private set; }
+    /// <summary>Radar set from <see cref="AircraftSettings.RadarFile"/> (re-read if the file is changed on the Tuning screen).</summary>
+    public RadarSettings RadarSet
+    {
+        get
+        {
+            string path = Settings.RadarFile;
+            if (path != _radarPath)
+            {
+                _radarPath = path;
+                _radarSet = !string.IsNullOrEmpty(path) && ResourceLoader.Exists(path) ? ResourceLoader.Load<RadarSettings>(path) : null;
+            }
+            return _radarSet;
+        }
+    }
+    private RadarSettings _radarSet;
+    private string _radarPath;
     public bool RadarEnabled = true;
     public int RadarScans { get; private set; }
 
@@ -95,33 +111,35 @@ public partial class Aircraft : Node3D
 
     public override void _Ready()
     {
-        Speed = CruiseSpeed;
+        var s = Settings;
+        Speed = s.CruiseSpeed;
+        RadarEnabled = s.RadarOnAtStart;
         if (GlobalPosition.Y < 50f)
-            GlobalPosition = new Vector3(GlobalPosition.X, CruiseAltitude, GlobalPosition.Z);
+            GlobalPosition = new Vector3(GlobalPosition.X, s.CruiseAltitude, GlobalPosition.Z);
         _orbitCenter = GlobalPosition with { Y = 0f };
 
-        if (DisplayServer.GetName() != "headless" && !string.IsNullOrEmpty(ModelPath)
-            && ResourceLoader.Exists(ModelPath) && GD.Load<PackedScene>(ModelPath) is PackedScene ps)
+        string modelPath = s.ModelPath;
+        if (DisplayServer.GetName() != "headless" && !string.IsNullOrEmpty(modelPath)
+            && ResourceLoader.Exists(modelPath) && GD.Load<PackedScene>(modelPath) is PackedScene ps)
         {
             Model = ps.Instantiate<Node3D>();
             AddChild(Model);
+            float farAt = s.FarModelDistance;
             foreach (Node n in Model.FindChildren("*", "MeshInstance3D", true, false))
             {
                 var mi = (MeshInstance3D)n;
                 bool far = mi.Name.ToString().EndsWith("Far");
-                mi.VisibilityRangeBegin = far ? 4500f : 0f;
-                mi.VisibilityRangeEnd = far ? 0f : 4500f;
+                mi.VisibilityRangeBegin = far ? farAt : 0f;
+                mi.VisibilityRangeEnd = far ? 0f : farAt;
                 mi.VisibilityRangeBeginMargin = mi.VisibilityRangeEndMargin = 250f;
                 mi.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
                 mi.CastShadow = far ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On;
             }
         }
 
-        if (!string.IsNullOrEmpty(RadarSetPath) && ResourceLoader.Exists(RadarSetPath))
-            RadarSet = ResourceLoader.Load<RadarSettings>(RadarSetPath);
         RadarEcho.Hook(GetTree());
 
-        Launcher = new P8Launcher { Name = "P8Launcher", Aircraft = this, World = World ?? GetParent() };
+        Launcher = new P8Launcher { Name = "P8Launcher", Aircraft = this, World = World ?? GetParent(), WeaponSettings = s.Weapon };
         AddChild(Launcher);
 
         if (DisplayServer.GetName() != "headless")
@@ -154,13 +172,14 @@ public partial class Aircraft : Node3D
         float maxX = Mathf.Max(cornerA.X, cornerB.X);
         float minZ = Mathf.Min(cornerA.Z, cornerB.Z);
         float maxZ = Mathf.Max(cornerA.Z, cornerB.Z);
-        // Ensure minimum 4 km x 4 km box so a P-8 flying at 190 m/s has comfortable turn room
-        if (maxX - minX < 4000f) { float cx = 0.5f * (minX + maxX); minX = cx - 2000f; maxX = cx + 2000f; }
-        if (maxZ - minZ < 4000f) { float cz = 0.5f * (minZ + maxZ); minZ = cz - 2000f; maxZ = cz + 2000f; }
+        // Grow small boxes so the aircraft has room to turn at cruise speed
+        float minSide = Settings.MinPatrolBoxSize;
+        if (maxX - minX < minSide) { float cx = 0.5f * (minX + maxX); minX = cx - minSide * 0.5f; maxX = cx + minSide * 0.5f; }
+        if (maxZ - minZ < minSide) { float cz = 0.5f * (minZ + maxZ); minZ = cz - minSide * 0.5f; maxZ = cz + minSide * 0.5f; }
 
         PatrolBox = new Rect2(minX, minZ, maxX - minX, maxZ - minZ);
-        float insetX = Mathf.Min(800f, (maxX - minX) * 0.15f);
-        float insetZ = Mathf.Min(800f, (maxZ - minZ) * 0.15f);
+        float insetX = Mathf.Min(Settings.PatrolCornerInset, (maxX - minX) * 0.15f);
+        float insetZ = Mathf.Min(Settings.PatrolCornerInset, (maxZ - minZ) * 0.15f);
         PatrolCorners = new[]
         {
             new Vector3(minX + insetX, 0f, minZ + insetZ),
@@ -211,19 +230,20 @@ public partial class Aircraft : Node3D
         float desiredHeading = ComputeDesiredHeading(dt);
 
         // 2. Smooth turn + realistic bank roll
+        var s = Settings;
         float err = WrapDeg(desiredHeading - HeadingDeg);
-        float maxStep = TurnRateDeg * dt;
+        float maxStep = s.TurnRate * dt;
         float step = Mathf.Clamp(err, -maxStep, maxStep);
         HeadingDeg = Mathf.PosMod(HeadingDeg + step, 360f);
 
-        float targetBank = Mathf.Clamp(err * 1.1f, -MaxBankDeg, MaxBankDeg);
-        BankDeg = Mathf.MoveToward(BankDeg, targetBank, 40f * dt);
+        float targetBank = Mathf.Clamp(err * s.BankPerHeadingError, -s.MaxBank, s.MaxBank);
+        BankDeg = Mathf.MoveToward(BankDeg, targetBank, s.RollRate * dt);
 
         // 3. Advance aircraft position & smoothly hold cruise altitude
-        Speed = Mathf.MoveToward(Speed, CruiseSpeed, 25f * dt);
+        Speed = Mathf.MoveToward(Speed, s.CruiseSpeed, s.SpeedChangeRate * dt);
         Vector3 fwd = Forward;
         Vector3 pos = GlobalPosition + fwd * (Speed * dt);
-        pos.Y = Mathf.MoveToward(pos.Y, CruiseAltitude, 35f * dt);
+        pos.Y = Mathf.MoveToward(pos.Y, s.CruiseAltitude, s.ClimbRate * dt);
         GlobalPosition = pos;
         ApplyTransform();
 
@@ -245,10 +265,11 @@ public partial class Aircraft : Node3D
                 return HeadingOf(aimDir);
         }
 
+        float arrive = Settings.ArrivalRadius;
         if (PatrolCorners != null && PatrolCorners.Length > 0)
         {
             Vector3 wp = PatrolCorners[PatrolIndex];
-            if (flatPos.DistanceTo(wp) < 1200f)
+            if (flatPos.DistanceTo(wp) < arrive)
                 PatrolIndex = (PatrolIndex + 1) % PatrolCorners.Length;
             return HeadingOf(PatrolCorners[PatrolIndex] - flatPos);
         }
@@ -256,7 +277,7 @@ public partial class Aircraft : Node3D
         if (MoveTarget is Vector3 mt)
         {
             float d = flatPos.DistanceTo(mt);
-            if (!_orbitingMove && d < 1200f)
+            if (!_orbitingMove && d < arrive)
             {
                 _orbitingMove = true;
                 _orbitCenter = mt;
@@ -266,9 +287,9 @@ public partial class Aircraft : Node3D
                 return HeadingOf(mt - flatPos);
         }
 
-        // Gentle circular racetrack orbit around _orbitCenter (2.2 km radius)
-        const float orbitRadius = 2200f;
-        _orbitAngle += (Speed / orbitRadius) * dt * 0.65f;
+        // Gentle circular holding orbit around _orbitCenter
+        float orbitRadius = Mathf.Max(Settings.OrbitRadius, 200f);
+        _orbitAngle += (Speed / orbitRadius) * dt * Settings.OrbitPace;
         Vector3 tangentPt = _orbitCenter + new Vector3(Mathf.Cos(_orbitAngle + 0.5f) * orbitRadius, 0f, Mathf.Sin(_orbitAngle + 0.5f) * orbitRadius);
         return HeadingOf(tangentPt - flatPos);
     }
@@ -318,7 +339,7 @@ public partial class Aircraft : Node3D
             if (flatPos.DistanceTo(est) > maxR) inRange = false;
         }
 
-        _inFireWindow = err <= FireAlignToleranceDeg && inRange;
+        _inFireWindow = err <= Settings.FireAlignTolerance && inRange;
         if (!_inFireWindow) return;
 
         PendingFire.ReleaseCooldown -= dt;
@@ -327,7 +348,7 @@ public partial class Aircraft : Node3D
         var m = Launcher.ReleaseRound(PendingFire);
         if (m != null) PendingFire.FiredMissiles.Add(m);
         PendingFire.RemainingRounds--;
-        PendingFire.ReleaseCooldown = 1.2f; // 1.2 s interval between pylon drops
+        PendingFire.ReleaseCooldown = Settings.ReleaseInterval;
 
         if (PendingFire.RemainingRounds <= 0 || Launcher.ReadyCount <= 0)
         {
@@ -339,14 +360,15 @@ public partial class Aircraft : Node3D
     private void StepRadar(float dt)
     {
         TrackFiles.Tick(dt);
-        if (!RadarEnabled || RadarSet == null) return;
+        var radarSet = RadarSet;
+        if (!RadarEnabled || radarSet == null) return;
         var rules = RadarRules.Load();
         if (!rules.Enabled) return;
 
         _radarTimer -= dt;
         if (_radarTimer > 0f) return;
-        _radarTimer += Mathf.Max(RadarSet.ScanPeriod, 0.5f);
-        if (_radarTimer < 0f) _radarTimer = RadarSet.ScanPeriod;
+        _radarTimer += Mathf.Max(radarSet.ScanPeriod, 0.5f);
+        if (_radarTimer < 0f) _radarTimer = radarSet.ScanPeriod;
         RadarScans++;
 
         Vector3 at = GlobalPosition;
@@ -354,11 +376,11 @@ public partial class Aircraft : Node3D
         foreach (var e in RadarEcho.All.ToArray())
         {
             if (!e.Alive || e.Body == this || (e.Side >= 0 && e.Side == Side)) continue;
-            var ret = RadarModel.Compute(rules, RadarSet, at, alt, null, e);
+            var ret = RadarModel.Compute(rules, radarSet, at, alt, null, e);
             if (!ret.InCover) continue;
             if (RadarModel.Rng.Randf() >= rules.Chance(ret.Db)) continue;
-            float err = RadarModel.MeasureError(RadarSet, ret.Range, ret.Db);
-            TrackFiles.Report(Side, e, ret, RadarModel.Measure(e.Body.GlobalPosition, err), err, RadarSet.ShortName, null);
+            float err = RadarModel.MeasureError(radarSet, ret.Range, ret.Db);
+            TrackFiles.Report(Side, e, ret, RadarModel.Measure(e.Body.GlobalPosition, err), err, radarSet.ShortName, null);
         }
     }
 

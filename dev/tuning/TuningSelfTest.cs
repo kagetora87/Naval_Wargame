@@ -37,7 +37,7 @@ public static class TuningSelfTest
             string after = System.IO.File.ReadAllText(abs);
             var diff = before.Split('\n').Zip(after.Split('\n')).Where(p => p.First != p.Second).ToList();
             GD.Print($"SELFTEST changed lines: {string.Join(" | ", diff.Select(d => d.First + " -> " + d.Second))}");
-            if (diff.Count != 1 || diff[0].Second != "HangTime = 42.5") { GD.Print("SELFTEST FAIL: save diff"); fails++; }
+            if (diff.Count != 1 || diff[0].Second.TrimEnd('\r') != "HangTime = 42.5") { GD.Print("SELFTEST FAIL: save diff"); fails++; }
             var fresh = ResourceLoader.Load(chaff.Path, "", ResourceLoader.CacheMode.Ignore);
             if ((float)fresh.Get("HangTime") != 42.5f) { GD.Print("SELFTEST FAIL: saved file does not load back"); fails++; }
             field.Value = old;

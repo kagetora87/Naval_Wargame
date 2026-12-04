@@ -98,7 +98,7 @@ public static class TrackFiles
             // alpha-beta filter on the horizontal position; 2-point velocity init on the first well-spaced hit so
             // fast targets (290 m/s missiles) are tracked right away instead of lagging behind for 10+ scans.
             float dt = (float)(Now - t.LastUpdate);
-            if (!t.VelInit && dt >= 0.35f)
+            if (!t.VelInit && dt >= rules.VelocityStartGap)
             {
                 Vector3 rawVel = ((measured - t.Position) with { Y = 0f }) / dt;
                 t.Velocity = rawVel;
@@ -110,7 +110,7 @@ public static class TrackFiles
                 Vector3 predicted = t.Position + t.Velocity * dt;
                 Vector3 residual = (measured - predicted) with { Y = 0f };
                 t.Position = predicted + residual * a;
-                if (dt > 0.05f) t.Velocity += residual * (a * a / (2f - a)) / Mathf.Max(dt, 1.5f);
+                if (dt > 0.05f) t.Velocity += residual * (a * a / (2f - a)) / Mathf.Max(dt, rules.VelocityMinStep);
             }
             t.Error = Mathf.Lerp(t.Error, error * Mathf.Sqrt(a / (2f - a)), a);   // a filtered estimate is steadier than one detection
             t.Quality = Mathf.Lerp(t.Quality, q, Mathf.Clamp(rules.QualitySmoothing, 0.05f, 1f));

@@ -166,7 +166,7 @@ public partial class P8Launcher : Node
             p.MountedOrdnance = null;
         }
 
-        var m = Missile.CreateAirDropped(dropPos, Aircraft.Forward, Mathf.Max(Aircraft.Speed, 180f), dropDuration: 0.9f);
+        var m = Missile.CreateAirDropped(dropPos, Aircraft.Forward, Mathf.Max(Aircraft.Speed, ws.AirDropMinSpeed), dropDuration: ws.AirDropTime);
         m.Name = "AGM-84D";
         m.ApplySettings(ws);
         m.LaunchSide = Aircraft.Side;

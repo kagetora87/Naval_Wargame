@@ -48,6 +48,34 @@ public static class P8SelfTest
             Check(p8.Launcher != null && p8.Launcher.ReadyCount == 4, $"P-8A starts with 4 ready AGM-84D Harpoons (got {p8.Launcher?.ReadyCount})");
             Check(p8.RadarSet != null && p8.RadarSet.ShortName == "AN/APY-10", $"P-8A loads AN/APY-10 radar ({p8.RadarSet?.ShortName})");
 
+            // 1b. Tuning-screen settings files are the live source of these numbers
+            Check(p8.Settings.ResourcePath == AircraftSettings.P8Path, $"P-8A reads its numbers from {AircraftSettings.P8Path} ({p8.Settings.ResourcePath})");
+            Check(RouteRules.Load().ResourcePath == RouteRules.Path, "route warnings read from route_rules.tres");
+            Check(Ships.Orders.RtsOrderRules.Load().ResourcePath == Ships.Orders.RtsOrderRules.Path, "ship orders read from rts_order_rules.tres");
+            Check(NsmSettings.Harpoon.AirDropTime > 0f, $"Harpoon air-drop time read from harpoon_settings.tres ({NsmSettings.Harpoon.AirDropTime:0.00} s)");
+            {
+                var model = new Node3D { Name = "RigTestModel" };
+                var mount = new Node3D { Name = "Mk45" };
+                model.AddChild(mount);
+                mount.AddChild(new Node3D { Name = "Mk45_Train" });
+                var rig = new ModelRig { Model = model, MountsDir = "res://ships/mounts/ddg51/" };
+                world.AddChild(model);
+                world.AddChild(rig);
+                bool found = rig.Mounts.TryGetValue("Mk45", out var mk45);
+                Check(found && mk45.Settings != null && Mathf.IsEqualApprox(mk45.L.ElevMin, mk45.Settings.ElevMin),
+                    $"DDG-51 Mk 45 limits come from ships/mounts/ddg51/mk45.tres (elev {mk45?.L.ElevMin:0}..{mk45?.L.ElevMax:0} deg)");
+                if (found && mk45.Settings != null)
+                {
+                    float old = mk45.Settings.TrainSpeed;
+                    mk45.Settings.TrainSpeed = 77f;   // what the Tuning screen does
+                    rig._Process(0.016);
+                    Check(Mathf.IsEqualApprox(mk45.L.TrainSpeed, 77f), $"editing the mount file applies live (train speed {mk45.L.TrainSpeed:0} deg/s)");
+                    mk45.Settings.TrainSpeed = old;
+                }
+                rig.QueueFree();
+                model.QueueFree();
+            }
+
             // 2. Spawn enemy warship 42 km to the North (well over surface horizon, inside P-8's ~138 km horizon)
             var enemy = new Ship
             {

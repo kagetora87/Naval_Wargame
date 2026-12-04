@@ -61,6 +61,12 @@ public partial class RadarRules : Resource, IReadout
     /// <summary>How far the track's position moves toward each new detection (0-1); the velocity follows the same
     /// filter. Placeholder.</summary>
     [Export(PropertyHint.Range, "0.05,1,0.05")] public float PositionSmoothing = 0.5f;
+    /// <summary>Shortest gap between two detections (s) used to start a new track's velocity straight from those two
+    /// points, so fast contacts (290 m/s missiles) are followed at once instead of lagging for many scans. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0.05,5,0.05")] public float VelocityStartGap = 0.35f;
+    /// <summary>Smallest time step (s) the velocity filter divides by: stops several radars reporting the same contact
+    /// a split second apart from blowing the velocity estimate up. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0.1,10,0.1")] public float VelocityMinStep = 1.5f;
     /// <summary>Growth of a coasting track's position error (m/s): how far the contact may have manoeuvred.
     /// Placeholder.</summary>
     [Export] public float CoastErrorGrowth = 10f;

@@ -471,7 +471,7 @@ public partial class FireMissionPlanner : PanelContainer
                 prev = w;
             }
         }
-        Vector3 ip = NsmGuidance.PredictIntercept(prev, TrackFiles.EstimateNow(track), track.Velocity, 290f) with { Y = 0f };
+        Vector3 ip = NsmGuidance.PredictIntercept(prev, TrackFiles.EstimateNow(track), track.Velocity, RouteAnalyzer.CruiseSpeed) with { Y = 0f };
         sum += prev.DistanceTo(ip);
         return sum;
     }
@@ -587,7 +587,7 @@ public partial class FireMissionPlanner : PanelContainer
         }
         else if (TargetTrack != null && shooterNode != null)
         {
-            float tof = routeM / 290f;
+            float tof = routeM / Mathf.Max(RouteAnalyzer.CruiseSpeed, 1f);
             _routeLbl.Text = $"{Waypoints.Count}/{MaxWaypoints} WPs · Route {routeM / 1000f:0.0} km · Est. TOF {tof:0} s";
         }
         else

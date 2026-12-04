@@ -628,7 +628,7 @@ public partial class NtdsOverlay : Control
         var pts3d = new List<Vector3> { ownUnit.GlobalPosition with { Y = 0f } };
         if (waypoints != null) pts3d.AddRange(waypoints);
         Vector3 est = TrackFiles.EstimateNow(track);
-        Vector3 ip = Weapons.NsmGuidance.PredictIntercept(pts3d[^1], est, track.Velocity, 290f);
+        Vector3 ip = Weapons.NsmGuidance.PredictIntercept(pts3d[^1], est, track.Velocity, RouteAnalyzer.CruiseSpeed);
         pts3d.Add(ip);
 
         var issues = GetRouteIssues?.Invoke();

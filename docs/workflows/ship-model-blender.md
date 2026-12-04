@@ -38,7 +38,8 @@ whole model can be changed by editing numbers.
    Spinning radars are `X_Rot` under an `X` empty. Hinged covers are `*_Door_P/S`. Emitter points are
    empties named `Exhaust_*`, `Jet_*`, `*_Muzzle`, `SSMM_Cell_NN`.
 4. **Sweep check.** `blender -b lcs2.blend --python sweep_check.py`. Fix every hit by moving parts or
-   narrowing limits, and keep the limits in `sweep_check.py` and `ModelRig.Limits` identical.
+   narrowing limits, and keep the limits in `sweep_check.py` and the class's mount files
+   (`ships/mounts/<class>/*.tres`) identical.
 5. **Textures and finish.** `./build.sh`. AO is baked once for the whole ship into one UV2 atlas, which
    every material reads (glTF occlusion on texCoord 1; `ModelRig` sets `ao_on_uv2`).
 6. **Godot.** Set `Ship.ModelPath` to the `.gltf`. Import with the GPU console exe
@@ -52,7 +53,11 @@ whole model can be changed by editing numbers.
 
 - Controls are 0-1. `SetMount(name, train01, elev01)`: train01 0 = stowed, v turns v x 360 deg clockwise from
   above, and blind arcs clamp to the nearest limit. elev01 0 = stowed, 1 = max, negative = depression.
-  Slew rates come from `Limits`. `SetDeploy(0..1)` opens hinged covers.
+  `SetDeploy(0..1)` opens hinged covers.
+- Limits, slew rates and `StowYaw` come from one `MountSettings` file per mount, and radar rpm from one
+  `SpinnerSettings` file per antenna, in `res://ships/mounts/<class>/` (class = the model's folder name, or
+  `Ship.MountsDir`). They show on the Tuning screen (F1) and apply live. `ModelRig.Limits` / `SpinRpm` are only
+  fallbacks for classes without files.
 - `StowYaw` lets a mount built facing forward stow facing aft (SeaRAM).
 - LOD: `*_Far` mesh from `FarDistance` (1400 m). Fine parts (rails, fittings, lattice, small sensors) hide at
   450 m and cast no shadow. Godot's import auto-LOD handles the middle ranges.

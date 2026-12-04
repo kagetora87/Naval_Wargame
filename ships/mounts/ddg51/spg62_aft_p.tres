@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "DDG-51 · SPG-62 illuminator (aft port)"
+MountName = "SPG62_Aft_P"
+TrainMin = -140.0
+TrainMax = 80.0
+StowYaw = 180.0
+TrainSpeed = 50.0
+ElevMin = -10.0
+ElevMax = 85.0
+ElevSpeed = 40.0

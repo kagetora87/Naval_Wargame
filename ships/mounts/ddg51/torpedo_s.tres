@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "DDG-51 · Mk 32 torpedo tubes (stbd)"
+MountName = "Torpedo_S"
+TrainMin = -45.0
+TrainMax = 45.0
+StowYaw = 90.0
+TrainSpeed = 20.0
+ElevMin = 0.0
+ElevMax = 0.0
+ElevSpeed = 0.0

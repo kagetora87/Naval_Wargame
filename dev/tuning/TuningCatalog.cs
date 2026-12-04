@@ -81,6 +81,8 @@ public sealed class TuningFile
     {
         string abs = ProjectSettings.GlobalizePath(Path);
         if (!System.IO.File.Exists(abs)) return Error.FileNotFound;
+        // Keep the file's own line endings (Windows checkouts use CRLF), so a save only changes the edited lines.
+        string nl = System.IO.File.ReadAllText(abs).Contains("\r\n") ? "\r\n" : "\n";
         string[] lines = System.IO.File.ReadAllLines(abs);
         var outLines = new List<string>();
         var written = new HashSet<string>();
@@ -122,7 +124,7 @@ public sealed class TuningFile
         while (resourceEnd > 0 && outLines[resourceEnd - 1].Length == 0) resourceEnd--;
         var missing = Fields.Where(f => !written.Contains(f.Name)).Select(f => $"{f.Name} = {GD.VarToStr(f.Value)}");
         outLines.InsertRange(resourceEnd, missing);
-        System.IO.File.WriteAllText(abs, string.Join("\n", outLines) + "\n");
+        System.IO.File.WriteAllText(abs, string.Join(nl, outLines) + nl);
         foreach (var f in Fields) f.Saved = f.Value;
         TuningCatalog.NotifyChanged(null);
         return Error.Ok;

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "DDG-51 · Mk 45 5-inch/54 gun"
+MountName = "Mk45"
+TrainMin = -150.0
+TrainMax = 150.0
+StowYaw = 0.0
+TrainSpeed = 30.0
+ElevMin = -15.0
+ElevMax = 65.0
+ElevSpeed = 20.0
