@@ -32,6 +32,8 @@ public partial class FireMissionPlanner : PanelContainer
     public RadarTrack TargetTrack { get; private set; }
     public bool WaypointMode { get; private set; }
     public readonly List<Vector3> Waypoints = new();
+    public IReadOnlyList<RouteIssue> RouteIssues => _routeIssues;
+    private List<RouteIssue> _routeIssues = new();
 
     private Label _shooterLbl, _weaponLbl, _feasibilityLbl, _routeLbl, _profileHeader;
     private Label _seekerDistLbl, _bolBearingLbl, _bolEnableLbl, _bolDestructLbl;
@@ -317,6 +319,20 @@ public partial class FireMissionPlanner : PanelContainer
         return true;
     }
 
+    public void MoveWaypoint(int index, Vector3 seaPoint)
+    {
+        if (index < 0 || index >= Waypoints.Count) return;
+        Waypoints[index] = seaPoint with { Y = 0f };
+        Refresh();
+    }
+
+    public void RemoveWaypoint(int index)
+    {
+        if (index < 0 || index >= Waypoints.Count) return;
+        Waypoints.RemoveAt(index);
+        Refresh();
+    }
+
     public void AddAutoDogLeg()
     {
         if (Shooter == null || !IsInstanceValid(Shooter) || TargetTrack == null) return;
@@ -491,13 +507,31 @@ public partial class FireMissionPlanner : PanelContainer
         if (_salvoSpin.Value > _salvoSpin.MaxValue) _salvoSpin.Value = _salvoSpin.MaxValue;
 
         var check = EvaluateFeasibility(out float routeM);
+        _routeIssues = RouteAnalyzer.Analyze(Shooter, ws, SelectedLaunchMode, TargetTrack, Waypoints, SelectedBolDirection, SelectedBolDestructRange);
+        RouteIssue? worstIssue = null;
+        foreach (var iss in _routeIssues)
+            if (worstIssue == null || iss.Severity > worstIssue.Value.Severity) worstIssue = iss;
+
         if (check.Allowed)
         {
-            string warn = !bol && TargetTrack != null && TargetTrack.Disposition == TrackDisposition.Friendly ? "  [CAUTION: MARKED FRIENDLY]"
-                : !bol && TargetTrack != null && TargetTrack.Disposition == TrackDisposition.Neutral ? "  [CAUTION: MARKED NEUTRAL]"
-                : bol ? "  [BOL: WILL LOCK STRONGEST RADAR RETURN IN CORRIDOR]" : "";
-            _feasibilityLbl.Text = $"FEASIBLE · READY TO LAUNCH{warn}";
-            _feasibilityLbl.AddThemeColorOverride("font_color", warn == "" ? S.HealthGood : S.HealthWarn);
+            if (worstIssue is RouteIssue wi && wi.Severity == RouteIssueSeverity.Danger)
+            {
+                _feasibilityLbl.Text = $"ROUTE WARNING: {wi.Message.ToUpper()}  (DRAG WP TO FIX)";
+                _feasibilityLbl.AddThemeColorOverride("font_color", S.Hostile);
+            }
+            else if (worstIssue is RouteIssue wc && wc.Severity == RouteIssueSeverity.Caution)
+            {
+                _feasibilityLbl.Text = $"CAUTION: {wc.Message.ToUpper()}";
+                _feasibilityLbl.AddThemeColorOverride("font_color", S.HealthWarn);
+            }
+            else
+            {
+                string warn = !bol && TargetTrack != null && TargetTrack.Disposition == TrackDisposition.Friendly ? "  [CAUTION: MARKED FRIENDLY]"
+                    : !bol && TargetTrack != null && TargetTrack.Disposition == TrackDisposition.Neutral ? "  [CAUTION: MARKED NEUTRAL]"
+                    : bol ? "  [BOL: WILL LOCK STRONGEST RADAR RETURN IN CORRIDOR]" : "";
+                _feasibilityLbl.Text = $"FEASIBLE · READY TO LAUNCH{warn}";
+                _feasibilityLbl.AddThemeColorOverride("font_color", warn == "" ? S.HealthGood : S.HealthWarn);
+            }
         }
         else
         {

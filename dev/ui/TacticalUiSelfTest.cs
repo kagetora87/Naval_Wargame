@@ -131,6 +131,17 @@ public static class TacticalUiSelfTest
             var checkWp = hud.Planner.EvaluateFeasibility(out float dogLegDist);
             Check(checkWp.Allowed && dogLegDist > directDist, $"dog-leg route is longer than direct ({dogLegDist / 1000f:0.0} km > {directDist / 1000f:0.0} km)");
 
+            // Dragging a waypoint too close to the target triggers a miss/overshoot route warning; dragging it back clears it
+            Vector3 targetEst = TrackFiles.EstimateNow(track);
+            hud.Planner.MoveWaypoint(0, targetEst + new Vector3(400f, 0, 200f));
+            bool hasDanger = false;
+            foreach (var iss in hud.Planner.RouteIssues) if (iss.Severity == RouteIssueSeverity.Danger) hasDanger = true;
+            Check(hasDanger, $"tight/short-final waypoint triggers visible Danger route warning ({hud.Planner.RouteIssues.Count} issue(s))");
+            hud.Planner.MoveWaypoint(0, root.Position + new Vector3(1800f, 0, -4500f));
+            bool cleared = true;
+            foreach (var iss in hud.Planner.RouteIssues) if (iss.Severity == RouteIssueSeverity.Danger) cleared = false;
+            Check(cleared, "dragging waypoint to clean geometry clears Danger warning");
+
             // Extreme waypoint exceeds MaxRange -> feasibility warning
             hud.Planner.AddWaypoint(root.Position + new Vector3(250000f, 0, 0));
             var checkFar = hud.Planner.EvaluateFeasibility(out _);

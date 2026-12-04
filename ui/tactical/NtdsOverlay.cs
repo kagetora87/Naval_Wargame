@@ -31,16 +31,23 @@ public partial class NtdsOverlay : Control
     public Func<IReadOnlyList<Vector3>> GetWaypoints;
     public Func<RadarTrack> GetMissionTrack;
     public Func<(bool active, Vector3 dir, float enableDist, float destructRange)> GetBolPreview;
+    public Func<IReadOnlyList<RouteIssue>> GetRouteIssues;
 
     public event Action<Ship> OwnShipClicked;
     public event Action<RadarTrack> TrackClicked;
     public event Action<Vector3> SeaWaypointClicked;
+    public event Action<int, Vector3> WaypointDragged;
+    public event Action<int> WaypointRemoved;
     public event Action RightClicked;
 
     private const float PickRadiusPx = 24f;
+    private const float WpPickRadiusPx = 18f;
     private float _pulse;
+    private int _dragWp = -1;
+    private int _hoverWp = -1;
     private readonly List<(Ship ship, Vector2 screen)> _shipHits = new();
     private readonly List<(RadarTrack track, Vector2 screen)> _trackHits = new();
+    private readonly List<(int index, Vector2 screen)> _wpHits = new();
 
     public override void _Ready()
     {
@@ -54,21 +61,75 @@ public partial class NtdsOverlay : Control
         QueueRedraw();
     }
 
+    private int FindWpAt(Vector2 screenPos)
+    {
+        int best = -1;
+        float bestD = WpPickRadiusPx;
+        foreach (var (idx, pt) in _wpHits)
+        {
+            float d = screenPos.DistanceTo(pt);
+            if (d < bestD) { bestD = d; best = idx; }
+        }
+        return best;
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
         if (!Visible || Camera == null || !IsInstanceValid(Camera)) return;
         if (Dev.Tuning.TuningScreen.HasKeys) return;
-        if (@event is not InputEventMouseButton mb || !mb.Pressed) return;
+
+        if (@event is InputEventMouseMotion mm)
+        {
+            if (_dragWp >= 0)
+            {
+                if (ScreenToSea(mm.Position, out Vector3 seaPt))
+                    WaypointDragged?.Invoke(_dragWp, seaPt);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            _hoverWp = FindWpAt(mm.Position);
+            return;
+        }
+
+        if (@event is not InputEventMouseButton mb) return;
+
+        // Release active waypoint drag
+        if (!mb.Pressed)
+        {
+            if (mb.ButtonIndex == MouseButton.Left && _dragWp >= 0)
+            {
+                _dragWp = -1;
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
+
+        Vector2 click = mb.Position;
 
         if (mb.ButtonIndex == MouseButton.Right)
         {
+            int wpHit = FindWpAt(click);
+            if (wpHit >= 0)
+            {
+                _dragWp = -1;
+                WaypointRemoved?.Invoke(wpHit);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             RightClicked?.Invoke();
             GetViewport().SetInputAsHandled();
             return;
         }
         if (mb.ButtonIndex != MouseButton.Left) return;
 
-        Vector2 click = mb.Position;
+        // Grabbing an existing waypoint diamond to drag it always works while the planner is open
+        int grabWp = FindWpAt(click);
+        if (grabWp >= 0)
+        {
+            _dragWp = grabWp;
+            GetViewport().SetInputAsHandled();
+            return;
+        }
 
         // Waypoint placement mode takes priority on left-click over the sea
         if (IsWaypointMode != null && IsWaypointMode())
@@ -138,6 +199,7 @@ public partial class NtdsOverlay : Control
     {
         _shipHits.Clear();
         _trackHits.Clear();
+        _wpHits.Clear();
         if (Camera == null || !IsInstanceValid(Camera)) return;
 
         int playerSide = VisionRules.Load().PlayerSide;
@@ -189,16 +251,26 @@ public partial class NtdsOverlay : Control
             DrawTrackSymbol(t, est, pt, selected, font);
         }
 
-        // 5. Waypoint placement crosshair banner
-        if (IsWaypointMode != null && IsWaypointMode())
+        // 5. Waypoint placement / drag crosshair banner
+        if (_dragWp >= 0)
         {
             Rect2 vp = GetViewportRect();
-            string msg = "WAYPOINT MODE: LEFT-CLICK SEA TO PLACE WAYPOINT  ·  RIGHT-CLICK TO EXIT";
+            string msg = $"DRAGGING WP{_dragWp + 1}  ·  RELEASE TO SET  ·  RIGHT-CLICK WP TO DELETE";
             Vector2 center = new(vp.Size.X * 0.5f, vp.Size.Y - 42f);
-            Rect2 pill = new(center - new Vector2(240f, 14f), new Vector2(480f, 28f));
+            Rect2 pill = new(center - new Vector2(220f, 14f), new Vector2(440f, 28f));
             DrawRect(pill, S.PanelBgDeep, true);
             DrawRect(pill, S.RouteCyan, false, 1.5f);
             DrawString(font, new Vector2(pill.Position.X + 18f, pill.Position.Y + 18f), msg, HorizontalAlignment.Left, -1, 11, S.RouteCyan);
+        }
+        else if (IsWaypointMode != null && IsWaypointMode())
+        {
+            Rect2 vp = GetViewportRect();
+            string msg = "WAYPOINT MODE: LEFT-CLICK SEA TO PLACE  ·  DRAG ANY WP TO ADJUST  ·  RIGHT-CLICK TO EXIT";
+            Vector2 center = new(vp.Size.X * 0.5f, vp.Size.Y - 42f);
+            Rect2 pill = new(center - new Vector2(290f, 14f), new Vector2(580f, 28f));
+            DrawRect(pill, S.PanelBgDeep, true);
+            DrawRect(pill, S.RouteCyan, false, 1.5f);
+            DrawString(font, new Vector2(pill.Position.X + 16f, pill.Position.Y + 18f), msg, HorizontalAlignment.Left, -1, 11, S.RouteCyan);
         }
     }
 
@@ -378,30 +450,22 @@ public partial class NtdsOverlay : Control
         Vector3 ip = Weapons.NsmGuidance.PredictIntercept(pts3d[^1], est, track.Velocity, 290f);
         pts3d.Add(ip);
 
+        var issues = GetRouteIssues?.Invoke();
+
         for (int i = 0; i < pts3d.Count - 1; i++)
         {
             if (Project(pts3d[i] + Vector3.Up * 6f, out Vector2 a) && Project(pts3d[i + 1] + Vector3.Up * 6f, out Vector2 b))
             {
-                DrawLine(a, b, new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.25f), 4.5f, true);
-                DrawDashedLine(a, b, S.RouteCyan, 1.8f, 10f);
+                Color legC = LegColorFor(issues, i, S.RouteCyan, out string warnTag);
+                DrawLine(a, b, new Color(legC.R, legC.G, legC.B, 0.28f), 4.8f, true);
+                DrawDashedLine(a, b, legC, 1.9f, 10f);
                 float km = new Vector2(pts3d[i + 1].X - pts3d[i].X, pts3d[i + 1].Z - pts3d[i].Z).Length() / 1000f;
-                DrawString(font, (a + b) * 0.5f + new Vector2(6f, -6f), $"{km:0.0} km", HorizontalAlignment.Left, -1, 10, S.RouteCyan);
+                string label = string.IsNullOrEmpty(warnTag) ? $"{km:0.0} km" : $"{km:0.0} km  ⚠ {warnTag}";
+                DrawString(font, (a + b) * 0.5f + new Vector2(6f, -6f), label, HorizontalAlignment.Left, -1, 10, legC);
             }
         }
 
-        // Draw numbered waypoint diamonds
-        if (waypoints != null)
-        {
-            for (int i = 0; i < waypoints.Count; i++)
-            {
-                if (!Project(waypoints[i] + Vector3.Up * 6f, out Vector2 wp)) continue;
-                const float r = 7f;
-                Vector2[] d = { wp + new Vector2(0, -r), wp + new Vector2(r, 0), wp + new Vector2(0, r), wp + new Vector2(-r, 0), wp + new Vector2(0, -r) };
-                DrawColoredPolygon(d[..4], new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.25f));
-                DrawPolyline(d, S.RouteCyan, 1.8f, true);
-                DrawString(font, wp + new Vector2(10f, 4f), $"WP{i + 1}", HorizontalAlignment.Left, -1, 10, S.RouteCyan);
-            }
-        }
+        DrawWaypointHandles(waypoints, issues, font);
 
         // Predicted intercept X marker
         if (Project(ip + Vector3.Up * 6f, out Vector2 ip2))
@@ -425,34 +489,81 @@ public partial class NtdsOverlay : Control
         Vector3 enablePt = last + dir * remEnable;
         Vector3 endPt = last + dir * remDestruct;
 
+        var issues = GetRouteIssues?.Invoke();
+
         // Draw waypoint legs
         for (int i = 0; i < pts3d.Count - 1; i++)
+        {
             if (Project(pts3d[i] + Vector3.Up * 6f, out Vector2 a) && Project(pts3d[i + 1] + Vector3.Up * 6f, out Vector2 b))
-                DrawDashedLine(a, b, S.RouteCyan, 1.8f, 10f);
-
-        // Blind leg to seeker enable, then active amber corridor to destruct range
-        if (remEnable > 50f && Project(last + Vector3.Up * 6f, out Vector2 s1) && Project(enablePt + Vector3.Up * 6f, out Vector2 s2))
-            DrawDashedLine(s1, s2, S.RouteCyan, 1.6f, 8f);
-        if (Project(enablePt + Vector3.Up * 6f, out Vector2 e1) && Project(endPt + Vector3.Up * 6f, out Vector2 e2))
-        {
-            DrawLine(e1, e2, new Color(S.Unknown.R, S.Unknown.G, S.Unknown.B, 0.28f), 5f, true);
-            DrawDashedLine(e1, e2, S.Unknown, 2f, 10f);
-            DrawString(font, e1 + new Vector2(8f, -6f), "SEEKER ON", HorizontalAlignment.Left, -1, 10, S.Unknown);
-            DrawString(font, e2 + new Vector2(8f, 4f), "DESTRUCT", HorizontalAlignment.Left, -1, 10, S.Hostile);
-        }
-
-        if (waypoints != null)
-        {
-            for (int i = 0; i < waypoints.Count; i++)
             {
-                if (!Project(waypoints[i] + Vector3.Up * 6f, out Vector2 wp)) continue;
-                const float r = 7f;
-                Vector2[] d = { wp + new Vector2(0, -r), wp + new Vector2(r, 0), wp + new Vector2(0, r), wp + new Vector2(-r, 0), wp + new Vector2(0, -r) };
-                DrawColoredPolygon(d[..4], new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.25f));
-                DrawPolyline(d, S.RouteCyan, 1.8f, true);
-                DrawString(font, wp + new Vector2(10f, 4f), $"WP{i + 1}", HorizontalAlignment.Left, -1, 10, S.RouteCyan);
+                Color legC = LegColorFor(issues, i, S.RouteCyan, out string warnTag);
+                DrawLine(a, b, new Color(legC.R, legC.G, legC.B, 0.25f), 4.5f, true);
+                DrawDashedLine(a, b, legC, 1.8f, 10f);
+                if (!string.IsNullOrEmpty(warnTag))
+                    DrawString(font, (a + b) * 0.5f + new Vector2(6f, -6f), $"⚠ {warnTag}", HorizontalAlignment.Left, -1, 10, legC);
             }
         }
+
+        // Blind leg to seeker enable, then active amber corridor to destruct range
+        int finalLeg = pts3d.Count - 1;
+        Color finalC = LegColorFor(issues, finalLeg, S.Unknown, out string finalWarn);
+        if (remEnable > 50f && Project(last + Vector3.Up * 6f, out Vector2 s1) && Project(enablePt + Vector3.Up * 6f, out Vector2 s2))
+            DrawDashedLine(s1, s2, finalC == S.Unknown ? S.RouteCyan : finalC, 1.6f, 8f);
+        if (Project(enablePt + Vector3.Up * 6f, out Vector2 e1) && Project(endPt + Vector3.Up * 6f, out Vector2 e2))
+        {
+            DrawLine(e1, e2, new Color(finalC.R, finalC.G, finalC.B, 0.28f), 5f, true);
+            DrawDashedLine(e1, e2, finalC, 2f, 10f);
+            DrawString(font, e1 + new Vector2(8f, -6f), "SEEKER ON", HorizontalAlignment.Left, -1, 10, finalC);
+            DrawString(font, e2 + new Vector2(8f, 4f), string.IsNullOrEmpty(finalWarn) ? "DESTRUCT" : $"DESTRUCT ⚠ {finalWarn}", HorizontalAlignment.Left, -1, 10, S.Hostile);
+        }
+
+        DrawWaypointHandles(waypoints, issues, font);
+    }
+
+    private void DrawWaypointHandles(IReadOnlyList<Vector3> waypoints, IReadOnlyList<RouteIssue> issues, Font font)
+    {
+        if (waypoints == null) return;
+        for (int i = 0; i < waypoints.Count; i++)
+        {
+            if (!Project(waypoints[i] + Vector3.Up * 6f, out Vector2 wp)) continue;
+            _wpHits.Add((i, wp));
+            bool hot = i == _dragWp || i == _hoverWp;
+            Color wc = WpColorFor(issues, i, S.RouteCyan, out string wpWarn);
+            float r = hot ? 9.5f : 7.5f;
+            Vector2[] d = { wp + new Vector2(0, -r), wp + new Vector2(r, 0), wp + new Vector2(0, r), wp + new Vector2(-r, 0), wp + new Vector2(0, -r) };
+            DrawColoredPolygon(d[..4], new Color(wc.R, wc.G, wc.B, hot ? 0.45f : 0.25f));
+            DrawPolyline(d, hot ? Colors.White : wc, hot ? 2.2f : 1.8f, true);
+            if (hot)
+                DrawArc(wp, r + 5f, 0f, Mathf.Tau, 20, new Color(wc.R, wc.G, wc.B, 0.7f), 1.4f, true);
+            string tag = string.IsNullOrEmpty(wpWarn) ? $"WP{i + 1}" : $"WP{i + 1} ⚠ {wpWarn}";
+            DrawString(font, wp + new Vector2(11f, 4f), tag, HorizontalAlignment.Left, -1, 10, hot ? Colors.White : wc);
+        }
+    }
+
+    private static Color LegColorFor(IReadOnlyList<RouteIssue> issues, int leg, Color fallback, out string tag)
+    {
+        tag = "";
+        if (issues == null) return fallback;
+        RouteIssueSeverity worst = RouteIssueSeverity.None;
+        foreach (var iss in issues)
+        {
+            if (iss.LegIndex != leg || iss.WaypointIndex >= 0) continue;
+            if (iss.Severity > worst) { worst = iss.Severity; tag = iss.ShortTag; }
+        }
+        return worst == RouteIssueSeverity.Danger ? S.Hostile : worst == RouteIssueSeverity.Caution ? S.Unknown : fallback;
+    }
+
+    private static Color WpColorFor(IReadOnlyList<RouteIssue> issues, int wpIndex, Color fallback, out string tag)
+    {
+        tag = "";
+        if (issues == null) return fallback;
+        RouteIssueSeverity worst = RouteIssueSeverity.None;
+        foreach (var iss in issues)
+        {
+            if (iss.WaypointIndex != wpIndex) continue;
+            if (iss.Severity > worst) { worst = iss.Severity; tag = iss.ShortTag; }
+        }
+        return worst == RouteIssueSeverity.Danger ? S.Hostile : worst == RouteIssueSeverity.Caution ? S.Unknown : fallback;
     }
 
     private void DrawCornerBrackets(Vector2 pt, float b, float tk, Color c, float w)

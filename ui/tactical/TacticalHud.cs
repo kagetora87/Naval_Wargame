@@ -52,10 +52,13 @@ public partial class TacticalHud : CanvasLayer
             GetBolPreview = () => Planner.Visible && Planner.SelectedLaunchMode == MissileLaunchMode.Bol
                 ? (true, Planner.SelectedBolDirection, Planner.SelectedBolEnableDistance, Planner.SelectedBolDestructRange)
                 : (false, Vector3.Forward, 0f, 0f),
+            GetRouteIssues = () => Planner.Visible ? Planner.RouteIssues : null,
         };
         Overlay.OwnShipClicked += SelectOwnShip;
         Overlay.TrackClicked += SelectTrack;
         Overlay.SeaWaypointClicked += pt => Planner.AddWaypoint(pt);
+        Overlay.WaypointDragged += (idx, pt) => Planner.MoveWaypoint(idx, pt);
+        Overlay.WaypointRemoved += idx => Planner.RemoveWaypoint(idx);
         Overlay.RightClicked += OnRightClick;
         AddChild(Overlay);
 
