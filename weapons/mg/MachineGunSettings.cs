@@ -33,8 +33,17 @@ public partial class MachineGunSettings : Resource
     [Export(PropertyHint.Range, "0,30,0.1")] public float DispersionMrad = 4f;
     /// <summary>How close (deg) the barrel must point to the target before the gunner fires.</summary>
     [Export(PropertyHint.Range, "0.1,15,0.1")] public float AimTolerance = 2f;
-    /// <summary>Seconds idle before the gun is left pointing ahead again.</summary>
+    /// <summary>Seconds idle before the gun goes back to its rest bearing.</summary>
     [Export] public float StowAfter = 10f;
+    /// <summary>Rest bearing (deg from dead ahead toward the gun's own side): 90 = square outboard.</summary>
+    [Export(PropertyHint.Range, "0,150,1")] public float RestTrain = 90f;
+
+    [ExportGroup("Sound")]
+    /// <summary>Firing loop (in assets/audio/weapons/), its level, and how long it takes to die away once the
+    /// gunner lets go of the trigger.</summary>
+    [Export] public string FireSound = "mg_fire_loop_1.ogg";
+    [Export(PropertyHint.Range, "-30,12,0.5")] public float FireSoundDb = 0f;
+    [Export(PropertyHint.Range, "0.05,2,0.01")] public float FireSoundFadeOut = 0.35f;
 
     [ExportGroup("Mount")]
     /// <summary>Train and elevation rates a gunner manages (deg/s). Placeholder.</summary>

@@ -87,8 +87,8 @@ public partial class MachineGun : Node
         }
         _tracers = new MgTracers { Name = "MgTracers" };
         World.AddChild(_tracers);
-        // stowed: pointing ahead along the deck edge
-        TrainDeg = 0f; ElevDeg = 0f;
+        // at rest: trained square outboard (RestTrain toward the gun's own side)
+        TrainDeg = RestTrainDeg; ElevDeg = 0f;
         ApplyPose();
         GD.Print($"MachineGun {Settings.DisplayName} on {Ship?.Name} {(Side > 0 ? "starboard" : "port")}: model {(Model != null ? "ok" : "MISSING")}, train {(Train != null)}, elev {(Elev != null)}, muzzle {(Muzzle != null)}");
     }
@@ -182,6 +182,7 @@ public partial class MachineGun : Node
         _tracers.Draw(_rounds.FindAll(r => r.Tracer).ConvertAll(r => (r.Pos, r.Vel)), Settings);
         if (Train == null) return;
         _sinceShot += dt;
+        SoundIdle();
         if (_reloadLeft > 0f)
         {
             if (Manned) _reloadLeft -= dt;      // only a gunner fits a new box
@@ -203,7 +204,7 @@ public partial class MachineGun : Node
         if (Target == null || _queue <= 0)
         {
             _idle += dt;
-            if (_idle > Settings.StowAfter) SlewTo(0f, 0f, dt);
+            if (_idle > Settings.StowAfter) SlewTo(RestTrainDeg, 0f, dt);
             return;
         }
         _idle = 0f;
@@ -224,6 +225,32 @@ public partial class MachineGun : Node
 
     private float Gauss() => Mathf.Sqrt(-2f * Mathf.Log(Mathf.Max(_rng.Randf(), 1e-6f))) * Mathf.Cos(Mathf.Tau * _rng.Randf());
 
+    private float RestTrainDeg => Mathf.Clamp(Settings.RestTrain * Side, Arc().lo, Arc().hi);
+
+    // ---------------------------------------------------------------- sound: one loop per gun while it fires,
+    // dying away over FireSoundFadeOut once no round has gone for a little over one interval
+    private AudioStreamPlayer3D _fireSound;
+    private static readonly Sfx.Def FireSfxDef = new() { Takes = new[] { "" }, Loop = true, UnitSize = 30f, MaxDistance = 2500f, PitchRand = 0.03f };
+
+    private void SoundShot()
+    {
+        if (string.IsNullOrEmpty(Settings.FireSound) || Model == null) return;
+        if (_fireSound != null && IsInstanceValid(_fireSound) && !_fireSound.HasMeta("fading")) return;
+        FireSfxDef.Takes[0] = Settings.FireSound; FireSfxDef.Db = Settings.FireSoundDb;
+        _fireSound = Sfx.Play(Muzzle ?? Model, FireSfxDef, Vector3.Zero, attach: true);
+        if (_fireSound != null) _fireSound.Play(0f);          // start of the take: the first shot's crack, not mid-burst
+    }
+
+    private void SoundIdle()
+    {
+        if (_fireSound == null || !IsInstanceValid(_fireSound) || _fireSound.HasMeta("fading")) return;
+        float interval = 60f / Mathf.Max(Settings.RateOfFire, 1f);
+        if (_sinceShot < interval * 1.6f + 0.03f) return;
+        _fireSound.SetMeta("fading", true);
+        Sfx.FadeOut(_fireSound, Settings.FireSoundFadeOut);
+        _fireSound = null;
+    }
+
     private void FireRound(Vector3 sol)
     {
         Vector3 at = MuzzlePos;
@@ -239,6 +266,7 @@ public partial class MachineGun : Node
         _rounds.Add(r);
         MgFx.Muzzle(World, at, BarrelDir, Settings);
         Gunner?.Recoil();
+        SoundShot();
         Rounds--; _queue--;
         if (Rounds <= 0) { _reloadLeft = Settings.ReloadTime; _queue = 0; GD.Print($"{Settings.DisplayName}: box empty, reloading"); }
         Fired?.Invoke();
