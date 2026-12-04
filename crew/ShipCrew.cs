@@ -173,8 +173,10 @@ public partial class ShipCrew : Node
             float d = (chest - b.At).Length();
             if (d > knockR) continue;
             // structure between the blast and the figure shelters it (the blast point may sit just inside the plating)
-            Vector3 ray = chest - b.At;
-            var block = HullProbe.Ray(Ship, b.At + ray.Normalized() * 0.6f, ray, Mathf.Max(d - 1.2f, 0.01f));
+            // (the blast point usually sits a little inside the plating, so the ray starts from just above it: a ray
+            // from below the deck would always "hit" the deck and shelter everyone)
+            Vector3 from = b.At + Ship.GlobalBasis.Y.Normalized() * 0.8f, ray = chest - from;
+            var block = HullProbe.Ray(Ship, from + ray.Normalized() * 0.3f, ray, Mathf.Max(ray.Length() - 0.9f, 0.01f));
             float k = block.Ok ? Settings.ShelteredFactor : 1f;
             if (d < splatR * k)
             {

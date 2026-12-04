@@ -38,6 +38,8 @@ public partial class CrewSettings : Resource
     /// <summary>Splat size range (m) and how long it takes to dry from fresh red to dark (s).</summary>
     [Export] public float SplatSizeMin = 1.2f;
     [Export] public float SplatSizeMax = 1.8f;
+    /// <summary>A killed figure splats on the nearest bulkhead within this many metres, else on the deck.</summary>
+    [Export] public float SplatWallRange = 8f;
     [Export] public float SplatDryTime = 20f;
 
     public const string Path = "res://crew/crew_settings.tres";

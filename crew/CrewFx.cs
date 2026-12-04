@@ -54,11 +54,11 @@ public static class CrewFx
         if (ship == null || !GodotObject.IsInstanceValid(ship)) return;
         _wall ??= new[] { GD.Load<Texture2D>("res://assets/crew/textures/splat_wall_1.png"), GD.Load<Texture2D>("res://assets/crew/textures/splat_wall_2.png") };
         _deck ??= new[] { GD.Load<Texture2D>("res://assets/crew/textures/splat_deck_1.png"), GD.Load<Texture2D>("res://assets/crew/textures/splat_deck_2.png") };
-        // nearest vertical surface within 4 m: the direction away from the blast first, then around
+        // nearest vertical surface within SplatWallRange: the direction away from the blast first, then around
         Vector3 away = (chest - blast) with { Y = 0f };
         away = away.LengthSquared() > 0.01f ? away.Normalized() : Vector3.Forward;
         HullProbe.Hit best = default;
-        float bestD = 4f;
+        float bestD = s.SplatWallRange;
         for (int k = 0; k < 8; k++)
         {
             Vector3 d = away.Rotated(Vector3.Up, k * Mathf.Tau / 8f * (k % 2 == 0 ? 1 : -1) * 0.5f);
@@ -85,8 +85,10 @@ public static class CrewFx
         Vector3 xAxis = n.Cross(zAxis).Normalized();
         Vector3 centre = best.Point + (wall ? Vector3.Down * size * 0.2f : Vector3.Zero);
         decal.GlobalTransform = new Transform3D(new Basis(xAxis, n, zAxis), centre);
-        // fresh 120/14/14 drying to 60/12/12 over SplatDryTime
-        decal.Modulate = Colors.White;
-        decal.CreateTween().TweenProperty(decal, "modulate", new Color(0.5f, 0.86f, 0.86f), s.SplatDryTime).SetEase(Tween.EaseType.Out);
+        // the decal is lit by the sun on a pale deck, so the texture's blood red is darkened here: fresh dark red
+        // drying to a brown-red over SplatDryTime
+        decal.Modulate = new Color(0.62f, 0.58f, 0.58f);
+        decal.CreateTween().TweenProperty(decal, "modulate", new Color(0.36f, 0.42f, 0.4f), s.SplatDryTime).SetEase(Tween.EaseType.Out);
+        GD.Print($"crew-event SPLAT-DECAL {(wall ? "wall" : "deck")} size={size:0.0}");
     }
 }

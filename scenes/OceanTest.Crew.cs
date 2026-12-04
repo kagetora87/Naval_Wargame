@@ -65,7 +65,7 @@ public partial class OceanTest
         Ship s = _ships[Lcs2Index];
         var model = (Node3D)s.Rig.Model;
         Vector3 at = model.GlobalTransform * new Vector3(Lcs2Mgs[0].x + dx, 7.6f, Lcs2Mgs[0].z + dz);
-        Vector3 dir = (model.GlobalBasis * new Vector3(-1f, -0.3f, 0f)).Normalized();
+        Vector3 dir = (model.GlobalBasis * new Vector3(0f, -1f, 0.15f)).Normalized();     // plunging onto the deck: lands where aimed
         Explosion.At(this, at, dir, s, Weapons.Damage.HoleSpec.LightMissile(), size);
     }
 
@@ -165,59 +165,70 @@ public partial class OceanTest
             MachineGun g = _mgs.OrderByDescending(m => r.Dot(toB) * m.Side).First();      // the gun on the boat's side
             int fired = 0; g.Fired += () => fired++;
             float th = -1f; Vector3 hp = Vector3.Zero;
-            g.Hit += (t, p) => { if (th < 0f) { th = _gameT; hp = p; } };
+            g.Hit += (t, p) => { th = _gameT; hp = p; };      // latest hit
             g.Engage(boat, 60);
             Vector3 behind = -toB;
             Vector3 sideG = toB.Cross(Vector3.Up).Normalized();
             while (fired < 4) { _rig.SetView(g.Model.GlobalPosition + Vector3.Up * 1.3f, YawTo(behind * 0.5f + sideG * 0.85f), 6f, -10f); await WaitFrames(1); }
             if (Want("a")) Grab(tag, "a_firing6");
-            while (fired < 10) { _rig.SetView(g.Model.GlobalPosition + toB * 20f, YawTo(toB.Cross(Vector3.Up) * 0.9f - toB * 0.3f), 40f, -10f); await WaitFrames(1); }
-            for (int i = 0; i < 2; i++) { _rig.SetView(g.Model.GlobalPosition + toB * 20f, YawTo(toB.Cross(Vector3.Up) * 0.9f - toB * 0.3f), 40f, -10f); await WaitFrames(1); }
+            // side-on to the line of fire, gun at the left edge, so the tracers run from the muzzle across the frame
+            while (fired < 10) { _rig.SetView(g.Model.GlobalPosition + toB * 22f, YawTo(behind * 0.5f + sideG * 0.85f), 40f, -8f); await WaitFrames(1); }
+            for (int i = 0; i < 2; i++) { _rig.SetView(g.Model.GlobalPosition + toB * 22f, YawTo(behind * 0.5f + sideG * 0.85f), 40f, -8f); await WaitFrames(1); }
             if (Want("b")) Grab(tag, "b_tracers40");
             while (fired < 15) { _rig.SetView(s.GlobalPosition + toB * 150f, YawTo(-f * 0.6f - r * 0.7f), 300f, -35f); await WaitFrames(1); }
             if (Want("c")) Grab(tag, "c_rts300");
-            while (th < 0f && _gameT < 30f) { _rig.SetView(boat.GlobalPosition, YawTo(-toB * 0.7f + toB.Cross(Vector3.Up) * 0.7f), 35f, -12f); await WaitFrames(1); }
+            // close on the boat: wait for a hit after the move (one may have landed during the RTS shot), then a frame for the strike
+            float tc = _gameT; int hold = 0;
+            while ((th <= tc || hold < 2) && _gameT < 30f)
+            {
+                _rig.SetView(boat.GlobalPosition, YawTo(-toB * 0.7f + toB.Cross(Vector3.Up) * 0.7f), 35f, -12f);
+                await WaitFrames(1);
+                if (th > tc) hold++;
+            }
             if (Want("d")) Grab(tag, "d_boat_hits35");
             await WaitSeconds(1.5f);
             if (Want("e")) await NsmShot($"{tag}_e_boat_T1.5", boat.GlobalPosition, YawTo(-toB * 0.7f + toB.Cross(Vector3.Up) * 0.7f), 35f, -12f);
         }
         else if (run == "blast")
         {
-            // a light-missile-size blast on the starboard edge by the machine gun: the gunner nearest goes, others are
-            // thrown overboard, the splat dries; the port gunner keeps his gun; a deck hand walks over to the empty gun
+            // a light-missile-size blast on the centreline between the machine guns: both gunners are
+            // thrown overboard and float; deck hands walk over to the empty guns (splats: CREW_RUN=splat)
             Vector3 mgPos = gS.Model.GlobalPosition;
             float yawV = YawTo(r * 0.8f + f * 0.3f);
             _rig.SetView(mgPos + Vector3.Up * 2f, yawV, 30f, -18f);
             await WaitFrames(4);
             if (Want("a")) Grab(tag, "a_before30");
-            TestBlast(0.45f, 0f, 0.6f);
+            TestBlast(0.45f, -4f, 0.6f);      // on the centreline between the guns: both gunners thrown outboard, over the side
             float tb = _gameT;
             await WaitFrames(1); if (Want("b")) Grab(tag, "b_blast30");
             await UntilGame(tb + 0.5f); if (Want("c")) await NsmShot($"{tag}_c_T0.5_thrown30", mgPos + Vector3.Up * 2f, yawV, 30f, -18f);
             await UntilGame(tb + 1.2f); if (Want("d")) await NsmShot($"{tag}_d_T1.2_thrown40", mgPos + Vector3.Up * 1f + r * 6f, yawV, 40f, -15f);
             await UntilGame(tb + 4f);
-            var floater = _crew.Figures.Count > 0 ? GetChildren().OfType<CrewFigure>().FirstOrDefault(c => c.Mode == CrewFigure.State.Floating) : null;
+            var floater = GetTree().Root.FindChildren("Crew_*", "", true, false).OfType<CrewFigure>().FirstOrDefault(c => c.Mode == CrewFigure.State.Floating);
+            GD.Print($"crew-blast floater {(floater != null ? floater.Name : "none")}");
             if (Want("e") && floater != null) await NsmShot($"{tag}_e_T4_floating8", floater.GlobalPosition, YawTo(-r * 0.4f + f * 0.6f), 8f, -30f);
             await UntilGame(tb + 6f);
-            if (Want("f")) await NsmShot($"{tag}_f_T6_splat8", mgPos + Vector3.Up * 1f, YawTo(-r * 0.5f - f * 0.8f), 8f, -20f);
-            if (Want("g")) await NsmShot($"{tag}_g_T6_splat_wide20", mgPos + Vector3.Up * 1f, YawTo(-r * 0.3f - f * 0.9f + Vector3.Up * 0.2f), 20f, -45f);
+            // the ship has sailed on since the blast: follow the gun mount (mgPos is stale)
+            if (Want("f")) await Track($"{tag}_f_T6_after8", () => gS.Model.GlobalPosition + Vector3.Up * 1f, YawTo(-r * 0.5f - f * 0.8f), 8f, -20f);
+            if (Want("g")) await Track($"{tag}_g_T6_after_wide20", () => gS.Model.GlobalPosition + Vector3.Up * 1f, YawTo(-r * 0.3f - f * 0.9f), 20f, -45f);
             if (Want("h") || Want("i")) await UntilGame(tb + 30f);
-            if (Want("h")) await NsmShot($"{tag}_h_T30_dried_reman12", mgPos + Vector3.Up * 1f, YawTo(-r * 0.5f - f * 0.8f), 12f, -25f);
+            if (Want("h")) await Track($"{tag}_h_T30_reman12", () => gS.Model.GlobalPosition + Vector3.Up * 1f, YawTo(-r * 0.5f - f * 0.8f), 12f, -25f);
             if (Want("i") && floater != null && IsInstanceValid(floater)) await NsmShot($"{tag}_i_T30_floating_rts300", floater.GlobalPosition, YawTo(-f), 300f, -35f);
         }
         else if (run == "splat")
         {
-            // the splat on its own (cloud check): the starboard gunner killed by a blast just aft of him
-            var victim = gS.Gunner;
+            // the splat on its own: a flight-deck hand by the hangar face killed by a blast just aft of him (wall splat)
+            Vector3 hangarSpot = L(7.5f, 9f, 38f);
+            var victim = _crew.Figures.OrderBy(c => (c.GlobalPosition - hangarSpot).Length()).First();
             Vector3 vp = victim.GlobalPosition;
-            Vector3 blast = vp + Vector3.Up * 0.8f - r * 0.6f + f * 0.4f;
+            Vector3 blast = vp + Vector3.Up * 0.8f - f * 0.6f;
             CrewFx.Splat(this, s, vp, blast, _crew.Settings);
             victim.Remove();
             // a second one on the open deck (no bulkhead within 4 m): the deck splat
             var deckHand = _crew.Figures.First(c => c.Name == "Crew_4");
             CrewFx.Splat(this, s, deckHand.GlobalPosition, deckHand.GlobalPosition + Vector3.Up * 2f + f * 0.5f, _crew.Settings);
             deckHand.Remove();
-            await Track($"{tag}_a_splat_wall5", () => gS.Model.GlobalPosition + Vector3.Up * 0.8f, YawTo(-r * 0.6f - f * 0.6f), 5f, -15f);
+            await Track($"{tag}_a_splat_wall5", () => L(7.5f, 10.5f, 37.5f), YawTo(-f * 0.8f + r * 0.4f), 7f, -12f);
             await Track($"{tag}_b_splat_deck6", () => L(-1.6f, 7f, -50.5f), YawTo(-f * 0.5f + r * 0.5f), 6f, -40f);
         }
         else if (run == "fps")
