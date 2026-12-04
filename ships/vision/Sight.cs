@@ -84,7 +84,7 @@ public static class Sight
         Func<Vector2, float> land = LandHeight;
         if (land == null)
         {
-            var islands = observer?.Islands;
+            var islands = observer?.Islands ?? TerrainWorld.Current;
             if (islands == null || !GodotObject.IsInstanceValid(islands)) return false;
             land = islands.HeightAt;
         }

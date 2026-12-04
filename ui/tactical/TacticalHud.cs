@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using NavalWargame.Aircraft;
 using NavalWargame.CameraRig;
 using NavalWargame.Sensors.Radar;
 using NavalWargame.Ships;
@@ -33,7 +34,9 @@ public partial class TacticalHud : CanvasLayer
     public FireMissionPlanner Planner { get; private set; }
 
     public Ship SelectedOwnShip { get; private set; }
+    public Aircraft.Aircraft SelectedOwnAircraft { get; private set; }
     public RadarTrack SelectedTrack { get; private set; }
+    public bool PatrolBoxMode { get; private set; }
 
     public override void _Ready()
     {
@@ -45,8 +48,10 @@ public partial class TacticalHud : CanvasLayer
             Name = "NtdsOverlay",
             Camera = CameraRig?.Camera,
             GetOwnShip = () => SelectedOwnShip,
+            GetOwnAircraft = () => SelectedOwnAircraft,
             GetSelectedTrack = () => SelectedTrack,
             IsWaypointMode = () => Planner.Visible && Planner.WaypointMode,
+            IsPatrolBoxMode = () => PatrolBoxMode,
             GetWaypoints = () => Planner.Waypoints,
             GetMissionTrack = () => Planner.Visible && Planner.SelectedLaunchMode == MissileLaunchMode.Rbl ? Planner.TargetTrack : null,
             GetBolPreview = () => Planner.Visible && Planner.SelectedLaunchMode == MissileLaunchMode.Bol
@@ -55,8 +60,11 @@ public partial class TacticalHud : CanvasLayer
             GetRouteIssues = () => Planner.Visible ? Planner.RouteIssues : null,
         };
         Overlay.OwnShipClicked += SelectOwnShip;
+        Overlay.OwnAircraftClicked += SelectOwnAircraft;
         Overlay.TrackClicked += SelectTrack;
         Overlay.SeaWaypointClicked += pt => Planner.AddWaypoint(pt);
+        Overlay.SeaMoveOrderClicked += OnMoveOrder;
+        Overlay.PatrolBoxDefined += OnPatrolBoxDefined;
         Overlay.WaypointDragged += (idx, pt) => Planner.MoveWaypoint(idx, pt);
         Overlay.WaypointRemoved += idx => Planner.RemoveWaypoint(idx);
         Overlay.RightClicked += OnRightClick;
@@ -77,8 +85,10 @@ public partial class TacticalHud : CanvasLayer
             Name = "OwnShipConsole",
             FindNsmLauncher = FindNsmLauncher,
         };
-        OwnShipConsole.Closed += () => SelectedOwnShip = null;
+        OwnShipConsole.Closed += () => { SelectedOwnShip = null; SelectedOwnAircraft = null; PatrolBoxMode = false; };
         OwnShipConsole.FireMissionRequested += sh => Planner.Open(sh, SelectedTrack);
+        OwnShipConsole.AircraftFireMissionRequested += ac => Planner.OpenAircraft(ac, SelectedTrack);
+        OwnShipConsole.PatrolBoxRequested += TogglePatrolBoxMode;
         AddChild(OwnShipConsole);
 
         Planner = new FireMissionPlanner
@@ -93,9 +103,47 @@ public partial class TacticalHud : CanvasLayer
     {
         if (ship != null && (!IsInstanceValid(ship) || ship.Sunk)) ship = null;
         SelectedOwnShip = ship;
+        if (ship != null) SelectedOwnAircraft = null;
+        PatrolBoxMode = false;
         OwnShipConsole.SetShip(ship);
         if (Planner.Visible && ship != null)
             Planner.Open(ship, Planner.TargetTrack ?? SelectedTrack);
+    }
+
+    public void SelectOwnAircraft(Aircraft.Aircraft ac)
+    {
+        if (ac != null && !IsInstanceValid(ac)) ac = null;
+        SelectedOwnAircraft = ac;
+        if (ac != null) SelectedOwnShip = null;
+        PatrolBoxMode = false;
+        OwnShipConsole.SetAircraft(ac);
+        if (Planner.Visible && ac != null)
+            Planner.OpenAircraft(ac, Planner.TargetTrack ?? SelectedTrack);
+    }
+
+    public void TogglePatrolBoxMode()
+    {
+        if (SelectedOwnShip == null && SelectedOwnAircraft == null) return;
+        PatrolBoxMode = !PatrolBoxMode;
+        if (PatrolBoxMode && Planner.Visible && Planner.WaypointMode)
+            Planner.ExitWaypointMode();
+    }
+
+    private void OnMoveOrder(Vector3 seaPt)
+    {
+        if (SelectedOwnShip != null && IsInstanceValid(SelectedOwnShip) && !SelectedOwnShip.Sunk)
+            SelectedOwnShip.OrderMoveTo(seaPt);
+        else if (SelectedOwnAircraft != null && IsInstanceValid(SelectedOwnAircraft))
+            SelectedOwnAircraft.OrderMoveTo(seaPt);
+    }
+
+    private void OnPatrolBoxDefined(Vector3 cornerA, Vector3 cornerB)
+    {
+        PatrolBoxMode = false;
+        if (SelectedOwnShip != null && IsInstanceValid(SelectedOwnShip) && !SelectedOwnShip.Sunk)
+            SelectedOwnShip.OrderPatrolBox(cornerA, cornerB);
+        else if (SelectedOwnAircraft != null && IsInstanceValid(SelectedOwnAircraft))
+            SelectedOwnAircraft.OrderPatrolBox(cornerA, cornerB);
     }
 
     public void SelectTrack(RadarTrack track)
@@ -113,6 +161,11 @@ public partial class TacticalHud : CanvasLayer
 
     private void OpenFireMissionForTrack(RadarTrack track)
     {
+        if (SelectedOwnAircraft != null && IsInstanceValid(SelectedOwnAircraft))
+        {
+            Planner.OpenAircraft(SelectedOwnAircraft, track);
+            return;
+        }
         if (SelectedOwnShip == null || !IsInstanceValid(SelectedOwnShip) || SelectedOwnShip.Sunk)
         {
             // Auto-select the first NSM-equipped friendly ship if none is selected yet
@@ -126,7 +179,9 @@ public partial class TacticalHud : CanvasLayer
 
     private void OnRightClick()
     {
-        if (Planner.Visible && Planner.WaypointMode)
+        if (PatrolBoxMode)
+            PatrolBoxMode = false;
+        else if (Planner.Visible && Planner.WaypointMode)
             Planner.ExitWaypointMode();
         else if (SelectedTrack != null)
             SelectTrack(null);
@@ -135,13 +190,24 @@ public partial class TacticalHud : CanvasLayer
     public override void _UnhandledInput(InputEvent @event)
     {
         if (!Visible || Dev.Tuning.TuningScreen.HasKeys) return;
-        if (@event is InputEventKey ke && ke.Pressed && !ke.Echo && ke.Keycode == Key.Escape)
+        if (@event is InputEventKey ke && ke.Pressed && !ke.Echo)
         {
-            if (Planner.Visible && Planner.WaypointMode) Planner.ExitWaypointMode();
-            else if (Planner.Visible) Planner.Close();
-            else if (SelectedTrack != null) SelectTrack(null);
-            else if (SelectedOwnShip != null) SelectOwnShip(null);
-            GetViewport().SetInputAsHandled();
+            if (ke.Keycode == Key.P && (SelectedOwnShip != null || SelectedOwnAircraft != null))
+            {
+                TogglePatrolBoxMode();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (ke.Keycode == Key.Escape)
+            {
+                if (PatrolBoxMode) PatrolBoxMode = false;
+                else if (Planner.Visible && Planner.WaypointMode) Planner.ExitWaypointMode();
+                else if (Planner.Visible) Planner.Close();
+                else if (SelectedTrack != null) SelectTrack(null);
+                else if (SelectedOwnAircraft != null) SelectOwnAircraft(null);
+                else if (SelectedOwnShip != null) SelectOwnShip(null);
+                GetViewport().SetInputAsHandled();
+            }
         }
     }
 

@@ -99,6 +99,69 @@ public partial class Ship : Node3D
         Handling.OrderedHeadingDeg = float.NaN;
         Handling.Rudder = Mathf.Clamp(rudder, -1f, 1f);
     }
+
+    // ---- RTS Move & Combat Patrol Box orders ----
+    public Vector3? MoveTarget { get; private set; }
+    public Rect2? PatrolBox { get; private set; }
+    public Vector3[] PatrolCorners { get; private set; }
+    public int PatrolIndex { get; private set; }
+
+    public string MissionStatus =>
+        PatrolBox.HasValue ? "PATROL BOX"
+        : MoveTarget.HasValue ? "TRANSITING"
+        : Speed > 0.5f ? "CRUISING"
+        : "ALL STOP";
+
+    /// <summary>RTS Move Order: steer smoothly to <paramref name="seaPos"/> and hold station on arrival.</summary>
+    public void OrderMoveTo(Vector3 seaPos)
+    {
+        PatrolBox = null;
+        PatrolCorners = null;
+        MoveTarget = seaPos with { Y = 0f };
+        if (float.IsNaN(TargetSpeed) || TargetSpeed < 4f)
+            TargetSpeed = Mathf.Max(Speed, 11f);
+    }
+
+    /// <summary>RTS Combat Patrol Box: transit to the box spanned by two sea corners and patrol its perimeter.</summary>
+    public void OrderPatrolBox(Vector3 cornerA, Vector3 cornerB)
+    {
+        float minX = Mathf.Min(cornerA.X, cornerB.X);
+        float maxX = Mathf.Max(cornerA.X, cornerB.X);
+        float minZ = Mathf.Min(cornerA.Z, cornerB.Z);
+        float maxZ = Mathf.Max(cornerA.Z, cornerB.Z);
+        if (maxX - minX < 1200f) { float cx = 0.5f * (minX + maxX); minX = cx - 600f; maxX = cx + 600f; }
+        if (maxZ - minZ < 1200f) { float cz = 0.5f * (minZ + maxZ); minZ = cz - 600f; maxZ = cz + 600f; }
+
+        PatrolBox = new Rect2(minX, minZ, maxX - minX, maxZ - minZ);
+        float ix = Mathf.Min(250f, (maxX - minX) * 0.15f);
+        float iz = Mathf.Min(250f, (maxZ - minZ) * 0.15f);
+        PatrolCorners = new[]
+        {
+            new Vector3(minX + ix, 0f, minZ + iz),
+            new Vector3(maxX - ix, 0f, minZ + iz),
+            new Vector3(maxX - ix, 0f, maxZ - iz),
+            new Vector3(minX + ix, 0f, maxZ - iz),
+        };
+        Vector3 flat = GlobalPosition with { Y = 0f };
+        int best = 0;
+        float bestD = float.MaxValue;
+        for (int i = 0; i < PatrolCorners.Length; i++)
+        {
+            float d = flat.DistanceSquaredTo(PatrolCorners[i]);
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        PatrolIndex = best;
+        MoveTarget = null;
+        if (float.IsNaN(TargetSpeed) || TargetSpeed < 4f)
+            TargetSpeed = Mathf.Max(Speed, 10f);
+    }
+
+    public void ClearOrders()
+    {
+        MoveTarget = null;
+        PatrolBox = null;
+        PatrolCorners = null;
+    }
     /// <summary>How far the stem is below the local water surface (m, positive = immersed).</summary>
     public float StemImmersion { get; private set; }
     /// <summary>Rate the stem is plunging into the water (m/s, positive = going deeper).</summary>
@@ -183,6 +246,7 @@ public partial class Ship : Node3D
         float dt = (float)delta;
         Time += dt;
         if (float.IsNaN(TargetSpeed)) TargetSpeed = Speed;
+        StepOrders(dt);
         if (Handling != null)
         {
             // Speed and heading may also be set from outside (test scenes, island steering): pick them up, then step the rules.
@@ -201,6 +265,41 @@ public partial class Ship : Node3D
         GlobalPosition = new Vector3(pos.X, 0f, pos.Z);
         UpdateTrail();
         UpdateBuoyancy(dt);
+    }
+
+    private void StepOrders(float dt)
+    {
+        if (Sunk) return;
+        Vector3 flat = GlobalPosition with { Y = 0f };
+        Vector3? dest = null;
+        if (PatrolCorners != null && PatrolCorners.Length > 0)
+        {
+            if (flat.DistanceTo(PatrolCorners[PatrolIndex]) < 350f)
+                PatrolIndex = (PatrolIndex + 1) % PatrolCorners.Length;
+            dest = PatrolCorners[PatrolIndex];
+        }
+        else if (MoveTarget is Vector3 mt)
+        {
+            if (flat.DistanceTo(mt) < 220f)
+            {
+                MoveTarget = null;
+                TargetSpeed = 0f;
+                return;
+            }
+            dest = mt;
+        }
+        if (dest is not Vector3 d) return;
+        Vector3 to = d - flat;
+        if (to.LengthSquared() < 1f) return;
+        float desired = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(to.X, -to.Z)), 360f);
+        if (Handling != null)
+            OrderHeading(desired);
+        else
+        {
+            float err = Mathf.PosMod(desired - CurrentHeadingDeg + 180f, 360f) - 180f;
+            float step = Mathf.Clamp(err, -12f * dt, 12f * dt);
+            Rotation = new Vector3(0f, -Mathf.DegToRad(CurrentHeadingDeg + step), 0f);
+        }
     }
 
     private void Steer(float dt)

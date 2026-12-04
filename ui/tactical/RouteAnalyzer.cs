@@ -45,7 +45,7 @@ public static class RouteAnalyzer
     public const float FriendlyCorridorMargin = 350f;
 
     public static List<RouteIssue> Analyze(
-        Ship shooter,
+        Node3D shooter,
         NsmSettings settings,
         MissileLaunchMode mode,
         RadarTrack targetTrack,
@@ -55,6 +55,8 @@ public static class RouteAnalyzer
     {
         var issues = new List<RouteIssue>();
         if (shooter == null || !GodotObject.IsInstanceValid(shooter) || settings == null) return issues;
+        Ship shooterShip = shooter as Ship;
+        int shooterSide = shooterShip != null ? shooterShip.Side : (shooter is Aircraft.Aircraft ac ? ac.Side : -1);
 
         var pts = new List<Vector3> { shooter.GlobalPosition with { Y = 0f } };
         if (waypoints != null)
@@ -77,7 +79,7 @@ public static class RouteAnalyzer
 
         // 1. Per-leg checks: terrain, friendly hull proximity, and cumulative max range
         float cumDist = 0f;
-        var islands = shooter.Islands;
+        var islands = shooterShip?.Islands ?? World.TerrainWorld.Current;
         bool hasIslands = islands != null && GodotObject.IsInstanceValid(islands);
         for (int leg = 0; leg < pts.Count - 1; leg++)
         {
@@ -105,7 +107,7 @@ public static class RouteAnalyzer
             // Friendly ship collision hazard along leg
             foreach (var sh in Ship.All)
             {
-                if (sh == null || !GodotObject.IsInstanceValid(sh) || sh.Sunk || sh == shooter || sh.Side != shooter.Side) continue;
+                if (sh == null || !GodotObject.IsInstanceValid(sh) || sh.Sunk || sh == shooterShip || (shooterSide >= 0 && sh.Side != shooterSide)) continue;
                 float dist = PointToSegmentDist2D(sh.GlobalPosition, a, b);
                 if (dist < FriendlyCorridorMargin)
                 {

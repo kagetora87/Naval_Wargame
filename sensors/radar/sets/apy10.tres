@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RadarSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "AN/APY-10 · Maritime search radar"
+ShortName = "AN/APY-10"
+Power = 250.0
+AntennaGain = 34.0
+Losses = 0.0
+ScanPeriod = 4.0
+MaxRange = 320.0
+MinRange = 500.0
+MaxAltitude = 0.0
+WeatherSensitivity = 0.85
+ClutterRejection = 0.75
+DopplerSpeed = 8.0
+JamResistance = 0.35
+BearingErrorMrad = 6.0
+RangeError = 35.0

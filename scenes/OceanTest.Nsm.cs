@@ -17,6 +17,7 @@ public partial class OceanTest
 {
     private NsmLauncher _nsm, _harpoon;
     private Ship _nsmTarget, _harpoonShip;
+    private Aircraft.Aircraft _p8;
 
     private void SetupNsm()
     {
@@ -82,6 +83,23 @@ public partial class OceanTest
             _harpoon = new NsmLauncher { Ship = _harpoonShip, World = this, WeaponSettings = NsmSettings.Harpoon, Name = "HarpoonLauncher" };
             AddChild(_harpoon);
             GD.Print($"LCS_Harpoon spawned at {hPos} with {NsmSettings.Harpoon.DisplayName}");
+
+            // Friendly Boeing P-8A Poseidon MPA starting in a surface patrol box with 4 underwing AGM-84D Harpoons
+            Vector3 p8Center = shooter.GlobalPosition + f * 3500f + port * 2500f;
+            _p8 = new Aircraft.Aircraft
+            {
+                Name = "P8_Poseidon",
+                Callsign = "P-8A Poseidon",
+                Side = 0,
+                World = this,
+                Position = new Vector3(p8Center.X - 3500f, 850f, p8Center.Z - 2500f),
+            };
+            AddChild(_p8);
+            _p8.SetHeadingImmediate(shooter.HeadingDeg);
+            _p8.OrderPatrolBox(
+                new Vector3(p8Center.X - 5000f, 0f, p8Center.Z - 4000f),
+                new Vector3(p8Center.X + 5000f, 0f, p8Center.Z + 4000f));
+            GD.Print($"P8_Poseidon spawned at {_p8.GlobalPosition} on surface patrol box");
         }
         if (System.Environment.GetEnvironmentVariable("NSM_NOLAND") == "1")
         {

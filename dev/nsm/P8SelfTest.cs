@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using NavalWargame.Aircraft;
+using NavalWargame.Dev.Tuning;
+using NavalWargame.Sensors.Radar;
+using NavalWargame.Ships;
+using NavalWargame.Weapons;
+using NavalWargame.World;
+
+namespace NavalWargame.Dev.Nsm;
+
+/// <summary>
+/// Headless self-test for the Boeing P-8A Poseidon, AN/APY-10 over-the-horizon radar, RTS Move &amp; Combat Patrol Box
+/// orders (Ship + Aircraft), and P-8 firing-angle manoeuvre before releasing air-launched AGM-84D Harpoons.
+/// Run with: --headless --path . res://dev/tuning/tuning_preview.tscn -- --p8-selftest
+/// </summary>
+public static class P8SelfTest
+{
+    public static void Run(SceneTree tree)
+    {
+        var fails = new List<string>();
+        void Check(bool ok, string msg)
+        {
+            if (ok) GD.Print($"  [PASS] {msg}");
+            else { GD.PrintErr($"  [FAIL] {msg}"); fails.Add(msg); }
+        }
+
+        GD.Print("=== P8SelfTest ===");
+        TrackFiles.Clear();
+        RadarModel.Rng.Seed = 2026;
+        var world = new Node3D { Name = "P8TestWorld" };
+        tree.Root.AddChild(world);
+
+        try
+        {
+            // 1. Spawn P-8A Poseidon at 850 m altitude with AN/APY-10 radar and 4 Harpoons
+            var p8 = new Aircraft.Aircraft
+            {
+                Name = "P8_Test",
+                Side = 0,
+                World = world,
+                Position = new Vector3(0f, 850f, 0f),
+            };
+            world.AddChild(p8);
+            p8.SetHeadingImmediate(180f); // facing South (-Z is North, +Z is South)
+            Check(p8.Launcher != null && p8.Launcher.ReadyCount == 4, $"P-8A starts with 4 ready AGM-84D Harpoons (got {p8.Launcher?.ReadyCount})");
+            Check(p8.RadarSet != null && p8.RadarSet.ShortName == "AN/APY-10", $"P-8A loads AN/APY-10 radar ({p8.RadarSet?.ShortName})");
+
+            // 2. Spawn enemy warship 42 km to the North (well over surface horizon, inside P-8's ~138 km horizon)
+            var enemy = new Ship
+            {
+                Name = "EnemyCruiser",
+                Side = 1,
+                Position = new Vector3(0f, 0f, -42000f),
+                HeadingDeg = 90f,
+                Speed = 8f,
+                Length = 150f,
+                Beam = 20f,
+                RadarPath = "res://sensors/radar/classes/lcs2_radar.tres",
+            };
+            world.AddChild(enemy);
+
+            // Step 12 s so AN/APY-10 scans multiple times and builds a Firm track at 42 km
+            p8.OrderPatrolBox(new Vector3(-4000f, 0f, -4000f), new Vector3(4000f, 0f, 4000f));
+            Check(p8.PatrolBox.HasValue && p8.MissionStatus == "SURFACE PATROL", $"P-8A entered Surface Patrol Box ({p8.MissionStatus})");
+            for (int i = 0; i < 240; i++) // 12 s at 20 Hz
+            {
+                p8._Process(0.05);
+                enemy._Process(0.05);
+            }
+            var track = TrackFiles.Find(0, enemy);
+            Check(track != null && track.Hits >= 2, $"AN/APY-10 detected enemy at 42 km over the horizon (hits={track?.Hits ?? 0})");
+
+            // 3. Ship RTS Move Order & Combat Patrol Box
+            var friendlyShip = new Ship
+            {
+                Name = "LCS_RTS",
+                Side = 0,
+                Position = new Vector3(2000f, 0f, 2000f),
+                HeadingDeg = 180f,
+                Speed = 10f,
+                MobilityPath = "res://ships/mobility/lcs2_mobility.tres",
+            };
+            world.AddChild(friendlyShip);
+            friendlyShip.OrderMoveTo(new Vector3(2000f, 0f, -6000f));
+            Check(friendlyShip.MoveTarget.HasValue && friendlyShip.MissionStatus == "TRANSITING", "Ship accepted RTS Move Order");
+            float hdgBefore = friendlyShip.CurrentHeadingDeg;
+            for (int i = 0; i < 150; i++) friendlyShip._Process(0.1); // 15 s
+            Check(Mathf.Abs(friendlyShip.CurrentHeadingDeg - hdgBefore) > 10f, $"Ship steers toward MoveTarget (hdg {hdgBefore:0}° -> {friendlyShip.CurrentHeadingDeg:0}°)");
+
+            friendlyShip.OrderPatrolBox(new Vector3(0f, 0f, 0f), new Vector3(3000f, 0f, 3000f));
+            Check(friendlyShip.PatrolBox.HasValue && friendlyShip.MissionStatus == "PATROL BOX", "Ship accepted Combat Patrol Box order");
+
+            // 4. P-8A Firing-Angle Manoeuvre + Air-Launched Harpoon Release
+            // Point P-8 away from enemy (heading 180° South while enemy is North at -Z)
+            p8.SetHeadingImmediate(180f);
+            if (track != null)
+            {
+                var fm = p8.Launcher.QueueRbl(track, 1, Array.Empty<Vector3>());
+                Check(fm != null && p8.PendingFire != null, "P-8A queued RBL Harpoon fire mission");
+                p8._Process(0.05);
+                Check(p8.Launcher.ReadyCount == 4 && p8.MissionStatus == "ALIGNING FIRE ANGLE",
+                    $"P-8A holds fire while turning onto firing heading ({p8.MissionStatus}, ready={p8.Launcher.ReadyCount})");
+
+                // Simulate up to 20 s for P-8 to turn ~180° at 16 deg/s (~11.25 s) and drop the Harpoon
+                for (int i = 0; i < 400 && p8.PendingFire != null; i++)
+                {
+                    p8._Process(0.05);
+                    enemy._Process(0.05);
+                }
+                Check(p8.PendingFire == null && p8.Launcher.ReadyCount == 3 && fm.FiredMissiles.Count == 1,
+                    $"P-8A aligned, dropped AGM-84D Harpoon, and resumed patrol (ready={p8.Launcher.ReadyCount}, status={p8.MissionStatus})");
+
+                if (fm.FiredMissiles.Count == 1)
+                {
+                    var m = fm.FiredMissiles[0];
+                    Check(m.Phase == "cruise" && m.GlobalPosition.Y > 500f, $"Air-launched Harpoon starts in cruise at P-8 altitude ({m.GlobalPosition.Y:0} m)");
+                    // Step missile for 15 s and verify it descends briskly toward sea-skim
+                    for (int i = 0; i < 300; i++) m._Process(0.05);
+                    Check(m.GlobalPosition.Y < 200f, $"Air-launched Harpoon descends toward sea-skim (alt={m.GlobalPosition.Y:0} m after 15 s)");
+                }
+            }
+        }
+        finally
+        {
+            world.QueueFree();
+            TrackFiles.Clear();
+        }
+
+        if (fails.Count == 0) GD.Print("=== P8SelfTest: ALL PASSED ===");
+        else GD.PrintErr($"=== P8SelfTest: {fails.Count} FAILED ===");
+        GameQuit.Request(tree, fails.Count == 0 ? 0 : 1);
+    }
+}

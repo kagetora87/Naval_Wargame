@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using NavalWargame.Aircraft;
 using NavalWargame.Sensors.Radar;
 using NavalWargame.Ships;
 using NavalWargame.Ships.Vision;
@@ -26,16 +27,21 @@ public partial class NtdsOverlay : Control
 {
     public Camera3D Camera;
     public Func<Ship> GetOwnShip;
+    public Func<Aircraft.Aircraft> GetOwnAircraft;
     public Func<RadarTrack> GetSelectedTrack;
     public Func<bool> IsWaypointMode;
+    public Func<bool> IsPatrolBoxMode;
     public Func<IReadOnlyList<Vector3>> GetWaypoints;
     public Func<RadarTrack> GetMissionTrack;
     public Func<(bool active, Vector3 dir, float enableDist, float destructRange)> GetBolPreview;
     public Func<IReadOnlyList<RouteIssue>> GetRouteIssues;
 
     public event Action<Ship> OwnShipClicked;
+    public event Action<Aircraft.Aircraft> OwnAircraftClicked;
     public event Action<RadarTrack> TrackClicked;
     public event Action<Vector3> SeaWaypointClicked;
+    public event Action<Vector3> SeaMoveOrderClicked;
+    public event Action<Vector3, Vector3> PatrolBoxDefined;
     public event Action<int, Vector3> WaypointDragged;
     public event Action<int> WaypointRemoved;
     public event Action RightClicked;
@@ -45,7 +51,10 @@ public partial class NtdsOverlay : Control
     private float _pulse;
     private int _dragWp = -1;
     private int _hoverWp = -1;
+    private bool _draggingPatrol;
+    private Vector3 _patrolStart, _patrolCurrent;
     private readonly List<(Ship ship, Vector2 screen)> _shipHits = new();
+    private readonly List<(Aircraft.Aircraft ac, Vector2 screen)> _aircraftHits = new();
     private readonly List<(RadarTrack track, Vector2 screen)> _trackHits = new();
     private readonly List<(int index, Vector2 screen)> _wpHits = new();
 
@@ -80,6 +89,13 @@ public partial class NtdsOverlay : Control
 
         if (@event is InputEventMouseMotion mm)
         {
+            if (_draggingPatrol)
+            {
+                if (ScreenToSea(mm.Position, out Vector3 seaPt))
+                    _patrolCurrent = seaPt;
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (_dragWp >= 0)
             {
                 if (ScreenToSea(mm.Position, out Vector3 seaPt))
@@ -93,9 +109,18 @@ public partial class NtdsOverlay : Control
 
         if (@event is not InputEventMouseButton mb) return;
 
-        // Release active waypoint drag
+        // Release active waypoint drag or patrol box drag
         if (!mb.Pressed)
         {
+            if (mb.ButtonIndex == MouseButton.Left && _draggingPatrol)
+            {
+                _draggingPatrol = false;
+                if (ScreenToSea(mb.Position, out Vector3 endPt))
+                    _patrolCurrent = endPt;
+                PatrolBoxDefined?.Invoke(_patrolStart, _patrolCurrent);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (mb.ButtonIndex == MouseButton.Left && _dragWp >= 0)
             {
                 _dragWp = -1;
@@ -108,6 +133,13 @@ public partial class NtdsOverlay : Control
 
         if (mb.ButtonIndex == MouseButton.Right)
         {
+            if (_draggingPatrol)
+            {
+                _draggingPatrol = false;
+                RightClicked?.Invoke();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             int wpHit = FindWpAt(click);
             if (wpHit >= 0)
             {
@@ -116,11 +148,31 @@ public partial class NtdsOverlay : Control
                 GetViewport().SetInputAsHandled();
                 return;
             }
+            bool inMode = (IsWaypointMode != null && IsWaypointMode()) || (IsPatrolBoxMode != null && IsPatrolBoxMode());
+            if (!inMode && (GetOwnShip?.Invoke() != null || GetOwnAircraft?.Invoke() != null) && ScreenToSea(click, out Vector3 movePt))
+            {
+                SeaMoveOrderClicked?.Invoke(movePt);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             RightClicked?.Invoke();
             GetViewport().SetInputAsHandled();
             return;
         }
         if (mb.ButtonIndex != MouseButton.Left) return;
+
+        // Patrol Box placement mode: left-click & drag on sea
+        if (IsPatrolBoxMode != null && IsPatrolBoxMode())
+        {
+            if (ScreenToSea(click, out Vector3 startPt))
+            {
+                _draggingPatrol = true;
+                _patrolStart = startPt;
+                _patrolCurrent = startPt;
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
 
         // Grabbing an existing waypoint diamond to drag it always works while the planner is open
         int grabWp = FindWpAt(click);
@@ -142,13 +194,21 @@ public partial class NtdsOverlay : Control
             return;
         }
 
-        // Check radar tracks first (small/distant contacts), then own-side ships
+        // Check radar tracks, friendly aircraft, and own-side ships
         RadarTrack bestTrack = null;
         float bestTrackD = PickRadiusPx;
         foreach (var (t, pt) in _trackHits)
         {
             float d = click.DistanceTo(pt);
             if (d < bestTrackD) { bestTrackD = d; bestTrack = t; }
+        }
+
+        Aircraft.Aircraft bestAc = null;
+        float bestAcD = PickRadiusPx + 6f;
+        foreach (var (ac, pt) in _aircraftHits)
+        {
+            float d = click.DistanceTo(pt);
+            if (d < bestAcD) { bestAcD = d; bestAc = ac; }
         }
 
         Ship bestShip = null;
@@ -159,7 +219,12 @@ public partial class NtdsOverlay : Control
             if (d < bestShipD) { bestShipD = d; bestShip = sh; }
         }
 
-        if (bestTrack != null && (bestShip == null || bestTrackD <= bestShipD))
+        if (bestAc != null && (bestTrack == null || bestAcD < bestTrackD) && (bestShip == null || bestAcD <= bestShipD))
+        {
+            OwnAircraftClicked?.Invoke(bestAc);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (bestTrack != null && (bestShip == null || bestTrackD <= bestShipD))
         {
             TrackClicked?.Invoke(bestTrack);
             GetViewport().SetInputAsHandled();
@@ -198,33 +263,61 @@ public partial class NtdsOverlay : Control
     public override void _Draw()
     {
         _shipHits.Clear();
+        _aircraftHits.Clear();
         _trackHits.Clear();
         _wpHits.Clear();
         if (Camera == null || !IsInstanceValid(Camera)) return;
 
         int playerSide = VisionRules.Load().PlayerSide;
         Ship ownShip = GetOwnShip?.Invoke();
+        Aircraft.Aircraft ownAc = GetOwnAircraft?.Invoke();
+        Node3D activeShooter = ownShip != null && IsInstanceValid(ownShip) ? ownShip
+            : (ownAc != null && IsInstanceValid(ownAc) ? ownAc : null);
         RadarTrack selTrack = GetSelectedTrack?.Invoke();
         RadarTrack missionTrack = GetMissionTrack?.Invoke();
         Font font = ThemeDB.FallbackFont;
 
+        // 0. Active Patrol Boxes & RTS Move Orders for friendly ships & aircraft
+        foreach (var sh in Ship.All)
+        {
+            if (sh == null || !IsInstanceValid(sh) || !sh.IsInsideTree() || sh.Sunk || sh.Side != playerSide) continue;
+            bool sel = sh == ownShip;
+            if (sh.PatrolBox is Rect2 pb) DrawPatrolBoxRect(pb, sh.Name, sel, font);
+            if (sh.MoveTarget is Vector3 mt) DrawMoveOrderLine(sh.GlobalPosition, mt, sel, font);
+        }
+        foreach (var ac in Aircraft.Aircraft.All)
+        {
+            if (ac == null || !IsInstanceValid(ac) || !ac.IsInsideTree() || ac.Side != playerSide) continue;
+            bool sel = ac == ownAc;
+            if (ac.PatrolBox is Rect2 pb) DrawPatrolBoxRect(pb, ac.Name, sel, font);
+            if (ac.MoveTarget is Vector3 mt) DrawMoveOrderLine(ac.GlobalPosition with { Y = 0f }, mt, sel, font);
+        }
+        if (_draggingPatrol)
+        {
+            float minX = Mathf.Min(_patrolStart.X, _patrolCurrent.X);
+            float maxX = Mathf.Max(_patrolStart.X, _patrolCurrent.X);
+            float minZ = Mathf.Min(_patrolStart.Z, _patrolCurrent.Z);
+            float maxZ = Mathf.Max(_patrolStart.Z, _patrolCurrent.Z);
+            DrawPatrolBoxRect(new Rect2(minX, minZ, Mathf.Max(maxX - minX, 200f), Mathf.Max(maxZ - minZ, 200f)), "NEW PATROL", true, font);
+        }
+
         // 1. Fire mission route preview (RBL or BOL, drawn underneath symbols)
         var bol = GetBolPreview != null ? GetBolPreview() : default;
-        if (ownShip != null && IsInstanceValid(ownShip) && bol.active)
-            DrawBolRoute(ownShip, bol.dir, bol.enableDist, bol.destructRange, GetWaypoints?.Invoke(), font);
-        else if (ownShip != null && IsInstanceValid(ownShip) && missionTrack != null)
-            DrawMissionRoute(ownShip, missionTrack, GetWaypoints?.Invoke(), font);
+        if (activeShooter != null && bol.active)
+            DrawBolRoute(activeShooter, bol.dir, bol.enableDist, bol.destructRange, GetWaypoints?.Invoke(), font);
+        else if (activeShooter != null && missionTrack != null)
+            DrawMissionRoute(activeShooter, missionTrack, GetWaypoints?.Invoke(), font);
 
-        // 2. Targeting vector line between Selected Own Ship and Selected Track
-        if (ownShip != null && IsInstanceValid(ownShip) && selTrack != null)
+        // 2. Targeting vector line between Selected Own Unit and Selected Track
+        if (activeShooter != null && selTrack != null)
         {
             Vector3 est = TrackFiles.EstimateNow(selTrack);
-            if (Project(ownShip.GlobalPosition, out Vector2 a) && Project(est, out Vector2 b))
+            if (Project(activeShooter.GlobalPosition, out Vector2 a) && Project(est, out Vector2 b))
             {
                 Color vc = S.ColorFor(selTrack.Disposition);
                 DrawDashedLine(a, b, new Color(vc.R, vc.G, vc.B, 0.45f), 1.4f, 8f);
                 Vector2 mid = (a + b) * 0.5f;
-                Vector3 delta = (est - ownShip.GlobalPosition) with { Y = 0f };
+                Vector3 delta = (est - activeShooter.GlobalPosition) with { Y = 0f };
                 float km = delta.Length() / 1000f;
                 float brg = Mathf.Wrap(Mathf.RadToDeg(Mathf.Atan2(delta.X, -delta.Z)), 0f, 360f);
                 DrawString(font, mid + new Vector2(8f, -6f), $"{brg:000}° · {km:0.0} km", HorizontalAlignment.Left, -1, 11, new Color(vc.R, vc.G, vc.B, 0.90f));
@@ -241,6 +334,16 @@ public partial class NtdsOverlay : Control
             DrawOwnShipSymbol(sh, pt, selected, font);
         }
 
+        // 3b. Own-side aircraft (P-8A Poseidon)
+        foreach (var ac in Aircraft.Aircraft.All)
+        {
+            if (ac == null || !IsInstanceValid(ac) || !ac.IsInsideTree() || ac.Side != playerSide) continue;
+            if (!Project(ac.GlobalPosition, out Vector2 pt)) continue;
+            _aircraftHits.Add((ac, pt));
+            bool selected = ac == ownAc;
+            DrawOwnAircraftSymbol(ac, pt, selected, font);
+        }
+
         // 4. Radar tracks held by player's side
         foreach (var t in TrackFiles.Of(playerSide))
         {
@@ -251,8 +354,18 @@ public partial class NtdsOverlay : Control
             DrawTrackSymbol(t, est, pt, selected, font);
         }
 
-        // 5. Waypoint placement / drag crosshair banner
-        if (_dragWp >= 0)
+        // 5. Mode banners (Patrol Box / Waypoint drag / Waypoint placement)
+        if (IsPatrolBoxMode != null && IsPatrolBoxMode())
+        {
+            Rect2 vp = GetViewportRect();
+            string msg = "COMBAT PATROL BOX: LEFT-CLICK & DRAG ON SEA TO DEFINE BOX  ·  RIGHT-CLICK / ESC TO CANCEL";
+            Vector2 center = new(vp.Size.X * 0.5f, vp.Size.Y - 42f);
+            Rect2 pill = new(center - new Vector2(310f, 14f), new Vector2(620f, 28f));
+            DrawRect(pill, S.PanelBgDeep, true);
+            DrawRect(pill, S.Friendly, false, 1.5f);
+            DrawString(font, new Vector2(pill.Position.X + 16f, pill.Position.Y + 18f), msg, HorizontalAlignment.Left, -1, 11, S.Friendly);
+        }
+        else if (_dragWp >= 0)
         {
             Rect2 vp = GetViewportRect();
             string msg = $"DRAGGING WP{_dragWp + 1}  ·  RELEASE TO SET  ·  RIGHT-CLICK WP TO DELETE";
@@ -442,9 +555,77 @@ public partial class NtdsOverlay : Control
         DrawString(font, pt + new Vector2(r + 7f, 9f), sub, HorizontalAlignment.Left, -1, 10, S.TextMuted);
     }
 
-    private void DrawMissionRoute(Ship ownShip, RadarTrack track, IReadOnlyList<Vector3> waypoints, Font font)
+    private void DrawOwnAircraftSymbol(Aircraft.Aircraft ac, Vector2 pt, bool selected, Font font)
     {
-        var pts3d = new List<Vector3> { ownShip.GlobalPosition };
+        Color c = S.Friendly;
+        Color glow = new(c.R, c.G, c.B, selected ? 0.45f : 0.25f);
+        float r = selected ? 14f : 11.5f;
+
+        // Friendly Air NTDS half-arch frame
+        DrawArc(pt, r + 2.5f, Mathf.Pi, Mathf.Tau, 18, glow, selected ? 4.5f : 3.2f, true);
+        DrawArc(pt, r, Mathf.Pi, Mathf.Tau, 18, c, selected ? 2.1f : 1.7f, true);
+        DrawLine(pt + new Vector2(-r, 0), pt + new Vector2(-r, r * 0.55f), c, selected ? 2.1f : 1.7f);
+        DrawLine(pt + new Vector2(r, 0), pt + new Vector2(r, r * 0.55f), c, selected ? 2.1f : 1.7f);
+        DrawCircle(pt, 2.4f, c);
+
+        // Altitude drop-line to sea surface directly below
+        if (Project(ac.GlobalPosition with { Y = 0f }, out Vector2 seaPt) && pt.DistanceTo(seaPt) > 6f)
+            DrawDashedLine(pt, seaPt, new Color(c.R, c.G, c.B, 0.30f), 1.0f, 5f);
+
+        // Velocity leader
+        Vector3 ahead = ac.GlobalPosition + ac.Forward * 1800f;
+        if (Project(ahead, out Vector2 pAhead))
+        {
+            Vector2 dir = (pAhead - pt).Normalized();
+            float len = Mathf.Clamp(pt.DistanceTo(pAhead), 16f, 48f);
+            DrawLine(pt + dir * r, pt + dir * (r + len), new Color(c.R, c.G, c.B, 0.90f), 1.6f, true);
+        }
+
+        if (selected)
+            DrawCornerBrackets(pt, r + 7f, 6f, c, 2.0f);
+
+        string tag = ac.PendingFire != null ? $"{ac.Name} [FIRE]" : ac.Name;
+        DrawString(font, pt + new Vector2(r + 7f, -4f), tag, HorizontalAlignment.Left, -1, 11, selected ? Colors.White : new Color(c.R, c.G, c.B, 0.92f));
+        string sub = $"{ac.HeadingDeg:000}° · {ac.Speed * 1.94384f:0}kn · {ac.GlobalPosition.Y:0}m";
+        DrawString(font, pt + new Vector2(r + 7f, 9f), sub, HorizontalAlignment.Left, -1, 10, S.TextMuted);
+    }
+
+    private void DrawPatrolBoxRect(Rect2 box, string label, bool selected, Font font)
+    {
+        Vector3[] c3 =
+        {
+            new(box.Position.X, 4f, box.Position.Y),
+            new(box.End.X, 4f, box.Position.Y),
+            new(box.End.X, 4f, box.End.Y),
+            new(box.Position.X, 4f, box.End.Y),
+        };
+        var pts = new Vector2[4];
+        for (int i = 0; i < 4; i++)
+            if (!Project(c3[i], out pts[i])) return;
+
+        Color c = selected ? S.Friendly : new Color(S.Friendly.R, S.Friendly.G, S.Friendly.B, 0.42f);
+        DrawColoredPolygon(pts, new Color(c.R, c.G, c.B, selected ? 0.08f : 0.035f));
+        for (int i = 0; i < 4; i++)
+            DrawDashedLine(pts[i], pts[(i + 1) % 4], c, selected ? 1.8f : 1.2f, 10f);
+        DrawString(font, pts[0] + new Vector2(6f, 14f), $"PATROL · {label} ({box.Size.X / 1000f:0.0}×{box.Size.Y / 1000f:0.0} km)", HorizontalAlignment.Left, -1, 10, c);
+    }
+
+    private void DrawMoveOrderLine(Vector3 from, Vector3 to, bool selected, Font font)
+    {
+        if (!Project(from + Vector3.Up * 4f, out Vector2 a) || !Project(to + Vector3.Up * 4f, out Vector2 b)) return;
+        Color c = selected ? S.RouteCyan : new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.40f);
+        DrawDashedLine(a, b, c, selected ? 1.6f : 1.1f, 8f);
+        DrawArc(b, 5.5f, 0f, Mathf.Tau, 16, c, 1.5f, true);
+        if (selected)
+        {
+            float km = (to - from).Length() / 1000f;
+            DrawString(font, b + new Vector2(8f, 4f), $"MOVE {km:0.0} km", HorizontalAlignment.Left, -1, 10, c);
+        }
+    }
+
+    private void DrawMissionRoute(Node3D ownUnit, RadarTrack track, IReadOnlyList<Vector3> waypoints, Font font)
+    {
+        var pts3d = new List<Vector3> { ownUnit.GlobalPosition with { Y = 0f } };
         if (waypoints != null) pts3d.AddRange(waypoints);
         Vector3 est = TrackFiles.EstimateNow(track);
         Vector3 ip = Weapons.NsmGuidance.PredictIntercept(pts3d[^1], est, track.Velocity, 290f);
@@ -477,12 +658,12 @@ public partial class NtdsOverlay : Control
         }
     }
 
-    private void DrawBolRoute(Ship ownShip, Vector3 dir, float enableDist, float destructRange, IReadOnlyList<Vector3> waypoints, Font font)
+    private void DrawBolRoute(Node3D ownUnit, Vector3 dir, float enableDist, float destructRange, IReadOnlyList<Vector3> waypoints, Font font)
     {
-        var pts3d = new List<Vector3> { ownShip.GlobalPosition with { Y = 0f } };
+        var pts3d = new List<Vector3> { ownUnit.GlobalPosition with { Y = 0f } };
         if (waypoints != null)
             foreach (var wp in waypoints) pts3d.Add(wp with { Y = 0f });
-        float wpLen = FireMissionPlanner.ComputeWaypointChainLength(ownShip.GlobalPosition, waypoints);
+        float wpLen = FireMissionPlanner.ComputeWaypointChainLength(ownUnit.GlobalPosition, waypoints);
         Vector3 last = pts3d[^1];
         float remEnable = Mathf.Max(enableDist - wpLen, 0f);
         float remDestruct = Mathf.Max(destructRange - wpLen, 1000f);

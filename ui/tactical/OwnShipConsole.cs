@@ -25,16 +25,20 @@ public partial class OwnShipConsole : PanelContainer
     public Func<Ship, NsmLauncher> FindNsmLauncher;
     public event Action Closed;
     public event Action<Ship> FireMissionRequested;
+    public event Action<Aircraft.Aircraft> AircraftFireMissionRequested;
+    public event Action PatrolBoxRequested;
 
     public Ship OwnShip { get; private set; }
+    public Aircraft.Aircraft OwnAircraft { get; private set; }
 
     private Label _nameLbl, _classLbl, _hullSummary;
+    private Control _hullSectionBox;
     private HullCanvas _hullCanvas;
     private GridContainer _systemsGrid;
     private readonly Dictionary<string, Label> _systemPills = new();
     private Label _courseVal, _speedVal, _missionVal, _weaponsVal;
-    private Button _btnFireMission;
-    private Ship _builtSystemsFor;
+    private Button _btnPatrolBox, _btnFireMission;
+    private Node _builtSystemsFor;
 
     private sealed partial class HullCanvas : Control
     {
@@ -67,24 +71,28 @@ public partial class OwnShipConsole : PanelContainer
         titleBox.AddChild(_classLbl);
         var close = S.MakeButton("×", S.TextMuted);
         close.CustomMinimumSize = new Vector2(26, 22);
-        close.Pressed += () => { SetShip(null); Closed?.Invoke(); };
+        close.Pressed += () => { SetShip(null); SetAircraft(null); Closed?.Invoke(); };
         header.AddChild(titleBox);
         header.AddChild(close);
         root.AddChild(header);
 
         root.AddChild(S.MakeDivider());
 
-        // ---- Hull section health model
+        // ---- Hull section health model (ships only)
+        var hullBox = new VBoxContainer();
+        hullBox.AddThemeConstantOverride("separation", 4);
         var hullHdr = new HBoxContainer();
         var hl = S.MakeLabel("HULL INTEGRITY BY SECTION", 10, S.Friendly);
         hl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _hullSummary = S.MakeLabel("100%", 11, S.HealthGood);
         hullHdr.AddChild(hl);
         hullHdr.AddChild(_hullSummary);
-        root.AddChild(hullHdr);
+        hullBox.AddChild(hullHdr);
 
         _hullCanvas = new HullCanvas { CustomMinimumSize = new Vector2(0, 74), MouseFilter = MouseFilterEnum.Ignore };
-        root.AddChild(_hullCanvas);
+        hullBox.AddChild(_hullCanvas);
+        _hullSectionBox = hullBox;
+        root.AddChild(hullBox);
 
         // ---- Equipment health
         root.AddChild(S.MakeLabel("EQUIPMENT & SYSTEMS", 10, S.Friendly));
@@ -113,9 +121,17 @@ public partial class OwnShipConsole : PanelContainer
         // ---- Function buttons
         var fnRow = new HBoxContainer();
         fnRow.AddThemeConstantOverride("separation", 6);
+        _btnPatrolBox = S.MakeButton("PATROL BOX (P)", S.Friendly);
+        _btnPatrolBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnPatrolBox.Pressed += () => PatrolBoxRequested?.Invoke();
         _btnFireMission = S.MakeButton("FIRE MISSION", S.Hostile, primary: true);
         _btnFireMission.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _btnFireMission.Pressed += () => { if (OwnShip != null) FireMissionRequested?.Invoke(OwnShip); };
+        _btnFireMission.Pressed += () =>
+        {
+            if (OwnShip != null) FireMissionRequested?.Invoke(OwnShip);
+            else if (OwnAircraft != null) AircraftFireMissionRequested?.Invoke(OwnAircraft);
+        };
+        fnRow.AddChild(_btnPatrolBox);
         fnRow.AddChild(_btnFireMission);
         root.AddChild(fnRow);
 
@@ -125,20 +141,42 @@ public partial class OwnShipConsole : PanelContainer
     public void SetShip(Ship ship)
     {
         OwnShip = ship;
-        Visible = ship != null && IsInstanceValid(ship);
+        if (ship != null) OwnAircraft = null;
+        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft));
+        if (Visible) Refresh();
+    }
+
+    public void SetAircraft(Aircraft.Aircraft ac)
+    {
+        OwnAircraft = ac;
+        if (ac != null) OwnShip = null;
+        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft));
         if (Visible) Refresh();
     }
 
     public override void _Process(double delta)
     {
-        if (!Visible || OwnShip == null) return;
-        if (!IsInstanceValid(OwnShip) || !OwnShip.IsInsideTree())
+        if (!Visible) return;
+        if (OwnShip != null)
         {
-            SetShip(null);
-            Closed?.Invoke();
-            return;
+            if (!IsInstanceValid(OwnShip) || !OwnShip.IsInsideTree())
+            {
+                SetShip(null);
+                Closed?.Invoke();
+                return;
+            }
+            Refresh();
         }
-        Refresh();
+        else if (OwnAircraft != null)
+        {
+            if (!IsInstanceValid(OwnAircraft) || !OwnAircraft.IsInsideTree())
+            {
+                SetAircraft(null);
+                Closed?.Invoke();
+                return;
+            }
+            Refresh();
+        }
     }
 
     private void RebuildSystems(HullState state)
@@ -168,8 +206,54 @@ public partial class OwnShipConsole : PanelContainer
         }
     }
 
+    private void RebuildAircraftSystems(Aircraft.Aircraft ac)
+    {
+        foreach (Node c in _systemsGrid.GetChildren()) c.QueueFree();
+        _systemPills.Clear();
+        _builtSystemsFor = ac;
+        foreach (string name in new[] { "AN/APY-10 Radar", "CFM56 Engines", "Wing Pylons", "IFF / Comms" })
+        {
+            var pill = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            pill.AddThemeStyleboxOverride("panel", S.PanelBox(S.Divider, S.PanelBgDeep, 3, 4));
+            var row = new HBoxContainer();
+            var nm = S.MakeLabel(name, 10, S.TextPrimary);
+            nm.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            nm.ClipText = true;
+            var st = S.MakeLabel("UP", 10, S.HealthGood);
+            row.AddChild(nm);
+            row.AddChild(st);
+            pill.AddChild(row);
+            _systemsGrid.AddChild(pill);
+            _systemPills[name] = st;
+        }
+    }
+
     private void Refresh()
     {
+        if (OwnAircraft != null)
+        {
+            var ac = OwnAircraft;
+            _hullSectionBox.Visible = false;
+            _nameLbl.Text = ac.Name;
+            _classLbl.Text = $"MARITIME PATROL AIRCRAFT · ALT {ac.GlobalPosition.Y:0} m";
+            if (_builtSystemsFor != ac) RebuildAircraftSystems(ac);
+            if (_systemPills.TryGetValue("AN/APY-10 Radar", out var rLbl))
+            {
+                rLbl.Text = ac.RadarEnabled ? "SCAN" : "OFF";
+                rLbl.AddThemeColorOverride("font_color", ac.RadarEnabled ? S.HealthGood : S.TextDim);
+            }
+            _courseVal.Text = $"{ac.HeadingDeg:000}° · Bank {ac.BankDeg:+0;-0;0}°";
+            _speedVal.Text = $"{ac.Speed * 1.94384f:0} kn · {ac.GlobalPosition.Y:0} m";
+            _missionVal.Text = ac.MissionStatus;
+            _missionVal.AddThemeColorOverride("font_color", ac.PendingFire != null ? S.Hostile : S.Friendly);
+            int ready = ac.Launcher?.ReadyCount ?? 0;
+            int max = ac.Launcher?.MaxCells ?? 4;
+            _weaponsVal.Text = $"AGM-84D: {ready} / {max} READY";
+            _weaponsVal.AddThemeColorOverride("font_color", ready > 0 ? S.HealthGood : S.HealthWarn);
+            return;
+        }
+
+        _hullSectionBox.Visible = true;
         var sh = OwnShip;
         if (sh == null) return;
         HullState state = sh.Damage?.State;
@@ -219,8 +303,7 @@ public partial class OwnShipConsole : PanelContainer
         string mission = sh.Sunk ? "SUNK"
             : state?.Foundering == true ? "FOUNDERING"
             : state != null && !state.Quiet ? "DAMAGE CONTROL"
-            : sh.Speed < 0.5f ? "ALL STOP"
-            : "STEAMING · ON STATION";
+            : sh.MissionStatus;
         _missionVal.Text = mission;
         _missionVal.AddThemeColorOverride("font_color", sh.Sunk || state?.Foundering == true ? S.HealthCrit : S.TextPrimary);
 

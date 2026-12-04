@@ -527,7 +527,8 @@ public partial class Missile : Node3D
         {
             float hT = terminal && distT < 4500f ? TerminalAlt : CruiseAlt;
             if (terminal && Target != null && distT < 350f) hT = Mathf.Lerp(_aimOffsetLocal.Y, hT, distT / 350f);
-            gammaCmd = Mathf.Clamp(Mathf.Atan2(hT - h, Speed * 2.5f), Mathf.DegToRad(-5f), Mathf.DegToRad(8f));
+            float maxDownDeg = h > 60f ? -18f : -5f;
+            gammaCmd = Mathf.Clamp(Mathf.Atan2(hT - h, Speed * 2.5f), Mathf.DegToRad(maxDownDeg), Mathf.DegToRad(8f));
         }
         float gRate = (gammaCmd - _gamma) / (popUpActive ? 0.28f : 0.5f);
         float gRateMax = (popUpActive ? 5f : gammaCmd > _gamma ? 2f : (t < SepTime ? 3f : 1f)) * G / Mathf.Max(Speed, 30f);

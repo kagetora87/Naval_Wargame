@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RadarEchoSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarEchoSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "P-8A Poseidon · Echo"
+ContactName = "P-8A"
+CrossSection = 35.0
+Height = 12.0
+AttachTo = "Aircraft"
+BowOnFactor = 0.45
+GrowTime = 0.0
+TypicalSpeed = 190.0

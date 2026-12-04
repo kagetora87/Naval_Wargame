@@ -29,6 +29,8 @@ public partial class FireMissionPlanner : PanelContainer
     public event Action<Ship, RadarTrack, int> MissionLaunched;
 
     public Ship Shooter { get; private set; }
+    public Aircraft.Aircraft ShooterAircraft { get; private set; }
+    public Node3D ActiveShooter => Shooter != null && IsInstanceValid(Shooter) ? Shooter : (ShooterAircraft != null && IsInstanceValid(ShooterAircraft) ? ShooterAircraft : null);
     public RadarTrack TargetTrack { get; private set; }
     public bool WaypointMode { get; private set; }
     public readonly List<Vector3> Waypoints = new();
@@ -46,7 +48,9 @@ public partial class FireMissionPlanner : PanelContainer
     private readonly List<RadarTrack> _listedTracks = new();
 
     private NsmSettings ActiveSettings =>
-        Shooter != null && IsInstanceValid(Shooter) ? FindNsmLauncher?.Invoke(Shooter)?.WeaponSettings ?? NsmSettings.Default : NsmSettings.Default;
+        ShooterAircraft != null && IsInstanceValid(ShooterAircraft)
+            ? ShooterAircraft.Launcher?.WeaponSettings ?? NsmSettings.Harpoon
+            : (Shooter != null && IsInstanceValid(Shooter) ? FindNsmLauncher?.Invoke(Shooter)?.WeaponSettings ?? NsmSettings.Default : NsmSettings.Default);
 
     public override void _Ready()
     {
@@ -90,9 +94,9 @@ public partial class FireMissionPlanner : PanelContainer
         _launchModeOpt.AddItem("BOL · Bearing-Only Launch (Corridor)", (int)MissileLaunchMode.Bol);
         _launchModeOpt.ItemSelected += _ =>
         {
-            if (SelectedLaunchMode == MissileLaunchMode.Bol && TargetTrack != null && Shooter != null && IsInstanceValid(Shooter))
+            if (SelectedLaunchMode == MissileLaunchMode.Bol && TargetTrack != null && ActiveShooter != null)
             {
-                Vector3 d = (TrackFiles.EstimateNow(TargetTrack) - Shooter.GlobalPosition) with { Y = 0f };
+                Vector3 d = (TrackFiles.EstimateNow(TargetTrack) - ActiveShooter.GlobalPosition) with { Y = 0f };
                 if (d.LengthSquared() > 1f)
                     _bolBearingSlider.Value = Mathf.Wrap(Mathf.RadToDeg(Mathf.Atan2(d.X, -d.Z)), 0f, 360f);
             }
@@ -268,6 +272,19 @@ public partial class FireMissionPlanner : PanelContainer
     public void Open(Ship shooter, RadarTrack preferredTrack)
     {
         Shooter = shooter;
+        ShooterAircraft = null;
+        OpenCommon(shooter, preferredTrack);
+    }
+
+    public void OpenAircraft(Aircraft.Aircraft aircraft, RadarTrack preferredTrack)
+    {
+        Shooter = null;
+        ShooterAircraft = aircraft;
+        OpenCommon(aircraft, preferredTrack);
+    }
+
+    private void OpenCommon(Node3D shooterNode, RadarTrack preferredTrack)
+    {
         TargetTrack = preferredTrack;
         WaypointMode = false;
         Waypoints.Clear();
@@ -280,9 +297,9 @@ public partial class FireMissionPlanner : PanelContainer
         _bolEnableSlider.Value = Mathf.Clamp(ws.BolEnableDistance / 1000f, 1f, 60f);
         _bolDestructSlider.MaxValue = Mathf.Max(ws.MaxRange / 1000f, 20f);
         _bolDestructSlider.Value = Mathf.Clamp(ws.MaxRange * 0.5f / 1000f, 10f, ws.MaxRange / 1000f);
-        if (preferredTrack != null && shooter != null && IsInstanceValid(shooter))
+        if (preferredTrack != null && shooterNode != null && IsInstanceValid(shooterNode))
         {
-            Vector3 d = (TrackFiles.EstimateNow(preferredTrack) - shooter.GlobalPosition) with { Y = 0f };
+            Vector3 d = (TrackFiles.EstimateNow(preferredTrack) - shooterNode.GlobalPosition) with { Y = 0f };
             if (d.LengthSquared() > 1f)
                 _bolBearingSlider.Value = Mathf.Wrap(Mathf.RadToDeg(Mathf.Atan2(d.X, -d.Z)), 0f, 360f);
         }
@@ -335,8 +352,8 @@ public partial class FireMissionPlanner : PanelContainer
 
     public void AddAutoDogLeg()
     {
-        if (Shooter == null || !IsInstanceValid(Shooter) || TargetTrack == null) return;
-        Vector3 from = Shooter.GlobalPosition with { Y = 0f };
+        if (ActiveShooter == null || TargetTrack == null) return;
+        Vector3 from = ActiveShooter.GlobalPosition with { Y = 0f };
         Vector3 to = TrackFiles.EstimateNow(TargetTrack) with { Y = 0f };
         Vector3 d = to - from;
         if (d.Length() < 1500f) return;
@@ -376,20 +393,34 @@ public partial class FireMissionPlanner : PanelContainer
     public LaunchCheck EvaluateFeasibility(out float totalRouteMeters)
     {
         totalRouteMeters = 0f;
-        if (Shooter == null || !IsInstanceValid(Shooter) || Shooter.Sunk)
-            return LaunchCheck.Deny("No operational own ship selected");
-        var launcher = FindNsmLauncher?.Invoke(Shooter);
-        if (launcher == null)
-            return LaunchCheck.Deny($"{Shooter.Name} has no anti-ship missile launcher fitted");
-        var ws = launcher.WeaponSettings ?? NsmSettings.Default;
-        int ready = launcher.Cells.Count(c => !c.Fired && DamageSystem.IsUp(Shooter, c.Launcher));
-        if (ready <= 0)
-            return LaunchCheck.Deny($"No ready {ws.ShortName} cells (empty or launcher damaged)");
+        Node3D shooterNode = ActiveShooter;
+        NsmSettings ws;
+        int ready;
+        if (ShooterAircraft != null && IsInstanceValid(ShooterAircraft))
+        {
+            var acLauncher = ShooterAircraft.Launcher;
+            if (acLauncher == null) return LaunchCheck.Deny($"{ShooterAircraft.Name} has no missile pylons");
+            ws = acLauncher.WeaponSettings ?? NsmSettings.Harpoon;
+            ready = acLauncher.ReadyCount;
+            if (ready <= 0) return LaunchCheck.Deny($"No ready {ws.ShortName} rounds on pylons");
+        }
+        else
+        {
+            if (Shooter == null || !IsInstanceValid(Shooter) || Shooter.Sunk)
+                return LaunchCheck.Deny("No operational own unit selected");
+            var launcher = FindNsmLauncher?.Invoke(Shooter);
+            if (launcher == null)
+                return LaunchCheck.Deny($"{Shooter.Name} has no anti-ship missile launcher fitted");
+            ws = launcher.WeaponSettings ?? NsmSettings.Default;
+            ready = launcher.Cells.Count(c => !c.Fired && DamageSystem.IsUp(Shooter, c.Launcher));
+            if (ready <= 0)
+                return LaunchCheck.Deny($"No ready {ws.ShortName} cells (empty or launcher damaged)");
+        }
 
         if (SelectedLaunchMode == MissileLaunchMode.Bol)
         {
             if (!ws.AllowBol) return LaunchCheck.Deny($"{ws.ShortName} does not support BOL");
-            float wpLen = ComputeWaypointChainLength(Shooter.GlobalPosition, Waypoints);
+            float wpLen = ComputeWaypointChainLength(shooterNode.GlobalPosition, Waypoints);
             totalRouteMeters = SelectedBolDestructRange;
             if (SelectedBolDestructRange <= SelectedBolEnableDistance + 1000f)
                 return LaunchCheck.Deny("BOL Destruct Range must exceed Seeker Enable distance");
@@ -403,8 +434,8 @@ public partial class FireMissionPlanner : PanelContainer
         if (TargetTrack == null)
             return LaunchCheck.Deny("No target track selected");
 
-        var gate = NsmGuidance.CanFireOn(ws, TargetTrack, Shooter.GlobalPosition);
-        totalRouteMeters = ComputeRouteDistance(Shooter.GlobalPosition, TargetTrack, Waypoints);
+        var gate = NsmGuidance.CanFireOn(ws, TargetTrack, shooterNode.GlobalPosition);
+        totalRouteMeters = ComputeRouteDistance(shooterNode.GlobalPosition, TargetTrack, Waypoints);
         if (!gate.Allowed)
             return gate;
         if (totalRouteMeters > ws.MaxRange)
@@ -487,11 +518,13 @@ public partial class FireMissionPlanner : PanelContainer
 
     private void Refresh()
     {
-        var launcher = Shooter != null && IsInstanceValid(Shooter) ? FindNsmLauncher?.Invoke(Shooter) : null;
-        var ws = launcher?.WeaponSettings ?? NsmSettings.Default;
+        Node3D shooterNode = ActiveShooter;
+        bool isAircraft = ShooterAircraft != null && IsInstanceValid(ShooterAircraft);
+        var launcher = !isAircraft && Shooter != null && IsInstanceValid(Shooter) ? FindNsmLauncher?.Invoke(Shooter) : null;
+        var ws = ActiveSettings;
         bool bol = SelectedLaunchMode == MissileLaunchMode.Bol;
 
-        _shooterLbl.Text = Shooter != null && IsInstanceValid(Shooter) ? Shooter.Name : "NO OWN SHIP";
+        _shooterLbl.Text = shooterNode != null ? shooterNode.Name : "NO OWN UNIT";
         _profileHeader.Text = $"{ws.ShortName.ToUpper()} FLIGHT PROFILE & WAYPOINTS (MAX {MaxWaypoints})";
         _launchModeRow.Visible = ws.AllowBol;
         _rblTargetRow.Visible = !bol;
@@ -501,13 +534,16 @@ public partial class FireMissionPlanner : PanelContainer
         _terminalRow.Visible = ws.AllowPopUp;
         _hojRow.Visible = ws.AllowHomeOnJam;
 
-        int ready = launcher != null ? launcher.Cells.Count(c => !c.Fired && DamageSystem.IsUp(Shooter, c.Launcher)) : 0;
-        _weaponLbl.Text = launcher != null ? $"{ws.ShortName} ({ready} / {launcher.Cells.Count} ready)" : "None fitted";
+        int ready = isAircraft
+            ? ShooterAircraft.Launcher?.ReadyCount ?? 0
+            : (launcher != null ? launcher.Cells.Count(c => !c.Fired && DamageSystem.IsUp(Shooter, c.Launcher)) : 0);
+        int maxCells = isAircraft ? ShooterAircraft.Launcher?.MaxCells ?? 4 : (launcher?.Cells.Count ?? 0);
+        _weaponLbl.Text = isAircraft || launcher != null ? $"{ws.ShortName} ({ready} / {maxCells} ready)" : "None fitted";
         _salvoSpin.MaxValue = Mathf.Max(ready, 1);
         if (_salvoSpin.Value > _salvoSpin.MaxValue) _salvoSpin.Value = _salvoSpin.MaxValue;
 
         var check = EvaluateFeasibility(out float routeM);
-        _routeIssues = RouteAnalyzer.Analyze(Shooter, ws, SelectedLaunchMode, TargetTrack, Waypoints, SelectedBolDirection, SelectedBolDestructRange);
+        _routeIssues = RouteAnalyzer.Analyze(shooterNode, ws, SelectedLaunchMode, TargetTrack, Waypoints, SelectedBolDirection, SelectedBolDestructRange);
         RouteIssue? worstIssue = null;
         foreach (var iss in _routeIssues)
             if (worstIssue == null || iss.Severity > worstIssue.Value.Severity) worstIssue = iss;
@@ -526,10 +562,11 @@ public partial class FireMissionPlanner : PanelContainer
             }
             else
             {
+                string airNote = isAircraft ? " · P-8 WILL MANOEUVRE TO FIRING ANGLE" : "";
                 string warn = !bol && TargetTrack != null && TargetTrack.Disposition == TrackDisposition.Friendly ? "  [CAUTION: MARKED FRIENDLY]"
                     : !bol && TargetTrack != null && TargetTrack.Disposition == TrackDisposition.Neutral ? "  [CAUTION: MARKED NEUTRAL]"
                     : bol ? "  [BOL: WILL LOCK STRONGEST RADAR RETURN IN CORRIDOR]" : "";
-                _feasibilityLbl.Text = $"FEASIBLE · READY TO LAUNCH{warn}";
+                _feasibilityLbl.Text = $"FEASIBLE · READY TO LAUNCH{airNote}{warn}";
                 _feasibilityLbl.AddThemeColorOverride("font_color", warn == "" ? S.HealthGood : S.HealthWarn);
             }
         }
@@ -544,11 +581,11 @@ public partial class FireMissionPlanner : PanelContainer
         _btnPlaceWp.AddThemeStyleboxOverride("normal", S.ButtonBox(S.RouteCyan, WaypointMode));
         _btnAutoWp.Disabled = bol || TargetTrack == null;
 
-        if (bol && Shooter != null && IsInstanceValid(Shooter))
+        if (bol && shooterNode != null)
         {
             _routeLbl.Text = $"BOL {_bolBearingSlider.Value:000}° · {Waypoints.Count}/{MaxWaypoints} WPs · Enable {SelectedBolEnableDistance / 1000f:0} km · Destruct {SelectedBolDestructRange / 1000f:0} km";
         }
-        else if (TargetTrack != null && Shooter != null && IsInstanceValid(Shooter))
+        else if (TargetTrack != null && shooterNode != null)
         {
             float tof = routeM / 290f;
             _routeLbl.Text = $"{Waypoints.Count}/{MaxWaypoints} WPs · Route {routeM / 1000f:0.0} km · Est. TOF {tof:0} s";
@@ -565,8 +602,6 @@ public partial class FireMissionPlanner : PanelContainer
     {
         var check = EvaluateFeasibility(out _);
         if (!check.Allowed) return;
-        var launcher = FindNsmLauncher?.Invoke(Shooter);
-        if (launcher == null) return;
 
         int count = SelectedSalvoCount;
         var launchMode = SelectedLaunchMode;
@@ -579,6 +614,22 @@ public partial class FireMissionPlanner : PanelContainer
         float bolEnable = SelectedBolEnableDistance;
         float bolDestruct = SelectedBolDestructRange;
         var wps = new List<Vector3>(Waypoints);
+
+        // Air-launched P-8A Harpoon mission: queue onto Aircraft so it manoeuvres onto firing heading first!
+        if (ShooterAircraft != null && IsInstanceValid(ShooterAircraft) && ShooterAircraft.Launcher != null)
+        {
+            WaypointMode = false;
+            Visible = false;
+            if (launchMode == MissileLaunchMode.Bol)
+                ShooterAircraft.Launcher.QueueBol(bolDir, bolEnable, bolDestruct, count, wps, profile, hoj);
+            else
+                ShooterAircraft.Launcher.QueueRbl(track, count, wps, profile, hoj, seekerOn);
+            MissionLaunched?.Invoke(null, launchMode == MissileLaunchMode.Rbl ? track : null, count);
+            return;
+        }
+
+        var launcher = FindNsmLauncher?.Invoke(Shooter);
+        if (launcher == null) return;
         var shooter = Shooter;
 
         WaypointMode = false;
