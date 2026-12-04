@@ -166,3 +166,7 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-04 | Build fog of war visibility | VisionRules, per-class VisionSettings (3 class files), Sight rules (ranges, horizon, land, jamming, knocked-out systems), ShipVision fading, Ship side/vision hooks, wake skip | 7 |
 | 2026-12-04 | Build fog of war visibility | Vision self-test (58 checks, passed first run; jammer check made independent of placeholders), fill run, tuning/mobility/damage self-tests, 2 readout capture rounds | 5 |
 | 2026-12-04 | Build fog of war visibility | Workflow write-up, rebase onto phase 1, report | 5 |
+| 2026-12-04 | Build fog of war visibility | Takeru's ask: PC look and FPS check. Capture run (--capture-fog look/fps), PC round 1 via Remote Control (pictures, FPS: fade within noise) | 12 |
+| 2026-12-04 | Build fog of war visibility | Fade look, wrong guesses: alpha-hash dissolve (PC round 2: static), depth mask (PC round 3: whole triangles missing); each round about 6 min on the PC | 22 |
+| 2026-12-04 | Build fog of war visibility | Fade preview scene in the cloud reproduced the fault in 10 s; causes found (far-LOD mask without visibility range, depth offset); PC rounds 4 and 5 (far view through material alpha) | 20 |
+| 2026-12-04 | Build fog of war visibility | Critic pass 1 (Fable, 10 PC pictures; 7 findings, 3 kept) and fixes (wake/spray curve, smaller mask offset), PC round 6, critic pass 2 (RTS height yes, 60 m no); workflow and report update | 18 |

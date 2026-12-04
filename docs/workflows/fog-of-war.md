@@ -38,10 +38,24 @@ environment's share, never beyond the horizon, and not through land.
 ## How a ship fades
 
 Every `CheckInterval` (game time) each ship that is not the player's asks `Sight.SideSees(PlayerSide, ...)`. Seen:
-`Shown` rises to 1 over `FadeInTime`. Lost: it stays for `HoldTime`, then falls to 0 over `FadeOutTime`. `ShipVision`
-writes `1 - Shown` to the `Transparency` of every drawn part under the ship (models, effects, crew), hides the ship
-node at 0, and the wake system skips ships with `Shown` below 0.5. A ship that starts out of sight starts hidden.
-`ShipVision.Sighted` / `ShipVision.Lost` events fire when a ship enters or leaves the player's vision.
+`Shown` rises to 1 over `FadeInTime`. Lost: it stays for `HoldTime`, then falls to 0 over `FadeOutTime`. A ship that
+starts out of sight starts hidden. `ShipVision.Sighted` / `ShipVision.Lost` events fire when a ship enters or leaves
+the player's vision.
+
+While `Shown` is between 0 and 1 the ship is drawn as one solid shape that turns evenly see-through
+(`ShipVision.Fade`):
+
+1. Each solid part (a `MeshInstance3D` whose materials are ordinary opaque ones) gets a child named `FogMask`: the
+   same mesh with a shader that draws no colour and only writes depth, at render priority 2 (after the sea). The mask
+   copies its part's visibility range and LOD settings, so it is drawn exactly when the part is.
+2. The part's materials are swapped for this ship's own blended copies at render priority 3, with alpha = `Shown`.
+   They pass the depth test only where they are the nearest surface, so the inside of the hull and the far side
+   never show.
+3. Parts with their own shaders (crew, hole effects) just turn see-through (`GeometryInstance3D.Transparency`).
+   Particle effects fade if their shader declares `instance uniform float shown` (the spray shader does, squared);
+   others switch off below half.
+4. The wake system multiplies the ship's wake by `Shown` squared (foam saturates). At 0 the ship node is hidden and
+   leaves no wake. At 1 every part gets its own materials back and the masks are removed.
 
 Ships without a vision file are always drawn and give no vision (behaviour as before). Every ship in today's scenes is
 side 0, so nothing changes until a scene sets sides.
@@ -58,7 +72,7 @@ side 0, so nothing changes until a scene sets sides.
 ## Tests
 
 ```bash
-godot --headless --path . -- --vision-selftest     # 58 checks, about 15 s; exit code 1 on any failure
+godot --headless --path . -- --vision-selftest     # 60 checks, about 15 s; exit code 1 on any failure
 godot --headless --path . -- --tuning-selftest     # the Tuning screen still finds and saves every file
 ```
 
@@ -71,15 +85,39 @@ every rule value back.
 Readout look check (cloud, about 10 s): `SHOTS=qr` with the Tuning preview capture in
 [tuning-screen.md](tuning-screen.md) (`q_fog`, `r_vision`).
 
-Look check in the real game (PC, not done yet): `FOG_SIDES=1` makes the NSM target ship and the TEST boats side 1.
-With the placeholder ranges they are always in sight; shorten the LCS 2's ranges on the Tuning screen (or turn
-`RevealAll` on and off) to watch them fade.
+Fade look check in the cloud (about 10 s, no ocean): a real ship model on a flat plane, held at `FADE` of its fade,
+from the side, close and far (far LOD):
+
+```bash
+FADE=0.5 timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --path . --resolution 1280x720 \
+  res://dev/vision/fade_preview.tscn -- --fade-capture <tag>      # captures/<tag>_side.png, _close.png, _far.png
+```
+
+Look and frame-rate runs in the real game (PC): `-- --capture-fog <tag>` with `FOG_RUN=look` (and `--fixed-fps 30`):
+ten pictures of the second LCS 2 as side 1, seen, fading out at 0.75 / 0.5 / 0.25, hidden, fading in, from 150 m,
+60 m and RTS 600 m. `FOG_RUN=fps` prints frame times shown, held mid-fade and hidden. The run cuts vision with the
+land hook, so the ships stay under the camera. `FOG_SIDES=1` in a normal run makes the NSM target ship and the TEST
+boats side 1 for playing with it by hand.
+
+PC results 2026-12-04 (RTX 4060 laptop): about 7.3 ms shown or hidden, about 8.2 ms while one ship is mid-fade.
+Critics (2 Fable passes): meets the bar at RTS height and at 150 m; at 60 m some stacked parts (deck fittings behind
+railings, lockers on the side) still read a little more solid for the seconds the fade lasts.
 
 ## Lessons
 
 - Keep the question "is it seen" in one static place (`Sight`) and the drawing in a node on the ship; tests can then
   ask the rules directly without waiting for frames, and only the fade checks need game time.
-- `GeometryInstance3D.Transparency` fades any part whatever its material, so effects and crew added later follow
-  without their shaders knowing; the ship is walked again every frame only while it is mid-fade.
+- Fading a whole model, three ways that fail and one that works (PC rounds 1 to 4): instance `Transparency` alone
+  shows the hull's insides and far side (blended parts write no depth); alpha-hash copies of the materials look like
+  TV static with dark holes; `AlphaDepthPrePass` does nothing for instance transparency. What works is a depth-only
+  mask drawn first and blended parts drawn after it.
+- A mask is a new instance: it does not inherit its part's visibility range. The far-LOD hull's mask was drawn over
+  the near model and whole triangles vanished. Copy the range and LOD settings.
+- Keep the mask's depth offset tiny (0.99997): with 0.999 every panel within 15 cm of the plating at 150 m was drawn
+  twice and read more solid.
+- Parts with a visibility-range fade ignore instance transparency; fade swapped parts through their material alpha.
+- Reproduce a look fault in a light scene before another PC round: `fade_preview.tscn` showed the missing triangles
+  in 10 s on the cloud's software GPU, and both causes were found there. Three PC rounds had been guesses.
+- Overlapping see-through layers (spray puffs, foam) need a steeper curve than the ship, or they stay solid longer.
 - A test that needs "between two ranges" must not rely on placeholder numbers leaving a gap (the reference jammer
   halves a 40 km radar to exactly the 20 km lookout range): set the one value the check needs and put it back.
