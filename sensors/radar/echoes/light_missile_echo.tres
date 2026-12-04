@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RadarEchoSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarEchoSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Light missile · Echo"
+ContactName = "Light missile"
+AttachTo = "LightMissile"
+CrossSection = 0.05
+BowOnFactor = 1.0
+Height = 5.0
+TypicalSpeed = 300.0
+GrowTime = 0.0

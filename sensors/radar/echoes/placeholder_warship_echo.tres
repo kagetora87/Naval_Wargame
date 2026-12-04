@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RadarEchoSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarEchoSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Placeholder warship · Echo"
+ContactName = "Placeholder warship"
+CrossSection = 1000.0
+Height = 25.0
+AttachTo = ""
+BowOnFactor = 0.5
+GrowTime = 0.0
+TypicalSpeed = 10.0

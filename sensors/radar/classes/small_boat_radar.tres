@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RadarFit" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarFit.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Small boat · Radar"
+ClassName = "Small boat"
+Echo = "res://sensors/radar/echoes/small_boat_echo.tres"
+Radar1 = ""
+Radar1Height = 25.0
+Radar1System = ""
+Radar2 = ""
+Radar2Height = 20.0
+Radar2System = ""
+Radar3 = ""
+Radar3Height = 15.0
+Radar3System = ""

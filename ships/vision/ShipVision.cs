@@ -72,6 +72,12 @@ public partial class ShipVision : Node
         {
             _sinceCheck = 0f;
             SightBy by = Sight.SideSees(rules.PlayerSide, this, out Ship from);
+            var radar = Sensors.Radar.RadarRules.Load();
+            if (by == SightBy.None && radar.FogUsesTracks && Sensors.Radar.TrackFiles.Find(rules.PlayerSide, Ship) is { Live: true } track && track.Quality >= radar.FogMinQuality)
+            {
+                by = SightBy.Radar;
+                from = track.LastShip;
+            }
             bool seen = by != SightBy.None;
             bool was = SeenNow;
             SeenNow = seen;

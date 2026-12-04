@@ -247,7 +247,7 @@ public static class TuningCatalog
     private sealed record FieldDoc(string Doc, string Unit);
 
     private static readonly Regex FieldRx = new(@"\[Export[^\]]*\]\s*(?:\[[^\]]*\]\s*)*public\s+(?:static\s+)?[\w\.<>\[\], ]+?\s+(\w+)\s*(?:=|;|\{)");
-    private static readonly Regex UnitRx = new(@"\((m/s|deg/s|kn/s|1/m|mrad|mm|kg|dB|deg|degrees|pixels|km|kn|knots|HP/s|HP|t/s|t|x|m|s|g|h|0-1)(?=[,);\s])");
+    private static readonly Regex UnitRx = new(@"\((kW|m\^2|1/s|m/s|deg/s|kn/s|1/m|mrad|mm|kg|dB|deg|degrees|pixels|km|kn|knots|HP/s|HP|t/s|t|x|m|s|g|h|0-1)(?=[,);\s])");
 
     /// <summary>
     /// Reads the `///` comment above each `[Export]` field. A field with no comment of its own directly after a
@@ -318,7 +318,7 @@ public static class TuningCatalog
         return "";
     }
 
-    private static string NormUnit(string u) => u switch { "degrees" => "deg", "knots" => "kn", "pixels" => "px", _ => u };
+    private static string NormUnit(string u) => u switch { "degrees" => "deg", "knots" => "kn", "pixels" => "px", "m^2" => "m²", _ => u };
 
     private static TuningStatus StatusOf(string doc)
     {

@@ -67,6 +67,7 @@ public static class Sight
         foreach (SightBy by in Ways)
         {
             if (os.RangeOf(by) <= 0f) continue;
+            if (by == SightBy.Radar && Sensors.Radar.RadarRules.Load().FogUsesTracks) continue; // radar track files decide instead
             string sys = os.SystemOf(by);
             if (sys != "" && !DamageSystem.IsUp(o, sys)) continue;
             float jam = by == SightBy.Radar ? Ew.RangeShare(op + Vector3.Up * os.RadarHeight, EwBand.SearchRadar, os.RadarJamResistance, o) : 1f;

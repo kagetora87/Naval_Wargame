@@ -170,3 +170,7 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-04 | Build fog of war visibility | Fade look, wrong guesses: alpha-hash dissolve (PC round 2: static), depth mask (PC round 3: whole triangles missing); each round about 6 min on the PC | 22 |
 | 2026-12-04 | Build fog of war visibility | Fade preview scene in the cloud reproduced the fault in 10 s; causes found (far-LOD mask without visibility range, depth offset); PC rounds 4 and 5 (far view through material alpha) | 20 |
 | 2026-12-04 | Build fog of war visibility | Critic pass 1 (Fable, 10 PC pictures; 7 findings, 3 kept) and fixes (wake/spray curve, smaller mask offset), PC round 6, critic pass 2 (RTS height yes, 60 m no); workflow and report update | 18 |
+| 2026-12-04 | Build radar contacts and track files | Read workflows, fog/environment/EW code; cloud setup (Godot mono, .NET 8 after apt-get update); design of return strength and track rules | 6 |
+| 2026-12-04 | Build radar contacts and track files | Radar rules, radar sets, class fits, echo files (ships, missiles, interceptor, chaff), return model, echoes by node type, ship radars, track files, optional fog link, scene hooks | 7 |
+| 2026-12-04 | Build radar contacts and track files | Radar self-test (2 runs: test placed the aircraft out of reach, chaff size expectation, disposed-name crash fixed), all older self-tests, unit names on the Tuning screen, readout capture | 7 |
+| 2026-12-04 | Build radar contacts and track files | Workflow write-up, report | 3 |

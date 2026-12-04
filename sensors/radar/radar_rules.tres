@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="RadarRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarRules.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Radar · Track files"
+Enabled = true
+ReferencePower = 100.0
+ReferenceGain = 30.0
+ReferenceCrossSection = 1000.0
+ReferenceRange = 40.0
+Fluctuation = 4.0
+ConfirmHits = 3
+ConfirmWindow = 15.0
+TentativeDropAfter = 12.0
+CoastAfter = 8.0
+DropAfter = 40.0
+QualityFullAt = 20.0
+QualitySmoothing = 0.35
+QualityDecay = 0.02
+PositionSmoothing = 0.5
+CoastErrorGrowth = 10.0
+ClassifyQuality = 0.5
+AirAboveHeight = 30.0
+AirAboveSpeed = 60.0
+SmallBelow = 100.0
+LargeAbove = 3000.0
+FogUsesTracks = false
+FogMinQuality = 0.0

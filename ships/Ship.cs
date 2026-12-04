@@ -71,6 +71,9 @@ public partial class Ship : Node3D
     /// <summary>Vision file (res://ships/vision/classes/&lt;class&gt;_vision.tres): what the ship sees and how easily it is
     /// seen (fog of war). Empty = always drawn, and it gives its side no vision.</summary>
     [Export] public string VisionPath = "";
+    /// <summary>Radar file (res://sensors/radar/classes/&lt;class&gt;_radar.tres): the class's radars and its echo (radar
+    /// track files). Empty = no radar and invisible to radar.</summary>
+    [Export] public string RadarPath = "";
     /// <summary>Set by the fog of war: how much of the ship is drawn (0 hidden to 1). Its wake follows.</summary>
     public float Shown = 1f;
     /// <summary>Heading now (deg, 0 = north, clockwise).</summary>
@@ -141,6 +144,12 @@ public partial class Ship : Node3D
         AddChild(Spray);
         if (Vision.VisionSettings.Load(VisionPath) is { } vis)
             AddChild(new Vision.ShipVision { Ship = this, Settings = vis, Name = "Vision" });
+        if (Sensors.Radar.RadarFit.Load(RadarPath) is { } radarFit)
+        {
+            if (radarFit.EchoSettings is { } echo) Sensors.Radar.RadarEcho.Attach(this, echo, this);
+            if (System.Linq.Enumerable.Any(radarFit.Mounts()))
+                AddChild(new Sensors.Radar.ShipRadar { Ship = this, Fit = radarFit, Name = "Radar" });
+        }
         if (Hulls.HullClassSettings.Load(HullClassPath) is { } hull)
         {
             Damage = new Hulls.ShipDamage { Ship = this, Hull = hull, Name = "Damage" };

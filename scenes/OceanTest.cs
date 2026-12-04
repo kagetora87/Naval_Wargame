@@ -99,6 +99,8 @@ public partial class OceanTest : Node3D
             s.MobilityPath = si == Lcs2Index ? "res://ships/mobility/lcs2_mobility.tres" : "res://ships/mobility/placeholder_warship_mobility.tres";
             // fog of war (ships/vision): what the ship sees and how easily it is seen. All on the player's side here.
             s.VisionPath = si == Lcs2Index ? "res://ships/vision/classes/lcs2_vision.tres" : "res://ships/vision/classes/placeholder_warship_vision.tres";
+            // radar (sensors/radar): the class's radars and its echo; track files only, no weapon reads them
+            s.RadarPath = si == Lcs2Index ? "res://sensors/radar/classes/lcs2_radar.tres" : "res://sensors/radar/classes/placeholder_warship_radar.tres";
             AddChild(s);
             s.Prewarm(80f);
             _wakes.AddShip(s);

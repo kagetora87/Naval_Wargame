@@ -46,6 +46,7 @@ public partial class OceanTest
             ModelPath = "res://assets/ships/lcs2/lcs2.gltf", Ocean = _ocean, Islands = _islands,
             HullClassPath = "res://ships/hulls/lcs2/lcs2_hull.tres",
             VisionPath = "res://ships/vision/classes/lcs2_vision.tres",
+            RadarPath = "res://sensors/radar/classes/lcs2_radar.tres",
             Side = System.Environment.GetEnvironmentVariable("FOG_SIDES") == "1" ? 1 : 0,   // fog of war: another side only when asked
             Metal = System.Environment.GetEnvironmentVariable("HOLE_METAL") == "steel" ? Weapons.Damage.HullMetal.Steel : Weapons.Damage.HullMetal.Aluminium,
         };

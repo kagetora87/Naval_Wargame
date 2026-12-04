@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RadarSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Sea Giraffe · Radar set"
+ShortName = "Sea Giraffe"
+Power = 100.0
+AntennaGain = 30.0
+Losses = 0.0
+ScanPeriod = 2.0
+MaxRange = 200.0
+MinRange = 100.0
+MaxAltitude = 0.0
+WeatherSensitivity = 1.0
+ClutterRejection = 0.0
+DopplerSpeed = 50.0
+JamResistance = 0.0
+BearingErrorMrad = 10.0
+RangeError = 50.0
