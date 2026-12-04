@@ -117,3 +117,5 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-03 | Add Hellfire-style light missile | Critic round 1 fixes: near-nozzle trail core, thin trail, nozzle glow, residue ring on fired cells (decal sat below the divider tops), debris reach, small-fire smoke; 3 cloud check renders (~20 min in the background) | 33 |
 | 2026-12-03 | Add Hellfire-style light missile | PC capture run 2 (main fps baseline, 5 runs, 47 pictures, 2 fps runs) | 9 |
 | 2026-12-03 | Add Hellfire-style light missile | Critic round 2 (Fable, 47 PC pictures; 1 fixed, 4 partly, 3 new; 3 kept) and fixes: matte residue mark, trail glow only near the flame, denser low smoke; cloud check render (~15 min in the background); pictures fetched via terrain-captures | 25 |
+| 2026-12-03 | Find why the PC runs slower | System checks (power, AC history, GPUs, monitors, VRAM per process) and 4 short fps runs: slowdown not reproducible (6.9 ms vs 31.6 ms at 3:36 PM, same build); orphaned Aquila llama-server found holding 5.6 GB VRAM | 17 |
+| 2026-12-03 | Find why the PC runs slower | PC FPS guard script and workflow write-up, tested normal and forced-slow paths | 8 |
