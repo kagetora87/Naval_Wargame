@@ -83,7 +83,7 @@ public partial class TuningScreen : CanvasLayer
     private void SetKeys(bool has)
     {
         _hasKeys = has && _open;
-        _keysLabel.Text = _hasKeys ? "Keys: tuning" : "Keys: game";
+        _keysLabel.Text = _hasKeys ? "Keyboard: panel" : "Keyboard: game";
         _keysLabel.AddThemeColorOverride("font_color", _hasKeys ? S.Accent : S.Text2);
         _panelBox.BorderColor = _hasKeys ? S.Accent : S.PanelEdge;
         if (_hasKeys) { if (!_panel.IsAncestorOf(GetViewport().GuiGetFocusOwner())) _panel.GrabFocus(); }
@@ -170,14 +170,14 @@ public partial class TuningScreen : CanvasLayer
         var header = Margin(new HBoxContainer(), 12, 8, 10, 6);
         var hb = (HBoxContainer)header.GetChild(0);
         hb.AddChild(S.Label("Tuning", S.Text, S.Heading, true));
-        _keysLabel = S.Label("Keys: tuning", S.Accent, S.Small);
+        _keysLabel = S.Label("Keyboard: panel", S.Accent, S.Small);
         _keysLabel.TooltipText = "F2 or a click switches the keyboard between this panel and the game.";
         hb.AddChild(_keysLabel);
         _search = new LineEdit { PlaceholderText = "Search all settings  (Ctrl+F)", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClearButtonEnabled = true, CustomMinimumSize = new Vector2(0, 30) };
         _search.TextChanged += SetQuery;
         hb.AddChild(_search);
         col.AddChild(header);
-        var note = Margin(S.Label("Changes apply live; some show on the next shot.   F1 close · F2 keys to game", S.Text2, S.Small), 12, 0, 10, 4);
+        var note = Margin(S.Label("Changes apply live, but are kept only when you Save.   F1 close · F2 keyboard to game", S.Text2, S.Small), 12, 0, 10, 4);
         col.AddChild(note);
         col.AddChild(Line());
 
@@ -299,7 +299,7 @@ public partial class TuningScreen : CanvasLayer
             var f = _files.First(x => x.Path == b.GetMeta("path").AsString());
             int matches = _query.Length > 0 ? f.Fields.Count(x => x.Matches(_query)) : 0;
             int unsaved = f.UnsavedCount;
-            string suffix = (unsaved > 0 ? $"  ● {unsaved}" : "") + (_query.Length > 0 ? $"  ({matches})" : "");
+            string suffix = (unsaved > 0 ? $"  ● {unsaved}" : "") + (_query.Length > 0 ? $"  ({matches} found)" : "");
             b.Text = "  " + f.Title + suffix;
             bool sel = f == _current && _query.Length == 0;
             var bg = sel ? new Color("1B4A66") : new Color(0, 0, 0, 0);
@@ -612,13 +612,20 @@ public partial class TuningScreen : CanvasLayer
             labelBox.AddThemeConstantOverride("separation", 6);
             _label = S.Label(f.Label, S.Text);
             _label.ClipText = true;
-            _label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            // The label keeps its full width; the tag gives way (it is repeated in the help strip).
+            _label.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+            _label.ClipText = true;
+            _label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            _label.CustomMinimumSize = new Vector2(Mathf.Min(S.Bold.GetStringSize(f.Label, HorizontalAlignment.Left, -1, S.Body).X + 2, 190), 0);
             _label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             labelBox.AddChild(_label);
             _tag = S.Label("", S.Text2, S.Small);
             if (f.Status == TuningStatus.Placeholder) { _tag.Text = "placeholder"; _tag.AddThemeColorOverride("font_color", S.Placeholder); }
             else if (f.Status == TuningStatus.Estimate) { _tag.Text = "estimate"; _tag.AddThemeColorOverride("font_color", S.Estimate); }
             _tag.Visible = _tag.Text.Length > 0;
+            _tag.ClipText = true;
+            _tag.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            _tag.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             labelBox.AddChild(_tag);
             hb.AddChild(labelBox);
 
@@ -629,9 +636,9 @@ public partial class TuningScreen : CanvasLayer
             _unit.CustomMinimumSize = new Vector2(34, 0);
             hb.AddChild(_unit);
 
-            _revert = SmallButton("Saved", "Put back the value saved in the file");
+            _revert = SmallButton("Revert", "Undo this edit: back to the value saved in the file");
             _revert.Pressed += () => s.Edit(F, F.Saved);
-            _reset = SmallButton("Default", "Put back the default value built into the code");
+            _reset = SmallButton("Reset", "Back to the default value built into the code");
             _reset.Pressed += () => s.Edit(F, F.Default);
             hb.AddChild(_revert); hb.AddChild(_reset);
         }
@@ -642,13 +649,13 @@ public partial class TuningScreen : CanvasLayer
             b.AddThemeFontSizeOverride("font_size", S.Small - 1);
             foreach (string st in new[] { "normal", "hover", "pressed", "disabled" })
                 b.AddThemeStyleboxOverride(st, S.Box(st == "hover" ? new Color("2F3C4A") : new Color("26313D"), st == "hover" ? S.Accent : S.PanelEdge, 1, padX: 5, padY: 1));
-            b.MouseEntered += () => { _s.SetHelp(F); _s._helpMeta.Text = (b == _revert ? "Saved: put back " : "Default: put back ") + Show(F, b == _revert ? F.Saved : F.Default); };
+            b.MouseEntered += () => { _s.SetHelp(F); _s._helpMeta.Text = (b == _revert ? "Revert: back to the saved value " : "Reset: back to the code default ") + Show(F, b == _revert ? F.Saved : F.Default); };
             return b;
         }
 
         private Control BuildControl(TuningField f)
         {
-            const float ControlWidth = 196;
+            const float ControlWidth = 172;
             var box = new HBoxContainer { CustomMinimumSize = new Vector2(ControlWidth, 0) };
             box.AddThemeConstantOverride("separation", 8);
             if (f.EnumNames.Length > 0)

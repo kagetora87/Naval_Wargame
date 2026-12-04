@@ -11,8 +11,8 @@ own `.tres` files, so they become the shipped values. Spec: `docs/specs/tuning_s
   key or camera key acts.
 - Changes apply at once. Save (Ctrl+S) writes the current file, Save all (Ctrl+Shift+S) every changed file.
   Then commit the `.tres` changes like any other change.
-- Amber dot and amber label: changed, not saved. Row buttons: ↶ puts back the saved value, ⟲ the default from
-  the code (each shows only when it would change something). Ctrl+Z undoes, Ctrl+F searches all systems.
+- Amber dot and amber label: changed, not saved. Row buttons: Revert puts back the saved value, Reset the
+  default from the code (each shows only when it would change something). Ctrl+Z undoes, Ctrl+F searches all systems.
 - Closing the window with unsaved changes asks first. The editor's Stop button cannot be caught: the amber
   "Tuning: n unsaved" chip at the top right is the reminder.
 - Not in exported games: the autoload removes itself unless the run has the `editor` feature tag.
