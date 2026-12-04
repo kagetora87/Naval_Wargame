@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="MagazineSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/parts/MagazineSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Mk 110 ready drum"
+Capacity = 120
+ReloadTime = 60.0
+Reserve = 0

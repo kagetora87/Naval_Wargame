@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/parts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Deck machine-gun mount"
+RateOfFire = 500.0
+DispersionMrad = 4.0
+AimErrorMrad = 0.0
+AimTolerance = 2.0
+TrainSpeed = 60.0
+ElevSpeed = 40.0
+StowAfter = 10.0
+RestTrain = 90.0
+LimitsFromModel = false
+TrainMin = -20.0
+TrainMax = 150.0
+ElevMin = -8.0
+ElevMax = 45.0
