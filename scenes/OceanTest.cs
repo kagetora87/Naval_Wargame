@@ -165,6 +165,11 @@ public partial class OceanTest : Node3D
             _hud.Visible = false;
             Callable.From(() => { _ = RunGunCapture(); }).CallDeferred();
         }
+        else if (args.Contains("--capture-fog"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunFogCapture(); }).CallDeferred();
+        }
         else if (args.Contains("--capture-crew"))
         {
             _hud.Visible = false;
