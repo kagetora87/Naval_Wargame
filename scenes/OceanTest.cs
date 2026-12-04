@@ -95,6 +95,8 @@ public partial class OceanTest : Node3D
             }
             // damage rules (ships/hulls): the LCS 2 has its own hull class, the placeholder hulls share one
             s.HullClassPath = si == Lcs2Index ? "res://ships/hulls/lcs2/lcs2_hull.tres" : "res://ships/hulls/placeholder_warship/placeholder_warship_hull.tres";
+            // handling rules (ships/mobility): top speed, acceleration, turn circle, sea-state penalty
+            s.MobilityPath = si == Lcs2Index ? "res://ships/mobility/lcs2_mobility.tres" : "res://ships/mobility/placeholder_warship_mobility.tres";
             AddChild(s);
             s.Prewarm(80f);
             _wakes.AddShip(s);

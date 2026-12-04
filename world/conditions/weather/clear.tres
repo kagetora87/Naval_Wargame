@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="WeatherSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://world/conditions/WeatherSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Clear"
+Visibility = 30.0
+Darkening = 0.0
+RadarRangeShare = 1.0
+InfraredRangeShare = 1.0

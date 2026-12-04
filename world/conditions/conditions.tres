@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="ConditionsSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://world/conditions/ConditionsSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Environment"
+SeaStateFromWind = true
+SeaState = 3
+WindForSeaState1 = 0.5
+WindForSeaState2 = 3.4
+WindForSeaState3 = 5.5
+WindForSeaState4 = 8.0
+WindForSeaState5 = 10.8
+WindForSeaState6 = 13.9
+WindForSeaState7 = 20.8
+WindForSeaState8 = 28.5
+WindForSeaState9 = 32.7
+WeatherFile = "res://world/conditions/weather/clear.tres"
+TimeOfDay = 12.0
+HoursPerMinute = 0.0
+Sunrise = 6.0
+Sunset = 18.0
+Twilight = 1.0
+NightVisualShare = 0.25
+NightInfraredShare = 1.0
+CalmSeaState = 3
+GunSpreadPerSeaState = 0.1
+SeaClutterLossPerSeaState = 0.05
+SeaClutterHeight = 10.0
+WaveHidingPerSeaState = 0.03

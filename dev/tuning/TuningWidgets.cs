@@ -181,6 +181,8 @@ public partial class NumberBox : LineEdit
 
     public static string Format(double v, bool isInt)
     {
+        // settings fields are 32-bit floats: 20.8f reads back as 20.799999237, so round to float precision first
+        if (!isInt && Math.Abs(v) < 1e15 && !double.IsNaN(v)) v = (double)(decimal)(float)v;
         string s = isInt ? Math.Round(v).ToString("0", CultureInfo.InvariantCulture)
             : v.ToString("0.######", CultureInfo.InvariantCulture);   // whole numbers without ".0"
         bool neg = s.StartsWith('-');

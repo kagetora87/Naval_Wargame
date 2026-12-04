@@ -52,6 +52,8 @@ public partial class TuningScreen : CanvasLayer
         if (OS.GetCmdlineUserArgs().Contains("--tuning-selftest")) { Callable.From(() => TuningSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--damage-selftest")) { Callable.From(() => Damage.DamageSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--damage-fill")) { Callable.From(() => Damage.DamageSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--mobility-selftest")) { Callable.From(() => Mobility.MobilitySelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--mobility-fill")) { Callable.From(() => Mobility.MobilitySelfTest.Fill(GetTree())).CallDeferred(); return; }
         _instance = this;
         Layer = 90;
         ProcessMode = ProcessModeEnum.Always;
@@ -875,7 +877,8 @@ public partial class TuningScreen : CanvasLayer
         await Shot("d_search");
         _search.Text = ""; SetQuery("");
         // f, g, h: damage rules, a hull class and a warhead with their worked-out readouts; h after an edit
-        foreach (var (shot, end) in new[] { ("f_rules", "damage_rules.tres"), ("g_hull", "lcs2_hull.tres"), ("h_warhead", "nsm_warhead.tres") })
+        foreach (var (shot, end) in new[] { ("f_rules", "damage_rules.tres"), ("g_hull", "lcs2_hull.tres"), ("h_warhead", "nsm_warhead.tres"),
+                                         ("i_mobility", "lcs2_mobility.tres"), ("j_environment", "conditions.tres"), ("k_ew", "ew_rules.tres") })
         {
             if (only.Length > 0 && !only.Contains(shot[0])) continue;
             _current = _files.FirstOrDefault(f => f.Path.EndsWith(end)) ?? _current;

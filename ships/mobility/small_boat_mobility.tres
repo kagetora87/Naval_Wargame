@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MobilitySettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mobility/MobilitySettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Small boat · Handling"
+TopSpeed = 40.0
+Acceleration = 3.888
+Deceleration = 7.775
+TurnCircle = 120.0
+RudderTime = 2.0
+TurnSpeedLoss = 0.3
+SeaStatePenaltyFrom = 4
+SpeedLossPerSeaState = 0.15
+TurnCircleGrowthPerSeaState = 0.1
+MinSeaSpeedShare = 0.2

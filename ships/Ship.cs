@@ -59,7 +59,30 @@ public partial class Ship : Node3D
     public float Odometer { get; private set; }
     /// <summary>Ordered speed; Speed eases toward it at Acceleration.</summary>
     public float TargetSpeed = float.NaN;
+    /// <summary>Speed change rate for ships without a mobility file (m/s^2).</summary>
     [Export] public float Acceleration = 0.25f; // m/s^2
+    /// <summary>Mobility file (res://ships/mobility/&lt;class&gt;_mobility.tres): top speed, acceleration, turn circle,
+    /// sea-state penalty. Empty = the old fixed acceleration and no turning orders.</summary>
+    [Export] public string MobilityPath = "";
+    /// <summary>Handling rules running for this ship (null without a mobility file).</summary>
+    public Mobility.ShipHandling Handling { get; private set; }
+    /// <summary>Heading now (deg, 0 = north, clockwise).</summary>
+    public float CurrentHeadingDeg => Mathf.Wrap(-Mathf.RadToDeg(Rotation.Y), 0f, 360f);
+
+    /// <summary>Orders a new heading (deg); the ship turns to it under its handling rules. Needs a mobility file.</summary>
+    public void OrderHeading(float deg)
+    {
+        if (Handling == null) return;
+        Handling.OrderedHeadingDeg = Mathf.Wrap(deg, 0f, 360f);
+    }
+
+    /// <summary>Orders a rudder angle (-1 full port to 1 full starboard) and drops any heading order. Needs a mobility file.</summary>
+    public void OrderRudder(float rudder)
+    {
+        if (Handling == null) return;
+        Handling.OrderedHeadingDeg = float.NaN;
+        Handling.Rudder = Mathf.Clamp(rudder, -1f, 1f);
+    }
     /// <summary>How far the stem is below the local water surface (m, positive = immersed).</summary>
     public float StemImmersion { get; private set; }
     /// <summary>Rate the stem is plunging into the water (m/s, positive = going deeper).</summary>
@@ -105,6 +128,8 @@ public partial class Ship : Node3D
         else
             BuildVisual();
         Rotation = new Vector3(0f, -Mathf.DegToRad(HeadingDeg), 0f);
+        if (Mobility.MobilitySettings.Load(MobilityPath) is { } mob)
+            Handling = new Mobility.ShipHandling(mob) { HeadingDeg = HeadingDeg, Speed = Speed };
         Spray = new ShipSpray { Ship = this };
         AddChild(Spray);
         if (Hulls.HullClassSettings.Load(HullClassPath) is { } hull)
@@ -134,7 +159,18 @@ public partial class Ship : Node3D
         float dt = (float)delta;
         Time += dt;
         if (float.IsNaN(TargetSpeed)) TargetSpeed = Speed;
-        Speed = Mathf.MoveToward(Speed, TargetSpeed * Mathf.Clamp(SpeedFactor, 0f, 1f), Acceleration * dt);
+        if (Handling != null)
+        {
+            // Speed and heading may also be set from outside (test scenes, island steering): pick them up, then step the rules.
+            Handling.Speed = Speed;
+            Handling.HeadingDeg = CurrentHeadingDeg;
+            Handling.OrderedSpeed = TargetSpeed;
+            Handling.Step(dt, Conditions.SeaState, SpeedFactor);
+            Speed = Handling.Speed;
+            Rotation = new Vector3(0f, -Mathf.DegToRad(Handling.HeadingDeg), 0f);
+        }
+        else
+            Speed = Mathf.MoveToward(Speed, TargetSpeed * Mathf.Clamp(SpeedFactor, 0f, 1f), Acceleration * dt);
         Odometer += Speed * dt;
         Steer(dt);
         Vector3 pos = GlobalPosition + Forward * Speed * dt;

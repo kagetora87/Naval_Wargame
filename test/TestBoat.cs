@@ -12,6 +12,7 @@ public static class TestBoat
     public const string ModelPath = "res://assets/test/test_boat/test_boat.gltf";
     private static int _n;
     public const string HullClassPath = "res://ships/hulls/small_boat/small_boat_hull.tres";
+    public const string MobilityPath = "res://ships/mobility/small_boat_mobility.tres";
 
     public static Ship Spawn(Node world, Vector3 at, float headingDeg, float speed, Water.Ocean ocean, World.TerrainWorld islands)
     {
@@ -19,6 +20,7 @@ public static class TestBoat
         {
             Name = $"TEST_Boat_{++_n}", Position = at with { Y = 0f }, HeadingDeg = headingDeg, Length = 9f, Beam = 2.8f, Draft = 0.45f,
             Speed = speed, Acceleration = 2f, ModelPath = ModelPath, Ocean = ocean, Islands = islands, Metal = Weapons.Damage.HullMetal.Aluminium,
+            MobilityPath = MobilityPath,
         };
         // damage rules on test boats only when asked (DAMAGE_BOATS=1), so the weapon look runs keep their boats afloat
         if (System.Environment.GetEnvironmentVariable("DAMAGE_BOATS") == "1") s.HullClassPath = HullClassPath;
@@ -32,7 +34,7 @@ public static class TestBoat
     public static void Disable(Ship s)
     {
         if (!IsTestBoat(s) || !GodotObject.IsInstanceValid(s)) return;
-        s.Acceleration = 4f;
+        s.Acceleration = 4f;          // ships without a mobility file; the small-boat file stops at the same rate
         s.TargetSpeed = 0f;
     }
 }

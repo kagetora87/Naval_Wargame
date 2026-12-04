@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EwRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/ew/EwRules.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Electronic warfare"
+Enabled = true
+EffectPerUnit = 1.0
+BurnThroughShare = 0.3
+ReferenceSensorRange = 40000.0
