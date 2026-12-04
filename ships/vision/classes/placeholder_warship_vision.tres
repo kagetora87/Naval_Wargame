@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="VisionSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/vision/VisionSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Placeholder warship · Vision"
+ClassName = "Placeholder warship"
+RadarSystem = "Radar"
+LookoutRange = 20.0
+LookoutHeight = 15.0
+RadarRange = 40.0
+RadarHeight = 25.0
+RadarJamResistance = 0.0
+InfraredRange = 0.0
+InfraredHeight = 20.0
+InfraredSystem = ""
+Height = 25.0
+VisualSize = 1.0
+RadarSize = 1.0
+InfraredSize = 1.0

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="VisionRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/vision/VisionRules.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Fog of war"
+Enabled = true
+PlayerSide = 0
+RevealAll = false
+CheckInterval = 0.5
+FadeInTime = 1.5
+HoldTime = 2.0
+FadeOutTime = 4.0
+UseHorizon = true
+VisualHorizonFactor = 1.0
+RadarHorizonFactor = 1.15
+LandBlocks = true
+LandCheckSpacing = 150.0

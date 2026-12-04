@@ -163,6 +163,7 @@ public partial class WakeSystem : Node3D
     private void Rebuild(Ship ship, WakeGeo im)
     {
         if (ship.Trail.Count < 2) return;
+        if (ship.Shown < 0.5f) return;       // fog of war: a ship that is not seen leaves no wake on screen
         float now = ship.Time;
         float sternToBow = ship.Length * 0.9f;
         Vector3 fwd = ship.Forward;

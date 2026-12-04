@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="VisionSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/vision/VisionSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Small boat · Vision"
+ClassName = "Small boat"
+LookoutRange = 10.0
+LookoutHeight = 2.0
+RadarRange = 0.0
+RadarHeight = 3.0
+Height = 2.5
+VisualSize = 0.4
+RadarSize = 0.3
+InfraredSize = 0.5
+RadarJamResistance = 0.0
+RadarSystem = ""
+InfraredRange = 0.0
+InfraredHeight = 20.0
+InfraredSystem = ""

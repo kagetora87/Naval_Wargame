@@ -55,6 +55,8 @@ public partial class TuningScreen : CanvasLayer
         if (OS.GetCmdlineUserArgs().Contains("--mobility-selftest")) { Callable.From(() => Mobility.MobilitySelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--parts-selftest")) { Callable.From(() => Parts.PartsSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--parts-fill")) { Callable.From(() => Parts.PartsSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--vision-selftest")) { Callable.From(() => Vision.VisionSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--vision-fill")) { Callable.From(() => Vision.VisionSelfTest.Fill(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mobility-fill")) { Callable.From(() => Mobility.MobilitySelfTest.Fill(GetTree())).CallDeferred(); return; }
         _instance = this;
         Layer = 90;
@@ -916,7 +918,8 @@ public partial class TuningScreen : CanvasLayer
         foreach (var (shot, end) in new[] { ("f_rules", "damage_rules.tres"), ("g_hull", "lcs2_hull.tres"), ("h_warhead", "nsm_warhead.tres"),
                                          ("i_mobility", "lcs2_mobility.tres"), ("j_environment", "conditions.tres"), ("k_ew", "ew_rules.tres"),
                                          ("l_gun_parts", "gun_57mm_settings.tres"), ("m_projectile", "round_57mm_3p.tres"), ("n_mount", "mk110_mount.tres"),
-                                         ("o_mg", "machine_gun_settings.tres"), ("p_hit_rules", "hit_rules.tres") })
+                                         ("o_mg", "machine_gun_settings.tres"), ("p_hit_rules", "hit_rules.tres"),
+                                         ("q_fog", "vision_rules.tres"), ("r_vision", "lcs2_vision.tres") })
         {
             if (only.Length > 0 && !only.Contains(shot[0])) continue;
             _current = _files.FirstOrDefault(f => f.Path.EndsWith(end)) ?? _current;

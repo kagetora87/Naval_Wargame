@@ -97,6 +97,8 @@ public partial class OceanTest : Node3D
             s.HullClassPath = si == Lcs2Index ? "res://ships/hulls/lcs2/lcs2_hull.tres" : "res://ships/hulls/placeholder_warship/placeholder_warship_hull.tres";
             // handling rules (ships/mobility): top speed, acceleration, turn circle, sea-state penalty
             s.MobilityPath = si == Lcs2Index ? "res://ships/mobility/lcs2_mobility.tres" : "res://ships/mobility/placeholder_warship_mobility.tres";
+            // fog of war (ships/vision): what the ship sees and how easily it is seen. All on the player's side here.
+            s.VisionPath = si == Lcs2Index ? "res://ships/vision/classes/lcs2_vision.tres" : "res://ships/vision/classes/placeholder_warship_vision.tres";
             AddChild(s);
             s.Prewarm(80f);
             _wakes.AddShip(s);

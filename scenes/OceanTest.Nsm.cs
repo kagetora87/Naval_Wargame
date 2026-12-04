@@ -45,6 +45,8 @@ public partial class OceanTest
             Name = "NsmTarget", Position = best, HeadingDeg = shooter.HeadingDeg + 150f, Length = 127.4f, Beam = 22f, Draft = 4.5f, Speed = 5f,
             ModelPath = "res://assets/ships/lcs2/lcs2.gltf", Ocean = _ocean, Islands = _islands,
             HullClassPath = "res://ships/hulls/lcs2/lcs2_hull.tres",
+            VisionPath = "res://ships/vision/classes/lcs2_vision.tres",
+            Side = System.Environment.GetEnvironmentVariable("FOG_SIDES") == "1" ? 1 : 0,   // fog of war: another side only when asked
             Metal = System.Environment.GetEnvironmentVariable("HOLE_METAL") == "steel" ? Weapons.Damage.HullMetal.Steel : Weapons.Damage.HullMetal.Aluminium,
         };
         AddChild(_nsmTarget);

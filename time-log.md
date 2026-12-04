@@ -162,3 +162,7 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-04 | Build parts and gun hit rules (retry) | Wired round, mount and magazine parts into the 57 mm gun and the machine guns; sea-state spread; older boat counters off under the damage rules; Tuning part picker with Open button | 5 |
 | 2026-12-04 | Build parts and gun hit rules (retry) | Parts self-test (42 checks, 3 runs; chance table fixed against flown rounds: deck area), fill run, tuning, damage and mobility self-tests; 3 Tuning capture rounds (wider picker, parts named by kind, kg and mm units) | 6 |
 | 2026-12-04 | Build parts and gun hit rules (retry) | Workflow write-up, report page | 3 |
+| 2026-12-04 | Build fog of war visibility | Read the plan doc, workflows, environment/jamming/ship code; cloud setup (Godot mono, .NET 8 from apt after apt-get update) | 4 |
+| 2026-12-04 | Build fog of war visibility | VisionRules, per-class VisionSettings (3 class files), Sight rules (ranges, horizon, land, jamming, knocked-out systems), ShipVision fading, Ship side/vision hooks, wake skip | 7 |
+| 2026-12-04 | Build fog of war visibility | Vision self-test (58 checks, passed first run; jammer check made independent of placeholders), fill run, tuning/mobility/damage self-tests, 2 readout capture rounds | 5 |
+| 2026-12-04 | Build fog of war visibility | Workflow write-up, rebase onto phase 1, report | 5 |

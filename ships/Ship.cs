@@ -66,6 +66,13 @@ public partial class Ship : Node3D
     [Export] public string MobilityPath = "";
     /// <summary>Handling rules running for this ship (null without a mobility file).</summary>
     public Mobility.ShipHandling Handling { get; private set; }
+    /// <summary>Side the ship fights for. The player's side is <see cref="Vision.VisionRules.PlayerSide"/> (0 by default).</summary>
+    [Export] public int Side;
+    /// <summary>Vision file (res://ships/vision/classes/&lt;class&gt;_vision.tres): what the ship sees and how easily it is
+    /// seen (fog of war). Empty = always drawn, and it gives its side no vision.</summary>
+    [Export] public string VisionPath = "";
+    /// <summary>Set by the fog of war: how much of the ship is drawn (0 hidden to 1). Its wake follows.</summary>
+    public float Shown = 1f;
     /// <summary>Heading now (deg, 0 = north, clockwise).</summary>
     public float CurrentHeadingDeg => Mathf.Wrap(-Mathf.RadToDeg(Rotation.Y), 0f, 360f);
 
@@ -132,6 +139,8 @@ public partial class Ship : Node3D
             Handling = new Mobility.ShipHandling(mob) { HeadingDeg = HeadingDeg, Speed = Speed };
         Spray = new ShipSpray { Ship = this };
         AddChild(Spray);
+        if (Vision.VisionSettings.Load(VisionPath) is { } vis)
+            AddChild(new Vision.ShipVision { Ship = this, Settings = vis, Name = "Vision" });
         if (Hulls.HullClassSettings.Load(HullClassPath) is { } hull)
         {
             Damage = new Hulls.ShipDamage { Ship = this, Hull = hull, Name = "Damage" };

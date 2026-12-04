@@ -17,6 +17,7 @@ Index of established workflows. Read this before starting a task and follow any 
 - [damage-rules.md](damage-rules.md): game-level damage rules: warheads in explosion units, hull sections with hit points, armour classes, knocked-out systems, fire, flooding, sinking, damage control; Tuning readouts; how to plug in a weapon or ship class; headless self-test.
 - [mobility-environment-ew.md](mobility-environment-ew.md): ship handling (top speed, acceleration, turn circle, heading orders, sea-state penalty), the environment values other systems read (sea state, weather, light, visibility, sea clutter, gun spread), abstract jamming; Tuning readouts; headless self-test.
 - [gun-parts-hit-rules.md](gun-parts-hit-rules.md): guns built from shared part files (round, mount, magazine), hits from spread, range and target size with the sea-state spread factor, chance tables checked against flown rounds, Tuning part picker; self-test.
+- [fog-of-war.md](fog-of-war.md): sides, who sees whom (lookouts, radar, infrared against horizon, weather, land, jamming), enemy ships fading in and out; vision files per ship class, readouts, headless test.
 
 Lessons that apply to every workflow:
 - Quit the game only through `GameQuit.Request(GetTree())`, never `GetTree().Quit()`: a quit with an ocean GPU readback in flight crashes at exit (access violation) on a real GPU.
