@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-DisplayName = "Placeholder warship"
+DisplayName = "Target size · Placeholder warship"
 Length = 135.0
 Beam = 17.0
 Height = 12.0

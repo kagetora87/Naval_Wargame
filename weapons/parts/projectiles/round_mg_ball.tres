@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-DisplayName = "Machine-gun ball round"
+DisplayName = "Round · Machine-gun ball"
 MuzzleVelocity = 890.0
 Mass = 0.0098
 Calibre = 7.62

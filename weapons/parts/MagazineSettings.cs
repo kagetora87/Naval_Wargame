@@ -22,9 +22,6 @@ public partial class MagazineSettings : Resource, IReadout
     /// until resupplied. Placeholder.</summary>
     [Export(PropertyHint.Range, "0,100000,1")] public int Reserve = 0;
 
-    public static MagazineSettings Load(string path) =>
-        !string.IsNullOrEmpty(path) && ResourceLoader.Exists(path) ? ResourceLoader.Load(path) as MagazineSettings : null;
-
     public string Readout() =>
         $"{Capacity} rounds ready, refilled in {ReloadTime:0.#} s"
         + (Reserve > 0 ? $"; {Capacity + Reserve} rounds carried in all ({Reserve / Mathf.Max(Capacity, 1)} refills)" : "; unlimited reserve");

@@ -35,6 +35,21 @@ public sealed class TuningField
         set { File.Res.Set(Name, value); File.Res.EmitChanged(); TuningCatalog.NotifyChanged(this); }
     }
 
+    /// <summary>A settings-file picker: a text field with a `*.tres` file hint (a gun's projectile, mount or
+    /// magazine, a round's warhead). The choices are the settings files in the same folder as the code default (or
+    /// the current value when the default is empty).</summary>
+    public bool IsFilePick => Type == Variant.Type.String && Hint == PropertyHint.File && HintString.Contains("tres") && PickFolder.Length > 0;
+    public string PickFolder
+    {
+        get
+        {
+            string d = Default.AsString();
+            if (string.IsNullOrEmpty(d)) d = Saved.AsString();
+            if (string.IsNullOrEmpty(d)) d = Value.AsString();
+            return string.IsNullOrEmpty(d) ? "" : d.GetBaseDir();
+        }
+    }
+
     public bool IsNumber => Type is Variant.Type.Float or Variant.Type.Int && EnumNames.Length == 0;
     public bool Unsaved => !Same(Value, Saved);
     public bool NotDefault => !Same(Value, Default);
@@ -194,6 +209,7 @@ public static class TuningCatalog
             f.Saved = f.Value;
             f.Default = defaults != null ? defaults.Get(name) : f.Saved;
             if (docs.TryGetValue(name, out var d)) { f.Doc = d.Doc; f.Unit = d.Unit; }
+            if (f.IsFilePick && f.Label.EndsWith(" file")) f.Label = f.Label[..^5];
             f.Status = StatusOf(f.Doc);
             if (string.IsNullOrEmpty(f.Unit)) f.Unit = UnitFromName(name);
             if (f.Hint == PropertyHint.Range)
@@ -231,7 +247,7 @@ public static class TuningCatalog
     private sealed record FieldDoc(string Doc, string Unit);
 
     private static readonly Regex FieldRx = new(@"\[Export[^\]]*\]\s*(?:\[[^\]]*\]\s*)*public\s+(?:static\s+)?[\w\.<>\[\], ]+?\s+(\w+)\s*(?:=|;|\{)");
-    private static readonly Regex UnitRx = new(@"\((m/s|deg/s|kn/s|1/m|mrad|dB|deg|degrees|pixels|km|kn|knots|HP/s|HP|t/s|t|x|m|s|g|h|0-1)(?=[,);\s])");
+    private static readonly Regex UnitRx = new(@"\((m/s|deg/s|kn/s|1/m|mrad|mm|kg|dB|deg|degrees|pixels|km|kn|knots|HP/s|HP|t/s|t|x|m|s|g|h|0-1)(?=[,);\s])");
 
     /// <summary>
     /// Reads the `///` comment above each `[Export]` field. A field with no comment of its own directly after a

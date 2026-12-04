@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-DisplayName = "Deck machine-gun mount"
+DisplayName = "Mount · Deck machine gun"
 RateOfFire = 500.0
 DispersionMrad = 4.0
 AimErrorMrad = 0.0

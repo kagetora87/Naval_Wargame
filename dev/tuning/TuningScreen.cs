@@ -53,6 +53,8 @@ public partial class TuningScreen : CanvasLayer
         if (OS.GetCmdlineUserArgs().Contains("--damage-selftest")) { Callable.From(() => Damage.DamageSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--damage-fill")) { Callable.From(() => Damage.DamageSelfTest.Fill(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mobility-selftest")) { Callable.From(() => Mobility.MobilitySelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--parts-selftest")) { Callable.From(() => Parts.PartsSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--parts-fill")) { Callable.From(() => Parts.PartsSelfTest.Fill(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mobility-fill")) { Callable.From(() => Mobility.MobilitySelfTest.Fill(GetTree())).CallDeferred(); return; }
         _instance = this;
         Layer = 90;
@@ -521,6 +523,17 @@ public partial class TuningScreen : CanvasLayer
         f.Value = value;
     }
 
+    /// <summary>Shows a settings file's own page (the "Open" button of a part picker).</summary>
+    internal void OpenFile(string path)
+    {
+        var f = _files?.FirstOrDefault(x => x.Path == path);
+        if (f == null) { SetStatus("That file is not a settings file in the project.", S.Text2); return; }
+        if (_query.Length > 0) { _query = ""; _search.Text = ""; }
+        _current = f;
+        // rebuilt after the button's own signal has finished
+        Callable.From(() => { BuildPage(); RefreshSystemList(); }).CallDeferred();
+    }
+
     private void Undo()
     {
         if (_undo.Count == 0) { SetStatus("Nothing to undo.", S.Text2); return; }
@@ -609,6 +622,7 @@ public partial class TuningScreen : CanvasLayer
         private CheckButton _check;
         private OptionButton _option;
         private LineEdit _text;
+        private List<string> _pickPaths;
         private Variant _dragFrom;
         private bool _dragging, _setting;
         private readonly StyleBoxFlat _bg;
@@ -672,7 +686,7 @@ public partial class TuningScreen : CanvasLayer
             b.AddThemeFontSizeOverride("font_size", S.Small - 1);
             foreach (string st in new[] { "normal", "hover", "pressed", "disabled" })
                 b.AddThemeStyleboxOverride(st, S.Box(st == "hover" ? new Color("2F3C4A") : new Color("26313D"), st == "hover" ? S.Accent : S.PanelEdge, 1, padX: 5, padY: 1));
-            b.MouseEntered += () => { _s.SetHelp(F); _s._helpMeta.Text = (b == _revert ? "Revert: back to the saved value " : "Reset: back to the code default ") + Show(F, b == _revert ? F.Saved : F.Default); };
+            b.MouseEntered += () => { _s.SetHelp(F); _s._helpMeta.Text = b != _revert && b != _reset ? tip : (b == _revert ? "Revert: back to the saved value " : "Reset: back to the code default ") + Show(F, b == _revert ? F.Saved : F.Default); };
             return b;
         }
 
@@ -726,6 +740,21 @@ public partial class TuningScreen : CanvasLayer
                 _check.FocusEntered += () => _s.SetHelp(F);
                 box.AddChild(_check);
             }
+            else if (f.IsFilePick)
+            {
+                // part picker: every settings file in the part's folder by its display name, and a button that
+                // opens the picked file's own page
+                _pickPaths = _s._files.Where(x => x.Path.GetBaseDir() == f.PickFolder).OrderBy(x => x.Title).Select(x => x.Path).ToList();
+                _option = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FitToLongestItem = false, ClipText = true };
+                foreach (string path in _pickPaths) _option.AddItem(NavalWargame.Weapons.Parts.PartFiles.Short(_s._files.First(x => x.Path == path).Title));
+                box.CustomMinimumSize = new Vector2(ControlWidth + 90, 0);
+                _option.ItemSelected += i => _s.Edit(F, _pickPaths[(int)i]);
+                _option.FocusEntered += () => _s.SetHelp(F);
+                box.AddChild(_option);
+                var open = SmallButton("Open", "Open this part's own settings");
+                open.Pressed += () => _s.OpenFile(F.Value.AsString());
+                box.AddChild(open);
+            }
             else if (f.Type is Variant.Type.String or Variant.Type.StringName or Variant.Type.PackedStringArray)
             {
                 bool list = f.Type == Variant.Type.PackedStringArray;
@@ -776,7 +805,14 @@ public partial class TuningScreen : CanvasLayer
             if (_num != null) _num.Value = v.AsDouble();
             if (_slider != null && !_dragging) _slider.SetValueNoSignal(v.AsDouble());
             if (_check != null) { _check.SetPressedNoSignal(v.AsBool()); _check.Text = v.AsBool() ? "On" : "Off"; }
-            if (_option != null) _option.Selected = EnumIndex(F, v.AsInt32());
+            if (_option != null && _pickPaths != null)
+            {
+                int pi = _pickPaths.IndexOf(v.AsString());
+                _option.Selected = pi;
+                if (pi < 0) _option.Text = v.AsString().Length == 0 ? "(none)" : "missing: " + v.AsString().GetFile();
+                _option.TooltipText = v.AsString();
+            }
+            else if (_option != null) _option.Selected = EnumIndex(F, v.AsInt32());
             if (_text != null && !_text.HasFocus())
             {
                 string t = F.Type == Variant.Type.PackedStringArray ? string.Join(", ", v.AsStringArray()) : v.AsString();
@@ -878,7 +914,9 @@ public partial class TuningScreen : CanvasLayer
         _search.Text = ""; SetQuery("");
         // f, g, h: damage rules, a hull class and a warhead with their worked-out readouts; h after an edit
         foreach (var (shot, end) in new[] { ("f_rules", "damage_rules.tres"), ("g_hull", "lcs2_hull.tres"), ("h_warhead", "nsm_warhead.tres"),
-                                         ("i_mobility", "lcs2_mobility.tres"), ("j_environment", "conditions.tres"), ("k_ew", "ew_rules.tres") })
+                                         ("i_mobility", "lcs2_mobility.tres"), ("j_environment", "conditions.tres"), ("k_ew", "ew_rules.tres"),
+                                         ("l_gun_parts", "gun_57mm_settings.tres"), ("m_projectile", "round_57mm_3p.tres"), ("n_mount", "mk110_mount.tres"),
+                                         ("o_mg", "machine_gun_settings.tres"), ("p_hit_rules", "hit_rules.tres") })
         {
             if (only.Length > 0 && !only.Contains(shot[0])) continue;
             _current = _files.FirstOrDefault(f => f.Path.EndsWith(end)) ?? _current;

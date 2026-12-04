@@ -191,7 +191,7 @@ public partial class OceanTest
         {
             // wide aim error: rounds land in the sea and burst over open water around the second boat
             Ship tg = _testBoats[1];
-            set.AimErrorMrad = 12f;
+            set.MountPart.AimErrorMrad = 12f;
             Vector3 toB = ((tg.GlobalPosition - s.GlobalPosition) with { Y = 0 }).Normalized();
             Vector3 sideB = toB.Cross(Vector3.Up).Normalized();
             float yawV = YawTo(sideB * 0.7f - toB * 0.7f);
@@ -237,7 +237,7 @@ public partial class OceanTest
             await Measure("after", 5f);
             await Measure("idle-after", 4f);
             // the shimmer trail on its own: the same wide-scatter burst at open water with and without it
-            set.AimErrorMrad = 12f;
+            set.MountPart.AimErrorMrad = 12f;
             _gun.Engage(_testBoats[1], 20);
             await Measure("wide-shimmer", 8f);
             await Measure("idle-2", 3f);

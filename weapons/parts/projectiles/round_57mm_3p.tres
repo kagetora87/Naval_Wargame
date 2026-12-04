@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-DisplayName = "57 mm 3P round"
+DisplayName = "Round · 57 mm 3P"
 MuzzleVelocity = 1035.0
 Mass = 2.4
 Calibre = 57.0

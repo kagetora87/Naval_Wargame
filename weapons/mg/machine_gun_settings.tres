@@ -5,3 +5,26 @@
 [resource]
 script = ExtResource("1")
 DisplayName = "Machine gun"
+ProjectileFile = "res://weapons/parts/projectiles/round_mg_ball.tres"
+MountFile = "res://weapons/parts/mounts/mg_deck_mount.tres"
+MagazineFile = "res://weapons/parts/magazines/mg_box.tres"
+MaxRange = 1500.0
+MinRange = 20.0
+AutoEngage = false
+RoundsPerBurst = 20
+BurstPause = 0.6
+FireSound = "mg_fire_loop_1.ogg"
+FireSoundDb = 0.0
+FireSoundFadeOut = 0.35
+TracerEvery = 5
+BoatDamagePerHit = 0.04
+ShipDamagePerHit = 0.0
+SmallBoatLength = 25.0
+CausesFires = false
+HoleChance = 0.3
+MaxHolesPerBoat = 30
+MuzzleFlashSize = 0.5
+MuzzleFlashTime = 0.07
+TracerLength = 12.0
+TracerWidth = 0.12
+TracerGlow = 8.0

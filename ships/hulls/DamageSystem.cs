@@ -36,6 +36,13 @@ public static class DamageSystem
         return d?.State == null || d.State.IsUp(system);
     }
 
+    /// <summary>Is this ship under the damage rules (it has a hull class and the rules are on)? Weapons then leave
+    /// its fate to the rules and skip their own older hit counters.</summary>
+    public static bool Governs(Ship s) => DamageRules.Load().Enabled && For(s)?.State != null;
+
+    /// <summary>Under the rules: is this ship finished (foundering or sunk), so not worth more rounds?</summary>
+    public static bool Finished(Ship s) => Governs(s) && (s.Sunk || For(s).State.Foundering);
+
     private static void OnBlast(Blasts.Blast b)
     {
         var rules = DamageRules.Load();

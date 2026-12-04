@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-DisplayName = "LCS 2"
+DisplayName = "Target size · LCS 2"
 Length = 127.4
 Beam = 22.0
 Height = 12.0

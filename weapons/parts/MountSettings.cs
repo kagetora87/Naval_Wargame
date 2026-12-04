@@ -53,9 +53,6 @@ public partial class MountSettings : Resource, IReadout
     /// <summary>Train limits for a mount on the given side (+1 starboard or centre line, -1 port).</summary>
     public (float lo, float hi) TrainArc(float side) => side >= 0f ? (TrainMin, TrainMax) : (-TrainMax, -TrainMin);
 
-    public static MountSettings Load(string path) =>
-        !string.IsNullOrEmpty(path) && ResourceLoader.Exists(path) ? ResourceLoader.Load(path) as MountSettings : null;
-
     public string Readout()
     {
         var sb = new System.Text.StringBuilder();

@@ -158,3 +158,7 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-04 | Build mobility and environment rules | Mobility self-test (56 checks, 2 runs, 1 test fix), fill run, damage and tuning self-tests; 3 readout capture rounds (duplicate names fixed, float display fix in NumberBox) | 4 |
 | 2026-12-04 | Build mobility and environment rules | Workflow write-up, report page | 4 |
 | 2026-12-04 | Build parts and gun hit rules | Read plan and Phase 2 code, cloud setup; generic part settings (projectile, mount, magazine, target sizes, hit rules) and .tres files; stopped by the safety filter while moving the 57 mm gun over (not wired in, not built or tested) | 20 |
+| 2026-12-04 | Build parts and gun hit rules (retry) | Read the earlier branch, plan, gun and Tuning code; put the earlier parts on the Phase 4 tip; cloud setup (Godot mono, .NET 8) | 3 |
+| 2026-12-04 | Build parts and gun hit rules (retry) | Wired round, mount and magazine parts into the 57 mm gun and the machine guns; sea-state spread; older boat counters off under the damage rules; Tuning part picker with Open button | 5 |
+| 2026-12-04 | Build parts and gun hit rules (retry) | Parts self-test (42 checks, 3 runs; chance table fixed against flown rounds: deck area), fill run, tuning, damage and mobility self-tests; 3 Tuning capture rounds (wider picker, parts named by kind, kg and mm units) | 6 |
+| 2026-12-04 | Build parts and gun hit rules (retry) | Workflow write-up, report page | 3 |

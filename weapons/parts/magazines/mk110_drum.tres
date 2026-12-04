@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-DisplayName = "Mk 110 ready drum"
+DisplayName = "Magazine · Mk 110 ready drum"
 Capacity = 120
 ReloadTime = 60.0
 Reserve = 0

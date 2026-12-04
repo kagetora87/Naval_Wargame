@@ -1,4 +1,6 @@
 using Godot;
+using NavalWargame.Weapons.Damage.Rules;
+using NavalWargame.Weapons.Parts;
 
 namespace NavalWargame.Weapons.Gun;
 
@@ -11,49 +13,36 @@ public enum FuzeMode { Proximity, Impact }
 /// number is marked as an estimate. Sources: US Navy fact file "MK 110 57 mm gun" (navy.mil), NavWeaps
 /// "Bofors 57 mm/70 SAK 57 Mark 3 / Mark 110" (navweaps.com), BAE Systems "FUZE 3P ammunition" product page, and the
 /// Wikipedia article "Bofors 57 mm Naval Automatic Gun L/70". Details in docs/specs/gun_57mm_design_spec.md.
+/// The round, the mount and the magazine are shared parts (res://weapons/parts/): this file picks which ones the gun
+/// uses and keeps what is the gun's own (burst size, range limits, fuze, effects).
 /// </summary>
 [GlobalClass]
-public partial class NavalGunSettings : Resource
+public partial class NavalGunSettings : Resource, IReadout
 {
     /// <summary>Name shown to the player (HUD, messages).</summary>
     [Export] public string DisplayName = "57 mm Gun";
 
+    [ExportGroup("Parts")]
+    /// <summary>The round this gun fires: a projectile file (muzzle velocity, mass, calibre, drag, self-destruct time,
+    /// warhead). Shared parts: another gun can point at the same file.</summary>
+    [Export(PropertyHint.File, "*.tres")] public string ProjectileFile = "res://weapons/parts/projectiles/round_57mm_3p.tres";
+    /// <summary>The mount: a mount file (rate of fire, spread, aiming error, train and elevation rates, arcs).</summary>
+    [Export(PropertyHint.File, "*.tres")] public string MountFile = "res://weapons/parts/mounts/mk110_mount.tres";
+    /// <summary>The ready ammunition: a magazine file (rounds ready, refill time, reserve).</summary>
+    [Export(PropertyHint.File, "*.tres")] public string MagazineFile = "res://weapons/parts/magazines/mk110_drum.tres";
+
+    public ProjectileSettings Projectile => PartFiles.Load<ProjectileSettings>(ProjectileFile);
+    public MountSettings MountPart => PartFiles.Load<MountSettings>(MountFile);
+    public MagazineSettings MagazinePart => PartFiles.Load<MagazineSettings>(MagazineFile);
+
     [ExportGroup("Engagement")]
-    /// <summary>Rounds per minute. Published: 220 (navy.mil, NavWeaps).</summary>
-    [Export(PropertyHint.Range, "10,300,1")] public float RateOfFire = 220f;
     /// <summary>Rounds fired per fire order. Estimate (short bursts against boats).</summary>
     [Export(PropertyHint.Range, "1,120,1")] public int RoundsPerBurst = 5;
-    /// <summary>Rounds in the ready drum. Published: 120 (navy.mil).</summary>
-    [Export(PropertyHint.Range, "1,1000,1")] public int ReadyRounds = 120;
-    /// <summary>Seconds to refill the ready drum once it is empty. Estimate (the reload time is not published).</summary>
-    [Export] public float ReloadTime = 60f;
     /// <summary>Longest shot the gun accepts (m). Published: 8,500 m effective (Wikipedia); 13,800 m maximum for HE
     /// at 45 deg and 17,000 m for extended-range rounds (NavWeaps, navy.mil).</summary>
     [Export] public float MaxRange = 8500f;
+    /// <summary>Shortest shot the gun accepts (m).</summary>
     [Export] public float MinRange = 150f;
-    /// <summary>Gun dispersion, one standard deviation (milliradians). Published: 0.4 mrad (NavWeaps).</summary>
-    [Export(PropertyHint.Range, "0,10,0.05")] public float DispersionMrad = 0.4f;
-    /// <summary>Fire-control error from ship motion, tracking and target manoeuvre, one standard deviation (mrad).
-    /// Estimate. Together with the dispersion this decides how many rounds land close enough to count.</summary>
-    [Export(PropertyHint.Range, "0,20,0.05")] public float AimErrorMrad = 1.2f;
-    /// <summary>How close (deg) the barrel must point to the firing solution before it fires.</summary>
-    [Export(PropertyHint.Range, "0.1,10,0.1")] public float AimTolerance = 0.6f;
-    /// <summary>Seconds idle before the gun returns to its stowed position.</summary>
-    [Export] public float StowAfter = 12f;
-
-    [ExportGroup("Mount")]
-    /// <summary>Train and elevation rates (deg/s). Published for the Mk3 mount: 57 and 44 (NavWeaps).</summary>
-    [Export] public float TrainSpeed = 57f;
-    [Export] public float ElevSpeed = 44f;
-
-    [ExportGroup("Ballistics")]
-    /// <summary>Muzzle velocity (m/s). Published: 1,035 m/s for the 3P round (NavWeaps, Wikipedia).</summary>
-    [Export] public float MuzzleVelocity = 1035f;
-    /// <summary>Drag factor k in dv/dt = -k |v| v (1/m). Estimate, set so a 45 deg shot carries about 13.8 km
-    /// (the published HE maximum range): 2.4 kg shell, 57 mm calibre.</summary>
-    [Export(PropertyHint.Range, "0,0.002,0.00001")] public float DragK = 0.000125f;
-    /// <summary>A shell that has hit nothing self-destructs after this many seconds (s). Estimate.</summary>
-    [Export] public float SelfDestructTime = 25f;
 
     [ExportGroup("Fuze")]
     /// <summary>Fuze setting against small boats (3P proximity) and against ships (impact).</summary>
@@ -82,10 +71,8 @@ public partial class NavalGunSettings : Resource
     /// <summary>Blast size announced to nearby crew per burst or impact, in explosion units (1 = heavy anti-ship
     /// missile). Crew settings turn it into knock-over and kill distances.</summary>
     [Export(PropertyHint.Range, "0,0.5,0.005")] public float BlastSize = 0.15f;
-    /// <summary>Warhead file for the damage rules (explosion units, blast and fragment shares, fire factor, kinetic
-    /// hit points). The explosion's look stays set by BlastSize.</summary>
-    [Export(PropertyHint.File, "*.tres")] public string WarheadFile = "res://weapons/warheads/gun_57mm_he.tres";
-    public Weapons.Damage.Rules.WarheadSettings Warhead => Weapons.Damage.Rules.WarheadSettings.Load(WarheadFile);
+    /// <summary>The round's warhead for the damage rules (set in the projectile file).</summary>
+    public Weapons.Damage.Rules.WarheadSettings Warhead => Projectile.Warhead;
 
     [ExportGroup("Look")]
     /// <summary>Muzzle flash size scale (1 = a 2 m by 0.7 m flash ahead of the muzzle, 0.04 s).</summary>
@@ -110,4 +97,19 @@ public partial class NavalGunSettings : Resource
 
     public static NavalGunSettings Load() =>
         GD.Load<NavalGunSettings>("res://weapons/gun/gun_57mm_settings.tres") ?? new NavalGunSettings();
+
+    /// <summary>Proximity stand-off that counts against a reference target (0 when the gun uses the impact fuze on it).</summary>
+    public float StandoffFor(float targetLength) =>
+        (targetLength < SmallBoatLength ? BoatFuze : ShipFuze) == FuzeMode.Proximity ? ProximityDistance : 0f;
+
+    public string Readout()
+    {
+        var p = Projectile; var m = MountPart; var mag = MagazinePart;
+        float interval = 60f / Mathf.Max(m.RateOfFire, 1f);
+        return $"Round: {PartFiles.Short(p.DisplayName)}   Mount: {PartFiles.Short(m.DisplayName)}   Magazine: {PartFiles.Short(mag.DisplayName)}\n"
+            + $"A burst of {RoundsPerBurst} takes {interval * Mathf.Max(RoundsPerBurst - 1, 0):0.00} s; the ready rounds last {mag.Capacity / Mathf.Max(RoundsPerBurst, 1)} bursts\n"
+            + HitRules.GunTable(p, m, MaxRange, t => StandoffFor(t.Length), RoundsPerBurst)
+            + $"\nTargets under {SmallBoatLength:0} m get the {BoatFuze.ToString().ToLowerInvariant()} fuze, longer ones the {ShipFuze.ToString().ToLowerInvariant()} fuze. "
+            + $"With the proximity fuze a round that passes within {ProximityDistance:0.#} m counts.";
+    }
 }

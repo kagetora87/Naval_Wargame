@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using Godot;
 using NavalWargame.Crew;
 using NavalWargame.Ships;
+using NavalWargame.Ships.Hulls;
 using NavalWargame.Weapons.Damage;
+using NavalWargame.Weapons.Parts;
 
 namespace NavalWargame.Weapons.Mg;
 
@@ -44,9 +46,12 @@ public partial class MachineGun : Node
     public Node3D Muzzle { get; private set; }
     public Node3D GunnerSpot { get; private set; }
     public Ship Target { get; private set; }
-    public int Rounds { get; private set; }
+    public int Rounds => _mag?.Rounds ?? 0;
+    public Magazine Magazine => _mag;
+    private ProjectileSettings Shot => Settings.Projectile;
+    private MountSettings MountPart => Settings.MountPart;
     public int Queued => _queue;
-    public bool Reloading => _reloadLeft > 0f;
+    public bool Reloading => _mag?.Reloading ?? false;
     public bool Manned => Gunner != null && IsInstanceValid(Gunner) && Gunner.AtStation;
     /// <summary>Current train (deg, + = clockwise from forward seen from above) and elevation (deg).</summary>
     public float TrainDeg { get; private set; }
@@ -64,14 +69,16 @@ public partial class MachineGun : Node
     private readonly RandomNumberGenerator _rng = new();
     private readonly Dictionary<Ship, (float dmg, int holes)> _boatDamage = new();
     private int _queue, _fireCount;
-    private float _sinceShot = 99f, _idle, _reloadLeft, _pause, _autoLook;
+    private float _sinceShot = 99f, _idle, _pause, _autoLook;
+    private Magazine _mag;
+    private readonly HashSet<Ship> _finished = new();
     private MgTracers _tracers;
 
     public override void _Ready()
     {
         Settings ??= MachineGunSettings.Load();
         _rng.Randomize();
-        Rounds = Settings.BoxRounds;
+        _mag = new Magazine(Settings.MagazinePart);
         if (GD.Load<PackedScene>(ModelPath) is PackedScene ps && Ship?.Rig?.Model != null)
         {
             Model = ps.Instantiate<Node3D>();
@@ -128,14 +135,14 @@ public partial class MachineGun : Node
         return (train, elev);
     }
 
-    /// <summary>Train limits (deg): from ArcAcrossBow across the bow to ArcAft on the mount's own side.</summary>
-    private (float lo, float hi) Arc() => Side > 0 ? (-Settings.ArcAcrossBow, Settings.ArcAft) : (-Settings.ArcAft, Settings.ArcAcrossBow);
+    /// <summary>Train limits (deg) from the mount file, mirrored for a port-side gun.</summary>
+    private (float lo, float hi) Arc() => MountPart.TrainArc(Side);
 
     public bool CanBear(Vector3 dir)
     {
         var (tr, el) = Angles(dir);
         var (lo, hi) = Arc();
-        return tr >= lo && tr <= hi && el >= Settings.ElevMin && el <= Settings.ElevMax;
+        return tr >= lo && tr <= hi && el >= MountPart.ElevMin && el <= MountPart.ElevMax;
     }
 
     private Vector3 MuzzlePos => Muzzle != null ? Muzzle.GlobalPosition : Ship.GlobalPosition + Vector3.Up * 8f;
@@ -154,8 +161,8 @@ public partial class MachineGun : Node
         {
             float dist = (p + rel * tof - from).Length();
             // time of flight with quadratic drag: t = (e^(k d) - 1) / (k v0)
-            float k = Mathf.Max(Settings.DragK, 1e-6f);
-            tof = (Mathf.Exp(k * dist) - 1f) / (k * Settings.MuzzleVelocity);
+            float k = Mathf.Max(Shot.DragK, 1e-6f);
+            tof = (Mathf.Exp(k * dist) - 1f) / (k * Shot.MuzzleVelocity);
         }
         Vector3 aim = p + rel * tof + Vector3.Up * (0.5f * 9.81f * tof * tof) - from;
         return aim.Normalized();
@@ -165,13 +172,13 @@ public partial class MachineGun : Node
     {
         if (Train != null) Train.Rotation = new Vector3(0f, -Mathf.DegToRad(TrainDeg), 0f);
         if (Elev != null) Elev.Rotation = new Vector3(Mathf.DegToRad(ElevDeg), 0f, 0f);
-        if (Gunner != null && IsInstanceValid(Gunner) && Gunner.AtStation) Gunner.GunElev01 = Mathf.Clamp((ElevDeg - Settings.ElevMin) / (Settings.ElevMax - Settings.ElevMin), 0f, 1f);
+        if (Gunner != null && IsInstanceValid(Gunner) && Gunner.AtStation) Gunner.GunElev01 = Mathf.Clamp((ElevDeg - MountPart.ElevMin) / Mathf.Max(MountPart.ElevMax - MountPart.ElevMin, 0.1f), 0f, 1f);
     }
 
     private void SlewTo(float train, float elev, float dt)
     {
-        TrainDeg = Mathf.MoveToward(TrainDeg, train, Settings.TrainSpeed * dt);
-        ElevDeg = Mathf.MoveToward(ElevDeg, elev, Settings.ElevSpeed * dt);
+        TrainDeg = Mathf.MoveToward(TrainDeg, train, MountPart.TrainSpeed * dt);
+        ElevDeg = Mathf.MoveToward(ElevDeg, elev, MountPart.ElevSpeed * dt);
         ApplyPose();
     }
 
@@ -184,12 +191,9 @@ public partial class MachineGun : Node
         if (Train == null) return;
         _sinceShot += dt;
         SoundIdle();
-        if (_reloadLeft > 0f)
-        {
-            if (Manned) _reloadLeft -= dt;      // only a gunner fits a new box
-            if (_reloadLeft <= 0f) Rounds = Settings.BoxRounds;
-        }
+        _mag.Tick(dt, Manned);      // only a gunner fits a new box
         if (Target != null && (!IsInstanceValid(Target) || Target.Sunk || !InRange(Target))) { Target = null; _queue = 0; }
+        if (Target != null && DamageSystem.Finished(Target)) { NoteFinished(Target); Target = null; _queue = 0; }
         if (_queue > 0 && !Ships.Hulls.DamageSystem.IsUp(Ship, Name)) _queue = 0;
         if (Settings.AutoEngage && Manned && (Target == null || _queue <= 0) && Targets != null)
         {
@@ -198,7 +202,7 @@ public partial class MachineGun : Node
             {
                 _autoLook = 1f;
                 foreach (var t in Targets())
-                    if (IsInstanceValid(t) && !t.Sunk && IsSmallBoat(t) && InRange(t) && !(_boatDamage.TryGetValue(t, out var d) && d.dmg >= 1f) && CanBear(Solution(t)))
+                    if (IsInstanceValid(t) && !t.Sunk && IsSmallBoat(t) && InRange(t) && !(_boatDamage.TryGetValue(t, out var d) && d.dmg >= 1f) && !DamageSystem.Finished(t) && CanBear(Solution(t)))
                     { Engage(t); break; }
             }
         }
@@ -206,7 +210,7 @@ public partial class MachineGun : Node
         if (Target == null || _queue <= 0)
         {
             _idle += dt;
-            if (_idle > Settings.StowAfter) SlewTo(RestTrainDeg, 0f, dt);
+            if (_idle > MountPart.StowAfter) SlewTo(RestTrainDeg, 0f, dt);
             return;
         }
         _idle = 0f;
@@ -215,9 +219,9 @@ public partial class MachineGun : Node
         var (tr, el) = Angles(sol);
         SlewTo(tr, el, dt);
         if (_pause > 0f) { _pause -= dt; return; }
-        float interval = 60f / Mathf.Max(Settings.RateOfFire, 1f);
+        float interval = 60f / Mathf.Max(MountPart.RateOfFire, 1f);
         float err = Mathf.RadToDeg(BarrelDir.AngleTo(sol));
-        while (_reloadLeft <= 0f && _sinceShot >= interval && err < Settings.AimTolerance && _queue > 0)
+        while (!_mag.Reloading && !_mag.Empty && _sinceShot >= interval && err < MountPart.AimTolerance && _queue > 0)
         {
             _sinceShot = _sinceShot >= interval * 2f ? 0f : _sinceShot - interval;
             FireRound(sol);
@@ -227,7 +231,7 @@ public partial class MachineGun : Node
 
     private float Gauss() => Mathf.Sqrt(-2f * Mathf.Log(Mathf.Max(_rng.Randf(), 1e-6f))) * Mathf.Cos(Mathf.Tau * _rng.Randf());
 
-    private float RestTrainDeg => Mathf.Clamp(Settings.RestTrain * Side, Arc().lo, Arc().hi);
+    private float RestTrainDeg => Mathf.Clamp(MountPart.RestTrain * Side, Arc().lo, Arc().hi);
 
     // ---------------------------------------------------------------- sound: one loop per gun while it fires,
     // dying away over FireSoundFadeOut once no round has gone for a little over one interval
@@ -246,7 +250,7 @@ public partial class MachineGun : Node
     private void SoundIdle()
     {
         if (_fireSound == null || !IsInstanceValid(_fireSound) || _fireSound.HasMeta("fading")) return;
-        float interval = 60f / Mathf.Max(Settings.RateOfFire, 1f);
+        float interval = 60f / Mathf.Max(MountPart.RateOfFire, 1f);
         if (_sinceShot < interval * 1.6f + 0.03f) return;
         _fireSound.SetMeta("fading", true);
         Sfx.FadeOut(_fireSound, Settings.FireSoundFadeOut);
@@ -256,27 +260,29 @@ public partial class MachineGun : Node
     private void FireRound(Vector3 sol)
     {
         Vector3 at = MuzzlePos;
-        float sigma = Settings.DispersionMrad * 0.001f;
+        float sigma = HitRules.SpreadNow(MountPart) * 0.001f;      // mount spread, wider in a rough sea
         Vector3 right = sol.Cross(Vector3.Up).Normalized(), up = right.Cross(sol).Normalized();
         Vector3 dir = (sol + right * Gauss() * sigma + up * Gauss() * sigma).Normalized();
         _fireCount++;
         var r = new Round
         {
-            Pos = at, Prev = at, Vel = dir * Settings.MuzzleVelocity + Ship.Forward * Ship.Speed, Target = Target,
+            Pos = at, Prev = at, Vel = dir * Shot.MuzzleVelocity + Ship.Forward * Ship.Speed, Target = Target,
             Tracer = Settings.TracerEvery > 0 && _fireCount % Settings.TracerEvery == 0,
         };
         _rounds.Add(r);
         MgFx.Muzzle(World, at, BarrelDir, Settings);
         Gunner?.Recoil();
         SoundShot();
-        Rounds--; _queue--;
-        if (Rounds <= 0) { _reloadLeft = Settings.ReloadTime; _queue = 0; GD.Print($"{Settings.DisplayName}: box empty, reloading"); }
+        _queue--;
+        if (_mag.Take()) { _queue = 0; GD.Print($"{Settings.DisplayName}: box empty, reloading"); }
+        else if (_mag.OutOfAmmo) { _queue = 0; GD.Print($"{Settings.DisplayName}: out of ammunition"); }
         Fired?.Invoke();
     }
 
     private void StepRounds(float dt)
     {
-        float k = Settings.DragK;
+        var shot = Shot;
+        float k = shot.DragK;
         for (int i = _rounds.Count - 1; i >= 0; i--)
         {
             var r = _rounds[i];
@@ -286,9 +292,7 @@ public partial class MachineGun : Node
             for (int j = 0; j < n && !done; j++)
             {
                 Vector3 p0 = r.Pos;
-                float v = r.Vel.Length();
-                r.Vel += (-k * v * r.Vel + Vector3.Down * 9.81f) * h;
-                r.Pos += r.Vel * h;
+                shot.Step(ref r.Pos, ref r.Vel, h, k);
                 r.T += h;
                 Vector3 seg = r.Pos - p0;
                 float len = seg.Length();
@@ -305,7 +309,7 @@ public partial class MachineGun : Node
                     MgFx.Splash(World, p0 + seg * f);
                     done = true; break;
                 }
-                if (r.T > 6f || v < 120f) { done = true; break; }
+                if (r.T > shot.SelfDestructTime || (shot.SpentSpeed > 0f && r.Vel.Length() < shot.SpentSpeed)) { done = true; break; }
             }
             if (done) _rounds.RemoveAt(i);
         }
@@ -320,9 +324,12 @@ public partial class MachineGun : Node
             Hit?.Invoke(t, hit.Point);      // ShipDamagePerHit is 0 by design: sparks only
             return;
         }
+        // under the damage rules the hit already went to the boat through DamageSystem.Kinetic; the older damage
+        // counter only decides boats that have no hull class
+        bool rules = DamageSystem.Governs(t);
         _boatDamage.TryGetValue(t, out var d);
         bool wasDisabled = d.dmg >= 1f;
-        d.dmg += Settings.BoatDamagePerHit;
+        if (!rules) d.dmg += Settings.BoatDamagePerHit;
         if (d.holes < Settings.MaxHolesPerBoat && _rng.Randf() < Settings.HoleChance)
         {
             var spec = HoleSpec.Gun();
@@ -333,10 +340,18 @@ public partial class MachineGun : Node
         }
         _boatDamage[t] = d;
         Hit?.Invoke(t, hit.Point);
+        if (rules && DamageSystem.Finished(t)) { _queue = 0; NoteFinished(t); }
         if (!wasDisabled && d.dmg >= 1f)
         {
             _queue = 0;
             BoatDisabled?.Invoke(t);
         }
+    }
+
+    /// <summary>Under the damage rules: the target is foundering or sunk. Raised once per target as BoatDisabled.</summary>
+    private void NoteFinished(Ship t)
+    {
+        if (!_finished.Add(t)) return;
+        BoatDisabled?.Invoke(t);
     }
 }

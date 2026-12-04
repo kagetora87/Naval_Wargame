@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-DisplayName = "Small boat"
+DisplayName = "Target size · Small boat"
 Length = 9.0
 Beam = 2.6
 Height = 1.5
