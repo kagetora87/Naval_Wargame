@@ -83,6 +83,10 @@ public partial class Ship : Node3D
     /// <summary>Radar file (res://sensors/radar/classes/&lt;class&gt;_radar.tres): the class's radars and its echo (radar
     /// track files). Empty = no radar and invisible to radar.</summary>
     [Export] public string RadarPath = "";
+    /// <summary>Link 16 override: null = use Link16Rules.DefaultShipsEquipped.</summary>
+    public bool? Link16Equipped;
+    /// <summary>Whether Link 16 is currently switched on for this ship (can still be knocked out by battle damage).</summary>
+    public bool Link16Enabled = true;
     /// <summary>Set by the fog of war: how much of the ship is drawn (0 hidden to 1). Its wake follows.</summary>
     public float Shown = 1f;
     /// <summary>Heading now (deg, 0 = north, clockwise).</summary>

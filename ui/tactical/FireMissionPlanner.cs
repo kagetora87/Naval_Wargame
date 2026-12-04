@@ -434,6 +434,9 @@ public partial class FireMissionPlanner : PanelContainer
         if (TargetTrack == null)
             return LaunchCheck.Deny("No target track selected");
 
+        if (!TrackFiles.CanUnitSeeTrack(shooterNode, TargetTrack, out string linkSrc))
+            return LaunchCheck.Deny($"Track not held by {shooterNode.Name} ({linkSrc})");
+
         var gate = NsmGuidance.CanFireOn(ws, TargetTrack, shooterNode.GlobalPosition);
         totalRouteMeters = ComputeRouteDistance(shooterNode.GlobalPosition, TargetTrack, Waypoints);
         if (!gate.Allowed)
@@ -501,7 +504,7 @@ public partial class FireMissionPlanner : PanelContainer
             var t = current[i];
             _listedTracks.Add(t);
             string cls = t.Category == TrackCategory.Unknown ? "Unclass" : $"{t.Category}/{t.Size}";
-            _targetOpt.AddItem($"{t.Name}  [{t.State}]  {cls}  (Q {t.Quality * 100f:0}%)");
+            _targetOpt.AddItem($"{t.Name}  [{t.State}]  {cls}  (TQ{t.TrackQuality:00} · {t.Quality * 100f:0}%)");
             if (t == TargetTrack) selIdx = i;
         }
         if (selIdx < 0 && _listedTracks.Count > 0)

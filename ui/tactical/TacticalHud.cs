@@ -74,6 +74,7 @@ public partial class TacticalHud : CanvasLayer
         {
             Name = "ContactCard",
             GetOwnShip = () => SelectedOwnShip,
+            GetOwnUnit = () => (Node3D)SelectedOwnShip ?? SelectedOwnAircraft,
         };
         ContactCard.Closed += () => SelectedTrack = null;
         ContactCard.FocusRequested += FocusTrack;

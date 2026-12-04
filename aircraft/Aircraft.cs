@@ -72,6 +72,10 @@ public partial class Aircraft : Node3D
     private RadarSettings _radarSet;
     private string _radarPath;
     public bool RadarEnabled = true;
+    /// <summary>Link 16 override: null = use Link16Rules.DefaultAircraftEquipped.</summary>
+    public bool? Link16Equipped;
+    /// <summary>Whether Link 16 is currently switched on for this aircraft.</summary>
+    public bool Link16Enabled = true;
     public int RadarScans { get; private set; }
 
     // RTS Orders
@@ -380,7 +384,7 @@ public partial class Aircraft : Node3D
             if (!ret.InCover) continue;
             if (RadarModel.Rng.Randf() >= rules.Chance(ret.Db)) continue;
             float err = RadarModel.MeasureError(radarSet, ret.Range, ret.Db);
-            TrackFiles.Report(Side, e, ret, RadarModel.Measure(e.Body.GlobalPosition, err), err, radarSet.ShortName, null);
+            TrackFiles.Report(Side, e, ret, RadarModel.Measure(e.Body.GlobalPosition, err), err, radarSet.ShortName, null, this);
         }
     }
 

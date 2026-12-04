@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using NavalWargame.Sensors.Link;
 using NavalWargame.Ships;
+using NavalWargame.Ships.Vision;
 
 namespace NavalWargame.Sensors.Radar;
 
@@ -35,6 +37,18 @@ public class RadarTrack
     public TrackSize Size;
     /// <summary>Player-assigned tactical disposition (NTDS symbology color/shape); defaults to Unknown.</summary>
     public TrackDisposition Disposition = TrackDisposition.Unknown;
+    /// <summary>Link 16 4-bit Track Quality (0..15): 15 = highest precision (~15 m), 0 = degraded/stale.</summary>
+    public int TrackQuality = 8;
+    /// <summary>Number of independent friendly units currently holding this contact on their own sensors.</summary>
+    public int ActiveSensorCount;
+    /// <summary>True when a friendly unit has visual/optical line-of-sight on this contact (guarantees high TQ).</summary>
+    public bool VisuallySighted;
+    /// <summary>Reporting Responsibility (R2) holder: the unit with the highest-precision sensor on this track.</summary>
+    public Node3D R2Holder;
+    /// <summary>Slowly-varying horizontal bias applied to low-TQ over-the-horizon tracks (zero when high TQ / visual).</summary>
+    public Vector3 TqOffset;
+    internal Vector3 TqBiasDir;
+    internal readonly Dictionary<Node3D, (double time, float error)> Contributors = new();
     internal readonly List<double> RecentHits = new();
     internal bool VelInit;
     public string Name => $"T{Side}{Number:000}";
@@ -74,8 +88,8 @@ public static class TrackFiles
         Now = 0;
     }
 
-    /// <summary>A detection of a contact by one of this side's radars.</summary>
-    public static RadarTrack Report(int side, RadarEcho echo, in RadarReturn ret, Vector3 measured, float error, string radar, Ship from)
+    /// <summary>A detection of a contact by one of this side's radars (ship or aircraft).</summary>
+    public static RadarTrack Report(int side, RadarEcho echo, in RadarReturn ret, Vector3 measured, float error, string radar, Ship from, Node3D reporter = null)
     {
         var rules = RadarRules.Load();
         if (!_bySide.TryGetValue(side, out var list)) _bySide[side] = list = new();
@@ -85,10 +99,12 @@ public static class TrackFiles
         if (t == null)
         {
             _next[side] = _next.GetValueOrDefault(side) + 1;
+            float ang = RadarModel.Rng.RandfRange(0f, Mathf.Tau);
             t = new RadarTrack
             {
                 Number = _next[side], Side = side, Echo = echo, State = TrackState.Tentative, Position = measured with { Y = 0f },
                 Error = error, Quality = q * Mathf.Clamp(rules.QualitySmoothing, 0.05f, 1f), Opened = Now, LastUpdate = Now,
+                TqBiasDir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)),
             };
             list.Add(t);
             Opened?.Invoke(t);
@@ -121,12 +137,141 @@ public static class TrackFiles
         t.LastShip = from;
         t.LastHit = Now;
         t.Hits++;
+        Node3D unit = reporter ?? from;
+        if (unit != null && GodotObject.IsInstanceValid(unit))
+            t.Contributors[unit] = (Now, error);
         t.RecentHits.Add(Now);
         t.RecentHits.RemoveAll(h => Now - h > rules.ConfirmWindow);
         if (t.State == TrackState.Tentative && t.RecentHits.Count >= rules.ConfirmHits) { t.State = TrackState.Firm; Firmed?.Invoke(t); }
         else if (t.State == TrackState.Coasting) t.State = TrackState.Firm;
         if (t.Quality >= rules.ClassifyQuality) Classify(rules, t, ret.CrossSection);
+        UpdateTrackQuality(t);
         return t;
+    }
+
+    /// <summary>Recomputes Link 16 TQ (0..15), active sensor count, visual sight floor, R2 holder, and OTH offset.</summary>
+    public static void UpdateTrackQuality(RadarTrack t)
+    {
+        if (t == null) return;
+        var l16 = Link16Rules.Load();
+        double window = Mathf.Max(l16.SensorContributorWindow, 2f);
+
+        // Prune stale or invalid sensor contributors & pick Reporting Responsibility (R2) holder (best accuracy)
+        var dead = new List<Node3D>();
+        Node3D bestR2 = null;
+        float bestErr = float.MaxValue;
+        int active = 0;
+        foreach (var kv in t.Contributors)
+        {
+            var u = kv.Key;
+            bool ok = u != null && GodotObject.IsInstanceValid(u) && (u is not Ship sh || !sh.Sunk) && (Now - kv.Value.time) <= window;
+            if (!ok) { dead.Add(u); continue; }
+            active++;
+            if (kv.Value.error < bestErr) { bestErr = kv.Value.error; bestR2 = u; }
+        }
+        foreach (var d in dead) t.Contributors.Remove(d);
+
+        // Visual / EO line-of-sight check: visible contacts always have high TQ!
+        bool visual = false;
+        if (t.Echo?.Ship is Ship targetShip && GodotObject.IsInstanceValid(targetShip) && !targetShip.Sunk)
+        {
+            var tv = targetShip.GetNodeOrNull<ShipVision>("Vision");
+            if (tv != null)
+            {
+                SightBy by = Sight.SideSees(t.Side, tv, out Ship visShip);
+                if (by == SightBy.Lookout || by == SightBy.Infrared)
+                {
+                    visual = true;
+                    if (visShip != null && GodotObject.IsInstanceValid(visShip))
+                    {
+                        if (!t.Contributors.ContainsKey(visShip)) active++;
+                        t.Contributors[visShip] = (Now, l16.Tq15ErrorMeters);
+                        bestR2 = visShip;
+                    }
+                }
+            }
+        }
+        t.VisuallySighted = visual;
+        t.ActiveSensorCount = active;
+        t.R2Holder = bestR2 ?? t.LastShip;
+
+        // Multi-sensor improvement: more sensors on target reduce effective error and boost TQ
+        float effErr = t.Error;
+        if (active > 1) effErr /= Mathf.Sqrt(active);
+        if (!visual) effErr *= Mathf.Lerp(1f, l16.OthErrorMultiplier, Mathf.Clamp(1f - t.Quality, 0f, 1f));
+
+        int baseTq = l16.TqFromError(effErr);
+        // Blend with SNR/coasting Quality so fading/coasting tracks drop TQ naturally
+        int qCap = Mathf.Clamp(Mathf.RoundToInt(t.Quality * 15f) + 2, 0, 15);
+        float tqF = Mathf.Min(baseTq, qCap) + Mathf.Max(0, active - 1) * l16.MultiSensorBonusPerSensor;
+        if (t.State == TrackState.Coasting) tqF -= 2f;
+        int tq = Mathf.Clamp(Mathf.RoundToInt(tqF), 0, 15);
+        if (visual) tq = Mathf.Max(tq, l16.VisualSightMinTq);
+        t.TrackQuality = tq;
+
+        // OTH positional offset: high-TQ / visual tracks are dead-on; low-TQ OTH tracks can be noticeably off
+        if (visual || tq >= 13)
+            t.TqOffset = Vector3.Zero;
+        else
+        {
+            float tqUnc = l16.UncertaintyForTq(tq);
+            float scale = Mathf.Clamp((13f - tq) / 12f, 0f, 1f) * 0.35f;
+            if (t.TqBiasDir.LengthSquared() < 0.1f) t.TqBiasDir = Vector3.Right;
+            t.TqOffset = t.TqBiasDir * (tqUnc * scale);
+        }
+    }
+
+    /// <summary>
+    /// Can <paramref name="unit"/> see and engage <paramref name="track"/> right now?
+    ///   - <paramref name="unit"/> == null: returns true ("COP" — full Common Operational Picture).
+    ///   - Unit holds the track on its own sensor: returns true ("OWN SENSOR").
+    ///   - Unit has Link 16 up and can exchange with an active contributor: returns true ("LINK 16").
+    ///   - Otherwise: returns false ("NO LINK" — track is faded on the overlay and ineligible for this unit).
+    /// </summary>
+    public static bool CanUnitSeeTrack(Node3D unit, RadarTrack track, out string sourceLabel)
+    {
+        sourceLabel = "COP";
+        if (track == null) { sourceLabel = "NONE"; return false; }
+        if (unit == null || !GodotObject.IsInstanceValid(unit)) return true;
+
+        var l16 = Link16Rules.Load();
+        double window = Mathf.Max(l16.SensorContributorWindow, 2f);
+
+        // 1. Own sensor holding the contact (or last reporter on a coasting track)
+        if (track.Contributors.TryGetValue(unit, out var entry) && (Now - entry.time) <= window)
+        {
+            sourceLabel = "OWN SENSOR";
+            return true;
+        }
+        if (track.Contributors.Count == 0 && (track.R2Holder == unit || track.LastShip == unit))
+        {
+            sourceLabel = "OWN SENSOR";
+            return true;
+        }
+
+        // 2. Link 16 shared track from any active contributor with Link 16 up
+        if (Link16.IsUp(unit))
+        {
+            foreach (var kv in track.Contributors)
+            {
+                if ((Now - kv.Value.time) > window) continue;
+                if (Link16.CanExchange(unit, kv.Key))
+                {
+                    sourceLabel = $"LINK 16 ({kv.Key.Name})";
+                    return true;
+                }
+            }
+            // Fallback for coasting track whose last contributor still has Link 16
+            Node3D last = track.R2Holder ?? track.LastShip;
+            if (last != null && Link16.CanExchange(unit, last))
+            {
+                sourceLabel = $"LINK 16 ({last.Name})";
+                return true;
+            }
+        }
+
+        sourceLabel = Link16.IsUp(unit) ? "OUT OF COVER" : "LINK 16 DOWN";
+        return false;
     }
 
     private static void Classify(RadarRules rules, RadarTrack t, float crossSection)
@@ -164,11 +309,12 @@ public static class TrackFiles
                     t.Quality = Mathf.Max(0f, t.Quality - rules.QualityDecay * (float)dt);
                     t.Error += rules.CoastErrorGrowth * (float)dt;
                 }
+                UpdateTrackQuality(t);
             }
     }
 
-    /// <summary>Where the side believes the contact is now: last estimate moved on by the estimated velocity.</summary>
-    public static Vector3 EstimateNow(RadarTrack t) => t.Position + t.Velocity * (float)(Now - t.LastUpdate);
+    /// <summary>Where the side believes the contact is now: last estimate moved on by velocity plus any low-TQ OTH offset.</summary>
+    public static Vector3 EstimateNow(RadarTrack t) => t.Position + t.Velocity * (float)(Now - t.LastUpdate) + t.TqOffset;
 
     public static string Line(RadarTrack t)
     {

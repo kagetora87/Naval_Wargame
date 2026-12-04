@@ -10,4 +10,4 @@ To = 0.6
 HitPoints = 1000.0
 Armour = 0
 FloodCapacity = 300.0
-Systems = PackedStringArray("Bridge", "Radar")
+Systems = PackedStringArray("Bridge", "Radar", "Link16")

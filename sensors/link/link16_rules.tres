@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Link16Rules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/link/Link16Rules.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Link 16 · Track Quality (TQ)"
+Enabled = true
+DefaultShipsEquipped = true
+DefaultAircraftEquipped = true
+DamageSystemName = "Link16"
+RelayRangeKm = 550.0
+RespectRadioHorizon = false
+SensorContributorWindow = 12.0
+Tq15ErrorMeters = 15.0
+Tq1ErrorMeters = 4500.0
+MultiSensorBonusPerSensor = 1.5
+VisualSightMinTq = 13
+OthErrorMultiplier = 1.8
+MinLaunchTq = 2
+FadedTrackAlpha = 0.24

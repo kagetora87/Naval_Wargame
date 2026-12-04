@@ -19,6 +19,7 @@ public partial class ContactCard : PanelContainer
     public const float CardHeight = 490f;
 
     public Func<Ship> GetOwnShip;
+    public Func<Node3D> GetOwnUnit;
     public event Action Closed;
     public event Action<RadarTrack> FocusRequested;
     public event Action<RadarTrack> FireMissionRequested;
@@ -201,9 +202,12 @@ public partial class ContactCard : PanelContainer
 
         _stateVal.Text = t.State.ToString().ToUpper();
         _stateVal.AddThemeColorOverride("font_color", t.State == TrackState.Firm ? S.HealthGood : t.State == TrackState.Coasting ? S.HealthWarn : S.TextMuted);
-        _qualityVal.Text = $"{t.Quality * 100f:0}%";
-        _qualityBar.Value = t.Quality * 100f;
-        _errorVal.Text = $"±{t.Error:0} m";
+        string visTag = t.VisuallySighted ? " · VISUAL" : "";
+        string sensTag = t.ActiveSensorCount > 0 ? $" · {t.ActiveSensorCount}S" : "";
+        _qualityVal.Text = $"TQ {t.TrackQuality}/15 ({t.Quality * 100f:0}%{sensTag}{visTag})";
+        _qualityBar.Value = t.TrackQuality / 15f * 100f;
+        float dispErr = Mathf.Max(t.Error, t.TqOffset.Length());
+        _errorVal.Text = $"±{dispErr:0} m";
         _classVal.Text = t.Category == TrackCategory.Unknown ? "Unclassified" : $"{t.Category} · {t.Size}";
 
         float speedMs = new Vector2(t.Velocity.X, t.Velocity.Z).Length();
@@ -212,27 +216,40 @@ public partial class ContactCard : PanelContainer
         _courseVal.Text = speedMs > 0.5f ? $"{course:000}°" : "Stationary";
         _speedVal.Text = $"{speedKn:0.0} kn ({speedMs:0.0} m/s)";
 
-        Ship own = GetOwnShip?.Invoke();
+        Node3D ownUnit = GetOwnUnit?.Invoke() ?? GetOwnShip?.Invoke();
+        Ship ownShip = ownUnit as Ship;
+        Aircraft.Aircraft ownAc = ownUnit as Aircraft.Aircraft;
+        bool ownAlive = ownShip != null ? (IsInstanceValid(ownShip) && !ownShip.Sunk)
+            : (ownAc != null && IsInstanceValid(ownAc));
         Vector3 est = TrackFiles.EstimateNow(t);
-        if (own != null && IsInstanceValid(own) && !own.Sunk)
+        if (ownAlive)
         {
-            Vector3 rel = (est - own.GlobalPosition) with { Y = 0f };
+            Vector3 rel = (est - ownUnit.GlobalPosition) with { Y = 0f };
             float d = rel.Length();
             float brg = Mathf.Wrap(Mathf.RadToDeg(Mathf.Atan2(rel.X, -rel.Z)), 0f, 360f);
-            Vector3 ownVel = own.Forward * own.Speed;
+            Vector3 ownVel = ownShip != null ? ownShip.Forward * ownShip.Speed : ownAc.Forward * ownAc.Speed;
             Vector3 los = d > 1f ? rel / d : Vector3.Forward;
             float closingMs = (ownVel - t.Velocity).Dot(los);
             _rangeVal.Text = $"{d / 1000f:0.0} km ({d / 1852f:0.0} nm)";
             _bearingVal.Text = $"{brg:000}°";
             _closingVal.Text = $"{closingMs * 1.94384f:+0.0;-0.0;0.0} kn";
 
-            var check = NsmGuidance.CanFireOn(NsmSettings.Default, t, own.GlobalPosition);
-            _gateVal.Text = check.Allowed ? "READY" : check.Reason.ToUpper();
-            _gateVal.AddThemeColorOverride("font_color", check.Allowed ? S.HealthGood : S.HealthWarn);
+            bool canSee = TrackFiles.CanUnitSeeTrack(ownUnit, t, out string linkSrc);
+            if (!canSee)
+            {
+                _gateVal.Text = $"NOT TRACKED ({linkSrc})";
+                _gateVal.AddThemeColorOverride("font_color", S.Hostile);
+            }
+            else
+            {
+                var check = NsmGuidance.CanFireOn(NsmSettings.Default, t, ownUnit.GlobalPosition);
+                _gateVal.Text = check.Allowed ? $"READY ({linkSrc})" : check.Reason.ToUpper();
+                _gateVal.AddThemeColorOverride("font_color", check.Allowed ? S.HealthGood : S.HealthWarn);
+            }
         }
         else
         {
-            _rangeVal.Text = "Select Own Ship";
+            _rangeVal.Text = "Select Own Unit";
             _bearingVal.Text = "—";
             _closingVal.Text = "—";
             var check = NsmGuidance.CanFireOn(NsmSettings.Default, t, Vector3.Zero);
@@ -241,8 +258,9 @@ public partial class ContactCard : PanelContainer
         }
 
         _returnVal.Text = $"{t.LastDb:+0.0;-0.0;0.0} dB";
-        string shipName = t.LastShip != null && IsInstanceValid(t.LastShip) ? t.LastShip.Name : "?";
-        _sensorVal.Text = $"{shipName} · {t.LastRadar}";
+        Node3D r2 = t.R2Holder ?? t.LastShip;
+        string r2Name = r2 != null && IsInstanceValid(r2) ? r2.Name : "?";
+        _sensorVal.Text = $"R2: {r2Name} · {t.LastRadar}";
         _ageVal.Text = $"{TrackFiles.Now - t.LastHit:0.0} s / {TrackFiles.Now - t.Opened:0} s";
         _hitsVal.Text = t.Hits.ToString();
     }
