@@ -9,6 +9,7 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform bool velocity_aligned = false; // stretch along the particle's Y axis (set to its velocity)
 uniform float frame_first = 0.0;       // atlas frames: 0-1 clumps, 2-3 mist
 uniform float opacity = 1.0;
+instance uniform float shown = 1.0;       // fog of war: how much of the ship is drawn (set by ShipVision)
 uniform float roundness = 0.85;         // how strongly the sprite is shaded as a lump
 uniform vec3 sun_direction = vec3(0.4, 0.6, 0.3); // towards the sun
 uniform vec3 sun_color : source_color = vec3(1.0, 0.95, 0.86);
@@ -80,5 +81,5 @@ void fragment() {
 	sv.xyz /= sv.w;
 	float soft = clamp((VERTEX.z - sv.z) / soft_distance, 0.0, 1.0);
 	float near = smoothstep(near_fade_start, near_fade_end, -VERTEX.z);
-	ALPHA = clamp(alpha * soft * near, 0.0, 1.0);
+	ALPHA = clamp(alpha * soft * near, 0.0, 1.0) * shown;
 }

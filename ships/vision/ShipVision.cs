@@ -92,7 +92,7 @@ public partial class ShipVision : Node
         Apply(rules.RevealAll ? 1f : Shown);
     }
 
-    /// <summary>Draws the ship this much (0-1): hidden at 0, see-through in between, untouched at 1.</summary>
+    /// <summary>Draws the ship this much (0-1): hidden at 0, dissolving in between, untouched at 1.</summary>
     private void Apply(float shown)
     {
         Ship.Shown = shown;
@@ -101,12 +101,107 @@ public partial class ShipVision : Node
         // while fading, parts added since the last frame (effects, holes) must follow too: walk the ship every frame then
         if (Mathf.IsEqualApprox(shown, _applied) && (shown >= 1f || !visible)) return;
         _applied = shown;
-        if (visible) SetTransparency(Ship, 1f - shown);
+        if (!visible) return;
+        if (shown >= 1f) { Restore(); return; }
+        Fade(Ship, shown);
+        foreach (var (dup, alpha) in _dups.Values)
+            dup.AlbedoColor = dup.AlbedoColor with { A = alpha * shown };
     }
 
-    private static void SetTransparency(Node n, float transparency)
+    // ---- how parts fade
+    // Solid parts dissolve: each ordinary material gets a copy for this ship that drops a growing share of its pixels
+    // (alpha hash). The part stays solid where it is still drawn, so nothing inside the hull shows through, as it
+    // would with see-through blending. Parts with their own shaders fall back to plain see-through; particle effects
+    // take an `instance uniform float shown` if their shader has one, otherwise they switch off below half.
+    private readonly Dictionary<Material, (BaseMaterial3D dup, float alpha)> _dups = new();
+    private readonly List<(MeshInstance3D mi, int surface, Material original, Material mine)> _swapped = new();
+    private readonly HashSet<ulong> _handled = new(), _dissolving = new();
+    private readonly List<GeometryInstance3D> _switchedOff = new();
+    private static readonly StringName ShownParam = "shown";
+
+    private void Fade(Node n, float shown)
     {
-        if (n is GeometryInstance3D g) g.Transparency = transparency;
-        foreach (Node c in n.GetChildren()) SetTransparency(c, transparency);
+        if (n is MeshInstance3D mi && mi.Mesh != null)
+        {
+            ulong id = mi.GetInstanceId();
+            if (_handled.Add(id) && Swap(mi)) _dissolving.Add(id);
+            if (!_dissolving.Contains(id)) mi.Transparency = 1f - shown;
+        }
+        else if (n is GpuParticles3D or CpuParticles3D)
+        {
+            var g = (GeometryInstance3D)n;
+            if (TakesShown(g)) g.SetInstanceShaderParameter(ShownParam, shown);
+            else if (shown < 0.5f && g.Visible) { g.Visible = false; _switchedOff.Add(g); }
+            else if (shown >= 0.5f && _switchedOff.Remove(g)) g.Visible = true;
+        }
+        else if (n is GeometryInstance3D g)
+            g.Transparency = 1f - shown;
+        foreach (Node c in n.GetChildren()) Fade(c, shown);
+    }
+
+    private static bool TakesShown(GeometryInstance3D g)
+    {
+        Material m = g.MaterialOverride;
+        if (m == null && g is GpuParticles3D p && p.DrawPasses > 0 && p.GetDrawPassMesh(0) is { } mesh && mesh.GetSurfaceCount() > 0) m = mesh.SurfaceGetMaterial(0);
+        return m is ShaderMaterial sm && sm.Shader != null && sm.Shader.Code.Contains("instance uniform float shown");
+    }
+
+    private bool Swap(MeshInstance3D mi)
+    {
+        if (mi.MaterialOverride != null)
+        {
+            if (mi.MaterialOverride is not BaseMaterial3D b) return false;
+            var d = Dup(b);
+            _swapped.Add((mi, -1, b, d));
+            mi.MaterialOverride = d;
+            return true;
+        }
+        int n = mi.Mesh.GetSurfaceCount();
+        if (n == 0) return false;
+        for (int s = 0; s < n; s++)
+            if ((mi.GetSurfaceOverrideMaterial(s) ?? mi.Mesh.SurfaceGetMaterial(s)) is not BaseMaterial3D) return false;
+        for (int s = 0; s < n; s++)
+        {
+            Material over = mi.GetSurfaceOverrideMaterial(s);
+            var d = Dup((BaseMaterial3D)(over ?? mi.Mesh.SurfaceGetMaterial(s)));
+            _swapped.Add((mi, s, over, d));
+            mi.SetSurfaceOverrideMaterial(s, d);
+        }
+        return true;
+    }
+
+    private BaseMaterial3D Dup(BaseMaterial3D b)
+    {
+        if (_dups.TryGetValue(b, out var have)) return have.dup;
+        var d = (BaseMaterial3D)b.Duplicate();
+        if (d.Transparency is BaseMaterial3D.TransparencyEnum.Disabled or BaseMaterial3D.TransparencyEnum.AlphaScissor)
+            d.Transparency = BaseMaterial3D.TransparencyEnum.AlphaHash;
+        _dups[b] = (d, b.AlbedoColor.A);
+        return d;
+    }
+
+    /// <summary>Fully drawn again: every part gets its own material back.</summary>
+    private void Restore()
+    {
+        foreach (var (mi, surface, original, mine) in _swapped)
+        {
+            if (!IsInstanceValid(mi)) continue;
+            if (surface < 0) { if (mi.MaterialOverride == mine) mi.MaterialOverride = original; }
+            else if (mi.Mesh != null && surface < mi.Mesh.GetSurfaceCount() && mi.GetSurfaceOverrideMaterial(surface) == mine) mi.SetSurfaceOverrideMaterial(surface, original);
+        }
+        _swapped.Clear();
+        foreach (var g in _switchedOff)
+            if (IsInstanceValid(g)) g.Visible = true;
+        _switchedOff.Clear();
+        _handled.Clear();
+        _dissolving.Clear();
+        Reset(Ship);
+    }
+
+    private static void Reset(Node n)
+    {
+        if (n is GpuParticles3D or CpuParticles3D) { if (TakesShown((GeometryInstance3D)n)) ((GeometryInstance3D)n).SetInstanceShaderParameter(ShownParam, 1f); }
+        else if (n is GeometryInstance3D g && g.Transparency != 0f) g.Transparency = 0f;
+        foreach (Node c in n.GetChildren()) Reset(c);
     }
 }

@@ -98,6 +98,8 @@ public partial class WakeSystem : Node3D
         {
             _geo.Clear();
             Rebuild(ship, _geo);
+            if (ship.Shown < 1f)
+                for (int i = 0; i < _geo.C.Count; i++) _geo.C[i] *= ship.Shown;     // fog of war: the wake fades with its ship
             if (ship == Ships[0])
             {
                 foreach ((Vector3 p, Color c) in Calibration)
@@ -163,7 +165,7 @@ public partial class WakeSystem : Node3D
     private void Rebuild(Ship ship, WakeGeo im)
     {
         if (ship.Trail.Count < 2) return;
-        if (ship.Shown < 0.5f) return;       // fog of war: a ship that is not seen leaves no wake on screen
+        if (ship.Shown <= 0f) return;        // fog of war: a ship that is not seen leaves no wake on screen
         float now = ship.Time;
         float sternToBow = ship.Length * 0.9f;
         Vector3 fwd = ship.Forward;

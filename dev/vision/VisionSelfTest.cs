@@ -266,6 +266,7 @@ public static class VisionSelfTest
         ShipVision.Lost += onLost;
         var ev = ShipVision.For(_e);
         var part = FirstPart(_e);
+        Material partMaterial = part?.MaterialOverride;
         Engine.TimeScale = 4.0;
         try
         {
@@ -277,9 +278,11 @@ public static class VisionSelfTest
             EnemyAt(near);
             await Wait(tree, 1f);
             Check(ev.SeenNow && _e.Visible && ev.Shown > 0.2f && ev.Shown < 0.8f, $"1 s after coming into sight: fading in ({ev.Shown:0.00})");
-            Check(part != null && Mathf.Abs(part.Transparency - (1f - ev.Shown)) < 0.1f, $"its parts are see-through to match ({part?.Transparency:0.00})");
+            var fading = part?.MaterialOverride as BaseMaterial3D;
+            Check(fading != null && fading != partMaterial && fading.Transparency == BaseMaterial3D.TransparencyEnum.AlphaHash && Mathf.Abs(fading.AlbedoColor.A - ev.Shown) < 0.1f && part.Transparency == 0f,
+                $"its parts dissolve to match (own copy of the material, {fading?.AlbedoColor.A:0.00} of its pixels drawn, not see-through)");
             await Wait(tree, 1.6f);
-            Check(ev.Shown == 1f && part.Transparency == 0f && _e.Shown == 1f, "after the fade-in time: fully drawn");
+            Check(ev.Shown == 1f && part.MaterialOverride == partMaterial && _e.Shown == 1f, "after the fade-in time: fully drawn, with its own material back");
             Check(sighted == 1 && lost == 0, "one \"sighted\" event");
 
             EnemyAt(far);
@@ -306,7 +309,7 @@ public static class VisionSelfTest
             await Wait(tree, 7f);
             rules.RevealAll = true;
             await Wait(tree, 0.2f);
-            Check(_e.Visible && _e.Shown == 1f && part.Transparency == 0f && !ev.SeenNow, "reveal all: drawn although not seen");
+            Check(_e.Visible && _e.Shown == 1f && part.MaterialOverride == partMaterial && !ev.SeenNow, "reveal all: drawn although not seen");
             rules.RevealAll = false;
             await Wait(tree, 0.2f);
             Check(!_e.Visible, "reveal all off: hidden again");
@@ -322,11 +325,11 @@ public static class VisionSelfTest
             Check(_e.Visible && _e.Shown == 1f && !_p.Visible && !_own.Visible, "playing the other side: its ship is drawn, the former own ships are hidden");
             rules.PlayerSide = 0;
             await Wait(tree, 0.5f);
-            Check(_p.Visible && _p.Shown == 1f && FirstPart(_p).Transparency == 0f && !_e.Visible, "back on side 0");
+            Check(_p.Visible && _p.Shown == 1f && !_e.Visible, "back on side 0");
 
             var ev2 = ev;
             _e.RemoveChild(ev2);
-            Check(_e.Visible && _e.Shown == 1f, "taking a ship out of the fog of war draws it again");
+            Check(_e.Visible && _e.Shown == 1f && part.MaterialOverride == partMaterial, "taking a ship out of the fog of war draws it again");
             ev2.QueueFree();
         }
         finally
