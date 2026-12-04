@@ -62,6 +62,9 @@ public partial class Missile : Node3D
     private bool _trackCued, _seekerOn, _locked;
     private float _datalinkTimer, _candTime;
     private Ship _candShip;
+    /// <summary>Normal-distribution aimpoint offset in target local space (Z along hull length, Y impact height).</summary>
+    private Vector3 _aimOffsetLocal = new(0f, 3.5f, 0f);
+    private bool _hasAimOffset;
 
     /// <summary>
     /// Cues this missile from a radar track instead of a ground-truth ship. The launch aimpoint is computed strictly
@@ -372,14 +375,18 @@ public partial class Missile : Node3D
         }
         else if (Target != null && _locked)
         {
-            aim = Target.GlobalPosition;
+            aim = TargetAimWorld(Target);
             terminal = true;
         }
         else
         {
             aim = pos + DirOf(_psi, 0) * 1000f;
         }
-        if (Target != null && _lure == DecoyState.None) distT = new Vector2(Target.GlobalPosition.X - pos.X, Target.GlobalPosition.Z - pos.Z).Length();
+        if (Target != null && _lure == DecoyState.None)
+        {
+            Vector3 tRef = _locked ? TargetAimWorld(Target) : Target.GlobalPosition;
+            distT = new Vector2(tRef.X - pos.X, tRef.Z - pos.Z).Length();
+        }
 
         float aLimit = (_onLine ? 6f : 4f) * G;
         float aCmd;
@@ -389,9 +396,9 @@ public partial class Missile : Node3D
             aCmd = 0f;                                         // straight on along the line through the cloud
         else if (terminal && Target != null)
         {
-            // Predicted intercept point (target moves slowly; one iteration is enough).
+            // Predicted intercept point against the missile's normal-distributed hull aimpoint.
             Vector3 tv = Target.Forward * Target.Speed;
-            Vector3 ip = Target.GlobalPosition + tv * (distT / Mathf.Max(Speed, 50f));
+            Vector3 ip = TargetAimWorld(Target) + tv * (distT / Mathf.Max(Speed, 50f));
             Vector3 to = (ip - pos) with { Y = 0 };
             float err = Wrap(Mathf.Atan2(to.X, -to.Z) - _psi);
             if (!_onLine && Mathf.Abs(err) < Mathf.DegToRad(1.2f) && Mathf.Abs(_aLat) < 0.6f * G) { _onLine = true; _lineT = t; }
@@ -438,7 +445,7 @@ public partial class Missile : Node3D
         else
         {
             float hT = terminal && distT < 4500f ? TerminalAlt : CruiseAlt;
-            if (terminal && Target != null && distT < 350f) hT = Mathf.Lerp(3.5f, hT, distT / 350f);
+            if (terminal && Target != null && distT < 350f) hT = Mathf.Lerp(_aimOffsetLocal.Y, hT, distT / 350f);
             gammaCmd = Mathf.Clamp(Mathf.Atan2(hT - h, Speed * 2.5f), Mathf.DegToRad(-5f), Mathf.DegToRad(8f));
         }
         float gRate = (gammaCmd - _gamma) / 0.5f;
@@ -584,9 +591,10 @@ public partial class Missile : Node3D
                         _locked = true;
                         LockedShip = cand;
                         Target = cand;
+                        RollAimOffset(cand, settings);
                         _candShip = null;
                         _candTime = 0f;
-                        GD.Print($"NSM seeker paired onto {cand.Name} t={t:0.00} range={pos.DistanceTo(cand.GlobalPosition):0} m score={score:0} m");
+                        GD.Print($"NSM seeker paired onto {cand.Name} t={t:0.00} range={pos.DistanceTo(cand.GlobalPosition):0} m score={score:0} m aimZ={_aimOffsetLocal.Z:+0;-0} m");
                     }
                 }
                 else
@@ -600,9 +608,26 @@ public partial class Missile : Node3D
         {
             _locked = true;
             LockedShip = Target;
-            GD.Print($"NSM seeker locked the ship t={t:0.00} at {pos.DistanceTo(Target.GlobalPosition):0} m");
+            RollAimOffset(Target, settings);
+            GD.Print($"NSM seeker locked the ship t={t:0.00} at {pos.DistanceTo(Target.GlobalPosition):0} m aimZ={_aimOffsetLocal.Z:+0;-0} m");
         }
     }
+
+    private void RollAimOffset(Ship ship, NsmSettings s)
+    {
+        if (ship == null || s == null) return;
+        var rng = new RandomNumberGenerator();
+        if (Seed != 0f) rng.Seed = (ulong)Mathf.Abs(Seed * 1_000_000f) ^ (ulong)GetInstanceId();
+        else rng.Randomize();
+        float halfLen = ship.Length * 0.44f;
+        float alongZ = s.AimpointSpread > 0.01f ? Mathf.Clamp(rng.Randfn(0f, s.AimpointSpread), -halfLen, halfLen) : 0f;
+        float heightY = s.AimpointVerticalSpread > 0.01f ? Mathf.Clamp(3.5f + rng.Randfn(0f, s.AimpointVerticalSpread), 1.2f, 8.5f) : 3.5f;
+        _aimOffsetLocal = new Vector3(0f, heightY, alongZ);
+        _hasAimOffset = true;
+    }
+
+    private Vector3 TargetAimWorld(Ship ship) =>
+        _hasAimOffset ? ship.GlobalTransform * new Vector3(_aimOffsetLocal.X, 0f, _aimOffsetLocal.Z) : ship.GlobalPosition;
 
     private Vector3 DecoyGuidance(Vector3 pos, out float hTarget)
     {

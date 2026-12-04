@@ -84,11 +84,12 @@ public static partial class Fx
         private bool _hasLast;
 
         /// <summary>Spawn spread along this frame's movement, with inherited velocity.</summary>
-        public void Trail(float dt)
+        public void Trail(float dt, bool forcePerFrame = true)
         {
-            // a moving emitter must step with the rendered frame: with a fixed particle rate, frames that run
-            // no particle step leave their segment empty and the trail breaks into beads
-            if (FixedFps != 0) FixedFps = 0;
+            // a fast moving emitter (missile, fragment) must step with the rendered frame: with a fixed particle rate,
+            // frames that run no particle step leave their segment empty and the trail breaks into beads. Slow emitters
+            // (burning ship smoke columns) pass forcePerFrame=false to keep their FixedFps budget.
+            if (forcePerFrame && FixedFps != 0) FixedFps = 0;
             Vector3 p = GlobalPosition;
             Vector3 d = _hasLast ? p - _last : Vector3.Zero;
             _last = p;

@@ -29,3 +29,5 @@ IgnoreOwnSide = false
 LockConfirmTime = 0.5
 ReacquireOnLoss = true
 WarheadFile = "res://weapons/warheads/nsm_warhead.tres"
+AimpointSpread = 18.0
+AimpointVerticalSpread = 1.2

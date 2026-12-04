@@ -81,6 +81,12 @@ public partial class NsmSettings : Resource, IReadout
     /// <summary>If the locked ship sinks or leaves the seeker's sight before impact, search and pair onto another
     /// valid ship in the basket.</summary>
     [Export] public bool ReacquireOnLoss = true;
+    /// <summary>Standard deviation (m) of terminal impact point along the target hull from its centroid (normal curve;
+    /// 0 = exact centre). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,80,1")] public float AimpointSpread = 18f;
+    /// <summary>Standard deviation (m) of terminal impact height around 3.5 m above the waterline (normal curve;
+    /// 0 = fixed 3.5 m). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,5,0.1")] public float AimpointVerticalSpread = 1.2f;
 
     [ExportGroup("Damage")]
     /// <summary>Warhead file for the damage rules (explosion units, blast and fragment shares, fire factor, kinetic
