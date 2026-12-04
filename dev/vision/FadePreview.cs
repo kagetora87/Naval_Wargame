@@ -7,7 +7,7 @@ namespace NavalWargame.Dev.Vision;
 /// <summary>
 /// Light scene for checking the fog of war fade on a real ship model without the ocean (which is too slow for the
 /// cloud's software GPU): `godot --path . res://dev/vision/fade_preview.tscn -- --fade-capture <tag>`. A ship on a flat
-/// blue plane, held at FADE (default 0.5) of its fade; writes captures/<tag>_side.png and <tag>_close.png and quits.
+/// blue plane, held at FADE (default 0.5) of its fade; writes captures/<tag>_side.png, _close.png and _far.png (far LOD) and quits.
 /// </summary>
 public partial class FadePreview : Node3D
 {
@@ -35,7 +35,8 @@ public partial class FadePreview : Node3D
         cam.MakeCurrent();
         for (int i = 0; i < 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         ShipVision.For(ship).ForceShown = shown;
-        foreach (var (name, from, at) in new[] { ("side", new Vector3(120f, 45f, -70f), new Vector3(0f, 8f, 0f)), ("close", new Vector3(45f, 14f, -25f), new Vector3(0f, 12f, 5f)) })
+        foreach (var (name, from, at) in new[] { ("side", new Vector3(120f, 45f, -70f), new Vector3(0f, 8f, 0f)), ("close", new Vector3(45f, 14f, -25f), new Vector3(0f, 12f, 5f)),
+                     ("far", new Vector3(420f, 420f, -250f), new Vector3(0f, 8f, 0f)) })
         {
             cam.Position = from;
             cam.LookAt(at);

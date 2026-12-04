@@ -108,6 +108,8 @@ public partial class ShipVision : Node
         if (!visible) return;
         if (shown >= 1f) { Restore(); return; }
         Fade(Ship, shown);
+        foreach (var (dup, alpha) in _dups.Values)
+            dup.AlbedoColor = dup.AlbedoColor with { A = alpha * shown };
     }
 
     // ---- how parts fade
@@ -119,7 +121,8 @@ public partial class ShipVision : Node
     // effects take an `instance uniform float shown` if their shader has one, otherwise they switch off below half.
     private const int MaskPriority = 2, PartPriority = 3;
     private const string MaskName = "FogMask";
-    private readonly Dictionary<Material, BaseMaterial3D> _dups = new();
+    private readonly Dictionary<Material, (BaseMaterial3D dup, float alpha)> _dups = new();
+    private readonly HashSet<ulong> _ownAlpha = new();
     private readonly List<(MeshInstance3D mi, int surface, Material original, Material mine)> _swapped = new();
     private readonly List<MeshInstance3D> _masks = new();
     private readonly HashSet<ulong> _handled = new();
@@ -151,8 +154,11 @@ public partial class ShipVision : Node
         if (n.Name == MaskName) return;
         if (n is MeshInstance3D mi && mi.Mesh != null)
         {
-            if (_handled.Add(mi.GetInstanceId())) Swap(mi);
-            mi.Transparency = 1f - shown;
+            // parts with their own material copies fade through the copies' alpha: a part with a visibility-range fade
+            // (the far LOD) ignores the instance transparency
+            ulong id = mi.GetInstanceId();
+            if (_handled.Add(id) && Swap(mi)) _ownAlpha.Add(id);
+            if (!_ownAlpha.Contains(id)) mi.Transparency = 1f - shown;
         }
         else if (n is GpuParticles3D or CpuParticles3D)
         {
@@ -176,12 +182,12 @@ public partial class ShipVision : Node
     private static bool Solid(Material m) => m is BaseMaterial3D { Transparency: BaseMaterial3D.TransparencyEnum.Disabled };
 
     /// <summary>Gives a part its own blended copies of its ordinary materials and, when it is all solid, a depth mask.</summary>
-    private void Swap(MeshInstance3D mi)
+    private bool Swap(MeshInstance3D mi)
     {
         bool solid;
         if (mi.MaterialOverride != null)
         {
-            if (mi.MaterialOverride is not BaseMaterial3D b) return;
+            if (mi.MaterialOverride is not BaseMaterial3D b) return false;
             solid = Solid(b);
             var d = Dup(b);
             _swapped.Add((mi, -1, b, d));
@@ -190,12 +196,12 @@ public partial class ShipVision : Node
         else
         {
             int n = mi.Mesh.GetSurfaceCount();
-            if (n == 0) return;
+            if (n == 0) return false;
             solid = true;
             for (int s = 0; s < n; s++)
             {
                 Material m = mi.GetSurfaceOverrideMaterial(s) ?? mi.Mesh.SurfaceGetMaterial(s);
-                if (m is not BaseMaterial3D) return;
+                if (m is not BaseMaterial3D) return false;
                 solid &= Solid(m);
             }
             for (int s = 0; s < n; s++)
@@ -206,7 +212,7 @@ public partial class ShipVision : Node
                 mi.SetSurfaceOverrideMaterial(s, d);
             }
         }
-        if (!solid || mi.Skin != null) return;
+        if (!solid || mi.Skin != null) return true;
         var mask = new MeshInstance3D
         {
             Name = MaskName, Mesh = mi.Mesh, MaterialOverride = Mask, Layers = mi.Layers,
@@ -218,15 +224,16 @@ public partial class ShipVision : Node
         };
         mi.AddChild(mask);
         _masks.Add(mask);
+        return true;
     }
 
     private BaseMaterial3D Dup(BaseMaterial3D b)
     {
-        if (_dups.TryGetValue(b, out var have)) return have;
+        if (_dups.TryGetValue(b, out var have)) return have.dup;
         var d = (BaseMaterial3D)b.Duplicate();
         if (d.Transparency == BaseMaterial3D.TransparencyEnum.Disabled) d.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
         d.RenderPriority = PartPriority;
-        _dups[b] = d;
+        _dups[b] = (d, b.AlbedoColor.A);
         return d;
     }
 
@@ -247,6 +254,7 @@ public partial class ShipVision : Node
             if (IsInstanceValid(g)) g.Visible = true;
         _switchedOff.Clear();
         _handled.Clear();
+        _ownAlpha.Clear();
         Reset(Ship);
     }
 
