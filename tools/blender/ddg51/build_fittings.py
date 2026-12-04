@@ -55,7 +55,9 @@ def chamfer_face(y_a, x_a, y_b, x_b, z0, z1, lean=10.0, side=1):
     if out.dot(Vector((side * 1.0, 0, 0))) < 0 and abs(out.x) > 1e-3:
         out = -out
     t = math.tan(math.radians(lean))
-    up = (Vector((0, 0, 1)) - out * t).normalized()
+    # the deckhouse loft moves every wall's top inboard in x only (ylr), so a chamfer face leans along x,
+    # not along its own normal; follow that plane or the top half of a panel sinks into the wall
+    up = Vector((-side * t, 0, 1)).normalized()
     n = e.cross(up).normalized()
     if n.dot(out) < 0:
         n = -n
@@ -128,7 +130,7 @@ def vls(prefix, cy, rows_mod, top_z, coaming=None):
         empty(f"{prefix}_Cell_{i + 1:02d}", c, ob)
     return ob
 
-vls("VLS_Fwd", 45.2, 2, deck_z(45.2) + 1.0, coaming=deck_z(45.2) - 0.1)
+vls("VLS_Fwd", 45.2, 2, deck_z(45.2) + 0.6, coaming=deck_z(45.2) - 0.1)
 vls("VLS_Aft", -42.0, 4, 9.45)
 
 # ================================================================== SPY-1D(V) array faces on the SPY block chamfers

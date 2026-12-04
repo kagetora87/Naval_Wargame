@@ -174,3 +174,9 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-04 | Build radar contacts and track files | Radar rules, radar sets, class fits, echo files (ships, missiles, interceptor, chaff), return model, echoes by node type, ship radars, track files, optional fog link, scene hooks | 7 |
 | 2026-12-04 | Build radar contacts and track files | Radar self-test (2 runs: test placed the aircraft out of reach, chaff size expectation, disposed-name crash fixed), all older self-tests, unit names on the Tuning screen, readout capture | 7 |
 | 2026-12-04 | Build radar contacts and track files | Workflow write-up, report | 3 |
+| 2026-12-04 | Review and rebuild Arleigh Burke (DDG-51) | Fable critic on Google's Flight II model, Fable spec, full Flight IIA rebuild in headless Blender (hull, superstructure, fittings, textures, AO 4096, far LOD), sweep/gap checks, capture mode | 53 |
+| 2026-12-04 | Review and rebuild Arleigh Burke (DDG-51) | Takeru's DDG-81 refs: narrow aft deckhouse, midships boat well with RHIBs/davit/Mk 38 tubs, flush hangar block and fairings, stepped SPG-62 decks, bell uptakes; checks, full rebuild | 23 |
+| 2026-12-04 | Review and rebuild Arleigh Burke (DDG-51) | PC capture round r2 via Remote Control (first launch hung on a stale gltf import cache; re-import fixed it), 14 shots in 19 s | 6 |
+| 2026-12-04 | Review and rebuild Arleigh Burke (DDG-51) | Critic pass 1 (Fable, 14 PC shots; 10 findings, 5 kept: SPY arrays, stack height, mast, hull streaks, nets) and fixes, --fps-ddg51 mode, rebuild | 21 |
+| 2026-12-04 | Review and rebuild Arleigh Burke (DDG-51) | PC round r3 (10 shots) and FPS (model on/off within noise at close/RTS/far, ~8.3 ms capped) | 4 |
+| 2026-12-04 | Review and rebuild Arleigh Burke (DDG-51) | Critic pass 2 (passes at RTS; SPY panel plane wrong, bridge roof dark, fwd VLS tall) and fixes, rebuild | 18 |

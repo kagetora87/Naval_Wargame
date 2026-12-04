@@ -92,6 +92,21 @@ with these changes that later ships should copy:
   `ModelRig.Fine`/`NoShadow` hide them past 450 m and keep them out of sun shadows (generic, no per-ship list).
 - **Cloud build.** `pip install bpy`, then `BLENDER="python3 ../bpy_cli.py" ./build.sh`. AO 4096 at 24
   samples takes about 10 minutes on the cloud CPU (2048/16 about 2 minutes for look checks).
-- **Captures.** `-- --ddg51` swaps ship 0 for the DDG; `-- --capture-ddg51 <tag>` (SHOTS=a..m) gives the
+- **Captures.** `-- --ddg51` swaps ship 0 for the DDG; `-- --capture-ddg51 <tag>` (SHOTS=a..o) gives the
   three reference angles, RTS heights, far LOD, close-ups and a trained/hangars-open pose. The ocean scene
   does not reach the first shot within the 2-minute limit on the cloud, so captures run on Takeru's PC.
+  `-- --fps-ddg51` times the model shown/hidden/shown at close, RTS and far zoom.
+- **Owner's reference renders.** When the owner sends better references mid-build (here DDG-81 model renders
+  for the superstructure layout), save them as `docs/reference/<ship>/refN_*.png`, add same-angle shots to
+  both `render_refs.py` and the capture mode, and note the changes as a spec revision.
+- **PC import cache.** Before a PC capture, import twice with the GPU console exe and check that
+  `.godot/imported` holds a `<ship>.gltf` cache newer than the pull. A stale cache pointing at deleted
+  textures hangs the scene with no ship until the time-out.
+- **Keep the .import files.** `build.sh` overwrites only the gltf, bin and pngs, so the BC7 settings in the
+  committed `.import` files survive a rebuild.
+- **Panels on leaning chamfers.** `ylr` moves every wall's top inboard in x only, so a 45-degree chamfer leans
+  along x, not along its normal. Panels placed on it (SPY arrays) must use that plane or half of them sinks
+  into the wall; measure the panel-to-wall distance in Blender rather than trusting a render.
+- **Mesh nets.** Keep the alpha cover of a net texture around 25% so the mips stay under the alpha-scissor
+  threshold; a dense grid turns into a solid black wall at range.
+

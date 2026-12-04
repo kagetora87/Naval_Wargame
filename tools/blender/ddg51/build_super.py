@@ -54,8 +54,8 @@ base = [(-6.0, 23.6), (6.0, 23.6), (6.0, 29.8), (2.4, 31.6), (-2.4, 31.6), (-6.0
 base = [(x, y) for x, y in base]
 tc = math.tan(math.radians(12))
 rings = []
-for z, off in ((17.1, 0.0), (18.35, -tc * 1.25), (19.35, -tc * 2.25), (19.9, -tc * 2.8), (19.9, -tc * 2.8 - 0.45),
-               (20.15, -tc * 2.8 - 0.45), (20.2, -tc * 2.8 - 0.2)):
+for z, off in ((17.1, 0.0), (18.35, -tc * 1.25), (19.35, -tc * 2.25), (19.9, -tc * 2.8), (19.9, -tc * 2.8 - 0.2),
+               (20.15, -tc * 2.8 - 0.2), (20.2, -tc * 2.8 - 0.05)):
     p = offset_poly(base, off)
     # keep the aft wall vertical (it meets the director platform)
     p = [(x, 23.6 if y0 < 24 else y) for (x, y), (x0, y0) in zip(p, base)]

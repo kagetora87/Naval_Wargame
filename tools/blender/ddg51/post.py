@@ -68,7 +68,7 @@ def bridge_rule(f, cur):
     if 18.35 < c.z < 19.35 and n.z < 0.5 and c.y > 23.7:
         return "M_Glass"
     if n.z > 0.7:
-        return "M_Deck"
+        return "M_Super"            # haze-grey roof like the walls (refs), not deck-dark
     return "M_Super"
 assign(bpy.data.objects["Super_Bridge"], bridge_rule)
 
