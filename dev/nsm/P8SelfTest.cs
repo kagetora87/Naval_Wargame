@@ -121,13 +121,19 @@ public static class P8SelfTest
             friendlyShip.OrderPatrolBox(new Vector3(0f, 0f, 0f), new Vector3(3000f, 0f, 3000f));
             Check(friendlyShip.PatrolBox.HasValue && friendlyShip.MissionStatus == "PATROL BOX", "Ship accepted Combat Patrol Box order");
 
-            // 4. P-8A Firing-Angle Manoeuvre + Air-Launched Harpoon Release
-            // Point P-8 away from enemy (heading 180° South while enemy is North at -Z)
+            // 4. P-8A Firing-Angle Manoeuvre + Air-Launched Pop-Up Harpoon Full Flight to Hit
+            // Move enemy to 10 km North so we can verify full air-drop -> smooth sea-skim flare -> Pop-Up climb/dive -> HIT!
+            enemy.GlobalPosition = new Vector3(0f, 0f, -10000f);
+            p8.GlobalPosition = new Vector3(0f, 850f, 0f);
             p8.SetHeadingImmediate(180f);
+            // Refresh track at 10 km
+            TrackFiles.Report(0, RadarEcho.For(enemy), new RadarReturn { Db = 22f, Range = 10000f, CrossSection = 1000f, Blocked = "" },
+                enemy.GlobalPosition, 30f, "AN/APY-10", null, p8);
+            track = TrackFiles.Find(0, enemy);
             if (track != null)
             {
-                var fm = p8.Launcher.QueueRbl(track, 1, Array.Empty<Vector3>());
-                Check(fm != null && p8.PendingFire != null, "P-8A queued RBL Harpoon fire mission");
+                var fm = p8.Launcher.QueueRbl(track, 1, Array.Empty<Vector3>(), MissileTerminalProfile.PopUp, homeOnJam: false, seekerOnDistance: 4500f);
+                Check(fm != null && p8.PendingFire != null, "P-8A queued RBL Pop-Up Harpoon fire mission");
                 p8._Process(0.05);
                 Check(p8.Launcher.ReadyCount == 4 && p8.MissionStatus == "ALIGNING FIRE ANGLE",
                     $"P-8A holds fire while turning onto firing heading ({p8.MissionStatus}, ready={p8.Launcher.ReadyCount})");
@@ -144,13 +150,28 @@ public static class P8SelfTest
                 if (fm.FiredMissiles.Count == 1)
                 {
                     var m = fm.FiredMissiles[0];
+                    bool hitEnemy = false;
+                    float maxPopApex = 0f;
+                    m.Impact = (ms, at, d, hit) => { hitEnemy = hit && (ms.StruckShip == enemy || ms.LockedShip == enemy); };
                     Check(m.Phase == "drop" && m.GlobalPosition.Y > 500f, $"Air-launched Harpoon detaches in free-fall drop phase ({m.Phase}, alt={m.GlobalPosition.Y:0} m)");
                     // Step 1.2 s so gravity separation completes and J402 turbojet ignites into cruise
-                    for (int i = 0; i < 24; i++) m._Process(0.05);
+                    for (int i = 0; i < 24; i++) { m._Process(0.05); enemy._Process(0.05); }
                     Check(m.Phase == "cruise" && !m.EmittingRadar, $"After safe drop clearance, J402 turbojet ignites into cruise with seeker still OFF (phase={m.Phase}, emitting={m.EmittingRadar})");
-                    // Step missile for 15 s and verify it descends briskly toward sea-skim while seeker remains OFF far from target
-                    for (int i = 0; i < 300; i++) m._Process(0.05);
-                    Check(m.GlobalPosition.Y < 200f && !m.EmittingRadar, $"Air-launched Harpoon descends toward sea-skim with seeker OFF until target basket (alt={m.GlobalPosition.Y:0} m, emitting={m.EmittingRadar})");
+                    // Step remaining flight (up to 65 s) to verify clean flare (no early splash), Pop-Up climb & dive, and HIT!
+                    bool dippedLow = false;
+                    for (int i = 0; i < 1300 && GodotObject.IsInstanceValid(m) && !hitEnemy; i++)
+                    {
+                        m._Process(0.05);
+                        enemy._Process(0.05);
+                        if (GodotObject.IsInstanceValid(m))
+                        {
+                            if (m.GlobalPosition.Y < 25f) dippedLow = true;
+                            if (dippedLow && m.GlobalPosition.Y > maxPopApex) maxPopApex = m.GlobalPosition.Y;
+                        }
+                    }
+                    Check(dippedLow, "Air-launched Harpoon flared smoothly to sea-skim without splashing early");
+                    Check(maxPopApex > 55f, $"Air-launched Harpoon executed terminal Pop-Up climb (apex={maxPopApex:0} m)");
+                    Check(hitEnemy, "Air-launched Pop-Up Harpoon dove onto and HIT EnemyCruiser (no splash short, no overfly)");
                 }
             }
         }
