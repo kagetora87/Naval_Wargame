@@ -316,11 +316,11 @@ public partial class ChaffLauncher : Node, IDefence
     }
 }
 
-/// <summary>Sounds for chaff. The burst is Takeru's take (Generated Assets/Sounds/chaff1.mp3 -> chaff_burst_1.ogg).
-/// No launch recording yet: it reuses the NSM launch takes pitched up and short (a mortar "thunk").</summary>
+/// <summary>Sounds for chaff, from Takeru's takes in Generated Assets/Sounds: chaff_launch1/2.mp3 -> chaff_launch_1/2.ogg,
+/// chaff1.mp3 -> chaff_burst_1.ogg.</summary>
 public static class ChaffSfx
 {
-    public static readonly Sfx.Def Launch = new() { Takes = Sfx.Launch.Takes, Db = -10f, UnitSize = 45f, MaxDistance = 2500f, Pitch = 2.1f, PitchRand = 0.05f };
+    public static readonly Sfx.Def Launch = new() { Takes = new[] { "chaff_launch_1.ogg", "chaff_launch_2.ogg" }, Db = -2f, UnitSize = 60f, MaxDistance = 2500f, PitchRand = 0.04f };
     public static readonly Sfx.Def Burst = new() { Takes = new[] { "chaff_burst_1.ogg" }, Db = -2f, UnitSize = 70f, MaxDistance = 3000f, PitchRand = 0.04f };
 }
 
