@@ -48,7 +48,10 @@ public partial class TacticalHud : CanvasLayer
             GetSelectedTrack = () => SelectedTrack,
             IsWaypointMode = () => Planner.Visible && Planner.WaypointMode,
             GetWaypoints = () => Planner.Waypoints,
-            GetMissionTrack = () => Planner.Visible ? Planner.TargetTrack : null,
+            GetMissionTrack = () => Planner.Visible && Planner.SelectedLaunchMode == MissileLaunchMode.Rbl ? Planner.TargetTrack : null,
+            GetBolPreview = () => Planner.Visible && Planner.SelectedLaunchMode == MissileLaunchMode.Bol
+                ? (true, Planner.SelectedBolDirection, Planner.SelectedBolEnableDistance, Planner.SelectedBolDestructRange)
+                : (false, Vector3.Forward, 0f, 0f),
         };
         Overlay.OwnShipClicked += SelectOwnShip;
         Overlay.TrackClicked += SelectTrack;

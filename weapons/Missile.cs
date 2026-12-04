@@ -28,6 +28,8 @@ public partial class Missile : Node3D
     public float Seed;
     /// <summary>Velocity of the launching ship; the missile rides it while in the canister.</summary>
     public Vector3 CarrierVelocity;
+    /// <summary>Weapon settings resource (NSM by default, or Harpoon).</summary>
+    public NsmSettings Settings = NsmSettings.Default;
     /// <summary>Distance (m) the missile can fly; past it the fuel is gone and it noses over into the sea.</summary>
     public float MaxRange = NsmSettings.Default.MaxRange;
     /// <summary>Distance flown so far (m).</summary>
@@ -41,9 +43,9 @@ public partial class Missile : Node3D
     public Vector3? ExpectedTargetPoint { get; private set; }
     /// <summary>Full width (degrees) of the seeker's cone, and how far it sees (m). See <see cref="NsmSettings"/>.</summary>
     public float SeekerConeWidth = NsmSettings.Default.SeekerConeWidth, SeekerRange = NsmSettings.Default.SeekerRange;
-    /// <summary>Track cueing: the radar track this missile was fired on (null = legacy direct-target mode).</summary>
+    /// <summary>Track cueing: the radar track this missile was fired on (null = BOL or legacy direct-target mode).</summary>
     public RadarTrack CuedTrack { get; private set; }
-    /// <summary>True when this missile was cued from a radar track instead of a direct ship reference.</summary>
+    /// <summary>True when this missile was cued from a radar track or BOL instead of a direct ship reference.</summary>
     public bool TrackCued => _trackCued;
     /// <summary>Side that launched this missile (-1 = unknown).</summary>
     public int LaunchSide = -1;
@@ -51,43 +53,104 @@ public partial class Missile : Node3D
     public Ship LauncherShip;
     /// <summary>Midcourse guidance hook: FireAndForget vs MidcourseUpdate (defaults to <see cref="NsmSettings.GuidanceMode"/>).</summary>
     public MissileGuidanceMode GuidanceMode = NsmSettings.Default.GuidanceMode;
+    /// <summary>RBL (Range &amp; Bearing Launch on a track) vs. BOL (Bearing-Only Launch down a corridor).</summary>
+    public MissileLaunchMode LaunchMode = MissileLaunchMode.Rbl;
+    /// <summary>Terminal attack profile: SeaSkim vs. PopUp dive.</summary>
+    public MissileTerminalProfile TerminalProfile = MissileTerminalProfile.SeaSkim;
+    /// <summary>Allow passive Home-On-Jam against RadarSeeker jammers (for active-radar seekers).</summary>
+    public bool HomeOnJam;
+    /// <summary>BOL mode: distance flown (m) before the active seeker switches on.</summary>
+    public float BolEnableDistance = 12000f;
+    /// <summary>BOL mode: unit horizontal bearing vector to fly after waypoints.</summary>
+    public Vector3 BolDirection = Vector3.Forward;
+    /// <summary>True while an active radar seeker is switched on and emitting RF energy (ESM/RWR hook).</summary>
+    public bool EmittingRadar => _seekerOn && Settings != null && Settings.SeekerKind == MissileSeekerKind.ActiveRadar && _lure == DecoyState.None && !_done;
     /// <summary>Expected target size class (for ATR seeker pairing), copied from the cued track.</summary>
     public TrackSize ExpectedSize = TrackSize.Unknown;
-    /// <summary>The ship the passive IR seeker actually paired onto (may differ from the cued track's ship).</summary>
+    /// <summary>The ship the seeker actually paired onto (may differ from the cued track's ship).</summary>
     public Ship LockedShip { get; private set; }
+    /// <summary>True if the current lock was acquired via passive Home-On-Jam.</summary>
+    public bool LockedByHoj { get; private set; }
+    /// <summary>The actual ship physically struck on impact (may be any ship in the missile's path, including friendlies).</summary>
+    public Ship StruckShip { get; private set; }
     /// <summary>Number of midcourse datalink track updates received in flight.</summary>
     public int MidcourseUpdates { get; private set; }
     /// <summary>True once the missile has flown past <see cref="ExpectedTargetPoint"/> without locking any ship.</summary>
     public bool PassedExpected { get; private set; }
-    private bool _trackCued, _seekerOn, _locked;
+    private bool _trackCued, _seekerOn, _locked, _popUpDiving;
     private float _datalinkTimer, _candTime;
     private Ship _candShip;
     /// <summary>Normal-distribution aimpoint offset in target local space (Z along hull length, Y impact height).</summary>
     private Vector3 _aimOffsetLocal = new(0f, 3.5f, 0f);
     private bool _hasAimOffset;
 
+    /// <summary>Applies weapon parameters from <paramref name="settings"/> to this missile instance.</summary>
+    public void ApplySettings(NsmSettings settings)
+    {
+        Settings = settings ?? NsmSettings.Default;
+        SeekerType = Settings.SeekerType;
+        MaxRange = Settings.MaxRange;
+        SeekerOnDistance = Settings.SeekerOnDistance;
+        SeekerConeWidth = Settings.SeekerConeWidth;
+        SeekerRange = Settings.SeekerRange;
+        GuidanceMode = Settings.GuidanceMode;
+        TerminalProfile = Settings.AllowPopUp ? Settings.DefaultTerminalProfile : MissileTerminalProfile.SeaSkim;
+        HomeOnJam = Settings.AllowHomeOnJam && Settings.DefaultHomeOnJam;
+        BolEnableDistance = Settings.BolEnableDistance;
+    }
+
     /// <summary>
-    /// Cues this missile from a radar track instead of a ground-truth ship. The launch aimpoint is computed strictly
-    /// from the track's estimated position and velocity; <see cref="Target"/> stays null until the passive IR seeker
+    /// Cues this missile in RBL mode from a radar track instead of a ground-truth ship. The launch aimpoint is computed
+    /// strictly from the track's estimated position and velocity; <see cref="Target"/> stays null until the seeker
     /// acquires and pairs onto a real ship in the terminal basket.
     /// </summary>
-    public void CueFromTrack(RadarTrack track, Ship launcher = null, MissileGuidanceMode? mode = null)
+    public void CueFromTrack(RadarTrack track, Ship launcher = null, MissileGuidanceMode? mode = null, NsmSettings settings = null)
     {
+        if (settings != null) ApplySettings(settings);
         _trackCued = true;
+        LaunchMode = MissileLaunchMode.Rbl;
         CuedTrack = track;
         LauncherShip = launcher;
         LaunchSide = launcher != null ? launcher.Side : (track?.Side ?? -1);
-        GuidanceMode = mode ?? NsmSettings.Default.GuidanceMode;
+        GuidanceMode = mode ?? Settings.GuidanceMode;
         ExpectedSize = track?.Size ?? TrackSize.Unknown;
         Target = null;
         LockedShip = null;
+        LockedByHoj = false;
         _locked = false;
+        _popUpDiving = false;
         PassedExpected = false;
         if (track != null)
         {
             Vector3 from = IsInsideTree() ? GlobalPosition : _tubeStart;
             ExpectedTargetPoint = NsmGuidance.PredictIntercept(from, TrackFiles.EstimateNow(track), track.Velocity, CruiseSpeed, MaxRange);
         }
+    }
+
+    /// <summary>
+    /// Cues this missile in Bearing-Only Launch (BOL) mode: flies any waypoints, then down <paramref name="bearingDir"/>;
+    /// enables its seeker after flying <paramref name="enableDistance"/> (m) and ditches at <paramref name="destructRange"/> (m).
+    /// </summary>
+    public void CueBol(Vector3 bearingDir, float enableDistance, float destructRange, Ship launcher = null, NsmSettings settings = null)
+    {
+        if (settings != null) ApplySettings(settings);
+        _trackCued = true;
+        LaunchMode = MissileLaunchMode.Bol;
+        GuidanceMode = MissileGuidanceMode.FireAndForget;
+        CuedTrack = null;
+        LauncherShip = launcher;
+        LaunchSide = launcher != null ? launcher.Side : -1;
+        BolDirection = (bearingDir with { Y = 0f }).LengthSquared() > 1e-4f ? (bearingDir with { Y = 0f }).Normalized() : Vector3.Forward;
+        BolEnableDistance = Mathf.Max(enableDistance, 500f);
+        MaxRange = Mathf.Clamp(destructRange, BolEnableDistance + 1000f, Settings.MaxRange);
+        ExpectedSize = TrackSize.Unknown;
+        ExpectedTargetPoint = null;
+        Target = null;
+        LockedShip = null;
+        LockedByHoj = false;
+        _locked = false;
+        _popUpDiving = false;
+        PassedExpected = false;
     }
 
     // state
@@ -364,6 +427,10 @@ public partial class Missile : Node3D
             float lead = Speed * Speed / aMax * Mathf.Tan(Mathf.Abs(theta) * 0.5f);
             if (to.Length() < Mathf.Max(lead, 60f)) _wp++;
         }
+        else if (!_locked && LaunchMode == MissileLaunchMode.Bol)
+        {
+            aim = pos + BolDirection * 2000f;
+        }
         else if (!_locked && ExpectedTargetPoint is Vector3 exp)
         {
             Vector3 toExp = (exp - pos) with { Y = 0f };
@@ -432,9 +499,11 @@ public partial class Missile : Node3D
         _aLat = Mathf.MoveToward(_aLat, aCmd, aLimit / 0.6f * dt);       // jerk limit: g ramps in and out
         _psi += _aLat / Mathf.Max(Speed, 30f) * dt;
 
-        // vertical: pitch program in boost, then critically damped altitude hold
+        // vertical: pitch program in boost, then critically damped altitude hold (or Harpoon Pop-Up climb & dive)
         float h = pos.Y;
         float gammaCmd;
+        bool popUpActive = terminal && Target != null && TerminalProfile == MissileTerminalProfile.PopUp
+            && Settings != null && Settings.AllowPopUp && distT < Settings.PopUpStartDistance;
         if (_lure == DecoyState.Ditching)
             gammaCmd = Mathf.DegToRad(-12f);                     // fuel gone: nose over into the sea
         else if (hOverride is float hd && t >= 1.6f)
@@ -442,14 +511,23 @@ public partial class Missile : Node3D
         else if (t < 0.3f) gammaCmd = _gamma;
         else if (t < 1.6f)
             gammaCmd = Mathf.Lerp(Mathf.DegToRad(22f), 0f, Mathf.SmoothStep(0f, 1f, (t - 0.3f) / 1.3f));
+        else if (popUpActive)
+        {
+            float apex = Mathf.Max(Settings.PopUpApexHeight, 40f);
+            if (!_popUpDiving && (h >= apex * 0.88f || distT < 620f)) _popUpDiving = true;
+            if (!_popUpDiving)
+                gammaCmd = Mathf.Clamp(Mathf.Atan2(apex - h, Mathf.Max(distT * 0.35f, 120f)), Mathf.DegToRad(8f), Mathf.DegToRad(28f));
+            else
+                gammaCmd = Mathf.Clamp(Mathf.Atan2(6f - h, Mathf.Max(distT, 40f)), Mathf.DegToRad(-38f), Mathf.DegToRad(-6f));
+        }
         else
         {
             float hT = terminal && distT < 4500f ? TerminalAlt : CruiseAlt;
             if (terminal && Target != null && distT < 350f) hT = Mathf.Lerp(_aimOffsetLocal.Y, hT, distT / 350f);
             gammaCmd = Mathf.Clamp(Mathf.Atan2(hT - h, Speed * 2.5f), Mathf.DegToRad(-5f), Mathf.DegToRad(8f));
         }
-        float gRate = (gammaCmd - _gamma) / 0.5f;
-        float gRateMax = (gammaCmd > _gamma ? 2f : (t < SepTime ? 3f : 1f)) * G / Mathf.Max(Speed, 30f);   // pitch-over in boost pulls up to 3 g
+        float gRate = (gammaCmd - _gamma) / (popUpActive ? 0.28f : 0.5f);
+        float gRateMax = (popUpActive ? 5f : gammaCmd > _gamma ? 2f : (t < SepTime ? 3f : 1f)) * G / Mathf.Max(Speed, 30f);
         gRate = Mathf.Clamp(gRate, -gRateMax, gRateMax);
         _gammaRate = Mathf.MoveToward(_gammaRate, gRate, gRateMax / 0.4f * dt);
         _gamma += _gammaRate * dt;
@@ -474,15 +552,22 @@ public partial class Missile : Node3D
         if (Phase == "cruise" && t < SepTime + 0.45f) SetWings((t - SepTime - 0.1f) / 0.3f);
         UpdateFx(dt);
 
-        // impact / water
-        if (Target != null && Phase != "tube")
+        // impact / water — check EVERY live ship (including friendlies & white shipping) so missiles never ghost through hulls!
+        if (Phase != "tube")
         {
-            Vector3 lp = Target.GlobalTransform.AffineInverse() * pos;
-            float hb = Target.Beam * 0.5f, hl = Target.Length * 0.5f;
-            if (lp.Y < 14f && (lp.X * lp.X) / (hb * hb * 0.55f) + (lp.Z * lp.Z) / (hl * hl * 0.8f) < 1f)
+            foreach (var sh in Ship.All)
             {
-                Finish(pos, Velocity.Normalized(), true);
-                return;
+                if (sh == null || !IsInstanceValid(sh) || !sh.IsInsideTree() || sh.Sunk) continue;
+                if (sh == LauncherShip && Flown < 150f) continue;   // safe clearance off own launcher
+                Vector3 lp = sh.GlobalTransform.AffineInverse() * pos;
+                float hb = sh.Beam * 0.5f, hl = sh.Length * 0.5f;
+                if (lp.Y < 16f && (lp.X * lp.X) / (hb * hb * 0.55f) + (lp.Z * lp.Z) / (hl * hl * 0.8f) < 1f)
+                {
+                    StruckShip = sh;
+                    if (sh != Target) GD.Print($"{Settings?.ShortName ?? "Missile"} struck {sh.Name} (unintended/blocking hull!) t={t:0.00}");
+                    Finish(pos, Velocity.Normalized(), true);
+                    return;
+                }
             }
         }
         if (pos.Y < 0.3f && t > 1f)
@@ -519,15 +604,15 @@ public partial class Missile : Node3D
     /// <see cref="NsmGuidance"/> rules. Legacy direct-target mode keeps the pre-assigned <see cref="Target"/>.</summary>
     private void UpdateSeeker(Vector3 pos, float t, float dt)
     {
-        var settings = NsmSettings.Default;
+        var settings = Settings ?? NsmSettings.Default;
         if (!_trackCued && ExpectedTargetPoint == null && Target != null)
         {
             float d = new Vector2(Target.GlobalPosition.X - pos.X, Target.GlobalPosition.Z - pos.Z).Length();
             ExpectedTargetPoint = Target.GlobalPosition + Target.Forward * Target.Speed * (d / Mathf.Max(CruiseSpeed, 50f));
         }
 
-        // Midcourse datalink updates (before the terminal seeker switches on)
-        if (_trackCued && !_seekerOn && _lure == DecoyState.None && GuidanceMode == MissileGuidanceMode.MidcourseUpdate && CuedTrack != null)
+        // Midcourse datalink updates (RBL only, before the terminal seeker switches on)
+        if (_trackCued && LaunchMode == MissileLaunchMode.Rbl && !_seekerOn && _lure == DecoyState.None && GuidanceMode == MissileGuidanceMode.MidcourseUpdate && CuedTrack != null)
         {
             _datalinkTimer += dt;
             if (_datalinkTimer >= Mathf.Max(settings.DatalinkInterval, 0.2f))
@@ -539,21 +624,31 @@ public partial class Missile : Node3D
                     if (CuedTrack.Size != TrackSize.Unknown) ExpectedSize = CuedTrack.Size;
                     PassedExpected = false;
                     MidcourseUpdates++;
-                    GD.Print($"NSM datalink update #{MidcourseUpdates} t={t:0.00} expected={ExpectedTargetPoint.Value:0}");
+                    GD.Print($"{settings.ShortName} datalink update #{MidcourseUpdates} t={t:0.00} expected={ExpectedTargetPoint.Value:0}");
                 }
             }
         }
 
         if (!_seekerOn)
         {
-            // In track-cued mode, keep the seeker off until booster separation (cruise) and after any planned waypoints
-            // so the missile never locks onto nearby craft while boosting/turning off the launcher.
+            // Keep seeker off until cruise and after planned waypoints; RBL enables within SeekerOnDistance, BOL after BolEnableDistance
             bool armed = !_trackCued || (Phase == "cruise" && _wp >= Waypoints.Count);
-            float dE = ExpectedTargetPoint is Vector3 e ? new Vector2(e.X - pos.X, e.Z - pos.Z).Length() : 0f;
-            if (armed && (SeekerOnDistance <= 0f || ExpectedTargetPoint == null || dE <= Mathf.Max(SeekerOnDistance, 300f)))
+            if (LaunchMode == MissileLaunchMode.Bol)
             {
-                _seekerOn = true;
-                GD.Print($"NSM seeker on t={t:0.00} {dE:0} m from the expected target point");
+                if (armed && Flown >= BolEnableDistance)
+                {
+                    _seekerOn = true;
+                    GD.Print($"{settings.ShortName} BOL seeker on t={t:0.00} flown={Flown:0} m (emitting={EmittingRadar})");
+                }
+            }
+            else
+            {
+                float dE = ExpectedTargetPoint is Vector3 e ? new Vector2(e.X - pos.X, e.Z - pos.Z).Length() : 0f;
+                if (armed && (SeekerOnDistance <= 0f || ExpectedTargetPoint == null || dE <= Mathf.Max(SeekerOnDistance, 300f)))
+                {
+                    _seekerOn = true;
+                    GD.Print($"{settings.ShortName} seeker on t={t:0.00} {dE:0} m from expected point (emitting={EmittingRadar})");
+                }
             }
         }
 
@@ -565,15 +660,17 @@ public partial class Missile : Node3D
             if (_locked)
             {
                 bool dead = LockedShip == null || !IsInstanceValid(LockedShip) || !LockedShip.IsInsideTree() || LockedShip.Sunk;
-                bool lost = !dead && settings.ReacquireOnLoss && pos.DistanceTo(LockedShip.GlobalPosition) > 250f
+                bool lost = !dead && !LockedByHoj && settings.ReacquireOnLoss && pos.DistanceTo(LockedShip.GlobalPosition) > 250f
                     && !NsmGuidance.SeekerCanSeeShip(settings, pos, nose, SeekerRange, SeekerConeWidth, LockedShip, LauncherShip);
                 if (dead || lost)
                 {
-                    GD.Print($"NSM seeker lost lock on {(LockedShip != null && IsInstanceValid(LockedShip) ? LockedShip.Name : "?")} t={t:0.00}");
+                    GD.Print($"{settings.ShortName} seeker lost lock on {(LockedShip != null && IsInstanceValid(LockedShip) ? LockedShip.Name : "?")} t={t:0.00}");
                     _locked = false;
                     LockedShip = null;
+                    LockedByHoj = false;
                     Target = null;
                     _onLine = false;
+                    _popUpDiving = false;
                     _candShip = null;
                     _candTime = 0f;
                 }
@@ -581,7 +678,7 @@ public partial class Missile : Node3D
             if (!_locked)
             {
                 Ship cand = NsmGuidance.SelectTarget(settings, pos, nose, SeekerRange, SeekerConeWidth,
-                    ExpectedTargetPoint ?? pos, ExpectedSize, LaunchSide, LauncherShip, out float score);
+                    ExpectedTargetPoint ?? (pos + nose * 5000f), ExpectedSize, LaunchSide, LauncherShip, HomeOnJam, out float score, out bool hoj);
                 if (cand != null)
                 {
                     if (cand == _candShip) _candTime += dt;
@@ -590,11 +687,12 @@ public partial class Missile : Node3D
                     {
                         _locked = true;
                         LockedShip = cand;
+                        LockedByHoj = hoj;
                         Target = cand;
                         RollAimOffset(cand, settings);
                         _candShip = null;
                         _candTime = 0f;
-                        GD.Print($"NSM seeker paired onto {cand.Name} t={t:0.00} range={pos.DistanceTo(cand.GlobalPosition):0} m score={score:0} m aimZ={_aimOffsetLocal.Z:+0;-0} m");
+                        GD.Print($"{settings.ShortName} seeker paired onto {cand.Name}{(hoj ? " [HOJ]" : "")} t={t:0.00} range={pos.DistanceTo(cand.GlobalPosition):0} m score={score:0} m aimZ={_aimOffsetLocal.Z:+0;-0} m");
                     }
                 }
                 else
@@ -609,7 +707,7 @@ public partial class Missile : Node3D
             _locked = true;
             LockedShip = Target;
             RollAimOffset(Target, settings);
-            GD.Print($"NSM seeker locked the ship t={t:0.00} at {pos.DistanceTo(Target.GlobalPosition):0} m aimZ={_aimOffsetLocal.Z:+0;-0} m");
+            GD.Print($"{settings.ShortName} seeker locked the ship t={t:0.00} at {pos.DistanceTo(Target.GlobalPosition):0} m aimZ={_aimOffsetLocal.Z:+0;-0} m");
         }
     }
 

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 DisplayName = "Chaff"
-AffectedSeekerTypes = PackedStringArray("NSM")
+AffectedSeekerTypes = PackedStringArray("ActiveRadar")
 SeductionChance = 1.0
 EffectiveTime = 10.0
 FadeOutTime = 20.0

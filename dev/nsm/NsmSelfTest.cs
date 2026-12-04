@@ -38,7 +38,7 @@ public static class NsmSelfTest
     public static void Fill(SceneTree tree)
     {
         foreach (var f in Tuning.TuningCatalog.Discover())
-            if (f.Path == "res://weapons/nsm_settings.tres")
+            if (f.Path == "res://weapons/nsm_settings.tres" || f.Path == "res://weapons/harpoon_settings.tres")
                 GD.Print($"fill {f.Path}: {f.Save()}");
         GameQuit.Request(tree);
     }

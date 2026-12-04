@@ -106,7 +106,7 @@ public partial class OwnShipConsole : PanelContainer
         root.AddChild(S.MakeKvRow("Course", out _courseVal));
         root.AddChild(S.MakeKvRow("Speed", out _speedVal));
         root.AddChild(S.MakeKvRow("Mission", out _missionVal));
-        root.AddChild(S.MakeKvRow("NSM Cells", out _weaponsVal));
+        root.AddChild(S.MakeKvRow("AShM Cells", out _weaponsVal));
 
         root.AddChild(S.MakeDivider());
 
@@ -224,12 +224,13 @@ public partial class OwnShipConsole : PanelContainer
         _missionVal.Text = mission;
         _missionVal.AddThemeColorOverride("font_color", sh.Sunk || state?.Foundering == true ? S.HealthCrit : S.TextPrimary);
 
-        // NSM readiness
+        // Anti-ship missile readiness (NSM or Harpoon)
         var launcher = FindNsmLauncher?.Invoke(sh);
         if (launcher != null)
         {
+            string wName = launcher.WeaponSettings?.ShortName ?? "NSM";
             int ready = launcher.Cells.Count(c => !c.Fired && DamageSystem.IsUp(sh, c.Launcher));
-            _weaponsVal.Text = $"{ready} / {launcher.Cells.Count} READY";
+            _weaponsVal.Text = $"{wName}: {ready} / {launcher.Cells.Count} READY";
             _weaponsVal.AddThemeColorOverride("font_color", ready > 0 ? S.HealthGood : S.HealthWarn);
         }
         else

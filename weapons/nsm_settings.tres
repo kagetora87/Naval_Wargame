@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-SeekerType = "NSM"
+SeekerType = "IIR"
 MaxRange = 185000.0
 SeekerOnDistance = 15000.0
 SeekerConeWidth = 40.0
@@ -31,3 +31,15 @@ ReacquireOnLoss = true
 WarheadFile = "res://weapons/warheads/nsm_warhead.tres"
 AimpointSpread = 18.0
 AimpointVerticalSpread = 1.2
+SeekerKind = 0
+SeekerReferenceRcs = 1000.0
+SeekerJamResistance = 0.25
+SeekerWeatherSensitivity = 1.0
+AllowPopUp = false
+DefaultTerminalProfile = 0
+PopUpStartDistance = 1800.0
+PopUpApexHeight = 95.0
+AllowBol = false
+BolEnableDistance = 12000.0
+AllowHomeOnJam = false
+DefaultHomeOnJam = false

@@ -8,16 +8,32 @@ using NavalWargame.World;
 
 namespace NavalWargame.Weapons;
 
-/// <summary>
-/// How a track-cued missile receives target updates after launch.
-/// <see cref="FireAndForget"/> flies strictly on the launch-time track estimate (hook for fire-and-forget missiles);
-/// <see cref="MidcourseUpdate"/> refreshes its expected target point from the launching side's track files over a
-/// datalink until the terminal seeker activates.
-/// </summary>
+/// <summary>How a track-cued missile receives target updates after launch.</summary>
 public enum MissileGuidanceMode
 {
     FireAndForget,
     MidcourseUpdate,
+}
+
+/// <summary>Seeker physics family: passive imaging IR (NSM) vs. active emitting radar (Harpoon).</summary>
+public enum MissileSeekerKind
+{
+    PassiveIir,
+    ActiveRadar,
+}
+
+/// <summary>Launch targeting mode: Range &amp; Bearing Launch (RBL) on a track, or Bearing-Only Launch (BOL) down a corridor.</summary>
+public enum MissileLaunchMode
+{
+    Rbl,
+    Bol,
+}
+
+/// <summary>Terminal attack profile: sea-skimming into the hull side, or pop-up climb and steep dive onto the deck.</summary>
+public enum MissileTerminalProfile
+{
+    SeaSkim,
+    PopUp,
 }
 
 /// <summary>Result of checking whether a radar track is good enough to cue a missile launch.</summary>
@@ -37,16 +53,12 @@ public readonly struct LaunchCheck
 }
 
 /// <summary>
-/// Pure sensor-to-track pairing and terminal seeker rules for the Naval Strike Missile (and a reusable
-/// fire-and-forget / midcourse-datalink hook for other track-cued missiles).
-/// Nothing here reads a ship's true position during launch cueing or midcourse: launch and datalink updates use only
-/// the launching side's <see cref="RadarTrack"/> estimates, while the terminal passive imaging IR seeker scans all
-/// ships in its field of view and pairs onto the best match by rules (distance to expected point, ATR size class,
-/// weather, horizon and land).
+/// Pure sensor-to-track pairing, midcourse datalink, and terminal seeker rules for anti-ship missiles
+/// (NSM passive IIR + datalink + ATR, and Harpoon active radar + fire-and-forget + RBL/BOL + HOJ).
 /// </summary>
 public static class NsmGuidance
 {
-    /// <summary>Can this radar track cue an NSM launch from <paramref name="launchPos"/>?</summary>
+    /// <summary>Can this radar track cue an RBL missile launch from <paramref name="launchPos"/>?</summary>
     public static LaunchCheck CanFireOn(NsmSettings s, RadarTrack track, Vector3 launchPos)
     {
         if (s == null) return LaunchCheck.Deny("no settings");
@@ -102,7 +114,6 @@ public static class NsmGuidance
     {
         effectiveRange = 0f;
         if (s == null || mode != MissileGuidanceMode.MidcourseUpdate || track == null) return false;
-        // Track must still be held by its side (not dropped).
         var sideTracks = TrackFiles.Of(track.Side);
         bool held = false;
         for (int i = 0; i < sideTracks.Count; i++)
@@ -138,7 +149,24 @@ public static class NsmGuidance
         return ship.Length < 60f ? TrackSize.Small : ship.Length > 160f ? TrackSize.Large : TrackSize.Medium;
     }
 
-    /// <summary>Height of a ship (m) for IR horizon and land checks.</summary>
+    /// <summary>Aspect-dependent radar cross-section (m^2) of a ship as seen from <paramref name="fromPos"/>.</summary>
+    public static float ShipRcsFrom(Ship ship, Vector3 fromPos)
+    {
+        if (ship == null) return 0f;
+        if (RadarEcho.For(ship) is { Settings: { } echo })
+        {
+            Vector3 toObs = (fromPos - ship.GlobalPosition) with { Y = 0f };
+            float d = toObs.Length();
+            float sinAspect = d > 1f ? Mathf.Abs(ship.Forward.Cross(toObs / d).Y) : 1f;
+            float factor = Mathf.Lerp(echo.BowOnFactor, 1f, sinAspect);
+            return Mathf.Max(echo.CrossSection * factor * echo.GrowthOrOne(RadarEcho.For(ship)), 0.05f);
+        }
+        return Mathf.Max(ship.Length * 5f, 10f);
+    }
+
+    private static float GrowthOrOne(this RadarEchoSettings _, RadarEcho echo) => echo != null ? echo.Growth : 1f;
+
+    /// <summary>Height of a ship (m) for horizon and land checks.</summary>
     public static float ShipHeight(Ship ship)
     {
         if (ship == null) return 0f;
@@ -147,18 +175,38 @@ public static class NsmGuidance
         return 15f;
     }
 
-    /// <summary>Effective passive IR seeker detection range (m) against <paramref name="candidate"/> right now.</summary>
-    public static float SeekerEffectiveRange(NsmSettings s, float baseRange, float missileAlt, Ship candidate)
+    /// <summary>Effective seeker detection range (m) against <paramref name="candidate"/> right now.</summary>
+    public static float SeekerEffectiveRange(NsmSettings s, float baseRange, float missileAlt, Ship candidate, Vector3? missilePos = null, Ship launcher = null)
     {
         if (s == null || candidate == null) return 0f;
         float r = baseRange;
+        if (s.SeekerKind == MissileSeekerKind.ActiveRadar)
+        {
+            Vector3 mPos = missilePos ?? new Vector3(0, missileAlt, 0);
+            float rcs = ShipRcsFrom(candidate, mPos);
+            r *= Mathf.Pow(rcs / Mathf.Max(s.SeekerReferenceRcs, 1f), 0.25f);
+            if (s.SeekerUsesWeather)
+            {
+                float w = Mathf.Clamp(Conditions.RadarShare(ShipHeight(candidate)), 0.05f, 1f);
+                r *= Mathf.Pow(w, Mathf.Max(s.SeekerWeatherSensitivity, 0f));
+            }
+            float jamShare = Weapons.Ew.Ew.RangeShare(mPos, EwBand.RadarSeeker, s.SeekerJamResistance, launcher);
+            r *= jamShare;
+            if (s.SeekerUsesHorizon)
+            {
+                var vr = VisionRules.Load();
+                r = Mathf.Min(r, vr.Horizon(Mathf.Max(missileAlt, 1f), ShipHeight(candidate), SightBy.Radar));
+            }
+            return Mathf.Max(r, 0f);
+        }
+
+        // Passive IIR
         if (s.SeekerUsesWeather) r *= Conditions.InfraredShare;
         if (VisionSettings.Load(candidate.VisionPath) is { } vs) r *= vs.InfraredSize;
         if (s.SeekerUsesHorizon)
         {
             var vr = VisionRules.Load();
-            float hz = vr.Horizon(Mathf.Max(missileAlt, 1f), ShipHeight(candidate), SightBy.Infrared);
-            r = Mathf.Min(r, hz);
+            r = Mathf.Min(r, vr.Horizon(Mathf.Max(missileAlt, 1f), ShipHeight(candidate), SightBy.Infrared));
         }
         return Mathf.Max(r, 0f);
     }
@@ -178,7 +226,7 @@ public static class NsmGuidance
         Vector3 targetPos = candidate.GlobalPosition;
         Vector3 rel = targetPos - missilePos;
         float d = rel.Length();
-        float effRange = SeekerEffectiveRange(s, baseRange, missilePos.Y, candidate);
+        float effRange = SeekerEffectiveRange(s, baseRange, missilePos.Y, candidate, missilePos, terrainOwner);
         if (d > effRange) return false;
         if (d >= 1f)
         {
@@ -196,10 +244,11 @@ public static class NsmGuidance
     }
 
     /// <summary>
-    /// Scans <paramref name="candidates"/> (defaults to <see cref="Ship.All"/>) and picks the best ship for the
-    /// passive IR seeker to pair onto. Lower score wins: horizontal distance from <paramref name="expectedPoint"/>,
-    /// plus <see cref="NsmSettings.SizeMismatchPenalty"/> when ATR size matching is on and the candidate's size class
-    /// does not match <paramref name="expectedSize"/>.
+    /// Scans <paramref name="candidates"/> (defaults to <see cref="Ship.All"/>) and picks the best ship for the seeker
+    /// to pair onto.
+    /// - Passive IIR (NSM): lowest score = horizontal distance to <paramref name="expectedPoint"/> + ATR size mismatch penalty.
+    /// - Active Radar (Harpoon): strongest radar return (largest RCS / range^4) inside the cone; if <paramref name="homeOnJam"/>
+    ///   is enabled and no active return is visible (or a jammer is stronger), passively homes on a <see cref="EwBand.RadarSeeker"/> jammer.
     /// </summary>
     public static Ship SelectTarget(
         NsmSettings s,
@@ -212,11 +261,89 @@ public static class NsmGuidance
         int launchSide,
         Ship launcher,
         out float bestScore,
+        IEnumerable<Ship> candidates = null) =>
+        SelectTarget(s, missilePos, missileForward, baseRange, coneWidthDeg, expectedPoint, expectedSize, launchSide, launcher,
+            homeOnJam: s != null && s.AllowHomeOnJam && s.DefaultHomeOnJam, out bestScore, out _, candidates);
+
+    public static Ship SelectTarget(
+        NsmSettings s,
+        Vector3 missilePos,
+        Vector3 missileForward,
+        float baseRange,
+        float coneWidthDeg,
+        Vector3 expectedPoint,
+        TrackSize expectedSize,
+        int launchSide,
+        Ship launcher,
+        bool homeOnJam,
+        out float bestScore,
+        out bool lockedByHoj,
         IEnumerable<Ship> candidates = null)
     {
         bestScore = float.MaxValue;
+        lockedByHoj = false;
         if (s == null) return null;
         Ship best = null;
+
+        if (s.SeekerKind == MissileSeekerKind.ActiveRadar)
+        {
+            float bestReturn = -1f;
+            foreach (var ship in candidates ?? Ship.All)
+            {
+                if (ship == null || !GodotObject.IsInstanceValid(ship) || !ship.IsInsideTree() || ship.Sunk) continue;
+                if (launcher != null && ship == launcher) continue;
+                if (s.IgnoreOwnSide && launchSide >= 0 && ship.Side == launchSide) continue;
+                if (!SeekerCanSeeShip(s, missilePos, missileForward, baseRange, coneWidthDeg, ship, launcher)) continue;
+
+                float d = Mathf.Max(missilePos.DistanceTo(ship.GlobalPosition), 50f);
+                float rcs = ShipRcsFrom(ship, missilePos);
+                // Radar return strength proportional to RCS / R^4
+                float ret = rcs / Mathf.Pow(d / 1000f, 4f);
+                if (ret > bestReturn)
+                {
+                    bestReturn = ret;
+                    best = ship;
+                    bestScore = d;
+                }
+            }
+
+            // Home-On-Jam fallback: if active radar acquired nothing and HOJ is enabled, lock the strongest RadarSeeker jammer in cone
+            if (best == null && homeOnJam && s.AllowHomeOnJam)
+            {
+                float bestJam = 0f;
+                var vr = VisionRules.Load();
+                foreach (var j in Jammer.All)
+                {
+                    if (!GodotObject.IsInstanceValid(j) || !j.Working) continue;
+                    Ship jShip = j.Ship;
+                    if (jShip == null || !GodotObject.IsInstanceValid(jShip) || jShip.Sunk) continue;
+                    if (launcher != null && jShip == launcher) continue;
+                    if (s.IgnoreOwnSide && launchSide >= 0 && jShip.Side == launchSide) continue;
+                    var js = j.Settings;
+                    if (!js.Works(EwBand.RadarSeeker)) continue;
+                    Vector3 rel = jShip.GlobalPosition - missilePos;
+                    float d = rel.Length();
+                    if (d > js.Range) continue;
+                    if (d >= 1f && missileForward.AngleTo(rel / d) > Mathf.DegToRad(coneWidthDeg * 0.5f)) continue;
+                    if (s.SeekerUsesHorizon)
+                    {
+                        if (d > vr.Horizon(Mathf.Max(missilePos.Y, 1f), ShipHeight(jShip), SightBy.Radar)) continue;
+                        if (vr.LandBlocks && Sight.LandBetween(vr, launcher ?? jShip, missilePos, Mathf.Max(missilePos.Y, 1f), jShip.GlobalPosition, ShipHeight(jShip))) continue;
+                    }
+                    float power = js.Strength / Mathf.Max((d / 1000f) * (d / 1000f), 0.1f);
+                    if (power > bestJam)
+                    {
+                        bestJam = power;
+                        best = jShip;
+                        bestScore = d;
+                        lockedByHoj = true;
+                    }
+                }
+            }
+            return best;
+        }
+
+        // Passive IIR (NSM): closest to expected point + ATR size-class preference
         var radarRules = RadarRules.Load();
         foreach (var ship in candidates ?? Ship.All)
         {

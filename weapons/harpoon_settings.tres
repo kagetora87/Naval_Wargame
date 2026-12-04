@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="NsmSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/NsmSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Harpoon · RGM-84D"
+SeekerKind = 1
+SeekerType = "ActiveRadar"
+MaxRange = 124000.0
+SeekerOnDistance = 18520.0
+SeekerConeWidth = 90.0
+SeekerRange = 25000.0
+SeekerReferenceRcs = 1000.0
+SeekerJamResistance = 0.25
+SeekerWeatherSensitivity = 1.0
+RequireFirmTrack = true
+AllowCoastingTrack = true
+MinTrackQuality = 0.3
+MaxTrackError = 4000.0
+RejectAirTracks = true
+GuidanceMode = 0
+DatalinkRange = 0.0
+DatalinkInterval = 2.0
+DatalinkJamResistance = 0.0
+DatalinkMinQuality = 0.2
+UseNetworkTracks = false
+SeekerUsesWeather = true
+SeekerUsesHorizon = true
+SeekerMatchSize = false
+SizeMismatchPenalty = 0.0
+IgnoreOwnSide = false
+LockConfirmTime = 0.4
+ReacquireOnLoss = true
+AimpointSpread = 22.0
+AimpointVerticalSpread = 1.5
+AllowPopUp = true
+DefaultTerminalProfile = 0
+PopUpStartDistance = 1800.0
+PopUpApexHeight = 95.0
+AllowBol = true
+BolEnableDistance = 12000.0
+AllowHomeOnJam = true
+DefaultHomeOnJam = true
+WarheadFile = "res://weapons/warheads/harpoon_warhead.tres"

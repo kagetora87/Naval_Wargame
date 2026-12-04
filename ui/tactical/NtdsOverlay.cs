@@ -30,6 +30,7 @@ public partial class NtdsOverlay : Control
     public Func<bool> IsWaypointMode;
     public Func<IReadOnlyList<Vector3>> GetWaypoints;
     public Func<RadarTrack> GetMissionTrack;
+    public Func<(bool active, Vector3 dir, float enableDist, float destructRange)> GetBolPreview;
 
     public event Action<Ship> OwnShipClicked;
     public event Action<RadarTrack> TrackClicked;
@@ -145,8 +146,11 @@ public partial class NtdsOverlay : Control
         RadarTrack missionTrack = GetMissionTrack?.Invoke();
         Font font = ThemeDB.FallbackFont;
 
-        // 1. Fire mission route preview (drawn underneath symbols)
-        if (ownShip != null && IsInstanceValid(ownShip) && missionTrack != null)
+        // 1. Fire mission route preview (RBL or BOL, drawn underneath symbols)
+        var bol = GetBolPreview != null ? GetBolPreview() : default;
+        if (ownShip != null && IsInstanceValid(ownShip) && bol.active)
+            DrawBolRoute(ownShip, bol.dir, bol.enableDist, bol.destructRange, GetWaypoints?.Invoke(), font);
+        else if (ownShip != null && IsInstanceValid(ownShip) && missionTrack != null)
             DrawMissionRoute(ownShip, missionTrack, GetWaypoints?.Invoke(), font);
 
         // 2. Targeting vector line between Selected Own Ship and Selected Track
@@ -357,9 +361,10 @@ public partial class NtdsOverlay : Control
         if (selected)
             DrawCornerBrackets(pt, r + 7f, 6f, Colors.White, 2.0f);
 
-        // Track ID & status tag
+        // Track ID & status tag (show [EMIT] when an active-radar missile is emitting)
         string stateTag = t.State == TrackState.Tentative ? " ?" : t.State == TrackState.Coasting ? " CST" : "";
-        DrawString(font, pt + new Vector2(r + 7f, -4f), $"{t.Name}{stateTag}", HorizontalAlignment.Left, -1, 11, selected ? Colors.White : c);
+        string emitTag = t.Echo?.Body is Weapons.Missile em && em.EmittingRadar ? " [EMIT]" : "";
+        DrawString(font, pt + new Vector2(r + 7f, -4f), $"{t.Name}{stateTag}{emitTag}", HorizontalAlignment.Left, -1, 11, selected ? Colors.White : c);
         string sub = t.Category == TrackCategory.Unknown ? $"Q:{t.Quality * 100f:0}%"
             : $"{t.Category.ToString().ToUpper()[..3]}/{t.Size.ToString().ToUpper()[..3]} · {speed * 1.94384f:0}kn";
         DrawString(font, pt + new Vector2(r + 7f, 9f), sub, HorizontalAlignment.Left, -1, 10, S.TextMuted);
@@ -405,6 +410,48 @@ public partial class NtdsOverlay : Control
             DrawLine(ip2 + new Vector2(-x, -x), ip2 + new Vector2(x, x), S.Hostile, 1.8f, true);
             DrawLine(ip2 + new Vector2(x, -x), ip2 + new Vector2(-x, x), S.Hostile, 1.8f, true);
             DrawString(font, ip2 + new Vector2(9f, 4f), "IP", HorizontalAlignment.Left, -1, 10, S.Hostile);
+        }
+    }
+
+    private void DrawBolRoute(Ship ownShip, Vector3 dir, float enableDist, float destructRange, IReadOnlyList<Vector3> waypoints, Font font)
+    {
+        var pts3d = new List<Vector3> { ownShip.GlobalPosition with { Y = 0f } };
+        if (waypoints != null)
+            foreach (var wp in waypoints) pts3d.Add(wp with { Y = 0f });
+        float wpLen = FireMissionPlanner.ComputeWaypointChainLength(ownShip.GlobalPosition, waypoints);
+        Vector3 last = pts3d[^1];
+        float remEnable = Mathf.Max(enableDist - wpLen, 0f);
+        float remDestruct = Mathf.Max(destructRange - wpLen, 1000f);
+        Vector3 enablePt = last + dir * remEnable;
+        Vector3 endPt = last + dir * remDestruct;
+
+        // Draw waypoint legs
+        for (int i = 0; i < pts3d.Count - 1; i++)
+            if (Project(pts3d[i] + Vector3.Up * 6f, out Vector2 a) && Project(pts3d[i + 1] + Vector3.Up * 6f, out Vector2 b))
+                DrawDashedLine(a, b, S.RouteCyan, 1.8f, 10f);
+
+        // Blind leg to seeker enable, then active amber corridor to destruct range
+        if (remEnable > 50f && Project(last + Vector3.Up * 6f, out Vector2 s1) && Project(enablePt + Vector3.Up * 6f, out Vector2 s2))
+            DrawDashedLine(s1, s2, S.RouteCyan, 1.6f, 8f);
+        if (Project(enablePt + Vector3.Up * 6f, out Vector2 e1) && Project(endPt + Vector3.Up * 6f, out Vector2 e2))
+        {
+            DrawLine(e1, e2, new Color(S.Unknown.R, S.Unknown.G, S.Unknown.B, 0.28f), 5f, true);
+            DrawDashedLine(e1, e2, S.Unknown, 2f, 10f);
+            DrawString(font, e1 + new Vector2(8f, -6f), "SEEKER ON", HorizontalAlignment.Left, -1, 10, S.Unknown);
+            DrawString(font, e2 + new Vector2(8f, 4f), "DESTRUCT", HorizontalAlignment.Left, -1, 10, S.Hostile);
+        }
+
+        if (waypoints != null)
+        {
+            for (int i = 0; i < waypoints.Count; i++)
+            {
+                if (!Project(waypoints[i] + Vector3.Up * 6f, out Vector2 wp)) continue;
+                const float r = 7f;
+                Vector2[] d = { wp + new Vector2(0, -r), wp + new Vector2(r, 0), wp + new Vector2(0, r), wp + new Vector2(-r, 0), wp + new Vector2(0, -r) };
+                DrawColoredPolygon(d[..4], new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.25f));
+                DrawPolyline(d, S.RouteCyan, 1.8f, true);
+                DrawString(font, wp + new Vector2(10f, 4f), $"WP{i + 1}", HorizontalAlignment.Left, -1, 10, S.RouteCyan);
+            }
         }
     }
 

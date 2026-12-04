@@ -23,6 +23,8 @@ public partial class NsmLauncher : Node
 {
     public Ship Ship;
     public Node World;
+    /// <summary>Weapon settings for missiles fired from this launcher (NSM by default, or Harpoon).</summary>
+    public NsmSettings WeaponSettings = NsmSettings.Default;
     public const float CanisterLength = 4.27f;
     /// <summary>Order to ignition (s): the alarm sounds on the order, the cover opens 1.5 s before ignition.</summary>
     public const float OrderToIgnition = 5f;
@@ -69,34 +71,65 @@ public partial class NsmLauncher : Node
         return a.Normalized();
     }
 
-    /// <summary>Can this launcher fire an NSM at <paramref name="track"/> under the current track-cueing rules?</summary>
+    /// <summary>Can this launcher fire an RBL missile at <paramref name="track"/> under the current track-cueing rules?</summary>
     public LaunchCheck CanFire(RadarTrack track)
     {
         if (Ship == null || Ship.Sunk) return LaunchCheck.Deny("launcher ship sunk");
         if (NextCell() == null) return LaunchCheck.Deny("no ready cells");
-        return NsmGuidance.CanFireOn(NsmSettings.Default, track, Ship.GlobalPosition);
+        return NsmGuidance.CanFireOn(WeaponSettings ?? NsmSettings.Default, track, Ship.GlobalPosition);
     }
 
-    /// <summary>Opens the cover, then launches on a radar track (sensor-to-track pairing). Returns null if the track
-    /// fails the launch gate or the cell is already fired.</summary>
-    public async Task<Missile> Fire(Cell c, RadarTrack track, IEnumerable<Vector3> waypoints, float seed = 0f, MissileGuidanceMode? mode = null)
+    /// <summary>Opens the cover, then launches in RBL mode on a radar track. Returns null if denied.</summary>
+    public async Task<Missile> Fire(
+        Cell c,
+        RadarTrack track,
+        IEnumerable<Vector3> waypoints,
+        float seed = 0f,
+        MissileGuidanceMode? mode = null,
+        MissileTerminalProfile? profile = null,
+        bool? homeOnJam = null,
+        float? seekerOnDistance = null)
     {
         if (c == null || c.Fired) return null;
-        var check = NsmGuidance.CanFireOn(NsmSettings.Default, track, Ship.GlobalPosition);
+        var ws = WeaponSettings ?? NsmSettings.Default;
+        var check = NsmGuidance.CanFireOn(ws, track, Ship.GlobalPosition);
         if (!check.Allowed)
         {
             GD.Print($"NsmLauncher: launch on {track?.Name ?? "null"} denied ({check.Reason})");
             return null;
         }
-        return await FireCore(c, null, track, waypoints, seed, mode);
+        return await FireCore(c, null, track, waypoints, seed, mode, profile, homeOnJam, seekerOnDistance, null, 0f, 0f);
     }
 
-    /// <summary>Opens the cover, then launches (legacy direct-target overload for visual/capture tests). Returns the
-    /// missile once it is out of the tube.</summary>
-    public Task<Missile> Fire(Cell c, Ship target, IEnumerable<Vector3> waypoints, float seed = 0f) =>
-        FireCore(c, target, null, waypoints, seed, null);
+    /// <summary>Opens the cover, then launches in Bearing-Only Launch (BOL) mode down <paramref name="bearingDir"/>.</summary>
+    public async Task<Missile> FireBol(
+        Cell c,
+        Vector3 bearingDir,
+        float enableDistance,
+        float destructRange,
+        IEnumerable<Vector3> waypoints,
+        float seed = 0f,
+        MissileTerminalProfile? profile = null,
+        bool? homeOnJam = null)
+    {
+        if (c == null || c.Fired) return null;
+        var ws = WeaponSettings ?? NsmSettings.Default;
+        if (!ws.AllowBol)
+        {
+            GD.Print($"NsmLauncher: BOL launch denied ({ws.ShortName} does not support BOL)");
+            return null;
+        }
+        return await FireCore(c, null, null, waypoints, seed, MissileGuidanceMode.FireAndForget, profile, homeOnJam, null, bearingDir, enableDistance, destructRange);
+    }
 
-    private async Task<Missile> FireCore(Cell c, Ship target, RadarTrack track, IEnumerable<Vector3> waypoints, float seed, MissileGuidanceMode? mode)
+    /// <summary>Opens the cover, then launches (legacy direct-target overload for visual/capture tests).</summary>
+    public Task<Missile> Fire(Cell c, Ship target, IEnumerable<Vector3> waypoints, float seed = 0f) =>
+        FireCore(c, target, null, waypoints, seed, null, null, null, null, null, 0f, 0f);
+
+    private async Task<Missile> FireCore(
+        Cell c, Ship target, RadarTrack track, IEnumerable<Vector3> waypoints, float seed,
+        MissileGuidanceMode? mode, MissileTerminalProfile? profile, bool? homeOnJam, float? seekerOnDistance,
+        Vector3? bolDir, float bolEnable, float bolDestruct)
     {
         if (c == null || c.Fired) return null;
         c.Fired = true;
@@ -127,7 +160,7 @@ public partial class NsmLauncher : Node
             ColorEnd = new Color(0.8f, 0.8f, 0.78f), VisibleRadius = 20f,
         }, mouth, along, "Igniter");
         await Wait(0.1f);
-        return Launch(c, target, track, waypoints, seed, mode);
+        return Launch(c, target, track, waypoints, seed, mode, profile, homeOnJam, seekerOnDistance, bolDir, bolEnable, bolDestruct);
     }
 
     private async Task Wait(float s) => await ToSignal(GetTree().CreateTimer(s, false), SceneTreeTimer.SignalName.Timeout);
@@ -137,8 +170,12 @@ public partial class NsmLauncher : Node
         if (c.Cover != null) c.Cover.Basis = c.CoverRest * new Basis(Vector3.Right, Mathf.DegToRad(110f * open01));
     }
 
-    private Missile Launch(Cell c, Ship target, RadarTrack track, IEnumerable<Vector3> waypoints, float seed, MissileGuidanceMode? mode)
+    private Missile Launch(
+        Cell c, Ship target, RadarTrack track, IEnumerable<Vector3> waypoints, float seed,
+        MissileGuidanceMode? mode, MissileTerminalProfile? profile, bool? homeOnJam, float? seekerOnDistance,
+        Vector3? bolDir, float bolEnable, float bolDestruct)
     {
+        var ws = WeaponSettings ?? NsmSettings.Default;
         Vector3 dir = Axis(c);
         Vector3 mouth = c.Mouth.GlobalPosition;
         Vector3 rear = mouth - dir * CanisterLength;
@@ -148,22 +185,29 @@ public partial class NsmLauncher : Node
         // the missile: nose 0.2 m inside the mouth, tail (body) 3.06 m behind it
         Vector3 nose = mouth - dir * 0.2f;
         var m = Missile.Create(new Transform3D(Basis.LookingAt(dir, Vector3.Up), nose - dir * 3.06f));
+        m.Name = ws.ShortName;
+        m.ApplySettings(ws);
         m.TubeLength = 4.08f + 0.2f;
         m.TubeFrame = c.Mouth;
-        if (track != null)
-            m.CueFromTrack(track, Ship, mode);
+        if (bolDir is Vector3 bd)
+            m.CueBol(bd, bolEnable, bolDestruct, Ship, ws);
+        else if (track != null)
+            m.CueFromTrack(track, Ship, mode, ws);
         else
         {
             m.Target = target;
             m.LauncherShip = Ship;
             m.LaunchSide = Ship.Side;
         }
+        if (profile is MissileTerminalProfile tp && ws.AllowPopUp) m.TerminalProfile = tp;
+        if (homeOnJam is bool hoj && ws.AllowHomeOnJam) m.HomeOnJam = hoj;
+        if (seekerOnDistance is float sod) m.SeekerOnDistance = sod;
         m.CarrierVelocity = shipVel;
         m.Seed = seed;
         if (waypoints != null) m.Waypoints.AddRange(waypoints);
         World.AddChild(m);
-        var warhead = NsmSettings.Default.Warhead;
-        m.Impact = (ms, at, d, hit) => Explosion.At(World, at, d, hit ? (ms.LockedShip ?? target) : null, warhead: warhead);
+        var warhead = ws.Warhead;
+        m.Impact = (ms, at, d, hit) => Explosion.At(World, at, d, hit ? (ms.StruckShip ?? ms.LockedShip ?? target) : null, warhead: warhead);
 
         Basis along = Explosion.BasisFromY(dir);
         Basis backward = Explosion.BasisFromY(-dir);

@@ -131,7 +131,7 @@ public partial class OceanTest : Node3D
             {
                 Name = "TacticalHud",
                 CameraRig = _rig,
-                FindNsmLauncher = sh => sh == _ships[Lcs2Index] ? _nsm : null,
+                FindNsmLauncher = sh => sh == _ships[Lcs2Index] ? _nsm : sh == _harpoonShip ? _harpoon : null,
             };
             AddChild(_tacticalHud);
             _tacticalHud.SelectOwnShip(_ships[Lcs2Index]);

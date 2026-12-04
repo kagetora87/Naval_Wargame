@@ -60,6 +60,7 @@ public partial class TuningScreen : CanvasLayer
         if (OS.GetCmdlineUserArgs().Contains("--radar-selftest")) { Callable.From(() => Radar.RadarSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--radar-fill")) { Callable.From(() => Radar.RadarSelfTest.Fill(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--nsm-selftest")) { Callable.From(() => Nsm.NsmSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--harpoon-selftest")) { Callable.From(() => Nsm.HarpoonSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--nsm-fill")) { Callable.From(() => Nsm.NsmSelfTest.Fill(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--ui-selftest")) { Callable.From(() => Ui.TacticalUiSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mobility-fill")) { Callable.From(() => Mobility.MobilitySelfTest.Fill(GetTree())).CallDeferred(); return; }

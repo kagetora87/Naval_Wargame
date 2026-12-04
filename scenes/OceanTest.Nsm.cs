@@ -15,8 +15,8 @@ namespace NavalWargame.Scenes;
 /// </summary>
 public partial class OceanTest
 {
-    private NsmLauncher _nsm;
-    private Ship _nsmTarget;
+    private NsmLauncher _nsm, _harpoon;
+    private Ship _nsmTarget, _harpoonShip;
 
     private void SetupNsm()
     {
@@ -56,6 +56,33 @@ public partial class OceanTest
         _nsmTarget.Prewarm(20f);
         _wakes.AddShip(_nsmTarget);
         GD.Print($"NSM target at {best} (path clear: {bestScore < 1000f})");
+
+        // Secondary friendly test ship: LCS_Harpoon, offset ~1.4 km away from the main fleet on clear water,
+        // fitted with Harpoon active-radar missiles (reusing NSM rack/body visuals for now).
+        bool interactive = !OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--capture") || a.StartsWith("--fps") || a == "--flythrough" || a == "--tree-clip");
+        if (interactive)
+        {
+            Vector3 stbd = f.Cross(Vector3.Up).Normalized();
+            Vector3 hPos = shooter.GlobalPosition + (-f * 900f + port * 1200f);
+            if (_islands.HeightAt(new Vector2(hPos.X, hPos.Z)) > -8f)
+                hPos = shooter.GlobalPosition + (-f * 900f + stbd * 1200f);
+            _harpoonShip = new Ship
+            {
+                Name = "LCS_Harpoon", Position = hPos, HeadingDeg = shooter.HeadingDeg, Length = 127.4f, Beam = 22f, Draft = 4.5f, Speed = 11f,
+                ModelPath = "res://assets/ships/lcs2/lcs2.gltf", Ocean = _ocean, Islands = _islands,
+                HullClassPath = "res://ships/hulls/lcs2/lcs2_hull.tres",
+                MobilityPath = "res://ships/mobility/lcs2_mobility.tres",
+                VisionPath = "res://ships/vision/classes/lcs2_vision.tres",
+                RadarPath = "res://sensors/radar/classes/lcs2_radar.tres",
+                Side = 0, Metal = Weapons.Damage.HullMetal.Aluminium,
+            };
+            AddChild(_harpoonShip);
+            _harpoonShip.Prewarm(20f);
+            _wakes.AddShip(_harpoonShip);
+            _harpoon = new NsmLauncher { Ship = _harpoonShip, World = this, WeaponSettings = NsmSettings.Harpoon, Name = "HarpoonLauncher" };
+            AddChild(_harpoon);
+            GD.Print($"LCS_Harpoon spawned at {hPos} with {NsmSettings.Harpoon.DisplayName}");
+        }
         if (System.Environment.GetEnvironmentVariable("NSM_NOLAND") == "1")
         {
             // Cloud (software GPU) review runs: land and trees cost minutes per frame there, and the missile
