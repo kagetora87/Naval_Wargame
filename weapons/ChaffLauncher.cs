@@ -254,14 +254,21 @@ public partial class ChaffLauncher : Node, IDefence
             Draw = F.Draw.Fireball, Heat = 10f, HeatBias = 0.3f, VisibleRadius = 60f, EmitTime = 0.03f, FixedFps = 60, SoftDistance = 0.3f, MinAngle = 0.001f,
         }, mouth + dir * 0.15f, along, "ChaffMuzzleFire");
         F.Light(World, mouth + dir * 0.6f, new Color(1f, 0.82f, 0.55f), 4f, 6f, 0.05f, 0.12f);
+        // a ragged 1.2 m flame tongue as a mesh, drawn on the firing frame itself
+        var tongue = F.Flame(9f, new Color(1f, 0.95f, 0.75f), new Color(1f, 0.75f, 0.35f), new Color(1f, 0.6f, 0.19f), 0f);
+        tongue.Scale = new Vector3(0.22f, 0.22f, 1.2f);
+        var holder = new Node3D { Name = "ChaffFlash", TopLevel = true, Transform = new Transform3D(Basis.LookingAt(-dir, Mathf.Abs(dir.Y) > 0.99f ? Vector3.Forward : Vector3.Up), mouth) };
+        holder.AddChild(tongue);
+        World.AddChild(holder);
+        F.FreeAfter(holder, 0.09f);
         // propellant smoke: a grey-white jet along the axis, slowing hard, rolling into a 3-4 m ball that the
         // relative wind carries aft; gone in about 3 s
         F.Burst(World, new F.Spec
         {
-            Amount = 14, LifeMin = 2.2f, LifeMax = 3.2f, EmitBox = new Vector3(0.12f, 0, 0), Direction = Vector3.Up, Spread = 12f,
-            SpeedMin = 6f, SpeedMax = 16f, Tau = 0.3f, Wind = wind, RiseStart = 0.3f, RiseEnd = 0.4f, Swirl = 0.4f,
-            SizeStart = 0.5f, SizeEnd = 3.2f, SizeRand = 0.3f, GrowthPow = 3f, FadeIn = 0.02f, FadeOut = 0.75f, Opacity = 0.6f,
-            ColorStart = new Color(0.85f, 0.85f, 0.82f), ColorEnd = new Color(0.86f, 0.86f, 0.84f), Translucency = 0.45f,
+            Amount = 9, LifeMin = 2f, LifeMax = 3f, EmitBox = new Vector3(0.08f, 0, 0), Direction = Vector3.Up, Spread = 8f,
+            SpeedMin = 5f, SpeedMax = 15f, Tau = 0.25f, Wind = wind, RiseStart = 0.2f, RiseEnd = 0.3f, Swirl = 0.3f,
+            SizeStart = 0.35f, SizeEnd = 2f, SizeRand = 0.3f, GrowthPow = 3f, FadeIn = 0.02f, FadeOut = 0.8f, Opacity = 0.45f,
+            ColorStart = new Color(0.68f, 0.68f, 0.66f), ColorEnd = new Color(0.74f, 0.74f, 0.72f), Translucency = 0.45f, Roundness = 0.3f,
             Velocity = shipVel, Inherit = 0.15f, VisibleRadius = 600f, EmitTime = 0.08f, SoftDistance = 0.5f, MinAngle = 0.003f,
         }, mouth + dir * 0.3f, along, "ChaffLaunchSmoke");
     }
@@ -309,12 +316,12 @@ public partial class ChaffLauncher : Node, IDefence
     }
 }
 
-/// <summary>Sounds for chaff. No dedicated recordings yet: the launch reuses the NSM launch takes pitched up and
-/// short (a mortar "thunk"), the burst the detonation takes pitched up and quiet (a dull pop).</summary>
+/// <summary>Sounds for chaff. The burst is Takeru's take (Generated Assets/Sounds/chaff1.mp3 -> chaff_burst_1.ogg).
+/// No launch recording yet: it reuses the NSM launch takes pitched up and short (a mortar "thunk").</summary>
 public static class ChaffSfx
 {
     public static readonly Sfx.Def Launch = new() { Takes = Sfx.Launch.Takes, Db = -10f, UnitSize = 45f, MaxDistance = 2500f, Pitch = 2.1f, PitchRand = 0.05f };
-    public static readonly Sfx.Def Burst = new() { Takes = Sfx.Detonation.Takes, Db = -16f, UnitSize = 40f, MaxDistance = 2500f, Pitch = 1.9f, PitchRand = 0.06f };
+    public static readonly Sfx.Def Burst = new() { Takes = new[] { "chaff_burst_1.ogg" }, Db = -2f, UnitSize = 70f, MaxDistance = 3000f, PitchRand = 0.04f };
 }
 
 /// <summary>A chaff cartridge in flight: the tube's own cartridge model on a ballistic arc (inherits the ship's

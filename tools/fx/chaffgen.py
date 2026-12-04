@@ -59,6 +59,11 @@ def wisp(n, seed):
     d *= np.clip((1.05 - r - edge + 0.25) * 2.0, 0, 1)         # ragged, torn outline
     d = gaussian_filter(d, 1.2)
     d = np.clip(d / max(d.max(), 1e-4), 0, 1) ** 1.25
+    # hard guarantee: zero well inside the card edge (any alpha left at the border shows as a square once
+    # dozens of cards overlap)
+    rr = np.sqrt(x * x + y * y)
+    win = np.clip((0.95 - rr) / 0.4, 0, 1)
+    d *= win * win * (3 - 2 * win)
     # normal from the density "height", cavity shade from local thickness
     h = gaussian_filter(d, 4.0)
     gy, gx = np.gradient(h)

@@ -54,14 +54,14 @@ public partial class ChaffCloud : Node3D, IDecoy
         {
             Amount = 8, LifeMin = 1.6f, LifeMax = 2.4f, EmitBox = new Vector3(0.6f, 0, 0), Spread = 180f, SpeedMin = 4f, SpeedMax = 9f,
             Tau = 0.25f, Wind = _wind, SizeStart = 3.5f, SizeEnd = 8f, SizeRand = 0.3f, GrowthPow = 3f, FadeIn = 0.02f, FadeOut = 0.7f,
-            Opacity = 0.7f, ColorStart = new Color(0.55f, 0.55f, 0.53f), ColorEnd = new Color(0.62f, 0.62f, 0.6f), Translucency = 0.4f,
+            Opacity = 0.55f, ColorStart = new Color(0.6f, 0.6f, 0.58f), ColorEnd = new Color(0.7f, 0.7f, 0.68f), Translucency = 0.4f,
             VisibleRadius = 2500f, EmitTime = 0.05f, MinAngle = 0.003f, SoftDistance = 1f,
         }, GlobalPosition, default, "ChaffBurstSmoke");
 
         // fibre bundles opening: short bright hairline streaks flung out in the first moments
         F.Burst(world, new F.Spec
         {
-            Amount = 48, LifeMin = 0.35f, LifeMax = 0.6f, EmitBox = new Vector3(0.5f, 0, 0), Spread = 180f, SpeedMin = 18f, SpeedMax = 34f,
+            Amount = 90, LifeMin = 0.4f, LifeMax = 0.7f, EmitBox = new Vector3(0.5f, 0, 0), Spread = 180f, SpeedMin = 18f, SpeedMax = 34f,
             Tau = 0.3f, Wind = _wind, SizeStart = 0.05f, SizeEnd = 0.03f, AlignVelocity = true, Stretch = 0.06f, Draw = F.Draw.Spark,
             Intensity = 5f, CoolTime = 10f, HotColor = new Color(1f, 0.98f, 0.92f), ColdColor = new Color(0.85f, 0.9f, 1f),
             VisibleRadius = 2500f, EmitTime = 0.05f, FixedFps = 60, MinAngle = 0.0009f,
@@ -69,52 +69,69 @@ public partial class ChaffCloud : Node3D, IDecoy
 
         // haze body: torn silvery wisps, thrown out fast and stopped by the air (distance ~ speed x tau), then
         // growing slowly; thin (see-through), fading from ~3/4 of the hang time
-        float tau = bloom * 0.3f;
-        var haze = F.Make(new F.Spec
+        float tau = bloom * 0.22f;
+        // 2-3 lobes of different size, offset across the burst, so the outline is lumpy, not one round puff
+        var rng = new RandomNumberGenerator();
+        rng.Randomize();
+        var lobes = new System.Collections.Generic.List<F.Emitter>();
+        Vector3 side = along.X.Normalized(), fwd = along.Y.Normalized();
+        (Vector3 off, float k)[] plan =
         {
-            Amount = 60, LifeMin = hang * 0.92f, LifeMax = hang * 1.02f, EmitBox = new Vector3(w * 0.15f, 0, 0), Spread = 180f,
-            SpeedMin = w * 0.1f / tau, SpeedMax = w * 0.45f / tau, Tau = tau, Wind = _wind, RiseStart = -sink, RiseEnd = -sink,
-            Swirl = 0.35f, Turb = 0.4f, TurbScale = 18f,
-            SizeStart = w * 0.25f, SizeEnd = w * 0.5f, SizeRand = 0.35f, GrowthPow = 1.6f, FadeIn = bloom * 0.15f, FadeOut = 0.27f, Opacity = 0.34f,
-            ColorStart = new Color(0.68f, 0.72f, 0.76f), ColorEnd = new Color(0.7f, 0.74f, 0.78f), Roundness = 0.25f, Translucency = 0.6f,
-            Density = 1f, VisibleRadius = 3000f, MinAngle = 0.006f, SoftDistance = 3f, Spin = 0.05f,
-        }, "ChaffHaze");
-        Burst(haze, along);
-        haze.DrawMat.SetShaderParameter("atlas", HazeTex);
-        haze.DrawMat.SetShaderParameter("atlas_grid", 2f);
-        haze.DrawMat.SetShaderParameter("far_boost", Settings.FarBoost);
+            (Vector3.Zero, 1f),
+            (fwd * w * 0.22f + side * w * rng.RandfRange(-0.12f, 0.12f) + Vector3.Up * w * 0.06f, 0.7f),
+            (-fwd * w * 0.18f + side * w * rng.RandfRange(-0.15f, 0.15f) - Vector3.Up * w * 0.05f, 0.6f),
+        };
+        foreach (var (off, k) in plan)
+        {
+            var haze = F.Make(new F.Spec
+            {
+                Amount = (int)(34 * k), LifeMin = hang * 0.95f, LifeMax = hang * 1.03f, EmitBox = new Vector3(w * 0.1f * k, 0, 0), Spread = 180f,
+                SpeedMin = w * 0.08f * k / tau, SpeedMax = w * 0.32f * k / tau, Tau = tau, Wind = _wind, RiseStart = -sink, RiseEnd = -sink,
+                Swirl = 0.35f, Turb = 0.5f, TurbScale = 18f,
+                SizeStart = w * 0.22f * k, SizeEnd = w * 0.45f * k, SizeRand = 0.35f, GrowthPow = 1.6f, FadeIn = bloom * 0.1f, FadeOut = 0.22f, Opacity = 0.36f,
+                // a cool grey-silver: lighter than smoke over the dark sea, still darker than the sunlit sea glitter
+                ColorStart = new Color(0.6f, 0.65f, 0.7f), ColorEnd = new Color(0.64f, 0.68f, 0.72f), Roundness = 0.25f, Translucency = 0.9f,
+                Density = 1f, VisibleRadius = 3000f, MinAngle = 0.006f, SoftDistance = 3f, Spin = 0.05f,
+            }, "ChaffHaze");
+            Burst(haze, along, off);
+            haze.DrawMat.SetShaderParameter("atlas", HazeTex);
+            haze.DrawMat.SetShaderParameter("atlas_grid", 2f);
+            haze.DrawMat.SetShaderParameter("far_boost", Settings.FarBoost);
+            lobes.Add(haze);
+        }
 
         // glints: fibre clumps, dense in the core, sparse and sinking faster at the edge; half gone by 25 s
         var glints = F.Make(new F.Spec
         {
-            Amount = 3200, LifeMin = hang * 0.5f, LifeMax = hang * 1.05f, EmitBox = new Vector3(w * 0.06f, 0, 0), Spread = 180f,
+            Amount = 3600, LifeMin = hang * 0.72f, LifeMax = hang * 1.06f, EmitBox = new Vector3(w * 0.06f, 0, 0), Spread = 180f,
             SpeedMin = w * 0.02f / tau, SpeedMax = w * 0.5f / tau, Tau = tau, Wind = _wind, RiseStart = -sink, RiseEnd = -sink * 2.2f,
             Swirl = 0.5f, Turb = 0.4f, TurbScale = 18f, SizeStart = 0.07f, SizeEnd = 0.07f, SizeRand = 0.3f, FadeIn = 0.05f, FadeOut = 0.2f,
             Opacity = 1f, VisibleRadius = 3000f, Spin = 0f,
         }, "ChaffGlints");
         glints.DrawMat = GlintMaterial(Settings.FarBoost);
         ((QuadMesh)glints.DrawPass1).Material = glints.DrawMat;
-        Burst(glints, along);
-        _emitters = new[] { haze, glints };
+        Burst(glints, along, Vector3.Zero);
+        lobes.Add(glints);
+        _emitters = lobes.ToArray();
     }
 
     private F.Emitter[] _emitters;
 
-    private void Burst(F.Emitter e, Basis along)
+    private void Burst(F.Emitter e, Basis along, Vector3 offset)
     {
         e.OneShot = true;
         e.Explosiveness = 1f;
-        AddChildTopLevel(e, along);
+        AddChildTopLevel(e, along, offset);
         e.Restart();
         e.Emitting = true;
     }
 
     /// <summary>Emitters sit in the world (world-space particles), not under the drifting node.</summary>
-    private void AddChildTopLevel(Node3D n, Basis along)
+    private void AddChildTopLevel(Node3D n, Basis along, Vector3 offset)
     {
         GetParent().AddChild(n);
-        // stretch the throw ~1.2x along the cartridge's flight, flatten it a little (40 x 40 x 25 m)
-        n.GlobalTransform = new Transform3D(along * Basis.FromScale(new Vector3(1f, 1.2f, 1f)), GlobalPosition);
+        // stretch the throw ~1.2x along the cartridge's flight
+        n.GlobalTransform = new Transform3D(along * Basis.FromScale(new Vector3(1f, 1.2f, 1f)), GlobalPosition + offset);
     }
 
     public static ShaderMaterial GlintMaterial(float farBoost)
@@ -163,25 +180,26 @@ public partial class ChaffCloud : Node3D, IDecoy
         Basis along = Explosion.BasisFromY(dir);
         float fade = 1f - Mathf.Clamp((Age - Settings.HangTime * 0.73f) / (Settings.HangTime * 0.27f), 0f, 1f);
         // the stirred fibres lie along the tunnel through the cloud: spread them along the path's last ~30 m
-        for (int k = 0; k < 3; k++)
+        for (int k = 0; k < 4; k++)
         {
-            Vector3 p = at - dir * (6f + 12f * k);
+            Vector3 p = at - dir * (4f + 10f * k);
             F.Burst(world, new F.Spec
             {
-                Amount = 7, LifeMin = 3f, LifeMax = 4.5f, EmitBox = new Vector3(2.5f, 0, 0), Direction = Vector3.Up, Spread = 25f,
-                SpeedMin = 8f, SpeedMax = 20f, Tau = 0.7f, Wind = _wind, Swirl = 1.2f, SizeStart = 3f, SizeEnd = 9f, GrowthPow = 2f,
-                FadeIn = 0.05f, FadeOut = 0.6f, Opacity = 0.3f * fade, ColorStart = new Color(0.8f, 0.83f, 0.86f), ColorEnd = new Color(0.8f, 0.83f, 0.86f),
+                Amount = 10, LifeMin = 3.5f, LifeMax = 5f, EmitBox = new Vector3(3f, 0, 0), Direction = Vector3.Up, Spread = 30f,
+                SpeedMin = 10f, SpeedMax = 26f, Tau = 0.8f, Wind = _wind, Swirl = 1.6f, SizeStart = 4f, SizeEnd = 12f, GrowthPow = 2f,
+                FadeIn = 0.05f, FadeOut = 0.6f, Opacity = 0.5f * fade, ColorStart = new Color(0.8f, 0.83f, 0.86f), ColorEnd = new Color(0.8f, 0.83f, 0.86f),
                 Roundness = 0.25f, Translucency = 0.6f, VisibleRadius = 3000f, EmitTime = 0.05f, MinAngle = 0.004f, SoftDistance = 2f,
             }, p, along, "ChaffWake").DrawMat.SetShaderParameter("atlas", HazeTex);
         }
         var flare = F.Make(new F.Spec
         {
-            Amount = 700, LifeMin = 0.6f, LifeMax = 1.2f, EmitBox = new Vector3(4f, 0, 0), Direction = Vector3.Up, Spread = 40f,
+            Amount = 1400, LifeMin = 0.8f, LifeMax = 1.4f, EmitBox = new Vector3(4f, 0, 0), Direction = Vector3.Up, Spread = 40f,
             SpeedMin = 4f, SpeedMax = 16f, Tau = 0.5f, Wind = _wind, Swirl = 1f, SizeStart = 0.07f, SizeEnd = 0.07f, FadeIn = 0.02f, FadeOut = 0.5f,
             Opacity = fade, VisibleRadius = 3000f, Spin = 0f,
         }, "ChaffFlare");
         flare.DrawMat = GlintMaterial(Settings.FarBoost);
-        flare.DrawMat.SetShaderParameter("intensity", 9f);
+        flare.DrawMat.SetShaderParameter("intensity", 45f);
+        flare.DrawMat.SetShaderParameter("sharpness", 0.25f);
         ((QuadMesh)flare.DrawPass1).Material = flare.DrawMat;
         flare.OneShot = true;
         flare.Explosiveness = 0.9f;

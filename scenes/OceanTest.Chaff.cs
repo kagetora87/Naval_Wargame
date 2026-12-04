@@ -96,7 +96,7 @@ public partial class OceanTest
                     if (other) m.SeekerType = "Test: not on the chaff list";
                     m.MaxRange = (fast ? 11000f : 7000f) + 5000f;    // short fuel so a lured missile splashes within the run
                     m.Impact = (ms, at, d, h) => hit = h;
-                    m.Ditched = (ms, at) => { ditch = true; ditchAt.Add(at.DistanceTo(s.GlobalPosition)); Splash.Water(this, at, 1.6f); };
+                    m.Ditched = (ms, at) => { ditch = true; ditchAt.Add(at.DistanceTo(s.GlobalPosition)); Splash.Water(this, at, 0.7f); };
                     if (run == "path") m.Log = new System.Text.StringBuilder("t,x,y,z,glat,phase,speed,bank\n");
                     float closest = 1e9f;
                     float t0 = _gameT;
@@ -206,7 +206,7 @@ public partial class OceanTest
             m.MaxRange = r0 + 1300f;                     // short fuel so the splash comes ~1 km past the cloud
             Vector3 ditchAt = Vector3.Zero;
             float ditchT = -1f;
-            m.Ditched = (ms, at) => { ditchAt = at; ditchT = _gameT; Splash.Water(this, at, 1.6f); };
+            m.Ditched = (ms, at) => { ditchAt = at; ditchT = _gameT; Splash.Water(this, at, 0.7f); };
             Vector3 throughAt = Vector3.Zero;
             float throughT = -1f;
             while (clouds.Count == 0) await WaitFrames(1);
@@ -218,9 +218,9 @@ public partial class OceanTest
             Vector3 side = Flat(m.Velocity).Cross(Vector3.Up).Normalized();
             Vector3 mid = (m.GlobalPosition + c.GlobalPosition) * 0.5f;
             if (Want("a")) await CShot($"{tag}_a_lured_wide", (mid + s.GlobalPosition) * 0.5f, YawTo(-side), 1900f, -45f);
-            // the turn: plan view from above as it bends toward the cloud
-            await UntilGame(tl + 3f);
-            if (Want("b") && IsInstanceValid(m)) await CShot($"{tag}_b_turn_top", (m.GlobalPosition + c.GlobalPosition) * 0.5f, YawTo(Flat(m.Velocity)), 1400f, -70f);
+            // the turn: from above and behind the missile as it bends toward the cloud
+            await UntilGame(tl + 1.5f);
+            if (Want("b") && IsInstanceValid(m)) await CShot($"{tag}_b_turn_top", m.GlobalPosition + m.Velocity * 0.6f, YawTo(-Flat(m.Velocity) + side * 0.3f), 450f, -55f);
             // approach and the fly-through, near the cloud
             while (IsInstanceValid(m) && m.GlobalPosition.DistanceTo(c.GlobalPosition) > 260f) await WaitFrames(1);
             if (Want("c") && IsInstanceValid(m)) await CShot($"{tag}_c_approach", c.GlobalPosition, YawTo(side + Flat(m.Velocity) * 0.3f), 160f, -8f);
