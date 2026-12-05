@@ -278,13 +278,14 @@ public partial class Helicopter : Node3D
             if (hfScene != null)
             {
                 vis = hfScene.Instantiate<Node3D>();
-                vis.Position = new Vector3(0f, -0.14f, 0f);
+                vis.Position = Vector3.Zero; // Pylon_* empty is placed at the exact tail-origin of light_missile.gltf
+                ConfigureOrdnanceLod(vis);
                 mount.AddChild(vis);
             }
             _hellfirePylons.Add(new PylonSlot { Mount = mount, Visual = vis, Fired = false });
         }
 
-        // Real Mk 54 Lightweight Torpedo on starboard inboard pylon
+        // Real Mk 54 Lightweight Torpedo on starboard inboard BRU-14 pylon
         var r1 = _model.FindChild("Pylon_R1", true, false) as Node3D;
         if (r1 != null)
         {
@@ -292,10 +293,22 @@ public partial class Helicopter : Node3D
             if (!string.IsNullOrEmpty(Settings.Mk54ModelPath) && ResourceLoader.Exists(Settings.Mk54ModelPath) && GD.Load<PackedScene>(Settings.Mk54ModelPath) is PackedScene ts)
             {
                 vis = ts.Instantiate<Node3D>();
-                vis.Position = new Vector3(0f, -0.18f, 0f);
+                vis.Position = Vector3.Zero;
                 r1.AddChild(vis);
             }
             _mk54Pylon = new PylonSlot { Mount = r1, Visual = vis, Fired = false };
+        }
+    }
+
+    private static void ConfigureOrdnanceLod(Node3D root)
+    {
+        foreach (Node n in root.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            var mi = (MeshInstance3D)n;
+            string nm = mi.Name;
+            if (nm.EndsWith("Far")) { mi.VisibilityRangeBegin = 250f; mi.VisibilityRangeEnd = 0f; mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; }
+            else if (nm.EndsWith("Mid")) { mi.VisibilityRangeBegin = 60f; mi.VisibilityRangeEnd = 250f; mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; }
+            else { mi.VisibilityRangeBegin = 0f; mi.VisibilityRangeEnd = 60f; }
         }
     }
 

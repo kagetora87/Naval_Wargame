@@ -89,78 +89,58 @@ def generate_textures():
     u = np.linspace(0, 1, W)[None, :]   # 0 = tail, 1 = nose
     v = np.linspace(0, 1, H)[:, None]   # 0 = belly, 0.25 = stbd, 0.5 = top, 0.75 = port, 1.0 = belly
 
-    # Authentic US Navy tactical two-tone haze grey: FS 36320 upper (~0.36,0.40,0.43), FS 36375 lower (~0.47,0.50,0.53)
-    top_mask = np.clip(1.0 - np.abs(v - 0.5) / 0.28, 0.0, 1.0)
+    # Smooth painted US Navy two-tone haze grey: FS 36320 upper (~0.38,0.41,0.44), FS 36375 lower (~0.48,0.51,0.54)
+    top_mask = np.clip(1.0 - np.abs(v - 0.5) / 0.30, 0.0, 1.0)
     top_mask = top_mask * top_mask * (3 - 2 * top_mask)
 
     alb = np.empty((H, W, 3), np.float32)
-    alb[..., 0] = (0.46 - 0.11 * top_mask) + 0.045 * (n - 0.5)
-    alb[..., 1] = (0.49 - 0.10 * top_mask) + 0.045 * (n - 0.5)
-    alb[..., 2] = (0.52 - 0.09 * top_mask) + 0.045 * (n - 0.5)
+    alb[..., 0] = (0.48 - 0.10 * top_mask) + 0.022 * (n - 0.5)
+    alb[..., 1] = (0.51 - 0.095 * top_mask) + 0.022 * (n - 0.5)
+    alb[..., 2] = (0.54 - 0.09 * top_mask) + 0.022 * (n - 0.5)
 
-    hgt = (n2 - 0.5) * 0.08
-    rough = 0.44 + 0.14 * n - 0.06 * top_mask
-    metal = np.full((H, W), 0.12, np.float32)
+    hgt = (n2 - 0.5) * 0.018
+    rough = 0.42 + 0.08 * n - 0.04 * top_mask
+    metal = np.full((H, W), 0.10, np.float32)
     ao = np.ones((H, W), np.float32)
 
-    # Panel seams (longitudinal stringers + circumferential fuselage frames)
-    for uf in np.linspace(0.06, 0.94, 24):
-        d = np.abs(u - uf)
-        m = np.exp(-(d / 0.00085) ** 2)
-        hgt -= 0.22 * m
-        alb *= (1.0 - 0.16 * m)[..., None]
-        ao *= (1.0 - 0.12 * m)
-        rough += 0.10 * m
+    # Very subtle painted fuselage station breaks only (no heavy quilted weld lines!)
+    for uf in (0.18, 0.36, 0.54, 0.72, 0.86):
+        m = np.abs(u - uf) < 0.00055
+        hgt[np.broadcast_to(m, (H, W))] -= 0.035
+        alb[np.broadcast_to(m, (H, W))] *= 0.986
+    for vf in (0.16, 0.36, 0.64, 0.84):
+        m = np.abs(v - vf) < 0.00050
+        hgt[np.broadcast_to(m, (H, W))] -= 0.025
+        alb[np.broadcast_to(m, (H, W))] *= 0.990
 
-    for vf in np.linspace(0.05, 0.95, 16):
-        d = np.abs(v - vf)
-        m = np.exp(-(d / 0.00085) ** 2)
-        hgt -= 0.18 * m
-        alb *= (1.0 - 0.13 * m)[..., None]
-        ao *= (1.0 - 0.08 * m)
+    # Subtle exhaust soot streaks aft of HIRSS nacelles
+    soot_u = np.clip((u - 0.22) / 0.20, 0.0, 1.0) * np.clip((0.46 - u) / 0.08, 0.0, 1.0)
+    soot_v = np.exp(-((v - 0.39) / 0.04) ** 2) + np.exp(-((v - 0.61) / 0.04) ** 2)
+    soot = np.clip(soot_u * soot_v * (0.55 + 0.45 * n2), 0.0, 0.50)
+    alb *= (1.0 - 0.38 * soot)[..., None]
+    rough = np.clip(rough + 0.20 * soot, 0.15, 0.95)
 
-    # Subtle panel-to-panel tonal variation (real naval salt-air touch-up patches)
-    cell_u = np.floor(u * 24).astype(int)
-    cell_v = np.floor(v * 16).astype(int)
-    rng_p = np.random.default_rng(602)
-    patch = rng_p.uniform(-0.022, 0.022, (17, 25)).astype(np.float32)
-    alb += patch[cell_v, cell_u][..., None]
+    # Matte anti-glare charcoal nose deck in front of windshield (u > 0.81, top v near 0.5)
+    ag = np.clip((u - 0.80) / 0.025, 0.0, 1.0) * np.clip((0.96 - u) / 0.025, 0.0, 1.0) * np.clip(1.0 - np.abs(v - 0.5) / 0.055, 0.0, 1.0)
+    alb = alb * (1.0 - ag)[..., None] + np.array([0.11, 0.12, 0.13], np.float32) * ag[..., None]
+    rough = rough * (1.0 - ag) + 0.78 * ag
 
-    # Rivet rows beside panel seams
-    riv_u = np.sin(u * 24 * math.pi * 12) ** 16
-    riv_v = np.sin(v * 16 * math.pi * 10) ** 16
-    riv_mask = (np.abs(np.sin(u * 24 * math.pi)) < 0.06) * riv_v + (np.abs(np.sin(v * 16 * math.pi)) < 0.06) * riv_u
-    hgt += 0.05 * np.clip(riv_mask, 0.0, 1.0)
-    alb *= (1.0 - 0.04 * np.clip(riv_mask, 0.0, 1.0))[..., None]
-
-    # Exhaust soot streaks aft of HIRSS nacelles (u in 0.22..0.46, upper sides v near 0.36 and 0.64)
-    soot_u = np.clip((u - 0.18) / 0.24, 0.0, 1.0) * np.clip((0.48 - u) / 0.08, 0.0, 1.0)
-    soot_v = np.exp(-((v - 0.38) / 0.045) ** 2) + np.exp(-((v - 0.62) / 0.045) ** 2)
-    soot = np.clip(soot_u * soot_v * (0.65 + 0.55 * n2), 0.0, 0.72)
-    alb *= (1.0 - 0.55 * soot)[..., None]
-    rough = np.clip(rough + 0.28 * soot, 0.15, 0.95)
-
-    # Matte anti-glare black nose deck in front of windshield (u > 0.80, top v near 0.5)
-    ag = np.clip((u - 0.78) / 0.03, 0.0, 1.0) * np.clip((0.97 - u) / 0.03, 0.0, 1.0) * np.clip(1.0 - np.abs(v - 0.5) / 0.075, 0.0, 1.0)
-    alb = alb * (1.0 - ag)[..., None] + np.array([0.07, 0.08, 0.09], np.float32) * ag[..., None]
-    rough = rough * (1.0 - ag) + 0.82 * ag
-
-    # Non-skid dark walkways on upper cabin deck (u in 0.42..0.72, v near 0.46..0.54)
-    walk = np.clip((u - 0.42) / 0.015, 0.0, 1.0) * np.clip((0.72 - u) / 0.015, 0.0, 1.0) * np.clip(1.0 - np.abs(v - 0.5) / 0.05, 0.0, 1.0)
-    alb = alb * (1.0 - 0.65 * walk)[..., None] + np.array([0.14, 0.15, 0.16], np.float32) * (0.65 * walk)[..., None]
-    rough = rough * (1.0 - walk) + 0.88 * walk
+    # Non-skid dark walkways on upper cabin deck
+    walk = np.clip((u - 0.44) / 0.015, 0.0, 1.0) * np.clip((0.70 - u) / 0.015, 0.0, 1.0) * np.clip(1.0 - np.abs(v - 0.5) / 0.045, 0.0, 1.0)
+    alb = alb * (1.0 - 0.55 * walk)[..., None] + np.array([0.16, 0.17, 0.18], np.float32) * (0.55 * walk)[..., None]
+    rough = rough * (1.0 - walk) + 0.85 * walk
 
     # Subtle grime under belly
-    belly = np.clip(1.0 - np.minimum(v, 1.0 - v) / 0.14, 0.0, 1.0)
-    alb *= (1.0 - 0.14 * belly * (0.5 + n))[..., None]
-    ao *= (1.0 - 0.15 * belly)
+    belly = np.clip(1.0 - np.minimum(v, 1.0 - v) / 0.12, 0.0, 1.0)
+    alb *= (1.0 - 0.08 * belly * (0.5 + 0.5 * n))[..., None]
+    ao *= (1.0 - 0.08 * belly)
 
     # Save PBR maps (ORM: R=AO, G=Roughness, B=Metallic)
     alb_path = os.path.join(TEX_DIR, "mh60r_airframe_albedo.png")
     nrm_path = os.path.join(TEX_DIR, "mh60r_airframe_normal.png")
     orm_path = os.path.join(TEX_DIR, "mh60r_airframe_orm.png")
     save_png(alb, alb_path, srgb=True)
-    save_png(normal_from_height(hgt, 2.8), nrm_path, srgb=False)
+    save_png(normal_from_height(hgt, 1.2), nrm_path, srgb=False)
     save_png(np.dstack([np.clip(ao, 0.2, 1.0), np.clip(rough, 0.12, 0.96), np.clip(metal, 0.0, 1.0)]), orm_path, srgb=False)
     return alb_path, nrm_path, orm_path
 
@@ -194,7 +174,7 @@ def make_pbr_mat(name, alb_path, nrm_path, orm_path):
     nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
 
     nmap = nt.nodes.new("ShaderNodeNormalMap")
-    nmap.inputs["Strength"].default_value = 0.85
+    nmap.inputs["Strength"].default_value = 0.35
     nt.links.new(t_nrm.outputs["Color"], nmap.inputs["Color"])
     nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
@@ -397,7 +377,7 @@ def build_mh60r():
     m_tip = make_mat("M_MH60_Tip", (0.88, 0.72, 0.10), roughness=0.35, metallic=0.05)
     m_erosion = make_mat("M_MH60_Erosion", (0.58, 0.60, 0.62), roughness=0.26, metallic=0.80)
     m_glass = make_mat("M_MH60_Glass", (0.03, 0.07, 0.10), roughness=0.06, metallic=0.22)
-    m_mullion = make_mat("M_MH60_Mullion", (0.18, 0.20, 0.22), roughness=0.45, metallic=0.30)
+    m_mullion = make_mat("M_MH60_Mullion", (0.34, 0.37, 0.40), roughness=0.44, metallic=0.14)
     m_interior = make_mat("M_MH60_Interior", (0.06, 0.07, 0.08), roughness=0.85, metallic=0.05)
     m_rubber = make_mat("M_MH60_Tire", (0.06, 0.06, 0.07), roughness=0.88, metallic=0.02)
     m_chrome = make_mat("M_MH60_Chrome", (0.76, 0.78, 0.80), roughness=0.14, metallic=0.95)
@@ -464,74 +444,74 @@ def build_mh60r():
     bm_f.faces.new(rings[-1][1])
     add_obj("Fuselage", bm_f, m_air, root)
 
-    # ---- 2. Flush-conformed Cockpit Canopy, Mullions, Side Windows & Open Starboard Doorway
-    # Build curved windshield surface directly interpolated along the fuselage cockpit slope (y=2.65..3.85)!
+    # ---- 2. Authentic-scale MH-60R Cockpit Canopy, Compact Side Windows & Starboard Doorway
     bm_gl = bmesh.new()
     bm_mul = bmesh.new()
-    # Curved 3-pane front windshield conforming cleanly outside the nose-to-brow loft (zero poke-through!)
+    # Sleek, properly scaled 3-pane MH-60R front windshield (center flat pane + angled pilot/copilot panes)
     ws_rows = [
-        (3.92, 0.90, 1.98),  # bottom edge
-        (3.56, 0.99, 2.22),  # mid curve
-        (2.80, 1.03, 2.57),  # top brow edge
+        (3.70, 0.75, 2.09),  # bottom sill
+        (3.33, 0.80, 2.32),  # mid slope
+        (2.87, 0.81, 2.55),  # top brow
     ]
-    ws_cols = 10
+    ws_cols = 12
     ws_grid = []
     for y_r, hw_r, z_r in ws_rows:
         row = []
         for c in range(ws_cols + 1):
             t = -1.0 + 2.0 * c / ws_cols
-            x = t * hw_r * 0.92
-            y = y_r - (t * t) * 0.20
-            z = z_r - (t * t) * 0.05
+            x = t * hw_r
+            y = y_r - (t * t) * 0.18
+            z = z_r - (t * t) * 0.06
             row.append(bm_gl.verts.new((x, y, z)))
         ws_grid.append(row)
     for r in range(len(ws_grid) - 1):
         for c in range(ws_cols):
             bm_gl.faces.new((ws_grid[r][c], ws_grid[r][c + 1], ws_grid[r + 1][c + 1], ws_grid[r + 1][c]))
 
-    # Crisp metallic mullions framing the windshield (center post + left/right corner posts + top/bottom frames)
-    for c_idx in (0, ws_cols // 2, ws_cols):
-        p0 = ws_grid[0][c_idx].co
-        p1 = ws_grid[1][c_idx].co
-        p2 = ws_grid[2][c_idx].co
-        make_tube(bm_mul, p0, p1, 0.032, 0.032, seg=8)
-        make_tube(bm_mul, p1, p2, 0.032, 0.032, seg=8)
+    # Thin painted grey mullions framing the 3-pane windshield (outer posts + twin center posts)
+    for c_idx in (0, 4, 8, ws_cols):
+        p0, p1, p2 = ws_grid[0][c_idx].co, ws_grid[1][c_idx].co, ws_grid[2][c_idx].co
+        make_tube(bm_mul, p0, p1, 0.018, 0.018, seg=8)
+        make_tube(bm_mul, p1, p2, 0.018, 0.018, seg=8)
     for r_idx in (0, 2):
         for c in range(ws_cols):
-            make_tube(bm_mul, ws_grid[r_idx][c].co, ws_grid[r_idx][c + 1].co, 0.030, 0.030, seg=8)
+            make_tube(bm_mul, ws_grid[r_idx][c].co, ws_grid[r_idx][c + 1].co, 0.018, 0.018, seg=8)
 
-    # Flush side cockpit door windows (port & starboard, curved slightly outward to clear fuselage cheek!)
+    # Compact upper-door cockpit windows (true MH-60R proportions: ~0.64 m long x 0.38 m tall)
     for s in (-1, 1):
-        p_bl = Vector((s * 1.11, 3.35, 1.56))
-        p_br = Vector((s * 1.20, 2.25, 1.54))
-        p_tr = Vector((s * 1.13, 2.25, 2.24))
-        p_tl = Vector((s * 0.99, 3.18, 2.16))
+        p_bl = Vector((s * 1.11, 3.08, 1.78))
+        p_br = Vector((s * 1.16, 2.44, 1.76))
+        p_tr = Vector((s * 1.08, 2.44, 2.16))
+        p_tl = Vector((s * 0.99, 3.04, 2.14))
         v = [bm_gl.verts.new(p) for p in (p_bl, p_br, p_tr, p_tl)]
         bm_gl.faces.new(v if s > 0 else list(reversed(v)))
         for k in range(4):
-            make_tube(bm_mul, (p_bl, p_br, p_tr, p_tl)[k], (p_bl, p_br, p_tr, p_tl)[(k + 1) % 4], 0.024, 0.024, seg=8)
+            make_tube(bm_mul, (p_bl, p_br, p_tr, p_tl)[k], (p_bl, p_br, p_tr, p_tl)[(k + 1) % 4], 0.015, 0.015, seg=8)
 
-    # Flush port cabin sliding-door window (dual pane, clear of fuselage curve)
-    p_pts = [Vector((-1.215, 1.25, 1.48)), Vector((-1.215, -0.35, 1.48)), Vector((-1.185, -0.35, 2.16)), Vector((-1.185, 1.25, 2.16))]
+    # Single compact port sensor-operator observer window (~0.54 m x 0.38 m, forward of sonobuoy array)
+    p_pts = [Vector((-1.195, 1.10, 1.74)), Vector((-1.195, 0.56, 1.74)), Vector((-1.165, 0.56, 2.12)), Vector((-1.165, 1.10, 2.12))]
     bm_gl.faces.new(list(reversed([bm_gl.verts.new(p) for p in p_pts])))
     for k in range(4):
-        make_tube(bm_mul, p_pts[k], p_pts[(k + 1) % 4], 0.024, 0.024, seg=8)
-    make_tube(bm_mul, Vector((-1.215, 0.45, 1.48)), Vector((-1.185, 0.45, 2.16)), 0.022, 0.022, seg=8)
+        make_tube(bm_mul, p_pts[k], p_pts[(k + 1) % 4], 0.015, 0.015, seg=8)
+
+    # Compact window inset on the parked starboard sliding cabin door
+    sd_pts = [Vector((1.245, -0.58, 1.66)), Vector((1.245, -1.02, 1.66)), Vector((1.245, -1.02, 2.02)), Vector((1.245, -0.58, 2.02))]
+    bm_gl.faces.new([bm_gl.verts.new(p) for p in sd_pts])
+    for k in range(4):
+        make_tube(bm_mul, sd_pts[k], sd_pts[(k + 1) % 4], 0.014, 0.014, seg=8)
 
     add_obj("Canopy_Glass", bm_gl, m_glass, root)
     add_obj("Canopy_Mullions", bm_mul, m_mullion, root)
 
     # Starboard open cabin doorway recess + parked sliding door aft on rails + rescue hoist above door
     bm_int = bmesh.new()
-    make_box(bm_int, (1.11, 0.45, 1.56), (0.16, 1.45, 1.16))  # dark open cabin interior
+    make_box(bm_int, (1.10, 0.50, 1.56), (0.16, 1.24, 1.04))  # dark open cabin interior
     add_obj("Cabin_Doorway", bm_int, m_interior, root)
 
     bm_door = bmesh.new()
-    # Sliding door parked aft of the open doorway on external tracks
-    make_box(bm_door, (1.21, -0.95, 1.60), (0.06, 1.38, 1.18), bevel=0.015)
-    # Upper & lower sliding door track rails
-    make_box(bm_door, (1.20, -0.25, 2.24), (0.05, 2.85, 0.04))
-    make_box(bm_door, (1.20, -0.25, 0.96), (0.05, 2.85, 0.04))
+    make_box(bm_door, (1.21, -0.82, 1.58), (0.055, 1.22, 1.08), bevel=0.015)
+    make_box(bm_door, (1.20, -0.16, 2.15), (0.045, 2.60, 0.035))
+    make_box(bm_door, (1.20, -0.16, 1.01), (0.045, 2.60, 0.035))
     box_uv_project(bm_door)
     add_obj("Sliding_Door", bm_door, m_air, root)
 
@@ -642,26 +622,45 @@ def build_mh60r():
     make_cyl_y(bm_det, -0.35, 0.35, 0.26, 0.26, seg=18, cx=0.0, cz=0.76)
     add_obj("External_Sensors", bm_det, m_dark, root)
 
-    # ---- 5. Airfoil Stub Wings, M299 Hellfire Rack, BRU-14 Pylons & DoorGun_Mount
+    # ---- 5. Airfoil Stub Wings, M299/M310 Hellfire Launch Rails, BRU-14 Torpedo Rack & DoorGun_Mount
     bm_sw = bmesh.new()
     for s in (-1, 1):
         make_airfoil_loft(bm_sw, [
-            (Vector((s * 1.06, 0.68, 1.24)), Vector((0.0, 0.78, 0.0)), Vector((0.0, 0.0, 0.78))),
-            (Vector((s * 2.08, 0.62, 1.12)), Vector((0.0, 0.56, 0.0)), Vector((0.0, 0.0, 0.56))),
+            (Vector((s * 1.06, 0.68, 1.24)), Vector((0.0, 0.84, 0.0)), Vector((0.0, 0.0, 0.84))),
+            (Vector((s * 2.12, 0.64, 1.14)), Vector((0.0, 0.62, 0.0)), Vector((0.0, 0.0, 0.62))),
         ], thickness=0.18, n_pts=10)
     box_uv_project(bm_sw)
     add_obj("Stub_Wings", bm_sw, m_air, root)
 
     bm_py = bmesh.new()
-    pylon_coords = [
-        ("Pylon_L1", (-1.48, 0.68, 0.96)),
-        ("Pylon_L2", (-1.90, 0.66, 0.94)),
-        ("Pylon_R1", ( 1.48, 0.68, 0.96)),
-        ("Pylon_R2", ( 1.90, 0.66, 0.94)),
+    # Port M299 dual-rail strongback rack (solidly tying stub wing underside z=1.20 down to spreader & both rails)
+    make_box(bm_py, (-1.68, 0.66, 1.08), (0.14, 0.78, 0.28), bevel=0.015)   # central M299 vertical strongback into wing
+    make_box(bm_py, (-1.68, 0.66, 0.94), (0.54, 0.68, 0.075), bevel=0.01)   # horizontal spreader yoke spanning both rails
+
+    # Starboard inboard BRU-14 torpedo pylon + sway braces (x = +1.48) and outboard M310 Hellfire pylon (x = +1.90)
+    make_box(bm_py, (1.48, 0.65, 1.09), (0.12, 0.88, 0.28), bevel=0.015)    # BRU-14 rack body solid into wing
+    for sy in (0.35, 0.95):
+        for sx in (-1, 1):
+            make_box(bm_py, (1.48 + sx * 0.085, sy, 0.935), (0.04, 0.06, 0.09), (0, sx * math.radians(32), 0))  # sway braces
+
+    # Full-length Hellfire launch rails (y = +0.02..+1.30, centered at y = +0.66) + vertical wing adapter pylons!
+    hellfire_stations = [
+        ("Pylon_L1", -1.46, 0.81),
+        ("Pylon_L2", -1.90, 0.81),
+        ("Pylon_R2",  1.90, 0.81),
     ]
-    for name, (px, py, pz) in pylon_coords:
-        make_box(bm_py, (px, py, pz + 0.14), (0.10, 0.68, 0.22), bevel=0.015)
-        add_empty(name, root, loc=(px, py, pz))
+    for name, px, pz in hellfire_stations:
+        # Vertical pylon strut connecting stub wing underside directly down into the launch rail
+        make_box(bm_py, (px, 0.66, 1.05), (0.085, 0.72, 0.24), bevel=0.01)
+        # 1.28 m launch rail + fore/aft rail shoe clamps physically gripping the Hellfire body (top at z = 0.899)
+        make_box(bm_py, (px, 0.66, pz + 0.112), (0.082, 1.28, 0.056), bevel=0.008)
+        for cy in (0.18, 1.12):
+            for sx in (-1, 1):
+                make_box(bm_py, (px + sx * 0.038, cy, pz + 0.080), (0.020, 0.10, 0.042))
+        add_empty(name, root, loc=(px, -0.22, pz))
+
+    # Mk 54 torpedo hardpoint empty centered at (1.48, 0.65, 0.80) -> top of 0.162 m body touches BRU-14 rack at z = 0.962!
+    add_empty("Pylon_R1", root, loc=(1.48, 0.65, 0.80))
     add_obj("Pylon_Brackets", bm_py, m_dark, root)
 
     # Door gun mount in open starboard cabin doorway
@@ -842,23 +841,28 @@ def render_previews(root, main_rotor, tail_fold):
     m_pad = make_mat("M_DeckPad", (0.15, 0.17, 0.19), roughness=0.82, metallic=0.05)
     add_obj("DeckPad", bm_pad, m_pad)
 
-    # Mount the REAL in-game Hellfire (light_missile.gltf) and Mk 54 (mk54.gltf) for preview!
-    def import_preview_ordnance(gltf_path, parent_name, z_off=-0.14):
+    # Mount the REAL in-game Hellfire (light_missile.gltf) and Mk 54 (mk54.gltf) at exact (0,0,0) hardpoint origin!
+    def import_preview_ordnance(gltf_path, parent_name):
         p = bpy.data.objects.get(parent_name)
         if not p or not os.path.exists(gltf_path):
             return
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=gltf_path)
-        for o in set(bpy.data.objects) - before:
+        added = set(bpy.data.objects) - before
+        for o in added:
+            # Hide distant LOD meshes (LM_Mid / LM_Far) so close-up preview shows true LM_Body!
+            if o.name.startswith("LM_Mid") or o.name.startswith("LM_Far"):
+                o.hide_render = True
+                o.hide_viewport = True
             if o.parent is None:
                 o.parent = p
-                o.location = (0, 0, z_off)
+                o.location = (0, 0, 0)
                 o.rotation_euler = (0, 0, 0)
 
-    import_preview_ordnance(LIGHT_MISSILE_GLTF, "Pylon_L1", -0.14)
-    import_preview_ordnance(LIGHT_MISSILE_GLTF, "Pylon_L2", -0.14)
-    import_preview_ordnance(os.path.join(MK54_DIR, "mk54.gltf"), "Pylon_R1", -0.18)
-    import_preview_ordnance(LIGHT_MISSILE_GLTF, "Pylon_R2", -0.14)
+    import_preview_ordnance(LIGHT_MISSILE_GLTF, "Pylon_L1")
+    import_preview_ordnance(LIGHT_MISSILE_GLTF, "Pylon_L2")
+    import_preview_ordnance(os.path.join(MK54_DIR, "mk54.gltf"), "Pylon_R1")
+    import_preview_ordnance(LIGHT_MISSILE_GLTF, "Pylon_R2")
 
     cam_data = bpy.data.cameras.new("Cam")
     cam_data.lens = 45
