@@ -994,7 +994,22 @@ public partial class OceanTest : Node3D
             AddChild(nm);
             nm.PlaceOnRoad(pt, hdg);
         }
+
+        // Spawn USMC JLTV Command & Control Vehicle leading the NMESIS battery (required within 1 km for fire missions!)
+        int cmdIdx = Mathf.Clamp(midIdx - 10, 1, bestRoad.Points.Count - 2);
+        Vector3 cmdPt = bestRoad.Points[cmdIdx];
+        Vector3 cmdDir = (bestRoad.Points[cmdIdx + 1] - bestRoad.Points[cmdIdx]) with { Y = 0f };
+        float cmdHdg = cmdDir.LengthSquared() > 0.01f ? Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(cmdDir.X, -cmdDir.Z)), 360f) : 0f;
+        var jltv = new Vehicles.JltvVehicle
+        {
+            Name = "JLTV-CMD",
+            World = this,
+            Side = 0,
+        };
+        AddChild(jltv);
+        jltv.PlaceOnRoad(cmdPt, cmdHdg);
+
         Vector3 bPos = bestRoad.Points[midIdx];
-        GD.Print($"NMESIS Battery (3 vehicles) deployed on far island road '{bestRoad.From} -> {bestRoad.To}' at ({bPos.X:0}, {bPos.Y:0}, {bPos.Z:0})");
+        GD.Print($"NMESIS Battery (3 launchers + JLTV-CMD) deployed on far island road '{bestRoad.From} -> {bestRoad.To}' at ({bPos.X:0}, {bPos.Y:0}, {bPos.Z:0})");
     }
 }

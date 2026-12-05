@@ -1045,9 +1045,11 @@ def build_chassis_and_suspension(mats):
     for sx in (-0.28, 0.28):
         add_beveled_box(bm_u, (sx, 1.24, 1.67), (0.04, 0.07, 0.035), bevel=0.005, mat_idx=4)
 
-    # Sleek armored corner turn-signal housings above headlights (ref1 & ref4!)
+    # Sleek armored corner turn-signal housings solidly seated on the front hood-cheek corners (ZERO air gap!)
     for s in (-1, 1):
-        add_beveled_box(bm_u, (s * 0.84, 2.66, 1.53), (0.17, 0.09, 0.052), bevel=0.010, mat_idx=0)
+        add_beveled_box(bm_u, (s * 0.84, 2.65, 1.465), (0.16, 0.09, 0.052), bevel=0.010, mat_idx=0)
+        # Solid mounting pedestal anchoring cleanly into the sloped hood-cheek armor below
+        add_beveled_box(bm_u, (s * 0.84, 2.64, 1.420), (0.11, 0.07, 0.065), bevel=0.006, mat_idx=0)
 
     finalize_mesh(
         bm_u, "NMESIS_Undercarriage",

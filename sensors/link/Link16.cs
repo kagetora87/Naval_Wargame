@@ -54,6 +54,13 @@ public static class Link16
             return (true, "UP");
         }
 
+        if (unit is Vehicles.JltvVehicle jltv)
+        {
+            if (jltv.Destroyed) return (false, "LOST");
+            if (!jltv.Link16Enabled) return (false, "OFF");
+            return (true, "UP");
+        }
+
         return (false, "NO LINK");
     }
 

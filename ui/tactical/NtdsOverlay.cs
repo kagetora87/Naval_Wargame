@@ -31,6 +31,7 @@ public partial class NtdsOverlay : Control
     public Func<Aircraft.Aircraft> GetOwnAircraft;
     public Func<Aircraft.Helicopter> GetOwnHelo;
     public Func<Vehicles.NmesisVehicle> GetOwnNmesis;
+    public Func<Vehicles.JltvVehicle> GetOwnJltv;
     public Func<RadarTrack> GetSelectedTrack;
     public Func<bool> IsWaypointMode;
     public Func<bool> IsPatrolBoxMode;
@@ -45,6 +46,7 @@ public partial class NtdsOverlay : Control
     public event Action<Aircraft.Aircraft> OwnAircraftClicked;
     public event Action<Aircraft.Helicopter> OwnHeloClicked;
     public event Action<Vehicles.NmesisVehicle> OwnNmesisClicked;
+    public event Action<Vehicles.JltvVehicle> OwnJltvClicked;
     public event Action<RadarTrack> TrackClicked;
     public event Action<Vector3> SeaWaypointClicked;
     public event Action<Vector3, bool> SeaMoveOrderClicked;
@@ -66,6 +68,7 @@ public partial class NtdsOverlay : Control
     private readonly List<(Aircraft.Aircraft ac, Vector2 screen)> _aircraftHits = new();
     private readonly List<(Aircraft.Helicopter helo, Vector2 screen)> _heloHits = new();
     private readonly List<(Vehicles.NmesisVehicle nm, Vector2 screen)> _nmesisHits = new();
+    private readonly List<(Vehicles.JltvVehicle jltv, Vector2 screen)> _jltvHits = new();
     private readonly List<(RadarTrack track, Vector2 screen)> _trackHits = new();
     private readonly List<(int index, Vector2 screen)> _wpHits = new();
 
@@ -190,8 +193,10 @@ public partial class NtdsOverlay : Control
                 return;
             }
             bool inMode = (IsWaypointMode != null && IsWaypointMode()) || (IsPatrolBoxMode != null && IsPatrolBoxMode());
-            bool hasSelection = GetOwnShip?.Invoke() != null || GetOwnAircraft?.Invoke() != null || GetOwnHelo?.Invoke() != null || GetOwnNmesis?.Invoke() != null || (GetSelectedShips?.Invoke()?.Count ?? 0) > 0;
-            if (!inMode && hasSelection && ScreenToSea(click, out Vector3 movePt))
+            bool hasGroundSel = GetOwnNmesis?.Invoke() != null || GetOwnJltv?.Invoke() != null;
+            bool hasSelection = GetOwnShip?.Invoke() != null || GetOwnAircraft?.Invoke() != null || GetOwnHelo?.Invoke() != null || hasGroundSel || (GetSelectedShips?.Invoke()?.Count ?? 0) > 0;
+            bool gotMovePt = hasGroundSel ? ScreenToGroundOrSea(click, out Vector3 movePt) : ScreenToSea(click, out movePt);
+            if (!inMode && hasSelection && gotMovePt)
             {
                 SeaMoveOrderClicked?.Invoke(movePt, mb.ShiftPressed);
                 GetViewport().SetInputAsHandled();
@@ -277,7 +282,20 @@ public partial class NtdsOverlay : Control
             if (d < bestNmD) { bestNmD = d; bestNm = nm; }
         }
 
-        if (bestNm != null && (bestTrack == null || bestNmD < bestTrackD) && (bestHelo == null || bestNmD <= bestHeloD) && (bestShip == null || bestNmD < bestShipD))
+        Vehicles.JltvVehicle bestJltv = null;
+        float bestJltvD = PickRadiusPx + 6f;
+        foreach (var (j, pt) in _jltvHits)
+        {
+            float d = click.DistanceTo(pt);
+            if (d < bestJltvD) { bestJltvD = d; bestJltv = j; }
+        }
+
+        if (bestJltv != null && (bestNm == null || bestJltvD <= bestNmD) && (bestTrack == null || bestJltvD < bestTrackD) && (bestShip == null || bestJltvD < bestShipD))
+        {
+            OwnJltvClicked?.Invoke(bestJltv);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (bestNm != null && (bestTrack == null || bestNmD < bestTrackD) && (bestHelo == null || bestNmD <= bestHeloD) && (bestShip == null || bestNmD < bestShipD))
         {
             OwnNmesisClicked?.Invoke(bestNm);
             GetViewport().SetInputAsHandled();
@@ -348,6 +366,7 @@ public partial class NtdsOverlay : Control
         _aircraftHits.Clear();
         _heloHits.Clear();
         _nmesisHits.Clear();
+        _jltvHits.Clear();
         _trackHits.Clear();
         _wpHits.Clear();
         if (Camera == null || !IsInstanceValid(Camera)) return;
@@ -358,6 +377,7 @@ public partial class NtdsOverlay : Control
         Aircraft.Aircraft ownAc = GetOwnAircraft?.Invoke();
         Aircraft.Helicopter ownHelo = GetOwnHelo?.Invoke();
         Vehicles.NmesisVehicle ownNmesis = GetOwnNmesis?.Invoke();
+        Vehicles.JltvVehicle ownJltv = GetOwnJltv?.Invoke();
         Node3D activeShooter = ownShip != null && IsInstanceValid(ownShip) ? ownShip
             : (ownAc != null && IsInstanceValid(ownAc) ? ownAc
             : (ownHelo != null && IsInstanceValid(ownHelo) ? ownHelo : null));
@@ -413,14 +433,48 @@ public partial class NtdsOverlay : Control
             if (sel) DrawRect(new Rect2(pt - new Vector2(15, 12), new Vector2(30, 24)), S.RouteCyan, false, 1.2f);
             DrawString(font, pt + new Vector2(15, 4), $"{nm.Name} ({nm.ReadyCount}/{nm.MaxCells})", HorizontalAlignment.Left, -1, 10, col);
 
-            if (sel && nm.RoadRoute.Count > nm.RouteIndex)
+            if (sel && nm.DriveRoute.Count > nm.RouteIndex)
             {
                 Vector2 prevP = pt;
-                for (int ri = nm.RouteIndex; ri < nm.RoadRoute.Count; ri++)
+                for (int ri = nm.RouteIndex; ri < nm.DriveRoute.Count; ri++)
                 {
-                    if (Project(nm.RoadRoute[ri] + Vector3.Up * 1.2f, out Vector2 rp))
+                    if (Project(nm.DriveRoute[ri] + Vector3.Up * 1.2f, out Vector2 rp))
                     {
                         DrawLine(prevP, rp, new Color(0.35f, 0.90f, 1.0f, 0.72f), 1.6f, true);
+                        prevP = rp;
+                    }
+                }
+            }
+        }
+        foreach (var j in Vehicles.JltvVehicle.All)
+        {
+            if (j == null || !IsInstanceValid(j) || j.Destroyed || j.Side != playerSide) continue;
+            if (!Project(j.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
+            _jltvHits.Add((j, pt));
+            bool sel = j == ownJltv;
+            Color col = sel ? S.RouteCyan : S.HealthGood;
+            var box = new Rect2(pt - new Vector2(11, 8), new Vector2(22, 16));
+            DrawRect(box, new Color(0.04f, 0.10f, 0.08f, 0.88f), true);
+            DrawRect(box, col, false, sel ? 2.2f : 1.6f);
+            // C2 command flag staff above NATO box
+            DrawLine(pt + new Vector2(-11, 8), pt + new Vector2(-11, -16), col, 1.8f);
+            DrawString(font, pt + new Vector2(-6, 4), "C2", HorizontalAlignment.Left, -1, 9, col);
+            if (sel)
+            {
+                DrawRect(new Rect2(pt - new Vector2(15, 12), new Vector2(30, 24)), S.RouteCyan, false, 1.2f);
+                // 1 km C2 control radius ring projected onto terrain/sea
+                DrawWorldRing(j.GlobalPosition, Vehicles.JltvVehicle.CommandRangeMeters, new Color(0.35f, 0.92f, 0.65f, 0.50f), 1.4f, 36);
+            }
+            DrawString(font, pt + new Vector2(15, 4), $"{j.Name} (C2)", HorizontalAlignment.Left, -1, 10, col);
+
+            if (sel && j.DriveRoute.Count > j.RouteIndex)
+            {
+                Vector2 prevP = pt;
+                for (int ri = j.RouteIndex; ri < j.DriveRoute.Count; ri++)
+                {
+                    if (Project(j.DriveRoute[ri] + Vector3.Up * 1.2f, out Vector2 rp))
+                    {
+                        DrawLine(prevP, rp, new Color(0.35f, 0.92f, 0.65f, 0.75f), 1.6f, true);
                         prevP = rp;
                     }
                 }
@@ -498,14 +552,48 @@ public partial class NtdsOverlay : Control
             if (sel) DrawRect(new Rect2(pt - new Vector2(15, 12), new Vector2(30, 24)), S.RouteCyan, false, 1.2f);
             DrawString(font, pt + new Vector2(15, 4), $"{nm.Name} ({nm.ReadyCount}/{nm.MaxCells})", HorizontalAlignment.Left, -1, 10, col);
 
-            if (sel && nm.RoadRoute.Count > nm.RouteIndex)
+            if (sel && nm.DriveRoute.Count > nm.RouteIndex)
             {
                 Vector2 prevP = pt;
-                for (int ri = nm.RouteIndex; ri < nm.RoadRoute.Count; ri++)
+                for (int ri = nm.RouteIndex; ri < nm.DriveRoute.Count; ri++)
                 {
-                    if (Project(nm.RoadRoute[ri] + Vector3.Up * 1.2f, out Vector2 rp))
+                    if (Project(nm.DriveRoute[ri] + Vector3.Up * 1.2f, out Vector2 rp))
                     {
                         DrawLine(prevP, rp, new Color(0.35f, 0.90f, 1.0f, 0.72f), 1.6f, true);
+                        prevP = rp;
+                    }
+                }
+            }
+        }
+        foreach (var j in Vehicles.JltvVehicle.All)
+        {
+            if (j == null || !IsInstanceValid(j) || j.Destroyed || j.Side != playerSide) continue;
+            if (!Project(j.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
+            _jltvHits.Add((j, pt));
+            bool sel = j == ownJltv;
+            Color col = sel ? S.RouteCyan : S.HealthGood;
+            var box = new Rect2(pt - new Vector2(11, 8), new Vector2(22, 16));
+            DrawRect(box, new Color(0.04f, 0.10f, 0.08f, 0.88f), true);
+            DrawRect(box, col, false, sel ? 2.2f : 1.6f);
+            // C2 command flag staff above NATO box
+            DrawLine(pt + new Vector2(-11, 8), pt + new Vector2(-11, -16), col, 1.8f);
+            DrawString(font, pt + new Vector2(-6, 4), "C2", HorizontalAlignment.Left, -1, 9, col);
+            if (sel)
+            {
+                DrawRect(new Rect2(pt - new Vector2(15, 12), new Vector2(30, 24)), S.RouteCyan, false, 1.2f);
+                // 1 km C2 control radius ring projected onto terrain/sea
+                DrawWorldRing(j.GlobalPosition, Vehicles.JltvVehicle.CommandRangeMeters, new Color(0.35f, 0.92f, 0.65f, 0.50f), 1.4f, 36);
+            }
+            DrawString(font, pt + new Vector2(15, 4), $"{j.Name} (C2)", HorizontalAlignment.Left, -1, 10, col);
+
+            if (sel && j.DriveRoute.Count > j.RouteIndex)
+            {
+                Vector2 prevP = pt;
+                for (int ri = j.RouteIndex; ri < j.DriveRoute.Count; ri++)
+                {
+                    if (Project(j.DriveRoute[ri] + Vector3.Up * 1.2f, out Vector2 rp))
+                    {
+                        DrawLine(prevP, rp, new Color(0.35f, 0.92f, 0.65f, 0.75f), 1.6f, true);
                         prevP = rp;
                     }
                 }
@@ -1033,5 +1121,60 @@ public partial class NtdsOverlay : Control
         float step = Mathf.Tau / dashes;
         for (int i = 0; i < dashes; i++)
             DrawArc(center, radius, i * step, i * step + step * 0.55f, 4, c, width, true);
+    }
+
+    private void DrawWorldRing(Vector3 center, float radiusM, Color col, float width, int segs)
+    {
+        Vector2? prev = null;
+        for (int i = 0; i <= segs; i++)
+        {
+            float a = (i / (float)segs) * Mathf.Tau;
+            Vector3 wp = new(center.X + Mathf.Cos(a) * radiusM, center.Y + 2f, center.Z + Mathf.Sin(a) * radiusM);
+            float gh = World.TerrainWorld.SampleGroundHeight(new Vector2(wp.X, wp.Z));
+            wp.Y = Mathf.Max(gh + 2f, 2f);
+            if (Project(wp, out Vector2 sp))
+            {
+                if (prev.HasValue && i % 2 == 1) DrawLine(prev.Value, sp, col, width, true);
+                prev = sp;
+            }
+            else prev = null;
+        }
+    }
+
+    /// <summary>Ray-marches against island terrain heightmap so ground vehicle clicks hit the exact 3D spot under the cursor.</summary>
+    private bool ScreenToGroundOrSea(Vector2 screen, out Vector3 worldPt)
+    {
+        worldPt = Vector3.Zero;
+        if (Camera == null || !IsInstanceValid(Camera)) return false;
+        Vector3 o = Camera.ProjectRayOrigin(screen);
+        Vector3 d = Camera.ProjectRayNormal(screen);
+        if (d.Y >= -0.001f) return false;
+
+        float maxT = Mathf.Clamp(-o.Y / d.Y + 400f, 50f, 26000f);
+        float step = Mathf.Clamp(maxT / 260f, 3f, 25f);
+        float prevT = 2f;
+        for (float t = step; t <= maxT; t += step)
+        {
+            Vector3 p = o + d * t;
+            float gh = World.TerrainWorld.SampleGroundHeight(new Vector2(p.X, p.Z));
+            if (gh > 0.1f && p.Y <= gh)
+            {
+                float lo = prevT, hi = t;
+                for (int b = 0; b < 7; b++)
+                {
+                    float mid = 0.5f * (lo + hi);
+                    Vector3 mp = o + d * mid;
+                    float mgh = World.TerrainWorld.SampleGroundHeight(new Vector2(mp.X, mp.Z));
+                    if (mgh > 0.1f && mp.Y <= mgh) hi = mid;
+                    else lo = mid;
+                }
+                Vector3 hit = o + d * hi;
+                float hgh = World.TerrainWorld.SampleGroundHeight(new Vector2(hit.X, hit.Z));
+                worldPt = new Vector3(hit.X, Mathf.Max(hgh, 0f), hit.Z);
+                return true;
+            }
+            prevT = t;
+        }
+        return ScreenToSea(screen, out worldPt);
     }
 }

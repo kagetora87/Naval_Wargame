@@ -454,6 +454,8 @@ public partial class FireMissionPlanner : PanelContainer
         int ready;
         if (ShooterNmesis != null && IsInstanceValid(ShooterNmesis))
         {
+            if (!ShooterNmesis.HasCommandLink(out _, out float cmdDist))
+                return LaunchCheck.Deny($"No JLTV Command Vehicle within 1 km ({(float.IsInfinity(cmdDist) ? "none" : $"{cmdDist:0} m")})");
             ws = ShooterNmesis.WeaponSettings ?? NsmSettings.Default;
             ready = ShooterNmesis.ReadyCount;
             if (ready <= 0) return LaunchCheck.Deny($"No ready {ws.ShortName} canisters on {ShooterNmesis.Name}");
