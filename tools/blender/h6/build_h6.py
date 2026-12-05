@@ -79,9 +79,10 @@ def generate_textures():
     n_fin = smooth_noise(H, W, 6, 6, 82)
 
     alb = np.ones((H, W, 3), dtype=np.float32)
-    alb[:, :, 0] = 0.575 + (n_mac - 0.5) * 0.040 + (n_med - 0.5) * 0.022 + (n_fin - 0.5) * 0.010
-    alb[:, :, 1] = 0.600 + (n_mac - 0.5) * 0.040 + (n_med - 0.5) * 0.022 + (n_fin - 0.5) * 0.010
-    alb[:, :, 2] = 0.625 + (n_mac - 0.5) * 0.036 + (n_med - 0.5) * 0.020 + (n_fin - 0.5) * 0.010
+    # Authentic PLANAF H308 / FS 36375 medium-light cool tactical grey (not bleached white!)
+    alb[:, :, 0] = 0.465 + (n_mac - 0.5) * 0.036 + (n_med - 0.5) * 0.020 + (n_fin - 0.5) * 0.009
+    alb[:, :, 1] = 0.495 + (n_mac - 0.5) * 0.036 + (n_med - 0.5) * 0.020 + (n_fin - 0.5) * 0.009
+    alb[:, :, 2] = 0.525 + (n_mac - 0.5) * 0.034 + (n_med - 0.5) * 0.018 + (n_fin - 0.5) * 0.009
     hgt = (n_fin - 0.5) * 0.040 + (n_med - 0.5) * 0.024
     rough = np.full((H, W), 0.58, dtype=np.float32) + (n_mac - 0.5) * 0.14 + (n_med - 0.5) * 0.08
     metal = np.full((H, W), 0.12, dtype=np.float32)
@@ -504,23 +505,29 @@ def build_h6():
     tex = generate_textures()
 
     m_air = make_pbr_mat("H6_Airframe", *tex["airframe"], nrm_strength=1.0)
-    m_radome = make_solid_mat("H6_RadomeBlack", (0.028, 0.032, 0.038), metallic=0.02, roughness=0.68, spec=0.18)
+    m_radome = make_solid_mat("H6_RadomeBlack", (0.022, 0.025, 0.030), metallic=0.02, roughness=0.72, spec=0.14)
     m_white = make_solid_mat("H6_DielectricWhite", (0.88, 0.90, 0.92), metallic=0.04, roughness=0.34)
     m_alum = make_solid_mat("H6_IntakeAluminum", (0.68, 0.71, 0.74), metallic=0.88, roughness=0.22)
     m_titanium = make_solid_mat("H6_ExhaustTitanium", (0.20, 0.20, 0.22), metallic=0.84, roughness=0.36)
     m_dark_in = make_solid_mat("H6_IntakeHollow", (0.012, 0.014, 0.018), metallic=0.15, roughness=0.92, double_sided=True, spec=0.04)
-    m_glass = make_solid_mat("H6_CockpitGlass", (0.015, 0.028, 0.045), metallic=0.20, roughness=0.04, alpha=0.96, spec=0.98)
+    # True AAA optically smooth dark smoked aircraft canopy glass (deep glossy tint, crisp sky specular, semi-transparent over dark interior!)
+    m_glass = make_solid_mat("H6_CockpitGlass", (0.015, 0.036, 0.052), metallic=0.14, roughness=0.018, alpha=0.68, spec=1.0)
+    if "Coat Weight" in m_glass.node_tree.nodes["Principled BSDF"].inputs:
+        m_glass.node_tree.nodes["Principled BSDF"].inputs["Coat Weight"].default_value = 1.0
+        m_glass.node_tree.nodes["Principled BSDF"].inputs["Coat Roughness"].default_value = 0.01
     m_gear = make_solid_mat("H6_GearGreyGreen", (0.26, 0.31, 0.29), metallic=0.44, roughness=0.44)
     m_chrome = make_solid_mat("H6_OleoChrome", (0.76, 0.78, 0.80), metallic=0.95, roughness=0.14)
     m_rubber = make_solid_mat("H6_TireRubber", (0.025, 0.027, 0.030), metallic=0.0, roughness=0.86)
     m_hub = make_solid_mat("H6_WheelHub", (0.28, 0.33, 0.30), metallic=0.68, roughness=0.38)
+    m_cockpit = make_solid_mat("H6_CockpitInterior", (0.030, 0.034, 0.040), metallic=0.10, roughness=0.88, double_sided=True, spec=0.12)
+    m_mfd = make_solid_mat("H6_CockpitMFD", (0.10, 0.76, 0.26), roughness=0.20, emit=1.5)
     m_roundel = make_decal_mat("H6_Roundel", tex["roundel"])
     m_bort = make_decal_mat("H6_Bort11291", tex["bort"])
     m_chev = make_decal_mat("H6_IntakeChevron", tex["chev"])
 
     # Material indices for main airframe mesh:
-    # 0=m_air, 1=m_radome, 2=m_white, 3=m_alum, 4=m_titanium, 5=m_dark_in, 6=m_glass, 7=m_gear
-    mats_body = [m_air, m_radome, m_white, m_alum, m_titanium, m_dark_in, m_glass, m_gear]
+    # 0=m_air, 1=m_radome, 2=m_white, 3=m_alum, 4=m_titanium, 5=m_dark_in, 6=m_glass, 7=m_gear, 8=m_cockpit, 9=m_mfd
+    mats_body = [m_air, m_radome, m_white, m_alum, m_titanium, m_dark_in, m_glass, m_gear, m_cockpit, m_mfd]
 
     root = make_empty("H6K")
     bm = bmesh.new()
@@ -540,7 +547,8 @@ def build_h6():
     ]
     add_section_loft(bm, uv, rad_st, seg=36, mat_idx=1, cap_aft=False, cap_fwd=False)
 
-    # Main fuselage barrel (Y = -17.30 .. +14.65 m)
+    # Main fuselage barrel (Y = -17.30 .. +14.65 m) — forward nose top dips cleanly below stepped cockpit sill (Z=4.14)!
+    # Upper nose faces between Y=13.45..14.65 are assigned mat_idx=1 DIRECTLY (100% flush matte-black anti-glare, ZERO floating strip!)
     fus_st = [
         (-17.30, 3.40, 0.62, 0.72, 2.1),
         (-15.50, 3.36, 0.86, 0.96, 2.1),
@@ -548,12 +556,41 @@ def build_h6():
         (-6.50,  3.26, 1.44, 1.48, 2.1),
         ( 0.00,  3.26, 1.48, 1.52, 2.1),
         ( 6.80,  3.26, 1.46, 1.50, 2.1),
-        (10.80,  3.24, 1.42, 1.44, 2.1),
-        (12.20,  3.22, 1.34, 1.34, 2.0),
-        (13.50,  3.12, 1.22, 1.18, 2.0),
+        (10.60,  3.24, 1.42, 1.46, 2.1),
+        (11.30,  3.08, 1.38, 1.12, 2.0),  # Smoothly recessed below cockpit side-window sills (Z=4.20) -> ZERO hull clipping!
+        (12.60,  3.04, 1.32, 1.12, 2.0),
+        (13.45,  3.04, 1.24, 1.10, 2.0),  # Clean windscreen base sill line (Z=4.14)
+        (14.10,  3.04, 1.15, 1.07, 2.0),
         (14.65,  3.04, 1.06, 1.04, 2.0),
     ]
-    add_section_loft(bm, uv, fus_st, seg=36, mat_idx=0, cap_aft=False, cap_fwd=False)
+    n_seg_f = 40
+    f_rings = []
+    for y, cz, rx, rz, exp_n in fus_st:
+        ring = []
+        for i in range(n_seg_f):
+            a = 2.0 * math.pi * i / n_seg_f
+            ca, sa = math.cos(a), math.sin(a)
+            x = math.copysign(abs(ca) ** (2.0 / exp_n), ca) * rx
+            z = cz + math.copysign(abs(sa) ** (2.0 / exp_n), sa) * rz
+            ring.append(bm.verts.new((x, y, z)))
+        f_rings.append((y, ring))
+    for ri in range(len(f_rings) - 1):
+        y0, r0 = f_rings[ri]
+        y1, r1 = f_rings[ri + 1]
+        u0, u1 = (y0 + 18.0) * 0.075, (y1 + 18.0) * 0.075
+        is_ag_band = (y0 >= 13.40 and y1 <= 14.70)
+        for i in range(n_seg_f):
+            j = (i + 1) % n_seg_f
+            f = bm.faces.new((r0[i], r1[i], r1[j], r0[j]))
+            f.smooth = True
+            # Flush anti-glare matte-black zone right on upper nose crown (54..126 deg = top of nose ahead of windscreen!)
+            a_mid = 2.0 * math.pi * (i + 0.5) / n_seg_f
+            if is_ag_band and (math.radians(54) <= a_mid <= math.radians(126)):
+                f.material_index = 1
+            else:
+                f.material_index = 0
+            for loop, uvp in zip(f.loops, [(u0, i / n_seg_f), (u1, i / n_seg_f), (u1, (i + 1) / n_seg_f), (u0, (i + 1) / n_seg_f)]):
+                loop[uv].uv = uvp
 
     # Streamlined Grey H-6K Tapered EW Tailcone with small dark dielectric endcap (Y = -18.00 .. -17.30 m, ref1 & ref2!)
     add_section_loft(bm, uv, [(-17.85, 3.40, 0.34, 0.40, 2.0), (-17.55, 3.40, 0.52, 0.60, 2.0), (-17.30, 3.40, 0.62, 0.72, 2.1)],
@@ -561,48 +598,114 @@ def build_h6():
     add_section_loft(bm, uv, [(-18.05, 3.40, 0.0, 0.0, 2.0), (-17.98, 3.40, 0.22, 0.26, 2.0), (-17.85, 3.40, 0.34, 0.40, 2.0)],
                      seg=24, mat_idx=1, cap_aft=False, cap_fwd=False)
 
-    # Matte-black anti-glare panel directly ahead of bomber cockpit windscreen (Y = +13.15 .. +14.68 m)
-    ag_st = [(13.15, 3.16, 1.24, 1.20), (13.95, 3.09, 1.15, 1.12), (14.68, 3.04, 1.06, 1.04)]
-    for ia in range(len(ag_st) - 1):
-        y0, cz0, rx0, rz0 = ag_st[ia]
-        y1, cz1, rx1, rz1 = ag_st[ia + 1]
-        for k in range(8):
-            a0, a1 = math.radians(52 + k * 9.5), math.radians(52 + (k + 1) * 9.5)
-            p00 = (math.cos(a0) * (rx0 + 0.018), y0, cz0 + math.sin(a0) * (rz0 + 0.018))
-            p01 = (math.cos(a1) * (rx0 + 0.018), y0, cz0 + math.sin(a1) * (rz0 + 0.018))
-            p11 = (math.cos(a1) * (rx1 + 0.018), y1, cz1 + math.sin(a1) * (rz1 + 0.018))
-            p10 = (math.cos(a0) * (rx1 + 0.018), y1, cz1 + math.sin(a0) * (rz1 + 0.018))
-            f = bm.faces.new([bm.verts.new(p) for p in (p00, p10, p11, p01)])
-            f.smooth = True
-            f.material_index = 1
+    # ==========================================================================
+    # 1B. AUTHENTIC WATERTIGHT SHEET-METAL XIAN H-6K GREENHOUSE CANOPY + DARK INTERIOR + REAL RECESSED GLASS!
+    # ==========================================================================
+    # A) Compact dark matte cockpit interior tucked 100% INSIDE the greenhouse (ZERO poke-through!)
+    append_beveled_box(bm, uv, (0.0, 12.15, 4.08), (1.28, 1.85, 0.14), bevel=0.02, mat_idx=8)  # dark cockpit floor
+    append_beveled_box(bm, uv, (0.0, 11.35, 4.34), (1.24, 0.10, 0.52), bevel=0.02, mat_idx=8)  # dark aft bulkhead
+    append_beveled_box(bm, uv, (0.0, 12.92, 4.24), (0.96, 0.36, 0.20), bevel=0.02, mat_idx=8)  # dark instrument glareshield
+    append_beveled_box(bm, uv, (0.0, 12.18, 4.24), (0.22, 1.10, 0.26), bevel=0.02, mat_idx=8)  # center pedestal
+    for sx in (-0.34, 0.34):
+        append_beveled_box(bm, uv, (sx, 12.02, 4.35), (0.34, 0.10, 0.40), (math.radians(-12), 0, 0), bevel=0.015, mat_idx=8)
+        append_beveled_box(bm, uv, (sx, 11.96, 4.56), (0.22, 0.10, 0.14), bevel=0.015, mat_idx=8)  # headrest
+        append_beveled_box(bm, uv, (sx, 12.74, 4.28), (0.22, 0.02, 0.12), (math.radians(-15), 0, 0), bevel=0.002, mat_idx=9)  # green MFD
 
-    # Smooth Stepped Bomber Flight-Deck Canopy Fairing & Flush 6-Pane Windscreen (ZERO floating visor!)
-    # Loft cockpit brow smoothly from rear spine (Y=10.40) right down into forward nose top (Y=13.95)
-    ck_st = [
-        (10.40, 4.10, 0.96, 0.56, 2.2),
-        (11.60, 4.16, 0.96, 0.56, 2.2),
-        (12.60, 4.14, 0.92, 0.54, 2.2),
-        (13.10, 4.02, 0.80, 0.40, 2.1),
-        (13.65, 3.84, 0.60, 0.18, 2.0),
-        (13.95, 3.74, 0.30, 0.04, 2.0),
+    # B) Continuous Watertight Sculpted Sheet-Metal Greenhouse Shell + Inset Recessed Glass Panes (ZERO roll-cage pipes!)
+    # Aft cockpit fairing blending cleanly from fuselage spine (Y=10.45) to rear greenhouse bulkhead (Y=11.32)
+    add_section_loft(bm, uv, [(10.45, 4.12, 1.24, 0.58, 2.2), (11.32, 4.14, 1.04, 0.56, 2.2)],
+                     seg=28, mat_idx=0, cap_aft=True, cap_fwd=True)
+
+    # Build continuous watertight greenhouse shell in a temporary bmesh, inset all 10 window faces with beveled rubber gasket + glass!
+    bm_gh = bmesh.new()
+    uv_gh = bm_gh.loops.layers.uv.new("UVMap")
+    # 9-point wraparound perimeter from port-aft (-X) around nose (+Y) to stbd-aft (+X):
+    # Indices: 0=port-aft, 1=port-mid, 2=port-cheek, 3=port-fwd, 4=center-nose, 5=stbd-fwd, 6=stbd-cheek, 7=stbd-mid, 8=stbd-aft
+    skirt_pts = [  # Hugs curved fuselage cheek tightly at Z=3.92 so ZERO box ledge at base!
+        (-1.02, 11.32, 3.92), (-1.00, 12.06, 3.92), (-0.96, 12.78, 3.92), (-0.58, 13.44, 3.92),
+        ( 0.00, 13.56, 3.92),
+        ( 0.58, 13.44, 3.92), ( 0.96, 12.78, 3.92), ( 1.00, 12.06, 3.92), ( 1.02, 11.32, 3.92),
     ]
-    add_section_loft(bm, uv, ck_st, seg=28, mat_idx=0, cap_aft=True, cap_fwd=True)
-    # 6 Flush Dark-Tinted Bomber Windscreen Panes seated tightly onto the sloped brow (zero overhang!)
-    win_quads = [
-        # Front-left & front-right main pilot windshields (hugging Y=13.52 -> 12.88 slope!)
-        ((-0.52, 13.42, 4.04), (-0.04, 13.52, 4.04), (-0.04, 12.90, 4.52), (-0.48, 12.84, 4.50)),
-        (( 0.04, 13.52, 4.04), ( 0.52, 13.42, 4.04), ( 0.48, 12.84, 4.50), ( 0.04, 12.90, 4.52)),
-        # Side-forward panes (hugging cheek taper cleanly!)
-        ((-0.88, 12.80, 4.10), (-0.56, 13.38, 4.04), (-0.52, 12.82, 4.50), (-0.82, 12.56, 4.50)),
-        (( 0.56, 13.38, 4.04), ( 0.88, 12.80, 4.10), ( 0.82, 12.56, 4.50), ( 0.52, 12.82, 4.50)),
-        # Side-aft cockpit windows (flush on cockpit cheeks!)
-        ((-0.96, 11.75, 4.16), (-0.91, 12.72, 4.12), (-0.84, 12.52, 4.50), (-0.90, 11.75, 4.52)),
-        (( 0.91, 12.72, 4.12), ( 0.96, 11.75, 4.16), ( 0.90, 11.75, 4.52), ( 0.84, 12.52, 4.50)),
+    sill_pts = [   # Crisp lower window sill line cleanly above fuselage deck
+        (-0.98, 11.32, 4.18), (-0.96, 12.06, 4.17), (-0.92, 12.78, 4.16), (-0.54, 13.42, 4.14),
+        ( 0.00, 13.54, 4.14),
+        ( 0.54, 13.42, 4.14), ( 0.92, 12.78, 4.16), ( 0.96, 12.06, 4.17), ( 0.98, 11.32, 4.18),
     ]
-    for p0, p1, p2, p3 in win_quads:
-        f = bm.faces.new([bm.verts.new(p) for p in (p0, p1, p2, p3)])
+    brow_pts = [   # Crisp ~42-deg raked upper window brow line
+        (-0.80, 11.32, 4.66), (-0.78, 12.04, 4.66), (-0.74, 12.58, 4.65), (-0.46, 12.88, 4.67),
+        ( 0.00, 12.96, 4.69),
+        ( 0.46, 12.88, 4.67), ( 0.74, 12.58, 4.65), ( 0.78, 12.04, 4.66), ( 0.80, 11.32, 4.66),
+    ]
+    spine_pts = [  # Central roof crown spine (Y = 11.32 -> 12.04 -> 12.58)
+        (0.00, 11.32, 4.72), (0.00, 12.04, 4.72), (0.00, 12.58, 4.71),
+    ]
+    v_sk = [bm_gh.verts.new(p) for p in skirt_pts]
+    v_sl = [bm_gh.verts.new(p) for p in sill_pts]
+    v_br = [bm_gh.verts.new(p) for p in brow_pts]
+    v_sp = [bm_gh.verts.new(p) for p in spine_pts]
+
+    # Lower solid fuselage collar skirt (skirt -> sill, OUTWARD winding!)
+    for i in range(8):
+        f = bm_gh.faces.new((v_sk[i + 1], v_sk[i], v_sl[i], v_sl[i + 1]))
+        f.smooth = True
+        f.material_index = 0
+
+    # 8 Wraparound window wall faces (sill -> brow, OUTWARD winding!)
+    win_faces = []
+    for i in range(8):
+        f = bm_gh.faces.new((v_sl[i + 1], v_sl[i], v_br[i], v_br[i + 1]))
         f.smooth = False
-        f.material_index = 6
+        f.material_index = 0
+        win_faces.append(f)
+
+    # Overhead cockpit roof panels (OUTWARD +Z normals!):
+    f_sky_l = bm_gh.faces.new((v_br[0], v_br[2], v_sp[2], v_sp[0]))
+    f_sky_r = bm_gh.faces.new((v_sp[0], v_sp[2], v_br[6], v_br[8]))
+    win_faces.extend([f_sky_l, f_sky_r])
+    for f_tri in (
+        bm_gh.faces.new((v_br[2], v_br[3], v_br[4], v_sp[2])),
+        bm_gh.faces.new((v_sp[2], v_br[4], v_br[5], v_br[6])),
+    ):
+        f_tri.material_index = 0
+
+    # Ensure 100% consistent outward normals BEFORE insetting mullions & gaskets!
+    bmesh.ops.recalc_face_normals(bm_gh, faces=list(bm_gh.faces))
+    # Step 1: Inset all 10 window faces by 0.068 m to create crisp, solid painted aluminum mullions & sills!
+    res1 = bmesh.ops.inset_individual(bm_gh, faces=win_faces, thickness=0.068, depth=0.0, use_even_offset=True)
+    for f_frame in res1["faces"]:
+        f_frame.material_index = 0  # painted H308 aluminum sheet-metal mullion!
+    # Step 2: Inset again by 0.015 m with -0.022 m recess depth for dark charcoal rubber window gaskets + recessed glass!
+    res2 = bmesh.ops.inset_individual(bm_gh, faces=win_faces, thickness=0.015, depth=-0.022, use_even_offset=True)
+    for f_gasket in res2["faces"]:
+        f_gasket.material_index = 1  # dark matte rubber window seal lip!
+
+    # Extract the 10 recessed inner glass faces into H6_Canopy_Glass and delete them from the opaque frame shell!
+    bm_gl = bmesh.new()
+    uv_gl = bm_gl.loops.layers.uv.new("UVMap")
+    for fg in win_faces:
+        nf = bm_gl.faces.new([bm_gl.verts.new(v.co) for v in fg.verts])
+        nf.smooth = False
+        nf.material_index = 0
+        for loop, uvp in zip(nf.loops, [(0, 0), (1, 0), (1, 1), (0, 1)]):
+            loop[uv_gl].uv = uvp
+    bmesh.ops.delete(bm_gh, geom=win_faces, context="FACES_ONLY")
+    make_obj("H6_Canopy_Glass", bm_gl, [m_glass], parent=root)
+
+    # Copy watertight sheet-metal greenhouse frame (painted mullions + dark rubber gaskets) into main airframe bm!
+    bm_gh.verts.ensure_lookup_table()
+    vmap_gh = {v.index: bm.verts.new(v.co) for v in bm_gh.verts}
+    for f in bm_gh.faces:
+        nf = bm.faces.new([vmap_gh[v.index] for v in f.verts])
+        nf.smooth = f.smooth
+        nf.material_index = f.material_index
+        for loop in nf.loops:
+            co = loop.vert.co
+            loop[uv].uv = (co.y * 0.08 + 0.5, co.z * 0.08 + 0.5)
+    bm_gh.free()
+
+    # 2 Fine dark windshield wiper arms parked cleanly on the lower main front windscreen sills!
+    for s in (-1, 1):
+        add_tube(bm, uv, (s * 0.07, 13.52, 4.18), (s * 0.42, 13.43, 4.24), 0.010, 0.008, seg=8, mat_idx=1)
 
     # Smooth Faired Hemispherical Chin EO/IR FLIR Turret Dome with Recessed Glossy Optical Window (ref1, ref2, ref5!)
     eo_st = [(13.70 + 0.80 * t, 2.02 - 0.14 * math.sin(t * math.pi),
