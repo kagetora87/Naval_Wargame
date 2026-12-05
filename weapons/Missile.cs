@@ -198,7 +198,7 @@ public partial class Missile : Node3D
         return m;
     }
 
-    private bool _inFlight, _airDropped;
+    private bool _inFlight, _airDropped, _vlsPitchOver;
     private float _dropDuration = 0.9f, _dropTimer;
 
     /// <summary>A missile already in cruise (booster gone, wings out) at a point, heading along dir.</summary>
@@ -319,14 +319,22 @@ public partial class Missile : Node3D
             // Submerged VLS launch (e.g. Virginia-class Tomahawk): broach vertically through the water column first!
             Phase = "broach";
             _tubeDir = Vector3.Up;
-            _gamma = Mathf.Pi * 0.48f;
+            _gamma = Mathf.DegToRad(88f);
+            Vector3 aim0 = ExpectedTargetPoint ?? (Target?.GlobalPosition ?? (_tubeStart + Vector3.Forward * 5000f));
+            Vector3 flat0 = (aim0 - _tubeStart) with { Y = 0f };
+            if (flat0.LengthSquared() > 1f) _psi = Mathf.Atan2(flat0.X, -flat0.Z);
             if (_trail != null) _trail.Emitting = false;
             if (_sparks != null) _sparks.Emitting = false;
+            if (_flameOuter != null) _flameOuter.Visible = false;
+            if (_flameCore != null) _flameCore.Visible = false;
             if (_light != null) _light.Visible = false;
         }
         Orient(0f);
-        if (_trail != null) { _trail.Emitting = true; _trail.ResetTrail(); }
-        if (_sparks != null) _sparks.Emitting = true;
+        if (Phase != "broach")
+        {
+            if (_trail != null) { _trail.Emitting = true; _trail.ResetTrail(); }
+            if (_sparks != null) _sparks.Emitting = true;
+        }
         if (_inFlight || _airDropped)
         {
             if (_trail != null) { _trail.Emitting = false; _trail.QueueFree(); _trail = null; }
@@ -376,9 +384,13 @@ public partial class Missile : Node3D
     private void Orient(float dt)
     {
         // in the canister the body lies along the tube; the ship's own speed must not swing the nose
-        Vector3 f = Phase == "tube" || Velocity.LengthSquared() <= 1f ? _tubeDir : Velocity.Normalized();
-        var basis = Basis.LookingAt(f, Vector3.Up);
-        float bankTarget = -Mathf.Atan2(_aLat, G);
+        Vector3 f = Phase == "tube" || Phase == "broach" || Velocity.LengthSquared() <= 1f ? _tubeDir : Velocity.Normalized();
+        // Safe non-collinear up vector when pointing nearly straight up (vertical VLS broach/boost!)
+        Vector3 up = Mathf.Abs(f.Dot(Vector3.Up)) > 0.94f
+            ? new Vector3(-Mathf.Sin(_psi), 0f, Mathf.Cos(_psi))
+            : Vector3.Up;
+        var basis = Basis.LookingAt(f, up);
+        float bankTarget = Phase == "broach" || _vlsPitchOver ? 0f : -Mathf.Atan2(_aLat, G);
         float maxRoll = Mathf.DegToRad(150f) * dt;
         _bank = Mathf.MoveToward(_bank, bankTarget, maxRoll);
         basis = new Basis(f, _bank) * basis;
@@ -419,28 +431,44 @@ public partial class Missile : Node3D
         // ---------------------------------------------------------------- propulsion
         if (Phase == "broach")
         {
-            // Submerged capsule rises straight up through the ocean until broaching the surface with a huge splash!
-            Speed = 28f;
+            // Submerged capsule rises straight up vertically through the ocean until broaching the surface!
+            Speed = 26f;
+            _tubeDir = Vector3.Up;
             Velocity = Vector3.Up * Speed;
             GlobalPosition += Velocity * dt;
-            _gamma = Mathf.Pi * 0.47f;
+            _gamma = Mathf.DegToRad(88f);
             Orient(dt);
             if (GlobalPosition.Y >= 0.4f)
             {
-                // Big surface broach splash + booster ignition!
-                Splash.Water(GetParent() ?? this, new Vector3(GlobalPosition.X, 0f, GlobalPosition.Z), 1.7f);
+                Vector3 surf = new(GlobalPosition.X, 0f, GlobalPosition.Z);
+                Node world = GetParent() ?? this;
+                // Big unmistakable broach water splash + dense white launch steam/smoke plume!
+                Splash.Water(world, surf, 2.4f);
+                Splash.Water(world, surf + new Vector3(1.8f, 0f, -1.5f), 1.7f);
+                Fx.Fx.Burst(world, new Fx.Fx.Spec
+                {
+                    Amount = 22, LifeMin = 3.5f, LifeMax = 6.0f, EmitBox = new Vector3(1.2f, 0.5f, 1.2f),
+                    Direction = Vector3.Up, Spread = 48f, SpeedMin = 6f, SpeedMax = 18f,
+                    Tau = 0.65f, Wind = Fx.Fx.WindVelocity(0.8f), SizeStart = 2.0f, SizeEnd = 10.5f, Opacity = 0.88f,
+                    ColorStart = new Color(0.95f, 0.96f, 0.98f), ColorEnd = new Color(0.86f, 0.88f, 0.90f), VisibleRadius = 600f,
+                }, surf + Vector3.Up * 1.2f);
+
                 T = 0.20f;
+                _exitT = 0.20f;
                 Phase = "boost";
-                Speed = 42f;
-                // Aim booster initial azimuth toward target/expected point so it pitches smoothly over onto course!
+                _vlsPitchOver = true;
+                Speed = 38f;
                 Vector3 aim0 = ExpectedTargetPoint ?? (Target?.GlobalPosition ?? (GlobalPosition + Vector3.Forward * 5000f));
                 Vector3 flat0 = (aim0 - GlobalPosition) with { Y = 0f };
                 if (flat0.LengthSquared() > 1f) _psi = Mathf.Atan2(flat0.X, -flat0.Z);
-                _gamma = Mathf.DegToRad(62f);
-                if (_trail != null) _trail.Emitting = true;
+                _gamma = Mathf.DegToRad(82f);
+                Velocity = DirOf(_psi, _gamma) * Speed;
+                if (_trail != null) { _trail.Emitting = true; _trail.ResetTrail(); }
                 if (_sparks != null) _sparks.Emitting = true;
+                if (_flameOuter != null) _flameOuter.Visible = true;
+                if (_flameCore != null) _flameCore.Visible = true;
                 if (_light != null) _light.Visible = true;
-                Sfx.Play(GetParent() ?? this, Sfx.Launch, GlobalPosition);
+                Sfx.Play(world, Sfx.Launch, GlobalPosition);
                 _flightSfx = Sfx.Play(this, Sfx.Flight, Vector3.Zero, attach: true, fadeIn: 1.0f);
             }
             return;
@@ -488,7 +516,20 @@ public partial class Missile : Node3D
                 Velocity = _tubeDir * Speed + CarrierVelocity;
                 GlobalPosition = _tubeStart + CarrierVelocity * t + _tubeDir * s;
             }
-            if (s >= TubeLength) { Phase = "boost"; _flightSfx = Sfx.Play(this, Sfx.Flight, Vector3.Zero, attach: true, fadeIn: 1.5f); }
+            if (s >= TubeLength)
+            {
+                Phase = "boost";
+                if (_tubeDir.Y > 0.85f)
+                {
+                    _vlsPitchOver = true;
+                    _gamma = Mathf.DegToRad(82f);
+                    Vector3 aim0 = ExpectedTargetPoint ?? (Target?.GlobalPosition ?? (GlobalPosition + Vector3.Forward * 5000f));
+                    Vector3 flat0 = (aim0 - GlobalPosition) with { Y = 0f };
+                    if (flat0.LengthSquared() > 1f) _psi = Mathf.Atan2(flat0.X, -flat0.Z);
+                    Velocity = DirOf(_psi, _gamma) * Mathf.Max(Speed, 38f);
+                }
+                _flightSfx = Sfx.Play(this, Sfx.Flight, Vector3.Zero, attach: true, fadeIn: 1.5f);
+            }
             Orient(dt);
             UpdateFx(dt);
             return;
@@ -602,6 +643,13 @@ public partial class Missile : Node3D
             && Settings != null && Settings.AllowPopUp && distT < Settings.PopUpStartDistance;
         if (_lure == DecoyState.Ditching)
             gammaCmd = Mathf.DegToRad(-12f);                     // fuel gone: nose over into the sea
+        else if (_vlsPitchOver)
+        {
+            // Crisp vertical VLS pitch-over: tilt smoothly from 82° vertical down to level cruise over ~2.2 s!
+            float pFrac = Mathf.Clamp((t - 0.35f) / 1.9f, 0f, 1f);
+            gammaCmd = Mathf.Lerp(Mathf.DegToRad(82f), Mathf.DegToRad(-4f), Mathf.SmoothStep(0f, 1f, pFrac));
+            if (pFrac >= 1f && _gamma <= Mathf.DegToRad(6f)) _vlsPitchOver = false;
+        }
         else if (hOverride is float hd && t >= 1.6f)
             gammaCmd = Mathf.Clamp(Mathf.Atan2(hd - h, Speed * 2.5f), Mathf.DegToRad(-5f), Mathf.DegToRad(8f));
         else if (t < 0.3f) gammaCmd = _gamma;
@@ -633,8 +681,8 @@ public partial class Missile : Node3D
             gammaCmd = Mathf.Clamp(Mathf.Atan2(hT - h, Speed * 2.5f), Mathf.DegToRad(maxDownDeg), Mathf.DegToRad(8f));
         }
         bool flaring = h < 180f && _gamma < Mathf.DegToRad(-4f) && gammaCmd > _gamma;
-        float gRate = (gammaCmd - _gamma) / (popUpActive ? 0.16f : flaring ? 0.28f : 0.5f);
-        float gLimit = popUpActive ? 11f : flaring ? 5f : gammaCmd > _gamma ? 2.5f : (t < SepTime ? 3f : 1.5f);
+        float gRate = (gammaCmd - _gamma) / (_vlsPitchOver ? 0.14f : popUpActive ? 0.16f : flaring ? 0.28f : 0.5f);
+        float gLimit = _vlsPitchOver ? 14f : popUpActive ? 11f : flaring ? 5f : gammaCmd > _gamma ? 2.5f : (t < SepTime ? 3f : 1.5f);
         float gRateMax = gLimit * G / Mathf.Max(Speed, 30f);
         gRate = Mathf.Clamp(gRate, -gRateMax, gRateMax);
         _gammaRate = Mathf.MoveToward(_gammaRate, gRate, gRateMax / (popUpActive ? 0.12f : 0.35f) * dt);
