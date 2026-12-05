@@ -180,12 +180,7 @@ public partial class Sm6Missile : Node3D
                 // Redundant / missed SM-6 self-destructs in midair with a real airburst & detonation sound!
                 if (Outcome != "hit")
                     Airburst(GlobalPosition);
-                if (_flightSfx != null && IsInstanceValid(_flightSfx) && GetParent() != null)
-                {
-                    Sfx.Detach(_flightSfx, GetParent());
-                    Sfx.FadeOut(_flightSfx, 0.15f);
-                    _flightSfx = null;
-                }
+                DetachTrailsAndAudio();
                 _done = true;
                 QueueFree();
             }
@@ -342,13 +337,63 @@ public partial class Sm6Missile : Node3D
         Node world = GetParent();
         if (world == null) return;
         Sfx.Play(world, Sfx.Detonation, at);
+        if (DisplayServer.GetName() == "headless") return;
+
+        // 1. Bright orange-white airburst fireball flash (readable from RTS altitude out to 12 km)
         F.Burst(world, new F.Spec
         {
-            Amount = 24, LifeMin = 0.4f, LifeMax = 1.1f, EmitBox = new Vector3(1.2f, 1.2f, 1.2f), Spread = 180f, SpeedMin = 8f, SpeedMax = 35f,
-            Tau = 0.5f, SizeStart = 2.2f, SizeEnd = 9.0f, Opacity = 0.92f,
-            ColorStart = new Color(1f, 0.86f, 0.52f), ColorEnd = new Color(0.35f, 0.34f, 0.32f),
-            Emission = 8f, EmissionDecay = 0.3f, EmissionColor = new Color(1f, 0.65f, 0.25f), VisibleRadius = 1200f,
-        }, at);
+            Amount = 16, LifeMin = 0.45f, LifeMax = 0.95f, EmitBox = new Vector3(2.5f, 2.5f, 2.5f),
+            Spread = 180f, SpeedMin = 10f, SpeedMax = 42f, Tau = 0.4f,
+            SizeStart = 10f, SizeEnd = 30f, GrowthPow = 1.6f, FadeIn = 0.02f, FadeOut = 0.55f,
+            Draw = F.Draw.Fireball, Heat = 14f, HeatBias = 0.25f, VisibleRadius = 12000f, MinAngle = 0.004f,
+        }, at, default, "Sm6AirburstFlash");
+        F.Light(world, at, new Color(1f, 0.85f, 0.55f), 140f, 18f, 0.08f, 0.35f);
+
+        // 2. Lingering dark-grey/black flak airburst smoke puff that hangs in the sky for 14-24 s!
+        F.Burst(world, new F.Spec
+        {
+            Amount = 32, LifeMin = 14f, LifeMax = 24f, EmitBox = new Vector3(3.5f, 3.5f, 3.5f),
+            Spread = 180f, SpeedMin = 5f, SpeedMax = 22f, Tau = 1.4f,
+            Wind = F.WindVelocity(0.8f), RiseStart = 3f, RiseEnd = 1f, Swirl = 1.2f,
+            SizeStart = 9f, SizeEnd = 34f, SizeRand = 0.35f, GrowthPow = 2.2f,
+            FadeIn = 0.12f, FadeOut = 0.55f, Opacity = 0.92f,
+            ColorStart = new Color(0.14f, 0.13f, 0.12f), ColorEnd = new Color(0.36f, 0.35f, 0.34f),
+            Emission = 3.5f, EmissionDecay = 0.35f, EmissionColor = new Color(1f, 0.48f, 0.14f),
+            VisibleRadius = 12000f, MinAngle = 0.004f,
+        }, at, default, "Sm6AirburstSmoke");
+
+        // 3. Outward hot warhead fragmentation sparks
+        F.Burst(world, new F.Spec
+        {
+            Amount = 40, LifeMin = 0.6f, LifeMax = 1.6f, EmitBox = new Vector3(1.5f, 1.5f, 1.5f),
+            Spread = 180f, SpeedMin = 35f, SpeedMax = 110f, Tau = 1.6f, Gravity = new Vector3(0, -9.8f, 0),
+            SizeStart = 0.25f, SizeEnd = 0.10f, AlignVelocity = true, Stretch = 0.025f,
+            Draw = F.Draw.Spark, Intensity = 12f, CoolTime = 0.8f, VisibleRadius = 6000f, MinAngle = 0.002f,
+        }, at, default, "Sm6AirburstSparks");
+    }
+
+    private void DetachTrailsAndAudio()
+    {
+        Node world = GetParent();
+        if (world == null) return;
+        foreach (var e in new[] { _trail, _sustTrail })
+        {
+            if (e == null || !IsInstanceValid(e)) continue;
+            Transform3D tt = e.GlobalTransform;
+            e.GetParent().RemoveChild(e);
+            world.AddChild(e);
+            e.GlobalTransform = tt;
+            e.Emitting = false;
+            F.FreeAfter(e, 12f);
+        }
+        _trail = null;
+        _sustTrail = null;
+        if (_flightSfx != null && IsInstanceValid(_flightSfx))
+        {
+            Sfx.Detach(_flightSfx, world);
+            Sfx.FadeOut(_flightSfx, 0.15f);
+            _flightSfx = null;
+        }
     }
 
     private void Resolve(string outcome)
