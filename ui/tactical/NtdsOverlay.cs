@@ -32,6 +32,7 @@ public partial class NtdsOverlay : Control
     public Func<Aircraft.Helicopter> GetOwnHelo;
     public Func<Vehicles.NmesisVehicle> GetOwnNmesis;
     public Func<Vehicles.JltvVehicle> GetOwnJltv;
+    public Func<IReadOnlyList<Vehicles.GroundVehicleBase>> GetSelectedVehicles;
     public Func<RadarTrack> GetSelectedTrack;
     public Func<bool> IsWaypointMode;
     public Func<bool> IsPatrolBoxMode;
@@ -47,6 +48,8 @@ public partial class NtdsOverlay : Control
     public event Action<Aircraft.Helicopter> OwnHeloClicked;
     public event Action<Vehicles.NmesisVehicle> OwnNmesisClicked;
     public event Action<Vehicles.JltvVehicle> OwnJltvClicked;
+    public event Action<Vehicles.GroundVehicleBase> OwnVehicleShiftClicked;
+    public event Action<IReadOnlyList<Vehicles.GroundVehicleBase>> VehiclesBoxSelected;
     public event Action<RadarTrack> TrackClicked;
     public event Action<Vector3> SeaWaypointClicked;
     public event Action<Vector3, bool> SeaMoveOrderClicked;
@@ -144,8 +147,17 @@ public partial class NtdsOverlay : Control
                     foreach (var (sh, pt) in _shipHits)
                         if (box.HasPoint(pt) && sh != null && IsInstanceValid(sh) && !sh.Sunk)
                             hitShips.Add(sh);
+                    var hitVehicles = new List<Vehicles.GroundVehicleBase>();
+                    foreach (var (j, pt) in _jltvHits)
+                        if (box.HasPoint(pt) && j != null && IsInstanceValid(j) && !j.Destroyed)
+                            hitVehicles.Add(j);
+                    foreach (var (nm, pt) in _nmesisHits)
+                        if (box.HasPoint(pt) && nm != null && IsInstanceValid(nm) && !nm.Destroyed)
+                            hitVehicles.Add(nm);
                     if (hitShips.Count > 0)
                         ShipsBoxSelected?.Invoke(hitShips);
+                    else if (hitVehicles.Count > 0)
+                        VehiclesBoxSelected?.Invoke(hitVehicles);
                     GetViewport().SetInputAsHandled();
                 }
                 return;
@@ -193,7 +205,7 @@ public partial class NtdsOverlay : Control
                 return;
             }
             bool inMode = (IsWaypointMode != null && IsWaypointMode()) || (IsPatrolBoxMode != null && IsPatrolBoxMode());
-            bool hasGroundSel = GetOwnNmesis?.Invoke() != null || GetOwnJltv?.Invoke() != null;
+            bool hasGroundSel = GetOwnNmesis?.Invoke() != null || GetOwnJltv?.Invoke() != null || (GetSelectedVehicles?.Invoke()?.Count ?? 0) > 0;
             bool hasSelection = GetOwnShip?.Invoke() != null || GetOwnAircraft?.Invoke() != null || GetOwnHelo?.Invoke() != null || hasGroundSel || (GetSelectedShips?.Invoke()?.Count ?? 0) > 0;
             bool gotMovePt = hasGroundSel ? ScreenToGroundOrSea(click, out Vector3 movePt) : ScreenToSea(click, out movePt);
             if (!inMode && hasSelection && gotMovePt)
@@ -292,12 +304,14 @@ public partial class NtdsOverlay : Control
 
         if (bestJltv != null && (bestNm == null || bestJltvD <= bestNmD) && (bestTrack == null || bestJltvD < bestTrackD) && (bestShip == null || bestJltvD < bestShipD))
         {
-            OwnJltvClicked?.Invoke(bestJltv);
+            if (mb.ShiftPressed) OwnVehicleShiftClicked?.Invoke(bestJltv);
+            else OwnJltvClicked?.Invoke(bestJltv);
             GetViewport().SetInputAsHandled();
         }
         else if (bestNm != null && (bestTrack == null || bestNmD < bestTrackD) && (bestHelo == null || bestNmD <= bestHeloD) && (bestShip == null || bestNmD < bestShipD))
         {
-            OwnNmesisClicked?.Invoke(bestNm);
+            if (mb.ShiftPressed) OwnVehicleShiftClicked?.Invoke(bestNm);
+            else OwnNmesisClicked?.Invoke(bestNm);
             GetViewport().SetInputAsHandled();
         }
         else if (bestHelo != null && (bestTrack == null || bestHeloD < bestTrackD) && (bestAc == null || bestHeloD <= bestAcD) && (bestShip == null || bestHeloD < bestShipD))
@@ -378,6 +392,7 @@ public partial class NtdsOverlay : Control
         Aircraft.Helicopter ownHelo = GetOwnHelo?.Invoke();
         Vehicles.NmesisVehicle ownNmesis = GetOwnNmesis?.Invoke();
         Vehicles.JltvVehicle ownJltv = GetOwnJltv?.Invoke();
+        var selVehicles = GetSelectedVehicles?.Invoke();
         Node3D activeShooter = ownShip != null && IsInstanceValid(ownShip) ? ownShip
             : (ownAc != null && IsInstanceValid(ownAc) ? ownAc
             : (ownHelo != null && IsInstanceValid(ownHelo) ? ownHelo : null));
@@ -424,7 +439,7 @@ public partial class NtdsOverlay : Control
             if (nm == null || !IsInstanceValid(nm) || nm.Side != playerSide) continue;
             if (!Project(nm.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
             _nmesisHits.Add((nm, pt));
-            bool sel = nm == ownNmesis;
+            bool sel = nm == ownNmesis || (selVehicles != null && ContainsVehicle(selVehicles, nm));
             Color col = sel ? S.RouteCyan : S.Friendly;
             var box = new Rect2(pt - new Vector2(11, 8), new Vector2(22, 16));
             DrawRect(box, new Color(0.04f, 0.08f, 0.14f, 0.85f), true);
@@ -451,7 +466,7 @@ public partial class NtdsOverlay : Control
             if (j == null || !IsInstanceValid(j) || j.Destroyed || j.Side != playerSide) continue;
             if (!Project(j.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
             _jltvHits.Add((j, pt));
-            bool sel = j == ownJltv;
+            bool sel = j == ownJltv || (selVehicles != null && ContainsVehicle(selVehicles, j));
             Color col = sel ? S.RouteCyan : S.HealthGood;
             var box = new Rect2(pt - new Vector2(11, 8), new Vector2(22, 16));
             DrawRect(box, new Color(0.04f, 0.10f, 0.08f, 0.88f), true);
@@ -543,7 +558,7 @@ public partial class NtdsOverlay : Control
             if (nm == null || !IsInstanceValid(nm) || nm.Side != playerSide) continue;
             if (!Project(nm.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
             _nmesisHits.Add((nm, pt));
-            bool sel = nm == ownNmesis;
+            bool sel = nm == ownNmesis || (selVehicles != null && ContainsVehicle(selVehicles, nm));
             Color col = sel ? S.RouteCyan : S.Friendly;
             var box = new Rect2(pt - new Vector2(11, 8), new Vector2(22, 16));
             DrawRect(box, new Color(0.04f, 0.08f, 0.14f, 0.85f), true);
@@ -570,7 +585,7 @@ public partial class NtdsOverlay : Control
             if (j == null || !IsInstanceValid(j) || j.Destroyed || j.Side != playerSide) continue;
             if (!Project(j.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
             _jltvHits.Add((j, pt));
-            bool sel = j == ownJltv;
+            bool sel = j == ownJltv || (selVehicles != null && ContainsVehicle(selVehicles, j));
             Color col = sel ? S.RouteCyan : S.HealthGood;
             var box = new Rect2(pt - new Vector2(11, 8), new Vector2(22, 16));
             DrawRect(box, new Color(0.04f, 0.10f, 0.08f, 0.88f), true);
@@ -1110,6 +1125,13 @@ public partial class NtdsOverlay : Control
     }
 
     private static bool ContainsShip(IReadOnlyList<Ship> list, Ship target)
+    {
+        for (int i = 0; i < list.Count; i++)
+            if (list[i] == target) return true;
+        return false;
+    }
+
+    private static bool ContainsVehicle(IReadOnlyList<Vehicles.GroundVehicleBase> list, Vehicles.GroundVehicleBase target)
     {
         for (int i = 0; i < list.Count; i++)
             if (list[i] == target) return true;

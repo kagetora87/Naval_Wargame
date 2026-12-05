@@ -43,6 +43,7 @@ public partial class TacticalHud : CanvasLayer
     public Aircraft.Helicopter SelectedOwnHelo { get; private set; }
     public Vehicles.NmesisVehicle SelectedOwnNmesis { get; private set; }
     public Vehicles.JltvVehicle SelectedOwnJltv { get; private set; }
+    public readonly List<Vehicles.GroundVehicleBase> SelectedOwnVehicles = new();
     public RadarTrack SelectedTrack { get; private set; }
     public bool PatrolBoxMode { get; private set; }
 
@@ -61,6 +62,7 @@ public partial class TacticalHud : CanvasLayer
             GetOwnHelo = () => SelectedOwnHelo,
             GetOwnNmesis = () => SelectedOwnNmesis,
             GetOwnJltv = () => SelectedOwnJltv,
+            GetSelectedVehicles = () => SelectedOwnVehicles,
             GetSelectedTrack = () => SelectedTrack,
             IsWaypointMode = () => Planner.Visible && Planner.WaypointMode,
             IsPatrolBoxMode = () => PatrolBoxMode,
@@ -78,6 +80,8 @@ public partial class TacticalHud : CanvasLayer
         Overlay.OwnHeloClicked += SelectOwnHelo;
         Overlay.OwnNmesisClicked += SelectOwnNmesis;
         Overlay.OwnJltvClicked += SelectOwnJltv;
+        Overlay.OwnVehicleShiftClicked += ToggleVehicleInSelection;
+        Overlay.VehiclesBoxSelected += SelectOwnVehicles;
         Overlay.TrackClicked += SelectTrack;
         Overlay.SeaWaypointClicked += pt => { if (Planner.AddWaypoint(pt)) UiSfx.PlayWaypoint(this); };
         Overlay.SeaMoveOrderClicked += OnMoveOrder;
@@ -104,7 +108,7 @@ public partial class TacticalHud : CanvasLayer
             FindNsmLauncher = FindNsmLauncher,
             GetSelectedTrack = () => SelectedTrack,
         };
-        OwnShipConsole.Closed += () => { SelectedOwnShip = null; SelectedOwnShips.Clear(); SelectedOwnAircraft = null; SelectedOwnHelo = null; SelectedOwnNmesis = null; SelectedOwnJltv = null; PatrolBoxMode = false; };
+        OwnShipConsole.Closed += () => { SelectedOwnShip = null; SelectedOwnShips.Clear(); SelectedOwnAircraft = null; SelectedOwnHelo = null; SelectedOwnNmesis = null; SelectedOwnJltv = null; SelectedOwnVehicles.Clear(); PatrolBoxMode = false; };
         OwnShipConsole.FireMissionRequested += sh => Planner.Open(sh, SelectedTrack);
         OwnShipConsole.AircraftFireMissionRequested += ac => Planner.OpenAircraft(ac, SelectedTrack);
         OwnShipConsole.HeloFireMissionRequested += h => Planner.OpenHelicopter(h, SelectedTrack);
@@ -159,6 +163,7 @@ public partial class TacticalHud : CanvasLayer
             SelectedOwnHelo = null;
             SelectedOwnNmesis = null;
             SelectedOwnJltv = null;
+            SelectedOwnVehicles.Clear();
         }
         PatrolBoxMode = false;
         MassOrders.Visible = false;
@@ -246,8 +251,10 @@ public partial class TacticalHud : CanvasLayer
     {
         if (nm != null && !IsInstanceValid(nm)) nm = null;
         SelectedOwnNmesis = nm;
+        SelectedOwnVehicles.Clear();
         if (nm != null)
         {
+            SelectedOwnVehicles.Add(nm);
             SelectedOwnShip = null;
             SelectedOwnShips.Clear();
             SelectedOwnAircraft = null;
@@ -266,8 +273,10 @@ public partial class TacticalHud : CanvasLayer
     {
         if (jltv != null && !IsInstanceValid(jltv)) jltv = null;
         SelectedOwnJltv = jltv;
+        SelectedOwnVehicles.Clear();
         if (jltv != null)
         {
+            SelectedOwnVehicles.Add(jltv);
             SelectedOwnShip = null;
             SelectedOwnShips.Clear();
             SelectedOwnAircraft = null;
@@ -280,6 +289,43 @@ public partial class TacticalHud : CanvasLayer
         OwnShipConsole.SetJltv(jltv);
     }
 
+    public void SelectOwnVehicles(IReadOnlyList<Vehicles.GroundVehicleBase> vehicles)
+    {
+        var valid = vehicles?.Where(v => v != null && IsInstanceValid(v) && !v.Destroyed).Distinct().ToList() ?? new List<Vehicles.GroundVehicleBase>();
+        if (valid.Count == 0) { SelectOwnNmesis(null); return; }
+        if (valid.Count == 1)
+        {
+            if (valid[0] is Vehicles.JltvVehicle j) SelectOwnJltv(j);
+            else if (valid[0] is Vehicles.NmesisVehicle n) SelectOwnNmesis(n);
+            return;
+        }
+        SelectedOwnShip = null;
+        SelectedOwnShips.Clear();
+        SelectedOwnAircraft = null;
+        SelectedOwnHelo = null;
+        MassOrders.Visible = false;
+        ScreenCommander.Visible = false;
+        SelectedOwnVehicles.Clear();
+        SelectedOwnVehicles.AddRange(valid);
+        // Show the lead vehicle's card (preferring JLTV-CMD if in group, else first NMESIS)
+        var leadJltv = valid.OfType<Vehicles.JltvVehicle>().FirstOrDefault();
+        var leadNm = valid.OfType<Vehicles.NmesisVehicle>().FirstOrDefault();
+        SelectedOwnJltv = leadJltv;
+        SelectedOwnNmesis = leadJltv == null ? leadNm : null;
+        if (leadJltv != null) OwnShipConsole.SetJltv(leadJltv);
+        else if (leadNm != null) OwnShipConsole.SetNmesis(leadNm);
+        UiSfx.PlayClick(this);
+    }
+
+    private void ToggleVehicleInSelection(Vehicles.GroundVehicleBase v)
+    {
+        if (v == null || !IsInstanceValid(v) || v.Destroyed) return;
+        var list = new List<Vehicles.GroundVehicleBase>(SelectedOwnVehicles);
+        if (list.Contains(v)) list.Remove(v);
+        else list.Add(v);
+        SelectOwnVehicles(list);
+    }
+
     public void TogglePatrolBoxMode()
     {
         if (SelectedOwnShip == null && SelectedOwnAircraft == null && SelectedOwnHelo == null) return;
@@ -290,6 +336,28 @@ public partial class TacticalHud : CanvasLayer
 
     private void OnMoveOrder(Vector3 seaPt, bool append)
     {
+        // Multi-vehicle convoy move order: stagger destinations cleanly along the approach vector (16 m spacing)
+        if (SelectedOwnVehicles.Count >= 2)
+        {
+            Vector3 avgPos = Vector3.Zero;
+            int cnt = 0;
+            foreach (var v in SelectedOwnVehicles)
+                if (v != null && IsInstanceValid(v) && !v.Destroyed) { avgPos += v.GlobalPosition; cnt++; }
+            if (cnt > 0) avgPos /= cnt;
+            Vector3 approachDir = (seaPt - avgPos) with { Y = 0f };
+            Vector3 backDir = approachDir.LengthSquared() > 1f ? -approachDir.Normalized() : Vector3.Back;
+            bool anyOk = false;
+            for (int i = 0; i < SelectedOwnVehicles.Count; i++)
+            {
+                var v = SelectedOwnVehicles[i];
+                if (v == null || !IsInstanceValid(v) || v.Destroyed) continue;
+                Vector3 slotDest = seaPt + backDir * (i * 16f);
+                if (v.OrderDriveTo(slotDest)) anyOk = true;
+            }
+            if (anyOk) UiSfx.PlayMoveConfirm(this);
+            return;
+        }
+
         // Multi-ship formation move order: move the entire formation together to maintain stations
         if (SelectedOwnShips.Count >= 2)
         {
@@ -421,6 +489,7 @@ public partial class TacticalHud : CanvasLayer
                 else if (Planner.Visible) Planner.Close();
                 else if (SelectedTrack != null) SelectTrack(null);
                 else if (SelectedOwnAircraft != null) SelectOwnAircraft(null);
+                else if (SelectedOwnVehicles.Count > 1) { SelectedOwnVehicles.Clear(); SelectOwnNmesis(null); SelectOwnJltv(null); }
                 else if (SelectedOwnNmesis != null) SelectOwnNmesis(null);
                 else if (SelectedOwnJltv != null) SelectOwnJltv(null);
                 else if (SelectedOwnShips.Count > 1) SelectOwnShip(null);

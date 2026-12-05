@@ -299,18 +299,32 @@ public abstract partial class GroundVehicleBase : Node3D
             return;
         }
 
-        Vector3 target = DriveRoute[RouteIndex];
-        Vector3 toT = (target - GlobalPosition) with { Y = 0f };
-        float dist = toT.Length();
-        while (dist < 4.0f && RouteIndex < DriveRoute.Count - 1)
+        // Advance past any reached or already-passed intermediate waypoints (prevents circling!)
+        while (RouteIndex < DriveRoute.Count - 1)
         {
-            RouteIndex++;
-            target = DriveRoute[RouteIndex];
-            toT = (target - GlobalPosition) with { Y = 0f };
-            dist = toT.Length();
+            Vector3 curWp = DriveRoute[RouteIndex];
+            Vector3 nextWp = DriveRoute[RouteIndex + 1];
+            Vector3 toCur = (curWp - GlobalPosition) with { Y = 0f };
+            float dCur = toCur.Length();
+            if (dCur < 6.5f) { RouteIndex++; continue; }
+
+            Vector3 seg = (nextWp - curWp) with { Y = 0f };
+            float segLen = seg.Length();
+            if (segLen > 0.5f)
+            {
+                // If vehicle has already moved past curWp along the segment, or nextWp is closer, advance!
+                Vector3 fromCur = (GlobalPosition - curWp) with { Y = 0f };
+                float along = fromCur.Dot(seg / segLen);
+                float dNext = ((nextWp - GlobalPosition) with { Y = 0f }).Length();
+                if (along > 0f && dCur < 18f) { RouteIndex++; continue; }
+                if (dNext < dCur * 0.92f && dCur < 28f) { RouteIndex++; continue; }
+            }
+            break;
         }
 
-        if (RouteIndex == DriveRoute.Count - 1 && dist < 2.2f)
+        Vector3 finalPt = DriveRoute[^1];
+        float endDist = ((finalPt - GlobalPosition) with { Y = 0f }).Length();
+        if (RouteIndex == DriveRoute.Count - 1 && endDist < 3.0f)
         {
             DriveRoute.Clear();
             RouteIndex = 0;
@@ -320,22 +334,28 @@ public abstract partial class GroundVehicleBase : Node3D
             return;
         }
 
+        // Pure-Pursuit lookahead point (8-14 m ahead along the route polyline) for silky-smooth steering
+        float lookAhead = Mathf.Clamp(6.5f + Speed * 0.55f, 7f, 15f);
+        Vector3 steerTarget = SampleLookaheadPoint(lookAhead);
+        Vector3 toT = (steerTarget - GlobalPosition) with { Y = 0f };
+        if (toT.LengthSquared() < 0.25f) toT = (finalPt - GlobalPosition) with { Y = 0f };
+
         float wantHdg = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(toT.X, -toT.Z)), 360f);
         float errDeg = Mathf.PosMod(wantHdg - HeadingDeg + 180f, 360f) - 180f;
 
         float topSpd = OnRoadNow ? MaxRoadSpeedMs : MaxRoadSpeedMs * OffRoadSpeedMultiplier;
-        float curveFactor = Mathf.Clamp(1f - Mathf.Abs(errDeg) / 72f, 0.28f, 1f);
-        float endDist = (DriveRoute[^1] - GlobalPosition).Length();
-        float approachSpd = Mathf.Clamp(endDist * 0.55f, 2.2f, topSpd);
+        float curveFactor = Mathf.Clamp(1f - Mathf.Abs(errDeg) / 85f, 0.22f, 1f);
+        float approachSpd = Mathf.Clamp(endDist * 0.65f, 2.4f, topSpd);
         float wantSpeed = Mathf.Min(topSpd * curveFactor, approachSpd);
 
-        Speed = Mathf.MoveToward(Speed, wantSpeed, (wantSpeed > Speed ? 4.8f : 9.0f) * dt);
+        Speed = Mathf.MoveToward(Speed, wantSpeed, (wantSpeed > Speed ? 5.2f : 9.5f) * dt);
 
-        float maxTurnRate = Mathf.Clamp(Speed * 7.5f, 0f, 52f);
+        // Tight, responsive steering so sharp turns never cause wide orbits
+        float maxTurnRate = Mathf.Clamp(22f + Speed * 5.2f, 22f, 68f);
         float turnStep = Mathf.Clamp(errDeg, -maxTurnRate * dt, maxTurnRate * dt);
         HeadingDeg = Mathf.PosMod(HeadingDeg + turnStep, 360f);
-        float wantSteer = Mathf.Clamp(Mathf.DegToRad(-errDeg * 0.8f), -0.55f, 0.55f);
-        SteerRad = Mathf.MoveToward(SteerRad, wantSteer, 3.4f * dt);
+        float wantSteer = Mathf.Clamp(Mathf.DegToRad(-errDeg * 0.85f), -0.58f, 0.58f);
+        SteerRad = Mathf.MoveToward(SteerRad, wantSteer, 4.2f * dt);
 
         float moveDist = Speed * dt;
         Vector3 nextPos = GlobalPosition + Forward * moveDist;
@@ -355,6 +375,22 @@ public abstract partial class GroundVehicleBase : Node3D
         AlignToTerrain();
         ApplyWheelTransforms(moveDist);
         UpdateDrivingAudio(dt, true);
+    }
+
+    private Vector3 SampleLookaheadPoint(float lookAheadDist)
+    {
+        float remain = lookAheadDist;
+        Vector3 prev = GlobalPosition with { Y = 0f };
+        for (int i = RouteIndex; i < DriveRoute.Count; i++)
+        {
+            Vector3 pt = DriveRoute[i] with { Y = 0f };
+            float seg = prev.DistanceTo(pt);
+            if (seg >= remain && seg > 0.01f)
+                return prev.Lerp(pt, remain / seg);
+            remain -= seg;
+            prev = pt;
+        }
+        return DriveRoute[^1];
     }
 
     protected void ApplyWheelTransforms(float distanceTraveled)
@@ -430,6 +466,47 @@ public abstract partial class GroundVehicleBase : Node3D
         var roadPath = PlanRoadAStar(start, end);
         if (roadPath != null && roadPath.Count >= 2)
         {
+            // Shallow forward road merge: skip perpendicular/backward entry elbows by merging smoothly onto a forward road point!
+            int mergeIdx = 0;
+            for (int i = 1; i < Mathf.Min(roadPath.Count, 8); i++)
+            {
+                Vector3 cand = roadPath[i];
+                float dCand = new Vector2(cand.X - start.X, cand.Z - start.Z).Length();
+                if (dCand > 55f) break;
+                if (!IsLandSegmentClear(start, cand)) break;
+                // Check if going straight to cand saves distance or avoids a sharp >45° elbow onto the road
+                Vector3 toPrev = (roadPath[i - 1] - start) with { Y = 0f };
+                Vector3 roadDir = (cand - roadPath[i - 1]) with { Y = 0f };
+                if (toPrev.LengthSquared() < 1f || roadDir.LengthSquared() < 1f) { mergeIdx = i; continue; }
+                float elbowCos = toPrev.Normalized().Dot(roadDir.Normalized());
+                if (elbowCos < 0.72f) // sharper than ~44° elbow -> skip forward for shallow merge!
+                    mergeIdx = i;
+                else
+                    break;
+            }
+            if (mergeIdx > 0)
+                roadPath.RemoveRange(0, mergeIdx);
+
+            // Also smooth the road exit if the destination is off-road (avoid sharp 90° exit elbow)
+            if (!preferRoad && roadPath.Count >= 3)
+            {
+                int exitTrim = 0;
+                for (int k = 1; k <= Mathf.Min(roadPath.Count - 2, 5); k++)
+                {
+                    int idx = roadPath.Count - 1 - k;
+                    Vector3 cand = roadPath[idx];
+                    float dCand = new Vector2(end.X - cand.X, end.Z - cand.Z).Length();
+                    if (dCand > 50f || !IsLandSegmentClear(cand, end)) break;
+                    Vector3 roadDir = (roadPath[idx + 1] - cand) with { Y = 0f };
+                    Vector3 toEnd = (end - roadPath[idx + 1]) with { Y = 0f };
+                    if (roadDir.LengthSquared() > 1f && toEnd.LengthSquared() > 1f && roadDir.Normalized().Dot(toEnd.Normalized()) < 0.65f)
+                        exitTrim = k;
+                    else break;
+                }
+                if (exitTrim > 0)
+                    roadPath.RemoveRange(roadPath.Count - exitTrim, exitTrim);
+            }
+
             float entryOff = new Vector2(roadPath[0].X - start.X, roadPath[0].Z - start.Z).Length();
             float exitOff = new Vector2(end.X - roadPath[^1].X, end.Z - roadPath[^1].Z).Length();
             float roadCost = (entryOff + exitOff) * 1.25f + RouteLengthMeters(roadPath);
