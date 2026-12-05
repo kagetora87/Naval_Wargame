@@ -155,8 +155,8 @@ public partial class Helicopter : Node3D
     private readonly List<CrewFigure> _deckCrew = new();
     private float _crewMillTimer;
 
-    // Host deck geometry in ship-model local space
-    private Vector3 _hangarLocal, _spotLocal;
+    // Host deck geometry in ship-model local space (never reparents Helicopter — avoids SceneTree mutation crashes!)
+    private Vector3 _hangarLocal, _spotLocal, _deckLocalPos;
     private string _doorName;
     private float _stateTimer, _scanTimer, _turbulencePhase;
     private bool _recoveryCrashRolled, _willCrashOnTouchdown;
@@ -167,7 +167,7 @@ public partial class Helicopter : Node3D
     public override void _ExitTree()
     {
         All.Remove(this);
-        if (IsInstanceValid(_mgTracers)) _mgTracers.QueueFree();
+        DismissDeckCrew();
     }
 
     public override void _Ready()
@@ -214,28 +214,27 @@ public partial class Helicopter : Node3D
 
     private void AttachToHostDeck(Vector3 localPos)
     {
-        var parent = HostModelNode;
-        if (parent == null || !IsInstanceValid(parent)) return;
-        if (GetParent() != parent)
-        {
-            GetParent()?.RemoveChild(this);
-            parent.AddChild(this);
-        }
-        Position = localPos;
-        Rotation = Vector3.Zero; // nose pointing forward (-Z) on deck
-        HeadingDeg = HostShip.CurrentHeadingDeg;
+        _deckLocalPos = localPos;
+        SyncTransformToHostDeck();
         Speed = 0f;
         _vel = Vector3.Zero;
     }
 
+    private void SyncTransformToHostDeck()
+    {
+        var host = HostModelNode;
+        if (host == null || !IsInstanceValid(host) || !host.IsInsideTree()) return;
+        GlobalTransform = host.GlobalTransform * new Transform3D(Basis.Identity, _deckLocalPos);
+        HeadingDeg = HostShip != null && IsInstanceValid(HostShip) ? HostShip.CurrentHeadingDeg : HeadingDeg;
+    }
+
     private void DetachToWorld()
     {
-        Node targetParent = World ?? GetTree()?.CurrentScene;
-        if (targetParent == null || GetParent() == targetParent) return;
-        Transform3D g = GlobalTransform;
-        GetParent()?.RemoveChild(this);
-        targetParent.AddChild(this);
-        GlobalTransform = g;
+        // Helicopter is already a permanent child of World — just keep its current GlobalTransform & level pitch/roll!
+        Vector3 pos = GlobalPosition;
+        HeadingDeg = HostShip != null && IsInstanceValid(HostShip) ? HostShip.CurrentHeadingDeg : HeadingDeg;
+        GlobalPosition = pos;
+        Rotation = new Vector3(0f, -Mathf.DegToRad(HeadingDeg), 0f);
     }
 
     private void BuildModel()
@@ -318,30 +317,32 @@ public partial class Helicopter : Node3D
         if (ResourceLoader.Exists(MachineGun.ModelPath) && GD.Load<PackedScene>(MachineGun.ModelPath) is PackedScene mgPs)
         {
             _mgModel = mgPs.Instantiate<Node3D>();
-            _mgModel.Scale = Vector3.One * 0.85f;
+            // Scale pedestal to 0.68 so receiver sits at ~0.85 m above the cabin floor inside the 1.08 m doorway
+            _mgModel.Scale = Vector3.One * 0.68f;
+            _mgModel.Position = Vector3.Zero;
             _mgModel.Rotation = new Vector3(0f, -Mathf.Pi * 0.5f, 0f); // aimed outboard starboard
             _doorGunMount.AddChild(_mgModel);
             _mgTrain = _mgModel.FindChild("MG_Train", true, false) as Node3D;
             _mgElev = _mgModel.FindChild("MG_Elev", true, false) as Node3D;
             _mgMuzzle = _mgModel.FindChild("MG_Muzzle", true, false) as Node3D;
+            var gunnerSpot = _mgModel.FindChild("MG_Gunner", true, false) as Node3D;
 
-            // Real CrewFigure door gunner seated/kneeling at the M240D grips!
+            // Real CrewFigure door gunner standing/crouching on the cabin floor at MG_Gunner, traversing with the gun!
             _doorGunner = new CrewFigure
             {
                 Name = "DoorGunner",
                 FaceIndex = _rng.RandiRange(0, 7),
-                Position = new Vector3(-0.35f, -0.78f, 0.0f),
-                Rotation = new Vector3(0f, -Mathf.Pi * 0.5f, 0f),
-                Scale = Vector3.One * 0.92f,
+                Position = Vector3.Zero,
+                Rotation = Vector3.Zero,
+                Scale = Vector3.One * 1.15f, // compensate for 0.68 mount scale -> ~0.78 crouched gunner height inside cabin
             };
-            _doorGunMount.AddChild(_doorGunner);
+            if (gunnerSpot != null) gunnerSpot.AddChild(_doorGunner);
+            else _doorGunMount.AddChild(_doorGunner);
             _doorGunner.SetGunner(true);
         }
-        if (World != null)
-        {
-            _mgTracers = new MgTracers { Name = $"{Name}_DoorMgTracers" };
-            World.AddChild(_mgTracers);
-        }
+        // Attach MgTracers to Helicopter directly (MgTracers sets TopLevel = true in _Ready, avoiding World.AddChild during _Ready!)
+        _mgTracers = new MgTracers { Name = $"{Name}_DoorMgTracers" };
+        AddChild(_mgTracers);
     }
 
     private void BuildSonarCable()
@@ -356,10 +357,46 @@ public partial class Helicopter : Node3D
         AddChild(_sonarCable);
     }
 
-    public NsmSettings HellfireWeaponSettings =>
-        !string.IsNullOrEmpty(Settings.HellfireFile) && ResourceLoader.Exists(Settings.HellfireFile)
-            ? ResourceLoader.Load<NsmSettings>(Settings.HellfireFile) as NsmSettings
-            : null;
+    // Cached resource references (never call ResourceLoader.Load / GD.Load per-frame — avoids Godot .NET GC handle race!)
+    private RadarSettings _radarSet;
+    private string _radarPath;
+    private NsmSettings _hellfireSet;
+    private string _hellfirePath;
+    private MachineGunSettings _mgSettings;
+
+    public RadarSettings RadarSet
+    {
+        get
+        {
+            string path = Settings.RadarFile;
+            if (path != _radarPath)
+            {
+                _radarPath = path;
+                _radarSet = !string.IsNullOrEmpty(path) && ResourceLoader.Exists(path)
+                    ? ResourceLoader.Load<RadarSettings>(path)
+                    : null;
+            }
+            return _radarSet;
+        }
+    }
+
+    public NsmSettings HellfireWeaponSettings
+    {
+        get
+        {
+            string path = Settings.HellfireFile;
+            if (path != _hellfirePath)
+            {
+                _hellfirePath = path;
+                _hellfireSet = !string.IsNullOrEmpty(path) && ResourceLoader.Exists(path)
+                    ? ResourceLoader.Load<NsmSettings>(path)
+                    : null;
+            }
+            return _hellfireSet;
+        }
+    }
+
+    private MachineGunSettings MgSettings => _mgSettings ??= MachineGunSettings.Load();
 
     // ========================================================================= PLAYER ORDERS
     /// <summary>Starts deck prep: opens hangar door, rolls helo out, crew unfolds, spins up rotors to OnDeckReady.</summary>
@@ -556,6 +593,9 @@ public partial class Helicopter : Node3D
                 break;
         }
 
+        if (IsOnDeck)
+            SyncTransformToHostDeck();
+
         ApplyArticulation(dt);
         if (IsAirborne)
         {
@@ -567,11 +607,10 @@ public partial class Helicopter : Node3D
 
     private void StepRollingOut(float dt)
     {
-        Vector3 next = Position.MoveToward(_spotLocal, Settings.RolloutSpeed * dt);
-        Position = next;
-        if (Position.DistanceTo(_spotLocal) < 0.08f)
+        _deckLocalPos = _deckLocalPos.MoveToward(_spotLocal, Settings.RolloutSpeed * dt);
+        if (_deckLocalPos.DistanceTo(_spotLocal) < 0.08f)
         {
-            Position = _spotLocal;
+            _deckLocalPos = _spotLocal;
             State = HeloState.Unfolding;
             _stateTimer = 0f;
             SpawnDeckCrewAroundSpot();
@@ -819,10 +858,10 @@ public partial class Helicopter : Node3D
 
     private void StepStowing(float dt)
     {
-        Position = Position.MoveToward(_hangarLocal, Settings.RolloutSpeed * dt);
-        if (Position.DistanceTo(_hangarLocal) < 0.08f)
+        _deckLocalPos = _deckLocalPos.MoveToward(_hangarLocal, Settings.RolloutSpeed * dt);
+        if (_deckLocalPos.DistanceTo(_hangarLocal) < 0.08f)
         {
-            Position = _hangarLocal;
+            _deckLocalPos = _hangarLocal;
             DismissDeckCrew();
             SetHangarDoor(0f);
             RearmAndRefuel();
@@ -936,8 +975,7 @@ public partial class Helicopter : Node3D
     // ========================================================================= SENSORS & DOOR GUN
     private void StepSensors(float dt)
     {
-        var radarSet = !string.IsNullOrEmpty(Settings.RadarFile) && ResourceLoader.Exists(Settings.RadarFile)
-            ? ResourceLoader.Load<RadarSettings>(Settings.RadarFile) as RadarSettings : null;
+        var radarSet = RadarSet;
         if (RadarEnabled && radarSet != null)
         {
             _scanTimer -= dt;
@@ -1005,7 +1043,7 @@ public partial class Helicopter : Node3D
             else _mgRounds[i] = r;
         }
         if (_mgTracers != null && IsInstanceValid(_mgTracers))
-            _mgTracers.Draw(_mgRounds.ConvertAll(r => (r.pos, r.vel)), MachineGunSettings.Load());
+            _mgTracers.Draw(_mgRounds.ConvertAll(r => (r.pos, r.vel)), MgSettings);
 
         if (!DoorGunAutoEngage || DoorGunRounds <= 0 || _mgMuzzle == null) return;
         _mgCooldown -= dt;

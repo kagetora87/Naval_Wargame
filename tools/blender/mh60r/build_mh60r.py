@@ -494,8 +494,8 @@ def build_mh60r():
     for k in range(4):
         make_tube(bm_mul, p_pts[k], p_pts[(k + 1) % 4], 0.015, 0.015, seg=8)
 
-    # Compact window inset on the parked starboard sliding cabin door
-    sd_pts = [Vector((1.245, -0.58, 1.66)), Vector((1.245, -1.02, 1.66)), Vector((1.245, -1.02, 2.02)), Vector((1.245, -0.58, 2.02))]
+    # Compact window inset on the parked starboard sliding cabin door (door sits aft of doorway at y = -1.68..-0.48)
+    sd_pts = [Vector((1.245, -0.82, 1.62)), Vector((1.245, -1.26, 1.62)), Vector((1.245, -1.26, 1.98)), Vector((1.245, -0.82, 1.98))]
     bm_gl.faces.new([bm_gl.verts.new(p) for p in sd_pts])
     for k in range(4):
         make_tube(bm_mul, sd_pts[k], sd_pts[(k + 1) % 4], 0.014, 0.014, seg=8)
@@ -503,22 +503,22 @@ def build_mh60r():
     add_obj("Canopy_Glass", bm_gl, m_glass, root)
     add_obj("Canopy_Mullions", bm_mul, m_mullion, root)
 
-    # Starboard open cabin doorway recess + parked sliding door aft on rails + rescue hoist above door
+    # Starboard open cabin doorway (y = -0.45..+0.75, z = 0.94..2.02) — completely clear aft of forward weapon stub wing!
     bm_int = bmesh.new()
-    make_box(bm_int, (1.10, 0.50, 1.56), (0.16, 1.24, 1.04))  # dark open cabin interior
+    make_box(bm_int, (1.10, 0.15, 1.48), (0.16, 1.20, 1.08))  # dark open cabin interior
     add_obj("Cabin_Doorway", bm_int, m_interior, root)
 
     bm_door = bmesh.new()
-    make_box(bm_door, (1.21, -0.82, 1.58), (0.055, 1.22, 1.08), bevel=0.015)
-    make_box(bm_door, (1.20, -0.16, 2.15), (0.045, 2.60, 0.035))
-    make_box(bm_door, (1.20, -0.16, 1.01), (0.045, 2.60, 0.035))
+    make_box(bm_door, (1.21, -1.08, 1.50), (0.055, 1.20, 1.10), bevel=0.015)
+    make_box(bm_door, (1.20, -0.46, 2.08), (0.045, 2.50, 0.035))
+    make_box(bm_door, (1.20, -0.46, 0.93), (0.045, 2.50, 0.035))
     box_uv_project(bm_door)
     add_obj("Sliding_Door", bm_door, m_air, root)
 
     # Rescue hoist winch drum mounted above starboard cabin doorway
     bm_h = bmesh.new()
-    make_cyl_y(bm_h, 0.55, 1.15, 0.14, 0.14, seg=14, cx=1.28, cz=2.36)
-    make_tube(bm_h, (1.05, 0.85, 2.42), (1.28, 0.85, 2.36), 0.045, 0.045, seg=8)
+    make_cyl_y(bm_h, 0.20, 0.78, 0.13, 0.13, seg=14, cx=1.26, cz=2.26)
+    make_tube(bm_h, (1.05, 0.49, 2.34), (1.26, 0.49, 2.26), 0.042, 0.042, seg=8)
     add_obj("Rescue_Hoist", bm_h, m_dark, root)
 
     # ---- 3. Sculpted Twin T700-GE-401C Engine Nacelles, Dorsal Doghouse & Louvered HIRSS Exhausts
@@ -622,56 +622,55 @@ def build_mh60r():
     make_cyl_y(bm_det, -0.35, 0.35, 0.26, 0.26, seg=18, cx=0.0, cz=0.76)
     add_obj("External_Sensors", bm_det, m_dark, root)
 
-    # ---- 5. Airfoil Stub Wings, M299/M310 Hellfire Launch Rails, BRU-14 Torpedo Rack & DoorGun_Mount
+    # ---- 5. Forward-Mounted Airfoil Stub Wings (y = +1.70, clear FORWARD of open cabin doorway y = -0.45..+0.75!)
     bm_sw = bmesh.new()
     for s in (-1, 1):
         make_airfoil_loft(bm_sw, [
-            (Vector((s * 1.06, 0.68, 1.24)), Vector((0.0, 0.84, 0.0)), Vector((0.0, 0.0, 0.84))),
-            (Vector((s * 2.12, 0.64, 1.14)), Vector((0.0, 0.62, 0.0)), Vector((0.0, 0.0, 0.62))),
+            (Vector((s * 1.06, 1.70, 1.32)), Vector((0.0, 0.78, 0.0)), Vector((0.0, 0.0, 0.78))),
+            (Vector((s * 2.14, 1.66, 1.22)), Vector((0.0, 0.58, 0.0)), Vector((0.0, 0.0, 0.58))),
         ], thickness=0.18, n_pts=10)
     box_uv_project(bm_sw)
     add_obj("Stub_Wings", bm_sw, m_air, root)
 
     bm_py = bmesh.new()
-    # Port M299 dual-rail strongback rack (solidly tying stub wing underside z=1.20 down to spreader & both rails)
-    make_box(bm_py, (-1.68, 0.66, 1.08), (0.14, 0.78, 0.28), bevel=0.015)   # central M299 vertical strongback into wing
-    make_box(bm_py, (-1.68, 0.66, 0.94), (0.54, 0.68, 0.075), bevel=0.01)   # horizontal spreader yoke spanning both rails
+    # Port M299 dual-rail strongback rack at y = +1.70 (forward of cabin doorway, clear of landing gear!)
+    make_box(bm_py, (-1.72, 1.70, 1.15), (0.14, 0.74, 0.28), bevel=0.015)   # central M299 vertical strongback into wing
+    make_box(bm_py, (-1.72, 1.70, 1.02), (0.54, 0.64, 0.075), bevel=0.01)   # horizontal spreader yoke spanning both rails
 
-    # Starboard inboard BRU-14 torpedo pylon + sway braces (x = +1.48) and outboard M310 Hellfire pylon (x = +1.90)
-    make_box(bm_py, (1.48, 0.65, 1.09), (0.12, 0.88, 0.28), bevel=0.015)    # BRU-14 rack body solid into wing
-    for sy in (0.35, 0.95):
+    # Starboard inboard BRU-14 torpedo pylon + sway braces (x = +1.64, clear outboard of landing gear tire at x=1.40!)
+    make_box(bm_py, (1.64, 1.68, 1.16), (0.12, 0.84, 0.28), bevel=0.015)    # BRU-14 rack body solid into wing
+    for sy in (1.38, 1.98):
         for sx in (-1, 1):
-            make_box(bm_py, (1.48 + sx * 0.085, sy, 0.935), (0.04, 0.06, 0.09), (0, sx * math.radians(32), 0))  # sway braces
+            make_box(bm_py, (1.64 + sx * 0.085, sy, 1.01), (0.04, 0.06, 0.09), (0, sx * math.radians(32), 0))  # sway braces
 
-    # Full-length Hellfire launch rails (y = +0.02..+1.30, centered at y = +0.66) + vertical wing adapter pylons!
+    # Full-length Hellfire launch rails (y = +1.06..+2.34, centered at y = +1.70) + vertical wing adapter pylons!
+    # light_missile.gltf tail-origin at y = +0.81 -> extends +0.81..+2.59 (100% clear FORWARD of cabin doorway!)
     hellfire_stations = [
-        ("Pylon_L1", -1.46, 0.81),
-        ("Pylon_L2", -1.90, 0.81),
-        ("Pylon_R2",  1.90, 0.81),
+        ("Pylon_L1", -1.52, 0.89),
+        ("Pylon_L2", -1.94, 0.89),
+        ("Pylon_R2",  2.02, 0.89),
     ]
     for name, px, pz in hellfire_stations:
-        # Vertical pylon strut connecting stub wing underside directly down into the launch rail
-        make_box(bm_py, (px, 0.66, 1.05), (0.085, 0.72, 0.24), bevel=0.01)
-        # 1.28 m launch rail + fore/aft rail shoe clamps physically gripping the Hellfire body (top at z = 0.899)
-        make_box(bm_py, (px, 0.66, pz + 0.112), (0.082, 1.28, 0.056), bevel=0.008)
-        for cy in (0.18, 1.12):
+        make_box(bm_py, (px, 1.70, 1.12), (0.085, 0.68, 0.24), bevel=0.01)
+        make_box(bm_py, (px, 1.70, pz + 0.112), (0.082, 1.28, 0.056), bevel=0.008)
+        for cy in (1.22, 2.16):
             for sx in (-1, 1):
                 make_box(bm_py, (px + sx * 0.038, cy, pz + 0.080), (0.020, 0.10, 0.042))
-        add_empty(name, root, loc=(px, -0.22, pz))
+        add_empty(name, root, loc=(px, 0.81, pz))
 
-    # Mk 54 torpedo hardpoint empty centered at (1.48, 0.65, 0.80) -> top of 0.162 m body touches BRU-14 rack at z = 0.962!
-    add_empty("Pylon_R1", root, loc=(1.48, 0.65, 0.80))
+    # Mk 54 torpedo hardpoint empty centered at (1.64, 1.68, 0.88) -> sits flush in BRU-14 sway braces, clear of gear!
+    add_empty("Pylon_R1", root, loc=(1.64, 1.68, 0.88))
     add_obj("Pylon_Brackets", bm_py, m_dark, root)
 
-    # Door gun mount in open starboard cabin doorway
-    add_empty("DoorGun_Mount", root, loc=(1.12, 0.38, 1.28))
+    # Door gun mount right on the CABIN FLOOR sill edge of the open starboard doorway (x = 1.20, y = +0.20, z = 0.94)!
+    add_empty("DoorGun_Mount", root, loc=(1.20, 0.20, 0.94))
 
     # Navigation & anti-collision strobe lights
     bm_nr = bmesh.new()
-    bmesh.ops.create_uvsphere(bm_nr, u_segments=8, v_segments=6, radius=0.04, matrix=Matrix.Translation((-2.10, 0.65, 1.13)))
+    bmesh.ops.create_uvsphere(bm_nr, u_segments=8, v_segments=6, radius=0.04, matrix=Matrix.Translation((-2.16, 1.68, 1.22)))
     add_obj("Nav_Port", bm_nr, m_nav_r, root)
     bm_ng = bmesh.new()
-    bmesh.ops.create_uvsphere(bm_ng, u_segments=8, v_segments=6, radius=0.04, matrix=Matrix.Translation((2.10, 0.65, 1.13)))
+    bmesh.ops.create_uvsphere(bm_ng, u_segments=8, v_segments=6, radius=0.04, matrix=Matrix.Translation((2.16, 1.68, 1.22)))
     add_obj("Nav_Stbd", bm_ng, m_nav_g, root)
     bm_st = bmesh.new()
     bmesh.ops.create_uvsphere(bm_st, u_segments=8, v_segments=6, radius=0.045, matrix=Matrix.Translation((0.0, -1.85, 3.04)))
@@ -863,6 +862,19 @@ def render_previews(root, main_rotor, tail_fold):
     import_preview_ordnance(LIGHT_MISSILE_GLTF, "Pylon_L2")
     import_preview_ordnance(os.path.join(MK54_DIR, "mk54.gltf"), "Pylon_R1")
     import_preview_ordnance(LIGHT_MISSILE_GLTF, "Pylon_R2")
+
+    # Also mount real mg.gltf on DoorGun_Mount in preview so we verify pedestal sits squarely on the cabin floor!
+    mg_gltf = os.path.join(ROOT, "assets", "weapons", "mg", "mg.gltf")
+    dg = bpy.data.objects.get("DoorGun_Mount")
+    if dg and os.path.exists(mg_gltf):
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=mg_gltf)
+        for o in set(bpy.data.objects) - before:
+            if o.parent is None:
+                o.parent = dg
+                o.location = (0, 0, 0)
+                o.rotation_euler = (0, 0, -math.pi * 0.5)
+                o.scale = (0.68, 0.68, 0.68)
 
     cam_data = bpy.data.cameras.new("Cam")
     cam_data.lens = 45
