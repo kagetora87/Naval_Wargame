@@ -576,25 +576,28 @@ def build_h6():
             f.smooth = True
             f.material_index = 1
 
-    # Crisp Faceted Bomber Flight-Deck Canopy Roof & 6 Glossy Dark-Tinted Windscreen Panes (ALL 6 PANES CLEARLY VISIBLE!)
+    # Smooth Stepped Bomber Flight-Deck Canopy Fairing & Flush 6-Pane Windscreen (ZERO floating visor!)
+    # Loft cockpit brow smoothly from rear spine (Y=10.40) right down into forward nose top (Y=13.95)
     ck_st = [
-        (10.60, 4.30, 0.86, 0.42, 2.2),
-        (12.20, 4.32, 0.86, 0.44, 2.2),
-        (12.88, 4.26, 0.80, 0.36, 2.2),
-        (13.45, 3.98, 0.58, 0.14, 2.0),
+        (10.40, 4.10, 0.96, 0.56, 2.2),
+        (11.60, 4.16, 0.96, 0.56, 2.2),
+        (12.60, 4.14, 0.92, 0.54, 2.2),
+        (13.10, 4.02, 0.80, 0.40, 2.1),
+        (13.65, 3.84, 0.60, 0.18, 2.0),
+        (13.95, 3.74, 0.30, 0.04, 2.0),
     ]
-    add_section_loft(bm, uv, ck_st, seg=24, mat_idx=0, cap_aft=True, cap_fwd=True)
-    # 6 Proud Glossy Dark Sapphire-Black Windscreen Panes with crisp gaps for painted mullions (ref1, ref2, ref5!)
+    add_section_loft(bm, uv, ck_st, seg=28, mat_idx=0, cap_aft=True, cap_fwd=True)
+    # 6 Flush Dark-Tinted Bomber Windscreen Panes seated tightly onto the sloped brow (zero overhang!)
     win_quads = [
-        # Front-left & front-right main pilot windshields
-        ((-0.56, 13.44, 4.18), (-0.04, 13.60, 4.18), (-0.04, 13.00, 4.72), (-0.52, 12.88, 4.68)),
-        (( 0.04, 13.60, 4.18), ( 0.56, 13.44, 4.18), ( 0.52, 12.88, 4.68), ( 0.04, 13.00, 4.72)),
-        # Side-forward panes (proud outside ck_st so 100% crisp dark glass!)
-        ((-0.98, 12.74, 4.24), (-0.60, 13.40, 4.18), (-0.56, 12.88, 4.68), (-0.90, 12.48, 4.66)),
-        (( 0.60, 13.40, 4.18), ( 0.98, 12.74, 4.24), ( 0.90, 12.48, 4.66), ( 0.56, 12.88, 4.68)),
-        # Side-aft cockpit windows (port & starboard, proud outside ck_st!)
-        ((-1.02, 11.72, 4.26), (-0.99, 12.66, 4.25), (-0.91, 12.44, 4.66), (-0.94, 11.72, 4.66)),
-        (( 0.99, 12.66, 4.25), ( 1.02, 11.72, 4.26), ( 0.94, 11.72, 4.66), ( 0.91, 12.44, 4.66)),
+        # Front-left & front-right main pilot windshields (hugging Y=13.52 -> 12.88 slope!)
+        ((-0.52, 13.42, 4.04), (-0.04, 13.52, 4.04), (-0.04, 12.90, 4.52), (-0.48, 12.84, 4.50)),
+        (( 0.04, 13.52, 4.04), ( 0.52, 13.42, 4.04), ( 0.48, 12.84, 4.50), ( 0.04, 12.90, 4.52)),
+        # Side-forward panes (hugging cheek taper cleanly!)
+        ((-0.88, 12.80, 4.10), (-0.56, 13.38, 4.04), (-0.52, 12.82, 4.50), (-0.82, 12.56, 4.50)),
+        (( 0.56, 13.38, 4.04), ( 0.88, 12.80, 4.10), ( 0.82, 12.56, 4.50), ( 0.52, 12.82, 4.50)),
+        # Side-aft cockpit windows (flush on cockpit cheeks!)
+        ((-0.96, 11.75, 4.16), (-0.91, 12.72, 4.12), (-0.84, 12.52, 4.50), (-0.90, 11.75, 4.52)),
+        (( 0.91, 12.72, 4.12), ( 0.96, 11.75, 4.16), ( 0.90, 11.75, 4.52), ( 0.84, 12.52, 4.50)),
     ]
     for p0, p1, p2, p3 in win_quads:
         f = bm.faces.new([bm.verts.new(p) for p in (p0, p1, p2, p3)])
@@ -684,27 +687,29 @@ def build_h6():
         add_section_loft(bm, uv, [(0.55, 2.68, 0.44, 0.44, 2.0), (0.98, 2.68, 0.26, 0.26, 2.0),
                                   (1.28, 2.68, 0.0, 0.0, 2.0)], seg=24, mat_idx=2, cap_aft=False, cap_fwd=False, x_off=s * 5.35)
 
-        # 3 Heavy Swept Aerodynamic Cruise-Missile Underwing Pylons per wing (Inner, Mid, Outer -> 6x YJ-12 / KD-20!)
+        # 4 Heavy Swept Underwing Pylons per wing: Inner/Mid/Outer (6x YJ-12) + Dedicated Outer Detachable Fuel Tank Pylon!
         for px, yft, yat, zt, yfb, yab, zb in (
-            (7.35,   0.70, -2.50, 2.94,  1.10, -2.00, 2.28),
-            (9.65,  -0.85, -3.75, 2.86, -0.45, -3.25, 2.24),
+            ( 7.35,  0.70, -2.50, 2.94,  1.10, -2.00, 2.28),
+            ( 9.65, -0.85, -3.75, 2.86, -0.45, -3.25, 2.24),
             (11.95, -2.40, -5.00, 2.78, -2.00, -4.50, 2.20),
+            (14.05, -3.90, -6.15, 2.74, -3.55, -5.75, 2.24),  # Dedicated outboard detachable drop-tank / ECM pylon!
         ):
             add_swept_pylon(bm, uv, s * px, yft, yat, zt, yfb, yab, zb, 0.072, mat_idx=0)
             for dy in (-0.55, 0.55):
                 append_beveled_box(bm, uv, (s * px, 0.5 * (yfb + yab) + dy, zb + 0.03), (0.22, 0.14, 0.06), bevel=0.008, mat_idx=7)
 
-    # Centerline Semi-Recessed Heavy Strike Pylon Fairing
+    # Centerline Semi-Recessed Heavy Strike / Ventral Drop-Tank Pylon Fairing
     add_swept_pylon(bm, uv, 0.0, 1.40, -2.60, 1.90, 1.15, -2.35, 1.62, 0.10, mat_idx=0)
 
     # ==========================================================================
-    # 4. TALL SWEPT VERTICAL TAIL FIN (Smooth Dorsal Fillet + White Tip Cap) & HORIZONTAL TAILPLANES
+    # 4. TALL SWEPT VERTICAL TAIL FIN (Solidly Embedded Into Fuselage Spine at Z=3.70!) & HORIZONTAL TAILPLANES
     # ==========================================================================
     v_st = [
-        (4.45, -8.50, -16.80, 0.34),
-        (5.10, -10.35, -16.92, 0.29),
-        (6.20, -11.65, -17.02, 0.24),
-        (8.10, -13.45, -17.18, 0.17),
+        (3.70, -8.30, -16.80, 0.42),  # Deeply seated INSIDE upper rear fuselage -> 100% solid seamless attachment!
+        (4.45, -9.20, -16.86, 0.34),
+        (5.20, -10.45, -16.94, 0.29),
+        (6.30, -11.75, -17.04, 0.24),
+        (8.15, -13.50, -17.18, 0.17),
         (10.05, -15.20, -17.30, 0.10),
     ]
     add_vertical_fin(bm, uv, v_st, mat_idx=0, cap_top=False)
@@ -816,6 +821,8 @@ def build_h6():
     make_empty("Pylon_Mid_R",      parent=root, loc=( 9.65, -1.85, 2.24))
     make_empty("Pylon_Outer_L",    parent=root, loc=(-11.95, -3.25, 2.20))
     make_empty("Pylon_Outer_R",    parent=root, loc=( 11.95, -3.25, 2.20))
+    make_empty("Pylon_Tank_L",     parent=root, loc=(-14.05, -4.65, 2.24))
+    make_empty("Pylon_Tank_R",     parent=root, loc=( 14.05, -4.65, 2.24))
 
     # Low-Poly Far LOD (H6_Far — RTS 400-800 m silhouette!)
     bm_f = bmesh.new()
@@ -951,10 +958,13 @@ def main():
     def get_e(name):
         return next(o for o in h6_root.children_recursive if o.name == name)
 
-    # Mount full 6x YJ-12 PLANAF H-6J Maritime Strike Loadout for studio previews!
+    # Mount full 6x YJ-12 PLANAF H-6J Maritime Strike Loadout + 2x Outer Detachable Drop Fuel Tanks + Centerline Tank!
     yj12_p = os.path.join(ROOT, "assets", "weapons", "yj12", "yj12.gltf")
+    tank_p = os.path.join(ROOT, "assets", "weapons", "jh7_tank", "jh7_tank.gltf")
     for pname in ("Pylon_Inner_L", "Pylon_Inner_R", "Pylon_Mid_L", "Pylon_Mid_R", "Pylon_Outer_L", "Pylon_Outer_R"):
         import_and_attach(yj12_p, get_e(pname), -0.44)
+    for tname in ("Pylon_Tank_L", "Pylon_Tank_R", "Pylon_Centerline"):
+        import_and_attach(tank_p, get_e(tname), -0.355)
 
     sc, cam = setup_studio_eevee()
     bm_g = bmesh.new()
