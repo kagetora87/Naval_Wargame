@@ -24,6 +24,7 @@ public partial class AircraftControlWindow : PanelContainer
     public Func<RadarTrack> GetSelectedTrack;
     public event Action Closed;
     public event Action<Helicopter> SelectHeloRequested;
+    public event Action<Helicopter> FireMissionRequested;
 
     public Ship HostShip { get; private set; }
     public Helicopter ActiveHelo { get; private set; }
@@ -181,12 +182,11 @@ public partial class AircraftControlWindow : PanelContainer
 
         var wepRow = new HBoxContainer();
         wepRow.AddThemeConstantOverride("separation", 4);
-        _btnHellfire = S.MakeButton("FIRE HELLFIRE", S.Hostile, primary: true);
+        _btnHellfire = S.MakeButton("FIRE MISSION", S.Hostile, primary: true);
         _btnHellfire.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _btnHellfire.Pressed += () =>
         {
-            var tr = GetSelectedTrack?.Invoke();
-            if (ActiveHelo != null && tr != null) { ActiveHelo.FireHellfire(tr); Refresh(); }
+            if (ActiveHelo != null) FireMissionRequested?.Invoke(ActiveHelo);
         };
         _btnMk54 = S.MakeButton("DROP MK 54", S.Unknown);
         _btnMk54.Pressed += () => { ActiveHelo?.DropMk54(); Refresh(); };
@@ -291,8 +291,8 @@ public partial class AircraftControlWindow : PanelContainer
         _btnSonar.Disabled = h.State != HeloState.Airborne;
 
         var tr = GetSelectedTrack?.Invoke();
-        _btnHellfire.Text = $"HELLFIRE ({h.HellfireReady}/{h.HellfireMax})";
-        _btnHellfire.Disabled = h.State != HeloState.Airborne || h.HellfireReady <= 0 || tr == null;
+        _btnHellfire.Text = $"FIRE MISSION ({h.HellfireReady}/{h.HellfireMax})";
+        _btnHellfire.Disabled = h.Crashed || h.HellfireReady <= 0;
         _btnMk54.Text = $"MK 54 ({h.Mk54Ready})";
         _btnMk54.Disabled = h.State != HeloState.Airborne || h.Mk54Ready <= 0;
         _btnDoorGun.Text = h.DoorGunAutoEngage ? $"M240D ON ({h.DoorGunRounds})" : "M240D HOLD";

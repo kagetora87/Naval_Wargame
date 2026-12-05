@@ -99,6 +99,7 @@ public partial class TacticalHud : CanvasLayer
         OwnShipConsole.Closed += () => { SelectedOwnShip = null; SelectedOwnShips.Clear(); SelectedOwnAircraft = null; SelectedOwnHelo = null; PatrolBoxMode = false; };
         OwnShipConsole.FireMissionRequested += sh => Planner.Open(sh, SelectedTrack);
         OwnShipConsole.AircraftFireMissionRequested += ac => Planner.OpenAircraft(ac, SelectedTrack);
+        OwnShipConsole.HeloFireMissionRequested += h => Planner.OpenHelicopter(h, SelectedTrack);
         OwnShipConsole.PatrolBoxRequested += TogglePatrolBoxMode;
         OwnShipConsole.AircraftControlRequested += sh => AircraftControl.OpenForShip(sh);
         OwnShipConsole.HeloControlRequested += h => { if (h?.HostShip != null) AircraftControl.OpenForShip(h.HostShip, h); };
@@ -110,6 +111,7 @@ public partial class TacticalHud : CanvasLayer
             GetSelectedTrack = () => SelectedTrack,
         };
         AircraftControl.SelectHeloRequested += SelectOwnHelo;
+        AircraftControl.FireMissionRequested += h => Planner.OpenHelicopter(h, SelectedTrack);
         AddChild(AircraftControl);
 
         MassOrders = new MassOrdersPanel { Name = "MassOrdersPanel" };
@@ -300,6 +302,11 @@ public partial class TacticalHud : CanvasLayer
 
     private void OpenFireMissionForTrack(RadarTrack track)
     {
+        if (SelectedOwnHelo != null && IsInstanceValid(SelectedOwnHelo))
+        {
+            Planner.OpenHelicopter(SelectedOwnHelo, track);
+            return;
+        }
         if (SelectedOwnAircraft != null && IsInstanceValid(SelectedOwnAircraft))
         {
             Planner.OpenAircraft(SelectedOwnAircraft, track);

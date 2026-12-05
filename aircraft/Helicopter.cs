@@ -505,7 +505,7 @@ public partial class Helicopter : Node3D
     }
 
     /// <summary>Fires a real detachable AGM-114R Hellfire off a wing pylon at <paramref name="track"/>.</summary>
-    public Missile FireHellfire(RadarTrack track)
+    public Missile FireHellfire(RadarTrack track, IReadOnlyList<Vector3> waypoints = null, float? seekerOnOverride = null)
     {
         if (State != HeloState.Airborne || track == null) return null;
         var slot = _hellfirePylons.FirstOrDefault(p => !p.Fired);
@@ -517,14 +517,19 @@ public partial class Helicopter : Node3D
             slot.Visual.Visible = false;
 
         Vector3 spawnPos = slot.Mount != null ? slot.Mount.GlobalPosition : GlobalPosition;
-        Vector3 toT = (TrackFiles.EstimateNow(track) - spawnPos) with { Y = 0f };
+        Vector3 firstPt = waypoints != null && waypoints.Count > 0 ? waypoints[0] : TrackFiles.EstimateNow(track);
+        Vector3 toT = (firstPt - spawnPos) with { Y = 0f };
         Vector3 dir = toT.LengthSquared() > 1f ? toT.Normalized() : Forward;
         var m = Missile.CreateAirDropped(spawnPos, dir, Mathf.Max(Speed, ws.AirDropMinSpeed), dropDuration: ws.AirDropTime);
         m.Name = $"Hellfire_{Name}_{_hellfirePylons.IndexOf(slot) + 1}";
         m.ApplySettings(ws);
         m.CueFromTrack(track, null, MissileGuidanceMode.FireAndForget, ws);
+        if (waypoints != null && waypoints.Count > 0) m.Waypoints.AddRange(waypoints);
         m.LaunchSide = Side;
-        m.SeekerOnDistance = Mathf.Min(ws.SeekerOnDistance, Mathf.Max(toT.Length() * 0.55f, 800f));
+        float distToTarget = ((TrackFiles.EstimateNow(track) - spawnPos) with { Y = 0f }).Length();
+        m.SeekerOnDistance = seekerOnOverride.HasValue
+            ? Mathf.Min(seekerOnOverride.Value, Mathf.Max(distToTarget * 0.85f, 800f))
+            : Mathf.Min(ws.SeekerOnDistance, Mathf.Max(distToTarget * 0.55f, 800f));
         Node w = World ?? GetTree()?.CurrentScene;
         w?.AddChild(m);
         var wh = ws.Warhead;

@@ -26,6 +26,7 @@ public partial class OwnShipConsole : PanelContainer
     public event Action Closed;
     public event Action<Ship> FireMissionRequested;
     public event Action<Aircraft.Aircraft> AircraftFireMissionRequested;
+    public event Action<Aircraft.Helicopter> HeloFireMissionRequested;
     public event Action PatrolBoxRequested;
     public event Action<Ship> AircraftControlRequested;
     public event Action<Aircraft.Helicopter> HeloControlRequested;
@@ -202,6 +203,7 @@ public partial class OwnShipConsole : PanelContainer
         {
             if (OwnShip != null) FireMissionRequested?.Invoke(OwnShip);
             else if (OwnAircraft != null) AircraftFireMissionRequested?.Invoke(OwnAircraft);
+            else if (OwnHelo != null) HeloFireMissionRequested?.Invoke(OwnHelo);
         };
         fnRow.AddChild(_btnPatrolBox);
         fnRow.AddChild(_btnFireMission);
