@@ -882,28 +882,33 @@ def build_j11():
     # 5. AAA RETRACTABLE TRICYCLE LANDING GEAR (ROUNDED TIRES, RECESSED DARK GREEN HUBS, OLEO CHROME & FOD FENDER!)
     # ==========================================================================
     # Nose Gear (Gear_Nose — retracts aft by -92 deg around +X!)
-    gn_piv = make_empty("Gear_Nose", parent=root, loc=(0.0, 4.95, -0.68), size=0.30)
+    gn_piv = make_empty("Gear_Nose", parent=root, loc=(0.0, 4.95, -0.58), size=0.30)
     bm_gn = bmesh.new()
     uv_gn = bm_gn.loops.layers.uv.new("UVMap")
-    # Heavy upper oleo cylinder + shiny chrome lower shock piston + dual drag braces
-    add_tube(bm_gn, uv_gn, (0.0, 0.0, 0.0), (0.0, 0.08, -1.05), 0.095, 0.088, seg=14, mat_idx=5)
-    add_tube(bm_gn, uv_gn, (0.0, 0.08, -1.02), (0.0, 0.14, -1.58), 0.068, 0.064, seg=14, mat_idx=9)  # chrome oleo!
-    add_tube(bm_gn, uv_gn, (0.0, -0.62, -0.04), (0.0, 0.06, -0.92), 0.052, 0.048, seg=10, mat_idx=5)  # forward/aft drag brace
-    add_tube(bm_gn, uv_gn, (0.0, -0.35, -0.04), (0.0, 0.04, -0.58), 0.036, 0.036, seg=8, mat_idx=3)   # retraction actuator
+    # Heavy upper oleo cylinder anchored firmly inside belly (+0.16) + chrome lower piston + solid fork yoke!
+    add_tube(bm_gn, uv_gn, (0.0, 0.0, 0.16), (0.0, 0.08, -1.12), 0.100, 0.092, seg=14, mat_idx=5)
+    add_tube(bm_gn, uv_gn, (0.0, 0.08, -1.08), (0.0, 0.14, -1.52), 0.072, 0.068, seg=14, mat_idx=9)  # chrome oleo!
+    # Solid dark-steel nose wheel fork/yoke gripping both sides of the wheel axle (zero hovering!)
+    append_box(bm_gn, uv_gn, (0.0, 0.14, -1.48), (0.36, 0.14, 0.10), bevel=0.015, mat_idx=3)
+    for sx in (-1, 1):
+        add_tube(bm_gn, uv_gn, (sx * 0.155, 0.14, -1.48), (sx * 0.155, 0.14, -1.78), 0.036, 0.032, seg=10, mat_idx=3)
+    add_tube(bm_gn, uv_gn, (-0.18, 0.14, -1.76), (0.18, 0.14, -1.76), 0.044, 0.044, seg=10, mat_idx=3)  # axle shaft!
+    add_tube(bm_gn, uv_gn, (0.0, -0.62, 0.10), (0.0, 0.06, -0.98), 0.054, 0.048, seg=10, mat_idx=5)  # drag brace into belly!
+    add_tube(bm_gn, uv_gn, (0.0, -0.35, 0.10), (0.0, 0.04, -0.64), 0.038, 0.038, seg=8, mat_idx=3)   # retraction actuator
     # Scissor torque links + twin taxi/landing light canisters on nose oleo
-    add_tube(bm_gn, uv_gn, (0.0, 0.10, -0.92), (0.0, 0.34, -1.18), 0.028, 0.028, seg=8, mat_idx=5)
-    add_tube(bm_gn, uv_gn, (0.0, 0.34, -1.18), (0.0, 0.14, -1.42), 0.028, 0.028, seg=8, mat_idx=5)
-    add_tube(bm_gn, uv_gn, (-0.13, 0.15, -0.78), (-0.13, 0.28, -0.78), 0.052, 0.052, seg=10, mat_idx=5)
-    add_tube(bm_gn, uv_gn, ( 0.13, 0.15, -0.78), ( 0.13, 0.28, -0.78), 0.052, 0.052, seg=10, mat_idx=5)
+    add_tube(bm_gn, uv_gn, (0.0, 0.10, -0.98), (0.0, 0.34, -1.24), 0.028, 0.028, seg=8, mat_idx=5)
+    add_tube(bm_gn, uv_gn, (0.0, 0.34, -1.24), (0.0, 0.14, -1.48), 0.028, 0.028, seg=8, mat_idx=5)
+    add_tube(bm_gn, uv_gn, (-0.13, 0.15, -0.84), (-0.13, 0.28, -0.84), 0.052, 0.052, seg=10, mat_idx=5)
+    add_tube(bm_gn, uv_gn, ( 0.13, 0.15, -0.84), ( 0.13, 0.28, -0.84), 0.052, 0.052, seg=10, mat_idx=5)
     # AAA rounded nose tire + recessed dark Soviet/PLAAF green hub + curved Flanker FOD mudguard fender (ref4!)
-    build_rounded_wheel(bm_gn, uv_gn, (0.0, 0.14, -1.66), 0.35, 0.24, mat_tire=6, mat_hub=7, mat_dark=3)
-    append_box(bm_gn, uv_gn, (0.0, -0.22, -1.52), (0.30, 0.44, 0.045), (math.radians(-42), 0, 0), bevel=0.01, mat_idx=5)
-    append_box(bm_gn, uv_gn, (0.0, -0.05, -1.26), (0.30, 0.30, 0.040), (math.radians(-10), 0, 0), bevel=0.01, mat_idx=5)
-    # Flush-hinged nose gear bay door (zero gap to belly!) + inner stiffening frame + hinge linkages
-    append_box(bm_gn, uv_gn, (0.28, -0.25, -0.22), (0.045, 1.32, 0.46), (0, math.radians(-10), 0), bevel=0.008, mat_idx=0)
-    append_box(bm_gn, uv_gn, (0.25, -0.25, -0.22), (0.020, 1.16, 0.34), (0, math.radians(-10), 0), mat_idx=5)
-    add_tube(bm_gn, uv_gn, (0.14,  0.10, -0.02), (0.26,  0.10, -0.14), 0.022, 0.022, seg=6, mat_idx=3)
-    add_tube(bm_gn, uv_gn, (0.14, -0.58, -0.02), (0.26, -0.58, -0.14), 0.022, 0.022, seg=6, mat_idx=3)
+    build_rounded_wheel(bm_gn, uv_gn, (0.0, 0.14, -1.76), 0.35, 0.24, mat_tire=6, mat_hub=7, mat_dark=3)
+    append_box(bm_gn, uv_gn, (0.0, -0.22, -1.62), (0.30, 0.44, 0.045), (math.radians(-42), 0, 0), bevel=0.01, mat_idx=5)
+    append_box(bm_gn, uv_gn, (0.0, -0.05, -1.36), (0.30, 0.30, 0.040), (math.radians(-10), 0, 0), bevel=0.01, mat_idx=5)
+    # Flush-hinged nose gear bay door anchored seamlessly into belly skin (zero floating gap!)
+    append_box(bm_gn, uv_gn, (0.28, -0.25, -0.18), (0.045, 1.32, 0.52), (0, math.radians(-8), 0), bevel=0.008, mat_idx=0)
+    append_box(bm_gn, uv_gn, (0.25, -0.25, -0.18), (0.020, 1.16, 0.38), (0, math.radians(-8), 0), mat_idx=5)
+    add_tube(bm_gn, uv_gn, (0.14,  0.10, 0.04), (0.26,  0.10, -0.12), 0.022, 0.022, seg=6, mat_idx=3)
+    add_tube(bm_gn, uv_gn, (0.14, -0.58, 0.04), (0.26, -0.58, -0.12), 0.022, 0.022, seg=6, mat_idx=3)
     make_obj("Gear_Nose_Mesh", bm_gn, mats, parent=gn_piv)
 
     # Main Landing Gear (Gear_Main_L & Gear_Main_R — heavy oleos + chrome pistons + rounded tires + dark green hubs + recessed bay & doors!)
