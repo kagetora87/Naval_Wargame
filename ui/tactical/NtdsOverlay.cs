@@ -453,8 +453,11 @@ public partial class NtdsOverlay : Control
             if (!Project(tp.GlobalPosition with { Y = 0f }, out Vector2 pt)) continue;
             Color tc = tp.LaunchSide == playerSide ? S.HealthGood : S.Hostile;
             Vector2[] dia = { pt + new Vector2(0, -6), pt + new Vector2(5, 0), pt + new Vector2(0, 6), pt + new Vector2(-5, 0), pt + new Vector2(0, -6) };
-            DrawPolyline(dia, tc, 1.5f, true);
-            DrawString(font, pt + new Vector2(8, 3), $"MK48 {tp.DepthMeters:0}m", HorizontalAlignment.Left, -1, 9, tc);
+            DrawPolyline(dia, tc, 1.8f, true);
+            if (Project((tp.GlobalPosition + tp.Forward * 180f) with { Y = 0f }, out Vector2 leadPt))
+                DrawLine(pt, leadPt, tc, 1.4f, true);
+            string tag = tp.Settings?.DisplayName?.Contains("54") == true ? "MK54" : "MK48";
+            DrawString(font, pt + new Vector2(8, 3), $"{tag} {tp.DepthMeters:0}m", HorizontalAlignment.Left, -1, 9, tc);
         }
         foreach (var sm6 in Weapons.Sm6.Sm6Missile.All)
         {

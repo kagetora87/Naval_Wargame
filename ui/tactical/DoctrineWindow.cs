@@ -651,7 +651,7 @@ public partial class DoctrineWindow : Control
 
         if (hitTrigger != null)
         {
-            _contextMenu.AddItem($"✕ Remove {ShipDoctrineController.WeaponShortName(hitTrigger.Weapon)} ({hitTrigger.RangeNm:0.1} nm)", 900);
+            _contextMenu.AddItem($"✕ Remove {ShipDoctrineController.WeaponShortName(hitTrigger.Weapon)} ({hitTrigger.RangeNm:0.0} nm)", 900);
             _contextMenu.AddSeparator();
         }
 
@@ -659,14 +659,14 @@ public partial class DoctrineWindow : Control
         foreach (var sys in systems)
         {
             string label = sys.Fitted
-                ? $"+ Add {sys.Label} at {_contextRangeNm:0.1} nm"
+                ? $"+ Add {sys.Label} at {_contextRangeNm:0.0} nm"
                 : $"{sys.Label} (Not Fitted)";
             _contextMenu.AddItem(label, 100 + (int)sys.Kind);
             int itemIdx = _contextMenu.ItemCount - 1;
             if (!sys.Fitted)
                 _contextMenu.SetItemDisabled(itemIdx, true);
             else if (_contextRangeNm > sys.MaxRangeNm)
-                _contextMenu.SetItemText(itemIdx, $"+ Add {sys.Label} at {_contextRangeNm:0.1} nm (Max {sys.MaxRangeNm:0.#} nm)");
+                _contextMenu.SetItemText(itemIdx, $"+ Add {sys.Label} at {_contextRangeNm:0.0} nm (Max {sys.MaxRangeNm:0.#} nm)");
             id++;
         }
 
@@ -1044,7 +1044,7 @@ public partial class DoctrineWindow : Control
 
                 DrawLine(new Vector2(_mousePos.X, 12f), new Vector2(_mousePos.X, axisY + 6f), new Color(0.35f, 0.90f, 1.0f, 0.65f), 1.2f);
 
-                string tip = $"{hoverNm:0.1} nm  ·  TTG {ttgStr}";
+                string tip = $"{hoverNm:0.0} nm  ·  TTG {ttgStr}";
                 float tipW = tip.Length * 6.5f + 16f;
                 float tx = _mousePos.X + 12f;
                 if (tx + tipW > w - 6f) tx = _mousePos.X - tipW - 12f;

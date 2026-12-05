@@ -64,7 +64,7 @@ public partial class Sm6Missile : Node3D
         OwnerLauncher = owner;
         Seed = seed;
         _launchPos = cellPos;
-        GlobalPosition = cellPos - Vector3.Up * 3.2f;
+        Position = cellPos - Vector3.Up * 3.2f;
     }
 
     public override void _Ready()

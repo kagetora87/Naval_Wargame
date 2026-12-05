@@ -32,9 +32,10 @@ public partial class Torpedo : Node3D
     private bool _airDropping;
     private Vector3 _dropVel;
     private Node3D _model;
-    private MeshInstance3D _wakeMesh;
-    private ImmediateMesh _wakeImm;
+    private MeshInstance3D _wakeMesh, _surfaceWakeMesh;
+    private ImmediateMesh _wakeImm, _surfaceWakeImm;
     private readonly List<Vector3> _wakePoints = new();
+    private readonly List<Vector3> _surfaceWakePoints = new();
     private float _wakeTimer;
 
     public Vector3 Forward => new(Mathf.Sin(Mathf.DegToRad(HeadingDeg)), 0f, -Mathf.Cos(Mathf.DegToRad(HeadingDeg)));
@@ -99,17 +100,29 @@ public partial class Torpedo : Node3D
             AddChild(_model);
         }
 
-        // Subtle surface/underwater bubble wake ribbon behind pump-jet
+        // Underwater cavitation bubble wake ribbon behind pump-jet
         _wakeImm = new ImmediateMesh();
         var mat = new StandardMaterial3D
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            AlbedoColor = new Color(0.84f, 0.94f, 0.98f, 0.42f),
+            AlbedoColor = new Color(0.84f, 0.94f, 0.98f, 0.45f),
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
         };
         _wakeMesh = new MeshInstance3D { Mesh = _wakeImm, MaterialOverride = mat, TopLevel = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_wakeMesh);
+
+        // Visible white aerated surface wake streak on top of the ocean (Y = 0.22 m) so players can track ADCAP / Mk 54 from RTS view!
+        _surfaceWakeImm = new ImmediateMesh();
+        var sMat = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = new Color(0.92f, 0.97f, 1.0f, 0.72f),
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        };
+        _surfaceWakeMesh = new MeshInstance3D { Mesh = _surfaceWakeImm, MaterialOverride = sMat, TopLevel = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        AddChild(_surfaceWakeMesh);
     }
 
     public override void _PhysicsProcess(double delta)
@@ -269,23 +282,34 @@ public partial class Torpedo : Node3D
         _wakeTimer -= dt;
         if (_wakeTimer <= 0f)
         {
-            _wakeTimer = 0.25f;
-            _wakePoints.Insert(0, GlobalPosition with { Y = Mathf.Max(-DepthMeters + 0.5f, -3f) });
-            if (_wakePoints.Count > 28) _wakePoints.RemoveAt(_wakePoints.Count - 1);
+            _wakeTimer = 0.20f;
+            _wakePoints.Insert(0, GlobalPosition);
+            if (_wakePoints.Count > 36) _wakePoints.RemoveAt(_wakePoints.Count - 1);
+
+            // Surface aerated bubble trail visible above the opaque ocean mesh
+            _surfaceWakePoints.Insert(0, new Vector3(GlobalPosition.X, 0.22f, GlobalPosition.Z));
+            if (_surfaceWakePoints.Count > 44) _surfaceWakePoints.RemoveAt(_surfaceWakePoints.Count - 1);
         }
-        _wakeImm.ClearSurfaces();
-        if (_wakePoints.Count < 2) return;
-        _wakeImm.SurfaceBegin(Mesh.PrimitiveType.TriangleStrip);
-        for (int i = 0; i < _wakePoints.Count; i++)
+        DrawWakeRibbon(_wakeImm, _wakePoints, 0.35f, 1.8f);
+        DrawWakeRibbon(_surfaceWakeImm, _surfaceWakePoints, 0.85f, 3.6f);
+    }
+
+    private static void DrawWakeRibbon(ImmediateMesh imm, List<Vector3> pts, float startW, float endW)
+    {
+        if (imm == null) return;
+        imm.ClearSurfaces();
+        if (pts.Count < 2) return;
+        imm.SurfaceBegin(Mesh.PrimitiveType.TriangleStrip);
+        for (int i = 0; i < pts.Count; i++)
         {
-            Vector3 p = _wakePoints[i];
-            Vector3 dir = i < _wakePoints.Count - 1 ? (_wakePoints[i] - _wakePoints[i + 1]) : (_wakePoints[i - 1] - _wakePoints[i]);
+            Vector3 p = pts[i];
+            Vector3 dir = i < pts.Count - 1 ? (pts[i] - pts[i + 1]) : (pts[i - 1] - pts[i]);
             Vector3 side = dir.Cross(Vector3.Up).Normalized();
             if (side.LengthSquared() < 0.01f) side = Vector3.Right;
-            float w = Mathf.Lerp(0.45f, 2.2f, i / (float)_wakePoints.Count);
-            _wakeImm.SurfaceAddVertex(p - side * w);
-            _wakeImm.SurfaceAddVertex(p + side * w);
+            float w = Mathf.Lerp(startW, endW, i / (float)pts.Count);
+            imm.SurfaceAddVertex(p - side * w);
+            imm.SurfaceAddVertex(p + side * w);
         }
-        _wakeImm.SurfaceEnd();
+        imm.SurfaceEnd();
     }
 }

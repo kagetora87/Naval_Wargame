@@ -205,10 +205,12 @@ public partial class Sm6VlsLauncher : Node, IDefence
         SpawnMk41VlsLaunchFx(mouthPos);
 
         var m = new Sm6Missile { Name = $"SM6_{Ship.Name}_{cell.Index:00}" };
+        float pk = threatTrack != null ? Pk(threatTrack) : Settings.PkAscm;
+        // Initialize BEFORE AddChild so _Ready() has the real cell position, ThreatTrack, Settings & azimuth!
+        m.Initialize(mouthPos, Ship, Settings, threatTrack, airTrack, pk, this, _rng.Randf());
         Node world = World ?? Ship.GetParent();
         world?.AddChild(m);
-        float pk = threatTrack != null ? Pk(threatTrack) : Settings.PkAscm;
-        m.Initialize(mouthPos, Ship, Settings, threatTrack, airTrack, pk, this, _rng.Randf());
+        m.GlobalPosition = mouthPos - Vector3.Up * 3.2f;
         Launched?.Invoke(m);
         return m;
     }
