@@ -130,10 +130,10 @@ public partial class Helicopter : Node3D
     }
 
     // Internal scene nodes
-    private Node3D _model, _mainRotor, _tailFold, _tailRotor, _flirTurret, _doorGunMount;
+    private Node3D _model, _mainRotor, _tailFold, _tailRotor, _stabilatorFold, _flirTurret, _doorGunMount;
     private readonly Node3D[] _blades = new Node3D[4];
     private readonly float[] _unfoldedBladeYaw = new float[4];
-    private readonly float[] _foldedBladeYaw = { Mathf.DegToRad(-84f), Mathf.DegToRad(-96f), Mathf.DegToRad(-84f), Mathf.DegToRad(-96f) };
+    private readonly float[] _foldedBladeYaw = { Mathf.DegToRad(-82f), Mathf.DegToRad(-86f), Mathf.DegToRad(-89f), Mathf.DegToRad(-85f) };
     private MeshInstance3D _sonarCable;
 
     private sealed class PylonSlot
@@ -249,6 +249,7 @@ public partial class Helicopter : Node3D
             _mainRotor = _model.FindChild("MainRotor", true, false) as Node3D;
             _tailFold = _model.FindChild("TailFold", true, false) as Node3D;
             _tailRotor = _model.FindChild("TailRotor", true, false) as Node3D;
+            _stabilatorFold = _model.FindChild("StabilatorFold", true, false) as Node3D;
             _flirTurret = _model.FindChild("FlirTurret", true, false) as Node3D;
             _doorGunMount = _model.FindChild("DoorGun_Mount", true, false) as Node3D;
             for (int i = 0; i < 4; i++)
@@ -267,11 +268,11 @@ public partial class Helicopter : Node3D
     private void BuildOrdnance()
     {
         if (_model == null) return;
-        // Real in-game Hellfire model (res://assets/weapons/light_missile/light_missile.gltf) on 3 pylons
+        // Real in-game Hellfire model (res://assets/weapons/light_missile/light_missile.gltf) on port M299 2x2 quad rack
         var hfSettings = HellfireWeaponSettings;
         var hfScene = !string.IsNullOrEmpty(hfSettings?.ModelPath) && ResourceLoader.Exists(hfSettings.ModelPath)
             ? GD.Load<PackedScene>(hfSettings.ModelPath) : null;
-        foreach (string pName in new[] { "Pylon_L1", "Pylon_L2", "Pylon_R2" })
+        foreach (string pName in new[] { "Pylon_L1", "Pylon_L2", "Pylon_L3", "Pylon_L4" })
         {
             var mount = _model.FindChild(pName, true, false) as Node3D;
             if (mount == null) continue;
@@ -908,9 +909,11 @@ public partial class Helicopter : Node3D
         if (_tailRotor != null && RotorRpm01 > 0.001f)
             _tailRotor.RotateX(RotorRpm01 * 55f * dt);
 
-        // Smooth blade & tail pylon fold
+        // Smooth blade, tail pylon & starboard stabilator fold
         if (_tailFold != null)
-            _tailFold.Rotation = new Vector3(0f, Mathf.Lerp(0f, Mathf.DegToRad(-155f), Fold01), 0f);
+            _tailFold.Rotation = new Vector3(0f, Mathf.Lerp(0f, Mathf.DegToRad(-175f), Fold01), 0f);
+        if (_stabilatorFold != null)
+            _stabilatorFold.Rotation = new Vector3(0f, 0f, Mathf.Lerp(0f, Mathf.DegToRad(84f), Fold01));
         for (int i = 0; i < 4; i++)
         {
             if (_blades[i] != null)

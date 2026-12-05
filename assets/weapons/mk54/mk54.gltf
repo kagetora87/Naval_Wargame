@@ -183,7 +183,7 @@
 		{
 			"bufferView":3,
 			"componentType":5126,
-			"count":96,
+			"count":192,
 			"max":[
 				0.16200000047683716,
 				0.16200000047683716,
@@ -199,7 +199,7 @@
 		{
 			"bufferView":4,
 			"componentType":5126,
-			"count":96,
+			"count":192,
 			"type":"VEC3"
 		},
 		{
@@ -211,7 +211,7 @@
 		{
 			"bufferView":6,
 			"componentType":5126,
-			"count":144,
+			"count":264,
 			"max":[
 				0.16200000047683716,
 				0.16200000047683716,
@@ -227,7 +227,7 @@
 		{
 			"bufferView":7,
 			"componentType":5126,
-			"count":144,
+			"count":264,
 			"type":"VEC3"
 		},
 		{
@@ -239,7 +239,7 @@
 		{
 			"bufferView":9,
 			"componentType":5126,
-			"count":80,
+			"count":144,
 			"max":[
 				0.1850000023841858,
 				0.1850000023841858,
@@ -255,7 +255,7 @@
 		{
 			"bufferView":10,
 			"componentType":5126,
-			"count":80,
+			"count":144,
 			"type":"VEC3"
 		},
 		{
@@ -286,62 +286,62 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":1152,
+			"byteLength":2304,
 			"byteOffset":1440,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1152,
-			"byteOffset":2592,
+			"byteLength":2304,
+			"byteOffset":3744,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1104,
-			"byteOffset":3744,
+			"byteOffset":6048,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":1728,
-			"byteOffset":4848,
+			"byteLength":3168,
+			"byteOffset":7152,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1728,
-			"byteOffset":6576,
+			"byteLength":3168,
+			"byteOffset":10320,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1656,
-			"byteOffset":8304,
+			"byteOffset":13488,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":960,
-			"byteOffset":9960,
+			"byteLength":1728,
+			"byteOffset":15144,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":960,
-			"byteOffset":10920,
+			"byteLength":1728,
+			"byteOffset":16872,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":576,
-			"byteOffset":11880,
+			"byteOffset":18600,
 			"target":34963
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":12456,
+			"byteLength":19176,
 			"uri":"mk54.bin"
 		}
 	]
