@@ -6,7 +6,7 @@ namespace NavalWargame.CameraRig;
 /// <summary>
 /// Strategy camera: orbit a focus point on the sea surface. Pitch flattens as you zoom in so close
 /// views look across the water and far views look down, from deck level to strategic altitude.
-/// Controls: WASD / arrows pan, mouse wheel zoom, Q/E or middle-drag rotate, Shift = faster.
+/// Controls: WASD / arrows pan, mouse wheel zoom, Q/E or middle-drag rotate, Shift+middle-drag pitch, Shift = faster pan.
 /// </summary>
 public partial class RtsCamera : Node3D
 {
@@ -23,6 +23,7 @@ public partial class RtsCamera : Node3D
 
     private float _targetDistance = 600f;
     private bool _dragging;
+    private bool _manualPitch;
 
     public override void _Ready()
     {
@@ -42,6 +43,7 @@ public partial class RtsCamera : Node3D
         Distance = distance;
         _targetDistance = distance;
         PitchOverride = pitchDeg;
+        _manualPitch = !float.IsNaN(pitchDeg);
         Apply();
     }
 
@@ -58,21 +60,32 @@ public partial class RtsCamera : Node3D
             if (mb.Pressed && mb.ButtonIndex == MouseButton.WheelUp)
             {
                 _targetDistance = Mathf.Max(MinDistance, _targetDistance / ZoomStep);
-                PitchOverride = float.NaN;
+                if (!_manualPitch) PitchOverride = float.NaN;
             }
             else if (mb.Pressed && mb.ButtonIndex == MouseButton.WheelDown)
             {
                 _targetDistance = Mathf.Min(MaxDistance, _targetDistance * ZoomStep);
-                PitchOverride = float.NaN;
+                if (!_manualPitch) PitchOverride = float.NaN;
             }
             else if (mb.ButtonIndex == MouseButton.Middle)
             {
+                if (mb.Pressed && mb.DoubleClick)
+                {
+                    _manualPitch = false;
+                    PitchOverride = float.NaN;
+                }
                 _dragging = mb.Pressed;
             }
         }
         else if (@event is InputEventMouseMotion mm && _dragging)
         {
             Yaw -= mm.Relative.X * 0.005f;
+            if (mm.ShiftPressed || Input.IsKeyPressed(Key.Shift))
+            {
+                if (float.IsNaN(PitchOverride)) PitchOverride = PitchFor(Distance);
+                PitchOverride = Mathf.Clamp(PitchOverride - mm.Relative.Y * 0.25f, -88f, -2f);
+                _manualPitch = true;
+            }
         }
     }
 

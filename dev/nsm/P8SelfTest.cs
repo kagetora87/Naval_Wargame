@@ -244,6 +244,13 @@ public static class P8SelfTest
                 if (sep < minSep) minSep = sep;
             }
             Check(minSep > 90f, $"Crossing formation ships avoided collision (min separation = {minSep:0} m)");
+            // Verify formation course change wheels the formation smoothly rather than snapping instantly
+            float startC = grp.CourseDeg;
+            grp.SetCourse(startC + 90f);
+            Check(Mathf.IsEqualApprox(grp.CourseDeg, startC, 0.5f), "Formation SetCourse queues OrderedCourseDeg without snapping CourseDeg");
+            for (int i = 0; i < 60; i++) { fShipA._Process(0.05); fShipB._Process(0.05); }
+            float wheeled = Mathf.Abs(Mathf.PosMod(grp.CourseDeg - startC + 180f, 360f) - 180f);
+            Check(wheeled > 5f && wheeled < 60f, $"Formation wheels smoothly on mass course change ({wheeled:0.0}° after 3 s)");
             grp.Disband();
         }
         finally

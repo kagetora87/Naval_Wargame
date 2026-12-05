@@ -30,14 +30,18 @@ public partial class FormationRules : Resource, IReadout
     [Export(PropertyHint.Range, "1,20,0.5")] public float AnchorTurnRate = 6f;
 
     [ExportGroup("Collision avoidance")]
-    /// <summary>Minimum safe separation distance (m) between ship centres before avoidance steering engages. Placeholder.</summary>
+    /// <summary>Seconds between staggered collision-risk checks per ship (avoids checking every frame or all at once). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0.1,3.0,0.05")] public float AvoidanceCheckInterval = 0.65f;
+    /// <summary>Minimum safe separation distance (m) between ship centres before avoidance engages. Placeholder.</summary>
     [Export(PropertyHint.Range, "100,800,10")] public float AvoidanceRadius = 260f;
-    /// <summary>CPA look-ahead window (s) used to predict converging ship paths early. Placeholder.</summary>
-    [Export(PropertyHint.Range, "5,45,1")] public float AvoidanceLookahead = 18f;
-    /// <summary>Maximum heading deflection (deg) applied to steer clear of another ship. Placeholder.</summary>
-    [Export(PropertyHint.Range, "10,85,1")] public float AvoidanceMaxTurnDeg = 48f;
+    /// <summary>CPA look-ahead window (s) used to predict converging intended paths early. Placeholder.</summary>
+    [Export(PropertyHint.Range, "5,45,1")] public float AvoidanceLookahead = 22f;
+    /// <summary>Gentle speed share (0-1) a yielding ship slows down to while letting a crossing ship pass cleanly. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0.1,0.9,0.05")] public float AvoidanceSpeedYield = 0.45f;
+    /// <summary>Maximum gentle heading deflection (deg) applied as secondary avoidance if very close. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,60,1")] public float AvoidanceMaxTurnDeg = 22f;
     /// <summary>Distance ahead of the bow (m) at which a ship slows down to yield right-of-way. Placeholder.</summary>
-    [Export(PropertyHint.Range, "80,600,10")] public float YieldDistance = 210f;
+    [Export(PropertyHint.Range, "80,600,10")] public float YieldDistance = 260f;
 
     private static FormationRules _loaded;
 

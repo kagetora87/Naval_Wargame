@@ -109,6 +109,11 @@ public partial class Ship : Node3D
         ModelPath.Contains("lcs2", System.StringComparison.OrdinalIgnoreCase));
     private AudioStreamPlayer3D _turbineAudio;
     private float _turbinePitch = 1f;
+    // Staggered, speed-first collision avoidance state
+    private float _avoidTimer = -1f;
+    private float _cachedAvoidSteerDeg;
+    private float _cachedAvoidSpeedFactor = 1f;
+    private float _smoothAvoidSpeedFactor = 1f;
 
     /// <summary>Orders a new heading (deg); the ship turns to it under its handling rules. Needs a mobility file.</summary>
     public void OrderHeading(float deg)
@@ -363,13 +368,13 @@ public partial class Ship : Node3D
             // Speed and heading may also be set from outside (test scenes, island steering): pick them up, then step the rules.
             Handling.Speed = Speed;
             Handling.HeadingDeg = CurrentHeadingDeg;
-            Handling.OrderedSpeed = TargetSpeed;
+            Handling.OrderedSpeed = TargetSpeed * _smoothAvoidSpeedFactor;
             Handling.Step(dt, Conditions.SeaState, SpeedFactor);
             Speed = Handling.Speed;
             Rotation = new Vector3(0f, -Mathf.DegToRad(Handling.HeadingDeg), 0f);
         }
         else
-            Speed = Mathf.MoveToward(Speed, TargetSpeed * Mathf.Clamp(SpeedFactor, 0f, 1f), Acceleration * dt);
+            Speed = Mathf.MoveToward(Speed, TargetSpeed * _smoothAvoidSpeedFactor * Mathf.Clamp(SpeedFactor, 0f, 1f), Acceleration * dt);
         Odometer += Speed * dt;
         Steer(dt);
         Vector3 pos = GlobalPosition + Forward * Speed * dt;
@@ -385,6 +390,9 @@ public partial class Ship : Node3D
         var rts = Orders.RtsOrderRules.Load();
         var fr = Orders.FormationRules.Load();
         Vector3 flat = GlobalPosition with { Y = 0f };
+
+        // Staggered periodic collision-risk check for ALL moving ships (runs at staggered intervals, never all at once)
+        StepStaggeredCollisionAvoidance(dt, fr);
 
         // 1. Formation station-keeping (best speed: speed up or slow down while turning, with collision avoidance)
         if (Formation != null)
@@ -425,13 +433,18 @@ public partial class Ship : Node3D
                 }
             }
 
-            desiredHdg = ApplyCollisionAvoidance(desiredHdg, ref desiredSpd, fr);
             TargetSpeed = desiredSpd;
-            ApplyDesiredHeading(desiredHdg, rts, dt);
+            ApplyDesiredHeading(Mathf.PosMod(desiredHdg + _cachedAvoidSteerDeg, 360f), rts, dt);
             return;
         }
 
-        if (PatrolCorners == null && MoveWaypoints.Count == 0) return;
+        if (PatrolCorners == null && MoveWaypoints.Count == 0)
+        {
+            // Even when cruising steadily without waypoints, apply gentle secondary steer if a crossing ship is very close
+            if (Mathf.Abs(_cachedAvoidSteerDeg) > 0.5f && Speed > 1f)
+                ApplyDesiredHeading(Mathf.PosMod(CurrentHeadingDeg + _cachedAvoidSteerDeg, 360f), rts, dt);
+            return;
+        }
         Vector3? dest = null;
         if (PatrolCorners != null && PatrolCorners.Length > 0)
         {
@@ -458,10 +471,7 @@ public partial class Ship : Node3D
         Vector3 toDest = d - flat;
         if (toDest.LengthSquared() < 1f) return;
         float desired = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(toDest.X, -toDest.Z)), 360f);
-        float spd = float.IsNaN(TargetSpeed) ? Speed : TargetSpeed;
-        desired = ApplyCollisionAvoidance(desired, ref spd, fr);
-        TargetSpeed = spd;
-        ApplyDesiredHeading(desired, rts, dt);
+        ApplyDesiredHeading(Mathf.PosMod(desired + _cachedAvoidSteerDeg, 360f), rts, dt);
     }
 
     private void ApplyDesiredHeading(float desired, Orders.RtsOrderRules rts, float dt)
@@ -477,17 +487,56 @@ public partial class Ship : Node3D
         }
     }
 
-    /// <summary>
-    /// Predicts near-term closest point of approach (CPA) against all other live ships and applies
-    /// smooth COLREGS-style steering deflection + speed yielding to prevent inter-ship collisions.
-    /// </summary>
-    private float ApplyCollisionAvoidance(float desiredHdg, ref float desiredSpd, Orders.FormationRules fr)
+    /// <summary>Intended horizontal velocity (toward formation station, move waypoint, or current course).</summary>
+    private Vector3 IntendedVelocity()
     {
+        float spd = float.IsNaN(TargetSpeed) ? Speed : Mathf.Max(TargetSpeed, Speed);
+        Vector3 flat = GlobalPosition with { Y = 0f };
+        Vector3? goal = Formation != null ? Formation.WorldStationFor(this)
+            : MoveWaypoints.Count > 0 ? MoveWaypoints[0]
+            : PatrolCorners != null && PatrolCorners.Length > 0 ? PatrolCorners[PatrolIndex]
+            : null;
+        if (goal is Vector3 g)
+        {
+            Vector3 d = (g with { Y = 0f }) - flat;
+            if (d.LengthSquared() > 2500f) return d.Normalized() * Mathf.Max(spd, 2f);
+        }
+        return Forward * spd;
+    }
+
+    /// <summary>
+    /// Staggered, speed-first CPA collision check. Each ship checks on its own staggered phase every
+    /// <see cref="Orders.FormationRules.AvoidanceCheckInterval"/> seconds so ships never all check on the same frame.
+    /// Primarily adjusts speed gently to let crossing ships pass cleanly, speeding back up once danger is past.
+    /// </summary>
+    private void StepStaggeredCollisionAvoidance(float dt, Orders.FormationRules fr)
+    {
+        float interval = Mathf.Max(fr.AvoidanceCheckInterval, 0.1f);
+        if (_avoidTimer < 0f)
+        {
+            // Deterministic per-ship phase stagger across [0, interval)
+            _avoidTimer = ((GetInstanceId() % 97UL) / 97f) * interval;
+        }
+        _avoidTimer -= dt;
+        if (_avoidTimer <= 0f)
+        {
+            _avoidTimer += interval;
+            EvaluateCollisionRisk(fr, out _cachedAvoidSteerDeg, out _cachedAvoidSpeedFactor);
+        }
+        // Smoothly ease speed down when yielding and back up to 1.0 when danger is past
+        float rate = _cachedAvoidSpeedFactor < _smoothAvoidSpeedFactor ? 3.2f : 1.8f;
+        _smoothAvoidSpeedFactor = Mathf.Lerp(_smoothAvoidSpeedFactor, _cachedAvoidSpeedFactor, 1f - Mathf.Exp(-dt * rate));
+    }
+
+    private void EvaluateCollisionRisk(Orders.FormationRules fr, out float steerOffset, out float speedFactor)
+    {
+        steerOffset = 0f;
+        speedFactor = 1f;
+        if (Speed < 0.5f && (float.IsNaN(TargetSpeed) || TargetSpeed < 0.5f)) return;
+
         Vector3 myPos = GlobalPosition with { Y = 0f };
-        Vector3 myVel = Forward * Mathf.Max(Speed, 2f);
+        Vector3 myVel = IntendedVelocity();
         float bestThreat = 0f;
-        float steerOffset = 0f;
-        float yieldFactor = 1f;
 
         foreach (var other in All)
         {
@@ -495,9 +544,10 @@ public partial class Ship : Node3D
             Vector3 relPos = (other.GlobalPosition with { Y = 0f }) - myPos;
             float dist = relPos.Length();
             float safeR = Mathf.Max(fr.AvoidanceRadius, (Length + other.Length) * 1.15f);
-            if (dist > safeR * 3.2f || dist < 1f) continue;
+            if (dist > safeR * 3.5f || dist < 1f) continue;
 
-            Vector3 otherVel = other.Forward * other.Speed;
+            // Check both current and intended paths so ships notice a nearby ship heading to its new station
+            Vector3 otherVel = other.IntendedVelocity();
             Vector3 relVel = myVel - otherVel;
             float relVel2 = relVel.LengthSquared();
             float tCpa = relVel2 > 0.25f ? Mathf.Clamp(relPos.Dot(relVel) / relVel2, 0f, fr.AvoidanceLookahead) : 0f;
@@ -506,31 +556,36 @@ public partial class Ship : Node3D
             if (minClear >= safeR) continue;
 
             float threat = 1f - minClear / safeR;
-            // Bearing to other ship relative to our current heading (-180..+180; + = starboard)
             float otherBrg = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(relPos.X, -relPos.Z)), 360f);
             float relBrg = Mathf.PosMod(otherBrg - CurrentHeadingDeg + 180f, 360f) - 180f;
 
-            // Only react if the threat is ahead/abeam OR very close
-            if (Mathf.Abs(relBrg) > 125f && dist > safeR * 0.7f) continue;
+            // Ignore ships safely astern
+            if (Mathf.Abs(relBrg) > 105f && dist > safeR * 0.65f) continue;
 
-            if (threat > bestThreat)
+            // COLREGS give-way bias: vessel with threat on starboard (relBrg >= -10°) yields primarily via speed;
+            // vessel with threat on port only yields gently if threat is urgent or right across the bow
+            bool giveWay = relBrg >= -10f || (Mathf.Abs(relBrg) < 35f && dist < fr.YieldDistance);
+            if (giveWay)
+            {
+                float targetYield = Mathf.Lerp(0.85f, fr.AvoidanceSpeedYield, Mathf.Clamp(threat * 1.25f, 0f, 1f));
+                if (Mathf.Abs(relBrg) < 40f && dist < fr.YieldDistance)
+                    targetYield = Mathf.Min(targetYield, Mathf.Clamp((dist - Length * 0.9f) / Mathf.Max(fr.YieldDistance - Length * 0.9f, 40f), 0.25f, 0.85f));
+                speedFactor = Mathf.Min(speedFactor, targetYield);
+            }
+            else if (threat > 0.55f)
+            {
+                // Stand-on ship makes only a mild speed adjustment if very close
+                speedFactor = Mathf.Min(speedFactor, Mathf.Lerp(0.95f, 0.72f, (threat - 0.55f) / 0.45f));
+            }
+
+            // Secondary gentle rudder bias only when separation is tight (speed change does the main work)
+            if (threat > 0.45f && threat > bestThreat)
             {
                 bestThreat = threat;
-                // Steer away from threat; if dead ahead, prefer starboard turn (COLREGS Rule 14)
                 float turnDir = Mathf.Abs(relBrg) < 12f ? 1f : (relBrg >= 0f ? -1f : 1f);
-                steerOffset = turnDir * fr.AvoidanceMaxTurnDeg * Mathf.Clamp(threat * 1.35f, 0.2f, 1f);
-            }
-
-            // If another ship is directly ahead of our bow within yield distance, also slow down
-            if (Mathf.Abs(relBrg) < 42f && dist < fr.YieldDistance)
-            {
-                float yf = Mathf.Clamp((dist - Length * 0.9f) / Mathf.Max(fr.YieldDistance - Length * 0.9f, 40f), 0.15f, 1f);
-                yieldFactor = Mathf.Min(yieldFactor, yf);
+                steerOffset = turnDir * fr.AvoidanceMaxTurnDeg * Mathf.Clamp((threat - 0.45f) / 0.55f, 0.15f, 1f);
             }
         }
-
-        if (yieldFactor < 1f) desiredSpd *= yieldFactor;
-        return Mathf.PosMod(desiredHdg + steerOffset, 360f);
     }
 
     private void Steer(float dt)

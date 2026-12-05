@@ -303,9 +303,11 @@ public partial class MassOrdersPanel : PanelContainer
         _syncing = true;
         if (!_draggingCourse)
         {
-            float c = ActiveFormation != null ? ActiveFormation.CourseDeg : SelectedShips[0].CurrentHeadingDeg;
-            _courseSlider.Value = Mathf.PosMod(c, 360f);
-            _courseVal.Text = $"{_courseSlider.Value:000}°";
+            float ordC = ActiveFormation != null ? ActiveFormation.OrderedCourseDeg : SelectedShips[0].CurrentHeadingDeg;
+            float curC = ActiveFormation != null ? ActiveFormation.CourseDeg : ordC;
+            _courseSlider.Value = Mathf.PosMod(ordC, 360f);
+            float diff = Mathf.Abs(Mathf.PosMod(ordC - curC + 180f, 360f) - 180f);
+            _courseVal.Text = diff > 1.5f ? $"{curC:000}°→{ordC:000}°" : $"{ordC:000}°";
         }
         if (!_draggingSpeed)
         {

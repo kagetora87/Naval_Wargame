@@ -128,6 +128,8 @@ public sealed class FormationGroup
     public string Name = "Custom";
     public Vector3 Anchor;
     public float CourseDeg;
+    /// <summary>Target course the formation is smoothly wheeling toward (deg, 0 = north, clockwise).</summary>
+    public float OrderedCourseDeg;
     public float SpeedMs;
     public readonly List<Vector3> Waypoints = new();
     public readonly Dictionary<Ship, Vector2> Stations = new();
@@ -166,6 +168,7 @@ public sealed class FormationGroup
             Name = name,
             Anchor = center,
             CourseDeg = avgCourse,
+            OrderedCourseDeg = avgCourse,
             SpeedMs = Mathf.Max(spdSum / valid.Count, 0f),
         };
 
@@ -196,9 +199,10 @@ public sealed class FormationGroup
 
     public Vector3 LocalToWorld(Vector2 localOffset) => Anchor + Right * localOffset.X + Forward * localOffset.Y;
 
+    /// <summary>Orders the entire formation to wheel smoothly onto <paramref name="deg"/> while ships maintain stations.</summary>
     public void SetCourse(float deg)
     {
-        CourseDeg = Mathf.PosMod(deg, 360f);
+        OrderedCourseDeg = Mathf.PosMod(deg, 360f);
         Waypoints.Clear();
     }
 
@@ -316,11 +320,16 @@ public sealed class FormationGroup
             }
             else if (dist > 1f)
             {
-                float desired = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(to.X, -to.Z)), 360f);
-                float err = Mathf.PosMod(desired - CourseDeg + 180f, 360f) - 180f;
-                float step = Mathf.Clamp(err, -rules.AnchorTurnRate * dt, rules.AnchorTurnRate * dt);
-                CourseDeg = Mathf.PosMod(CourseDeg + step, 360f);
+                OrderedCourseDeg = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(to.X, -to.Z)), 360f);
             }
+        }
+
+        // Wheel the entire formation smoothly toward OrderedCourseDeg so ships keep station while turning
+        float courseErr = Mathf.PosMod(OrderedCourseDeg - CourseDeg + 180f, 360f) - 180f;
+        if (Mathf.Abs(courseErr) > 0.05f)
+        {
+            float turnStep = Mathf.Clamp(courseErr, -rules.AnchorTurnRate * dt, rules.AnchorTurnRate * dt);
+            CourseDeg = Mathf.PosMod(CourseDeg + turnStep, 360f);
         }
 
         Anchor += Forward * SpeedMs * dt;
