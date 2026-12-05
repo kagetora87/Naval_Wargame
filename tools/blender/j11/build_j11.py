@@ -621,9 +621,9 @@ def build_j11():
 
     # Needle Nose Pitot Probe (Y = +10.15 .. +10.97 m) & Faired Starboard-Offset OLS-27 IRST Teardrop Housing (ref3!)
     add_tube(bm, uv, (0.0, 10.14, -0.53), (0.0, 10.97, -0.53), 0.022, 0.005, seg=10, mat_idx=3)
-    # Faired teardrop IRST housing offset slightly to starboard ahead of windscreen!
-    add_tube(bm, uv, (0.16, 6.72, 0.44), (0.16, 7.12, 0.44), 0.10, 0.085, seg=14, mat_idx=0)
-    add_sphere(bm, uv, (0.16, 7.12, 0.44), 0.085, 0.095, 0.085, seg=12, rings=8, mat_idx=8)  # dark optical lens!
+    # Faired teardrop IRST housing seated flush into forward nose just starboard of windscreen!
+    add_tube(bm, uv, (0.16, 6.68, 0.35), (0.16, 7.10, 0.33), 0.105, 0.085, seg=14, mat_idx=0)
+    add_sphere(bm, uv, (0.16, 7.10, 0.33), 0.085, 0.095, 0.085, seg=12, rings=8, mat_idx=8)  # dark optical lens!
 
     # ==========================================================================
     # 2. LONG, LOW-SLUNG TEARDROP FLANKER BUBBLE CANOPY + SCULPTED K-36 COCKPIT (ref2, ref3, ref4!)
@@ -638,14 +638,14 @@ def build_j11():
     add_sphere(bm, uv, (0.0, 5.14, 0.98), 0.12, 0.14, 0.13, seg=12, rings=8, mat_idx=5)
     add_sphere(bm, uv, (0.0, 5.21, 0.98), 0.10, 0.08, 0.07, seg=10, rings=6, mat_idx=8)  # dark tinted visor!
 
-    # Long, Sleek, Low-Slung Flanker Teardrop Canopy (Y = +6.95 .. +3.15 m, 3.80 m long, smooth dorsal-spine blend!)
+    # Long, Sleek, Low-Slung Flanker Teardrop Canopy seated 100% FLUSH into fuselage shoulders (zero daylight gap!)
     can_st = [
-        (6.95, 0.14, 0.42, 0.48),
-        (6.45, 0.40, 0.48, 0.94),
-        (5.75, 0.49, 0.54, 1.28),   # Low-slung sleek Flanker crown!
-        (4.95, 0.48, 0.60, 1.31),
-        (4.10, 0.40, 0.70, 1.16),
-        (3.15, 0.20, 0.82, 0.92),   # Seamless teardrop blend into dorsal spine!
+        (6.95, 0.16, 0.28, 0.42),
+        (6.45, 0.42, 0.36, 0.92),
+        (5.75, 0.50, 0.42, 1.26),   # Low-slung sleek Flanker crown!
+        (4.95, 0.49, 0.48, 1.29),
+        (4.10, 0.42, 0.58, 1.14),
+        (3.15, 0.22, 0.72, 0.88),   # Seamless teardrop blend into dorsal spine!
     ]
     c_rings = []
     for y, rx, zb, zt in can_st:
