@@ -228,17 +228,28 @@ public partial class Sm6Missile : Node3D
         if (!ActiveSeekerOn && dist <= s.ActiveSeekerRange)
             ActiveSeekerOn = true;
 
-        float tGo = dist / Mathf.Max(Speed + tVel.Length() * 0.5f, 150f);
-        Vector3 interceptPt = tPos + tVel * Mathf.Min(tGo, 8f);
+        // Exact 3D quadratic lead-intercept solution (never extrapolates behind the launcher!)
+        float projSpeed = Mathf.Max(Speed, Mathf.Min(s.MaxSpeed * 0.75f, 750f));
+        float tGo = SolveInterceptTime(tPos - GlobalPosition, tVel, projSpeed);
+        Vector3 interceptPt = tPos + tVel * tGo;
+        interceptPt.Y = Mathf.Max(interceptPt.Y, 4f);
         Vector3 wantDir = (interceptPt - GlobalPosition).Normalized();
 
-        // Turn rate limited by SM-6 aerodynamic/TVC load factor (35-38 g)
+        // Update azimuth memory _psi so Orient() always uses a clean non-collinear up vector during vertical pitch-over
+        Vector3 flatWant = wantDir with { Y = 0f };
+        if (flatWant.LengthSquared() > 1e-4f) _psi = Mathf.Atan2(flatWant.X, -flatWant.Z);
+
+        // Exact Rodrigues axis-angle rotation toward wantDir (clean direct pitch-over from vertical, zero Slerp flip!)
         float maxTurnRad = (s.MaxG * 9.81f) / Mathf.Max(Speed, 120f) * dt;
         float angle = Mathf.Acos(Mathf.Clamp(_dir.Dot(wantDir), -1f, 1f));
         if (angle > 1e-4f)
         {
-            float frac = Mathf.Min(1f, maxTurnRad / angle);
-            _dir = _dir.Slerp(wantDir, frac).Normalized();
+            Vector3 axis = _dir.Cross(wantDir);
+            if (axis.LengthSquared() < 1e-6f)
+                axis = new Vector3(Mathf.Cos(_psi), 0f, Mathf.Sin(_psi));
+            else
+                axis = axis.Normalized();
+            _dir = _dir.Rotated(axis, Mathf.Min(angle, maxTurnRad)).Normalized();
         }
 
         Velocity = _dir * Speed;
@@ -417,6 +428,27 @@ public partial class Sm6Missile : Node3D
             // Keep flying straight for 2.5-4.0 s after target is gone or missed, then self-destruct!
             _endTimer = _rng.RandfRange(2.5f, 4.0f);
         }
+    }
+
+    private static float SolveInterceptTime(Vector3 relPos, Vector3 targetVel, float interceptorSpeed)
+    {
+        // Solve |relPos + targetVel * t|^2 = (interceptorSpeed * t)^2 for smallest positive t
+        float a = targetVel.LengthSquared() - interceptorSpeed * interceptorSpeed;
+        float b = 2f * relPos.Dot(targetVel);
+        float c = relPos.LengthSquared();
+        float dist = Mathf.Sqrt(c);
+        float maxT = dist / Mathf.Max(interceptorSpeed, 150f);
+        if (Mathf.Abs(a) < 1e-3f)
+            return b < -1e-3f ? Mathf.Clamp(-c / b, 0f, maxT) : maxT;
+        float disc = b * b - 4f * a * c;
+        if (disc < 0f) return Mathf.Clamp(maxT * 0.5f, 0f, 6f);
+        float sqrtD = Mathf.Sqrt(disc);
+        float t1 = (-b - sqrtD) / (2f * a);
+        float t2 = (-b + sqrtD) / (2f * a);
+        float best = float.MaxValue;
+        if (t1 > 0.01f && t1 < best) best = t1;
+        if (t2 > 0.01f && t2 < best) best = t2;
+        return best < float.MaxValue ? Mathf.Min(best, 12f) : Mathf.Min(maxT, 6f);
     }
 
     private void Orient(Vector3 f)

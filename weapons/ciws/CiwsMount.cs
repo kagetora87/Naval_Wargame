@@ -59,9 +59,12 @@ public partial class CiwsMount : Node
         _mountAnchor = shipModel?.FindChild(MountNodeName, true, false) as Node3D;
         if (_mountAnchor != null && !string.IsNullOrEmpty(s.ModelPath) && ResourceLoader.Exists(s.ModelPath) && GD.Load<PackedScene>(s.ModelPath) is PackedScene ps)
         {
-            // Hide any older built-in CIWS meshes on the ship model and mount the reusable AAA Phalanx 1B asset!
+            // Hide ALL legacy built-in CIWS nodes on the ship model (both children AND siblings like CIWS_Aft_Train/Elev!)
             foreach (Node ch in _mountAnchor.GetChildren())
                 if (ch is Node3D n3) n3.Visible = false;
+            foreach (string suffix in new[] { "_Train", "_Elev", "_Muzzle" })
+                if (shipModel.FindChild($"{MountNodeName}{suffix}", true, false) is Node3D legacy)
+                    legacy.Visible = false;
 
             _model = ps.Instantiate<Node3D>();
             _model.Name = $"{MountNodeName}_Phalanx1B";
@@ -181,7 +184,17 @@ public partial class CiwsMount : Node
         bool onTarget = inArc && trainErr < 4.5f && elevErr < 4.5f;
         bool inRange = range >= s.MinFireRange && range <= s.MaxFireRange;
 
-        if (onTarget && inRange && AmmoRemaining > 0)
+        // Real Phalanx electromechanical firing cut-out cam: never fire if the barrel line-of-fire intersects own hull/superstructure!
+        bool hullBlocked = false;
+        if (onTarget && inRange && _muzzleNode != null)
+        {
+            Vector3 mPos = _muzzleNode.GlobalPosition;
+            Vector3 mDir = (-_muzzleNode.GlobalBasis.Z).Normalized();
+            var selfHit = Damage.HullProbe.Ray(Ship, mPos + mDir * 1.4f, mDir, 55f);
+            hullBlocked = selfHit.Ok;
+        }
+
+        if (onTarget && inRange && !hullBlocked && AmmoRemaining > 0)
         {
             StartFiring();
             if (_barrelsNode != null && IsInstanceValid(_barrelsNode))

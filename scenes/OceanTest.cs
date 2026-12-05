@@ -162,7 +162,7 @@ public partial class OceanTest : Node3D
                     World = this,
                     MountNodeName = "CIWS_Fwd",
                     RestBearingDeg = 0f,
-                    MaxTrainHalfArcDeg = 150f,
+                    MaxTrainHalfArcDeg = 128f,
                 });
                 s.AddChild(new Weapons.Ciws.CiwsMount
                 {
@@ -171,7 +171,7 @@ public partial class OceanTest : Node3D
                     World = this,
                     MountNodeName = "CIWS_Aft",
                     RestBearingDeg = 180f,
-                    MaxTrainHalfArcDeg = 155f,
+                    MaxTrainHalfArcDeg = 122f,
                 });
             }
         }
