@@ -138,6 +138,8 @@ public partial class Ship : Node3D
     public int PatrolIndex { get; private set; }
     public Orders.FormationGroup Formation;
     public Vector3? FormationStationWorld => Formation?.WorldStationFor(this);
+    /// <summary>Embarked helicopters assigned to this ship's hangar / flight deck (LCS-2, DDG-51).</summary>
+    public readonly List<Aircraft.Helicopter> EmbarkedHelos = new();
 
     public string MissionStatus =>
         Formation != null ? $"FORMATION ({Formation.Name})"

@@ -39,6 +39,15 @@ public static class Link16
             return (true, "UP");
         }
 
+        if (unit is Aircraft.Helicopter helo)
+        {
+            if (helo.Crashed) return (false, "LOST");
+            bool equipped = helo.Link16Equipped ?? rules.DefaultAircraftEquipped;
+            if (!equipped) return (false, "NOT FITTED");
+            if (!helo.Link16Enabled) return (false, "OFF");
+            return (true, "UP");
+        }
+
         return (false, "NO LINK");
     }
 
@@ -55,8 +64,8 @@ public static class Link16
 
         if (rules.RespectRadioHorizon)
         {
-            float ha = a is Aircraft.Aircraft ? Mathf.Max(a.GlobalPosition.Y, 30f) : 25f;
-            float hb = b is Aircraft.Aircraft ? Mathf.Max(b.GlobalPosition.Y, 30f) : 25f;
+            float ha = a is Aircraft.Aircraft or Aircraft.Helicopter ? Mathf.Max(a.GlobalPosition.Y, 30f) : 25f;
+            float hb = b is Aircraft.Aircraft or Aircraft.Helicopter ? Mathf.Max(b.GlobalPosition.Y, 30f) : 25f;
             if (dist > VisionRules.Load().Horizon(ha, hb, SightBy.Radar)) return false;
         }
         return true;

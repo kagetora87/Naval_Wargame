@@ -252,6 +252,59 @@ public static class P8SelfTest
             float wheeled = Mathf.Abs(Mathf.PosMod(grp.CourseDeg - startC + 180f, 360f) - 180f);
             Check(wheeled > 5f && wheeled < 60f, $"Formation wheels smoothly on mass course change ({wheeled:0.0}° after 3 s)");
             grp.Disband();
+
+            // 11. MH-60R Seahawk: settings, relative wind math, hangar rollout -> unfold -> spin-up -> launch -> Hellfire -> recover -> shutdown -> stow
+            var mhCfg = Mh60rSettings.Load();
+            Check(ResourceLoader.Exists(mhCfg.ModelPath) && ResourceLoader.Exists(mhCfg.RadarFile)
+                && ResourceLoader.Exists(mhCfg.HellfireFile) && ResourceLoader.Exists(mhCfg.Mk54ModelPath),
+                "MH-60R settings, model, AN/APS-153, Hellfire (light_missile.gltf), and Mk 54 assets all exist");
+
+            // Relative wind math check: ship steaming North at 20 kn with zero true wind -> 0° dead on bow (in envelope)
+            float savedWindSpd = World.Wind.Speed;
+            Vector2 savedWindDir = World.Wind.Direction;
+            World.Wind.Speed = 0f;
+            wpShip.Position = Vector3.Zero;
+            wpShip.Rotation = Vector3.Zero; // heading 000°
+            wpShip.Speed = 10.3f; // ~20 kn
+            var wBow = FlightDeckWind.Evaluate(wpShip, mhCfg);
+            Check(wBow.InEnvelope && Mathf.Abs(wBow.RelAngleOffBowDeg) < 2f,
+                $"FlightDeckWind: 20 kn headway into calm air gives {wBow.RelAngleOffBowDeg:0.0}° off bow (InEnvelope={wBow.InEnvelope})");
+            World.Wind.Direction = new Vector2(1f, 0f); // blowing East -> from West (90° port beam)
+            World.Wind.Speed = 18f;
+            wpShip.Speed = 0f;
+            var wBeam = FlightDeckWind.Evaluate(wpShip, mhCfg);
+            Check(!wBeam.InEnvelope && Mathf.Abs(wBeam.RelAngleOffBowDeg) > 60f,
+                $"FlightDeckWind: strong beam wind flags out-of-envelope ({wBeam.RelAngleOffBowDeg:0.0}°, InEnvelope={wBeam.InEnvelope})");
+            World.Wind.Speed = 0f;
+            wpShip.Speed = 10.3f;
+
+            var helo = new Helicopter { Name = "MH60R_Test", HostShip = wpShip, World = world, Side = 0 };
+            wpShip.EmbarkedHelos.Add(helo);
+            world.AddChild(helo);
+            Check(helo.State == HeloState.InHangar && helo.Fold01 > 0.9f && helo.HellfireReady == 3 && helo.Mk54Ready == 1,
+                $"MH-60R starts folded in hangar with 3 Hellfires & 1 Mk 54 ({helo.State})");
+            helo.OrderRollOutAndPrep();
+            for (int i = 0; i < 900 && helo.State != HeloState.OnDeckReady; i++) helo._Process(0.05);
+            Check(helo.State == HeloState.OnDeckReady && helo.Fold01 < 0.05f && helo.RotorRpm01 > 0.99f,
+                $"MH-60R rolled out, unfolded blades/tail, and spun up to OnDeckReady ({helo.State})");
+            helo.OrderLaunch();
+            for (int i = 0; i < 200 && helo.State != HeloState.Airborne; i++) helo._Process(0.05);
+            Check(helo.State == HeloState.Airborne && helo.GlobalPosition.Y > 25f,
+                $"MH-60R launched cleanly to Airborne (alt={helo.GlobalPosition.Y:0} m)");
+            var hfShot = helo.FireHellfire(closeTrack);
+            Check(hfShot != null && helo.HellfireReady == 2,
+                $"MH-60R detached and fired AGM-114R Hellfire ({helo.HellfireReady} remaining)");
+            helo.OrderRecover();
+            for (int i = 0; i < 900 && helo.State != HeloState.OnDeckHot; i++) helo._Process(0.05);
+            Check(helo.State == HeloState.OnDeckHot && helo.RotorRpm01 > 0.99f,
+                $"MH-60R recovered safely into bow wind and sits hot on deck ({helo.State})");
+            helo.OrderShutdownAndStow();
+            for (int i = 0; i < 1200 && helo.State != HeloState.InHangar; i++) helo._Process(0.05);
+            Check(helo.State == HeloState.InHangar && helo.Fold01 > 0.95f && helo.RotorRpm01 < 0.01f && helo.HellfireReady == 3,
+                $"MH-60R shut down, folded, stowed in hangar, and rearmed ({helo.State}, HF={helo.HellfireReady})");
+
+            World.Wind.Speed = savedWindSpd;
+            World.Wind.Direction = savedWindDir;
         }
         finally
         {

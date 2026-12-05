@@ -125,6 +125,21 @@ public partial class OceanTest : Node3D
             s.Prewarm(80f);
             _wakes.AddShip(s);
             _ships.Add(s);
+
+            // Embark an MH-60R Seahawk in the hangar of LCS-2 and DDG-51 destroyers
+            if (si == Lcs2Index || Ddg51Slots.Contains(si))
+            {
+                var helo = new Aircraft.Helicopter
+                {
+                    Name = si == Lcs2Index ? "MH-60R (LCS 2)" : $"MH-60R (DDG-{si + 1})",
+                    HostShip = s,
+                    World = this,
+                    Side = s.Side,
+                    HangarBay = 0,
+                };
+                s.EmbarkedHelos.Add(helo);
+                AddChild(helo);
+            }
         }
 
         SetupNsm();

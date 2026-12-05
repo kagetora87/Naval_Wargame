@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="NsmSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/NsmSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Hellfire · AGM-114R"
+SeekerKind = 0
+SeekerType = "SAL / EO-IR"
+MaxRange = 11000.0
+SeekerOnDistance = 4500.0
+SeekerConeWidth = 65.0
+SeekerRange = 8000.0
+SeekerReferenceRcs = 50.0
+SeekerJamResistance = 0.75
+SeekerWeatherSensitivity = 0.65
+RequireFirmTrack = false
+AllowCoastingTrack = true
+MinTrackQuality = 0.2
+MaxTrackError = 1200.0
+RejectAirTracks = true
+GuidanceMode = 0
+DatalinkRange = 0.0
+DatalinkInterval = 2.0
+DatalinkJamResistance = 0.0
+DatalinkMinQuality = 0.2
+UseNetworkTracks = false
+SeekerUsesWeather = true
+SeekerUsesHorizon = true
+SeekerMatchSize = false
+SizeMismatchPenalty = 0.0
+IgnoreOwnSide = true
+LockConfirmTime = 0.25
+ReacquireOnLoss = true
+AimpointSpread = 6.0
+AimpointVerticalSpread = 1.0
+AllowPopUp = false
+DefaultTerminalProfile = 0
+PopUpStartDistance = 1200.0
+PopUpApexHeight = 60.0
+AllowBol = false
+BolEnableDistance = 3000.0
+AllowHomeOnJam = false
+DefaultHomeOnJam = false
+AirDropTime = 0.25
+AirDropMinSpeed = 120.0
+AirDescentMaxDive = 26.0
+AirDescentAbove = 30.0
+ModelPath = "res://assets/weapons/light_missile/light_missile.gltf"
+LauncherModelPath = ""
+FrangibleCover = false
+WarheadFile = "res://weapons/warheads/light_missile_warhead.tres"

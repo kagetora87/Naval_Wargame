@@ -27,21 +27,25 @@ public partial class OwnShipConsole : PanelContainer
     public event Action<Ship> FireMissionRequested;
     public event Action<Aircraft.Aircraft> AircraftFireMissionRequested;
     public event Action PatrolBoxRequested;
+    public event Action<Ship> AircraftControlRequested;
+    public event Action<Aircraft.Helicopter> HeloControlRequested;
 
     public Ship OwnShip { get; private set; }
     public Aircraft.Aircraft OwnAircraft { get; private set; }
+    public Aircraft.Helicopter OwnHelo { get; private set; }
 
     private Label _nameLbl, _classLbl, _hullSummary;
-    private Control _hullSectionBox;
+    private Control _hullSectionBox, _heloInfoBox;
     private HullCanvas _hullCanvas;
     private GridContainer _systemsGrid;
     private readonly Dictionary<string, Label> _systemPills = new();
     private Label _courseVal, _speedVal, _missionVal, _linkVal, _weaponsVal;
+    private Label _heloFuelVal, _heloPaxVal;
     private Control _speedControlBox;
     private HSlider _speedSlider;
     private Label _speedOrderVal;
     private bool _syncingSpeed, _draggingSpeed;
-    private Button _btnPatrolBox, _btnFireMission;
+    private Button _btnPatrolBox, _btnFireMission, _btnAircraft, _btnHeloShutdown, _btnPaxMinus, _btnPaxPlus;
     private Node _builtSystemsFor;
 
     private sealed partial class HullCanvas : Control
@@ -75,7 +79,7 @@ public partial class OwnShipConsole : PanelContainer
         titleBox.AddChild(_classLbl);
         var close = S.MakeButton("×", S.TextMuted);
         close.CustomMinimumSize = new Vector2(26, 22);
-        close.Pressed += () => { SetShip(null); SetAircraft(null); Closed?.Invoke(); };
+        close.Pressed += () => { SetShip(null); SetAircraft(null); SetHelicopter(null); Closed?.Invoke(); };
         header.AddChild(titleBox);
         header.AddChild(close);
         root.AddChild(header);
@@ -120,6 +124,26 @@ public partial class OwnShipConsole : PanelContainer
         root.AddChild(S.MakeKvRow("Mission", out _missionVal));
         root.AddChild(S.MakeKvRow("Link 16", out _linkVal));
         root.AddChild(S.MakeKvRow("AShM Cells", out _weaponsVal));
+
+        // ---- Helicopter-only Fuel & Passengers rows
+        var heloBox = new VBoxContainer { Visible = false };
+        heloBox.AddThemeConstantOverride("separation", 4);
+        heloBox.AddChild(S.MakeKvRow("Fuel State", out _heloFuelVal, S.RouteCyan));
+        var paxRow = new HBoxContainer();
+        paxRow.AddThemeConstantOverride("separation", 4);
+        var paxKey = S.MakeLabel("Crew / Pax", 11, S.TextMuted);
+        paxKey.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _heloPaxVal = S.MakeLabel("3 CREW · 0 PAX", 11, S.TextPrimary);
+        _btnPaxMinus = S.MakeButton("−", S.TextMuted);
+        _btnPaxMinus.CustomMinimumSize = new Vector2(22, 20);
+        _btnPaxMinus.Pressed += () => { if (OwnHelo != null && OwnHelo.IsOnDeck) { OwnHelo.Passengers = Mathf.Max(OwnHelo.Passengers - 1, 0); Refresh(); } };
+        _btnPaxPlus = S.MakeButton("+", S.Friendly);
+        _btnPaxPlus.CustomMinimumSize = new Vector2(22, 20);
+        _btnPaxPlus.Pressed += () => { if (OwnHelo != null && OwnHelo.IsOnDeck) { OwnHelo.Passengers = Mathf.Min(OwnHelo.Passengers + 1, OwnHelo.Settings.MaxPassengers); Refresh(); } };
+        paxRow.AddChild(paxKey); paxRow.AddChild(_heloPaxVal); paxRow.AddChild(_btnPaxMinus); paxRow.AddChild(_btnPaxPlus);
+        heloBox.AddChild(paxRow);
+        _heloInfoBox = heloBox;
+        root.AddChild(heloBox);
 
         // ---- Ship speed telegraph & slider (ships only)
         var spdBox = new VBoxContainer();
@@ -183,6 +207,24 @@ public partial class OwnShipConsole : PanelContainer
         fnRow.AddChild(_btnFireMission);
         root.AddChild(fnRow);
 
+        var airRow = new HBoxContainer();
+        airRow.AddThemeConstantOverride("separation", 6);
+        _btnAircraft = S.MakeButton("AIRCRAFT OPS", S.RouteCyan, primary: true);
+        _btnAircraft.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnAircraft.Visible = false;
+        _btnAircraft.Pressed += () =>
+        {
+            if (OwnShip != null) AircraftControlRequested?.Invoke(OwnShip);
+            else if (OwnHelo != null) HeloControlRequested?.Invoke(OwnHelo);
+        };
+        _btnHeloShutdown = S.MakeButton("SHUTDOWN", S.Unknown, primary: true);
+        _btnHeloShutdown.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnHeloShutdown.Visible = false;
+        _btnHeloShutdown.Pressed += () => { OwnHelo?.OrderShutdownAndStow(); Refresh(); };
+        airRow.AddChild(_btnAircraft);
+        airRow.AddChild(_btnHeloShutdown);
+        root.AddChild(airRow);
+
         var moveHint = S.MakeLabel("RMB sea: Move · Shift+RMB: Queue Waypoint", 10, S.TextDim);
         moveHint.HorizontalAlignment = HorizontalAlignment.Center;
         root.AddChild(moveHint);
@@ -193,16 +235,24 @@ public partial class OwnShipConsole : PanelContainer
     public void SetShip(Ship ship)
     {
         OwnShip = ship;
-        if (ship != null) OwnAircraft = null;
-        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft));
+        if (ship != null) { OwnAircraft = null; OwnHelo = null; }
+        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo));
         if (Visible) Refresh();
     }
 
     public void SetAircraft(Aircraft.Aircraft ac)
     {
         OwnAircraft = ac;
-        if (ac != null) OwnShip = null;
-        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft));
+        if (ac != null) { OwnShip = null; OwnHelo = null; }
+        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo));
+        if (Visible) Refresh();
+    }
+
+    public void SetHelicopter(Aircraft.Helicopter helo)
+    {
+        OwnHelo = helo;
+        if (helo != null) { OwnShip = null; OwnAircraft = null; }
+        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo));
         if (Visible) Refresh();
     }
 
@@ -224,6 +274,16 @@ public partial class OwnShipConsole : PanelContainer
             if (!IsInstanceValid(OwnAircraft) || !OwnAircraft.IsInsideTree())
             {
                 SetAircraft(null);
+                Closed?.Invoke();
+                return;
+            }
+            Refresh();
+        }
+        else if (OwnHelo != null)
+        {
+            if (!IsInstanceValid(OwnHelo) || !OwnHelo.IsInsideTree())
+            {
+                SetHelicopter(null);
                 Closed?.Invoke();
                 return;
             }
@@ -282,11 +342,66 @@ public partial class OwnShipConsole : PanelContainer
 
     private void Refresh()
     {
+        if (OwnHelo != null)
+        {
+            var h = OwnHelo;
+            _hullSectionBox.Visible = false;
+            _speedControlBox.Visible = false;
+            _heloInfoBox.Visible = true;
+            _btnAircraft.Visible = true;
+            _btnAircraft.Text = "AIRCRAFT OPS";
+            _btnHeloShutdown.Visible = h.State is Aircraft.HeloState.OnDeckHot or Aircraft.HeloState.OnDeckReady;
+            _btnPaxMinus.Visible = h.IsOnDeck;
+            _btnPaxPlus.Visible = h.IsOnDeck;
+            _nameLbl.Text = h.Name;
+            _classLbl.Text = $"MH-60R SEAHAWK · HOST: {h.HostShip?.Name ?? "NONE"}";
+            if (_builtSystemsFor != h)
+            {
+                foreach (Node c in _systemsGrid.GetChildren()) c.QueueFree();
+                _systemPills.Clear();
+                _builtSystemsFor = h;
+                foreach (string name in new[] { "AN/APS-153", "AN/AAS-44 FLIR", "AN/AQS-22 Dip", "M240D Gun" })
+                {
+                    var pill = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                    pill.AddThemeStyleboxOverride("panel", S.PanelBox(S.Divider, S.PanelBgDeep, 3, 4));
+                    var row = new HBoxContainer();
+                    var nm = S.MakeLabel(name, 10, S.TextPrimary);
+                    nm.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                    var st = S.MakeLabel("UP", 10, S.HealthGood);
+                    row.AddChild(nm); row.AddChild(st);
+                    pill.AddChild(row);
+                    _systemsGrid.AddChild(pill);
+                    _systemPills[name] = st;
+                }
+            }
+            if (_systemPills.TryGetValue("AN/APS-153", out var p1)) { p1.Text = h.RadarEnabled ? "SCAN" : "OFF"; p1.AddThemeColorOverride("font_color", h.RadarEnabled ? S.HealthGood : S.TextDim); }
+            if (_systemPills.TryGetValue("AN/AAS-44 FLIR", out var p2)) { p2.Text = h.FlirEnabled ? "ON" : "OFF"; p2.AddThemeColorOverride("font_color", h.FlirEnabled ? S.HealthGood : S.TextDim); }
+            if (_systemPills.TryGetValue("AN/AQS-22 Dip", out var p3)) { p3.Text = h.DippingSonarDeployed ? "DIP" : "STOW"; p3.AddThemeColorOverride("font_color", h.DippingSonarDeployed ? S.RouteCyan : S.TextDim); }
+            if (_systemPills.TryGetValue("M240D Gun", out var p4)) { p4.Text = $"{h.DoorGunRounds}"; p4.AddThemeColorOverride("font_color", h.DoorGunRounds > 0 ? S.HealthGood : S.HealthWarn); }
+
+            _courseVal.Text = $"{h.HeadingDeg:000}° · Alt {h.GlobalPosition.Y:0} m";
+            _speedVal.Text = $"{h.Speed * 1.94384f:0} kn (Ord {h.OrderedSpeedKnots:0} kn)";
+            _missionVal.Text = h.MissionStatus;
+            _missionVal.AddThemeColorOverride("font_color", h.Crashed || h.RecoveryWindDanger ? S.Hostile : S.RouteCyan);
+            var (hlUp, hlReason) = Sensors.Link.Link16.StatusOf(h);
+            _linkVal.Text = hlReason;
+            _linkVal.AddThemeColorOverride("font_color", hlUp ? S.HealthGood : S.HealthCrit);
+            _weaponsVal.Text = $"HF: {h.HellfireReady}/{h.HellfireMax} · Mk54: {h.Mk54Ready}";
+            _weaponsVal.AddThemeColorOverride("font_color", h.HellfireReady > 0 ? S.HealthGood : S.HealthWarn);
+            _heloFuelVal.Text = h.FuelReadout;
+            _heloFuelVal.AddThemeColorOverride("font_color", h.FuelFraction < 0.25f ? S.HealthCrit : S.RouteCyan);
+            _heloPaxVal.Text = $"{h.Settings.CrewCount} CREW · {h.Passengers} PAX";
+            return;
+        }
+
         if (OwnAircraft != null)
         {
             var ac = OwnAircraft;
             _hullSectionBox.Visible = false;
             _speedControlBox.Visible = false;
+            _heloInfoBox.Visible = false;
+            _btnAircraft.Visible = false;
+            _btnHeloShutdown.Visible = false;
             _nameLbl.Text = ac.Name;
             _classLbl.Text = $"MARITIME PATROL AIRCRAFT · ALT {ac.GlobalPosition.Y:0} m";
             if (_builtSystemsFor != ac) RebuildAircraftSystems(ac);
@@ -311,8 +426,12 @@ public partial class OwnShipConsole : PanelContainer
 
         _hullSectionBox.Visible = true;
         _speedControlBox.Visible = true;
+        _heloInfoBox.Visible = false;
+        _btnHeloShutdown.Visible = false;
         var sh = OwnShip;
         if (sh == null) return;
+        _btnAircraft.Visible = sh.EmbarkedHelos.Count > 0;
+        _btnAircraft.Text = sh.EmbarkedHelos.Count > 0 ? $"AIRCRAFT ({sh.EmbarkedHelos.Count})" : "AIRCRAFT";
         HullState state = sh.Damage?.State;
 
         _nameLbl.Text = sh.Name;

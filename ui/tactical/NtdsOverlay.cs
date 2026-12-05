@@ -29,6 +29,7 @@ public partial class NtdsOverlay : Control
     public Func<Ship> GetOwnShip;
     public Func<IReadOnlyList<Ship>> GetSelectedShips;
     public Func<Aircraft.Aircraft> GetOwnAircraft;
+    public Func<Aircraft.Helicopter> GetOwnHelo;
     public Func<RadarTrack> GetSelectedTrack;
     public Func<bool> IsWaypointMode;
     public Func<bool> IsPatrolBoxMode;
@@ -41,6 +42,7 @@ public partial class NtdsOverlay : Control
     public event Action<Ship> OwnShipShiftClicked;
     public event Action<List<Ship>> ShipsBoxSelected;
     public event Action<Aircraft.Aircraft> OwnAircraftClicked;
+    public event Action<Aircraft.Helicopter> OwnHeloClicked;
     public event Action<RadarTrack> TrackClicked;
     public event Action<Vector3> SeaWaypointClicked;
     public event Action<Vector3, bool> SeaMoveOrderClicked;
@@ -60,6 +62,7 @@ public partial class NtdsOverlay : Control
     private Vector2 _boxStart, _boxCurrent;
     private readonly List<(Ship ship, Vector2 screen)> _shipHits = new();
     private readonly List<(Aircraft.Aircraft ac, Vector2 screen)> _aircraftHits = new();
+    private readonly List<(Aircraft.Helicopter helo, Vector2 screen)> _heloHits = new();
     private readonly List<(RadarTrack track, Vector2 screen)> _trackHits = new();
     private readonly List<(int index, Vector2 screen)> _wpHits = new();
 
@@ -184,7 +187,7 @@ public partial class NtdsOverlay : Control
                 return;
             }
             bool inMode = (IsWaypointMode != null && IsWaypointMode()) || (IsPatrolBoxMode != null && IsPatrolBoxMode());
-            bool hasSelection = GetOwnShip?.Invoke() != null || GetOwnAircraft?.Invoke() != null || (GetSelectedShips?.Invoke()?.Count ?? 0) > 0;
+            bool hasSelection = GetOwnShip?.Invoke() != null || GetOwnAircraft?.Invoke() != null || GetOwnHelo?.Invoke() != null || (GetSelectedShips?.Invoke()?.Count ?? 0) > 0;
             if (!inMode && hasSelection && ScreenToSea(click, out Vector3 movePt))
             {
                 SeaMoveOrderClicked?.Invoke(movePt, mb.ShiftPressed);
@@ -255,7 +258,20 @@ public partial class NtdsOverlay : Control
             if (d < bestShipD) { bestShipD = d; bestShip = sh; }
         }
 
-        if (bestAc != null && (bestTrack == null || bestAcD < bestTrackD) && (bestShip == null || bestAcD <= bestShipD))
+        Aircraft.Helicopter bestHelo = null;
+        float bestHeloD = PickRadiusPx + 6f;
+        foreach (var (h, pt) in _heloHits)
+        {
+            float d = click.DistanceTo(pt);
+            if (d < bestHeloD) { bestHeloD = d; bestHelo = h; }
+        }
+
+        if (bestHelo != null && (bestTrack == null || bestHeloD < bestTrackD) && (bestAc == null || bestHeloD <= bestAcD) && (bestShip == null || bestHeloD < bestShipD))
+        {
+            OwnHeloClicked?.Invoke(bestHelo);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (bestAc != null && (bestTrack == null || bestAcD < bestTrackD) && (bestShip == null || bestAcD <= bestShipD))
         {
             OwnAircraftClicked?.Invoke(bestAc);
             GetViewport().SetInputAsHandled();
@@ -314,6 +330,7 @@ public partial class NtdsOverlay : Control
     {
         _shipHits.Clear();
         _aircraftHits.Clear();
+        _heloHits.Clear();
         _trackHits.Clear();
         _wpHits.Clear();
         if (Camera == null || !IsInstanceValid(Camera)) return;
@@ -322,8 +339,10 @@ public partial class NtdsOverlay : Control
         Ship ownShip = GetOwnShip?.Invoke();
         IReadOnlyList<Ship> selShips = GetSelectedShips?.Invoke();
         Aircraft.Aircraft ownAc = GetOwnAircraft?.Invoke();
+        Aircraft.Helicopter ownHelo = GetOwnHelo?.Invoke();
         Node3D activeShooter = ownShip != null && IsInstanceValid(ownShip) ? ownShip
-            : (ownAc != null && IsInstanceValid(ownAc) ? ownAc : null);
+            : (ownAc != null && IsInstanceValid(ownAc) ? ownAc
+            : (ownHelo != null && IsInstanceValid(ownHelo) ? ownHelo : null));
         RadarTrack selTrack = GetSelectedTrack?.Invoke();
         RadarTrack missionTrack = GetMissionTrack?.Invoke();
         Font font = ThemeDB.FallbackFont;
@@ -361,6 +380,13 @@ public partial class NtdsOverlay : Control
             bool sel = ac == ownAc;
             if (ac.PatrolBox is Rect2 pb) DrawPatrolBoxRect(pb, ac.Name, sel, font);
             if (ac.MoveWaypoints.Count > 0) DrawMoveQueue(ac.GlobalPosition with { Y = 0f }, ac.MoveWaypoints, sel, font);
+        }
+        foreach (var h in Aircraft.Helicopter.All)
+        {
+            if (h == null || !IsInstanceValid(h) || !h.IsInsideTree() || h.Crashed || h.Side != playerSide || !h.IsAirborne) continue;
+            bool sel = h == ownHelo;
+            if (h.PatrolBox is Rect2 pb) DrawPatrolBoxRect(pb, h.Name, sel, font);
+            if (h.MoveWaypoints.Count > 0) DrawMoveQueue(h.GlobalPosition with { Y = 0f }, h.MoveWaypoints, sel, font);
         }
         if (_draggingPatrol)
         {
@@ -404,7 +430,7 @@ public partial class NtdsOverlay : Control
             DrawOwnShipSymbol(sh, pt, selected, font);
         }
 
-        // 3b. Own-side aircraft (P-8A Poseidon)
+        // 3b. Own-side aircraft (P-8A Poseidon & MH-60R Seahawks)
         foreach (var ac in Aircraft.Aircraft.All)
         {
             if (ac == null || !IsInstanceValid(ac) || !ac.IsInsideTree() || ac.Side != playerSide) continue;
@@ -412,6 +438,14 @@ public partial class NtdsOverlay : Control
             _aircraftHits.Add((ac, pt));
             bool selected = ac == ownAc;
             DrawOwnAircraftSymbol(ac, pt, selected, font);
+        }
+        foreach (var h in Aircraft.Helicopter.All)
+        {
+            if (h == null || !IsInstanceValid(h) || !h.IsInsideTree() || h.Crashed || h.Side != playerSide) continue;
+            if (h.State == Aircraft.HeloState.InHangar) continue;
+            if (!Project(h.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
+            _heloHits.Add((h, pt));
+            DrawOwnHeloSymbol(h, pt, h == ownHelo, font);
         }
 
         // 4. Radar tracks held by player's side (fade tracks the selected unit cannot see via own sensor or Link 16)
@@ -671,6 +705,23 @@ public partial class NtdsOverlay : Control
         DrawString(font, pt + new Vector2(r + 7f, -4f), tag, HorizontalAlignment.Left, -1, 11, selected ? Colors.White : new Color(c.R, c.G, c.B, 0.92f));
         string sub = $"{ac.HeadingDeg:000}° · {ac.Speed * 1.94384f:0}kn · {ac.GlobalPosition.Y:0}m";
         DrawString(font, pt + new Vector2(r + 7f, 9f), sub, HorizontalAlignment.Left, -1, 10, S.TextMuted);
+    }
+
+    private void DrawOwnHeloSymbol(Aircraft.Helicopter h, Vector2 pt, bool selected, Font font)
+    {
+        Color c = h.RecoveryWindDanger ? S.Hostile : S.RouteCyan;
+        float r = selected ? 12.5f : 10f;
+        DrawArc(pt, r, Mathf.Pi, Mathf.Tau, 16, c, selected ? 2.0f : 1.5f, true);
+        DrawLine(pt + new Vector2(-r, 0), pt + new Vector2(-r, r * 0.45f), c, 1.6f);
+        DrawLine(pt + new Vector2(r, 0), pt + new Vector2(r, r * 0.45f), c, 1.6f);
+        // Rotary-wing bowtie inside NTDS air frame
+        DrawLine(pt + new Vector2(-5f, -3f), pt + new Vector2(5f, 3f), c, 1.4f);
+        DrawLine(pt + new Vector2(-5f, 3f), pt + new Vector2(5f, -3f), c, 1.4f);
+        if (h.IsAirborne && Project(h.GlobalPosition with { Y = 0f }, out Vector2 seaPt) && pt.DistanceTo(seaPt) > 6f)
+            DrawDashedLine(pt, seaPt, new Color(c.R, c.G, c.B, 0.30f), 1.0f, 5f);
+        if (selected) DrawCornerBrackets(pt, r + 6f, 5f, c, 2.0f);
+        DrawString(font, pt + new Vector2(r + 6f, -4f), h.Name, HorizontalAlignment.Left, -1, 10, selected ? Colors.White : c);
+        DrawString(font, pt + new Vector2(r + 6f, 8f), $"{h.Speed * 1.94384f:0}kn · {h.GlobalPosition.Y:0}m · {h.FuelFraction * 100f:0}%", HorizontalAlignment.Left, -1, 9, S.TextMuted);
     }
 
     private void DrawPatrolBoxRect(Rect2 box, string label, bool selected, Font font)

@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="Mh60rSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://aircraft/Mh60rSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "MH-60R Seahawk · Flight & deck ops"
+MaxSpeedKnots = 145.0
+CruiseSpeedKnots = 115.0
+DefaultAltitude = 150.0
+MaxAltitude = 1500.0
+ClimbRate = 10.0
+Acceleration = 12.0
+TurnRate = 48.0
+MaxPitchDeg = 14.0
+MaxBankDeg = 26.0
+FuelCapacityLbs = 3600.0
+FuelBurnCruiseLbsPerHr = 1100.0
+FuelBurnHoverLbsPerHr = 1350.0
+CrewCount = 3
+MaxPassengers = 5
+RolloutSpeed = 1.8
+UnfoldDuration = 10.0
+SpinUpDuration = 12.0
+SpinDownDuration = 14.0
+FoldDuration = 10.0
+RecoveryWindMaxOffBowDeg = 20.0
+RecoveryMaxRelWindKn = 45.0
+OutOfEnvelopeCrashChance = 0.35
+RadarFile = "res://sensors/radar/sets/aps153.tres"
+FlirRange = 18000.0
+DippingSonarMaxAlt = 35.0
+DippingSonarRange = 12000.0
+HellfireFile = "res://weapons/hellfire_settings.tres"
+Mk54ModelPath = "res://assets/weapons/mk54/mk54.gltf"
+ModelPath = "res://assets/aircraft/mh60r/mh60r.gltf"
+DoorGunRange = 1200.0

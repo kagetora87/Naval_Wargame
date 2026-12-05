@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RadarSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "AN/APS-153(V) · Multi-mode maritime radar"
+ShortName = "AN/APS-153"
+Power = 90.0
+AntennaGain = 31.0
+Losses = 0.0
+ScanPeriod = 3.0
+MaxRange = 200.0
+MinRange = 300.0
+MaxAltitude = 0.0
+WeatherSensitivity = 0.85
+ClutterRejection = 0.85
+DopplerSpeed = 5.0
+JamResistance = 0.35
+BearingErrorMrad = 5.5
+RangeError = 25.0

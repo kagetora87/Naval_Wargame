@@ -1,0 +1,1063 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using NavalWargame.Crew;
+using NavalWargame.Sensors.Radar;
+using NavalWargame.Ships;
+using NavalWargame.Weapons;
+using NavalWargame.Weapons.Damage;
+using NavalWargame.Weapons.Mg;
+
+namespace NavalWargame.Aircraft;
+
+/// <summary>Lifecycle state of an embarked naval helicopter (MH-60R Seahawk).</summary>
+public enum HeloState
+{
+    InHangar,
+    RollingOut,
+    Unfolding,
+    SpinningUp,
+    OnDeckReady,
+    Launching,
+    Airborne,
+    Recovering,
+    OnDeckHot,
+    ShuttingDown,
+    Folding,
+    Stowing,
+    Crashed,
+}
+
+/// <summary>
+/// Embarked Sikorsky MH-60R Seahawk helicopter operating from LCS-2 and DDG-51 flight decks:
+///   - Hangar rollout -> deck crew unfolds tail &amp; blades -> rotor spin-up -> sits hot on deck until Launch
+///   - Hover at end of movement waypoints, Combat Patrol Box, speed &amp; altitude control, fuel burn, passengers
+///   - True/Relative wind recovery envelope (±20° off bow): struggles or risks deck crash outside envelope
+///   - Sits hot on deck after landing until Shutdown -> rotor coast-down -> crew folds -> stows in hangar
+///   - Sensors: AN/APS-153(V) maritime radar (Link 16), AN/AAS-44C FLIR turret, AN/AQS-22 dipping sonar
+///   - Weapons: Detachable AGM-114R Hellfire (real light_missile.gltf), detachable Mk 54 torpedo,
+///     and crew-manned M240D door machine gun (real mg.gltf + CrewFigure gunner)
+/// </summary>
+public partial class Helicopter : Node3D
+{
+    public static readonly List<Helicopter> All = new();
+
+    public Ship HostShip;
+    public Node World;
+    public int Side;
+    public string Callsign = "MH-60R Seahawk";
+    public string SettingsPath = Mh60rSettings.DefaultPath;
+    /// <summary>0 = port hangar bay, 1 = starboard hangar bay.</summary>
+    public int HangarBay = 0;
+
+    public Mh60rSettings Settings => _settings ??= Mh60rSettings.Load(SettingsPath);
+    private Mh60rSettings _settings;
+
+    public HeloState State { get; private set; } = HeloState.InHangar;
+    public float HeadingDeg { get; private set; }
+    public float Speed { get; private set; }
+    public float OrderedSpeedKnots { get; set; }
+    public float OrderedAltitude { get; set; }
+    public float FuelLbs { get; private set; }
+    public float FuelFraction => Mathf.Clamp(FuelLbs / Mathf.Max(Settings.FuelCapacityLbs, 1f), 0f, 1f);
+    public int Passengers { get; set; }
+    public float RotorRpm01 { get; private set; }
+    public float Fold01 { get; private set; } = 1f; // 1 = folded for hangar, 0 = unfolded for flight
+    public bool Crashed => State == HeloState.Crashed;
+    public bool IsAirborne => State is HeloState.Launching or HeloState.Airborne or HeloState.Recovering;
+    public bool IsOnDeck => State is HeloState.InHangar or HeloState.RollingOut or HeloState.Unfolding or HeloState.SpinningUp
+        or HeloState.OnDeckReady or HeloState.OnDeckHot or HeloState.ShuttingDown or HeloState.Folding or HeloState.Stowing;
+
+    // Sensors & Link 16
+    public bool RadarEnabled = true;
+    public bool FlirEnabled = true;
+    public bool DippingSonarDeployed { get; private set; }
+    public bool? Link16Equipped;
+    public bool Link16Enabled = true;
+    public int RadarScans { get; private set; }
+    public bool RecoveryWindDanger { get; private set; }
+    public string LastAlert { get; private set; } = "";
+
+    // Movement waypoints (hover at end) & patrol box
+    public readonly List<Vector3> MoveWaypoints = new();
+    public Vector3? MoveTarget => MoveWaypoints.Count > 0 ? MoveWaypoints[0] : null;
+    public Rect2? PatrolBox { get; private set; }
+    public Vector3[] PatrolCorners { get; private set; }
+    public int PatrolIndex { get; private set; }
+
+    // Ordnance
+    public int HellfireReady => _hellfirePylons.Count(p => !p.Fired);
+    public int HellfireMax => _hellfirePylons.Count;
+    public int Mk54Ready => _mk54Pylon != null && !_mk54Pylon.Fired ? 1 : 0;
+    public int DoorGunRounds { get; private set; } = 600;
+    public bool DoorGunAutoEngage = true;
+
+    public Vector3 Forward => new(Mathf.Sin(Mathf.DegToRad(HeadingDeg)), 0f, -Mathf.Cos(Mathf.DegToRad(HeadingDeg)));
+
+    public string MissionStatus => State switch
+    {
+        HeloState.InHangar => "STOWED IN HANGAR",
+        HeloState.RollingOut => "ROLLING OUT TO SPOT",
+        HeloState.Unfolding => "CREW UNFOLDING BLADES",
+        HeloState.SpinningUp => $"ROTORS SPINNING UP ({RotorRpm01 * 100f:0}%)",
+        HeloState.OnDeckReady => "READY ON DECK (ROTORS HOT)",
+        HeloState.Launching => "LAUNCHING",
+        HeloState.Recovering => RecoveryWindDanger ? "RECOVERING · WIND DANGER!" : "RECOVERING TO DECK",
+        HeloState.OnDeckHot => "ON DECK · ROTORS SPINNING",
+        HeloState.ShuttingDown => $"SHUTTING DOWN ({RotorRpm01 * 100f:0}%)",
+        HeloState.Folding => "CREW FOLDING FOR HANGAR",
+        HeloState.Stowing => "STOWING INTO HANGAR",
+        HeloState.Crashed => "CRASHED ON FLIGHT DECK",
+        _ => DippingSonarDeployed ? "HOVER · DIPPING SONAR"
+            : PatrolBox.HasValue ? "SURFACE PATROL"
+            : MoveWaypoints.Count > 1 ? $"TRANSITING ({MoveWaypoints.Count} WPs)"
+            : MoveWaypoints.Count == 1 ? "TRANSITING"
+            : Speed < 3f ? "HOVERING"
+            : "AIRBORNE",
+    };
+
+    public string FuelReadout
+    {
+        get
+        {
+            float burn = Speed < 5f ? Settings.FuelBurnHoverLbsPerHr : Settings.FuelBurnCruiseLbsPerHr;
+            float hrs = FuelLbs / Mathf.Max(burn, 1f);
+            int mins = Mathf.RoundToInt(hrs * 60f);
+            return $"{FuelFraction * 100f:0}% ({FuelLbs:0} lb · {mins / 60}h {mins % 60:00}m)";
+        }
+    }
+
+    // Internal scene nodes
+    private Node3D _model, _mainRotor, _tailFold, _tailRotor, _flirTurret, _doorGunMount;
+    private readonly Node3D[] _blades = new Node3D[4];
+    private readonly float[] _unfoldedBladeYaw = new float[4];
+    private readonly float[] _foldedBladeYaw = { Mathf.DegToRad(-84f), Mathf.DegToRad(-96f), Mathf.DegToRad(-84f), Mathf.DegToRad(-96f) };
+    private MeshInstance3D _sonarCable;
+
+    private sealed class PylonSlot
+    {
+        public Node3D Mount;
+        public Node3D Visual;
+        public bool Fired;
+    }
+    private readonly List<PylonSlot> _hellfirePylons = new();
+    private PylonSlot _mk54Pylon;
+
+    // Door gun & gunner
+    private Node3D _mgModel, _mgTrain, _mgElev, _mgMuzzle;
+    private CrewFigure _doorGunner;
+    private MgTracers _mgTracers;
+    private float _mgCooldown;
+    private readonly List<(Vector3 pos, Vector3 prev, Vector3 vel, float t, Ship target)> _mgRounds = new();
+
+    // Deck handling crew (little people who walk out & mill around during unfold/fold)
+    private readonly List<CrewFigure> _deckCrew = new();
+    private float _crewMillTimer;
+
+    // Host deck geometry in ship-model local space
+    private Vector3 _hangarLocal, _spotLocal;
+    private string _doorName;
+    private float _stateTimer, _scanTimer, _turbulencePhase;
+    private bool _recoveryCrashRolled, _willCrashOnTouchdown;
+    private Vector3 _vel;
+    private readonly RandomNumberGenerator _rng = new();
+
+    public override void _EnterTree() { if (!All.Contains(this)) All.Add(this); }
+    public override void _ExitTree()
+    {
+        All.Remove(this);
+        if (IsInstanceValid(_mgTracers)) _mgTracers.QueueFree();
+    }
+
+    public override void _Ready()
+    {
+        _rng.Randomize();
+        var s = Settings;
+        FuelLbs = s.FuelCapacityLbs;
+        OrderedSpeedKnots = s.CruiseSpeedKnots;
+        OrderedAltitude = s.DefaultAltitude;
+        ResolveHostDeckGeometry();
+        BuildModel();
+        BuildOrdnance();
+        BuildDoorGun();
+        BuildSonarCable();
+
+        // Start stowed & folded inside host ship's hangar bay
+        State = HeloState.InHangar;
+        Fold01 = 1f;
+        RotorRpm01 = 0f;
+        ApplyArticulation(0f);
+        AttachToHostDeck(_hangarLocal);
+    }
+
+    private void ResolveHostDeckGeometry()
+    {
+        string mp = HostShip?.ModelPath ?? "";
+        if (mp.Contains("ddg51", StringComparison.OrdinalIgnoreCase))
+        {
+            float bx = HangarBay == 0 ? -6.6f : 6.6f;
+            _hangarLocal = new Vector3(bx, 3.70f, 45.5f);
+            _spotLocal = new Vector3(0f, 3.70f, 63.0f);
+            _doorName = HangarBay == 0 ? "Hangar_Door_P" : "Hangar_Door_S";
+        }
+        else // LCS-2 Independence default
+        {
+            float bx = HangarBay == 0 ? -5.0f : 2.5f;
+            _hangarLocal = new Vector3(bx, 9.02f, 22.0f);
+            _spotLocal = new Vector3(0f, 9.02f, 44.5f);
+            _doorName = HangarBay == 0 ? "Hangar_Door_P" : "Hangar_Door_S";
+        }
+    }
+
+    private Node3D HostModelNode => (Node3D)HostShip?.Rig?.Model ?? HostShip;
+
+    private void AttachToHostDeck(Vector3 localPos)
+    {
+        var parent = HostModelNode;
+        if (parent == null || !IsInstanceValid(parent)) return;
+        if (GetParent() != parent)
+        {
+            GetParent()?.RemoveChild(this);
+            parent.AddChild(this);
+        }
+        Position = localPos;
+        Rotation = Vector3.Zero; // nose pointing forward (-Z) on deck
+        HeadingDeg = HostShip.CurrentHeadingDeg;
+        Speed = 0f;
+        _vel = Vector3.Zero;
+    }
+
+    private void DetachToWorld()
+    {
+        Node targetParent = World ?? GetTree()?.CurrentScene;
+        if (targetParent == null || GetParent() == targetParent) return;
+        Transform3D g = GlobalTransform;
+        GetParent()?.RemoveChild(this);
+        targetParent.AddChild(this);
+        GlobalTransform = g;
+    }
+
+    private void BuildModel()
+    {
+        string path = Settings.ModelPath;
+        if (!string.IsNullOrEmpty(path) && ResourceLoader.Exists(path) && GD.Load<PackedScene>(path) is PackedScene ps)
+        {
+            _model = ps.Instantiate<Node3D>();
+            AddChild(_model);
+            _mainRotor = _model.FindChild("MainRotor", true, false) as Node3D;
+            _tailFold = _model.FindChild("TailFold", true, false) as Node3D;
+            _tailRotor = _model.FindChild("TailRotor", true, false) as Node3D;
+            _flirTurret = _model.FindChild("FlirTurret", true, false) as Node3D;
+            _doorGunMount = _model.FindChild("DoorGun_Mount", true, false) as Node3D;
+            for (int i = 0; i < 4; i++)
+            {
+                _blades[i] = _model.FindChild($"Blade_{i + 1}", true, false) as Node3D;
+                _unfoldedBladeYaw[i] = _blades[i] != null ? _blades[i].Rotation.Y : (i * Mathf.Pi * 0.5f + Mathf.Pi * 0.25f);
+            }
+        }
+        else
+        {
+            _model = new Node3D { Name = "FallbackMH60R" };
+            AddChild(_model);
+        }
+    }
+
+    private void BuildOrdnance()
+    {
+        if (_model == null) return;
+        // Real in-game Hellfire model (res://assets/weapons/light_missile/light_missile.gltf) on 3 pylons
+        var hfSettings = HellfireWeaponSettings;
+        var hfScene = !string.IsNullOrEmpty(hfSettings?.ModelPath) && ResourceLoader.Exists(hfSettings.ModelPath)
+            ? GD.Load<PackedScene>(hfSettings.ModelPath) : null;
+        foreach (string pName in new[] { "Pylon_L1", "Pylon_L2", "Pylon_R2" })
+        {
+            var mount = _model.FindChild(pName, true, false) as Node3D;
+            if (mount == null) continue;
+            Node3D vis = null;
+            if (hfScene != null)
+            {
+                vis = hfScene.Instantiate<Node3D>();
+                vis.Position = new Vector3(0f, -0.14f, 0f);
+                mount.AddChild(vis);
+            }
+            _hellfirePylons.Add(new PylonSlot { Mount = mount, Visual = vis, Fired = false });
+        }
+
+        // Real Mk 54 Lightweight Torpedo on starboard inboard pylon
+        var r1 = _model.FindChild("Pylon_R1", true, false) as Node3D;
+        if (r1 != null)
+        {
+            Node3D vis = null;
+            if (!string.IsNullOrEmpty(Settings.Mk54ModelPath) && ResourceLoader.Exists(Settings.Mk54ModelPath) && GD.Load<PackedScene>(Settings.Mk54ModelPath) is PackedScene ts)
+            {
+                vis = ts.Instantiate<Node3D>();
+                vis.Position = new Vector3(0f, -0.18f, 0f);
+                r1.AddChild(vis);
+            }
+            _mk54Pylon = new PylonSlot { Mount = r1, Visual = vis, Fired = false };
+        }
+    }
+
+    private void BuildDoorGun()
+    {
+        if (_doorGunMount == null) return;
+        if (ResourceLoader.Exists(MachineGun.ModelPath) && GD.Load<PackedScene>(MachineGun.ModelPath) is PackedScene mgPs)
+        {
+            _mgModel = mgPs.Instantiate<Node3D>();
+            _mgModel.Scale = Vector3.One * 0.85f;
+            _mgModel.Rotation = new Vector3(0f, -Mathf.Pi * 0.5f, 0f); // aimed outboard starboard
+            _doorGunMount.AddChild(_mgModel);
+            _mgTrain = _mgModel.FindChild("MG_Train", true, false) as Node3D;
+            _mgElev = _mgModel.FindChild("MG_Elev", true, false) as Node3D;
+            _mgMuzzle = _mgModel.FindChild("MG_Muzzle", true, false) as Node3D;
+
+            // Real CrewFigure door gunner seated/kneeling at the M240D grips!
+            _doorGunner = new CrewFigure
+            {
+                Name = "DoorGunner",
+                FaceIndex = _rng.RandiRange(0, 7),
+                Position = new Vector3(-0.35f, -0.78f, 0.0f),
+                Rotation = new Vector3(0f, -Mathf.Pi * 0.5f, 0f),
+                Scale = Vector3.One * 0.92f,
+            };
+            _doorGunMount.AddChild(_doorGunner);
+            _doorGunner.SetGunner(true);
+        }
+        if (World != null)
+        {
+            _mgTracers = new MgTracers { Name = $"{Name}_DoorMgTracers" };
+            World.AddChild(_mgTracers);
+        }
+    }
+
+    private void BuildSonarCable()
+    {
+        _sonarCable = new MeshInstance3D
+        {
+            Name = "DippingSonarCable",
+            Mesh = new CylinderMesh { TopRadius = 0.03f, BottomRadius = 0.03f, Height = 1f },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.15f, 0.16f, 0.18f) },
+            Visible = false,
+        };
+        AddChild(_sonarCable);
+    }
+
+    public NsmSettings HellfireWeaponSettings =>
+        !string.IsNullOrEmpty(Settings.HellfireFile) && ResourceLoader.Exists(Settings.HellfireFile)
+            ? ResourceLoader.Load<NsmSettings>(Settings.HellfireFile) as NsmSettings
+            : null;
+
+    // ========================================================================= PLAYER ORDERS
+    /// <summary>Starts deck prep: opens hangar door, rolls helo out, crew unfolds, spins up rotors to OnDeckReady.</summary>
+    public bool OrderRollOutAndPrep()
+    {
+        if (State != HeloState.InHangar) return false;
+        State = HeloState.RollingOut;
+        _stateTimer = 0f;
+        SetHangarDoor(1f);
+        LastAlert = "Opening hangar door and rolling MH-60R to flight deck spot.";
+        return true;
+    }
+
+    /// <summary>Launches the helicopter off the flight deck (requires OnDeckReady or OnDeckHot).</summary>
+    public bool OrderLaunch()
+    {
+        if (State == HeloState.InHangar) { OrderRollOutAndPrep(); return false; }
+        if (State is not (HeloState.OnDeckReady or HeloState.OnDeckHot)) return false;
+        DismissDeckCrew();
+        SetHangarDoor(0f);
+        DetachToWorld();
+        State = HeloState.Launching;
+        _stateTimer = 0f;
+        LastAlert = "MH-60R lifting off flight deck.";
+        return true;
+    }
+
+    /// <summary>Orders an airborne helicopter to return and recover on its host ship's flight deck.</summary>
+    public bool OrderRecover()
+    {
+        if (State != HeloState.Airborne && State != HeloState.Launching) return false;
+        if (HostShip == null || !IsInstanceValid(HostShip) || HostShip.Sunk) return false;
+        DippingSonarDeployed = false;
+        MoveWaypoints.Clear();
+        PatrolBox = null;
+        PatrolCorners = null;
+        _recoveryCrashRolled = false;
+        _willCrashOnTouchdown = false;
+        State = HeloState.Recovering;
+        _stateTimer = 0f;
+        LastAlert = "MH-60R inbound for host flight deck recovery.";
+        return true;
+    }
+
+    /// <summary>Shuts down rotors on deck, calls deck crew to fold blades &amp; tail, and stows back into hangar.</summary>
+    public bool OrderShutdownAndStow()
+    {
+        if (State is not (HeloState.OnDeckHot or HeloState.OnDeckReady)) return false;
+        State = HeloState.ShuttingDown;
+        _stateTimer = 0f;
+        LastAlert = "Shutting down engines — rotors coasting to stop.";
+        return true;
+    }
+
+    public void OrderMoveTo(Vector3 seaPos)
+    {
+        if (State != HeloState.Airborne) return;
+        DippingSonarDeployed = false;
+        PatrolBox = null;
+        PatrolCorners = null;
+        MoveWaypoints.Clear();
+        MoveWaypoints.Add(seaPos with { Y = 0f });
+    }
+
+    public void AppendMoveWaypoint(Vector3 seaPos)
+    {
+        if (State != HeloState.Airborne) return;
+        DippingSonarDeployed = false;
+        PatrolBox = null;
+        PatrolCorners = null;
+        MoveWaypoints.Add(seaPos with { Y = 0f });
+    }
+
+    public void OrderPatrolBox(Vector3 cornerA, Vector3 cornerB)
+    {
+        if (State != HeloState.Airborne) return;
+        DippingSonarDeployed = false;
+        float minX = Mathf.Min(cornerA.X, cornerB.X), maxX = Mathf.Max(cornerA.X, cornerB.X);
+        float minZ = Mathf.Min(cornerA.Z, cornerB.Z), maxZ = Mathf.Max(cornerA.Z, cornerB.Z);
+        if (maxX - minX < 1500f) { float c = 0.5f * (minX + maxX); minX = c - 750f; maxX = c + 750f; }
+        if (maxZ - minZ < 1500f) { float c = 0.5f * (minZ + maxZ); minZ = c - 750f; maxZ = c + 750f; }
+        PatrolBox = new Rect2(minX, minZ, maxX - minX, maxZ - minZ);
+        PatrolCorners = new[]
+        {
+            new Vector3(minX + 250f, 0f, minZ + 250f),
+            new Vector3(maxX - 250f, 0f, minZ + 250f),
+            new Vector3(maxX - 250f, 0f, maxZ - 250f),
+            new Vector3(minX + 250f, 0f, maxZ - 250f),
+        };
+        PatrolIndex = 0;
+        MoveWaypoints.Clear();
+    }
+
+    public bool ToggleDippingSonar()
+    {
+        if (State != HeloState.Airborne) return false;
+        if (DippingSonarDeployed) { DippingSonarDeployed = false; return true; }
+        // Descend to hover dip altitude and deploy AQS-22 ALFS
+        MoveWaypoints.Clear();
+        PatrolBox = null;
+        PatrolCorners = null;
+        OrderedAltitude = Mathf.Min(OrderedAltitude, Settings.DippingSonarMaxAlt);
+        DippingSonarDeployed = true;
+        LastAlert = "Deploying AN/AQS-22 ALFS dipping sonar in hover.";
+        return true;
+    }
+
+    /// <summary>Fires a real detachable AGM-114R Hellfire off a wing pylon at <paramref name="track"/>.</summary>
+    public Missile FireHellfire(RadarTrack track)
+    {
+        if (State != HeloState.Airborne || track == null) return null;
+        var slot = _hellfirePylons.FirstOrDefault(p => !p.Fired);
+        var ws = HellfireWeaponSettings;
+        if (slot == null || ws == null) return null;
+
+        slot.Fired = true;
+        if (slot.Visual != null && IsInstanceValid(slot.Visual))
+            slot.Visual.Visible = false;
+
+        Vector3 spawnPos = slot.Mount != null ? slot.Mount.GlobalPosition : GlobalPosition;
+        Vector3 toT = (TrackFiles.EstimateNow(track) - spawnPos) with { Y = 0f };
+        Vector3 dir = toT.LengthSquared() > 1f ? toT.Normalized() : Forward;
+        var m = Missile.CreateAirDropped(spawnPos, dir, Mathf.Max(Speed, ws.AirDropMinSpeed), dropDuration: ws.AirDropTime);
+        m.Name = $"Hellfire_{Name}_{_hellfirePylons.IndexOf(slot) + 1}";
+        m.ApplySettings(ws);
+        m.CueFromTrack(track, null, MissileGuidanceMode.FireAndForget, ws);
+        m.LaunchSide = Side;
+        m.SeekerOnDistance = Mathf.Min(ws.SeekerOnDistance, Mathf.Max(toT.Length() * 0.55f, 800f));
+        Node w = World ?? GetTree()?.CurrentScene;
+        w?.AddChild(m);
+        var wh = ws.Warhead;
+        m.Impact = (ms, at, d, hit) => Explosion.At(w, at, d, hit ? (ms.StruckShip ?? ms.LockedShip) : null, warhead: wh, onLand: ms.HitLand);
+
+        // Play real Hellfire launch sound
+        PlayOneShot3D("res://assets/audio/weapons/hellfire_launch_1.mp3", spawnPos, -2f);
+        LastAlert = $"Fired AGM-114R Hellfire at {track.Name} ({HellfireReady} remaining).";
+        return m;
+    }
+
+    /// <summary>Detaches and drops the Mk 54 Lightweight Torpedo from starboard pylon.</summary>
+    public bool DropMk54()
+    {
+        if (State != HeloState.Airborne || _mk54Pylon == null || _mk54Pylon.Fired) return false;
+        _mk54Pylon.Fired = true;
+        if (_mk54Pylon.Visual != null && IsInstanceValid(_mk54Pylon.Visual))
+            _mk54Pylon.Visual.Visible = false;
+        LastAlert = "Dropped Mk 54 Lightweight Torpedo (entering water search pattern).";
+        return true;
+    }
+
+    // ========================================================================= MAIN TICK
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        if (State == HeloState.Crashed) return;
+
+        switch (State)
+        {
+            case HeloState.InHangar:
+                FuelLbs = Settings.FuelCapacityLbs;
+                break;
+            case HeloState.RollingOut:
+                StepRollingOut(dt);
+                break;
+            case HeloState.Unfolding:
+                StepUnfolding(dt);
+                break;
+            case HeloState.SpinningUp:
+                StepSpinningUp(dt);
+                break;
+            case HeloState.OnDeckReady:
+            case HeloState.OnDeckHot:
+                RotorRpm01 = 1f;
+                FuelLbs = Mathf.Min(FuelLbs + dt * 120f, Settings.FuelCapacityLbs);
+                HeadingDeg = HostShip != null && IsInstanceValid(HostShip) ? HostShip.CurrentHeadingDeg : HeadingDeg;
+                break;
+            case HeloState.Launching:
+                StepLaunching(dt);
+                break;
+            case HeloState.Airborne:
+                StepAirborne(dt);
+                break;
+            case HeloState.Recovering:
+                StepRecovering(dt);
+                break;
+            case HeloState.ShuttingDown:
+                StepShuttingDown(dt);
+                break;
+            case HeloState.Folding:
+                StepFolding(dt);
+                break;
+            case HeloState.Stowing:
+                StepStowing(dt);
+                break;
+        }
+
+        ApplyArticulation(dt);
+        if (IsAirborne)
+        {
+            StepSensors(dt);
+            StepDoorGun(dt);
+        }
+        UpdateSonarCable();
+    }
+
+    private void StepRollingOut(float dt)
+    {
+        Vector3 next = Position.MoveToward(_spotLocal, Settings.RolloutSpeed * dt);
+        Position = next;
+        if (Position.DistanceTo(_spotLocal) < 0.08f)
+        {
+            Position = _spotLocal;
+            State = HeloState.Unfolding;
+            _stateTimer = 0f;
+            SpawnDeckCrewAroundSpot();
+            LastAlert = "Deck crew unfolding MH-60R tail pylon and rotor blades.";
+        }
+    }
+
+    private void StepUnfolding(float dt)
+    {
+        _stateTimer += dt;
+        Fold01 = Mathf.Clamp(1f - _stateTimer / Mathf.Max(Settings.UnfoldDuration, 0.5f), 0f, 1f);
+        UpdateDeckCrewMilling(dt);
+        if (Fold01 <= 0.001f)
+        {
+            Fold01 = 0f;
+            State = HeloState.SpinningUp;
+            _stateTimer = 0f;
+            SendDeckCrewClear();
+            SetHangarDoor(0f);
+            LastAlert = "Blades unfolded — deck clear, spinning up rotors.";
+        }
+    }
+
+    private void StepSpinningUp(float dt)
+    {
+        _stateTimer += dt;
+        RotorRpm01 = Mathf.Clamp(_stateTimer / Mathf.Max(Settings.SpinUpDuration, 0.5f), 0f, 1f);
+        if (RotorRpm01 >= 0.999f)
+        {
+            RotorRpm01 = 1f;
+            DismissDeckCrew();
+            State = HeloState.OnDeckReady;
+            LastAlert = "MH-60R rotors at 100% RPM — ready on flight deck for Launch.";
+        }
+    }
+
+    private void StepLaunching(float dt)
+    {
+        _stateTimer += dt;
+        RotorRpm01 = 1f;
+        float targetY = Mathf.Max(OrderedAltitude, 30f);
+        Vector3 pos = GlobalPosition;
+        float climb = Mathf.Min(Settings.ClimbRate * 0.85f, targetY - pos.Y);
+        pos.Y += Mathf.Max(climb, 3f) * dt;
+        pos += Forward * (12f * Mathf.Clamp(_stateTimer * 0.35f, 0f, 1f)) * dt;
+        GlobalPosition = pos;
+        Speed = 12f * Mathf.Clamp(_stateTimer * 0.35f, 0f, 1f);
+        BurnFuel(dt, hovering: true);
+        if (_stateTimer > 3.5f || pos.Y >= targetY - 2f)
+        {
+            State = HeloState.Airborne;
+            LastAlert = "MH-60R airborne and on station.";
+        }
+    }
+
+    private void StepAirborne(float dt)
+    {
+        RotorRpm01 = 1f;
+        Vector3 pos = GlobalPosition;
+        Vector3 flat = pos with { Y = 0f };
+        Vector3? dest = null;
+
+        if (PatrolCorners != null && PatrolCorners.Length > 0)
+        {
+            if (flat.DistanceTo(PatrolCorners[PatrolIndex]) < 140f)
+                PatrolIndex = (PatrolIndex + 1) % PatrolCorners.Length;
+            dest = PatrolCorners[PatrolIndex];
+        }
+        else if (MoveWaypoints.Count > 0)
+        {
+            if (flat.DistanceTo(MoveWaypoints[0]) < 55f)
+            {
+                MoveWaypoints.RemoveAt(0);
+            }
+            if (MoveWaypoints.Count > 0) dest = MoveWaypoints[0];
+        }
+
+        float maxSpdMs = Mathf.Clamp(OrderedSpeedKnots, 0f, Settings.MaxSpeedKnots) * 0.514444f;
+        float desiredSpd = 0f;
+        float bankTarget = 0f;
+
+        if (dest is Vector3 d && !DippingSonarDeployed)
+        {
+            Vector3 to = d - flat;
+            float dist = to.Length();
+            if (dist > 5f)
+            {
+                float desiredHdg = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(to.X, -to.Z)), 360f);
+                float err = Mathf.PosMod(desiredHdg - HeadingDeg + 180f, 360f) - 180f;
+                float step = Mathf.Clamp(err, -Settings.TurnRate * dt, Settings.TurnRate * dt);
+                HeadingDeg = Mathf.PosMod(HeadingDeg + step, 360f);
+                bankTarget = Mathf.Clamp(err * 0.45f, -Settings.MaxBankDeg, Settings.MaxBankDeg);
+                // Smoothly decelerate into hover at the final movement waypoint (unless patrolling)
+                float stopDist = PatrolBox.HasValue ? 0f : Mathf.Min(dist, 320f);
+                desiredSpd = PatrolBox.HasValue ? maxSpdMs : Mathf.Min(maxSpdMs, Mathf.Max(dist * 0.28f, 3f));
+            }
+        }
+        else
+        {
+            // Hover smoothly at current position!
+            desiredSpd = 0f;
+        }
+
+        Speed = Mathf.MoveToward(Speed, desiredSpd, Settings.Acceleration * dt);
+        float targetAlt = DippingSonarDeployed ? Mathf.Min(OrderedAltitude, Settings.DippingSonarMaxAlt) : Mathf.Clamp(OrderedAltitude, 12f, Settings.MaxAltitude);
+        float newY = Mathf.MoveToward(pos.Y, targetAlt, Settings.ClimbRate * dt);
+
+        _vel = Forward * Speed;
+        GlobalPosition = new Vector3(pos.X + _vel.X * dt, newY, pos.Z + _vel.Z * dt);
+
+        float pitchRad = -Mathf.DegToRad(Settings.MaxPitchDeg * Mathf.Clamp(Speed / Mathf.Max(Settings.MaxSpeedKnots * 0.514444f, 1f), 0f, 1f));
+        float bankRad = -Mathf.DegToRad(bankTarget);
+        Rotation = new Vector3(
+            Mathf.Lerp(Rotation.X, pitchRad, 1f - Mathf.Exp(-dt * 4f)),
+            -Mathf.DegToRad(HeadingDeg),
+            Mathf.Lerp(Rotation.Z, bankRad, 1f - Mathf.Exp(-dt * 4f)));
+
+        BurnFuel(dt, hovering: Speed < 6f);
+        if (FuelLbs <= 0f && HostShip != null && IsInstanceValid(HostShip) && !HostShip.Sunk)
+            OrderRecover();
+    }
+
+    private void StepRecovering(float dt)
+    {
+        if (HostShip == null || !IsInstanceValid(HostShip) || HostShip.Sunk)
+        {
+            State = HeloState.Airborne;
+            return;
+        }
+        RotorRpm01 = 1f;
+        BurnFuel(dt, hovering: true);
+
+        var wind = FlightDeckWind.Evaluate(HostShip, Settings);
+        RecoveryWindDanger = !wind.InEnvelope;
+
+        Vector3 spotWorld = HostModelNode.GlobalTransform * _spotLocal;
+        Vector3 hoverPt = spotWorld + Vector3.Up * 14f;
+        Vector3 toSpot = spotWorld - GlobalPosition;
+        float horizDist = new Vector2(toSpot.X, toSpot.Z).Length();
+
+        if (horizDist > 12f)
+        {
+            // Fly smoothly to hover above the moving flight deck spot
+            Vector3 target = hoverPt;
+            Vector3 to = target - GlobalPosition;
+            float desiredHdg = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(to.X, -to.Z)), 360f);
+            float err = Mathf.PosMod(desiredHdg - HeadingDeg + 180f, 360f) - 180f;
+            HeadingDeg = Mathf.PosMod(HeadingDeg + Mathf.Clamp(err, -Settings.TurnRate * dt, Settings.TurnRate * dt), 360f);
+            float approachSpd = Mathf.Clamp(horizDist * 0.35f + HostShip.Speed, HostShip.Speed + 4f, Settings.CruiseSpeedKnots * 0.514444f);
+            Speed = Mathf.MoveToward(Speed, approachSpd, Settings.Acceleration * dt);
+            Vector3 horizDir = (new Vector3(to.X, 0f, to.Z)).Normalized();
+            float newY = Mathf.MoveToward(GlobalPosition.Y, target.Y, Settings.ClimbRate * dt);
+            GlobalPosition = new Vector3(GlobalPosition.X + horizDir.X * Speed * dt, newY, GlobalPosition.Z + horizDir.Z * Speed * dt);
+            Rotation = new Vector3(0f, -Mathf.DegToRad(HeadingDeg), 0f);
+            return;
+        }
+
+        // Final vertical descent onto flight deck spot
+        _stateTimer += dt;
+        float shipHdg = HostShip.CurrentHeadingDeg;
+        float hErr = Mathf.PosMod(shipHdg - HeadingDeg + 180f, 360f) - 180f;
+        HeadingDeg = Mathf.PosMod(HeadingDeg + Mathf.Clamp(hErr, -Settings.TurnRate * dt, Settings.TurnRate * dt), 360f);
+
+        float turbX = 0f, turbRoll = 0f;
+        float descentRate = 3.2f;
+        if (RecoveryWindDanger)
+        {
+            // Out-of-envelope crosswind/tailwind: struggle with turbulence & roll, roll crash risk once!
+            if (!_recoveryCrashRolled)
+            {
+                _recoveryCrashRolled = true;
+                _willCrashOnTouchdown = _rng.Randf() < Settings.OutOfEnvelopeCrashChance;
+            }
+            _turbulencePhase += dt * 7.5f;
+            turbX = Mathf.Sin(_turbulencePhase) * 2.2f;
+            turbRoll = Mathf.Sin(_turbulencePhase * 1.3f) * Mathf.DegToRad(14f);
+            descentRate = 1.6f; // struggling to settle onto the deck
+        }
+
+        float nextY = Mathf.MoveToward(GlobalPosition.Y, spotWorld.Y, descentRate * dt);
+        GlobalPosition = new Vector3(
+            Mathf.Lerp(GlobalPosition.X, spotWorld.X + turbX, 1f - Mathf.Exp(-dt * 5f)),
+            nextY,
+            Mathf.Lerp(GlobalPosition.Z, spotWorld.Z, 1f - Mathf.Exp(-dt * 5f)));
+        Rotation = new Vector3(0f, -Mathf.DegToRad(HeadingDeg), turbRoll);
+
+        if (Mathf.Abs(GlobalPosition.Y - spotWorld.Y) < 0.25f)
+        {
+            if (RecoveryWindDanger && _willCrashOnTouchdown)
+            {
+                TriggerDeckCrash(spotWorld);
+                return;
+            }
+            AttachToHostDeck(_spotLocal);
+            State = HeloState.OnDeckHot;
+            RecoveryWindDanger = false;
+            LastAlert = "MH-60R recovered safely — rotors spinning on deck until Shutdown.";
+        }
+    }
+
+    private void TriggerDeckCrash(Vector3 at)
+    {
+        State = HeloState.Crashed;
+        RotorRpm01 = 0f;
+        RecoveryWindDanger = false;
+        LastAlert = "CRASH! MH-60R lost control in out-of-envelope winds on flight deck!";
+        GD.PrintErr($"[MH-60R] {Name} CRASHED on {HostShip?.Name} flight deck (out-of-envelope relative wind)!");
+        if (World != null && IsInstanceValid(World))
+        {
+            Explosion.At(World, at + Vector3.Up * 1.2f, Vector3.Down, HostShip, warhead: null, onLand: false);
+            Blasts.Report(World, at, 1.0f, HostShip);
+        }
+        Visible = false;
+    }
+
+    private void StepShuttingDown(float dt)
+    {
+        _stateTimer += dt;
+        RotorRpm01 = Mathf.Clamp(1f - _stateTimer / Mathf.Max(Settings.SpinDownDuration, 0.5f), 0f, 1f);
+        if (RotorRpm01 <= 0.001f)
+        {
+            RotorRpm01 = 0f;
+            State = HeloState.Folding;
+            _stateTimer = 0f;
+            SpawnDeckCrewAroundSpot();
+            LastAlert = "Rotors stopped — deck crew folding blades and tail pylon.";
+        }
+    }
+
+    private void StepFolding(float dt)
+    {
+        _stateTimer += dt;
+        Fold01 = Mathf.Clamp(_stateTimer / Mathf.Max(Settings.FoldDuration, 0.5f), 0f, 1f);
+        UpdateDeckCrewMilling(dt);
+        if (Fold01 >= 0.999f)
+        {
+            Fold01 = 1f;
+            State = HeloState.Stowing;
+            _stateTimer = 0f;
+            SetHangarDoor(1f);
+            SendDeckCrewClear();
+            LastAlert = "Folded — rolling MH-60R back into hangar.";
+        }
+    }
+
+    private void StepStowing(float dt)
+    {
+        Position = Position.MoveToward(_hangarLocal, Settings.RolloutSpeed * dt);
+        if (Position.DistanceTo(_hangarLocal) < 0.08f)
+        {
+            Position = _hangarLocal;
+            DismissDeckCrew();
+            SetHangarDoor(0f);
+            RearmAndRefuel();
+            State = HeloState.InHangar;
+            LastAlert = "MH-60R stowed in hangar (refueled & rearmed).";
+        }
+    }
+
+    private void RearmAndRefuel()
+    {
+        FuelLbs = Settings.FuelCapacityLbs;
+        DoorGunRounds = 600;
+        foreach (var p in _hellfirePylons)
+        {
+            p.Fired = false;
+            if (p.Visual != null && IsInstanceValid(p.Visual)) p.Visual.Visible = true;
+        }
+        if (_mk54Pylon != null)
+        {
+            _mk54Pylon.Fired = false;
+            if (_mk54Pylon.Visual != null && IsInstanceValid(_mk54Pylon.Visual)) _mk54Pylon.Visual.Visible = true;
+        }
+    }
+
+    private void BurnFuel(float dt, bool hovering)
+    {
+        float burnHr = hovering ? Settings.FuelBurnHoverLbsPerHr : Settings.FuelBurnCruiseLbsPerHr;
+        FuelLbs = Mathf.Max(FuelLbs - burnHr * (dt / 3600f), 0f);
+    }
+
+    // ========================================================================= ARTICULATION & DECK CREW
+    private void ApplyArticulation(float dt)
+    {
+        // Spin main & tail rotors smoothly proportional to RotorRpm01
+        if (_mainRotor != null && RotorRpm01 > 0.001f)
+            _mainRotor.RotateY(RotorRpm01 * 24f * dt);
+        if (_tailRotor != null && RotorRpm01 > 0.001f)
+            _tailRotor.RotateX(RotorRpm01 * 55f * dt);
+
+        // Smooth blade & tail pylon fold
+        if (_tailFold != null)
+            _tailFold.Rotation = new Vector3(0f, Mathf.Lerp(0f, Mathf.DegToRad(-155f), Fold01), 0f);
+        for (int i = 0; i < 4; i++)
+        {
+            if (_blades[i] != null)
+                _blades[i].Rotation = new Vector3(0f, Mathf.Lerp(_unfoldedBladeYaw[i], _foldedBladeYaw[i], Fold01), 0f);
+        }
+    }
+
+    private void SetHangarDoor(float open01)
+    {
+        if (HostShip?.Rig == null || string.IsNullOrEmpty(_doorName)) return;
+        HostShip.Rig.SetDeploy(_doorName, open01);
+    }
+
+    private void SpawnDeckCrewAroundSpot()
+    {
+        DismissDeckCrew();
+        var hostModel = HostModelNode;
+        if (hostModel == null || !IsInstanceValid(hostModel)) return;
+        Vector3[] offsets = { new(-3.2f, 0f, -1.8f), new(3.2f, 0f, -1.5f), new(2.4f, 0f, 5.2f) };
+        for (int i = 0; i < offsets.Length; i++)
+        {
+            var fig = new CrewFigure
+            {
+                Name = $"HeloDeckCrew_{i + 1}",
+                Ship = HostShip,
+                Ocean = HostShip?.Ocean,
+                FaceIndex = (i * 2 + 1) % 8,
+                Position = _hangarLocal + new Vector3(i - 1f, 0f, 4.5f),
+            };
+            hostModel.AddChild(fig);
+            fig.WalkTo(_spotLocal + offsets[i]);
+            _deckCrew.Add(fig);
+        }
+        _crewMillTimer = 2.4f;
+    }
+
+    private void UpdateDeckCrewMilling(float dt)
+    {
+        _crewMillTimer -= dt;
+        if (_crewMillTimer > 0f) return;
+        _crewMillTimer = 2.6f;
+        for (int i = 0; i < _deckCrew.Count; i++)
+        {
+            var f = _deckCrew[i];
+            if (f == null || !IsInstanceValid(f)) continue;
+            float ang = _rng.Randf() * Mathf.Tau;
+            float r = _rng.RandfRange(2.8f, 4.8f);
+            f.WalkTo(_spotLocal + new Vector3(Mathf.Cos(ang) * r, 0f, Mathf.Sin(ang) * r));
+        }
+    }
+
+    private void SendDeckCrewClear()
+    {
+        for (int i = 0; i < _deckCrew.Count; i++)
+        {
+            var f = _deckCrew[i];
+            if (f == null || !IsInstanceValid(f)) continue;
+            f.WalkTo(_hangarLocal + new Vector3((i - 1) * 1.4f, 0f, 4.0f));
+        }
+    }
+
+    private void DismissDeckCrew()
+    {
+        foreach (var f in _deckCrew)
+            if (f != null && IsInstanceValid(f)) f.QueueFree();
+        _deckCrew.Clear();
+    }
+
+    // ========================================================================= SENSORS & DOOR GUN
+    private void StepSensors(float dt)
+    {
+        var radarSet = !string.IsNullOrEmpty(Settings.RadarFile) && ResourceLoader.Exists(Settings.RadarFile)
+            ? ResourceLoader.Load<RadarSettings>(Settings.RadarFile) as RadarSettings : null;
+        if (RadarEnabled && radarSet != null)
+        {
+            _scanTimer -= dt;
+            if (_scanTimer <= 0f)
+            {
+                _scanTimer = Mathf.Max(radarSet.ScanPeriod, 1f);
+                RadarScans++;
+                foreach (var echo in RadarEcho.All)
+                {
+                    if (echo == null || !IsInstanceValid(echo) || echo.Body == null || echo.Body == HostShip) continue;
+                    if (echo.Body is Ship sh && (sh.Sunk || sh.Side == Side)) continue;
+                    Vector3 ePos = echo.Body.GlobalPosition;
+                    Vector3 delta = ePos - GlobalPosition;
+                    float range = delta.Length();
+                    if (range < radarSet.MinRange || range > radarSet.MaxRange * 1000f) continue;
+                    // Horizon check from helo altitude
+                    float horizon = 4120f * (Mathf.Sqrt(Mathf.Max(GlobalPosition.Y, 1f)) + Mathf.Sqrt(Mathf.Max(ePos.Y + 8f, 1f)));
+                    if (range > horizon) continue;
+                    var ret = new RadarReturn { Db = 18f, Range = range, CrossSection = 250f, Blocked = "" };
+                    TrackFiles.Report(Side, echo, ret, ePos, 28f, radarSet.ShortName, null, this);
+                }
+            }
+        }
+
+        // AN/AAS-44C FLIR: visually classifies nearby hostile tracks & aims turret
+        if (FlirEnabled && _flirTurret != null)
+        {
+            Ship nearest = FindNearestHostileShip(Settings.FlirRange);
+            if (nearest != null)
+            {
+                Vector3 localDir = GlobalTransform.AffineInverse() * nearest.GlobalPosition;
+                float yaw = Mathf.Atan2(-localDir.X, -localDir.Z);
+                _flirTurret.Rotation = new Vector3(0f, yaw, 0f);
+                var tr = TrackFiles.Find(Side, nearest);
+                if (tr != null && !tr.VisuallySighted)
+                {
+                    tr.VisuallySighted = true;
+                    tr.TrackQuality = Mathf.Max(tr.TrackQuality, 13);
+                }
+            }
+        }
+    }
+
+    private void StepDoorGun(float dt)
+    {
+        // Step flying tracer rounds
+        for (int i = _mgRounds.Count - 1; i >= 0; i--)
+        {
+            var r = _mgRounds[i];
+            r.prev = r.pos;
+            r.vel += Vector3.Down * 9.81f * dt;
+            r.pos += r.vel * dt;
+            r.t += dt;
+            bool done = r.pos.Y <= 0f || r.t > 2.2f;
+            if (!done && r.target != null && IsInstanceValid(r.target) && !r.target.Sunk)
+            {
+                if (r.pos.DistanceTo(r.target.GlobalPosition + Vector3.Up * 3f) < Mathf.Max(r.target.Beam * 0.65f, 8f))
+                {
+                    if (World != null && IsInstanceValid(World))
+                        MgFx.Strike(World, r.pos, Vector3.Up);
+                    done = true;
+                }
+            }
+            if (done) _mgRounds.RemoveAt(i);
+            else _mgRounds[i] = r;
+        }
+        if (_mgTracers != null && IsInstanceValid(_mgTracers))
+            _mgTracers.Draw(_mgRounds.ConvertAll(r => (r.pos, r.vel)), MachineGunSettings.Load());
+
+        if (!DoorGunAutoEngage || DoorGunRounds <= 0 || _mgMuzzle == null) return;
+        _mgCooldown -= dt;
+        var tgt = FindNearestHostileShip(Settings.DoorGunRange);
+        if (tgt == null) return;
+
+        // Train & elevate real M240D gun + animate door gunner
+        Vector3 toTgt = (tgt.GlobalPosition + Vector3.Up * 3f) - _mgMuzzle.GlobalPosition;
+        Vector3 localTgt = _doorGunMount.GlobalTransform.Basis.Inverse() * toTgt.Normalized();
+        // Only fire on starboard arc (+X in helo space)
+        if (localTgt.X < 0.15f) return;
+
+        if (_mgTrain != null)
+            _mgTrain.Rotation = new Vector3(0f, Mathf.Clamp(Mathf.Atan2(-localTgt.Z, localTgt.X), -0.95f, 0.95f), 0f);
+        float elev = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(localTgt.Y, -0.9f, 0.4f)), -0.85f, 0.35f);
+        if (_mgElev != null)
+            _mgElev.Rotation = new Vector3(elev, 0f, 0f);
+        if (_doorGunner != null)
+            _doorGunner.GunElev01 = Mathf.InverseLerp(-0.85f, 0.35f, elev);
+
+        if (_mgCooldown <= 0f)
+        {
+            _mgCooldown = 0.11f;
+            DoorGunRounds--;
+            Vector3 spread = new Vector3(_rng.RandfRange(-0.018f, 0.018f), _rng.RandfRange(-0.015f, 0.015f), _rng.RandfRange(-0.018f, 0.018f));
+            Vector3 shotVel = (toTgt.Normalized() + spread).Normalized() * 780f;
+            _mgRounds.Add((_mgMuzzle.GlobalPosition, _mgMuzzle.GlobalPosition, shotVel, 0f, tgt));
+            _doorGunner?.Recoil();
+        }
+    }
+
+    private void UpdateSonarCable()
+    {
+        if (_sonarCable == null) return;
+        bool show = DippingSonarDeployed && State == HeloState.Airborne && GlobalPosition.Y <= Settings.DippingSonarMaxAlt + 8f;
+        _sonarCable.Visible = show;
+        if (show)
+        {
+            float len = Mathf.Max(GlobalPosition.Y, 1f);
+            _sonarCable.Scale = new Vector3(1f, len, 1f);
+            _sonarCable.Position = new Vector3(0f, -len * 0.5f, 0f);
+        }
+    }
+
+    private Ship FindNearestHostileShip(float maxRange)
+    {
+        Ship best = null;
+        float bestD = maxRange * maxRange;
+        foreach (var sh in Ship.All)
+        {
+            if (sh == null || !IsInstanceValid(sh) || sh.Sunk || sh.Side == Side) continue;
+            float d2 = GlobalPosition.DistanceSquaredTo(sh.GlobalPosition);
+            if (d2 < bestD) { bestD = d2; best = sh; }
+        }
+        return best;
+    }
+
+    private void PlayOneShot3D(string path, Vector3 pos, float db)
+    {
+        if (DisplayServer.GetName() == "headless" || !ResourceLoader.Exists(path)) return;
+        var stream = ResourceLoader.Load<AudioStream>(path);
+        if (stream == null) return;
+        var p = new AudioStreamPlayer3D { Stream = stream, VolumeDb = db, MaxDistance = 4000f, UnitSize = 80f, GlobalPosition = pos };
+        p.Finished += p.QueueFree;
+        (World ?? GetTree()?.CurrentScene)?.AddChild(p);
+        p.Play();
+    }
+}
