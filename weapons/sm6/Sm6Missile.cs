@@ -117,10 +117,10 @@ public partial class Sm6Missile : Node3D
 
             _sustTrail = F.Make(new F.Spec
             {
-                Amount = 500, LifeMin = 3f, LifeMax = 6f, EmitBox = new Vector3(0.08f, 0, 0), Direction = Vector3.Back, Spread = 4f,
-                SpeedMin = 1f, SpeedMax = 3f, Tau = 0.8f, Wind = F.WindVelocity(0.8f), SizeStart = 0.35f, SizeEnd = 2.4f, GrowthPow = 2f,
-                FadeIn = 0.05f, FadeOut = 0.65f, Opacity = 0.28f, ColorStart = new Color(0.82f, 0.84f, 0.86f), ColorEnd = new Color(0.75f, 0.77f, 0.80f),
-                VisibleRadius = 4000f, MinAngle = 0.0012f, FixedFps = 60,
+                Amount = 700, LifeMin = 6f, LifeMax = 12f, EmitBox = new Vector3(0.14f, 0, 0), Direction = Vector3.Back, Spread = 5f,
+                SpeedMin = 1f, SpeedMax = 4f, Tau = 0.8f, Wind = F.WindVelocity(0.8f), SizeStart = 0.75f, SizeEnd = 4.2f, GrowthPow = 2f,
+                FadeIn = 0.04f, FadeOut = 0.65f, Opacity = 0.68f, ColorStart = new Color(0.90f, 0.91f, 0.92f), ColorEnd = new Color(0.78f, 0.80f, 0.83f),
+                VisibleRadius = 8000f, MinAngle = 0.0022f, FixedFps = 60,
             }, "Sm6SustainerTrail");
             _sustTrail.Emitting = false;
             _exS.AddChild(_sustTrail);
@@ -175,7 +175,20 @@ public partial class Sm6Missile : Node3D
             _endTimer -= dt;
             GlobalPosition += Velocity * dt;
             Orient(_dir);
-            if (_endTimer <= 0f) { _done = true; QueueFree(); }
+            if (_endTimer <= 0f)
+            {
+                // Redundant / missed SM-6 self-destructs in midair with a real airburst & detonation sound!
+                if (Outcome != "hit")
+                    Airburst(GlobalPosition);
+                if (_flightSfx != null && IsInstanceValid(_flightSfx) && GetParent() != null)
+                {
+                    Sfx.Detach(_flightSfx, GetParent());
+                    Sfx.FadeOut(_flightSfx, 0.15f);
+                    _flightSfx = null;
+                }
+                _done = true;
+                QueueFree();
+            }
             return;
         }
 
@@ -343,14 +356,22 @@ public partial class Sm6Missile : Node3D
         if (_resolved) return;
         _resolved = true;
         Outcome = outcome;
-        if (_flightSfx != null && IsInstanceValid(_flightSfx) && GetParent() != null)
-        {
-            Sfx.Detach(_flightSfx, GetParent());
-            Sfx.FadeOut(_flightSfx, 0.15f);
-            _flightSfx = null;
-        }
         OwnerLauncher?.OnResolved(this, outcome);
-        _endTimer = outcome == "hit" ? 0.02f : 0.6f;
+        if (outcome == "hit")
+        {
+            if (_flightSfx != null && IsInstanceValid(_flightSfx) && GetParent() != null)
+            {
+                Sfx.Detach(_flightSfx, GetParent());
+                Sfx.FadeOut(_flightSfx, 0.15f);
+                _flightSfx = null;
+            }
+            _endTimer = 0.02f;
+        }
+        else
+        {
+            // Keep flying straight for 2.5-4.0 s after target is gone or missed, then self-destruct!
+            _endTimer = _rng.RandfRange(2.5f, 4.0f);
+        }
     }
 
     private void Orient(Vector3 f)
