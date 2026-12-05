@@ -800,23 +800,15 @@ def build_jh7():
             for dy in (-0.38, 0.38):
                 append_beveled_box(bm, uv, (s * px, 0.5 * (yfb + yab) + dy, zb + 0.025), (hw * 2.6, 0.10, 0.045), bevel=0.005, mat_idx=7)
 
-    # Recessed Dark Wheel Wells + Thin Hinged Nose Doors + Arched Gull-Wing Outer & Inner Main Gear Doors (ref1, ref3, ref4, ref5!)
-    # Dark nose wheel-well recess
+    # Recessed Dark Wheel Wells (open bay doors are parented to Gear_Nose & Gear_Main_L/R so they retract cleanly in flight!)
     append_beveled_box(bm, uv, (0.0, 6.25, 1.62), (0.56, 1.40, 0.14), bevel=0.0, mat_idx=3)
     for s in (-1, 1):
-        # Dark main wheel-well recess
         append_beveled_box(bm, uv, (s * 0.98, -1.65, 1.68), (0.64, 1.45, 0.16), bevel=0.0, mat_idx=3)
-        # Thin hinged nose gear bay doors
-        append_beveled_box(bm, uv, (s * 0.32, 6.25, 1.40), (0.022, 1.32, 0.36), (0.0, s * math.radians(8), 0.0), bevel=0.004, mat_idx=0)
-        # Signature JH-7A arched gull-wing outer main gear strut door (ref3!)
-        append_beveled_box(bm, uv, (s * 1.42, -1.65, 1.58), (0.028, 1.38, 0.58), (0.0, s * math.radians(-26), 0.0), bevel=0.005, mat_idx=0)
-        # Large rectangular inner belly main gear bay door (ref1, ref4, ref5!)
-        append_beveled_box(bm, uv, (s * 0.66, -1.65, 1.36), (0.024, 1.25, 0.56), (0.0, s * math.radians(6), 0.0), bevel=0.004, mat_idx=0)
 
     make_obj("JH7_Airframe", bm, mats_body, parent=root)
 
     # ==========================================================================
-    # 2. PROUD TALL ARCHED FRAMED TANDEM CANOPY GLASS, SILL RAILS & ARCH BOWS
+    # 2. PROUD TALL ARCHED FRAMED TANDEM CANOPY GLASS & ARCH BOWS (FLUSH WITH FUSELAGE!)
     # ==========================================================================
     bm_gl = bmesh.new()
     uv_gl = bm_gl.loops.layers.uv.new("UVMap")
@@ -829,9 +821,6 @@ def build_jh7():
         (8.38, 2.75, 0.08, 0.05, 2.0),
     ]
     add_fuselage_section_loft(bm_gl, uv_gl, can_st, seg=28, mat_idx=0, cap_aft=True, cap_fwd=True)
-    # Thick painted horizontal canopy sill rails along port & starboard base
-    for s in (-1, 1):
-        append_beveled_box(bm_gl, uv_gl, (s * 0.51, 6.20, 3.02), (0.075, 3.65, 0.090), bevel=0.010, mat_idx=1)
     # Substantial canopy structural arch bows (windshield bow, mid divider bow, rear bow)
     for by, bz, brx, brz in [(7.35, 2.96, 0.51, 0.51), (6.05, 3.04, 0.54, 0.57), (4.45, 3.04, 0.52, 0.49)]:
         add_fuselage_section_loft(bm_gl, uv_gl, [(by - 0.06, bz, brx, brz, 2.0), (by + 0.06, bz, brx, brz, 2.0)],
@@ -887,6 +876,12 @@ def build_jh7():
     add_tire_planar_uv(bm_gn, uv_gn, (-0.19, 0.0, -1.34), 0.28, 0.17, mat_rubber=2, mat_hub=3)
     add_tire_planar_uv(bm_gn, uv_gn, ( 0.19, 0.0, -1.34), 0.28, 0.17, mat_rubber=2, mat_hub=3)
     make_obj("Gear_Nose_Mesh", bm_gn, [m_gear, m_chrome, m_rubber, m_hub], parent=gn_piv)
+    # Nose gear bay doors parented to Gear_Nose so they open/close cleanly with landing gear!
+    bm_gnd = bmesh.new()
+    uv_gnd = bm_gnd.loops.layers.uv.new("UVMap")
+    for s in (-1, 1):
+        append_beveled_box(bm_gnd, uv_gnd, (s * 0.32, -0.30, -0.22), (0.022, 1.32, 0.36), (0.0, s * math.radians(8), 0.0), bevel=0.004, mat_idx=0)
+    make_obj("Gear_Nose_Doors", bm_gnd, [m_air], parent=gn_piv)
 
     for side, tag in ((-1, "L"), (1, "R")):
         gm_piv = make_empty(f"Gear_Main_{tag}", parent=root, loc=(side * 1.15, -1.65, 1.85))
@@ -906,6 +901,12 @@ def build_jh7():
         add_tire_planar_uv(bm_gm, uv_gm, (p_axl.x - 0.21, 0.0, p_axl.z), 0.44, 0.26, mat_rubber=2, mat_hub=3)
         add_tire_planar_uv(bm_gm, uv_gm, (p_axl.x + 0.21, 0.0, p_axl.z), 0.44, 0.26, mat_rubber=2, mat_hub=3)
         make_obj(f"Gear_Main_{tag}_Mesh", bm_gm, [m_gear, m_chrome, m_rubber, m_hub], parent=gm_piv)
+        # Main gear outer gull-wing & inner belly doors parented to Gear_Main_L/R so they retract cleanly in flight!
+        bm_gmd = bmesh.new()
+        uv_gmd = bm_gmd.loops.layers.uv.new("UVMap")
+        append_beveled_box(bm_gmd, uv_gmd, (side * 0.27, 0.0, -0.27), (0.028, 1.38, 0.58), (0.0, side * math.radians(-26), 0.0), bevel=0.005, mat_idx=0)
+        append_beveled_box(bm_gmd, uv_gmd, (-side * 0.49, 0.0, -0.49), (0.024, 1.25, 0.56), (0.0, side * math.radians(6), 0.0), bevel=0.004, mat_idx=0)
+        make_obj(f"Gear_Main_{tag}_Doors", bm_gmd, [m_air], parent=gm_piv)
 
     # ==========================================================================
     # 5. REQUIRED NAMED ATTACH / SPAWN / EXHAUST EMPTIES & FAR LOD
