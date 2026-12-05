@@ -89,6 +89,8 @@ public static class HullProbe
     /// </summary>
     public static Hit Entry(Ship ship, Vector3 near, Vector3 dir)
     {
+        if (ship == null || near.DistanceTo(ship.GlobalPosition) > Mathf.Max(ship.Length * 1.2f, 160f))
+            return default;
         dir = dir.Normalized();
         var h = Ray(ship, near - dir * 40f, dir, 80f);
         if (h.Ok) return h;

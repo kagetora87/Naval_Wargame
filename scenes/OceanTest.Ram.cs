@@ -37,13 +37,13 @@ public partial class OceanTest
     {
         Ship own = _ships[Lcs2Index];
         Vector3 from = ((_nsmTarget != null ? _nsmTarget.GlobalPosition : own.GlobalPosition + own.Forward.Cross(Vector3.Up) * -1f) - own.GlobalPosition) with { Y = 0 };
-        Vector3 dir = from.Normalized();
+        Vector3 dir = from.Normalized().Rotated(Vector3.Up, Mathf.DegToRad(22f));
         float speed = fast ? 680f : 290f;
         var m = Missile.CreateInFlight(own.GlobalPosition + dir * range + Vector3.Up * 8f, -dir, speed);
         m.CruiseSpeed = speed;
         m.Target = own;
         m.Seed = GD.Randf();
-        m.Impact = (ms, at, d, hit) => Explosion.At(this, at, d, hit ? own : null);
+        m.Impact = (ms, at, d, hit) => Explosion.At(this, at, d, hit ? (ms.StruckShip ?? own) : null);
         AddChild(m);
         GD.Print($"Inbound test missile: {(fast ? "fast" : "slow")} {speed:0} m/s from {range:0} m");
         return m;
