@@ -328,6 +328,7 @@ public partial class Sm6Missile : Node3D
     {
         Node world = GetParent();
         if (world == null) return;
+        Sfx.Play(world, Sfx.Detonation, at);
         F.Burst(world, new F.Spec
         {
             Amount = 24, LifeMin = 0.4f, LifeMax = 1.1f, EmitBox = new Vector3(1.2f, 1.2f, 1.2f), Spread = 180f, SpeedMin = 8f, SpeedMax = 35f,
@@ -342,6 +343,12 @@ public partial class Sm6Missile : Node3D
         if (_resolved) return;
         _resolved = true;
         Outcome = outcome;
+        if (_flightSfx != null && IsInstanceValid(_flightSfx) && GetParent() != null)
+        {
+            Sfx.Detach(_flightSfx, GetParent());
+            Sfx.FadeOut(_flightSfx, 0.15f);
+            _flightSfx = null;
+        }
         OwnerLauncher?.OnResolved(this, outcome);
         _endTimer = outcome == "hit" ? 0.02f : 0.6f;
     }
