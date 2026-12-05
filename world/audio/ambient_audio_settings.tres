@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="AmbientAudioSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://world/audio/AmbientAudioSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Ambient & ship audio"
+Enabled = true
+SeaMediumDb = -14.0
+SeaHeavyDb = -11.0
+HeavySeaStart = 3.5
+HeavySeaFull = 6.5
+SeaFadeAltitude = 1400.0
+BeachWavesDb = -10.0
+BeachAudibleRange = 750.0
+BeachFadeAltitude = 450.0
+GasTurbineDb = -6.0
+GasTurbineMaxDistance = 900.0
+GasTurbineUnitSize = 95.0
+GasTurbineMinPitch = 0.72
+GasTurbineMaxPitch = 1.42
+GasTurbineRefSpeed = 18.0
+GasTurbineThrottleDbBoost = 5.5
+SeaMediumSound = "res://assets/audio/ambient/sea_medium.mp3"
+SeaHeavySound = "res://assets/audio/ambient/sea_heavy.mp3"
+BeachWavesSound = "res://assets/audio/ambient/beach_waves.mp3"
+GasTurbineSound = "res://assets/audio/ships/gas_turbine.mp3"

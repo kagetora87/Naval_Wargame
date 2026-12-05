@@ -211,6 +211,40 @@ public static class P8SelfTest
             var sfx = NavalWargame.Ui.Tactical.UiSfxSettings.Load();
             Check(sfx.Enabled && ResourceLoader.Exists(sfx.ClickSound) && ResourceLoader.Exists(sfx.WaypointSound) && ResourceLoader.Exists(sfx.MoveSound),
                 "UiSfxSettings loads and all 3 UI audio clips exist in res://assets/audio/ui/");
+
+            // 9. Ambient & gas turbine audio settings + ship speed control
+            var amb = NavalWargame.World.Audio.AmbientAudioSettings.Load();
+            Check(amb.Enabled && ResourceLoader.Exists(amb.SeaMediumSound) && ResourceLoader.Exists(amb.SeaHeavySound)
+                && ResourceLoader.Exists(amb.BeachWavesSound) && ResourceLoader.Exists(amb.GasTurbineSound),
+                "AmbientAudioSettings loads and all 4 ambient/gas-turbine clips exist in res://assets/audio/");
+            wpShip.ModelPath = "res://assets/ships/ddg51/ddg51.gltf";
+            wpShip.OrderSpeedKnots(24f);
+            Check(wpShip.HasGasTurbine && Mathf.IsEqualApprox(wpShip.OrderedSpeedKnots, 24f, 0.2f),
+                $"DDG-51 enables gas turbine audio and OrderSpeedKnots sets target speed ({wpShip.OrderedSpeedKnots:0.0} kn)");
+
+            // 10. Multi-ship formation, custom template, station-keeping & collision avoidance
+            var fShipA = new Ship { Name = "FormDDG1", Side = 0, Position = new Vector3(-300f, 0f, 0f), HeadingDeg = 0f, Speed = 10f, Length = 155f, Beam = 20f };
+            var fShipB = new Ship { Name = "FormDDG2", Side = 0, Position = new Vector3(300f, 0f, 0f), HeadingDeg = 0f, Speed = 10f, Length = 155f, Beam = 20f };
+            world.AddChild(fShipA);
+            world.AddChild(fShipB);
+            var grp = NavalWargame.Ships.Orders.FormationGroup.CreateFromShips(new[] { fShipA, fShipB }, "TestGroup");
+            var customTpl = NavalWargame.Ships.Orders.FormationLibrary.SaveCustom("UnitTestScreen", new[] { new Vector2(300f, 0f), new Vector2(-300f, 0f) });
+            Check(customTpl != null && NavalWargame.Ships.Orders.FormationLibrary.AllNames().Contains("UnitTestScreen"),
+                "FormationLibrary saves and lists custom formations");
+            // Intentionally swap stations so the two ships cross paths; verify collision avoidance keeps safe separation
+            grp.SetShipStation(fShipA, new Vector2(300f, 200f));
+            grp.SetShipStation(fShipB, new Vector2(-300f, 200f));
+            grp.OrderMoveTo(new Vector3(0f, 0f, -3000f));
+            float minSep = float.MaxValue;
+            for (int i = 0; i < 400; i++)
+            {
+                fShipA._Process(0.05);
+                fShipB._Process(0.05);
+                float sep = (fShipA.GlobalPosition with { Y = 0f }).DistanceTo(fShipB.GlobalPosition with { Y = 0f });
+                if (sep < minSep) minSep = sep;
+            }
+            Check(minSep > 90f, $"Crossing formation ships avoided collision (min separation = {minSep:0} m)");
+            grp.Disband();
         }
         finally
         {

@@ -10,6 +10,8 @@ All runtime assets used by Godot live in this organized tree. `Generated Assets/
 | `assets/ships/<class>/` | Ship glTF models + `textures/` PBR sets (matching `ships/mounts/<class>/`) | `lcs2/lcs2.gltf`, `ddg51/ddg51.gltf` |
 | `assets/weapons/<weapon>/` | Ordnance & launcher glTF models + `textures/` | `harpoon/harpoon.gltf`, `harpoon/mk141_launcher.gltf`, `nsm/nsm.gltf` |
 | `assets/audio/ui/` | 2D tactical UI sounds (buttons, waypoints, move confirmations) | `ui_click.mp3`, `waypoint_place.mp3`, `move_confirm.mp3` |
+| `assets/audio/ambient/` | Looping ocean sea-state ambiance & shoreline beach waves | `sea_medium.mp3`, `sea_heavy.mp3`, `beach_waves.mp3` |
+| `assets/audio/ships/` | 3D ship propulsion & machinery loops | `gas_turbine.mp3` |
 | `assets/audio/aircraft/` | 3D aircraft engine & airborne loops | `jet_airplane_flying.mp3` |
 | `assets/audio/weapons/` | 3D weapon launches, flight loops, impacts, alarms, guns | `nsm_launch_1..3.ogg`, `gun57_report_1..3.ogg` |
 | `assets/crew/` | Animated/rigged deck crew glTF + textures | `crew.gltf` |

@@ -92,6 +92,24 @@ public partial class Ship : Node3D
     /// <summary>Heading now (deg, 0 = north, clockwise).</summary>
     public float CurrentHeadingDeg => Mathf.Wrap(-Mathf.RadToDeg(Rotation.Y), 0f, 360f);
 
+    /// <summary>Maximum calm-water speed in knots (from mobility file, or 32 kn fallback).</summary>
+    public float MaxSpeedKnots => Handling?.S?.TopSpeed ?? 32f;
+    /// <summary>Maximum attainable speed in current sea state (m/s).</summary>
+    public float MaxSpeedMs => Handling?.S?.TopSpeedMs(Conditions.SeaState) ?? MaxSpeedKnots * Mobility.MobilitySettings.Knot;
+    /// <summary>Current ordered speed in knots.</summary>
+    public float OrderedSpeedKnots => (float.IsNaN(TargetSpeed) ? Speed : TargetSpeed) / Mobility.MobilitySettings.Knot;
+    /// <summary>Orders a new speed in knots, clamped to this ship's top speed.</summary>
+    public void OrderSpeedKnots(float knots) =>
+        TargetSpeed = Mathf.Clamp(knots, 0f, MaxSpeedKnots) * Mobility.MobilitySettings.Knot;
+
+    /// <summary>Override for gas-turbine propulsion audio (null = auto-enabled for DDG-51 and LCS hulls).</summary>
+    public bool? GasTurbineOverride;
+    public bool HasGasTurbine => GasTurbineOverride ?? (
+        ModelPath.Contains("ddg51", System.StringComparison.OrdinalIgnoreCase) ||
+        ModelPath.Contains("lcs2", System.StringComparison.OrdinalIgnoreCase));
+    private AudioStreamPlayer3D _turbineAudio;
+    private float _turbinePitch = 1f;
+
     /// <summary>Orders a new heading (deg); the ship turns to it under its handling rules. Needs a mobility file.</summary>
     public void OrderHeading(float deg)
     {
@@ -107,23 +125,36 @@ public partial class Ship : Node3D
         Handling.Rudder = Mathf.Clamp(rudder, -1f, 1f);
     }
 
-    // ---- RTS Move (queued waypoints) & Combat Patrol Box orders ----
+    // ---- RTS Move (queued waypoints), Combat Patrol Box, & Formation orders ----
     public readonly List<Vector3> MoveWaypoints = new();
     public Vector3? MoveTarget => MoveWaypoints.Count > 0 ? MoveWaypoints[0] : null;
     public Rect2? PatrolBox { get; private set; }
     public Vector3[] PatrolCorners { get; private set; }
     public int PatrolIndex { get; private set; }
+    public Orders.FormationGroup Formation;
+    public Vector3? FormationStationWorld => Formation?.WorldStationFor(this);
 
     public string MissionStatus =>
-        PatrolBox.HasValue ? "PATROL BOX"
+        Formation != null ? $"FORMATION ({Formation.Name})"
+        : PatrolBox.HasValue ? "PATROL BOX"
         : MoveWaypoints.Count > 1 ? $"TRANSITING ({MoveWaypoints.Count} WPs)"
         : MoveWaypoints.Count == 1 ? "TRANSITING"
         : Speed > 0.5f ? "CRUISING"
         : "ALL STOP";
 
+    public void LeaveFormation() => Formation?.RemoveShip(this);
+
+    public void ClearIndividualMoveOrders()
+    {
+        MoveWaypoints.Clear();
+        PatrolBox = null;
+        PatrolCorners = null;
+    }
+
     /// <summary>RTS Move Order: replace movement queue and steer smoothly to <paramref name="seaPos"/>.</summary>
     public void OrderMoveTo(Vector3 seaPos)
     {
+        LeaveFormation();
         PatrolBox = null;
         PatrolCorners = null;
         MoveWaypoints.Clear();
@@ -135,6 +166,7 @@ public partial class Ship : Node3D
     /// <summary>Shift+Right-Click Move Waypoint: append <paramref name="seaPos"/> to the movement sequence.</summary>
     public void AppendMoveWaypoint(Vector3 seaPos)
     {
+        LeaveFormation();
         PatrolBox = null;
         PatrolCorners = null;
         MoveWaypoints.Add(seaPos with { Y = 0f });
@@ -145,6 +177,7 @@ public partial class Ship : Node3D
     /// <summary>RTS Combat Patrol Box: transit to the box spanned by two sea corners and patrol its perimeter.</summary>
     public void OrderPatrolBox(Vector3 cornerA, Vector3 cornerB)
     {
+        LeaveFormation();
         var rules = Orders.RtsOrderRules.Load();
         float minX = Mathf.Min(cornerA.X, cornerB.X);
         float maxX = Mathf.Max(cornerA.X, cornerB.X);
@@ -180,9 +213,8 @@ public partial class Ship : Node3D
 
     public void ClearOrders()
     {
-        MoveWaypoints.Clear();
-        PatrolBox = null;
-        PatrolCorners = null;
+        LeaveFormation();
+        ClearIndividualMoveOrders();
     }
     /// <summary>How far the stem is below the local water surface (m, positive = immersed).</summary>
     public float StemImmersion { get; private set; }
@@ -246,6 +278,56 @@ public partial class Ship : Node3D
             Damage = new Hulls.ShipDamage { Ship = this, Hull = hull, Name = "Damage" };
             AddChild(Damage);
         }
+        SetupGasTurbineAudio();
+    }
+
+    private void SetupGasTurbineAudio()
+    {
+        if (DisplayServer.GetName() == "headless" || !HasGasTurbine) return;
+        var s = World.Audio.AmbientAudioSettings.Load();
+        if (string.IsNullOrEmpty(s.GasTurbineSound) || !ResourceLoader.Exists(s.GasTurbineSound)) return;
+        var stream = ResourceLoader.Load<AudioStream>(s.GasTurbineSound);
+        if (stream == null) return;
+        if (stream is AudioStreamMP3 mp3) mp3.Loop = true;
+        else if (stream is AudioStreamOggVorbis ogg) ogg.Loop = true;
+
+        _turbineAudio = new AudioStreamPlayer3D
+        {
+            Name = "GasTurbineAudio",
+            Stream = stream,
+            Position = new Vector3(0f, 6f, 0f),
+            AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance,
+            UnitSize = s.GasTurbineUnitSize,
+            MaxDistance = s.GasTurbineMaxDistance,
+            VolumeDb = s.GasTurbineDb,
+            PitchScale = s.GasTurbineMinPitch,
+            Bus = "Master",
+        };
+        AddChild(_turbineAudio);
+        _turbinePitch = s.GasTurbineMinPitch;
+        _turbineAudio.Play();
+    }
+
+    private void UpdateGasTurbineAudio(float dt)
+    {
+        if (_turbineAudio == null || !IsInstanceValid(_turbineAudio)) return;
+        var s = World.Audio.AmbientAudioSettings.Load();
+        if (!s.Enabled || Sunk)
+        {
+            if (!_turbineAudio.StreamPaused) _turbineAudio.StreamPaused = true;
+            return;
+        }
+        if (_turbineAudio.StreamPaused) _turbineAudio.StreamPaused = false;
+        else if (!_turbineAudio.Playing) _turbineAudio.Play();
+
+        float refMax = Mathf.Max(Handling?.S != null ? MaxSpeedMs : s.GasTurbineRefSpeed, 4f);
+        float frac = Mathf.Clamp(Speed / refMax, 0f, 1.15f);
+        float targetPitch = Mathf.Lerp(s.GasTurbineMinPitch, s.GasTurbineMaxPitch, Mathf.Clamp(frac, 0f, 1f));
+        _turbinePitch = Mathf.Lerp(_turbinePitch, targetPitch, 1f - Mathf.Exp(-dt * 3.5f));
+        _turbineAudio.PitchScale = Mathf.Clamp(_turbinePitch, 0.3f, 2.5f);
+        _turbineAudio.VolumeDb = s.GasTurbineDb + frac * s.GasTurbineThrottleDbBoost;
+        _turbineAudio.MaxDistance = s.GasTurbineMaxDistance;
+        _turbineAudio.UnitSize = s.GasTurbineUnitSize;
     }
 
     public Vector3 Forward => -GlobalTransform.Basis.Z;
@@ -294,30 +376,78 @@ public partial class Ship : Node3D
         GlobalPosition = new Vector3(pos.X, 0f, pos.Z);
         UpdateTrail();
         UpdateBuoyancy(dt);
+        UpdateGasTurbineAudio(dt);
     }
 
     private void StepOrders(float dt)
     {
         if (Sunk) return;
-        if (PatrolCorners == null && MoveWaypoints.Count == 0) return;
-        var rules = Orders.RtsOrderRules.Load();
+        var rts = Orders.RtsOrderRules.Load();
+        var fr = Orders.FormationRules.Load();
         Vector3 flat = GlobalPosition with { Y = 0f };
+
+        // 1. Formation station-keeping (best speed: speed up or slow down while turning, with collision avoidance)
+        if (Formation != null)
+        {
+            Formation.StepOnce(dt, Engine.GetProcessFrames());
+            if (Formation == null) return;
+            Vector3 station = Formation.WorldStationFor(this);
+            Vector3 to = station - flat;
+            float dist = to.Length();
+            float desiredHdg;
+            float desiredSpd;
+
+            if (dist <= fr.StationLockRadius)
+            {
+                desiredHdg = Formation.CourseDeg;
+                desiredSpd = Formation.SpeedMs;
+            }
+            else
+            {
+                float along = to.Dot(Formation.Forward);
+                float cross = to.Dot(Formation.Right);
+                float leadDist = Mathf.Clamp(dist * 0.45f, 0f, Formation.SpeedMs * fr.StationLeadTime);
+                Vector3 aim = (station + Formation.Forward * leadDist) - flat;
+                desiredHdg = aim.LengthSquared() > 1f
+                    ? Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(aim.X, -aim.Z)), 360f)
+                    : Formation.CourseDeg;
+
+                if (along < -40f && Mathf.Abs(cross) < 350f && Formation.SpeedMs > 1f)
+                {
+                    // Station is behind us: slow down smoothly so our slot catches up while we turn into it
+                    desiredSpd = Mathf.Clamp(Formation.SpeedMs + along * fr.CatchUpGain, Formation.SpeedMs * fr.MinSlowdownShare, MaxSpeedMs);
+                }
+                else
+                {
+                    // Station is ahead or abeam: make best speed to get on station promptly
+                    float baseSpd = Mathf.Max(Formation.SpeedMs, 4f);
+                    desiredSpd = Mathf.Clamp(baseSpd + dist * fr.CatchUpGain, baseSpd, MaxSpeedMs);
+                }
+            }
+
+            desiredHdg = ApplyCollisionAvoidance(desiredHdg, ref desiredSpd, fr);
+            TargetSpeed = desiredSpd;
+            ApplyDesiredHeading(desiredHdg, rts, dt);
+            return;
+        }
+
+        if (PatrolCorners == null && MoveWaypoints.Count == 0) return;
         Vector3? dest = null;
         if (PatrolCorners != null && PatrolCorners.Length > 0)
         {
-            if (flat.DistanceTo(PatrolCorners[PatrolIndex]) < rules.PatrolCornerRadius)
+            if (flat.DistanceTo(PatrolCorners[PatrolIndex]) < rts.PatrolCornerRadius)
                 PatrolIndex = (PatrolIndex + 1) % PatrolCorners.Length;
             dest = PatrolCorners[PatrolIndex];
         }
         else if (MoveWaypoints.Count > 0)
         {
             Vector3 mt = MoveWaypoints[0];
-            if (flat.DistanceTo(mt) < rules.ArrivalRadius)
+            if (flat.DistanceTo(mt) < rts.ArrivalRadius)
             {
                 MoveWaypoints.RemoveAt(0);
                 if (MoveWaypoints.Count == 0)
                 {
-                    if (rules.StopOnArrival) TargetSpeed = 0f;
+                    if (rts.StopOnArrival) TargetSpeed = 0f;
                     return;
                 }
                 mt = MoveWaypoints[0];
@@ -325,18 +455,82 @@ public partial class Ship : Node3D
             dest = mt;
         }
         if (dest is not Vector3 d) return;
-        Vector3 to = d - flat;
-        if (to.LengthSquared() < 1f) return;
-        float desired = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(to.X, -to.Z)), 360f);
+        Vector3 toDest = d - flat;
+        if (toDest.LengthSquared() < 1f) return;
+        float desired = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(toDest.X, -toDest.Z)), 360f);
+        float spd = float.IsNaN(TargetSpeed) ? Speed : TargetSpeed;
+        desired = ApplyCollisionAvoidance(desired, ref spd, fr);
+        TargetSpeed = spd;
+        ApplyDesiredHeading(desired, rts, dt);
+    }
+
+    private void ApplyDesiredHeading(float desired, Orders.RtsOrderRules rts, float dt)
+    {
         if (Handling != null)
             OrderHeading(desired);
         else
         {
             float err = Mathf.PosMod(desired - CurrentHeadingDeg + 180f, 360f) - 180f;
-            float turn = rules.FallbackTurnRate * dt;
+            float turn = rts.FallbackTurnRate * dt;
             float step = Mathf.Clamp(err, -turn, turn);
             Rotation = new Vector3(0f, -Mathf.DegToRad(CurrentHeadingDeg + step), 0f);
         }
+    }
+
+    /// <summary>
+    /// Predicts near-term closest point of approach (CPA) against all other live ships and applies
+    /// smooth COLREGS-style steering deflection + speed yielding to prevent inter-ship collisions.
+    /// </summary>
+    private float ApplyCollisionAvoidance(float desiredHdg, ref float desiredSpd, Orders.FormationRules fr)
+    {
+        Vector3 myPos = GlobalPosition with { Y = 0f };
+        Vector3 myVel = Forward * Mathf.Max(Speed, 2f);
+        float bestThreat = 0f;
+        float steerOffset = 0f;
+        float yieldFactor = 1f;
+
+        foreach (var other in All)
+        {
+            if (other == null || other == this || !IsInstanceValid(other) || other.Sunk) continue;
+            Vector3 relPos = (other.GlobalPosition with { Y = 0f }) - myPos;
+            float dist = relPos.Length();
+            float safeR = Mathf.Max(fr.AvoidanceRadius, (Length + other.Length) * 1.15f);
+            if (dist > safeR * 3.2f || dist < 1f) continue;
+
+            Vector3 otherVel = other.Forward * other.Speed;
+            Vector3 relVel = myVel - otherVel;
+            float relVel2 = relVel.LengthSquared();
+            float tCpa = relVel2 > 0.25f ? Mathf.Clamp(relPos.Dot(relVel) / relVel2, 0f, fr.AvoidanceLookahead) : 0f;
+            float cpaDist = (relPos - relVel * tCpa).Length();
+            float minClear = Mathf.Min(dist, cpaDist);
+            if (minClear >= safeR) continue;
+
+            float threat = 1f - minClear / safeR;
+            // Bearing to other ship relative to our current heading (-180..+180; + = starboard)
+            float otherBrg = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(relPos.X, -relPos.Z)), 360f);
+            float relBrg = Mathf.PosMod(otherBrg - CurrentHeadingDeg + 180f, 360f) - 180f;
+
+            // Only react if the threat is ahead/abeam OR very close
+            if (Mathf.Abs(relBrg) > 125f && dist > safeR * 0.7f) continue;
+
+            if (threat > bestThreat)
+            {
+                bestThreat = threat;
+                // Steer away from threat; if dead ahead, prefer starboard turn (COLREGS Rule 14)
+                float turnDir = Mathf.Abs(relBrg) < 12f ? 1f : (relBrg >= 0f ? -1f : 1f);
+                steerOffset = turnDir * fr.AvoidanceMaxTurnDeg * Mathf.Clamp(threat * 1.35f, 0.2f, 1f);
+            }
+
+            // If another ship is directly ahead of our bow within yield distance, also slow down
+            if (Mathf.Abs(relBrg) < 42f && dist < fr.YieldDistance)
+            {
+                float yf = Mathf.Clamp((dist - Length * 0.9f) / Mathf.Max(fr.YieldDistance - Length * 0.9f, 40f), 0.15f, 1f);
+                yieldFactor = Mathf.Min(yieldFactor, yf);
+            }
+        }
+
+        if (yieldFactor < 1f) desiredSpd *= yieldFactor;
+        return Mathf.PosMod(desiredHdg + steerOffset, 360f);
     }
 
     private void Steer(float dt)

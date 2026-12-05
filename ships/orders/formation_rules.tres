@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="FormationRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/orders/FormationRules.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Formation & collision avoidance"
+DefaultSpacing = 450.0
+StationLockRadius = 55.0
+StationLeadTime = 14.0
+CatchUpGain = 0.018
+MinSlowdownShare = 0.25
+AnchorTurnRate = 6.0
+AvoidanceRadius = 260.0
+AvoidanceLookahead = 18.0
+AvoidanceMaxTurnDeg = 48.0
+YieldDistance = 210.0

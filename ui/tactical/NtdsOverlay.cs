@@ -27,6 +27,7 @@ public partial class NtdsOverlay : Control
 {
     public Camera3D Camera;
     public Func<Ship> GetOwnShip;
+    public Func<IReadOnlyList<Ship>> GetSelectedShips;
     public Func<Aircraft.Aircraft> GetOwnAircraft;
     public Func<RadarTrack> GetSelectedTrack;
     public Func<bool> IsWaypointMode;
@@ -37,6 +38,8 @@ public partial class NtdsOverlay : Control
     public Func<IReadOnlyList<RouteIssue>> GetRouteIssues;
 
     public event Action<Ship> OwnShipClicked;
+    public event Action<Ship> OwnShipShiftClicked;
+    public event Action<List<Ship>> ShipsBoxSelected;
     public event Action<Aircraft.Aircraft> OwnAircraftClicked;
     public event Action<RadarTrack> TrackClicked;
     public event Action<Vector3> SeaWaypointClicked;
@@ -53,6 +56,8 @@ public partial class NtdsOverlay : Control
     private int _hoverWp = -1;
     private bool _draggingPatrol;
     private Vector3 _patrolStart, _patrolCurrent;
+    private bool _draggingBox;
+    private Vector2 _boxStart, _boxCurrent;
     private readonly List<(Ship ship, Vector2 screen)> _shipHits = new();
     private readonly List<(Aircraft.Aircraft ac, Vector2 screen)> _aircraftHits = new();
     private readonly List<(RadarTrack track, Vector2 screen)> _trackHits = new();
@@ -89,6 +94,13 @@ public partial class NtdsOverlay : Control
 
         if (@event is InputEventMouseMotion mm)
         {
+            if (_draggingBox)
+            {
+                _boxCurrent = mm.Position;
+                if (_boxStart.DistanceTo(_boxCurrent) > 8f)
+                    GetViewport().SetInputAsHandled();
+                return;
+            }
             if (_draggingPatrol)
             {
                 if (ScreenToSea(mm.Position, out Vector3 seaPt))
@@ -109,9 +121,26 @@ public partial class NtdsOverlay : Control
 
         if (@event is not InputEventMouseButton mb) return;
 
-        // Release active waypoint drag or patrol box drag
+        // Release active box-select, waypoint drag, or patrol box drag
         if (!mb.Pressed)
         {
+            if (mb.ButtonIndex == MouseButton.Left && _draggingBox)
+            {
+                _draggingBox = false;
+                _boxCurrent = mb.Position;
+                if (_boxStart.DistanceTo(_boxCurrent) > 10f)
+                {
+                    Rect2 box = MakeScreenRect(_boxStart, _boxCurrent);
+                    var hitShips = new List<Ship>();
+                    foreach (var (sh, pt) in _shipHits)
+                        if (box.HasPoint(pt) && sh != null && IsInstanceValid(sh) && !sh.Sunk)
+                            hitShips.Add(sh);
+                    if (hitShips.Count > 0)
+                        ShipsBoxSelected?.Invoke(hitShips);
+                    GetViewport().SetInputAsHandled();
+                }
+                return;
+            }
             if (mb.ButtonIndex == MouseButton.Left && _draggingPatrol)
             {
                 _draggingPatrol = false;
@@ -133,6 +162,12 @@ public partial class NtdsOverlay : Control
 
         if (mb.ButtonIndex == MouseButton.Right)
         {
+            if (_draggingBox)
+            {
+                _draggingBox = false;
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (_draggingPatrol)
             {
                 _draggingPatrol = false;
@@ -149,7 +184,8 @@ public partial class NtdsOverlay : Control
                 return;
             }
             bool inMode = (IsWaypointMode != null && IsWaypointMode()) || (IsPatrolBoxMode != null && IsPatrolBoxMode());
-            if (!inMode && (GetOwnShip?.Invoke() != null || GetOwnAircraft?.Invoke() != null) && ScreenToSea(click, out Vector3 movePt))
+            bool hasSelection = GetOwnShip?.Invoke() != null || GetOwnAircraft?.Invoke() != null || (GetSelectedShips?.Invoke()?.Count ?? 0) > 0;
+            if (!inMode && hasSelection && ScreenToSea(click, out Vector3 movePt))
             {
                 SeaMoveOrderClicked?.Invoke(movePt, mb.ShiftPressed);
                 GetViewport().SetInputAsHandled();
@@ -231,9 +267,23 @@ public partial class NtdsOverlay : Control
         }
         else if (bestShip != null)
         {
-            OwnShipClicked?.Invoke(bestShip);
+            if (mb.ShiftPressed) OwnShipShiftClicked?.Invoke(bestShip);
+            else OwnShipClicked?.Invoke(bestShip);
             GetViewport().SetInputAsHandled();
         }
+        else
+        {
+            // Begin RTS drag-select marquee box on empty sea
+            _draggingBox = true;
+            _boxStart = click;
+            _boxCurrent = click;
+        }
+    }
+
+    private static Rect2 MakeScreenRect(Vector2 a, Vector2 b)
+    {
+        float minX = Mathf.Min(a.X, b.X), minY = Mathf.Min(a.Y, b.Y);
+        return new Rect2(minX, minY, Mathf.Abs(b.X - a.X), Mathf.Abs(b.Y - a.Y));
     }
 
     public bool ScreenToSea(Vector2 screenPos, out Vector3 world)
@@ -270,6 +320,7 @@ public partial class NtdsOverlay : Control
 
         int playerSide = VisionRules.Load().PlayerSide;
         Ship ownShip = GetOwnShip?.Invoke();
+        IReadOnlyList<Ship> selShips = GetSelectedShips?.Invoke();
         Aircraft.Aircraft ownAc = GetOwnAircraft?.Invoke();
         Node3D activeShooter = ownShip != null && IsInstanceValid(ownShip) ? ownShip
             : (ownAc != null && IsInstanceValid(ownAc) ? ownAc : null);
@@ -277,11 +328,30 @@ public partial class NtdsOverlay : Control
         RadarTrack missionTrack = GetMissionTrack?.Invoke();
         Font font = ThemeDB.FallbackFont;
 
-        // 0. Active Patrol Boxes & RTS Move Orders for friendly ships & aircraft
+        // 0. Active Formations, Patrol Boxes & RTS Move Orders for friendly ships & aircraft
+        foreach (var grp in Ships.Orders.FormationGroup.All)
+        {
+            if (grp == null || grp.Stations.Count == 0) continue;
+            bool grpSel = selShips != null && selShips.Count > 0 && grp.Stations.ContainsKey(selShips[0]);
+            if (grp.Waypoints.Count > 0) DrawMoveQueue(grp.Anchor, grp.Waypoints, grpSel, font);
+            foreach (var kv in grp.Stations)
+            {
+                if (kv.Key == null || !IsInstanceValid(kv.Key) || kv.Key.Sunk) continue;
+                Vector3 st = grp.WorldStationFor(kv.Key);
+                if (kv.Key.GlobalPosition.DistanceTo(st) > 75f &&
+                    Project(kv.Key.GlobalPosition + Vector3.Up * 4f, out Vector2 a) &&
+                    Project(st + Vector3.Up * 4f, out Vector2 b))
+                {
+                    Color fc = grpSel ? new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.72f) : new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.28f);
+                    DrawDashedLine(a, b, fc, 1.3f, 6f);
+                    DrawArc(b, 4.5f, 0f, Mathf.Tau, 14, fc, 1.3f, true);
+                }
+            }
+        }
         foreach (var sh in Ship.All)
         {
             if (sh == null || !IsInstanceValid(sh) || !sh.IsInsideTree() || sh.Sunk || sh.Side != playerSide) continue;
-            bool sel = sh == ownShip;
+            bool sel = sh == ownShip || (selShips != null && ContainsShip(selShips, sh));
             if (sh.PatrolBox is Rect2 pb) DrawPatrolBoxRect(pb, sh.Name, sel, font);
             if (sh.MoveWaypoints.Count > 0) DrawMoveQueue(sh.GlobalPosition, sh.MoveWaypoints, sel, font);
         }
@@ -330,7 +400,7 @@ public partial class NtdsOverlay : Control
             if (sh == null || !IsInstanceValid(sh) || !sh.IsInsideTree() || sh.Sunk || sh.Side != playerSide) continue;
             if (!Project(sh.GlobalPosition + Vector3.Up * 6f, out Vector2 pt)) continue;
             _shipHits.Add((sh, pt));
-            bool selected = sh == ownShip;
+            bool selected = sh == ownShip || (selShips != null && ContainsShip(selShips, sh));
             DrawOwnShipSymbol(sh, pt, selected, font);
         }
 
@@ -355,7 +425,15 @@ public partial class NtdsOverlay : Control
             DrawTrackSymbol(t, est, pt, selected, unitCanSee, linkSource, font);
         }
 
-        // 5. Mode banners (Patrol Box / Waypoint drag / Waypoint placement)
+        // 5. Drag-select marquee box
+        if (_draggingBox && _boxStart.DistanceTo(_boxCurrent) > 8f)
+        {
+            Rect2 box = MakeScreenRect(_boxStart, _boxCurrent);
+            DrawRect(box, new Color(S.Friendly.R, S.Friendly.G, S.Friendly.B, 0.14f), true);
+            DrawRect(box, S.Friendly, false, 1.5f);
+        }
+
+        // 6. Mode banners (Patrol Box / Waypoint drag / Waypoint placement)
         if (IsPatrolBoxMode != null && IsPatrolBoxMode())
         {
             Rect2 vp = GetViewportRect();
@@ -784,6 +862,13 @@ public partial class NtdsOverlay : Control
         // Bottom-right
         DrawLine(pt + new Vector2(b, b), pt + new Vector2(b - tk, b), c, w);
         DrawLine(pt + new Vector2(b, b), pt + new Vector2(b, b - tk), c, w);
+    }
+
+    private static bool ContainsShip(IReadOnlyList<Ship> list, Ship target)
+    {
+        for (int i = 0; i < list.Count; i++)
+            if (list[i] == target) return true;
+        return false;
     }
 
     private void DrawDashedCircle(Vector2 center, float radius, Color c, float width, int dashes)

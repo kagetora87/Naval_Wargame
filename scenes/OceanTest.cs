@@ -80,6 +80,13 @@ public partial class OceanTest : Node3D
         _ocean.Material.SetShaderParameter("shore_distance", _islands.ShoreTexture);
         _ocean.Material.SetShaderParameter("terrain_rect", _islands.Rect);
 
+        AddChild(new World.Audio.AmbientAudioController
+        {
+            Name = "AmbientAudio",
+            Camera = _rig.Camera,
+            Islands = _islands,
+        });
+
         _wakes = new WakeSystem { Ocean = _ocean };
         AddChild(_wakes);
 

@@ -37,6 +37,10 @@ public partial class OwnShipConsole : PanelContainer
     private GridContainer _systemsGrid;
     private readonly Dictionary<string, Label> _systemPills = new();
     private Label _courseVal, _speedVal, _missionVal, _linkVal, _weaponsVal;
+    private Control _speedControlBox;
+    private HSlider _speedSlider;
+    private Label _speedOrderVal;
+    private bool _syncingSpeed, _draggingSpeed;
     private Button _btnPatrolBox, _btnFireMission;
     private Node _builtSystemsFor;
 
@@ -116,6 +120,49 @@ public partial class OwnShipConsole : PanelContainer
         root.AddChild(S.MakeKvRow("Mission", out _missionVal));
         root.AddChild(S.MakeKvRow("Link 16", out _linkVal));
         root.AddChild(S.MakeKvRow("AShM Cells", out _weaponsVal));
+
+        // ---- Ship speed telegraph & slider (ships only)
+        var spdBox = new VBoxContainer();
+        spdBox.AddThemeConstantOverride("separation", 4);
+        var spdRow = new HBoxContainer();
+        spdRow.AddThemeConstantOverride("separation", 6);
+        spdRow.AddChild(S.MakeLabel("Order Spd", 11, S.TextMuted));
+        _speedSlider = new HSlider { MinValue = 0f, MaxValue = 40f, Step = 0.5f, SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
+        _speedSlider.DragStarted += () => _draggingSpeed = true;
+        _speedSlider.DragEnded += _ => _draggingSpeed = false;
+        _speedSlider.ValueChanged += v =>
+        {
+            if (_syncingSpeed || OwnShip == null || !IsInstanceValid(OwnShip)) return;
+            OwnShip.OrderSpeedKnots((float)v);
+            _speedOrderVal.Text = $"{v:0.0} kn";
+        };
+        _speedOrderVal = S.MakeLabel("0.0 kn", 11, S.Friendly);
+        _speedOrderVal.CustomMinimumSize = new Vector2(48, 0);
+        _speedOrderVal.HorizontalAlignment = HorizontalAlignment.Right;
+        spdRow.AddChild(_speedSlider);
+        spdRow.AddChild(_speedOrderVal);
+        spdBox.AddChild(spdRow);
+
+        var telRow = new HBoxContainer();
+        telRow.AddThemeConstantOverride("separation", 3);
+        (string lbl, float frac)[] telegraphs = { ("STOP", 0f), ("1/3", 0.33f), ("2/3", 0.66f), ("STD", 0.80f), ("FLANK", 1f) };
+        foreach (var (lbl, frac) in telegraphs)
+        {
+            var b = S.MakeButton(lbl, S.Friendly);
+            b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            b.AddThemeFontSizeOverride("font_size", 10);
+            float f = frac;
+            b.Pressed += () =>
+            {
+                if (OwnShip == null || !IsInstanceValid(OwnShip)) return;
+                OwnShip.OrderSpeedKnots(OwnShip.MaxSpeedKnots * f);
+                Refresh();
+            };
+            telRow.AddChild(b);
+        }
+        spdBox.AddChild(telRow);
+        _speedControlBox = spdBox;
+        root.AddChild(spdBox);
 
         root.AddChild(S.MakeDivider());
 
@@ -239,6 +286,7 @@ public partial class OwnShipConsole : PanelContainer
         {
             var ac = OwnAircraft;
             _hullSectionBox.Visible = false;
+            _speedControlBox.Visible = false;
             _nameLbl.Text = ac.Name;
             _classLbl.Text = $"MARITIME PATROL AIRCRAFT · ALT {ac.GlobalPosition.Y:0} m";
             if (_builtSystemsFor != ac) RebuildAircraftSystems(ac);
@@ -262,6 +310,7 @@ public partial class OwnShipConsole : PanelContainer
         }
 
         _hullSectionBox.Visible = true;
+        _speedControlBox.Visible = true;
         var sh = OwnShip;
         if (sh == null) return;
         HullState state = sh.Damage?.State;
@@ -306,6 +355,16 @@ public partial class OwnShipConsole : PanelContainer
         float kn = sh.Speed * 1.94384f;
         string ordSpd = !float.IsNaN(sh.TargetSpeed) && Mathf.Abs(sh.TargetSpeed - sh.Speed) > 0.3f ? $" → {sh.TargetSpeed * 1.94384f:0.0} kn" : "";
         _speedVal.Text = $"{kn:0.0} kn{ordSpd}";
+
+        if (!_draggingSpeed)
+        {
+            _syncingSpeed = true;
+            _speedSlider.MaxValue = Mathf.Max(sh.MaxSpeedKnots, 5f);
+            float ordKn = Mathf.Clamp(sh.OrderedSpeedKnots, 0f, (float)_speedSlider.MaxValue);
+            _speedSlider.Value = ordKn;
+            _speedOrderVal.Text = $"{ordKn:0.0} kn";
+            _syncingSpeed = false;
+        }
 
         // Mission / state
         string mission = sh.Sunk ? "SUNK"
