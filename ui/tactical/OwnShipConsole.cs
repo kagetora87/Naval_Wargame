@@ -30,6 +30,7 @@ public partial class OwnShipConsole : PanelContainer
     public event Action<Ship> FireMissionRequested;
     public event Action<Aircraft.Aircraft> AircraftFireMissionRequested;
     public event Action<Aircraft.Helicopter> HeloFireMissionRequested;
+    public event Action<Vehicles.NmesisVehicle> NmesisFireMissionRequested;
     public event Action PatrolBoxRequested;
     public event Action<Ship> AircraftControlRequested;
     public event Action<Aircraft.Helicopter> HeloControlRequested;
@@ -40,9 +41,12 @@ public partial class OwnShipConsole : PanelContainer
     public Ship OwnShip { get; private set; }
     public Aircraft.Aircraft OwnAircraft { get; private set; }
     public Aircraft.Helicopter OwnHelo { get; private set; }
+    public Vehicles.NmesisVehicle OwnNmesis { get; private set; }
 
     private Label _nameLbl, _classLbl, _hullSummary;
-    private Control _hullSectionBox, _heloInfoBox, _subControlBox, _sm6ControlBox, _doctrineControlBox;
+    private Control _hullSectionBox, _heloInfoBox, _nmesisControlBox, _subControlBox, _sm6ControlBox, _doctrineControlBox;
+    private Button _btnNmesisDeploy, _btnNmesisLights;
+    private Label _nmesisAlertLbl;
     private OptionButton _doctrinePresetDropdown;
     private Button _btnDoctrineOpen, _btnDoctrineToggle;
     private Label _doctrineEmconLbl;
@@ -98,7 +102,7 @@ public partial class OwnShipConsole : PanelContainer
         titleBox.AddChild(_classLbl);
         var close = S.MakeButton("×", S.TextMuted);
         close.CustomMinimumSize = new Vector2(26, 22);
-        close.Pressed += () => { SetShip(null); SetAircraft(null); SetHelicopter(null); Closed?.Invoke(); };
+        close.Pressed += () => { SetShip(null); SetAircraft(null); SetHelicopter(null); SetNmesis(null); Closed?.Invoke(); };
         header.AddChild(titleBox);
         header.AddChild(close);
         S.MakeDraggable(this, header);
@@ -227,6 +231,43 @@ public partial class OwnShipConsole : PanelContainer
 
         _heloInfoBox = heloBox;
         root.AddChild(heloBox);
+
+        // ---- NMESIS land-based coastal missile launcher controls (NMESIS only)
+        var nmBox = new VBoxContainer { Visible = false };
+        nmBox.AddThemeConstantOverride("separation", 5);
+        nmBox.AddChild(S.MakeDivider());
+        nmBox.AddChild(S.MakeLabel("NMESIS LAUNCHER CONTROLS", 10, S.RouteCyan));
+        var nmRow = new HBoxContainer();
+        nmRow.AddThemeConstantOverride("separation", 5);
+        _btnNmesisDeploy = S.MakeButton("DEPLOY NLU (+35°)", S.HealthGood, primary: true);
+        _btnNmesisDeploy.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnNmesisDeploy.AddThemeFontSizeOverride("font_size", 10);
+        _btnNmesisDeploy.Pressed += () =>
+        {
+            if (OwnNmesis == null) return;
+            if (OwnNmesis.LauncherState is Vehicles.NmesisLauncherState.Ready or Vehicles.NmesisLauncherState.Elevating)
+                OwnNmesis.OrderStowLauncher();
+            else
+                OwnNmesis.OrderDeployLauncher();
+            Refresh();
+        };
+        _btnNmesisLights = S.MakeButton("HEADLIGHTS: ON", S.Unknown);
+        _btnNmesisLights.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnNmesisLights.AddThemeFontSizeOverride("font_size", 10);
+        _btnNmesisLights.Pressed += () =>
+        {
+            if (OwnNmesis == null) return;
+            OwnNmesis.SetHeadlights(!OwnNmesis.HeadlightsOn);
+            Refresh();
+        };
+        nmRow.AddChild(_btnNmesisDeploy);
+        nmRow.AddChild(_btnNmesisLights);
+        nmBox.AddChild(nmRow);
+        _nmesisAlertLbl = S.MakeLabel("RMB on island: Drive along roads", 10, S.TextMuted);
+        _nmesisAlertLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        nmBox.AddChild(_nmesisAlertLbl);
+        _nmesisControlBox = nmBox;
+        root.AddChild(nmBox);
 
         // ---- Ship speed telegraph & slider (ships only)
         var spdBox = new VBoxContainer();
@@ -455,6 +496,7 @@ public partial class OwnShipConsole : PanelContainer
             if (OwnShip != null) FireMissionRequested?.Invoke(OwnShip);
             else if (OwnAircraft != null) AircraftFireMissionRequested?.Invoke(OwnAircraft);
             else if (OwnHelo != null) HeloFireMissionRequested?.Invoke(OwnHelo);
+            else if (OwnNmesis != null) NmesisFireMissionRequested?.Invoke(OwnNmesis);
         };
         fnRow.AddChild(_btnPatrolBox);
         fnRow.AddChild(_btnFireMission);
@@ -488,24 +530,32 @@ public partial class OwnShipConsole : PanelContainer
     public void SetShip(Ship ship)
     {
         OwnShip = ship;
-        if (ship != null) { OwnAircraft = null; OwnHelo = null; }
-        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo));
+        if (ship != null) { OwnAircraft = null; OwnHelo = null; OwnNmesis = null; }
+        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis));
         if (Visible) Refresh();
     }
 
     public void SetAircraft(Aircraft.Aircraft ac)
     {
         OwnAircraft = ac;
-        if (ac != null) { OwnShip = null; OwnHelo = null; }
-        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo));
+        if (ac != null) { OwnShip = null; OwnHelo = null; OwnNmesis = null; }
+        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis));
         if (Visible) Refresh();
     }
 
     public void SetHelicopter(Aircraft.Helicopter helo)
     {
         OwnHelo = helo;
-        if (helo != null) { OwnShip = null; OwnAircraft = null; }
-        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo));
+        if (helo != null) { OwnShip = null; OwnAircraft = null; OwnNmesis = null; }
+        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis));
+        if (Visible) Refresh();
+    }
+
+    public void SetNmesis(Vehicles.NmesisVehicle unit)
+    {
+        OwnNmesis = unit;
+        if (unit != null) { OwnShip = null; OwnAircraft = null; OwnHelo = null; }
+        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis));
         if (Visible) Refresh();
     }
 
@@ -537,6 +587,16 @@ public partial class OwnShipConsole : PanelContainer
             if (!IsInstanceValid(OwnHelo) || !OwnHelo.IsInsideTree())
             {
                 SetHelicopter(null);
+                Closed?.Invoke();
+                return;
+            }
+            Refresh();
+        }
+        else if (OwnNmesis != null)
+        {
+            if (!IsInstanceValid(OwnNmesis) || !OwnNmesis.IsInsideTree())
+            {
+                SetNmesis(null);
                 Closed?.Invoke();
                 return;
             }
@@ -597,6 +657,66 @@ public partial class OwnShipConsole : PanelContainer
 
     private void Refresh()
     {
+        if (OwnNmesis != null)
+        {
+            var nm = OwnNmesis;
+            _hullSectionBox.Visible = false;
+            _speedControlBox.Visible = false;
+            _subControlBox.Visible = false;
+            _sm6ControlBox.Visible = false;
+            _doctrineControlBox.Visible = false;
+            _heloInfoBox.Visible = false;
+            _nmesisControlBox.Visible = true;
+            _btnAircraft.Visible = false;
+            _btnHeloShutdown.Visible = false;
+            _btnPatrolBox.Visible = false;
+            _nameLbl.Text = nm.Name;
+            _classLbl.Text = "USMC ROGUE-FIRES · NMESIS BATTERY";
+
+            if (_builtSystemsFor != nm)
+            {
+                foreach (Node c in _systemsGrid.GetChildren()) c.QueueFree();
+                _systemPills.Clear();
+                _builtSystemsFor = nm;
+                foreach (string sname in new[] { "NSM Launch Unit", "ROGUE-Fires Auto", "Link 16 WCS", "LED Headlights" })
+                {
+                    var pill = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                    pill.AddThemeStyleboxOverride("panel", S.PanelBox(S.Divider, S.PanelBgDeep, 3, 4));
+                    var row = new HBoxContainer();
+                    var lbl = S.MakeLabel(sname, 10, S.TextPrimary);
+                    lbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                    var st = S.MakeLabel("UP", 10, S.HealthGood);
+                    row.AddChild(lbl); row.AddChild(st);
+                    pill.AddChild(row);
+                    _systemsGrid.AddChild(pill);
+                    _systemPills[sname] = st;
+                }
+            }
+            if (_systemPills.TryGetValue("NSM Launch Unit", out var s1)) { s1.Text = nm.LauncherState.ToString().ToUpper(); s1.AddThemeColorOverride("font_color", nm.LauncherState == Vehicles.NmesisLauncherState.Ready ? S.HealthGood : S.RouteCyan); }
+            if (_systemPills.TryGetValue("LED Headlights", out var s4)) { s4.Text = nm.HeadlightsOn ? "ON" : "OFF"; s4.AddThemeColorOverride("font_color", nm.HeadlightsOn ? S.Unknown : S.TextDim); }
+
+            _courseVal.Text = $"{nm.HeadingDeg:000}° · Elev {nm.GlobalPosition.Y:0} m";
+            _speedVal.Text = $"{nm.Speed * 3.6f:0} km/h ({nm.Speed * 1.94384f:0} kn)";
+            _missionVal.Text = nm.MissionStatus;
+            _missionVal.AddThemeColorOverride("font_color", nm.LauncherState == Vehicles.NmesisLauncherState.Ready ? S.HealthGood : S.RouteCyan);
+            var (nlUp, nlReason) = Sensors.Link.Link16.StatusOf(nm);
+            _linkVal.Text = nlReason;
+            _linkVal.AddThemeColorOverride("font_color", nlUp ? S.HealthGood : S.HealthCrit);
+            _weaponsVal.Text = $"NSM: {nm.ReadyCount} / {nm.MaxCells} READY";
+            _weaponsVal.AddThemeColorOverride("font_color", nm.ReadyCount > 0 ? S.HealthGood : S.HealthWarn);
+
+            bool up = nm.LauncherState is Vehicles.NmesisLauncherState.Ready or Vehicles.NmesisLauncherState.Elevating;
+            _btnNmesisDeploy.Text = up ? "STOW NLU (0°)" : "DEPLOY NLU (+35°)";
+            _btnNmesisDeploy.Disabled = nm.LauncherState == Vehicles.NmesisLauncherState.Firing;
+            _btnNmesisLights.Text = nm.HeadlightsOn ? "HEADLIGHTS: ON" : "HEADLIGHTS: OFF";
+            _btnNmesisLights.AddThemeStyleboxOverride("normal", S.ButtonBox(nm.HeadlightsOn ? S.Unknown : S.TextMuted, nm.HeadlightsOn));
+            _nmesisAlertLbl.Text = string.IsNullOrEmpty(nm.LastAlert) ? "RMB island: Drive along roads" : nm.LastAlert;
+            return;
+        }
+
+        _nmesisControlBox.Visible = false;
+        _btnPatrolBox.Visible = true;
+
         if (OwnHelo != null)
         {
             var h = OwnHelo;

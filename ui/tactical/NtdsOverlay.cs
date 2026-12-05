@@ -30,6 +30,7 @@ public partial class NtdsOverlay : Control
     public Func<IReadOnlyList<Ship>> GetSelectedShips;
     public Func<Aircraft.Aircraft> GetOwnAircraft;
     public Func<Aircraft.Helicopter> GetOwnHelo;
+    public Func<Vehicles.NmesisVehicle> GetOwnNmesis;
     public Func<RadarTrack> GetSelectedTrack;
     public Func<bool> IsWaypointMode;
     public Func<bool> IsPatrolBoxMode;
@@ -43,6 +44,7 @@ public partial class NtdsOverlay : Control
     public event Action<List<Ship>> ShipsBoxSelected;
     public event Action<Aircraft.Aircraft> OwnAircraftClicked;
     public event Action<Aircraft.Helicopter> OwnHeloClicked;
+    public event Action<Vehicles.NmesisVehicle> OwnNmesisClicked;
     public event Action<RadarTrack> TrackClicked;
     public event Action<Vector3> SeaWaypointClicked;
     public event Action<Vector3, bool> SeaMoveOrderClicked;
@@ -63,6 +65,7 @@ public partial class NtdsOverlay : Control
     private readonly List<(Ship ship, Vector2 screen)> _shipHits = new();
     private readonly List<(Aircraft.Aircraft ac, Vector2 screen)> _aircraftHits = new();
     private readonly List<(Aircraft.Helicopter helo, Vector2 screen)> _heloHits = new();
+    private readonly List<(Vehicles.NmesisVehicle nm, Vector2 screen)> _nmesisHits = new();
     private readonly List<(RadarTrack track, Vector2 screen)> _trackHits = new();
     private readonly List<(int index, Vector2 screen)> _wpHits = new();
 
@@ -187,7 +190,7 @@ public partial class NtdsOverlay : Control
                 return;
             }
             bool inMode = (IsWaypointMode != null && IsWaypointMode()) || (IsPatrolBoxMode != null && IsPatrolBoxMode());
-            bool hasSelection = GetOwnShip?.Invoke() != null || GetOwnAircraft?.Invoke() != null || GetOwnHelo?.Invoke() != null || (GetSelectedShips?.Invoke()?.Count ?? 0) > 0;
+            bool hasSelection = GetOwnShip?.Invoke() != null || GetOwnAircraft?.Invoke() != null || GetOwnHelo?.Invoke() != null || GetOwnNmesis?.Invoke() != null || (GetSelectedShips?.Invoke()?.Count ?? 0) > 0;
             if (!inMode && hasSelection && ScreenToSea(click, out Vector3 movePt))
             {
                 SeaMoveOrderClicked?.Invoke(movePt, mb.ShiftPressed);
@@ -266,7 +269,20 @@ public partial class NtdsOverlay : Control
             if (d < bestHeloD) { bestHeloD = d; bestHelo = h; }
         }
 
-        if (bestHelo != null && (bestTrack == null || bestHeloD < bestTrackD) && (bestAc == null || bestHeloD <= bestAcD) && (bestShip == null || bestHeloD < bestShipD))
+        Vehicles.NmesisVehicle bestNm = null;
+        float bestNmD = PickRadiusPx + 6f;
+        foreach (var (nm, pt) in _nmesisHits)
+        {
+            float d = click.DistanceTo(pt);
+            if (d < bestNmD) { bestNmD = d; bestNm = nm; }
+        }
+
+        if (bestNm != null && (bestTrack == null || bestNmD < bestTrackD) && (bestHelo == null || bestNmD <= bestHeloD) && (bestShip == null || bestNmD < bestShipD))
+        {
+            OwnNmesisClicked?.Invoke(bestNm);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (bestHelo != null && (bestTrack == null || bestHeloD < bestTrackD) && (bestAc == null || bestHeloD <= bestAcD) && (bestShip == null || bestHeloD < bestShipD))
         {
             OwnHeloClicked?.Invoke(bestHelo);
             GetViewport().SetInputAsHandled();
@@ -331,6 +347,7 @@ public partial class NtdsOverlay : Control
         _shipHits.Clear();
         _aircraftHits.Clear();
         _heloHits.Clear();
+        _nmesisHits.Clear();
         _trackHits.Clear();
         _wpHits.Clear();
         if (Camera == null || !IsInstanceValid(Camera)) return;
@@ -340,6 +357,7 @@ public partial class NtdsOverlay : Control
         IReadOnlyList<Ship> selShips = GetSelectedShips?.Invoke();
         Aircraft.Aircraft ownAc = GetOwnAircraft?.Invoke();
         Aircraft.Helicopter ownHelo = GetOwnHelo?.Invoke();
+        Vehicles.NmesisVehicle ownNmesis = GetOwnNmesis?.Invoke();
         Node3D activeShooter = ownShip != null && IsInstanceValid(ownShip) ? ownShip
             : (ownAc != null && IsInstanceValid(ownAc) ? ownAc
             : (ownHelo != null && IsInstanceValid(ownHelo) ? ownHelo : null));
@@ -380,6 +398,33 @@ public partial class NtdsOverlay : Control
             bool sel = ac == ownAc;
             if (ac.PatrolBox is Rect2 pb) DrawPatrolBoxRect(pb, ac.Name, sel, font);
             if (ac.MoveWaypoints.Count > 0) DrawMoveQueue(ac.GlobalPosition with { Y = 0f }, ac.MoveWaypoints, sel, font);
+        }
+        foreach (var nm in Vehicles.NmesisVehicle.All)
+        {
+            if (nm == null || !IsInstanceValid(nm) || nm.Side != playerSide) continue;
+            if (!Project(nm.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
+            _nmesisHits.Add((nm, pt));
+            bool sel = nm == ownNmesis;
+            Color col = sel ? S.RouteCyan : S.Friendly;
+            var box = new Rect2(pt - new Vector2(11, 8), new Vector2(22, 16));
+            DrawRect(box, new Color(0.04f, 0.08f, 0.14f, 0.85f), true);
+            DrawRect(box, col, false, sel ? 2.2f : 1.5f);
+            DrawPolyline(new[] { pt + new Vector2(-5, 3), pt + new Vector2(0, -4), pt + new Vector2(5, 3) }, col, 1.5f, true);
+            if (sel) DrawRect(new Rect2(pt - new Vector2(15, 12), new Vector2(30, 24)), S.RouteCyan, false, 1.2f);
+            DrawString(font, pt + new Vector2(15, 4), $"{nm.Name} ({nm.ReadyCount}/{nm.MaxCells})", HorizontalAlignment.Left, -1, 10, col);
+
+            if (sel && nm.RoadRoute.Count > nm.RouteIndex)
+            {
+                Vector2 prevP = pt;
+                for (int ri = nm.RouteIndex; ri < nm.RoadRoute.Count; ri++)
+                {
+                    if (Project(nm.RoadRoute[ri] + Vector3.Up * 1.2f, out Vector2 rp))
+                    {
+                        DrawLine(prevP, rp, new Color(0.35f, 0.90f, 1.0f, 0.72f), 1.6f, true);
+                        prevP = rp;
+                    }
+                }
+            }
         }
         foreach (var h in Aircraft.Helicopter.All)
         {
@@ -438,6 +483,33 @@ public partial class NtdsOverlay : Control
             _aircraftHits.Add((ac, pt));
             bool selected = ac == ownAc;
             DrawOwnAircraftSymbol(ac, pt, selected, font);
+        }
+        foreach (var nm in Vehicles.NmesisVehicle.All)
+        {
+            if (nm == null || !IsInstanceValid(nm) || nm.Side != playerSide) continue;
+            if (!Project(nm.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
+            _nmesisHits.Add((nm, pt));
+            bool sel = nm == ownNmesis;
+            Color col = sel ? S.RouteCyan : S.Friendly;
+            var box = new Rect2(pt - new Vector2(11, 8), new Vector2(22, 16));
+            DrawRect(box, new Color(0.04f, 0.08f, 0.14f, 0.85f), true);
+            DrawRect(box, col, false, sel ? 2.2f : 1.5f);
+            DrawPolyline(new[] { pt + new Vector2(-5, 3), pt + new Vector2(0, -4), pt + new Vector2(5, 3) }, col, 1.5f, true);
+            if (sel) DrawRect(new Rect2(pt - new Vector2(15, 12), new Vector2(30, 24)), S.RouteCyan, false, 1.2f);
+            DrawString(font, pt + new Vector2(15, 4), $"{nm.Name} ({nm.ReadyCount}/{nm.MaxCells})", HorizontalAlignment.Left, -1, 10, col);
+
+            if (sel && nm.RoadRoute.Count > nm.RouteIndex)
+            {
+                Vector2 prevP = pt;
+                for (int ri = nm.RouteIndex; ri < nm.RoadRoute.Count; ri++)
+                {
+                    if (Project(nm.RoadRoute[ri] + Vector3.Up * 1.2f, out Vector2 rp))
+                    {
+                        DrawLine(prevP, rp, new Color(0.35f, 0.90f, 1.0f, 0.72f), 1.6f, true);
+                        prevP = rp;
+                    }
+                }
+            }
         }
         foreach (var h in Aircraft.Helicopter.All)
         {

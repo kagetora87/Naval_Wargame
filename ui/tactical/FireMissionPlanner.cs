@@ -31,9 +31,11 @@ public partial class FireMissionPlanner : PanelContainer
     public Ship Shooter { get; private set; }
     public Aircraft.Aircraft ShooterAircraft { get; private set; }
     public Aircraft.Helicopter ShooterHelo { get; private set; }
+    public Vehicles.NmesisVehicle ShooterNmesis { get; private set; }
     public Node3D ActiveShooter => Shooter != null && IsInstanceValid(Shooter) ? Shooter
         : (ShooterAircraft != null && IsInstanceValid(ShooterAircraft) ? ShooterAircraft
-        : (ShooterHelo != null && IsInstanceValid(ShooterHelo) ? ShooterHelo : null));
+        : (ShooterHelo != null && IsInstanceValid(ShooterHelo) ? ShooterHelo
+        : (ShooterNmesis != null && IsInstanceValid(ShooterNmesis) ? ShooterNmesis : null)));
     public RadarTrack TargetTrack { get; private set; }
     public bool WaypointMode { get; private set; }
     public readonly List<Vector3> Waypoints = new();
@@ -51,11 +53,13 @@ public partial class FireMissionPlanner : PanelContainer
     private readonly List<RadarTrack> _listedTracks = new();
 
     private NsmSettings ActiveSettings =>
-        ShooterHelo != null && IsInstanceValid(ShooterHelo)
-            ? ShooterHelo.HellfireWeaponSettings ?? NsmSettings.Default
-            : ShooterAircraft != null && IsInstanceValid(ShooterAircraft)
-                ? ShooterAircraft.Launcher?.WeaponSettings ?? NsmSettings.Harpoon
-                : (Shooter != null && IsInstanceValid(Shooter) ? FindNsmLauncher?.Invoke(Shooter)?.WeaponSettings ?? NsmSettings.Default : NsmSettings.Default);
+        ShooterNmesis != null && IsInstanceValid(ShooterNmesis)
+            ? ShooterNmesis.WeaponSettings ?? NsmSettings.Default
+            : ShooterHelo != null && IsInstanceValid(ShooterHelo)
+                ? ShooterHelo.HellfireWeaponSettings ?? NsmSettings.Default
+                : ShooterAircraft != null && IsInstanceValid(ShooterAircraft)
+                    ? ShooterAircraft.Launcher?.WeaponSettings ?? NsmSettings.Harpoon
+                    : (Shooter != null && IsInstanceValid(Shooter) ? FindNsmLauncher?.Invoke(Shooter)?.WeaponSettings ?? NsmSettings.Default : NsmSettings.Default);
 
     public override void _Ready()
     {
@@ -314,7 +318,17 @@ public partial class FireMissionPlanner : PanelContainer
         Shooter = null;
         ShooterAircraft = null;
         ShooterHelo = helo;
+        ShooterNmesis = null;
         OpenCommon(helo, preferredTrack);
+    }
+
+    public void OpenNmesis(Vehicles.NmesisVehicle unit, RadarTrack preferredTrack)
+    {
+        Shooter = null;
+        ShooterAircraft = null;
+        ShooterHelo = null;
+        ShooterNmesis = unit;
+        OpenCommon(unit, preferredTrack);
     }
 
     private void OpenCommon(Node3D shooterNode, RadarTrack preferredTrack)
@@ -438,7 +452,13 @@ public partial class FireMissionPlanner : PanelContainer
         Node3D shooterNode = ActiveShooter;
         NsmSettings ws;
         int ready;
-        if (ShooterHelo != null && IsInstanceValid(ShooterHelo))
+        if (ShooterNmesis != null && IsInstanceValid(ShooterNmesis))
+        {
+            ws = ShooterNmesis.WeaponSettings ?? NsmSettings.Default;
+            ready = ShooterNmesis.ReadyCount;
+            if (ready <= 0) return LaunchCheck.Deny($"No ready {ws.ShortName} canisters on {ShooterNmesis.Name}");
+        }
+        else if (ShooterHelo != null && IsInstanceValid(ShooterHelo))
         {
             if (ShooterHelo.Crashed) return LaunchCheck.Deny($"{ShooterHelo.Name} is destroyed");
             if (ShooterHelo.State != Aircraft.HeloState.Airborne)
@@ -578,9 +598,10 @@ public partial class FireMissionPlanner : PanelContainer
     private void Refresh()
     {
         Node3D shooterNode = ActiveShooter;
+        bool isNmesis = ShooterNmesis != null && IsInstanceValid(ShooterNmesis);
         bool isHelo = ShooterHelo != null && IsInstanceValid(ShooterHelo);
         bool isAircraft = ShooterAircraft != null && IsInstanceValid(ShooterAircraft);
-        var launcher = !isHelo && !isAircraft && Shooter != null && IsInstanceValid(Shooter) ? FindNsmLauncher?.Invoke(Shooter) : null;
+        var launcher = !isNmesis && !isHelo && !isAircraft && Shooter != null && IsInstanceValid(Shooter) ? FindNsmLauncher?.Invoke(Shooter) : null;
         var ws = ActiveSettings;
         bool bol = SelectedLaunchMode == MissileLaunchMode.Bol;
 
@@ -595,13 +616,15 @@ public partial class FireMissionPlanner : PanelContainer
         _terminalRow.Visible = ws.AllowPopUp;
         _hojRow.Visible = ws.AllowHomeOnJam;
 
-        int ready = isHelo
-            ? ShooterHelo.HellfireReady
-            : isAircraft
-                ? ShooterAircraft.Launcher?.ReadyCount ?? 0
-                : (launcher != null ? launcher.Cells.Count(c => !c.Fired && DamageSystem.IsUp(Shooter, c.Launcher)) : 0);
-        int maxCells = isHelo ? ShooterHelo.HellfireMax : isAircraft ? ShooterAircraft.Launcher?.MaxCells ?? 4 : (launcher?.Cells.Count ?? 0);
-        _weaponLbl.Text = isHelo || isAircraft || launcher != null ? $"{ws.ShortName} ({ready} / {maxCells} ready)" : "None fitted";
+        int ready = isNmesis
+            ? ShooterNmesis.ReadyCount
+            : isHelo
+                ? ShooterHelo.HellfireReady
+                : isAircraft
+                    ? ShooterAircraft.Launcher?.ReadyCount ?? 0
+                    : (launcher != null ? launcher.Cells.Count(c => !c.Fired && DamageSystem.IsUp(Shooter, c.Launcher)) : 0);
+        int maxCells = isNmesis ? ShooterNmesis.MaxCells : isHelo ? ShooterHelo.HellfireMax : isAircraft ? ShooterAircraft.Launcher?.MaxCells ?? 4 : (launcher?.Cells.Count ?? 0);
+        _weaponLbl.Text = isNmesis || isHelo || isAircraft || launcher != null ? $"{ws.ShortName} ({ready} / {maxCells} ready)" : "None fitted";
         _salvoSpin.MaxValue = Mathf.Max(ready, 1);
         if (_salvoSpin.Value > _salvoSpin.MaxValue) _salvoSpin.Value = _salvoSpin.MaxValue;
 
@@ -679,6 +702,16 @@ public partial class FireMissionPlanner : PanelContainer
         float bolEnable = SelectedBolEnableDistance;
         float bolDestruct = SelectedBolDestructRange;
         var wps = new List<Vector3>(Waypoints);
+
+        // Land-based NMESIS NSM salvo (auto-elevates NLU +35 deg, opens flaps downward, fires with full LCS FX!)
+        if (ShooterNmesis != null && IsInstanceValid(ShooterNmesis))
+        {
+            WaypointMode = false;
+            Visible = false;
+            ShooterNmesis.QueueFireMission(track, count, wps, seekerOn, launchMode, bolDir, bolEnable, bolDestruct, profile);
+            MissionLaunched?.Invoke(null, launchMode == MissileLaunchMode.Rbl ? track : null, count);
+            return;
+        }
 
         // Helicopter AGM-114R Hellfire salvo
         if (ShooterHelo != null && IsInstanceValid(ShooterHelo))

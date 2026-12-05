@@ -199,6 +199,8 @@ public partial class Missile : Node3D
     }
 
     private bool _inFlight, _airDropped, _vlsPitchOver;
+    /// <summary>When true (land-launched NSM from NMESIS), climbs over island terrain and descends to sea-skim over water.</summary>
+    public bool OverlandTransit;
     private float _dropDuration = 0.9f, _dropTimer;
 
     /// <summary>A missile already in cruise (booster gone, wings out) at a point, heading along dir.</summary>
@@ -636,6 +638,21 @@ public partial class Missile : Node3D
         _aLat = Mathf.MoveToward(_aLat, aCmd, aLimit / 0.6f * dt);       // jerk limit: g ramps in and out
         _psi += _aLat / Mathf.Max(Speed, 30f) * dt;
 
+        // Overland terrain-clearance -> sea-skimming descent for land-based launchers (NMESIS)
+        if (OverlandTransit && !terminal && _lure == DecoyState.None && t >= 0.4f)
+        {
+            Vector3 fwdFlat = new(Mathf.Sin(_psi), 0f, -Mathf.Cos(_psi));
+            float maxLand = -999f;
+            foreach (float look in new[] { 0f, 220f, 550f, 1050f, 1750f })
+            {
+                Vector3 sp = pos + fwdFlat * look;
+                float gh = World.TerrainWorld.SampleGroundHeight(new Vector2(sp.X, sp.Z));
+                if (gh > maxLand) maxLand = gh;
+            }
+            if (maxLand > 0.5f)
+                hOverride = Mathf.Max(140f, maxLand + 85f);
+        }
+
         // vertical: pitch program in boost, then critically damped altitude hold (or Harpoon Pop-Up climb & dive)
         float h = pos.Y;
         float gammaCmd;
@@ -650,8 +667,8 @@ public partial class Missile : Node3D
             gammaCmd = Mathf.Lerp(Mathf.DegToRad(82f), Mathf.DegToRad(-4f), Mathf.SmoothStep(0f, 1f, pFrac));
             if (pFrac >= 1f && _gamma <= Mathf.DegToRad(6f)) _vlsPitchOver = false;
         }
-        else if (hOverride is float hd && t >= 1.6f)
-            gammaCmd = Mathf.Clamp(Mathf.Atan2(hd - h, Speed * 2.5f), Mathf.DegToRad(-5f), Mathf.DegToRad(8f));
+        else if (hOverride is float hd && (t >= 1.6f || OverlandTransit))
+            gammaCmd = Mathf.Clamp(Mathf.Atan2(hd - h, Speed * (OverlandTransit ? 1.6f : 2.5f)), Mathf.DegToRad(-10f), Mathf.DegToRad(OverlandTransit ? 22f : 8f));
         else if (t < 0.3f) gammaCmd = _gamma;
         else if (t < 1.6f)
             gammaCmd = Mathf.Lerp(Mathf.DegToRad(22f), 0f, Mathf.SmoothStep(0f, 1f, (t - 0.3f) / 1.3f));

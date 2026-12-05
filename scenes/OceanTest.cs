@@ -183,6 +183,7 @@ public partial class OceanTest : Node3D
         SetupPointDefence();
         SetupChaff();
         SetupSubmarines();
+        SetupNmesisBattery();
 
         _hud = new Label { Position = new Vector2(16, 12) };
         _hud.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.9f));
@@ -949,5 +950,51 @@ public partial class OceanTest : Node3D
         };
         AddChild(_redSub);
         _ships.Add(_redSub);
+    }
+
+    private void SetupNmesisBattery()
+    {
+        var roads = TerrainWorld.Current?.Roads?.List;
+        if (roads == null || roads.Count == 0) return;
+
+        // Pick a road on one of the further islands (preferring coastal battery roads, else farthest road with >= 18 points)
+        Roads.Road bestRoad = null;
+        float bestScore = -1f;
+        foreach (var r in roads)
+        {
+            if (r.Points == null || r.Points.Count < 18) continue;
+            Vector3 mid = r.Points[r.Points.Count / 2];
+            float distFromOrigin = new Vector2(mid.X, mid.Z).Length();
+            if (distFromOrigin < 2500f) continue; // skip closest shore; place on a further island
+            float score = distFromOrigin;
+            string tag = $"{r.From} {r.To}".ToLowerInvariant();
+            if (tag.Contains("battery") || tag.Contains("missile")) score += 4000f;
+            if (score > bestScore) { bestScore = score; bestRoad = r; }
+        }
+        if (bestRoad == null)
+            bestRoad = roads.OrderByDescending(r => r.Points?.Count ?? 0).FirstOrDefault();
+        if (bestRoad == null || bestRoad.Points.Count < 12) return;
+
+        int midIdx = Mathf.Clamp(bestRoad.Points.Count / 2, 6, bestRoad.Points.Count - 7);
+        int[] offsets = { -5, 0, 5 }; // 20 m convoy spacing along the road (4 m per road point)
+        for (int i = 0; i < 3; i++)
+        {
+            int idx = Mathf.Clamp(midIdx + offsets[i], 1, bestRoad.Points.Count - 2);
+            Vector3 pt = bestRoad.Points[idx];
+            Vector3 dir = (bestRoad.Points[idx + 1] - bestRoad.Points[idx]) with { Y = 0f };
+            float hdg = dir.LengthSquared() > 0.01f ? Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(dir.X, -dir.Z)), 360f) : 0f;
+
+            var nm = new Vehicles.NmesisVehicle
+            {
+                Name = $"NMESIS-{i + 1}",
+                World = this,
+                Side = 0,
+                WeaponSettings = Weapons.NsmSettings.Default,
+            };
+            AddChild(nm);
+            nm.PlaceOnRoad(pt, hdg);
+        }
+        Vector3 bPos = bestRoad.Points[midIdx];
+        GD.Print($"NMESIS Battery (3 vehicles) deployed on far island road '{bestRoad.From} -> {bestRoad.To}' at ({bPos.X:0}, {bPos.Y:0}, {bPos.Z:0})");
     }
 }

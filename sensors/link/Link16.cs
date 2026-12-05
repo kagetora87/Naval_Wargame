@@ -48,6 +48,12 @@ public static class Link16
             return (true, "UP");
         }
 
+        if (unit is Vehicles.NmesisVehicle nm)
+        {
+            if (!nm.Link16Enabled) return (false, "OFF");
+            return (true, "UP");
+        }
+
         return (false, "NO LINK");
     }
 
@@ -64,8 +70,8 @@ public static class Link16
 
         if (rules.RespectRadioHorizon)
         {
-            float ha = a is Aircraft.Aircraft or Aircraft.Helicopter ? Mathf.Max(a.GlobalPosition.Y, 30f) : 25f;
-            float hb = b is Aircraft.Aircraft or Aircraft.Helicopter ? Mathf.Max(b.GlobalPosition.Y, 30f) : 25f;
+            float ha = a is Aircraft.Aircraft or Aircraft.Helicopter ? Mathf.Max(a.GlobalPosition.Y, 30f) : Mathf.Max(a.GlobalPosition.Y + 25f, 25f);
+            float hb = b is Aircraft.Aircraft or Aircraft.Helicopter ? Mathf.Max(b.GlobalPosition.Y, 30f) : Mathf.Max(b.GlobalPosition.Y + 25f, 25f);
             if (dist > VisionRules.Load().Horizon(ha, hb, SightBy.Radar)) return false;
         }
         return true;
