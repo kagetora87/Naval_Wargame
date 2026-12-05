@@ -38,6 +38,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
         public bool Fired;
     }
 
+    private static readonly Dictionary<IThreat, int> _fleetCommitted = new();
     private readonly List<VlsCell> _cells = new();
     private readonly Queue<Track> _queue = new();
     private Sm6Settings _settings;
@@ -110,19 +111,42 @@ public partial class Sm6VlsLauncher : Node, IDefence
         float dt = (float)delta;
         if (_cooldown > 0f) _cooldown -= dt;
 
-        // Aegis automated ThreatPicture engagement (shoot-look-shoot: 2 rounds per incoming ASCM/ASBM)
+        // Aegis Fleet Area Air Defense: scan ALL ThreatPicture.InFlight hostile ASCM/ASBM threats within 240 km!
         if (TargetMode != Sm6TargetMode.HoldFire && Ready > 0)
         {
-            var pic = ThreatPicture.For(Ship);
-            if (pic != null)
+            Vector3 ownPos = Ship.GlobalPosition;
+            foreach (var th in ThreatPicture.InFlight)
             {
-                foreach (var tr in pic.Tracks)
+                if (th == null || !th.ThreatAlive) continue;
+                if (th.ThreatLauncher == Ship) continue;
+                // Ignore friendly outgoing missiles unless actually locked onto a friendly ship
+                bool launchedByFriendly = (th.ThreatSide >= 0 && th.ThreatSide == Ship.Side)
+                    || (th.ThreatLauncher != null && th.ThreatLauncher.Side == Ship.Side);
+                if (launchedByFriendly) continue;
+
+                // Only engage missiles threatening our side (or any hostile missile inside Aegis envelope)
+                if (th.ThreatTarget != null && th.ThreatTarget.Side != Ship.Side) continue;
+
+                float range = ownPos.DistanceTo(th.ThreatPosition);
+                if (range < MinRange || range > MaxRange) continue;
+
+                _fleetCommitted.TryGetValue(th, out int already);
+                if (already >= 2) continue;
+
+                var tr = new Track
                 {
-                    if (!CanEngage(tr) || tr.Committed > 0) continue;
-                    int salvo = Mathf.Min(2, Ready);
-                    tr.Committed += salvo;
-                    for (int i = 0; i < salvo; i++) _queue.Enqueue(tr);
-                }
+                    Threat = th,
+                    Position = th.ThreatPosition,
+                    Velocity = th.ThreatVelocity,
+                    Speed = th.ThreatVelocity.Length(),
+                    Range = range,
+                };
+                if (!CanEngage(tr)) continue;
+
+                int salvo = Mathf.Min(2 - already, Ready);
+                if (salvo <= 0) continue;
+                _fleetCommitted[th] = already + salvo;
+                for (int i = 0; i < salvo; i++) _queue.Enqueue(tr);
             }
         }
 
@@ -134,9 +158,9 @@ public partial class Sm6VlsLauncher : Node, IDefence
                 FireCell(tr, null);
                 _cooldown = Settings.SalvoInterval;
             }
-            else
+            else if (tr.Threat != null && _fleetCommitted.TryGetValue(tr.Threat, out int c))
             {
-                tr.Committed = Mathf.Max(0, tr.Committed - 1);
+                _fleetCommitted[tr.Threat] = Mathf.Max(0, c - 1);
             }
         }
     }
@@ -201,10 +225,11 @@ public partial class Sm6VlsLauncher : Node, IDefence
 
     internal void OnResolved(Sm6Missile m, string outcome)
     {
-        if (m.ThreatTrack != null)
+        if (m.ThreatTrack?.Threat != null && _fleetCommitted.TryGetValue(m.ThreatTrack.Threat, out int c))
         {
-            m.ThreatTrack.Committed = Mathf.Max(0, m.ThreatTrack.Committed - 1);
-            m.ThreatTrack.Resolved++;
+            int next = Mathf.Max(0, c - 1);
+            if (next == 0) _fleetCommitted.Remove(m.ThreatTrack.Threat);
+            else _fleetCommitted[m.ThreatTrack.Threat] = next;
         }
         if (outcome == "hit") Kills++;
     }

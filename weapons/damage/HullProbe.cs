@@ -93,6 +93,17 @@ public static class HullProbe
         var h = Ray(ship, near - dir * 40f, dir, 80f);
         if (h.Ok) return h;
         Vector3 c = ship.GlobalPosition with { Y = near.Y };
-        return Ray(ship, near + (near - c).Normalized() * 30f, c - near, 120f);
+        Vector3 outDir = (near - c).LengthSquared() > 0.25f ? (near - c).Normalized() : -dir;
+        h = Ray(ship, near + outDir * 30f, -outDir, 120f);
+        if (h.Ok) return h;
+        // Fallback 3: aim at mid-hull height (4.5 m) so high/grazing impacts still puncture the real plating!
+        Vector3 mid = ship.GlobalPosition + Vector3.Up * 4.5f;
+        Vector3 flatOut = (near - ship.GlobalPosition) with { Y = 0f };
+        Vector3 sideDir = flatOut.LengthSquared() > 0.25f ? flatOut.Normalized() : (-dir with { Y = 0f }).Normalized();
+        if (sideDir.LengthSquared() < 0.01f) sideDir = Vector3.Right;
+        h = Ray(ship, mid + sideDir * 45f, -sideDir, 120f);
+        if (h.Ok) return h;
+        // Fallback 4: top-down deck strike
+        return Ray(ship, ship.GlobalPosition + Vector3.Up * 35f, Vector3.Down, 60f);
     }
 }
