@@ -22,9 +22,18 @@ public partial class OceanTest
     private void SetupPointDefence()
     {
         Ship own = _ships[Lcs2Index];
-        if (own.Rig == null) return;
-        _ram = new PointDefenceLauncher { Ship = own, World = this, Name = "PointDefence" };
-        AddChild(_ram);
+        if (own.Rig != null)
+        {
+            _ram = new PointDefenceLauncher { Ship = own, World = this, Name = "PointDefence" };
+            AddChild(_ram);
+        }
+        // Also fit working SeaRAM on every other friendly LCS-2 (e.g. LCS_Harpoon)
+        foreach (var sh in _ships)
+        {
+            if (sh == null || sh == own || sh == _nsmTarget || sh.Side != 0 || sh.Rig == null) continue;
+            if (!sh.ModelPath.Contains("lcs2", System.StringComparison.OrdinalIgnoreCase)) continue;
+            AddChild(new PointDefenceLauncher { Ship = sh, World = this, Name = $"PointDefence_{sh.Name}" });
+        }
         if (_nsmTarget?.Rig != null)
         {
             _ramTarget = new PointDefenceLauncher { Ship = _nsmTarget, World = this, Name = "PointDefenceTarget", Enabled = false };

@@ -25,9 +25,18 @@ public partial class OceanTest
     private void SetupChaff()
     {
         Ship own = _ships[Lcs2Index];
-        if (own.Rig == null) return;
-        _chaff = new ChaffLauncher { Ship = own, World = this, Name = "Chaff" };
-        AddChild(_chaff);
+        if (own.Rig != null)
+        {
+            _chaff = new ChaffLauncher { Ship = own, World = this, Name = "Chaff" };
+            AddChild(_chaff);
+        }
+        // Also fit working Chaff on every other friendly LCS-2 (e.g. LCS_Harpoon)
+        foreach (var sh in _ships)
+        {
+            if (sh == null || sh == own || sh == _nsmTarget || sh.Side != 0 || sh.Rig == null) continue;
+            if (!sh.ModelPath.Contains("lcs2", System.StringComparison.OrdinalIgnoreCase)) continue;
+            AddChild(new ChaffLauncher { Ship = sh, World = this, Name = $"Chaff_{sh.Name}" });
+        }
         if (_nsmTarget?.Rig != null)
         {
             _chaffTarget = new ChaffLauncher { Ship = _nsmTarget, World = this, Name = "ChaffTarget", Enabled = false };

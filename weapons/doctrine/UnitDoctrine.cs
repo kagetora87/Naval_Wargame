@@ -201,18 +201,34 @@ public partial class ShipDoctrineController : Node
     }
 
     // ========================================================================= FITTED HARDWARE DISCOVERY
-    public bool HasSm6 => Ship?.GetNodeOrNull<Sm6VlsLauncher>("Sm6Vls") != null;
-    public bool HasSeaRam => FindChildOfType<PointDefenceLauncher>(Ship) != null;
-    public bool HasCiws => FindChildOfType<CiwsMount>(Ship) != null;
-    public bool HasChaff => FindChildOfType<ChaffLauncher>(Ship) != null;
-    public bool HasAecm => FindChildOfType<Jammer>(Ship) != null;
+    public bool HasSm6 => FindSystemForShip<Sm6VlsLauncher>(l => l.Ship == Ship) != null;
+    public bool HasSeaRam => FindSystemForShip<PointDefenceLauncher>(l => l.Ship == Ship) != null;
+    public bool HasCiws => FindSystemForShip<CiwsMount>(l => l.Ship == Ship) != null;
+    public bool HasChaff => FindSystemForShip<ChaffLauncher>(l => l.Ship == Ship) != null;
+    public bool HasAecm => FindJammerForShip() != null;
 
-    private static T FindChildOfType<T>(Node root) where T : Node
+    private T FindSystemForShip<T>(Func<T, bool> predicate) where T : Node
     {
-        if (root == null || !IsInstanceValid(root)) return null;
-        foreach (Node ch in root.GetChildren())
-            if (ch is T typed) return typed;
+        if (Ship == null || !IsInstanceValid(Ship)) return null;
+        // 1. Fast path: direct child of Ship
+        foreach (Node ch in Ship.GetChildren())
+            if (ch is T typed && predicate(typed)) return typed;
+        // 2. Scene-tree path: launchers parented to World (e.g. OceanTest's SeaRAM / ChaffLauncher)
+        Node root = Ship.GetParent() ?? GetTree()?.CurrentScene ?? GetTree()?.Root;
+        if (root != null)
+        {
+            foreach (Node ch in root.GetChildren())
+                if (ch is T typed && predicate(typed)) return typed;
+        }
         return null;
+    }
+
+    private Jammer FindJammerForShip()
+    {
+        if (Ship == null || !IsInstanceValid(Ship)) return null;
+        foreach (var j in Jammer.All)
+            if (GodotObject.IsInstanceValid(j) && j.Ship == Ship) return j;
+        return FindSystemForShip<Jammer>(j => j.Ship == Ship);
     }
 
     public List<FittedDefenceSystem> GetFittedSystems()
@@ -525,7 +541,7 @@ public partial class ShipDoctrineController : Node
         }
 
         // Toggle ship's fitted AECM jammer automatically if AECM is on the doctrine timeline
-        var jammer = FindChildOfType<Jammer>(Ship);
+        var jammer = FindJammerForShip();
         if (jammer != null)
         {
             bool anyAecmRule = preset.CategoryRules.Values.Any(r => r.HasWeapon(WeaponSystemKind.Aecm))
