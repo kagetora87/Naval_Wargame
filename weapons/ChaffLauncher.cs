@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
 using NavalWargame.Ships;
+using NavalWargame.Weapons.Doctrine;
 using F = NavalWargame.Weapons.Fx.Fx;
 
 namespace NavalWargame.Weapons;
@@ -120,9 +121,20 @@ public partial class ChaffLauncher : Node, IDefence
     {
         Now += (float)delta;
         if (Enabled && !_busy && Doctrine != null)
+        {
+            var doc = Ship?.GetNodeOrNull<ShipDoctrineController>("UnitDoctrine");
             foreach (Track t in Picture.Tracks)
             {
-                _rangeQuery = RangeFor(t);
+                if (doc != null && doc.DoctrineActive)
+                {
+                    if (!doc.EvaluateTriggerRange(WeaponSystemKind.Chaff, t.Threat, t.Range, out float docRangeM))
+                        continue;
+                    _rangeQuery = docRangeM;
+                }
+                else
+                {
+                    _rangeQuery = RangeFor(t);
+                }
                 DefenceOrder o = Doctrine(t, this);
                 if (o.Rounds <= 0) continue;
                 t.LastResponse[DefenceName] = Now;
@@ -130,6 +142,7 @@ public partial class ChaffLauncher : Node, IDefence
                 _ = FireSalvo(t, o.Rounds);
                 break;
             }
+        }
         SeductionCheck();
     }
 

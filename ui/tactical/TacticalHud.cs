@@ -34,6 +34,7 @@ public partial class TacticalHud : CanvasLayer
     public MassOrdersPanel MassOrders { get; private set; }
     public ScreenCommanderWindow ScreenCommander { get; private set; }
     public AircraftControlWindow AircraftControl { get; private set; }
+    public DoctrineWindow DoctrineWindow { get; private set; }
     public FireMissionPlanner Planner { get; private set; }
 
     public Ship SelectedOwnShip { get; private set; }
@@ -105,7 +106,12 @@ public partial class TacticalHud : CanvasLayer
         OwnShipConsole.HeloControlRequested += h => { if (h?.HostShip != null) AircraftControl.OpenForShip(h.HostShip, h); };
         OwnShipConsole.FireTorpedoRequested += sub => { if (SelectedTrack != null) sub.Torpedoes?.FireAt(SelectedTrack); };
         OwnShipConsole.FireSm6Requested += sh => { if (SelectedTrack != null) sh.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls")?.FireAtAirTrack(SelectedTrack); };
+        OwnShipConsole.DoctrineRequested += sh => DoctrineWindow.OpenForShip(sh);
         AddChild(OwnShipConsole);
+
+        DoctrineWindow = new DoctrineWindow { Name = "DoctrineWindow" };
+        DoctrineWindow.DoctrineUpdated += () => OwnShipConsole.RefreshNow();
+        AddChild(DoctrineWindow);
 
         AircraftControl = new AircraftControlWindow
         {
@@ -350,7 +356,8 @@ public partial class TacticalHud : CanvasLayer
             }
             if (ke.Keycode == Key.Escape)
             {
-                if (AircraftControl.Visible) AircraftControl.Close();
+                if (DoctrineWindow.Visible) DoctrineWindow.Visible = false;
+                else if (AircraftControl.Visible) AircraftControl.Close();
                 else if (ScreenCommander.Visible) ScreenCommander.Close();
                 else if (PatrolBoxMode) PatrolBoxMode = false;
                 else if (Planner.Visible && Planner.WaypointMode) Planner.ExitWaypointMode();

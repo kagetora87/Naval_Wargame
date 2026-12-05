@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
 using NavalWargame.Ships;
+using NavalWargame.Weapons.Doctrine;
 using F = NavalWargame.Weapons.Fx.Fx;
 
 namespace NavalWargame.Weapons;
@@ -179,9 +180,23 @@ public partial class PointDefenceLauncher : Node, IDefence
 
         // ask the doctrine about every track, nearest arrival first
         if (Enabled && _orders.Count == 0 && Doctrine != null)
+        {
+            var doc = Ship?.GetNodeOrNull<ShipDoctrineController>("UnitDoctrine");
             foreach (Track t in Picture.Tracks)
             {
-                DefenceOrder o = Doctrine(t, this);
+                DefenceOrder o;
+                if (doc != null && doc.DoctrineActive)
+                {
+                    if (t.Range >= MinRange && t.Range <= MaxRange && CanEngage(t)
+                        && doc.EvaluateHardKill(WeaponSystemKind.SeaRam, t.Threat, t.Range, t.Committed, t.Resolved, out int docRounds))
+                        o = new DefenceOrder(docRounds, "unit doctrine");
+                    else
+                        o = DefenceOrder.Hold;
+                }
+                else
+                {
+                    o = Doctrine(t, this);
+                }
                 int n = Mathf.Min(o.Rounds, Ready - _orders.Count);
                 if (n <= 0) continue;
                 for (int i = 0; i < n; i++) _orders.Enqueue(t);
@@ -189,6 +204,7 @@ public partial class PointDefenceLauncher : Node, IDefence
                 GD.Print($"{Mount}: engage track at {t.Range:0} m, {t.Speed:0} m/s ({(t.Fast ? "fast" : "slow")}), salvo {n} ({o.Reason})");
                 break;
             }
+        }
 
         // point the mount: at the ordered track, else at the most urgent track it could engage, else stow
         Track aimAt = _orders.Count > 0 ? _orders.Peek() : null;

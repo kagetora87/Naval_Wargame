@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Godot;
 using NavalWargame.Ships;
 using NavalWargame.Ships.Hulls;
+using NavalWargame.Weapons.Doctrine;
 
 namespace NavalWargame.Sensors.Radar;
 
@@ -40,8 +41,22 @@ public partial class ShipRadar : Node
             _antennas.Add(new Antenna { Mount = m, Timer = RadarModel.Rng.RandfRange(0f, m.Set.ScanPeriod) });
     }
 
-    /// <summary>Is this radar working: ship afloat and its system not knocked out?</summary>
-    public bool Working(RadarFit.Mount m) => Ship != null && !Ship.Sunk && (m.System == "" || DamageSystem.IsUp(Ship, m.System));
+    /// <summary>Is this radar working: ship afloat, its system not knocked out, and not silenced by ARH EMCON?</summary>
+    public bool Working(RadarFit.Mount m)
+    {
+        if (Ship == null || Ship.Sunk || (m.System != "" && !DamageSystem.IsUp(Ship, m.System))) return false;
+        var doc = Ship.GetNodeOrNull<ShipDoctrineController>("UnitDoctrine");
+        if (doc != null && doc.DoctrineActive && doc.EmconSilencedNow)
+        {
+            if (doc.ActiveEmconState == ArhEmconPolicy.FullRadarSilence) return false;
+            if (doc.ActiveEmconState == ArhEmconPolicy.SilenceSearchRadars)
+            {
+                string sn = (m.Set?.ShortName ?? "").ToLowerInvariant();
+                if (!sn.Contains("fc") && !sn.Contains("spg")) return false;
+            }
+        }
+        return true;
+    }
 
     public override void _Process(double delta)
     {

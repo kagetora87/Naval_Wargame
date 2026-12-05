@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using NavalWargame.Sensors.Radar;
 using NavalWargame.Ships;
+using NavalWargame.Weapons.Doctrine;
 using F = NavalWargame.Weapons.Fx.Fx;
 
 namespace NavalWargame.Weapons.Sm6;
@@ -39,6 +40,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
     }
 
     private static readonly Dictionary<IThreat, int> _fleetCommitted = new();
+    private static readonly Dictionary<IThreat, int> _fleetResolved = new();
     private readonly List<VlsCell> _cells = new();
     private readonly Queue<Track> _queue = new();
     private Sm6Settings _settings;
@@ -131,7 +133,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
                 if (range < MinRange || range > MaxRange) continue;
 
                 _fleetCommitted.TryGetValue(th, out int already);
-                if (already >= 2) continue;
+                _fleetResolved.TryGetValue(th, out int resolved);
 
                 var tr = new Track
                 {
@@ -143,7 +145,20 @@ public partial class Sm6VlsLauncher : Node, IDefence
                 };
                 if (!CanEngage(tr)) continue;
 
-                int salvo = Mathf.Min(2 - already, Ready);
+                int salvo;
+                var doc = Ship.GetNodeOrNull<ShipDoctrineController>("UnitDoctrine");
+                if (doc != null && doc.DoctrineActive)
+                {
+                    if (!doc.EvaluateHardKill(WeaponSystemKind.Sm6, th, range, already, resolved, out int docSalvo))
+                        continue;
+                    salvo = Mathf.Min(docSalvo, Ready);
+                }
+                else
+                {
+                    if (already >= 2) continue;
+                    salvo = Mathf.Min(2 - already, Ready);
+                }
+
                 if (salvo <= 0) continue;
                 _fleetCommitted[th] = already + salvo;
                 for (int i = 0; i < salvo; i++) _queue.Enqueue(tr);
@@ -225,11 +240,17 @@ public partial class Sm6VlsLauncher : Node, IDefence
 
     internal void OnResolved(Sm6Missile m, string outcome)
     {
-        if (m.ThreatTrack?.Threat != null && _fleetCommitted.TryGetValue(m.ThreatTrack.Threat, out int c))
+        if (m.ThreatTrack?.Threat != null)
         {
-            int next = Mathf.Max(0, c - 1);
-            if (next == 0) _fleetCommitted.Remove(m.ThreatTrack.Threat);
-            else _fleetCommitted[m.ThreatTrack.Threat] = next;
+            var th = m.ThreatTrack.Threat;
+            if (_fleetCommitted.TryGetValue(th, out int c))
+            {
+                int next = Mathf.Max(0, c - 1);
+                if (next == 0) _fleetCommitted.Remove(th);
+                else _fleetCommitted[th] = next;
+            }
+            _fleetResolved.TryGetValue(th, out int r);
+            _fleetResolved[th] = r + 1;
         }
         if (outcome == "hit") Kills++;
     }

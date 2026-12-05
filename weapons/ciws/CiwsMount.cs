@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using NavalWargame.Ships;
+using NavalWargame.Weapons.Doctrine;
 using F = NavalWargame.Weapons.Fx.Fx;
 
 namespace NavalWargame.Weapons.Ciws;
@@ -183,6 +184,12 @@ public partial class CiwsMount : Node
         float elevErr = Mathf.Abs(desiredElev - _elevDeg);
         bool onTarget = inArc && trainErr < 4.5f && elevErr < 4.5f;
         bool inRange = range >= s.MinFireRange && range <= s.MaxFireRange;
+        if (inRange && _currentThreat != null)
+        {
+            var doc = Ship?.GetNodeOrNull<ShipDoctrineController>("UnitDoctrine");
+            if (doc != null && doc.DoctrineActive)
+                inRange = doc.EvaluateTriggerRange(WeaponSystemKind.Ciws, _currentThreat, range, out _);
+        }
 
         // Real Phalanx electromechanical firing cut-out cam: never fire if the barrel line-of-fire intersects own hull/superstructure!
         bool hullBlocked = false;

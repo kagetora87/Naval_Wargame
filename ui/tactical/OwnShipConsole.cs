@@ -5,6 +5,7 @@ using Godot;
 using NavalWargame.Ships;
 using NavalWargame.Ships.Hulls;
 using NavalWargame.Weapons;
+using NavalWargame.Weapons.Doctrine;
 using S = NavalWargame.Ui.Tactical.TacticalStyle;
 
 namespace NavalWargame.Ui.Tactical;
@@ -32,13 +33,19 @@ public partial class OwnShipConsole : PanelContainer
     public event Action<Aircraft.Helicopter> HeloControlRequested;
     public event Action<Submarine> FireTorpedoRequested;
     public event Action<Ship> FireSm6Requested;
+    public event Action<Ship> DoctrineRequested;
 
     public Ship OwnShip { get; private set; }
     public Aircraft.Aircraft OwnAircraft { get; private set; }
     public Aircraft.Helicopter OwnHelo { get; private set; }
 
     private Label _nameLbl, _classLbl, _hullSummary;
-    private Control _hullSectionBox, _heloInfoBox, _subControlBox, _sm6ControlBox;
+    private Control _hullSectionBox, _heloInfoBox, _subControlBox, _sm6ControlBox, _doctrineControlBox;
+    private OptionButton _doctrinePresetDropdown;
+    private Button _btnDoctrineOpen, _btnDoctrineToggle;
+    private Label _doctrineEmconLbl;
+    private bool _syncingDoctrine;
+    private Ship _builtDoctrineFor;
     private HullCanvas _hullCanvas;
     private GridContainer _systemsGrid;
     private readonly Dictionary<string, Label> _systemPills = new();
@@ -109,11 +116,11 @@ public partial class OwnShipConsole : PanelContainer
         _hullSectionBox = hullBox;
         root.AddChild(hullBox);
 
-        // ---- Equipment health
+        // ---- Equipment health (expanded vertically so more systems are visible at once)
         root.AddChild(S.MakeLabel("EQUIPMENT & SYSTEMS", 10, S.Friendly));
         var sysScroll = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(0, 96),
+            CustomMinimumSize = new Vector2(0, 152),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
         _systemsGrid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -311,6 +318,59 @@ public partial class OwnShipConsole : PanelContainer
         _sm6ControlBox.Visible = false;
         root.AddChild(sm6Box);
 
+        // ---- Unit Self-Defense Doctrine controls (ships only)
+        var docBox = new VBoxContainer();
+        docBox.AddThemeConstantOverride("separation", 4);
+        docBox.AddChild(S.MakeDivider());
+        docBox.AddChild(S.MakeLabel("UNIT SELF-DEFENSE DOCTRINE", 10, S.RouteCyan));
+
+        var docRow = new HBoxContainer();
+        docRow.AddThemeConstantOverride("separation", 4);
+        _btnDoctrineOpen = S.MakeButton("DOCTRINE", S.RouteCyan, primary: true);
+        _btnDoctrineOpen.CustomMinimumSize = new Vector2(78, 24);
+        _btnDoctrineOpen.AddThemeFontSizeOverride("font_size", 10);
+        _btnDoctrineOpen.Pressed += () => { if (OwnShip != null && IsInstanceValid(OwnShip)) DoctrineRequested?.Invoke(OwnShip); };
+
+        _doctrinePresetDropdown = new OptionButton
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(110, 24),
+            FocusMode = FocusModeEnum.None,
+            ClipText = true,
+        };
+        _doctrinePresetDropdown.AddThemeFontSizeOverride("font_size", 10);
+        _doctrinePresetDropdown.ItemSelected += idx =>
+        {
+            if (_syncingDoctrine || OwnShip == null || !IsInstanceValid(OwnShip)) return;
+            var dc = ShipDoctrineController.For(OwnShip);
+            dc?.SetActivePreset((int)idx);
+            Refresh();
+        };
+
+        _btnDoctrineToggle = S.MakeButton("ACTIVE", S.HealthGood, primary: true);
+        _btnDoctrineToggle.CustomMinimumSize = new Vector2(64, 24);
+        _btnDoctrineToggle.AddThemeFontSizeOverride("font_size", 10);
+        _btnDoctrineToggle.Pressed += () =>
+        {
+            if (OwnShip == null || !IsInstanceValid(OwnShip)) return;
+            var dc = ShipDoctrineController.For(OwnShip);
+            if (dc != null) dc.SetDoctrineActive(!dc.DoctrineActive);
+            Refresh();
+        };
+
+        docRow.AddChild(_btnDoctrineOpen);
+        docRow.AddChild(_doctrinePresetDropdown);
+        docRow.AddChild(_btnDoctrineToggle);
+        docBox.AddChild(docRow);
+
+        _doctrineEmconLbl = S.MakeLabel("", 10, S.Unknown);
+        _doctrineEmconLbl.Visible = false;
+        docBox.AddChild(_doctrineEmconLbl);
+
+        _doctrineControlBox = docBox;
+        _doctrineControlBox.Visible = false;
+        root.AddChild(docBox);
+
         root.AddChild(S.MakeDivider());
 
         // ---- Function buttons
@@ -464,6 +524,8 @@ public partial class OwnShipConsole : PanelContainer
         }
     }
 
+    public void RefreshNow() => Refresh();
+
     private void Refresh()
     {
         if (OwnHelo != null)
@@ -473,6 +535,7 @@ public partial class OwnShipConsole : PanelContainer
             _speedControlBox.Visible = false;
             _subControlBox.Visible = false;
             _sm6ControlBox.Visible = false;
+            _doctrineControlBox.Visible = false;
             _heloInfoBox.Visible = true;
             _btnAircraft.Visible = true;
             _btnAircraft.Text = "AIRCRAFT OPS";
@@ -527,6 +590,7 @@ public partial class OwnShipConsole : PanelContainer
             _speedControlBox.Visible = false;
             _subControlBox.Visible = false;
             _sm6ControlBox.Visible = false;
+            _doctrineControlBox.Visible = false;
             _heloInfoBox.Visible = false;
             _btnAircraft.Visible = false;
             _btnHeloShutdown.Visible = false;
@@ -604,6 +668,43 @@ public partial class OwnShipConsole : PanelContainer
                 sm6L.TargetMode != Weapons.Sm6.Sm6TargetMode.HoldFire));
             _btnSm6Fire.Disabled = sm6L.Ready <= 0;
         }
+
+        // Unit Self-Defense Doctrine controls
+        _doctrineControlBox.Visible = !isSub;
+        if (!isSub)
+        {
+            var dc = ShipDoctrineController.For(sh);
+            if (dc != null)
+            {
+                _syncingDoctrine = true;
+                if (_builtDoctrineFor != sh || _doctrinePresetDropdown.ItemCount != dc.Presets.Count)
+                {
+                    _doctrinePresetDropdown.Clear();
+                    for (int i = 0; i < dc.Presets.Count; i++)
+                        _doctrinePresetDropdown.AddItem(dc.Presets[i].Name, i);
+                    _builtDoctrineFor = sh;
+                }
+                if (dc.ActivePresetIndex >= 0 && dc.ActivePresetIndex < _doctrinePresetDropdown.ItemCount)
+                    _doctrinePresetDropdown.Selected = dc.ActivePresetIndex;
+                _syncingDoctrine = false;
+
+                _btnDoctrineToggle.Text = dc.DoctrineActive ? "ACTIVE" : "OFF";
+                _btnDoctrineToggle.AddThemeStyleboxOverride("normal", S.ButtonBox(
+                    dc.DoctrineActive ? S.HealthGood : S.TextMuted,
+                    dc.DoctrineActive));
+
+                if (dc.DoctrineActive && dc.EmconSilencedNow)
+                {
+                    _doctrineEmconLbl.Visible = true;
+                    _doctrineEmconLbl.Text = $"⚠ EMCON ACTIVE ({dc.ActiveEmconThreatName})";
+                }
+                else
+                {
+                    _doctrineEmconLbl.Visible = false;
+                }
+            }
+        }
+
         _btnAircraft.Visible = sh.EmbarkedHelos.Count > 0;
         _btnAircraft.Text = sh.EmbarkedHelos.Count > 0 ? $"AIRCRAFT ({sh.EmbarkedHelos.Count})" : "AIRCRAFT";
         HullState state = sh.Damage?.State;
