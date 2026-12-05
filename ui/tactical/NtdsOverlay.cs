@@ -33,6 +33,8 @@ public partial class NtdsOverlay : Control
     public Func<Vehicles.NmesisVehicle> GetOwnNmesis;
     public Func<Vehicles.JltvVehicle> GetOwnJltv;
     public Func<IReadOnlyList<Vehicles.GroundVehicleBase>> GetSelectedVehicles;
+    public Func<Vector3, float, List<(Vehicles.GroundVehicleBase vehicle, Vector3 worldPos)>> GetGroundFormationPreview;
+    public event Action<Vector3, float> GroundFormationOrdered;
     public Func<RadarTrack> GetSelectedTrack;
     public Func<bool> IsWaypointMode;
     public Func<bool> IsPatrolBoxMode;
@@ -65,6 +67,9 @@ public partial class NtdsOverlay : Control
     private int _hoverWp = -1;
     private bool _draggingPatrol;
     private Vector3 _patrolStart, _patrolCurrent;
+    private bool _draggingGroundForm;
+    private Vector2 _groundFormStartScreen, _groundFormCurScreen;
+    private Vector3 _groundFormAnchor, _groundFormCurWorld;
     private bool _draggingBox;
     private Vector2 _boxStart, _boxCurrent;
     private readonly List<(Ship ship, Vector2 screen)> _shipHits = new();
@@ -106,6 +111,14 @@ public partial class NtdsOverlay : Control
 
         if (@event is InputEventMouseMotion mm)
         {
+            if (_draggingGroundForm)
+            {
+                _groundFormCurScreen = mm.Position;
+                if (ScreenToGroundOrSea(mm.Position, out Vector3 curW))
+                    _groundFormCurWorld = curW;
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (_draggingBox)
             {
                 _boxCurrent = mm.Position;
@@ -136,6 +149,22 @@ public partial class NtdsOverlay : Control
         // Release active box-select, waypoint drag, or patrol box drag
         if (!mb.Pressed)
         {
+            if (mb.ButtonIndex == MouseButton.Right && _draggingGroundForm)
+            {
+                _draggingGroundForm = false;
+                if (_groundFormStartScreen.DistanceTo(mb.Position) > 12f)
+                {
+                    Vector3 d = (_groundFormCurWorld - _groundFormAnchor) with { Y = 0f };
+                    float hdg = d.LengthSquared() > 1f ? Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(d.X, -d.Z)), 360f) : 0f;
+                    GroundFormationOrdered?.Invoke(_groundFormAnchor, hdg);
+                }
+                else
+                {
+                    SeaMoveOrderClicked?.Invoke(_groundFormAnchor, mb.ShiftPressed);
+                }
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (mb.ButtonIndex == MouseButton.Left && _draggingBox)
             {
                 _draggingBox = false;
@@ -210,7 +239,19 @@ public partial class NtdsOverlay : Control
             bool gotMovePt = hasGroundSel ? ScreenToGroundOrSea(click, out Vector3 movePt) : ScreenToSea(click, out movePt);
             if (!inMode && hasSelection && gotMovePt)
             {
-                SeaMoveOrderClicked?.Invoke(movePt, mb.ShiftPressed);
+                if (hasGroundSel)
+                {
+                    // Start RMB-drag formation preview (quick release = normal road/off-road move; drag = oriented formation!)
+                    _draggingGroundForm = true;
+                    _groundFormStartScreen = click;
+                    _groundFormCurScreen = click;
+                    _groundFormAnchor = movePt;
+                    _groundFormCurWorld = movePt;
+                }
+                else
+                {
+                    SeaMoveOrderClicked?.Invoke(movePt, mb.ShiftPressed);
+                }
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -652,6 +693,34 @@ public partial class NtdsOverlay : Control
             bool selected = t == selTrack;
             bool unitCanSee = TrackFiles.CanUnitSeeTrack(activeShooter, t, out string linkSource);
             DrawTrackSymbol(t, est, pt, selected, unitCanSee, linkSource, font);
+        }
+
+        // 5b. Live RMB-drag Ground Formation Ghost Spots (shows exact landing spots & facing direction!)
+        if (_draggingGroundForm && _groundFormStartScreen.DistanceTo(_groundFormCurScreen) > 12f && GetGroundFormationPreview != null)
+        {
+            Vector3 d = (_groundFormCurWorld - _groundFormAnchor) with { Y = 0f };
+            float hdg = d.LengthSquared() > 1f ? Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(d.X, -d.Z)), 360f) : 0f;
+            float rad = Mathf.DegToRad(hdg);
+            Vector3 fwd = new(Mathf.Sin(rad), 0f, -Mathf.Cos(rad));
+
+            if (Project(_groundFormAnchor + Vector3.Up * 1.5f, out Vector2 aPt) && Project(_groundFormCurWorld + Vector3.Up * 1.5f, out Vector2 bPt))
+                DrawDashedLine(aPt, bPt, S.RouteCyan, 1.8f, 8f);
+
+            var slots = GetGroundFormationPreview(_groundFormAnchor, hdg);
+            if (slots != null)
+            {
+                for (int i = 0; i < slots.Count; i++)
+                {
+                    var (veh, wp) = slots[i];
+                    if (!Project(wp + Vector3.Up * 1.0f, out Vector2 sp)) continue;
+                    Color sc = veh is Vehicles.JltvVehicle ? S.HealthGood : S.RouteCyan;
+                    DrawCircle(sp, 7f, new Color(sc.R, sc.G, sc.B, 0.25f));
+                    DrawArc(sp, 7f, 0f, Mathf.Tau, 16, sc, 2.0f, true);
+                    if (Project(wp + fwd * 10f + Vector3.Up * 1.0f, out Vector2 tip))
+                        DrawLine(sp, tip, sc, 2.0f, true);
+                    DrawString(font, sp + new Vector2(10, 4), $"#{i + 1} {veh.Name}", HorizontalAlignment.Left, -1, 10, sc);
+                }
+            }
         }
 
         // 5. Drag-select marquee box

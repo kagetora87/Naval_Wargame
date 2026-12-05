@@ -35,6 +35,7 @@ public partial class TacticalHud : CanvasLayer
     public ScreenCommanderWindow ScreenCommander { get; private set; }
     public AircraftControlWindow AircraftControl { get; private set; }
     public DoctrineWindow DoctrineWindow { get; private set; }
+    public ConvoyLeaderWindow ConvoyLeader { get; private set; }
     public FireMissionPlanner Planner { get; private set; }
 
     public Ship SelectedOwnShip { get; private set; }
@@ -63,6 +64,7 @@ public partial class TacticalHud : CanvasLayer
             GetOwnNmesis = () => SelectedOwnNmesis,
             GetOwnJltv = () => SelectedOwnJltv,
             GetSelectedVehicles = () => SelectedOwnVehicles,
+            GetGroundFormationPreview = (anchor, hdg) => ConvoyLeader?.ComputeWorldFormationSlots(anchor, hdg, SelectedOwnVehicles),
             GetSelectedTrack = () => SelectedTrack,
             IsWaypointMode = () => Planner.Visible && Planner.WaypointMode,
             IsPatrolBoxMode = () => PatrolBoxMode,
@@ -85,6 +87,7 @@ public partial class TacticalHud : CanvasLayer
         Overlay.TrackClicked += SelectTrack;
         Overlay.SeaWaypointClicked += pt => { if (Planner.AddWaypoint(pt)) UiSfx.PlayWaypoint(this); };
         Overlay.SeaMoveOrderClicked += OnMoveOrder;
+        Overlay.GroundFormationOrdered += OnGroundFormationOrdered;
         Overlay.PatrolBoxDefined += OnPatrolBoxDefined;
         Overlay.WaypointDragged += (idx, pt) => Planner.MoveWaypoint(idx, pt);
         Overlay.WaypointRemoved += idx => Planner.RemoveWaypoint(idx);
@@ -119,11 +122,15 @@ public partial class TacticalHud : CanvasLayer
         OwnShipConsole.FireTorpedoRequested += sub => { if (SelectedTrack != null) sub.Torpedoes?.FireAt(SelectedTrack); };
         OwnShipConsole.FireSm6Requested += sh => { if (SelectedTrack != null) sh.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls")?.FireAtAirTrack(SelectedTrack); };
         OwnShipConsole.DoctrineRequested += sh => DoctrineWindow.OpenForShip(sh);
+        OwnShipConsole.ConvoyLeaderRequested += OpenConvoyLeader;
         AddChild(OwnShipConsole);
 
         DoctrineWindow = new DoctrineWindow { Name = "DoctrineWindow" };
         DoctrineWindow.DoctrineUpdated += () => OwnShipConsole.RefreshNow();
         AddChild(DoctrineWindow);
+
+        ConvoyLeader = new ConvoyLeaderWindow { Name = "ConvoyLeaderWindow" };
+        AddChild(ConvoyLeader);
 
         AircraftControl = new AircraftControlWindow
         {
@@ -336,25 +343,29 @@ public partial class TacticalHud : CanvasLayer
 
     private void OnMoveOrder(Vector3 seaPt, bool append)
     {
-        // Multi-vehicle convoy move order: stagger destinations cleanly along the approach vector (16 m spacing)
+        // Multi-vehicle convoy move order: if clicked on/near a road, EVERY vehicle stays strictly ON THE CURVED ROAD in convoy order!
         if (SelectedOwnVehicles.Count >= 2)
         {
-            Vector3 avgPos = Vector3.Zero;
-            int cnt = 0;
-            foreach (var v in SelectedOwnVehicles)
-                if (v != null && IsInstanceValid(v) && !v.Destroyed) { avgPos += v.GlobalPosition; cnt++; }
-            if (cnt > 0) avgPos /= cnt;
-            Vector3 approachDir = (seaPt - avgPos) with { Y = 0f };
-            Vector3 backDir = approachDir.LengthSquared() > 1f ? -approachDir.Normalized() : Vector3.Back;
-            bool anyOk = false;
-            for (int i = 0; i < SelectedOwnVehicles.Count; i++)
+            var convoyOrdered = ConvoyLeader.GetOrderedVehicles(SelectedOwnVehicles);
+            if (Vehicles.GroundVehicleBase.IsNearRoad(seaPt, 4.5f, out Vector3 roadPt))
             {
-                var v = SelectedOwnVehicles[i];
-                if (v == null || !IsInstanceValid(v) || v.Destroyed) continue;
-                Vector3 slotDest = seaPt + backDir * (i * 16f);
-                if (v.OrderDriveTo(slotDest)) anyOk = true;
+                bool anyOk = false;
+                for (int i = 0; i < convoyOrdered.Count; i++)
+                {
+                    var path = Vehicles.GroundVehicleBase.BuildConvoyRoadPath(convoyOrdered[i].GlobalPosition, roadPt, i * ConvoyLeader.SpacingMeters);
+                    if (path != null && convoyOrdered[i].OrderFollowRoadPath(path)) anyOk = true;
+                }
+                if (anyOk) UiSfx.PlayMoveConfirm(this);
+                return;
             }
-            if (anyOk) UiSfx.PlayMoveConfirm(this);
+
+            // Off-road click: form up in the chosen ConvoyLeader pattern facing the approach heading
+            Vector3 avgPos = Vector3.Zero;
+            foreach (var v in convoyOrdered) avgPos += v.GlobalPosition;
+            if (convoyOrdered.Count > 0) avgPos /= convoyOrdered.Count;
+            Vector3 approach = (seaPt - avgPos) with { Y = 0f };
+            float hdg = approach.LengthSquared() > 1f ? Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(approach.X, -approach.Z)), 360f) : convoyOrdered[0].HeadingDeg;
+            OnGroundFormationOrdered(seaPt, hdg);
             return;
         }
 
@@ -400,6 +411,30 @@ public partial class TacticalHud : CanvasLayer
         if (!ordered) return;
         if (append) UiSfx.PlayWaypoint(this);
         else UiSfx.PlayMoveConfirm(this);
+    }
+
+    private void OpenConvoyLeader()
+    {
+        var list = SelectedOwnVehicles.Count >= 2
+            ? SelectedOwnVehicles
+            : Vehicles.JltvVehicle.All.Cast<Vehicles.GroundVehicleBase>()
+                .Concat(Vehicles.NmesisVehicle.All.Cast<Vehicles.GroundVehicleBase>())
+                .Where(v => v != null && IsInstanceValid(v) && !v.Destroyed && v.Side == 0)
+                .ToList();
+        if (list.Count == 0) return;
+        ConvoyLeader.OpenForVehicles(list);
+    }
+
+    private void OnGroundFormationOrdered(Vector3 anchorWorld, float headingDeg)
+    {
+        if (SelectedOwnVehicles.Count == 0) return;
+        var slots = ConvoyLeader.ComputeWorldFormationSlots(anchorWorld, headingDeg, SelectedOwnVehicles);
+        bool anyOk = false;
+        foreach (var (veh, slotPos) in slots)
+        {
+            if (veh.OrderDriveTo(slotPos, headingDeg)) anyOk = true;
+        }
+        if (anyOk) UiSfx.PlayMoveConfirm(this);
     }
 
     private void OnPatrolBoxDefined(Vector3 cornerA, Vector3 cornerB)
@@ -482,6 +517,7 @@ public partial class TacticalHud : CanvasLayer
             if (ke.Keycode == Key.Escape)
             {
                 if (DoctrineWindow.Visible) DoctrineWindow.Visible = false;
+                else if (ConvoyLeader.Visible) ConvoyLeader.Visible = false;
                 else if (AircraftControl.Visible) AircraftControl.Close();
                 else if (ScreenCommander.Visible) ScreenCommander.Close();
                 else if (PatrolBoxMode) PatrolBoxMode = false;

@@ -37,6 +37,7 @@ public partial class OwnShipConsole : PanelContainer
     public event Action<Submarine> FireTorpedoRequested;
     public event Action<Ship> FireSm6Requested;
     public event Action<Ship> DoctrineRequested;
+    public event Action ConvoyLeaderRequested;
 
     public Ship OwnShip { get; private set; }
     public Aircraft.Aircraft OwnAircraft { get; private set; }
@@ -264,7 +265,11 @@ public partial class OwnShipConsole : PanelContainer
         nmRow.AddChild(_btnNmesisDeploy);
         nmRow.AddChild(_btnNmesisLights);
         nmBox.AddChild(nmRow);
-        _nmesisAlertLbl = S.MakeLabel("RMB on island: Drive along roads", 10, S.TextMuted);
+        var btnNmConvoy = S.MakeButton("CONVOY LEADER (FORMATION)", S.HealthGood);
+        btnNmConvoy.AddThemeFontSizeOverride("font_size", 10);
+        btnNmConvoy.Pressed += () => ConvoyLeaderRequested?.Invoke();
+        nmBox.AddChild(btnNmConvoy);
+        _nmesisAlertLbl = S.MakeLabel("RMB road: Convoy · RMB drag: Aim formation", 10, S.TextMuted);
         _nmesisAlertLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         nmBox.AddChild(_nmesisAlertLbl);
         _nmesisControlBox = nmBox;
@@ -293,6 +298,11 @@ public partial class OwnShipConsole : PanelContainer
         _btnJltvMount.AddThemeFontSizeOverride("font_size", 10);
         _btnJltvMount.Pressed += () => { OwnJltv?.CycleMountConfig(); Refresh(); };
         jlBox.AddChild(_btnJltvMount);
+
+        var btnJlConvoy = S.MakeButton("CONVOY LEADER (FORMATION)", S.HealthGood, primary: true);
+        btnJlConvoy.AddThemeFontSizeOverride("font_size", 10);
+        btnJlConvoy.Pressed += () => ConvoyLeaderRequested?.Invoke();
+        jlBox.AddChild(btnJlConvoy);
 
         _jltvAlertLbl = S.MakeLabel("Must stay within 1 km of NMESIS to authorize firing.", 10, S.TextMuted);
         _jltvAlertLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;

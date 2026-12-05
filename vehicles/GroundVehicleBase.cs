@@ -34,6 +34,8 @@ public abstract partial class GroundVehicleBase : Node3D
 
     public readonly List<Vector3> DriveRoute = new();
     public int RouteIndex { get; protected set; }
+    /// <summary>Optional final facing heading (deg) to align to on arrival (set by RMB-drag formation).</summary>
+    public float? FinalHeadingDeg { get; protected set; }
 
     public Vector3 Forward => new(Mathf.Sin(Mathf.DegToRad(HeadingDeg)), 0f, -Mathf.Cos(Mathf.DegToRad(HeadingDeg)));
 
@@ -249,7 +251,9 @@ public abstract partial class GroundVehicleBase : Node3D
     }
 
     // ========================================================================= HYBRID ROAD + OFF-ROAD PATHFINDING
-    public virtual bool OrderDriveTo(Vector3 destWorld)
+    public virtual bool OrderDriveTo(Vector3 destWorld) => OrderDriveTo(destWorld, null, false);
+
+    public bool OrderDriveTo(Vector3 destWorld, float? finalHeadingDeg, bool forceRoadOnly = false)
     {
         if (Destroyed) return false;
         float destH = TerrainWorld.SampleGroundHeight(new Vector2(destWorld.X, destWorld.Z));
@@ -261,8 +265,8 @@ public abstract partial class GroundVehicleBase : Node3D
 
         // Snap destination to road if clicked on or within 2 m of a road!
         bool snappedToRoad = TryFindNearestRoadPoint(destWorld, out Vector3 roadSnapPt, out float distToRoad);
-        Vector3 finalDest = (snappedToRoad && distToRoad <= RoadSnapRadiusM) ? roadSnapPt : destWorld;
-        bool destOnRoad = snappedToRoad && distToRoad <= RoadSnapRadiusM + 2.5f;
+        Vector3 finalDest = (forceRoadOnly || (snappedToRoad && distToRoad <= RoadSnapRadiusM)) && snappedToRoad ? roadSnapPt : destWorld;
+        bool destOnRoad = forceRoadOnly || (snappedToRoad && distToRoad <= RoadSnapRadiusM + 2.5f);
 
         var path = BuildHybridPath(GlobalPosition, finalDest, destOnRoad);
         if (path == null || path.Count < 2)
@@ -271,6 +275,7 @@ public abstract partial class GroundVehicleBase : Node3D
             return false;
         }
 
+        FinalHeadingDeg = finalHeadingDeg;
         DriveRoute.Clear();
         DriveRoute.AddRange(path);
         RouteIndex = 1;
@@ -278,6 +283,66 @@ public abstract partial class GroundVehicleBase : Node3D
             ? $"Driving along road ({RouteLengthMeters(path):0} m)."
             : $"Driving to off-road point ({RouteLengthMeters(path):0} m · 20% slower off-road).";
         return true;
+    }
+
+    /// <summary>Assigns an explicit pre-built road convoy path (keeps every vehicle strictly on the road in convoy order!).</summary>
+    public bool OrderFollowRoadPath(List<Vector3> path, float? finalHeadingDeg = null)
+    {
+        if (Destroyed || path == null || path.Count < 2) return false;
+        FinalHeadingDeg = finalHeadingDeg;
+        DriveRoute.Clear();
+        DriveRoute.AddRange(path);
+        RouteIndex = 1;
+        LastAlert = $"Road convoy march ({RouteLengthMeters(path):0} m).";
+        return true;
+    }
+
+    /// <summary>Returns true if <paramref name="pos"/> is on or within <paramref name="maxDistM"/> of a road.</summary>
+    public static bool IsNearRoad(Vector3 pos, float maxDistM, out Vector3 roadPt)
+    {
+        bool ok = TryFindNearestRoadPoint(pos, out roadPt, out float d);
+        return ok && d <= maxDistM;
+    }
+
+    /// <summary>
+    /// Computes an ordered road-convoy path for a lead vehicle to <paramref name="destWorld"/>,
+    /// then trims back along the curved road polyline by <paramref name="distBackMeters"/> for trailing vehicles!
+    /// </summary>
+    public static List<Vector3> BuildConvoyRoadPath(Vector3 start, Vector3 destWorld, float distBackMeters)
+    {
+        bool snapped = TryFindNearestRoadPoint(destWorld, out Vector3 roadDest, out _);
+        if (!snapped) return null;
+        var full = BuildHybridPath(start, roadDest, preferRoad: true);
+        if (full == null || full.Count < 2) return null;
+        if (distBackMeters <= 0.5f) return full;
+
+        // Walk backward from the end of the road path by distBackMeters so trailing vehicles stop ON the curved road!
+        float remain = distBackMeters;
+        int cutIdx = full.Count - 1;
+        Vector3 stopPt = full[^1];
+        for (int i = full.Count - 1; i >= 1; i--)
+        {
+            float seg = new Vector2(full[i].X - full[i - 1].X, full[i].Z - full[i - 1].Z).Length();
+            if (seg >= remain && seg > 0.01f)
+            {
+                float t = remain / seg;
+                stopPt = full[i].Lerp(full[i - 1], t);
+                float sy = SampleDriveSurfaceHeight(new Vector2(stopPt.X, stopPt.Z), out _);
+                if (sy > -100f) stopPt.Y = sy;
+                cutIdx = i;
+                remain = 0f;
+                break;
+            }
+            remain -= seg;
+            cutIdx = i - 1;
+        }
+
+        if (remain > 0f || cutIdx <= 0)
+            return new List<Vector3> { start, full[Mathf.Min(1, full.Count - 1)] };
+
+        var trimmed = full.GetRange(0, cutIdx);
+        trimmed.Add(stopPt);
+        return trimmed;
     }
 
     private static float RouteLengthMeters(List<Vector3> pts)
@@ -294,6 +359,22 @@ public abstract partial class GroundVehicleBase : Node3D
         {
             Speed = Mathf.MoveToward(Speed, 0f, 9f * dt);
             SteerRad = Mathf.MoveToward(SteerRad, 0f, 2.5f * dt);
+            // Smoothly finish rotating to RMB-drag formation heading if specified
+            if (FinalHeadingDeg.HasValue && CanDriveNow)
+            {
+                float err = Mathf.PosMod(FinalHeadingDeg.Value - HeadingDeg + 180f, 360f) - 180f;
+                if (Mathf.Abs(err) > 1.5f)
+                {
+                    HeadingDeg = Mathf.PosMod(HeadingDeg + Mathf.Clamp(err, -55f * dt, 55f * dt), 360f);
+                    AlignToTerrain();
+                }
+                else
+                {
+                    HeadingDeg = FinalHeadingDeg.Value;
+                    FinalHeadingDeg = null;
+                    AlignToTerrain();
+                }
+            }
             ApplyWheelTransforms(Speed * dt);
             UpdateDrivingAudio(dt, false);
             return;
