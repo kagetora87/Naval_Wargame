@@ -1,55 +1,228 @@
-"""
-Procedural Blender generator for:
-  1. AGM-114R Hellfire missile       -> assets/weapons/hellfire/hellfire.gltf
-  2. Mk 54 Lightweight Torpedo       -> assets/weapons/mk54/mk54.gltf
-  3. Sikorsky MH-60R Seahawk         -> assets/aircraft/mh60r/mh60r.gltf
-     - Articulated MainRotor + Blade_1..4 (folding), TailFold + TailRotor, FlirTurret
-     - Hardpoint empties: Pylon_L1, Pylon_L2, Pylon_R1, Pylon_R2, DoorGun_Mount
-     - Wheels resting flush at Z=0 (Godot Y=0) for LCS-2 and DDG-51 flight decks.
+"""Sikorsky MH-60R Seahawk ("Romeo") — High-craft lofted geometry + 2048x2048 PBR textures.
 
-Run:
-  D:/Blender/blender.exe --background --python D:/Naval Wargame/tools/blender/mh60r/build_mh60r.py
+Real-world dimensions (exact scale, 1 unit = 1 m):
+  Main rotor diameter: 16.36 m (radius 8.18 m, 4 NACA airfoil swept-tip blades, articulated Blade_1..4)
+  Tail rotor diameter:  3.35 m (radius 1.67 m, 4 airfoil blades canted 20 deg on starboard pylon)
+  Operating length:    19.76 m (fuselage nose +5.85 m to tail rotor tip -10.8 m)
+  Folded length:       12.50 m (TailFold hinged at Y=-6.65 m, Blade_1..4 fold aft)
+  Height:               5.10 m (wheels resting flush at Z=0.0 for LCS-2 & DDG-51 flight decks)
+
+Mission equipment:
+  - AN/APS-153(V) circular chin maritime radar radome
+  - AN/AAS-44C(V) nose FLIR/laser multi-spectral turret (FlirTurret)
+  - 25-tube port sonobuoy launcher (5x5 visible tube array) + belly AN/AQS-22 dipping sonar well
+  - AN/ALQ-210 ESM cheek pods, AN/ALE-47 flare dispensers, SATCOM dome, HF towel-bar antenna, rescue hoist
+  - Twin T700-GE-401C sculpted nacelles with metallic intake lips & louvered HIRSS exhaust suppressors
+  - Flush sculpted multi-pane cockpit canopy with mullions, interior glare shield & seats, open starboard doorway
+    with sliding door parked aft on rails + DoorGun_Mount empty for real M240D & CrewFigure gunner
+  - 4 detachable ordnance hardpoints (Pylon_L1, Pylon_L2, Pylon_R1, Pylon_R2) using real in-game
+    light_missile.gltf (Hellfire) and mk54.gltf (Mk 54 Lightweight Torpedo).
+
+Coordinate convention: Blender +Y nose forward, +Z up -> glTF export (export_yup=True) gives Godot -Z forward, +Y up.
 """
 import math
 import os
 import bpy
 import bmesh
+import numpy as np
 from mathutils import Vector, Matrix, Euler
 
-ROOT_DIR = r"D:\Naval Wargame"
-MH60_DIR = os.path.join(ROOT_DIR, "assets", "aircraft", "mh60r")
-HELLFIRE_DIR = os.path.join(ROOT_DIR, "assets", "weapons", "hellfire")
-MK54_DIR = os.path.join(ROOT_DIR, "assets", "weapons", "mk54")
+ROOT = r"D:\Naval Wargame"
+MH60_DIR = os.path.join(ROOT, "assets", "aircraft", "mh60r")
+TEX_DIR = os.path.join(MH60_DIR, "textures")
+MK54_DIR = os.path.join(ROOT, "assets", "weapons", "mk54")
+LIGHT_MISSILE_GLTF = os.path.join(ROOT, "assets", "weapons", "light_missile", "light_missile.gltf")
 ARTIFACT_DIR = r"C:\Users\kaget\.gemini\antigravity\brain\b948ef4d-380a-4f3b-aa6d-251d56f230ac"
 
-for d in (MH60_DIR, os.path.join(MH60_DIR, "textures"), HELLFIRE_DIR, MK54_DIR):
+for d in (MH60_DIR, TEX_DIR, MK54_DIR):
     os.makedirs(d, exist_ok=True)
 
 
+# ================================================================ 2048x2048 PBR Texture Generation
+def save_png(arr, path, srgb=True):
+    h, w = arr.shape[:2]
+    rgba = np.concatenate([arr, np.ones((h, w, 1), np.float32)], axis=-1) if arr.shape[2] == 3 else arr.astype(np.float32)
+    flat = np.clip(rgba[::-1], 0.0, 1.0).astype(np.float32).ravel()
+    img = bpy.data.images.new("_tmp_mh60_tex", width=w, height=h, alpha=(arr.shape[2] == 4))
+    img.colorspace_settings.name = "sRGB" if srgb else "Non-Color"
+    img.pixels.foreach_set(flat)
+    img.update()
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+
+
+def fbm_noise(h, w, seed, grids=(8, 24, 64, 128)):
+    acc = np.zeros((h, w), np.float32)
+    amp, tot = 1.0, 0.0
+    for idx, g in enumerate(grids):
+        rng = np.random.default_rng(seed + idx * 31)
+        pts = rng.random((g + 1, g + 1), dtype=np.float32)
+        ys = np.linspace(0, g - 1e-4, h)
+        xs = np.linspace(0, g - 1e-4, w)
+        y0 = np.floor(ys).astype(int)
+        x0 = np.floor(xs).astype(int)
+        fy = (ys - y0)[:, None]
+        fx = (xs - x0)[None, :]
+        fy = fy * fy * (3 - 2 * fy)
+        fx = fx * fx * (3 - 2 * fx)
+        v = ((pts[y0[:, None], x0[None, :]] * (1 - fx) + pts[y0[:, None], x0[None, :] + 1] * fx) * (1 - fy)
+             + (pts[y0[:, None] + 1, x0[None, :]] * (1 - fx) + pts[y0[:, None] + 1, x0[None, :] + 1] * fx) * fy)
+        acc += v * amp
+        tot += amp
+        amp *= 0.48
+    return acc / tot
+
+
+def normal_from_height(hgt, strength=2.6):
+    gy, gx = np.gradient(hgt)
+    n = np.dstack([-gx * strength, gy * strength, np.ones_like(hgt, np.float32)])
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    return n * 0.5 + 0.5
+
+
+def generate_textures():
+    W, H = 2048, 2048
+    n = fbm_noise(H, W, 601, (10, 28, 72, 160))
+    n2 = fbm_noise(H, W, 733, (16, 48, 128))
+    u = np.linspace(0, 1, W)[None, :]   # 0 = tail, 1 = nose
+    v = np.linspace(0, 1, H)[:, None]   # 0 = belly, 0.25 = stbd, 0.5 = top, 0.75 = port, 1.0 = belly
+
+    # Authentic US Navy tactical two-tone haze grey: FS 36320 upper (~0.36,0.40,0.43), FS 36375 lower (~0.47,0.50,0.53)
+    top_mask = np.clip(1.0 - np.abs(v - 0.5) / 0.28, 0.0, 1.0)
+    top_mask = top_mask * top_mask * (3 - 2 * top_mask)
+
+    alb = np.empty((H, W, 3), np.float32)
+    alb[..., 0] = (0.46 - 0.11 * top_mask) + 0.045 * (n - 0.5)
+    alb[..., 1] = (0.49 - 0.10 * top_mask) + 0.045 * (n - 0.5)
+    alb[..., 2] = (0.52 - 0.09 * top_mask) + 0.045 * (n - 0.5)
+
+    hgt = (n2 - 0.5) * 0.08
+    rough = 0.44 + 0.14 * n - 0.06 * top_mask
+    metal = np.full((H, W), 0.12, np.float32)
+    ao = np.ones((H, W), np.float32)
+
+    # Panel seams (longitudinal stringers + circumferential fuselage frames)
+    for uf in np.linspace(0.06, 0.94, 24):
+        d = np.abs(u - uf)
+        m = np.exp(-(d / 0.00085) ** 2)
+        hgt -= 0.22 * m
+        alb *= (1.0 - 0.16 * m)[..., None]
+        ao *= (1.0 - 0.12 * m)
+        rough += 0.10 * m
+
+    for vf in np.linspace(0.05, 0.95, 16):
+        d = np.abs(v - vf)
+        m = np.exp(-(d / 0.00085) ** 2)
+        hgt -= 0.18 * m
+        alb *= (1.0 - 0.13 * m)[..., None]
+        ao *= (1.0 - 0.08 * m)
+
+    # Subtle panel-to-panel tonal variation (real naval salt-air touch-up patches)
+    cell_u = np.floor(u * 24).astype(int)
+    cell_v = np.floor(v * 16).astype(int)
+    rng_p = np.random.default_rng(602)
+    patch = rng_p.uniform(-0.022, 0.022, (17, 25)).astype(np.float32)
+    alb += patch[cell_v, cell_u][..., None]
+
+    # Rivet rows beside panel seams
+    riv_u = np.sin(u * 24 * math.pi * 12) ** 16
+    riv_v = np.sin(v * 16 * math.pi * 10) ** 16
+    riv_mask = (np.abs(np.sin(u * 24 * math.pi)) < 0.06) * riv_v + (np.abs(np.sin(v * 16 * math.pi)) < 0.06) * riv_u
+    hgt += 0.05 * np.clip(riv_mask, 0.0, 1.0)
+    alb *= (1.0 - 0.04 * np.clip(riv_mask, 0.0, 1.0))[..., None]
+
+    # Exhaust soot streaks aft of HIRSS nacelles (u in 0.22..0.46, upper sides v near 0.36 and 0.64)
+    soot_u = np.clip((u - 0.18) / 0.24, 0.0, 1.0) * np.clip((0.48 - u) / 0.08, 0.0, 1.0)
+    soot_v = np.exp(-((v - 0.38) / 0.045) ** 2) + np.exp(-((v - 0.62) / 0.045) ** 2)
+    soot = np.clip(soot_u * soot_v * (0.65 + 0.55 * n2), 0.0, 0.72)
+    alb *= (1.0 - 0.55 * soot)[..., None]
+    rough = np.clip(rough + 0.28 * soot, 0.15, 0.95)
+
+    # Matte anti-glare black nose deck in front of windshield (u > 0.80, top v near 0.5)
+    ag = np.clip((u - 0.78) / 0.03, 0.0, 1.0) * np.clip((0.97 - u) / 0.03, 0.0, 1.0) * np.clip(1.0 - np.abs(v - 0.5) / 0.075, 0.0, 1.0)
+    alb = alb * (1.0 - ag)[..., None] + np.array([0.07, 0.08, 0.09], np.float32) * ag[..., None]
+    rough = rough * (1.0 - ag) + 0.82 * ag
+
+    # Non-skid dark walkways on upper cabin deck (u in 0.42..0.72, v near 0.46..0.54)
+    walk = np.clip((u - 0.42) / 0.015, 0.0, 1.0) * np.clip((0.72 - u) / 0.015, 0.0, 1.0) * np.clip(1.0 - np.abs(v - 0.5) / 0.05, 0.0, 1.0)
+    alb = alb * (1.0 - 0.65 * walk)[..., None] + np.array([0.14, 0.15, 0.16], np.float32) * (0.65 * walk)[..., None]
+    rough = rough * (1.0 - walk) + 0.88 * walk
+
+    # Subtle grime under belly
+    belly = np.clip(1.0 - np.minimum(v, 1.0 - v) / 0.14, 0.0, 1.0)
+    alb *= (1.0 - 0.14 * belly * (0.5 + n))[..., None]
+    ao *= (1.0 - 0.15 * belly)
+
+    # Save PBR maps (ORM: R=AO, G=Roughness, B=Metallic)
+    alb_path = os.path.join(TEX_DIR, "mh60r_airframe_albedo.png")
+    nrm_path = os.path.join(TEX_DIR, "mh60r_airframe_normal.png")
+    orm_path = os.path.join(TEX_DIR, "mh60r_airframe_orm.png")
+    save_png(alb, alb_path, srgb=True)
+    save_png(normal_from_height(hgt, 2.8), nrm_path, srgb=False)
+    save_png(np.dstack([np.clip(ao, 0.2, 1.0), np.clip(rough, 0.12, 0.96), np.clip(metal, 0.0, 1.0)]), orm_path, srgb=False)
+    return alb_path, nrm_path, orm_path
+
+
+# ================================================================ Scene & Material Helpers
 def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def make_mat(name, color, roughness=0.55, metallic=0.1, emission=None):
+def make_pbr_mat(name, alb_path, nrm_path, orm_path):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+
+    def img_node(path, colorspace):
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(path)
+        n.image.colorspace_settings.name = colorspace
+        return n
+
+    t_alb = img_node(alb_path, "sRGB")
+    t_nrm = img_node(nrm_path, "Non-Color")
+    t_orm = img_node(orm_path, "Non-Color")
+
+    nt.links.new(t_alb.outputs["Color"], bsdf.inputs["Base Color"])
+
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(t_orm.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+    nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
+
+    nmap = nt.nodes.new("ShaderNodeNormalMap")
+    nmap.inputs["Strength"].default_value = 0.85
+    nt.links.new(t_nrm.outputs["Color"], nmap.inputs["Color"])
+    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def make_mat(name, color, roughness=0.45, metallic=0.15, emission=None, alpha=1.0):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes.get("Principled BSDF")
     bsdf.inputs["Base Color"].default_value = (*color, 1.0)
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
+    if alpha < 0.99:
+        bsdf.inputs["Alpha"].default_value = alpha
     if emission:
         bsdf.inputs["Emission Color"].default_value = (*emission, 1.0)
-        bsdf.inputs["Emission Strength"].default_value = 0.6
+        bsdf.inputs["Emission Strength"].default_value = 1.1
     return mat
 
 
-def add_obj(name, bm, mat, parent=None, loc=(0, 0, 0), rot=(0, 0, 0)):
+def add_obj(name, bm, mat, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), smooth=True):
     mesh = bpy.data.meshes.new(name)
     bm.normal_update()
     bm.to_mesh(mesh)
     bm.free()
-    for p in mesh.polygons:
-        p.use_smooth = True
+    if smooth:
+        for p in mesh.polygons:
+            p.use_smooth = True
     obj = bpy.data.objects.new(name, mesh)
     obj.data.materials.append(mat)
     bpy.context.collection.objects.link(obj)
@@ -62,7 +235,7 @@ def add_obj(name, bm, mat, parent=None, loc=(0, 0, 0), rot=(0, 0, 0)):
 
 def add_empty(name, parent, loc=(0, 0, 0), rot=(0, 0, 0)):
     e = bpy.data.objects.new(name, None)
-    e.empty_display_size = 0.35
+    e.empty_display_size = 0.3
     bpy.context.collection.objects.link(e)
     e.location = loc
     e.rotation_euler = rot
@@ -70,15 +243,21 @@ def add_empty(name, parent, loc=(0, 0, 0), rot=(0, 0, 0)):
     return e
 
 
-def make_cylinder_along_y(bm, y0, y1, r0, r1, seg=16, center_x=0.0, center_z=0.0, cap=True):
-    """Creates a tapered cylinder/frustum along Blender +Y (Godot -Z forward)."""
-    ring0 = []
-    ring1 = []
+def make_box(bm, center, size, rot_euler=(0, 0, 0), bevel=0.0):
+    mat = Matrix.Translation(center) @ Euler(rot_euler).to_matrix().to_4x4() @ Matrix.Diagonal((*size, 1.0))
+    res = bmesh.ops.create_cube(bm, size=1.0, matrix=mat)
+    if bevel > 0.0:
+        edges = list({e for v in res["verts"] for e in v.link_edges})
+        bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=2, affect="EDGES")
+
+
+def make_cyl_y(bm, y0, y1, r0, r1, seg=20, cx=0.0, cz=0.0, cap=True):
+    ring0, ring1 = [], []
     for i in range(seg):
         a = 2.0 * math.pi * i / seg
         ca, sa = math.cos(a), math.sin(a)
-        ring0.append(bm.verts.new((center_x + ca * r0, y0, center_z + sa * r0)))
-        ring1.append(bm.verts.new((center_x + ca * r1, y1, center_z + sa * r1)))
+        ring0.append(bm.verts.new((cx + ca * r0, y0, cz + sa * r0)))
+        ring1.append(bm.verts.new((cx + ca * r1, y1, cz + sa * r1)))
     for i in range(seg):
         j = (i + 1) % seg
         bm.faces.new((ring0[i], ring0[j], ring1[j], ring1[i]))
@@ -89,9 +268,71 @@ def make_cylinder_along_y(bm, y0, y1, r0, r1, seg=16, center_x=0.0, center_z=0.0
             bm.faces.new(ring1)
 
 
-def make_box(bm, center, size, rot_euler=(0, 0, 0)):
-    mat = Matrix.Translation(center) @ Euler(rot_euler).to_matrix().to_4x4() @ Matrix.Diagonal((*size, 1.0))
-    bmesh.ops.create_cube(bm, size=1.0, matrix=mat)
+def make_tube(bm, p0, p1, r0, r1=None, seg=12):
+    if r1 is None:
+        r1 = r0
+    v0, v1 = Vector(p0), Vector(p1)
+    d = v1 - v0
+    L = d.length
+    if L < 1e-5:
+        return
+    z_axis = d.normalized()
+    up = Vector((0, 0, 1)) if abs(z_axis.z) < 0.9 else Vector((1, 0, 0))
+    x_axis = up.cross(z_axis).normalized()
+    y_axis = z_axis.cross(x_axis).normalized()
+    rA, rB = [], []
+    for i in range(seg):
+        a = 2.0 * math.pi * i / seg
+        off = x_axis * math.cos(a) + y_axis * math.sin(a)
+        rA.append(bm.verts.new(v0 + off * r0))
+        rB.append(bm.verts.new(v1 + off * r1))
+    for i in range(seg):
+        j = (i + 1) % seg
+        bm.faces.new((rA[i], rA[j], rB[j], rB[i]))
+    bm.faces.new(list(reversed(rA)))
+    bm.faces.new(rB)
+
+
+def naca0012(x, thickness=0.12):
+    """Symmetric NACA 00xx half-thickness at chord fraction x in [0,1]."""
+    x = max(0.0, min(1.0, x))
+    return 5.0 * thickness * (0.2969 * math.sqrt(x) - 0.1260 * x - 0.3516 * x**2 + 0.2843 * x**3 - 0.1036 * x**4)
+
+
+def make_airfoil_loft(bm, stations, thickness=0.12, n_pts=14):
+    """Lofts a wing/blade/fin through stations = [(center_vec, chord_vec, thick_vec), ...]."""
+    xs = [0.5 * (1.0 - math.cos(math.pi * i / (n_pts - 1))) for i in range(n_pts)]
+    profile = []
+    for x in xs:
+        profile.append((x - 0.30, naca0012(x, thickness)))
+    for x in reversed(xs[1:-1]):
+        profile.append((x - 0.30, -naca0012(x, thickness)))
+    rings = []
+    for c_vec, ch_vec, th_vec in stations:
+        ring = [bm.verts.new(c_vec + ch_vec * px + th_vec * py) for px, py in profile]
+        rings.append(ring)
+    np_ = len(profile)
+    for s in range(len(rings) - 1):
+        for i in range(np_):
+            j = (i + 1) % np_
+            bm.faces.new((rings[s][i], rings[s][j], rings[s + 1][j], rings[s + 1][i]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+
+
+def box_uv_project(bm, scale=0.16):
+    uv_layer = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        n = f.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for lp in f.loops:
+            co = lp.vert.co
+            if ax >= ay and ax >= az:
+                lp[uv_layer].uv = ((co.y + 7.0) * 0.075, (co.z) * 0.18 + 0.2)
+            elif az >= ax and az >= ay:
+                lp[uv_layer].uv = ((co.y + 7.0) * 0.075, 0.5 + co.x * 0.08)
+            else:
+                lp[uv_layer].uv = (co.x * scale + 0.5, co.z * scale + 0.3)
 
 
 def export_gltf(filepath):
@@ -104,307 +345,467 @@ def export_gltf(filepath):
     )
 
 
-# ===================================================================== 1. AGM-114R HELLFIRE
-def build_hellfire():
-    clear_scene()
-    root = bpy.data.objects.new("Hellfire", None)
-    bpy.context.collection.objects.link(root)
-
-    m_body = make_mat("M_HF_Body", (0.12, 0.13, 0.14), roughness=0.45, metallic=0.25)
-    m_dome = make_mat("M_HF_Seeker", (0.04, 0.05, 0.07), roughness=0.12, metallic=0.15)
-    m_yellow = make_mat("M_HF_Yellow", (0.85, 0.68, 0.12), roughness=0.4, metallic=0.1)
-    m_brown = make_mat("M_HF_Brown", (0.38, 0.22, 0.10), roughness=0.5, metallic=0.1)
-    m_fin = make_mat("M_HF_Fin", (0.16, 0.17, 0.18), roughness=0.4, metallic=0.35)
-
-    # Length 1.63 m along +Y (nose at +0.815, tail at -0.815), radius 0.089 m
-    bm = bmesh.new()
-    make_cylinder_along_y(bm, -0.815, 0.66, 0.089, 0.089, seg=18)
-    make_cylinder_along_y(bm, 0.66, 0.74, 0.089, 0.068, seg=18)
-    add_obj("HF_Body", bm, m_body, root)
-
-    # Laser seeker glass dome
-    bm = bmesh.new()
-    make_cylinder_along_y(bm, 0.74, 0.79, 0.068, 0.036, seg=18)
-    make_cylinder_along_y(bm, 0.79, 0.815, 0.036, 0.004, seg=18)
-    add_obj("HF_Seeker", bm, m_dome, root)
-
-    # HE yellow band & rocket motor brown band
-    bm = bmesh.new()
-    make_cylinder_along_y(bm, 0.38, 0.44, 0.091, 0.091, seg=18, cap=False)
-    add_obj("HF_BandY", bm, m_yellow, root)
-
-    bm = bmesh.new()
-    make_cylinder_along_y(bm, -0.18, -0.12, 0.091, 0.091, seg=18, cap=False)
-    add_obj("HF_BandB", bm, m_brown, root)
-
-    # 4 long cruciform rear wings + 4 small forward strakes
-    bm = bmesh.new()
-    for k in range(4):
-        ang = math.radians(45 + k * 90)
-        ca, sa = math.cos(ang), math.sin(ang)
-        # Rear main fin
-        make_box(bm, (ca * 0.14, -0.44, sa * 0.14), (0.16, 0.68, 0.012), (0, -ang, 0))
-        # Forward strake
-        make_box(bm, (ca * 0.105, 0.50, sa * 0.105), (0.06, 0.22, 0.010), (0, -ang, 0))
-    add_obj("HF_Fins", bm, m_fin, root)
-
-    export_gltf(os.path.join(HELLFIRE_DIR, "hellfire.gltf"))
-    print("Exported hellfire.gltf")
-
-
-# ===================================================================== 2. MK 54 LIGHTWEIGHT TORPEDO
+# ================================================================ 1. MK 54 LIGHTWEIGHT TORPEDO
 def build_mk54():
     clear_scene()
     root = bpy.data.objects.new("Mk54", None)
     bpy.context.collection.objects.link(root)
 
-    m_body = make_mat("M_Torp_Body", (0.18, 0.22, 0.20), roughness=0.45, metallic=0.25)
-    m_nose = make_mat("M_Torp_Nose", (0.82, 0.36, 0.08), roughness=0.35, metallic=0.1)
-    m_shroud = make_mat("M_Torp_Shroud", (0.25, 0.26, 0.27), roughness=0.4, metallic=0.45)
+    m_body = make_mat("M_Torp_Body", (0.16, 0.20, 0.18), roughness=0.40, metallic=0.28)
+    m_nose = make_mat("M_Torp_Nose", (0.85, 0.36, 0.06), roughness=0.30, metallic=0.12)
+    m_band = make_mat("M_Torp_Band", (0.82, 0.72, 0.12), roughness=0.35, metallic=0.10)
+    m_shroud = make_mat("M_Torp_Shroud", (0.24, 0.26, 0.28), roughness=0.32, metallic=0.55)
 
-    # Length 2.72 m along +Y (+1.36 nose to -1.36 tail), radius 0.162 m
     bm = bmesh.new()
-    make_cylinder_along_y(bm, -0.95, 1.10, 0.162, 0.162, seg=20)
-    make_cylinder_along_y(bm, -1.28, -0.95, 0.085, 0.162, seg=20)
+    make_cyl_y(bm, -0.96, 1.08, 0.162, 0.162, seg=24)
+    make_cyl_y(bm, -1.28, -0.96, 0.082, 0.162, seg=24)
     add_obj("Mk54_Body", bm, m_body, root)
 
     bm = bmesh.new()
-    make_cylinder_along_y(bm, 1.10, 1.28, 0.162, 0.125, seg=20)
-    make_cylinder_along_y(bm, 1.28, 1.36, 0.125, 0.04, seg=20)
+    make_cyl_y(bm, 1.08, 1.24, 0.162, 0.132, seg=24)
+    make_cyl_y(bm, 1.24, 1.33, 0.132, 0.072, seg=24)
+    make_cyl_y(bm, 1.33, 1.36, 0.072, 0.015, seg=24)
     add_obj("Mk54_Nose", bm, m_nose, root)
 
     bm = bmesh.new()
-    make_cylinder_along_y(bm, -1.36, -1.16, 0.155, 0.155, seg=20, cap=False)
+    make_cyl_y(bm, 0.78, 0.85, 0.164, 0.164, seg=24, cap=False)
+    add_obj("Mk54_Band", bm, m_band, root)
+
+    bm = bmesh.new()
+    make_cyl_y(bm, -1.36, -1.16, 0.155, 0.155, seg=24, cap=False)
     for k in range(4):
         ang = math.radians(k * 90)
         ca, sa = math.cos(ang), math.sin(ang)
-        make_box(bm, (ca * 0.12, -1.24, sa * 0.12), (0.14, 0.22, 0.016), (0, -ang, 0))
+        make_box(bm, (ca * 0.115, -1.24, sa * 0.115), (0.14, 0.22, 0.014), (0, -ang, 0))
     add_obj("Mk54_Tail", bm, m_shroud, root)
 
     export_gltf(os.path.join(MK54_DIR, "mk54.gltf"))
     print("Exported mk54.gltf")
 
 
-# ===================================================================== 3. SIKORSKY MH-60R SEAHAWK
+# ================================================================ 2. SIKORSKY MH-60R SEAHAWK
 def build_mh60r():
     clear_scene()
+    alb_p, nrm_p, orm_p = generate_textures()
+
     root = bpy.data.objects.new("MH60R", None)
     bpy.context.collection.objects.link(root)
 
-    # US Navy low-visibility tactical grey palette (FS 36320 / FS 36375)
-    m_grey_top = make_mat("M_MH60_Top", (0.38, 0.42, 0.45), roughness=0.52, metallic=0.14)
-    m_grey_low = make_mat("M_MH60_Low", (0.48, 0.51, 0.54), roughness=0.55, metallic=0.10)
-    m_dark = make_mat("M_MH60_Dark", (0.14, 0.15, 0.16), roughness=0.45, metallic=0.35)
-    m_blade = make_mat("M_MH60_Blade", (0.16, 0.17, 0.18), roughness=0.42, metallic=0.22)
-    m_tip = make_mat("M_MH60_Tip", (0.85, 0.72, 0.14), roughness=0.38, metallic=0.05)
-    m_glass = make_mat("M_MH60_Glass", (0.04, 0.08, 0.11), roughness=0.08, metallic=0.15)
-    m_rubber = make_mat("M_MH60_Tire", (0.07, 0.07, 0.08), roughness=0.85, metallic=0.02)
-    m_metal = make_mat("M_MH60_Metal", (0.58, 0.60, 0.62), roughness=0.28, metallic=0.78)
-    m_radome = make_mat("M_MH60_Radome", (0.28, 0.31, 0.34), roughness=0.48, metallic=0.08)
-    m_nav_r = make_mat("M_Nav_Red", (0.9, 0.1, 0.1), roughness=0.2, emission=(1.0, 0.15, 0.1))
-    m_nav_g = make_mat("M_Nav_Green", (0.1, 0.9, 0.2), roughness=0.2, emission=(0.15, 1.0, 0.25))
+    m_air = make_pbr_mat("M_MH60_Airframe", alb_p, nrm_p, orm_p)
+    m_dark = make_mat("M_MH60_Dark", (0.11, 0.12, 0.13), roughness=0.42, metallic=0.45)
+    m_blade = make_mat("M_MH60_Blade", (0.13, 0.14, 0.15), roughness=0.38, metallic=0.22)
+    m_tip = make_mat("M_MH60_Tip", (0.88, 0.72, 0.10), roughness=0.35, metallic=0.05)
+    m_erosion = make_mat("M_MH60_Erosion", (0.58, 0.60, 0.62), roughness=0.26, metallic=0.80)
+    m_glass = make_mat("M_MH60_Glass", (0.03, 0.07, 0.10), roughness=0.06, metallic=0.22)
+    m_mullion = make_mat("M_MH60_Mullion", (0.18, 0.20, 0.22), roughness=0.45, metallic=0.30)
+    m_interior = make_mat("M_MH60_Interior", (0.06, 0.07, 0.08), roughness=0.85, metallic=0.05)
+    m_rubber = make_mat("M_MH60_Tire", (0.06, 0.06, 0.07), roughness=0.88, metallic=0.02)
+    m_chrome = make_mat("M_MH60_Chrome", (0.76, 0.78, 0.80), roughness=0.14, metallic=0.95)
+    m_metal = make_mat("M_MH60_Metal", (0.34, 0.36, 0.38), roughness=0.32, metallic=0.72)
+    m_radome = make_mat("M_MH60_Radome", (0.24, 0.27, 0.30), roughness=0.44, metallic=0.08)
+    m_exhaust = make_mat("M_MH60_Exhaust", (0.18, 0.16, 0.15), roughness=0.48, metallic=0.68)
+    m_nav_r = make_mat("M_Nav_Red", (0.9, 0.1, 0.1), roughness=0.15, emission=(1.0, 0.15, 0.1))
+    m_nav_g = make_mat("M_Nav_Green", (0.1, 0.9, 0.2), roughness=0.15, emission=(0.15, 1.0, 0.25))
+    m_strobe = make_mat("M_Strobe", (1.0, 0.95, 0.85), roughness=0.15, emission=(1.0, 0.95, 0.85))
 
-    # Coordinate system in Blender: +Y = nose (forward -> Godot -Z), +X = starboard, +Z = up (wheels touch Z=0)
-    # Main rotor hub at (0, 0.35, 3.88), fuselage nose at Y=+5.85, tail fold hinge at Y=-6.65, tail rotor at Y=-9.15
-
-    # ---- Lofted main fuselage (nose to tail-boom transition)
-    def loft_sections(name, sections, mat, parent):
-        bm = bmesh.new()
-        rings = []
-        seg = 16
-        for y, w, h_top, h_bot, z_mid in sections:
-            ring = []
-            for i in range(seg):
-                a = 2.0 * math.pi * i / seg
-                ca, sa = math.cos(a), math.sin(a)
-                # Slightly boxy-rounded Blackhawk/Seahawk fuselage cross-section
-                x = math.copysign(abs(ca) ** 0.78, ca) * w
-                h = h_top if sa >= 0 else h_bot
-                z = z_mid + math.copysign(abs(sa) ** 0.78, sa) * h
-                ring.append(bm.verts.new((x, y, z)))
-            rings.append(ring)
-        for r in range(len(rings) - 1):
-            for i in range(seg):
-                j = (i + 1) % seg
-                bm.faces.new((rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]))
-        bm.faces.new(list(reversed(rings[0])))
-        bm.faces.new(rings[-1])
-        return add_obj(name, bm, mat, parent)
-
-    fuselage_sections = [
-        (-6.65, 0.34, 0.42, 0.36, 1.88),   # tail fold joint
-        (-4.50, 0.48, 0.56, 0.46, 1.82),   # mid tail boom
-        (-2.60, 0.76, 0.78, 0.62, 1.72),   # aft cabin taper
-        (-1.45, 1.12, 0.98, 0.86, 1.66),   # rear cabin
-        ( 0.80, 1.18, 1.02, 0.88, 1.66),   # main cabin (max width 2.36 m)
-        ( 2.40, 1.14, 0.96, 0.86, 1.64),   # cockpit rear
-        ( 3.65, 1.02, 0.72, 0.78, 1.54),   # cockpit mid
-        ( 4.85, 0.78, 0.46, 0.56, 1.40),   # nose avionics bay
-        ( 5.65, 0.42, 0.28, 0.32, 1.32),   # nose cone
-        ( 5.88, 0.14, 0.12, 0.14, 1.30),   # nose tip
+    # ---- 1. Sculpted 28-segment multi-station Seahawk fuselage loft with proper UVs
+    # (y, half_width, top_z, bot_z, top_flatness, side_bulge)
+    fuse_spec = [
+        (-6.65, 0.30, 2.26, 1.56, 0.75, 0.78),   # tail-fold joint
+        (-5.60, 0.36, 2.30, 1.48, 0.75, 0.78),
+        (-4.50, 0.45, 2.34, 1.36, 0.76, 0.76),   # mid tail boom
+        (-3.40, 0.58, 2.40, 1.20, 0.76, 0.76),
+        (-2.50, 0.78, 2.48, 1.02, 0.74, 0.75),   # aft cabin taper
+        (-1.75, 1.04, 2.58, 0.86, 0.70, 0.72),   # rear cabin bulkhead
+        (-0.80, 1.16, 2.64, 0.80, 0.68, 0.70),   # main cabin rear
+        ( 0.80, 1.18, 2.66, 0.78, 0.68, 0.70),   # main cabin mid (2.36 m beam)
+        ( 1.90, 1.16, 2.64, 0.78, 0.68, 0.70),   # cockpit aft
+        ( 2.65, 1.10, 2.54, 0.80, 0.72, 0.72),   # cockpit brow top
+        ( 3.25, 1.02, 2.28, 0.84, 0.78, 0.74),   # windshield slope mid
+        ( 3.85, 0.94, 1.94, 0.88, 0.80, 0.76),   # windshield base / instrument deck
+        ( 4.55, 0.82, 1.78, 0.96, 0.82, 0.78),   # nose avionics bay
+        ( 5.20, 0.62, 1.66, 1.06, 0.85, 0.82),   # nose taper
+        ( 5.65, 0.36, 1.54, 1.16, 0.88, 0.88),   # nose cap
+        ( 5.88, 0.12, 1.44, 1.24, 0.92, 0.92),   # nose tip
     ]
-    loft_sections("Fuselage", fuselage_sections, m_grey_top, root)
 
-    # ---- Upper transmission deck & twin T700-GE-401C engine nacelles + HIRSS exhausts
-    bm = bmesh.new()
-    make_box(bm, (0.0, 0.35, 2.86), (1.35, 3.10, 0.62))
-    # Forward doghouse fairing
-    make_box(bm, (0.0, 2.15, 2.74), (1.05, 0.90, 0.46), (math.radians(-22), 0, 0))
-    # Aft oil-cooler fairing
-    make_box(bm, (0.0, -1.65, 2.72), (0.85, 1.25, 0.42), (math.radians(16), 0, 0))
-    # Twin engine pods
+    bm_f = bmesh.new()
+    uv_f = bm_f.loops.layers.uv.verify()
+    seg = 28
+    rings = []
+    for y, hw, z_top, z_bot, t_exp, s_exp in fuse_spec:
+        zm = 0.5 * (z_top + z_bot)
+        hz = 0.5 * (z_top - z_bot)
+        ring = []
+        for i in range(seg):
+            # v = 0 at belly, 0.25 starboard, 0.5 top, 0.75 port
+            ang = 2.0 * math.pi * i / seg - math.pi * 0.5
+            ca, sa = math.cos(ang), math.sin(ang)
+            x = math.copysign(abs(ca) ** s_exp, ca) * hw
+            z = zm + math.copysign(abs(sa) ** t_exp, sa) * hz
+            ring.append(bm_f.verts.new((x, y, z)))
+        rings.append((y, ring))
+
+    y_min, y_max = fuse_spec[0][0], fuse_spec[-1][0]
+    for r in range(len(rings) - 1):
+        y0, r0 = rings[r]
+        y1, r1 = rings[r + 1]
+        u0 = (y0 - y_min) / (y_max - y_min)
+        u1 = (y1 - y_min) / (y_max - y_min)
+        for i in range(seg):
+            j = (i + 1) % seg
+            v0, v1 = i / seg, (i + 1) / seg
+            f = bm_f.faces.new((r0[i], r0[j], r1[j], r1[i]))
+            f.loops[0][uv_f].uv = (u0, v0)
+            f.loops[1][uv_f].uv = (u0, v1)
+            f.loops[2][uv_f].uv = (u1, v1)
+            f.loops[3][uv_f].uv = (u1, v0)
+    bm_f.faces.new(list(reversed(rings[0][1])))
+    bm_f.faces.new(rings[-1][1])
+    add_obj("Fuselage", bm_f, m_air, root)
+
+    # ---- 2. Flush-conformed Cockpit Canopy, Mullions, Side Windows & Open Starboard Doorway
+    # Build curved windshield surface directly interpolated along the fuselage cockpit slope (y=2.65..3.85)!
+    bm_gl = bmesh.new()
+    bm_mul = bmesh.new()
+    # Curved 3-pane front windshield conforming cleanly outside the nose-to-brow loft (zero poke-through!)
+    ws_rows = [
+        (3.92, 0.90, 1.98),  # bottom edge
+        (3.56, 0.99, 2.22),  # mid curve
+        (2.80, 1.03, 2.57),  # top brow edge
+    ]
+    ws_cols = 10
+    ws_grid = []
+    for y_r, hw_r, z_r in ws_rows:
+        row = []
+        for c in range(ws_cols + 1):
+            t = -1.0 + 2.0 * c / ws_cols
+            x = t * hw_r * 0.92
+            y = y_r - (t * t) * 0.20
+            z = z_r - (t * t) * 0.05
+            row.append(bm_gl.verts.new((x, y, z)))
+        ws_grid.append(row)
+    for r in range(len(ws_grid) - 1):
+        for c in range(ws_cols):
+            bm_gl.faces.new((ws_grid[r][c], ws_grid[r][c + 1], ws_grid[r + 1][c + 1], ws_grid[r + 1][c]))
+
+    # Crisp metallic mullions framing the windshield (center post + left/right corner posts + top/bottom frames)
+    for c_idx in (0, ws_cols // 2, ws_cols):
+        p0 = ws_grid[0][c_idx].co
+        p1 = ws_grid[1][c_idx].co
+        p2 = ws_grid[2][c_idx].co
+        make_tube(bm_mul, p0, p1, 0.032, 0.032, seg=8)
+        make_tube(bm_mul, p1, p2, 0.032, 0.032, seg=8)
+    for r_idx in (0, 2):
+        for c in range(ws_cols):
+            make_tube(bm_mul, ws_grid[r_idx][c].co, ws_grid[r_idx][c + 1].co, 0.030, 0.030, seg=8)
+
+    # Flush side cockpit door windows (port & starboard, curved slightly outward to clear fuselage cheek!)
     for s in (-1, 1):
-        make_cylinder_along_y(bm, -1.45, 1.75, 0.34, 0.36, seg=14, center_x=s * 0.72, center_z=2.76)
-        make_cylinder_along_y(bm, 1.75, 2.15, 0.36, 0.24, seg=14, center_x=s * 0.72, center_z=2.76)
-    add_obj("Engine_Nacelles", bm, m_grey_top, root)
+        p_bl = Vector((s * 1.11, 3.35, 1.56))
+        p_br = Vector((s * 1.20, 2.25, 1.54))
+        p_tr = Vector((s * 1.13, 2.25, 2.24))
+        p_tl = Vector((s * 0.99, 3.18, 2.16))
+        v = [bm_gl.verts.new(p) for p in (p_bl, p_br, p_tr, p_tl)]
+        bm_gl.faces.new(v if s > 0 else list(reversed(v)))
+        for k in range(4):
+            make_tube(bm_mul, (p_bl, p_br, p_tr, p_tl)[k], (p_bl, p_br, p_tr, p_tl)[(k + 1) % 4], 0.024, 0.024, seg=8)
 
-    # HIRSS IR-suppressor exhaust ducts & engine intake rings
-    bm = bmesh.new()
+    # Flush port cabin sliding-door window (dual pane, clear of fuselage curve)
+    p_pts = [Vector((-1.215, 1.25, 1.48)), Vector((-1.215, -0.35, 1.48)), Vector((-1.185, -0.35, 2.16)), Vector((-1.185, 1.25, 2.16))]
+    bm_gl.faces.new(list(reversed([bm_gl.verts.new(p) for p in p_pts])))
+    for k in range(4):
+        make_tube(bm_mul, p_pts[k], p_pts[(k + 1) % 4], 0.024, 0.024, seg=8)
+    make_tube(bm_mul, Vector((-1.215, 0.45, 1.48)), Vector((-1.185, 0.45, 2.16)), 0.022, 0.022, seg=8)
+
+    add_obj("Canopy_Glass", bm_gl, m_glass, root)
+    add_obj("Canopy_Mullions", bm_mul, m_mullion, root)
+
+    # Starboard open cabin doorway recess + parked sliding door aft on rails + rescue hoist above door
+    bm_int = bmesh.new()
+    make_box(bm_int, (1.11, 0.45, 1.56), (0.16, 1.45, 1.16))  # dark open cabin interior
+    add_obj("Cabin_Doorway", bm_int, m_interior, root)
+
+    bm_door = bmesh.new()
+    # Sliding door parked aft of the open doorway on external tracks
+    make_box(bm_door, (1.21, -0.95, 1.60), (0.06, 1.38, 1.18), bevel=0.015)
+    # Upper & lower sliding door track rails
+    make_box(bm_door, (1.20, -0.25, 2.24), (0.05, 2.85, 0.04))
+    make_box(bm_door, (1.20, -0.25, 0.96), (0.05, 2.85, 0.04))
+    box_uv_project(bm_door)
+    add_obj("Sliding_Door", bm_door, m_air, root)
+
+    # Rescue hoist winch drum mounted above starboard cabin doorway
+    bm_h = bmesh.new()
+    make_cyl_y(bm_h, 0.55, 1.15, 0.14, 0.14, seg=14, cx=1.28, cz=2.36)
+    make_tube(bm_h, (1.05, 0.85, 2.42), (1.28, 0.85, 2.36), 0.045, 0.045, seg=8)
+    add_obj("Rescue_Hoist", bm_h, m_dark, root)
+
+    # ---- 3. Sculpted Twin T700-GE-401C Engine Nacelles, Dorsal Doghouse & Louvered HIRSS Exhausts
+    bm_nac = bmesh.new()
+    # Sculpted dorsal transmission deck & doghouse fairing
+    dog_spec = [
+        (-2.25, 0.34, 2.88, 2.38),
+        (-1.40, 0.62, 3.06, 2.46),
+        ( 0.35, 0.72, 3.16, 2.52),
+        ( 1.55, 0.68, 3.10, 2.50),
+        ( 2.25, 0.48, 2.88, 2.42),
+        ( 2.65, 0.22, 2.64, 2.38),
+    ]
+    d_rings = []
+    for y, hw, zt, zb in dog_spec:
+        zm, hz = 0.5 * (zt + zb), 0.5 * (zt - zb)
+        ring = []
+        for i in range(16):
+            a = 2.0 * math.pi * i / 16
+            ring.append(bm_nac.verts.new((math.copysign(abs(math.cos(a)) ** 0.72, math.cos(a)) * hw,
+                                          y, zm + math.copysign(abs(math.sin(a)) ** 0.72, math.sin(a)) * hz)))
+        d_rings.append(ring)
+    for r in range(len(d_rings) - 1):
+        for i in range(16):
+            j = (i + 1) % 16
+            bm_nac.faces.new((d_rings[r][i], d_rings[r][j], d_rings[r + 1][j], d_rings[r + 1][i]))
+    bm_nac.faces.new(list(reversed(d_rings[0])))
+    bm_nac.faces.new(d_rings[-1])
+
+    # Twin sculpted T700 pods
     for s in (-1, 1):
-        make_box(bm, (s * 0.96, -1.30, 2.78), (0.34, 0.92, 0.36), (0, 0, s * math.radians(-14)))
-        make_cylinder_along_y(bm, 2.08, 2.22, 0.25, 0.23, seg=14, center_x=s * 0.72, center_z=2.76)
-    add_obj("Engine_Exhausts", bm, m_dark, root)
+        make_cyl_y(bm_nac, -1.55, 1.55, 0.33, 0.37, seg=20, cx=s * 0.74, cz=2.76)
+        make_cyl_y(bm_nac, 1.55, 2.08, 0.37, 0.25, seg=20, cx=s * 0.74, cz=2.76)
+        make_cyl_y(bm_nac, -1.95, -1.55, 0.22, 0.33, seg=20, cx=s * 0.74, cz=2.76)
+    box_uv_project(bm_nac)
+    add_obj("Engine_Nacelles", bm_nac, m_air, root)
 
-    # ---- Cockpit wrap-around glass canopy + side cabin windows + open starboard door frame
-    bm = bmesh.new()
-    # Main windshield panes (tucked flush into upper cockpit brow)
+    # Metallic circular intake lips + compressor faces + louvered HIRSS exhaust baffles
+    bm_in = bmesh.new()
+    bm_ex = bmesh.new()
     for s in (-1, 1):
-        make_box(bm, (s * 0.42, 3.68, 2.02), (0.72, 1.15, 0.08), (math.radians(-34), s * math.radians(10), s * math.radians(-10)))
-        # Side cockpit windows (tucked flush along cockpit sides)
-        make_box(bm, (s * 0.98, 2.95, 1.84), (0.08, 1.05, 0.56), (0, 0, s * math.radians(-12)))
-    # Port cabin window
-    make_box(bm, (-1.14, 0.45, 1.76), (0.06, 1.55, 0.68))
-    # Starboard open cabin doorway recess (dark interior behind door gunner!)
-    make_box(bm, (1.11, 0.15, 1.62), (0.14, 1.50, 1.10))
-    add_obj("Canopy_Glass", bm, m_glass, root)
+        make_cyl_y(bm_in, 2.04, 2.18, 0.26, 0.23, seg=20, cx=s * 0.74, cz=2.76, cap=False)
+        make_cyl_y(bm_ex, 2.02, 2.06, 0.21, 0.21, seg=18, cx=s * 0.74, cz=2.76)  # dark intake throat
+        # HIRSS IR-suppressor shroud & 3 internal louver baffles
+        make_box(bm_ex, (s * 1.02, -1.28, 2.78), (0.34, 0.96, 0.38), (0, 0, s * math.radians(-14)), bevel=0.03)
+        for b in (-0.10, 0.0, 0.10):
+            make_box(bm_in, (s * 1.15, -1.30, 2.78 + b), (0.14, 0.78, 0.025), (0, 0, s * math.radians(-14)))
+    add_obj("Engine_Intakes", bm_in, m_metal, root)
+    add_obj("Engine_Exhausts", bm_ex, m_exhaust, root)
 
-    # ---- Signature MH-60R Sensors:
-    # 1. AN/APS-153(V) circular maritime radar radome under forward chin
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=0.72,
-                              matrix=Matrix.Translation((0.0, 3.35, 0.78)) @ Matrix.Diagonal((1.0, 1.05, 0.38, 1.0)))
-    add_obj("APS153_Radome", bm, m_radome, root)
+    # ---- 4. MH-60R Sensors & External Mission Hardware
+    # AN/APS-153(V) chin radar radome with mounting collar
+    bm_rad = bmesh.new()
+    bmesh.ops.create_uvsphere(bm_rad, u_segments=24, v_segments=14, radius=0.74,
+                              matrix=Matrix.Translation((0.0, 3.25, 0.80)) @ Matrix.Diagonal((1.0, 1.06, 0.38, 1.0)))
+    add_obj("APS153_Radome", bm_rad, m_radome, root)
 
-    # 2. AN/AAS-44C FLIR multi-spectral turret on nose
-    flir = add_empty("FlirTurret", root, loc=(0.0, 5.55, 0.92))
-    bm = bmesh.new()
-    make_box(bm, (0, -0.05, 0.18), (0.22, 0.24, 0.22))
-    bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=0.22, matrix=Matrix.Translation((0, 0.04, 0)))
-    add_obj("AAS44_Ball", bm, m_dark, flir)
-    bm = bmesh.new()
-    make_cylinder_along_y(bm, 0.18, 0.25, 0.08, 0.08, seg=12, center_x=0.05, center_z=0.0)
-    make_cylinder_along_y(bm, 0.18, 0.24, 0.05, 0.05, seg=12, center_x=-0.07, center_z=0.02)
-    add_obj("AAS44_Optics", bm, m_glass, flir)
+    # AN/AAS-44C FLIR multi-spectral turret on articulated gimbal yoke
+    flir = add_empty("FlirTurret", root, loc=(0.0, 5.52, 0.92))
+    bm_fl = bmesh.new()
+    make_cyl_y(bm_fl, -0.10, 0.10, 0.14, 0.14, seg=14, cx=0, cz=0.22)
+    make_box(bm_fl, (0, 0.0, 0.14), (0.34, 0.18, 0.18), bevel=0.02)
+    bmesh.ops.create_uvsphere(bm_fl, u_segments=20, v_segments=12, radius=0.21, matrix=Matrix.Translation((0, 0.03, 0)))
+    add_obj("AAS44_Turret", bm_fl, m_dark, flir)
+    bm_op = bmesh.new()
+    make_cyl_y(bm_op, 0.19, 0.25, 0.075, 0.075, seg=14, cx=0.055, cz=0.0)
+    make_cyl_y(bm_op, 0.19, 0.24, 0.045, 0.045, seg=12, cx=-0.065, cz=0.025)
+    add_obj("AAS44_Optics", bm_op, m_glass, flir)
 
-    # 3. Port-side 25-tube sonobuoy launcher + belly AN/AQS-22 dipping sonar well + ESM pods
-    bm = bmesh.new()
-    make_box(bm, (-1.18, -1.15, 1.48), (0.18, 0.85, 0.56))  # sonobuoy launcher fairing
-    make_cylinder_along_y(bm, -0.45, 0.35, 0.24, 0.24, seg=14, center_x=0.0, center_z=0.76)  # AQS-22 belly well
-    # AN/ALQ-210 ESM cheek pods on nose sides
+    # Port 25-tube sonobuoy launcher (housing + visible 5x5 dark launch tubes!)
+    bm_sb = bmesh.new()
+    make_box(bm_sb, (-1.18, -1.20, 1.48), (0.20, 0.88, 0.62), bevel=0.02)
+    box_uv_project(bm_sb)
+    add_obj("Sonobuoy_Launcher", bm_sb, m_air, root)
+    bm_sbt = bmesh.new()
+    for r in range(5):
+        for c in range(5):
+            ty = -1.52 + c * 0.16
+            tz = 1.24 + r * 0.12
+            make_box(bm_sbt, (-1.285, ty, tz), (0.04, 0.09, 0.08))
+    add_obj("Sonobuoy_Tubes", bm_sbt, m_dark, root)
+
+    # AN/ALQ-210 ESM cheek pods, AN/ALE-47 chaff/flare dispensers, SATCOM dome, HF towel-bar, antennas, wire-cutters
+    bm_det = bmesh.new()
     for s in (-1, 1):
-        make_box(bm, (s * 0.92, 4.35, 1.38), (0.18, 0.72, 0.20))
-    add_obj("Sensors_Housing", bm, m_grey_low, root)
+        make_box(bm_det, (s * 0.86, 4.35, 1.38), (0.18, 0.78, 0.20), (0, 0, s * math.radians(-10)), bevel=0.03)  # ALQ-210
+        make_box(bm_det, (s * 0.56, -3.75, 1.92), (0.14, 0.42, 0.22), (0, s * math.radians(20), 0), bevel=0.015)  # ALE-47
+        make_tube(bm_det, (s * 0.55, 4.95, 1.62), (s * 0.62, 5.45, 1.62), 0.014, 0.008, seg=8)  # pitot probes
+    # Dorsal SATCOM dome + UHF/VHF blade antennas + wire-strike cutters
+    bmesh.ops.create_uvsphere(bm_det, u_segments=16, v_segments=10, radius=0.28,
+                              matrix=Matrix.Translation((0.0, -2.15, 2.60)) @ Matrix.Diagonal((1.0, 1.2, 0.55, 1.0)))
+    make_box(bm_det, (0.0, -3.55, 2.52), (0.03, 0.26, 0.34), (math.radians(-18), 0, 0))   # dorsal UHF blade
+    make_box(bm_det, (0.0, -2.85, 0.96), (0.03, 0.28, 0.36), (math.radians(20), 0, 0))    # ventral VHF blade
+    make_box(bm_det, (0.0, 2.75, 2.66), (0.025, 0.28, 0.28), (math.radians(-35), 0, 0))   # upper wire cutter
+    make_box(bm_det, (0.0, 4.45, 0.82), (0.025, 0.26, 0.24), (math.radians(30), 0, 0))    # lower wire cutter
+    # HF towel-bar antenna along starboard tail boom
+    make_tube(bm_det, (0.58, -2.80, 1.85), (0.48, -5.85, 1.92), 0.014, 0.014, seg=8)
+    make_tube(bm_det, (0.42, -2.80, 1.85), (0.58, -2.80, 1.85), 0.014, 0.014, seg=6)
+    make_tube(bm_det, (0.32, -5.85, 1.92), (0.48, -5.85, 1.92), 0.014, 0.014, seg=6)
+    # Belly AN/AQS-22 dipping sonar well collar
+    make_cyl_y(bm_det, -0.35, 0.35, 0.26, 0.26, seg=18, cx=0.0, cz=0.76)
+    add_obj("External_Sensors", bm_det, m_dark, root)
 
-    # ---- Weapon stub wings & pylons (4 detachable ordnance stations + M299 Hellfire rail rack on port)
-    bm = bmesh.new()
-    # Port weapons stub wing (carries Hellfire M299 rack + inboard station)
-    make_box(bm, (-1.58, 0.65, 1.24), (0.98, 0.72, 0.14), (0, math.radians(-8), 0))
-    # Starboard weapons stub wing (carries Mk 54 torpedo / Hellfire)
-    make_box(bm, ( 1.58, 0.65, 1.24), (0.98, 0.72, 0.14), (0, math.radians(8), 0))
-    add_obj("Stub_Wings", bm, m_grey_top, root)
+    # ---- 5. Airfoil Stub Wings, M299 Hellfire Rack, BRU-14 Pylons & DoorGun_Mount
+    bm_sw = bmesh.new()
+    for s in (-1, 1):
+        make_airfoil_loft(bm_sw, [
+            (Vector((s * 1.06, 0.68, 1.24)), Vector((0.0, 0.78, 0.0)), Vector((0.0, 0.0, 0.78))),
+            (Vector((s * 2.08, 0.62, 1.12)), Vector((0.0, 0.56, 0.0)), Vector((0.0, 0.0, 0.56))),
+        ], thickness=0.18, n_pts=10)
+    box_uv_project(bm_sw)
+    add_obj("Stub_Wings", bm_sw, m_air, root)
 
-    # Pylon brackets + hardpoint empties (Godot -Z = Blender +Y)
-    bm = bmesh.new()
+    bm_py = bmesh.new()
     pylon_coords = [
-        ("Pylon_L1", (-1.52, 0.72, 0.96)),
-        ("Pylon_L2", (-1.94, 0.72, 0.96)),
-        ("Pylon_R1", ( 1.52, 0.72, 0.96)),
-        ("Pylon_R2", ( 1.94, 0.72, 0.96)),
+        ("Pylon_L1", (-1.48, 0.68, 0.96)),
+        ("Pylon_L2", (-1.90, 0.66, 0.94)),
+        ("Pylon_R1", ( 1.48, 0.68, 0.96)),
+        ("Pylon_R2", ( 1.90, 0.66, 0.94)),
     ]
     for name, (px, py, pz) in pylon_coords:
-        make_box(bm, (px, py, pz + 0.14), (0.12, 0.62, 0.22))
+        make_box(bm_py, (px, py, pz + 0.14), (0.10, 0.68, 0.22), bevel=0.015)
         add_empty(name, root, loc=(px, py, pz))
-    add_obj("Pylon_Brackets", bm, m_dark, root)
+    add_obj("Pylon_Brackets", bm_py, m_dark, root)
 
-    # Door gun mount empty in open starboard cabin doorway
-    add_empty("DoorGun_Mount", root, loc=(1.12, 0.30, 1.28))
+    # Door gun mount in open starboard cabin doorway
+    add_empty("DoorGun_Mount", root, loc=(1.12, 0.38, 1.28))
 
-    # Navigation lights on stub wing tips
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=0.045, matrix=Matrix.Translation((-2.08, 0.72, 1.20)))
-    add_obj("Nav_Port", bm, m_nav_r, root)
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=0.045, matrix=Matrix.Translation((2.08, 0.72, 1.20)))
-    add_obj("Nav_Stbd", bm, m_nav_g, root)
+    # Navigation & anti-collision strobe lights
+    bm_nr = bmesh.new()
+    bmesh.ops.create_uvsphere(bm_nr, u_segments=8, v_segments=6, radius=0.04, matrix=Matrix.Translation((-2.10, 0.65, 1.13)))
+    add_obj("Nav_Port", bm_nr, m_nav_r, root)
+    bm_ng = bmesh.new()
+    bmesh.ops.create_uvsphere(bm_ng, u_segments=8, v_segments=6, radius=0.04, matrix=Matrix.Translation((2.10, 0.65, 1.13)))
+    add_obj("Nav_Stbd", bm_ng, m_nav_g, root)
+    bm_st = bmesh.new()
+    bmesh.ops.create_uvsphere(bm_st, u_segments=8, v_segments=6, radius=0.045, matrix=Matrix.Translation((0.0, -1.85, 3.04)))
+    add_obj("Strobe_Top", bm_st, m_strobe, root)
 
-    # ---- Main landing gear (kneeling/resting with tire bottoms at exact Z = 0.0)
-    bm_strut = bmesh.new()
-    bm_tire = bmesh.new()
-    for s in (-1, 1):
-        # Diagonal shock strut from fuselage side to wheel axle at (s*1.38, 1.55, 0.34)
-        make_box(bm_strut, (s * 1.18, 1.55, 0.88), (0.10, 0.14, 1.10), (0, s * math.radians(-22), 0))
-        make_box(bm_strut, (s * 1.10, 1.22, 0.62), (0.07, 0.65, 0.07), (math.radians(-30), 0, s * math.radians(14)))
-        # Tire (radius 0.34 m centered at Z = 0.34 -> bottom sits flush on deck Z = 0.0!)
-        mat_t = Matrix.Translation((s * 1.38, 1.55, 0.34)) @ Matrix.Rotation(math.pi * 0.5, 4, 'Y')
-        bmesh.ops.create_cone(bm_tire, cap_ends=True, cap_tris=False, segments=18,
-                              radius1=0.34, radius2=0.34, depth=0.22, matrix=mat_t)
-    # Forward-shifted Seahawk tailwheel (characteristic MH-60R deck-landing gear at Y = -4.65, Z = 0.22 -> bottom at Z = 0.0!)
-    make_box(bm_strut, (0.0, -4.65, 0.85), (0.10, 0.12, 1.22), (math.radians(10), 0, 0))
-    mat_tw = Matrix.Translation((0.0, -4.65, 0.22)) @ Matrix.Rotation(math.pi * 0.5, 4, 'Y')
-    bmesh.ops.create_cone(bm_tire, cap_ends=True, cap_tris=False, segments=16,
-                          radius1=0.22, radius2=0.22, depth=0.14, matrix=mat_tw)
-    add_obj("Gear_Struts", bm_strut, m_metal, root)
-    add_obj("Gear_Tires", bm_tire, m_rubber, root)
-
-    # ---- Folding Tail Pylon + Stabilator + 20° Canted Tail Rotor (hinged at Y = -6.65)
-    tail_fold = add_empty("TailFold", root, loc=(0.0, -6.65, 1.88))
-    bm = bmesh.new()
-    # Aft tail boom stub + swept vertical tail pylon
-    make_cylinder_along_y(bm, -2.35, 0.0, 0.24, 0.34, seg=14, center_x=0.0, center_z=0.0)
-    make_box(bm, (0.0, -2.25, 1.25), (0.34, 1.25, 2.55), (math.radians(-22), 0, 0))
-    # Starboard stabilator (MH-60R has single folding stabilator on starboard side of tail pylon)
-    make_box(bm, (1.18, -1.95, 0.05), (2.15, 0.72, 0.10), (0, 0, math.radians(-6)))
-    # Port stub fairing
-    make_box(bm, (-0.38, -1.95, 0.05), (0.42, 0.55, 0.10))
-    add_obj("Tail_Pylon", bm, m_grey_top, tail_fold)
-
-    # Canted 4-blade Tail Rotor on starboard side of tail pylon (diameter 3.35 m -> radius 1.67 m)
-    tail_rotor = add_empty("TailRotor", tail_fold, loc=(0.44, -2.55, 2.15), rot=(0.0, math.radians(-20), 0.0))
+    # ---- 6. Detailed Main Landing Gear & Forward-Shifted Seahawk Tailwheel (flush at Z = 0.0)
+    bm_lg = bmesh.new()
+    bm_ch = bmesh.new()
     bm_tr = bmesh.new()
-    bmesh.ops.create_cone(bm_tr, cap_ends=True, segments=12, radius1=0.14, radius2=0.14, depth=0.22,
+    for s in (-1, 1):
+        # Upper shock strut housing + chrome lower oleo piston + diagonal drag brace
+        make_tube(bm_lg, (s * 1.06, 1.62, 1.28), (s * 1.28, 1.62, 0.64), 0.068, 0.056, seg=12)
+        make_tube(bm_ch, (s * 1.28, 1.62, 0.64), (s * 1.38, 1.62, 0.34), 0.042, 0.042, seg=12)
+        make_tube(bm_lg, (s * 1.04, 1.02, 0.94), (s * 1.36, 1.56, 0.42), 0.044, 0.038, seg=10)
+        # Wheel hub rim
+        mat_hub = Matrix.Translation((s * 1.40, 1.62, 0.34)) @ Matrix.Rotation(math.pi * 0.5, 4, 'Y')
+        bmesh.ops.create_cone(bm_lg, cap_ends=True, segments=18, radius1=0.16, radius2=0.16, depth=0.25, matrix=mat_hub)
+        # Beveled rubber tire (radius 0.34 m centered at Z = 0.34 -> flush on deck Z = 0.0!)
+        res_t = bmesh.ops.create_cone(bm_tr, cap_ends=True, segments=24, radius1=0.34, radius2=0.34, depth=0.22, matrix=mat_hub)
+        edges_t = list({e for v in res_t["verts"] for e in v.link_edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > 0.6})
+        bmesh.ops.bevel(bm_tr, geom=edges_t, offset=0.045, segments=3, affect="EDGES")
+
+    # Seahawk forward-shifted tailwheel with dual fork strut at Y = -4.65, Z = 0.22
+    make_tube(bm_lg, (0.0, -4.42, 1.42), (0.0, -4.60, 0.56), 0.062, 0.052, seg=12)
+    make_tube(bm_ch, (0.0, -4.60, 0.56), (0.0, -4.65, 0.28), 0.038, 0.036, seg=10)
+    for s in (-1, 1):
+        make_tube(bm_lg, (s * 0.06, -4.62, 0.42), (s * 0.09, -4.65, 0.22), 0.022, 0.020, seg=8)
+    mat_tw = Matrix.Translation((0.0, -4.65, 0.22)) @ Matrix.Rotation(math.pi * 0.5, 4, 'Y')
+    bmesh.ops.create_cone(bm_lg, cap_ends=True, segments=14, radius1=0.10, radius2=0.10, depth=0.16, matrix=mat_tw)
+    res_tw = bmesh.ops.create_cone(bm_tr, cap_ends=True, segments=20, radius1=0.22, radius2=0.22, depth=0.14, matrix=mat_tw)
+    edges_tw = list({e for v in res_tw["verts"] for e in v.link_edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > 0.6})
+    bmesh.ops.bevel(bm_tr, geom=edges_tw, offset=0.03, segments=2, affect="EDGES")
+
+    add_obj("Gear_Struts", bm_lg, m_metal, root)
+    add_obj("Gear_Pistons", bm_ch, m_chrome, root)
+    add_obj("Gear_Tires", bm_tr, m_rubber, root)
+
+    # ---- 7. Sculpted Folding Tail Pylon (Airfoil Fin + Airfoil Stabilator + 20° Canted Tail Rotor)
+    tail_fold = add_empty("TailFold", root, loc=(0.0, -6.65, 1.90))
+    bm_tf = bmesh.new()
+    # Aft tail boom stub
+    make_cyl_y(bm_tf, -2.30, 0.02, 0.21, 0.30, seg=20, cx=0.0, cz=0.0)
+    # Swept airfoil vertical fin
+    make_airfoil_loft(bm_tf, [
+        (Vector((0.0, -1.70, 0.05)), Vector((0.0, 1.38, 0.0)), Vector((1.38, 0.0, 0.0))),
+        (Vector((0.0, -2.28, 1.25)), Vector((0.0, 1.15, 0.0)), Vector((1.15, 0.0, 0.0))),
+        (Vector((0.0, -2.75, 2.48)), Vector((0.0, 0.82, 0.0)), Vector((0.82, 0.0, 0.0))),
+    ], thickness=0.18, n_pts=12)
+    # Starboard folding airfoil stabilator (characteristic single-sided Seahawk stabilator)
+    make_airfoil_loft(bm_tf, [
+        (Vector((0.20, -1.90, 0.02)), Vector((0.0, 0.84, 0.0)), Vector((0.0, 0.0, 0.84))),
+        (Vector((2.42, -2.02, -0.02)), Vector((0.0, 0.64, 0.0)), Vector((0.0, 0.0, 0.64))),
+    ], thickness=0.14, n_pts=12)
+    # Port stub fairing
+    make_airfoil_loft(bm_tf, [
+        (Vector((-0.20, -1.90, 0.02)), Vector((0.0, 0.72, 0.0)), Vector((0.0, 0.0, 0.72))),
+        (Vector((-0.62, -1.96, 0.02)), Vector((0.0, 0.48, 0.0)), Vector((0.0, 0.0, 0.48))),
+    ], thickness=0.14, n_pts=10)
+    box_uv_project(bm_tf)
+    add_obj("Tail_Pylon", bm_tf, m_air, tail_fold)
+
+    # Tail rotor gearbox pod & 20° canted 4-blade airfoil tail rotor (diameter 3.35 m)
+    tail_rotor = add_empty("TailRotor", tail_fold, loc=(0.40, -2.62, 2.22), rot=(0.0, math.radians(-20), 0.0))
+    bm_trh = bmesh.new()
+    bmesh.ops.create_cone(bm_trh, cap_ends=True, segments=16, radius1=0.16, radius2=0.14, depth=0.30,
                           matrix=Matrix.Rotation(math.pi * 0.5, 4, 'Y'))
+    add_obj("TailRotor_Hub", bm_trh, m_dark, tail_rotor)
+
+    bm_trb = bmesh.new()
     for k in range(4):
         ang = k * math.pi * 0.5
-        mat_b = Matrix.Rotation(ang, 4, 'X') @ Matrix.Translation((0.06, 0.0, 0.84)) @ Matrix.Diagonal((0.03, 0.18, 1.56, 1.0))
-        bmesh.ops.create_cube(bm_tr, size=1.0, matrix=mat_b)
-    add_obj("TailRotor_Blades", bm_tr, m_blade, tail_rotor)
+        R = Matrix.Rotation(ang, 3, 'X')
+        make_airfoil_loft(bm_trb, [
+            (R @ Vector((0.07, 0.0, 0.16)), R @ Vector((0.0, 0.18, 0.0)), R @ Vector((0.18, 0.0, 0.0))),
+            (R @ Vector((0.07, 0.0, 1.67)), R @ Vector((0.0, 0.17, 0.0)), R @ Vector((0.17, 0.0, 0.0))),
+        ], thickness=0.12, n_pts=10)
+    add_obj("TailRotor_Blades", bm_trb, m_blade, tail_rotor)
 
-    # ---- Articulated 4-Blade Main Rotor (diameter 16.36 m -> radius 8.18 m, hub at Z = 3.88)
-    main_rotor = add_empty("MainRotor", root, loc=(0.0, 0.35, 3.88))
+    # ---- 8. Detailed Articulated 4-Blade Main Rotor Head (Swashplate, Pitch Links, Bifilar & Airfoil Blades)
+    main_rotor = add_empty("MainRotor", root, loc=(0.0, 0.35, 3.86))
     bm_hub = bmesh.new()
-    bmesh.ops.create_cone(bm_hub, cap_ends=True, segments=16, radius1=0.18, radius2=0.14, depth=0.78,
+    # Mast + lower/upper swashplates + central hub yoke + bifilar vibration absorber arms
+    bmesh.ops.create_cone(bm_hub, cap_ends=True, segments=20, radius1=0.16, radius2=0.13, depth=0.82,
                           matrix=Matrix.Translation((0, 0, -0.36)))
-    bmesh.ops.create_cone(bm_hub, cap_ends=True, segments=16, radius1=0.42, radius2=0.38, depth=0.20)
+    bmesh.ops.create_cone(bm_hub, cap_ends=True, segments=20, radius1=0.34, radius2=0.34, depth=0.06,
+                          matrix=Matrix.Translation((0, 0, -0.22)))
+    bmesh.ops.create_cone(bm_hub, cap_ends=True, segments=20, radius1=0.36, radius2=0.36, depth=0.05,
+                          matrix=Matrix.Translation((0, 0, -0.14)))
+    bmesh.ops.create_cone(bm_hub, cap_ends=True, segments=20, radius1=0.40, radius2=0.36, depth=0.16,
+                          matrix=Matrix.Translation((0, 0, 0.02)))
+    bmesh.ops.create_cone(bm_hub, cap_ends=True, segments=20, radius1=0.22, radius2=0.16, depth=0.14,
+                          matrix=Matrix.Translation((0, 0, 0.15)))
+    for k in range(4):
+        a = k * math.pi * 0.5 + math.pi * 0.25
+        ca, sa = math.cos(a), math.sin(a)
+        # Pitch change links from upper swashplate to blade grip
+        make_tube(bm_hub, (ca * 0.30, sa * 0.30, -0.14), (ca * 0.36, sa * 0.36, 0.02), 0.022, 0.022, seg=8)
+        # Bifilar absorber arm on top of hub
+        a2 = a + math.pi * 0.25
+        make_tube(bm_hub, (0, 0, 0.14), (math.cos(a2) * 0.42, math.sin(a2) * 0.42, 0.14), 0.036, 0.048, seg=8)
     add_obj("Rotor_Hub", bm_hub, m_dark, main_rotor)
 
-    # 4 individual folding blades (Blade_1..4), each pivoted at root radius 0.42 m
+    # 4 individual folding airfoil blades (Blade_1..4, radius 8.18 m, 20° swept tips + yellow tip bands)
     for k in range(4):
         base_ang = k * math.pi * 0.5 + math.pi * 0.25
         blade_pivot = add_empty(f"Blade_{k + 1}", main_rotor, loc=(0.0, 0.0, 0.02), rot=(0.0, 0.0, base_ang))
+
+        # Blade root cuff
+        bm_cf = bmesh.new()
+        make_box(bm_cf, (0.58, 0.0, 0.0), (0.62, 0.24, 0.11), bevel=0.02)
+        add_obj(f"BladeCuff_{k + 1}", bm_cf, m_metal, blade_pivot)
+
+        # True NACA airfoil blade with 20° swept tip
         bm_b = bmesh.new()
-        # Blade extends along local +X from 0.40 m to 8.18 m, chord 0.52 m, thickness 0.06 m + swept tip
-        make_box(bm_b, (4.05, 0.0, 0.0), (7.30, 0.52, 0.055))
-        make_box(bm_b, (7.92, -0.10, 0.0), (0.62, 0.46, 0.045), (0, 0, math.radians(-18)))
+        make_airfoil_loft(bm_b, [
+            (Vector((0.88, 0.0, 0.0)), Vector((0.0, -0.52, 0.0)), Vector((0.0, 0.0, 0.52))),
+            (Vector((7.42, 0.0, 0.0)), Vector((0.0, -0.52, 0.0)), Vector((0.0, 0.0, 0.52))),
+            (Vector((8.18, -0.26, 0.0)), Vector((0.0, -0.44, 0.0)), Vector((0.0, 0.0, 0.44))),
+        ], thickness=0.11, n_pts=12)
         add_obj(f"BladeMesh_{k + 1}", bm_b, m_blade, blade_pivot)
-        # Yellow tip warning stripe
+
+        # Titanium leading-edge erosion strip + yellow tip warning stripe
+        bm_er = bmesh.new()
+        make_box(bm_er, (4.20, 0.155, 0.0), (6.40, 0.045, 0.032))
+        add_obj(f"BladeEdge_{k + 1}", bm_er, m_erosion, blade_pivot)
+
         bm_t = bmesh.new()
-        make_box(bm_t, (7.52, -0.02, 0.002), (0.28, 0.53, 0.060))
+        make_box(bm_t, (7.46, -0.02, 0.0), (0.28, 0.53, 0.062))
         add_obj(f"BladeTip_{k + 1}", bm_t, m_tip, blade_pivot)
 
     export_gltf(os.path.join(MH60_DIR, "mh60r.gltf"))
-    print("Exported mh60r.gltf")
+    print("Exported high-craft mh60r.gltf")
 
-    # ---- Render 3 preview shots into artifact directory (standing rule!)
     render_previews(root, main_rotor, tail_fold)
 
 
@@ -415,28 +816,34 @@ def render_previews(root, main_rotor, tail_fold):
     scene.render.resolution_y = 720
     scene.render.image_settings.file_format = "PNG"
 
-    # Studio sky + sun + soft fill
     world = bpy.data.worlds.new("PreviewWorld")
     scene.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
-    bg.inputs["Color"].default_value = (0.16, 0.22, 0.30, 1.0)
-    bg.inputs["Strength"].default_value = 0.9
+    bg.inputs["Color"].default_value = (0.14, 0.20, 0.28, 1.0)
+    bg.inputs["Strength"].default_value = 0.85
 
     sun_data = bpy.data.lights.new("Sun", type="SUN")
-    sun_data.energy = 3.2
+    sun_data.energy = 3.6
     sun = bpy.data.objects.new("Sun", sun_data)
-    sun.rotation_euler = (math.radians(48), math.radians(15), math.radians(-35))
+    sun.rotation_euler = (math.radians(46), math.radians(18), math.radians(-38))
     bpy.context.collection.objects.link(sun)
 
-    # Deck pad under helo for ground contact check
+    fill_data = bpy.data.lights.new("Fill", type="AREA")
+    fill_data.energy = 260
+    fill_data.size = 12.0
+    fill = bpy.data.objects.new("Fill", fill_data)
+    fill.location = (-10, 8, 6)
+    fill.rotation_euler = (Vector((0, 0, 1.5)) - fill.location).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.collection.objects.link(fill)
+
     bm_pad = bmesh.new()
-    make_box(bm_pad, (0, -1.5, -0.05), (24, 24, 0.10))
-    m_pad = make_mat("M_DeckPad", (0.18, 0.20, 0.22), roughness=0.82, metallic=0.05)
+    make_box(bm_pad, (0, -1.5, -0.05), (26, 26, 0.10))
+    m_pad = make_mat("M_DeckPad", (0.15, 0.17, 0.19), roughness=0.82, metallic=0.05)
     add_obj("DeckPad", bm_pad, m_pad)
 
-    # Temporarily mount Hellfires & Mk 54 on pylons for preview render
-    def import_preview_ordnance(gltf_path, parent_name):
+    # Mount the REAL in-game Hellfire (light_missile.gltf) and Mk 54 (mk54.gltf) for preview!
+    def import_preview_ordnance(gltf_path, parent_name, z_off=-0.14):
         p = bpy.data.objects.get(parent_name)
         if not p or not os.path.exists(gltf_path):
             return
@@ -445,16 +852,16 @@ def render_previews(root, main_rotor, tail_fold):
         for o in set(bpy.data.objects) - before:
             if o.parent is None:
                 o.parent = p
-                o.location = (0, 0, -0.14)
+                o.location = (0, 0, z_off)
                 o.rotation_euler = (0, 0, 0)
 
-    import_preview_ordnance(os.path.join(HELLFIRE_DIR, "hellfire.gltf"), "Pylon_L1")
-    import_preview_ordnance(os.path.join(HELLFIRE_DIR, "hellfire.gltf"), "Pylon_L2")
-    import_preview_ordnance(os.path.join(MK54_DIR, "mk54.gltf"), "Pylon_R1")
-    import_preview_ordnance(os.path.join(HELLFIRE_DIR, "hellfire.gltf"), "Pylon_R2")
+    import_preview_ordnance(LIGHT_MISSILE_GLTF, "Pylon_L1", -0.14)
+    import_preview_ordnance(LIGHT_MISSILE_GLTF, "Pylon_L2", -0.14)
+    import_preview_ordnance(os.path.join(MK54_DIR, "mk54.gltf"), "Pylon_R1", -0.18)
+    import_preview_ordnance(LIGHT_MISSILE_GLTF, "Pylon_R2", -0.14)
 
     cam_data = bpy.data.cameras.new("Cam")
-    cam_data.lens = 42
+    cam_data.lens = 45
     cam = bpy.data.objects.new("Cam", cam_data)
     bpy.context.collection.objects.link(cam)
     scene.camera = cam
@@ -467,22 +874,21 @@ def render_previews(root, main_rotor, tail_fold):
         bpy.ops.render.render(write_still=True)
 
     # 1. Three-quarter flight-ready view
-    aim_and_render((11.5, 11.5, 6.2), (0.0, -0.8, 2.0), "mh60r_quarter.png")
-    # 2. Close-up starboard / nose / sensors & ordnance view
-    aim_and_render((6.2, 6.8, 2.4), (0.0, 1.5, 1.5), "mh60r_nose_weapons.png")
+    aim_and_render((11.2, 11.2, 5.8), (0.0, -0.8, 1.9), "mh60r_quarter.png")
+    # 2. Close-up starboard / nose / canopy / sensors / Hellfire & Mk 54
+    aim_and_render((5.8, 7.0, 2.5), (0.0, 1.8, 1.65), "mh60r_nose_weapons.png")
 
-    # 3. Folded hangar-stowage view (tail folded + blades folded aft)
+    # 3. Folded hangar-stowage view (port quarter showing sonobuoy 5x5 grid + folded tail & blades)
     tail_fold.rotation_euler = (0.0, 0.0, math.radians(-155))
     folded_angles = [math.radians(-84), math.radians(-96), math.radians(-84), math.radians(-96)]
     for k in range(4):
         b = bpy.data.objects.get(f"Blade_{k + 1}")
         if b:
             b.rotation_euler = (0.0, 0.0, folded_angles[k])
-    aim_and_render((-10.5, 8.5, 5.2), (0.0, -1.0, 2.0), "mh60r_folded.png")
-    print("Rendered MH-60R previews.")
+    aim_and_render((-10.2, 8.2, 4.8), (0.0, -1.0, 1.9), "mh60r_folded.png")
+    print("Rendered high-craft MH-60R previews.")
 
 
 if __name__ == "__main__":
-    build_hellfire()
     build_mk54()
     build_mh60r()

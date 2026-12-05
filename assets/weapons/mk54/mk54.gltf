@@ -8,28 +8,33 @@
 		{
 			"name":"Scene",
 			"nodes":[
-				3
+				4
 			]
 		}
 	],
 	"nodes":[
 		{
 			"mesh":0,
-			"name":"Mk54_Body"
+			"name":"Mk54_Band"
 		},
 		{
 			"mesh":1,
-			"name":"Mk54_Nose"
+			"name":"Mk54_Body"
 		},
 		{
 			"mesh":2,
+			"name":"Mk54_Nose"
+		},
+		{
+			"mesh":3,
 			"name":"Mk54_Tail"
 		},
 		{
 			"children":[
 				0,
 				1,
-				2
+				2,
+				3
 			],
 			"name":"Mk54"
 		}
@@ -37,26 +42,12 @@
 	"materials":[
 		{
 			"doubleSided":true,
-			"name":"M_Torp_Body",
-			"pbrMetallicRoughness":{
-				"baseColorFactor":[
-					0.18000000715255737,
-					0.2199999988079071,
-					0.20000000298023224,
-					1
-				],
-				"metallicFactor":0.25,
-				"roughnessFactor":0.44999998807907104
-			}
-		},
-		{
-			"doubleSided":true,
-			"name":"M_Torp_Nose",
+			"name":"M_Torp_Band",
 			"pbrMetallicRoughness":{
 				"baseColorFactor":[
 					0.8199999928474426,
-					0.36000001430511475,
-					0.07999999821186066,
+					0.7200000286102295,
+					0.11999999731779099,
 					1
 				],
 				"metallicFactor":0.10000000149011612,
@@ -65,22 +56,50 @@
 		},
 		{
 			"doubleSided":true,
+			"name":"M_Torp_Body",
+			"pbrMetallicRoughness":{
+				"baseColorFactor":[
+					0.1599999964237213,
+					0.20000000298023224,
+					0.18000000715255737,
+					1
+				],
+				"metallicFactor":0.2800000011920929,
+				"roughnessFactor":0.4000000059604645
+			}
+		},
+		{
+			"doubleSided":true,
+			"name":"M_Torp_Nose",
+			"pbrMetallicRoughness":{
+				"baseColorFactor":[
+					0.8500000238418579,
+					0.36000001430511475,
+					0.05999999865889549,
+					1
+				],
+				"metallicFactor":0.11999999731779099,
+				"roughnessFactor":0.30000001192092896
+			}
+		},
+		{
+			"doubleSided":true,
 			"name":"M_Torp_Shroud",
 			"pbrMetallicRoughness":{
 				"baseColorFactor":[
-					0.25,
+					0.23999999463558197,
 					0.25999999046325684,
-					0.27000001072883606,
+					0.2800000011920929,
 					1
 				],
-				"metallicFactor":0.44999998807907104,
-				"roughnessFactor":0.4000000059604645
+				"metallicFactor":0.550000011920929,
+				"roughnessFactor":0.3199999928474426
 			}
 		}
 	],
 	"meshes":[
 		{
-			"name":"Mk54_Body",
+			"name":"Mk54_Band",
 			"primitives":[
 				{
 					"attributes":{
@@ -93,15 +112,28 @@
 			]
 		},
 		{
-			"name":"Mk54_Nose",
+			"name":"Mk54_Body",
 			"primitives":[
 				{
 					"attributes":{
 						"POSITION":3,
 						"NORMAL":4
 					},
-					"indices":2,
+					"indices":5,
 					"material":1
+				}
+			]
+		},
+		{
+			"name":"Mk54_Nose",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":6,
+						"NORMAL":7
+					},
+					"indices":8,
+					"material":2
 				}
 			]
 		},
@@ -110,11 +142,11 @@
 			"primitives":[
 				{
 					"attributes":{
-						"POSITION":5,
-						"NORMAL":6
+						"POSITION":9,
+						"NORMAL":10
 					},
-					"indices":7,
-					"material":2
+					"indices":11,
+					"material":3
 				}
 			]
 		}
@@ -123,7 +155,35 @@
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":80,
+			"count":48,
+			"max":[
+				0.164000004529953,
+				0.164000004529953,
+				-0.7799999713897705
+			],
+			"min":[
+				-0.164000004529953,
+				-0.164000004529953,
+				-0.8500000238418579
+			],
+			"type":"VEC3"
+		},
+		{
+			"bufferView":1,
+			"componentType":5126,
+			"count":48,
+			"type":"VEC3"
+		},
+		{
+			"bufferView":2,
+			"componentType":5123,
+			"count":144,
+			"type":"SCALAR"
+		},
+		{
+			"bufferView":3,
+			"componentType":5126,
+			"count":96,
 			"max":[
 				0.16200000047683716,
 				0.16200000047683716,
@@ -132,30 +192,30 @@
 			"min":[
 				-0.16200000047683716,
 				-0.16200000047683716,
-				-1.100000023841858
+				-1.0800000429153442
 			],
 			"type":"VEC3"
 		},
 		{
-			"bufferView":1,
+			"bufferView":4,
 			"componentType":5126,
-			"count":80,
+			"count":96,
 			"type":"VEC3"
 		},
 		{
-			"bufferView":2,
+			"bufferView":5,
 			"componentType":5123,
-			"count":456,
+			"count":552,
 			"type":"SCALAR"
 		},
 		{
-			"bufferView":3,
+			"bufferView":6,
 			"componentType":5126,
-			"count":80,
+			"count":144,
 			"max":[
 				0.16200000047683716,
 				0.16200000047683716,
-				-1.100000023841858
+				-1.0800000429153442
 			],
 			"min":[
 				-0.16200000047683716,
@@ -165,93 +225,123 @@
 			"type":"VEC3"
 		},
 		{
-			"bufferView":4,
+			"bufferView":7,
 			"componentType":5126,
-			"count":80,
+			"count":144,
 			"type":"VEC3"
 		},
 		{
-			"bufferView":5,
+			"bufferView":8,
+			"componentType":5123,
+			"count":828,
+			"type":"SCALAR"
+		},
+		{
+			"bufferView":9,
 			"componentType":5126,
-			"count":72,
+			"count":80,
 			"max":[
-				0.1899999976158142,
-				0.1899999976158142,
+				0.1850000023841858,
+				0.1850000023841858,
 				1.3600000143051147
 			],
 			"min":[
-				-0.1899999976158142,
-				-0.1899999976158142,
+				-0.1850000023841858,
+				-0.1850000023841858,
 				1.1299999952316284
 			],
 			"type":"VEC3"
 		},
 		{
-			"bufferView":6,
+			"bufferView":10,
 			"componentType":5126,
-			"count":72,
+			"count":80,
 			"type":"VEC3"
 		},
 		{
-			"bufferView":7,
+			"bufferView":11,
 			"componentType":5123,
-			"count":264,
+			"count":288,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":960,
+			"byteLength":576,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":960,
-			"byteOffset":960,
+			"byteLength":576,
+			"byteOffset":576,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":912,
-			"byteOffset":1920,
+			"byteLength":288,
+			"byteOffset":1152,
+			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteLength":1152,
+			"byteOffset":1440,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":1152,
+			"byteOffset":2592,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":1104,
+			"byteOffset":3744,
+			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteLength":1728,
+			"byteOffset":4848,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":1728,
+			"byteOffset":6576,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":1656,
+			"byteOffset":8304,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":960,
-			"byteOffset":2832,
+			"byteOffset":9960,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":960,
-			"byteOffset":3792,
+			"byteOffset":10920,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":864,
-			"byteOffset":4752,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":864,
-			"byteOffset":5616,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":528,
-			"byteOffset":6480,
+			"byteLength":576,
+			"byteOffset":11880,
 			"target":34963
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":7008,
+			"byteLength":12456,
 			"uri":"mk54.bin"
 		}
 	]
