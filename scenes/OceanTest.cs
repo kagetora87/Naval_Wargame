@@ -33,6 +33,9 @@ public partial class OceanTest : Node3D
     private const float FlyDuration = 20f;
     private const int Lcs2Index = 2;
     private const int Ddg51Index = 0;
+    /// <summary>Fleet slots that use the Arleigh Burke model: the destroyer and frigate-sized placeholders
+    /// (everything but the LCS 2, the big deck and the amphib).</summary>
+    private static readonly HashSet<int> Ddg51Slots = new() { 0, 1, 3, 6, 7 };
     private bool _ddg51;
 
     private Ocean _ocean;
@@ -90,9 +93,9 @@ public partial class OceanTest : Node3D
                 HeadingDeg = spec[2], Length = spec[3], Beam = spec[4], Speed = spec[5],
                 Ocean = _ocean, Islands = _islands,
             };
-            if (si == Ddg51Index && _ddg51)
+            if (Ddg51Slots.Contains(si))
             {
-                // Arleigh Burke Flight IIA (Blender model, tools/blender/ddg51), shown with --ddg51 / --capture-ddg51
+                // Arleigh Burke Flight IIA (Blender model, tools/blender/ddg51), the default for the destroyer/frigate slots
                 s.ModelPath = "res://assets/ships/ddg51/ddg51.gltf";
                 s.Length = 155.3f; s.Beam = 20.1f; s.Draft = 6.6f;
             }
