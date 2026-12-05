@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CiwsSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/ciws/CiwsSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Mk 15 Phalanx CIWS Block 1B"
+ModelPath = "res://assets/weapons/ciws/phalanx_block1b.gltf"
+FireSoundPath = "res://assets/audio/weapons/ciws_fire.mp3"
+RoundsPerMinute = 4500.0
+MagazineCapacity = 1550
+MuzzleVelocity = 1113.0
+BurstDuration = 1.6
+MaxFireRange = 1852.0
+MinFireRange = 120.0
+LocalRadarRange = 5500.0
+LocalFlirRange = 4500.0
+TrainRateDeg = 115.0
+ElevRateDeg = 86.0
+MinElevDeg = -25.0
+MaxElevDeg = 85.0
+PkSubsonicAscm = 0.78
+PkSupersonicAscm = 0.35
+PkLowSlowFlier = 0.90

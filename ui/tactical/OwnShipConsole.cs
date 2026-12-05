@@ -585,7 +585,12 @@ public partial class OwnShipConsole : PanelContainer
         _sm6ControlBox.Visible = sm6L != null;
         if (sm6L != null)
         {
-            _sm6StatusLbl.Text = $"{sm6L.Settings.ShortName} · {sm6L.Ready}/{sm6L.MaxCells} READY · {sm6L.Kills} KILLS";
+            var ciwsF = sh.GetNodeOrNull<Weapons.Ciws.CiwsMount>("CiwsFwd");
+            var ciwsA = sh.GetNodeOrNull<Weapons.Ciws.CiwsMount>("CiwsAft");
+            string ciwsTxt = ciwsF != null && ciwsA != null
+                ? $" · CIWS: {ciwsF.AmmoRemaining + ciwsA.AmmoRemaining} rds ({(ciwsF.IsFiring || ciwsA.IsFiring ? "FIRING" : ciwsF.ActiveSensorTag)})"
+                : "";
+            _sm6StatusLbl.Text = $"{sm6L.Settings.ShortName} · {sm6L.Ready}/{sm6L.MaxCells}{ciwsTxt}";
             _btnSm6Variant.Text = sm6L.Settings.Variant == Weapons.Sm6.Sm6BlockVariant.DualISbt ? "DUAL I (SBT)" : "BLOCK IA";
             _btnSm6Mode.Text = sm6L.TargetMode switch
             {

@@ -142,7 +142,7 @@ public partial class OceanTest : Node3D
                 s.EmbarkedHelos.Add(helo);
                 AddChild(helo);
             }
-            // Fit 24x RIM-174 SM-6 Standard ERAM in the forward Mk 41 VLS of every DDG-51 destroyer!
+            // Fit 24x RIM-174 SM-6 Standard ERAM in the forward Mk 41 VLS + 2x reusable Mk 15 Phalanx CIWS Block 1B on every DDG-51!
             if (Ddg51Slots.Contains(si))
             {
                 var sm6Vls = new Weapons.Sm6.Sm6VlsLauncher
@@ -154,6 +154,25 @@ public partial class OceanTest : Node3D
                     SettingsPath = Weapons.Sm6.Sm6Settings.DefaultPath,
                 };
                 s.AddChild(sm6Vls);
+
+                s.AddChild(new Weapons.Ciws.CiwsMount
+                {
+                    Name = "CiwsFwd",
+                    Ship = s,
+                    World = this,
+                    MountNodeName = "CIWS_Fwd",
+                    RestBearingDeg = 0f,
+                    MaxTrainHalfArcDeg = 150f,
+                });
+                s.AddChild(new Weapons.Ciws.CiwsMount
+                {
+                    Name = "CiwsAft",
+                    Ship = s,
+                    World = this,
+                    MountNodeName = "CIWS_Aft",
+                    RestBearingDeg = 180f,
+                    MaxTrainHalfArcDeg = 155f,
+                });
             }
         }
 
