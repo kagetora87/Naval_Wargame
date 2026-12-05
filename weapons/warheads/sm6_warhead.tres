@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="WarheadSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/damage/rules/WarheadSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "SM-6 Mk 125 Mod 1 (64 kg blast-fragmentation)"
+ExplosionUnits = 1.1
+BlastShare = 0.7
+FragmentShare = 1.8
+FireFactor = 0.5
+KineticHitPoints = 30.0

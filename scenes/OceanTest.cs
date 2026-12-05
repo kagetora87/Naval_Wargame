@@ -142,6 +142,19 @@ public partial class OceanTest : Node3D
                 s.EmbarkedHelos.Add(helo);
                 AddChild(helo);
             }
+            // Fit 24x RIM-174 SM-6 Standard ERAM in the forward Mk 41 VLS of every DDG-51 destroyer!
+            if (Ddg51Slots.Contains(si))
+            {
+                var sm6Vls = new Weapons.Sm6.Sm6VlsLauncher
+                {
+                    Name = "Sm6Vls",
+                    Ship = s,
+                    World = this,
+                    CellCount = 24,
+                    SettingsPath = Weapons.Sm6.Sm6Settings.DefaultPath,
+                };
+                s.AddChild(sm6Vls);
+            }
         }
 
         SetupNsm();

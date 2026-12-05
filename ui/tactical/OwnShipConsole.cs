@@ -31,21 +31,22 @@ public partial class OwnShipConsole : PanelContainer
     public event Action<Ship> AircraftControlRequested;
     public event Action<Aircraft.Helicopter> HeloControlRequested;
     public event Action<Submarine> FireTorpedoRequested;
+    public event Action<Ship> FireSm6Requested;
 
     public Ship OwnShip { get; private set; }
     public Aircraft.Aircraft OwnAircraft { get; private set; }
     public Aircraft.Helicopter OwnHelo { get; private set; }
 
     private Label _nameLbl, _classLbl, _hullSummary;
-    private Control _hullSectionBox, _heloInfoBox, _subControlBox;
+    private Control _hullSectionBox, _heloInfoBox, _subControlBox, _sm6ControlBox;
     private HullCanvas _hullCanvas;
     private GridContainer _systemsGrid;
     private readonly Dictionary<string, Label> _systemPills = new();
     private Label _courseVal, _speedVal, _missionVal, _linkVal, _weaponsVal;
     private Label _heloFuelVal, _heloPaxVal;
-    private Label _subDepthVal, _subAcousticVal;
+    private Label _subDepthVal, _subAcousticVal, _sm6StatusLbl;
     private HSlider _subDepthSlider;
-    private Button _btnSubSonar, _btnSubTorpedo;
+    private Button _btnSubSonar, _btnSubTorpedo, _btnSm6Variant, _btnSm6Mode, _btnSm6Fire;
     private bool _draggingDepth, _syncingDepth;
     private Control _speedControlBox;
     private HSlider _speedSlider;
@@ -266,6 +267,50 @@ public partial class OwnShipConsole : PanelContainer
         _subControlBox.Visible = false;
         root.AddChild(subBox);
 
+        // ---- DDG-51 Aegis Mk 41 VLS SM-6 Controls (shown when ship has Sm6VlsLauncher)
+        var sm6Box = new VBoxContainer();
+        sm6Box.AddThemeConstantOverride("separation", 4);
+        sm6Box.AddChild(S.MakeDivider());
+        sm6Box.AddChild(S.MakeLabel("AEGIS MK 41 VLS · SM-6 ERAM", 10, S.Friendly));
+        _sm6StatusLbl = S.MakeLabel("SM-6 Blk IA · 24/24 READY", 10, S.HealthGood);
+        sm6Box.AddChild(_sm6StatusLbl);
+
+        var sm6Row = new HBoxContainer();
+        sm6Row.AddThemeConstantOverride("separation", 4);
+        _btnSm6Variant = S.MakeButton("BLK IA", S.RouteCyan);
+        _btnSm6Variant.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnSm6Variant.AddThemeFontSizeOverride("font_size", 10);
+        _btnSm6Variant.Pressed += () =>
+        {
+            var sm6 = OwnShip?.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls");
+            if (sm6 == null) return;
+            sm6.SetBlockVariant(sm6.Settings.Variant == Weapons.Sm6.Sm6BlockVariant.BlockIA
+                ? Weapons.Sm6.Sm6BlockVariant.DualISbt
+                : Weapons.Sm6.Sm6BlockVariant.BlockIA);
+            Refresh();
+        };
+        _btnSm6Mode = S.MakeButton("AUTO AAW", S.Friendly);
+        _btnSm6Mode.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnSm6Mode.AddThemeFontSizeOverride("font_size", 10);
+        _btnSm6Mode.Pressed += () =>
+        {
+            var sm6 = OwnShip?.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls");
+            if (sm6 == null) return;
+            sm6.TargetMode = (Weapons.Sm6.Sm6TargetMode)(((int)sm6.TargetMode + 1) % 4);
+            Refresh();
+        };
+        _btnSm6Fire = S.MakeButton("FIRE SM-6", S.Hostile, primary: true);
+        _btnSm6Fire.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnSm6Fire.AddThemeFontSizeOverride("font_size", 10);
+        _btnSm6Fire.Pressed += () => { if (OwnShip != null) FireSm6Requested?.Invoke(OwnShip); };
+        sm6Row.AddChild(_btnSm6Variant);
+        sm6Row.AddChild(_btnSm6Mode);
+        sm6Row.AddChild(_btnSm6Fire);
+        sm6Box.AddChild(sm6Row);
+        _sm6ControlBox = sm6Box;
+        _sm6ControlBox.Visible = false;
+        root.AddChild(sm6Box);
+
         root.AddChild(S.MakeDivider());
 
         // ---- Function buttons
@@ -427,6 +472,7 @@ public partial class OwnShipConsole : PanelContainer
             _hullSectionBox.Visible = false;
             _speedControlBox.Visible = false;
             _subControlBox.Visible = false;
+            _sm6ControlBox.Visible = false;
             _heloInfoBox.Visible = true;
             _btnAircraft.Visible = true;
             _btnAircraft.Text = "AIRCRAFT OPS";
@@ -480,6 +526,7 @@ public partial class OwnShipConsole : PanelContainer
             _hullSectionBox.Visible = false;
             _speedControlBox.Visible = false;
             _subControlBox.Visible = false;
+            _sm6ControlBox.Visible = false;
             _heloInfoBox.Visible = false;
             _btnAircraft.Visible = false;
             _btnHeloShutdown.Visible = false;
@@ -533,6 +580,24 @@ public partial class OwnShipConsole : PanelContainer
             int rdyT = sub.Torpedoes?.ReadyTubes ?? 0;
             _btnSubTorpedo.Text = $"MK 48 ({rem} · {rdyT}/{sub.SubSettings.TorpedoTubes})";
             _btnSubTorpedo.Disabled = rdyT <= 0;
+        }
+        var sm6L = sh.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls");
+        _sm6ControlBox.Visible = sm6L != null;
+        if (sm6L != null)
+        {
+            _sm6StatusLbl.Text = $"{sm6L.Settings.ShortName} · {sm6L.Ready}/{sm6L.MaxCells} READY · {sm6L.Kills} KILLS";
+            _btnSm6Variant.Text = sm6L.Settings.Variant == Weapons.Sm6.Sm6BlockVariant.DualISbt ? "DUAL I (SBT)" : "BLOCK IA";
+            _btnSm6Mode.Text = sm6L.TargetMode switch
+            {
+                Weapons.Sm6.Sm6TargetMode.AutoAllAir => "AUTO (ASCM+ASBM)",
+                Weapons.Sm6.Sm6TargetMode.AscmOnly => "ASCM ONLY",
+                Weapons.Sm6.Sm6TargetMode.AsbmSbtOnly => "ASBM (SBT)",
+                _ => "HOLD FIRE",
+            };
+            _btnSm6Mode.AddThemeStyleboxOverride("normal", S.ButtonBox(
+                sm6L.TargetMode == Weapons.Sm6.Sm6TargetMode.HoldFire ? S.TextMuted : S.Friendly,
+                sm6L.TargetMode != Weapons.Sm6.Sm6TargetMode.HoldFire));
+            _btnSm6Fire.Disabled = sm6L.Ready <= 0;
         }
         _btnAircraft.Visible = sh.EmbarkedHelos.Count > 0;
         _btnAircraft.Text = sh.EmbarkedHelos.Count > 0 ? $"AIRCRAFT ({sh.EmbarkedHelos.Count})" : "AIRCRAFT";

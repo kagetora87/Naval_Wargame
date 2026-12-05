@@ -456,6 +456,14 @@ public partial class NtdsOverlay : Control
             DrawPolyline(dia, tc, 1.5f, true);
             DrawString(font, pt + new Vector2(8, 3), $"MK48 {tp.DepthMeters:0}m", HorizontalAlignment.Left, -1, 9, tc);
         }
+        foreach (var sm6 in Weapons.Sm6.Sm6Missile.All)
+        {
+            if (sm6 == null || !IsInstanceValid(sm6)) continue;
+            if (!Project(sm6.GlobalPosition, out Vector2 pt)) continue;
+            Color sc = sm6.LaunchSide == playerSide ? S.RouteCyan : S.Hostile;
+            DrawPolyline(new[] { pt + new Vector2(0, -6), pt + new Vector2(5, 5), pt + new Vector2(-5, 5), pt + new Vector2(0, -6) }, sc, 1.5f, true);
+            DrawString(font, pt + new Vector2(8, 3), $"SM-6 M{sm6.Speed / 340f:0.0}", HorizontalAlignment.Left, -1, 9, sc);
+        }
 
         // 4. Radar tracks held by player's side (fade tracks the selected unit cannot see via own sensor or Link 16)
         foreach (var t in TrackFiles.Of(playerSide))

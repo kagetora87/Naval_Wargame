@@ -104,6 +104,7 @@ public partial class TacticalHud : CanvasLayer
         OwnShipConsole.AircraftControlRequested += sh => AircraftControl.OpenForShip(sh);
         OwnShipConsole.HeloControlRequested += h => { if (h?.HostShip != null) AircraftControl.OpenForShip(h.HostShip, h); };
         OwnShipConsole.FireTorpedoRequested += sub => { if (SelectedTrack != null) sub.Torpedoes?.FireAt(SelectedTrack); };
+        OwnShipConsole.FireSm6Requested += sh => { if (SelectedTrack != null) sh.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls")?.FireAtAirTrack(SelectedTrack); };
         AddChild(OwnShipConsole);
 
         AircraftControl = new AircraftControlWindow

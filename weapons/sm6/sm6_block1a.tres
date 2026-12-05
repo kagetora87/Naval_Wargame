@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="Sm6Settings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/sm6/Sm6Settings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "SM-6 Block IA (RIM-174A · AAW / ASCM)"
+ShortName = "SM-6 Blk IA"
+Variant = 0
+ModelPath = "res://assets/weapons/sm6/sm6.gltf"
+WarheadFile = "res://weapons/warheads/sm6_warhead.tres"
+BoosterBurnTime = 6.0
+BoosterSepTime = 6.3
+PitchOverAltitude = 60.0
+BoosterAccel = 145.0
+MaxSpeed = 1190.0
+SustainerAccel = 75.0
+MaxG = 35.0
+MaxRange = 240000.0
+MinRange = 2500.0
+MaxAltitude = 34000.0
+ActiveSeekerRange = 28000.0
+PkAscm = 0.92
+PkAsbm = 0.72
+SalvoInterval = 1.0
+ProximityFuzeRadius = 24.0
