@@ -234,11 +234,13 @@ public partial class Missile : Node3D
         {
             _model = ps.Instantiate<Node3D>();
             AddChild(_model);
-            _wingL = _model.FindChild("NSM_Wing_L", true, false) as Node3D;
-            _wingR = _model.FindChild("NSM_Wing_R", true, false) as Node3D;
+            _wingL = (_model.FindChild("NSM_Wing_L", true, false) ?? _model.FindChild("Wing_L", true, false)) as Node3D;
+            _wingR = (_model.FindChild("NSM_Wing_R", true, false) ?? _model.FindChild("Wing_R", true, false)) as Node3D;
             _booster = _model.FindChild("NSM_Booster", true, false) as Node3D;
             _exB = _model.FindChild("Exhaust_Booster", true, false) as Node3D;
             _exS = _model.FindChild("Exhaust_Sustainer", true, false) as Node3D;
+            if (_exB == null) { _exB = new Node3D { Name = "Exhaust_Booster", Position = new Vector3(0f, 0f, 2.75f) }; _model.AddChild(_exB); }
+            if (_exS == null) { _exS = new Node3D { Name = "Exhaust_Sustainer", Position = new Vector3(0f, 0f, 2.75f) }; _model.AddChild(_exS); }
             _wingRestL = _wingL?.Quaternion ?? Quaternion.Identity;
             _wingRestR = _wingR?.Quaternion ?? Quaternion.Identity;
             SetWings(0f);
@@ -312,6 +314,16 @@ public partial class Missile : Node3D
         _psi = Mathf.Atan2(_tubeDir.X, -_tubeDir.Z);
         _gamma = Mathf.Asin(Mathf.Clamp(_tubeDir.Y, -1f, 1f));
         Velocity = Vector3.Zero;
+        if (!_inFlight && !_airDropped && _tubeStart.Y < -0.5f)
+        {
+            // Submerged VLS launch (e.g. Virginia-class Tomahawk): broach vertically through the water column first!
+            Phase = "broach";
+            _tubeDir = Vector3.Up;
+            _gamma = Mathf.Pi * 0.48f;
+            if (_trail != null) _trail.Emitting = false;
+            if (_sparks != null) _sparks.Emitting = false;
+            if (_light != null) _light.Visible = false;
+        }
         Orient(0f);
         if (_trail != null) { _trail.Emitting = true; _trail.ResetTrail(); }
         if (_sparks != null) _sparks.Emitting = true;
@@ -405,6 +417,34 @@ public partial class Missile : Node3D
         float t = T;
 
         // ---------------------------------------------------------------- propulsion
+        if (Phase == "broach")
+        {
+            // Submerged capsule rises straight up through the ocean until broaching the surface with a huge splash!
+            Speed = 28f;
+            Velocity = Vector3.Up * Speed;
+            GlobalPosition += Velocity * dt;
+            _gamma = Mathf.Pi * 0.47f;
+            Orient(dt);
+            if (GlobalPosition.Y >= 0.4f)
+            {
+                // Big surface broach splash + booster ignition!
+                Splash.Water(GetParent() ?? this, new Vector3(GlobalPosition.X, 0f, GlobalPosition.Z), 1.7f);
+                T = 0.20f;
+                Phase = "boost";
+                Speed = 42f;
+                // Aim booster initial azimuth toward target/expected point so it pitches smoothly over onto course!
+                Vector3 aim0 = ExpectedTargetPoint ?? (Target?.GlobalPosition ?? (GlobalPosition + Vector3.Forward * 5000f));
+                Vector3 flat0 = (aim0 - GlobalPosition) with { Y = 0f };
+                if (flat0.LengthSquared() > 1f) _psi = Mathf.Atan2(flat0.X, -flat0.Z);
+                _gamma = Mathf.DegToRad(62f);
+                if (_trail != null) _trail.Emitting = true;
+                if (_sparks != null) _sparks.Emitting = true;
+                if (_light != null) _light.Visible = true;
+                Sfx.Play(GetParent() ?? this, Sfx.Launch, GlobalPosition);
+                _flightSfx = Sfx.Play(this, Sfx.Flight, Vector3.Zero, attach: true, fadeIn: 1.0f);
+            }
+            return;
+        }
         if (Phase == "drop")
         {
             _dropTimer += dt;
@@ -430,13 +470,18 @@ public partial class Missile : Node3D
             Speed = 70f * t;
             if (TubeFrame != null && IsInstanceValid(TubeFrame))
             {
-                if (t <= dt + 1e-4f) _tubeLocal = TubeFrame.GlobalTransform.AffineInverse() * new Transform3D(Basis.LookingAt(_tubeDir, Vector3.Up), _tubeStart);
+                if (t <= dt + 1e-4f)
+                {
+                    Vector3 safeUp = Mathf.Abs(_tubeDir.Dot(Vector3.Up)) > 0.98f ? Vector3.Forward : Vector3.Up;
+                    _tubeLocal = TubeFrame.GlobalTransform.AffineInverse() * new Transform3D(Basis.LookingAt(_tubeDir, safeUp), _tubeStart);
+                }
                 Transform3D cur = TubeFrame.GlobalTransform * _tubeLocal;
                 _tubeDir = (-cur.Basis.Z).Normalized();
                 Velocity = _tubeDir * Speed + CarrierVelocity;
                 GlobalPosition = cur.Origin + _tubeDir * s;
-                _psi = Mathf.Atan2(_tubeDir.X, -_tubeDir.Z);
-                _gamma = Mathf.Asin(Mathf.Clamp(_tubeDir.Y, -1f, 1f));
+                if (Mathf.Abs(_tubeDir.Dot(Vector3.Up)) <= 0.98f)
+                    _psi = Mathf.Atan2(_tubeDir.X, -_tubeDir.Z);
+                _gamma = Mathf.Asin(Mathf.Clamp(_tubeDir.Y, -0.99f, 0.99f));
             }
             else
             {

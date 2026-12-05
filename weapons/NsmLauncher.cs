@@ -257,7 +257,8 @@ public partial class NsmLauncher : Node
 
         // the missile: nose 0.2 m inside the mouth, tail (body) 3.06 m behind it
         Vector3 nose = mouth - dir * 0.2f;
-        var m = Missile.Create(new Transform3D(Basis.LookingAt(dir, Vector3.Up), nose - dir * 3.06f));
+        Vector3 safeUp = Mathf.Abs(dir.Dot(Vector3.Up)) > 0.98f ? Vector3.Forward : Vector3.Up;
+        var m = Missile.Create(new Transform3D(Basis.LookingAt(dir, safeUp), nose - dir * 3.06f));
         m.Name = ws.ShortName;
         m.ApplySettings(ws);
         m.TubeLength = 4.08f + 0.2f;

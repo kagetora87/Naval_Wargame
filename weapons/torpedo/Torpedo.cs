@@ -180,8 +180,21 @@ public partial class Torpedo : Node3D
     private void Detonate(Ship target)
     {
         Detonated = true;
-        Vector3 hitPos = new(GlobalPosition.X, Mathf.Max(-DepthMeters, -6f), GlobalPosition.Z);
-        Explosion.At(GetParent(), hitPos, Forward, target, warhead: Settings.Warhead);
+        Vector3 surfPos = new(GlobalPosition.X, 0f, GlobalPosition.Z);
+        if (target is Submarine sub && sub.CurrentDepthMeters > 4f)
+        {
+            // Realistic underwater torpedo detonation: massive water geyser plume at surface, NO underwater fire/smoke!
+            Splash.Water(GetParent(), surfPos, 2.8f);
+            Splash.Water(GetParent(), surfPos + new Vector3(4.5f, 0f, -3.5f), 2.1f);
+            sub.OnTorpedoHit(this);
+        }
+        else
+        {
+            // Surface ship under-keel detonation: giant water plume + hull blast
+            Splash.Water(GetParent(), surfPos, 2.4f);
+            Vector3 hitPos = new(GlobalPosition.X, -2f, GlobalPosition.Z);
+            Explosion.At(GetParent(), hitPos, Forward, target, warhead: Settings.Warhead);
+        }
         QueueFree();
     }
 

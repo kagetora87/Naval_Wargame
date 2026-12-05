@@ -38,11 +38,18 @@ public partial class Submarine : Ship
     private MeshInstance3D _surfaceGhost;
     private float _mastExtend01 = 1f;
     private float _mastBaseY;
+    public int TorpedoHitsTaken { get; private set; }
+    public bool EmergencyBlowActive { get; private set; }
+    public float EmergencyRepairTimer { get; private set; }
+    private float _sinkRollDeg;
+    private readonly RandomNumberGenerator _subRng = new();
 
     public string DepthBandName
     {
         get
         {
+            if (Sunk) return "SUNK";
+            if (EmergencyBlowActive) return CurrentDepthMeters <= 2f ? "REPAIRING ON SURFACE" : "EMERGENCY BLOW!";
             float layer = SonarRules.Load().ThermoclineDepthMeters;
             if (CurrentDepthMeters < 3f) return "SURFACED";
             if (CurrentDepthMeters <= SubSettings.PeriscopeDepthMeters + 3f) return "PERISCOPE";
@@ -158,13 +165,35 @@ public partial class Submarine : Ship
 
     public override void _PhysicsProcess(double delta)
     {
-        base._PhysicsProcess(delta);
-        if (Sunk) return;
-
         float dt = (float)delta;
+        if (Sunk)
+        {
+            // Catastrophic break-up & plunge to seabed
+            CurrentDepthMeters = Mathf.Min(CurrentDepthMeters + 9.5f * dt, 480f);
+            DivePitchDeg = Mathf.Lerp(DivePitchDeg, -36f, 1f - Mathf.Exp(-dt * 1.5f));
+            _sinkRollDeg = Mathf.Lerp(_sinkRollDeg, 34f, 1f - Mathf.Exp(-dt * 1.2f));
+            _visual.Position = new Vector3(0f, -CurrentDepthMeters, 0f);
+            _visual.Rotation = new Vector3(Mathf.DegToRad(DivePitchDeg), 0f, Mathf.DegToRad(_sinkRollDeg));
+            if (_surfaceGhost != null) _surfaceGhost.Visible = false;
+            return;
+        }
+
+        base._PhysicsProcess(delta);
+
         var s = SubSettings;
+        if (EmergencyBlowActive)
+        {
+            OrderedDepthMeters = 0f;
+            TargetSpeed = 0f;
+            if (CurrentDepthMeters <= 1.5f)
+            {
+                EmergencyRepairTimer -= dt;
+                if (EmergencyRepairTimer <= 0f) EmergencyBlowActive = false;
+            }
+        }
         float err = OrderedDepthMeters - CurrentDepthMeters;
-        float maxStep = s.DiveRateMetersPerSec * dt;
+        float diveRate = EmergencyBlowActive ? s.DiveRateMetersPerSec * 2.4f : s.DiveRateMetersPerSec;
+        float maxStep = diveRate * dt;
         float step = Mathf.Clamp(err, -maxStep, maxStep);
         CurrentDepthMeters = Mathf.Clamp(CurrentDepthMeters + step, 0f, s.TestDepthMeters);
 
@@ -189,6 +218,83 @@ public partial class Submarine : Ship
         {
             _surfaceGhost.Visible = CurrentDepthMeters > 8f && Shown > 0.1f;
             _surfaceGhost.Position = new Vector3(0f, 0.3f, 0f);
+        }
+    }
+
+    /// <summary>
+    /// Realistic underwater torpedo hit resolution (no underwater fire/smoke):
+    /// severe ADCAP hit either causes catastrophic hull breach (sinking + surfacing oil slick &amp; debris)
+    /// or forces an emergency ballast blow to the surface to attempt damage control/repairs.
+    /// </summary>
+    public void OnTorpedoHit(Torpedo torp)
+    {
+        if (Sunk) return;
+        _subRng.Randomize();
+        TorpedoHitsTaken++;
+        // First ADCAP hit: ~70% catastrophic sink, ~30% emergency surface & repair; second hit always sinks
+        bool catastrophic = TorpedoHitsTaken >= 2 || _subRng.Randf() < 0.70f;
+        if (catastrophic)
+        {
+            Sunk = true;
+            EmergencyBlowActive = false;
+            Speed = 0f;
+            TargetSpeed = 0f;
+            if (Sonar != null) { Sonar.PassiveEnabled = false; Sonar.ActiveEnabled = false; }
+            SpawnOilSlickAndDebris();
+            GD.Print($"{Name}: CATASTROPHIC HULL BREACH from {torp?.Settings?.DisplayName ?? "torpedo"} — breaking apart and sinking (oil slick & debris surfacing).");
+        }
+        else
+        {
+            EmergencyBlowActive = true;
+            EmergencyRepairTimer = 45f;
+            OrderedDepthMeters = 0f;
+            TargetSpeed = 0f;
+            GD.Print($"{Name}: SEVERE FLOODING from {torp?.Settings?.DisplayName ?? "torpedo"} — EMERGENCY BLOW to surface for damage control!");
+        }
+    }
+
+    private void SpawnOilSlickAndDebris()
+    {
+        Node world = GetParent();
+        if (world == null) return;
+        var site = new Node3D
+        {
+            Name = $"{Name}_OilSlickDebris",
+            GlobalPosition = new Vector3(GlobalPosition.X, 0.14f, GlobalPosition.Z),
+        };
+        world.AddChild(site);
+
+        // Dark iridescent floating oil slick disc
+        var oilMat = new StandardMaterial3D
+        {
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = new Color(0.03f, 0.05f, 0.06f, 0.68f),
+            Roughness = 0.08f,
+            Metallic = 0.45f,
+        };
+        var slick = new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 26f, BottomRadius = 26f, Height = 0.06f, RadialSegments = 24 },
+            MaterialOverride = oilMat,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        site.AddChild(slick);
+
+        // Floating debris fragments (anechoic tiles, timber, buoys) bobbing in the oil slick
+        var debMat = new StandardMaterial3D { AlbedoColor = new Color(0.14f, 0.15f, 0.16f), Roughness = 0.75f };
+        for (int i = 0; i < 14; i++)
+        {
+            float a = _subRng.Randf() * Mathf.Tau;
+            float r = _subRng.RandfRange(2f, 22f);
+            var piece = new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(_subRng.RandfRange(0.8f, 3.2f), 0.18f, _subRng.RandfRange(0.5f, 1.8f)) },
+                MaterialOverride = debMat,
+                Position = new Vector3(Mathf.Cos(a) * r, 0.08f, Mathf.Sin(a) * r),
+                Rotation = new Vector3(0f, _subRng.Randf() * Mathf.Tau, 0f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            site.AddChild(piece);
         }
     }
 

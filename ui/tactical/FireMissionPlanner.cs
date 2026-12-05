@@ -42,11 +42,11 @@ public partial class FireMissionPlanner : PanelContainer
 
     private Label _shooterLbl, _weaponLbl, _feasibilityLbl, _routeLbl, _profileHeader;
     private Label _seekerDistLbl, _bolBearingLbl, _bolEnableLbl, _bolDestructLbl;
-    private OptionButton _targetOpt, _launchModeOpt, _guidanceOpt, _terminalOpt;
+    private OptionButton _targetOpt, _launchModeOpt, _tlamModeOpt, _guidanceOpt, _terminalOpt;
     private CheckBox _hojCheck;
     private SpinBox _salvoSpin;
     private HSlider _seekerSlider, _bolBearingSlider, _bolEnableSlider, _bolDestructSlider;
-    private Control _rblTargetRow, _rblSeekerRow, _bolRowBox, _launchModeRow, _guidanceRow, _terminalRow, _hojRow;
+    private Control _rblTargetRow, _rblSeekerRow, _bolRowBox, _launchModeRow, _tlamModeRow, _guidanceRow, _terminalRow, _hojRow;
     private Button _btnPlaceWp, _btnAutoWp, _btnUndoWp, _btnClearWp, _btnLaunch;
     private readonly List<RadarTrack> _listedTracks = new();
 
@@ -180,6 +180,19 @@ public partial class FireMissionPlanner : PanelContainer
         wpRow.AddChild(_salvoSpin);
         root.AddChild(wpRow);
 
+        // ---- Tomahawk Variant / Mode (TLAM Land Attack vs MST Maritime Strike Tomahawk)
+        var tlamRow = new HBoxContainer();
+        tlamRow.AddThemeConstantOverride("separation", 8);
+        tlamRow.AddChild(S.MakeLabel("MODE", 11, S.TextMuted));
+        _tlamModeOpt = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _tlamModeOpt.AddItem("TLAM (Land Attack — Not Anti-Ship)");
+        _tlamModeOpt.AddItem("MST (Maritime Strike Tomahawk)");
+        _tlamModeOpt.ItemSelected += _ => Refresh();
+        tlamRow.AddChild(_tlamModeOpt);
+        _tlamModeRow = tlamRow;
+        _tlamModeRow.Visible = false;
+        root.AddChild(tlamRow);
+
         // ---- Feasibility warning banner
         var feasBox = new PanelContainer();
         feasBox.AddThemeStyleboxOverride("panel", S.PanelBox(S.Divider, S.PanelBgDeep, 3, 6));
@@ -310,6 +323,7 @@ public partial class FireMissionPlanner : PanelContainer
         Waypoints.Clear();
         var ws = ActiveSettings;
         _launchModeOpt.Selected = 0; // default RBL
+        _tlamModeOpt.Selected = 0;   // default TLAM (player must select MST for maritime strike!)
         _guidanceOpt.Selected = ws.GuidanceMode == MissileGuidanceMode.FireAndForget ? 1 : 0;
         _terminalOpt.Selected = ws.DefaultTerminalProfile == MissileTerminalProfile.PopUp ? 1 : 0;
         _hojCheck.ButtonPressed = ws.DefaultHomeOnJam;
@@ -455,6 +469,9 @@ public partial class FireMissionPlanner : PanelContainer
                 return LaunchCheck.Deny($"No ready {ws.ShortName} cells (empty or launcher damaged)");
         }
 
+        if (ws.DisplayName.Contains("Tomahawk", StringComparison.OrdinalIgnoreCase) && _tlamModeOpt.Selected == 0)
+            return LaunchCheck.Deny("Select MST (Maritime Strike) mode for ships — TLAM is land-attack only");
+
         if (SelectedLaunchMode == MissileLaunchMode.Bol)
         {
             if (!ws.AllowBol) return LaunchCheck.Deny($"{ws.ShortName} does not support BOL");
@@ -569,6 +586,7 @@ public partial class FireMissionPlanner : PanelContainer
         _shooterLbl.Text = shooterNode != null ? shooterNode.Name : "NO OWN UNIT";
         _profileHeader.Text = $"{ws.ShortName.ToUpper()} FLIGHT PROFILE & WAYPOINTS (MAX {MaxWaypoints})";
         _launchModeRow.Visible = ws.AllowBol;
+        _tlamModeRow.Visible = ws.DisplayName.Contains("Tomahawk", StringComparison.OrdinalIgnoreCase);
         _rblTargetRow.Visible = !bol;
         _rblSeekerRow.Visible = !bol;
         _bolRowBox.Visible = bol;
