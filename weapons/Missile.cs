@@ -239,8 +239,8 @@ public partial class Missile : Node3D
             _booster = _model.FindChild("NSM_Booster", true, false) as Node3D;
             _exB = _model.FindChild("Exhaust_Booster", true, false) as Node3D;
             _exS = _model.FindChild("Exhaust_Sustainer", true, false) as Node3D;
-            _wingRestL = _wingL.Quaternion;
-            _wingRestR = _wingR.Quaternion;
+            _wingRestL = _wingL?.Quaternion ?? Quaternion.Identity;
+            _wingRestR = _wingR?.Quaternion ?? Quaternion.Identity;
             SetWings(0f);
             foreach (Node n in _model.FindChildren("*", "MeshInstance3D", true, false))
             {
