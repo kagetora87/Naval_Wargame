@@ -110,6 +110,56 @@ public static class TacticalStyle
         MouseFilter = Control.MouseFilterEnum.Ignore,
     };
 
+    /// <summary>Makes a tactical panel draggable by its header handle, clamping it within the viewport.</summary>
+    public static void MakeDraggable(Control window, Control dragHandle, System.Action<Vector2> onMoved = null)
+    {
+        if (window == null || dragHandle == null) return;
+        dragHandle.MouseFilter = Control.MouseFilterEnum.Stop;
+        dragHandle.MouseDefaultCursorShape = Control.CursorShape.Move;
+        bool dragging = false;
+        Vector2 grabOffset = Vector2.Zero;
+
+        dragHandle.GuiInput += ev =>
+        {
+            if (ev is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
+            {
+                if (mb.Pressed)
+                {
+                    // Switch from anchor-based preset to explicit TopLeft position while preserving exact visual rect
+                    Vector2 curPos = window.Position;
+                    Vector2 curSize = window.Size;
+                    window.AnchorLeft = 0f;
+                    window.AnchorTop = 0f;
+                    window.AnchorRight = 0f;
+                    window.AnchorBottom = 0f;
+                    window.Position = curPos;
+                    window.Size = curSize;
+                    grabOffset = window.Position - dragHandle.GetViewport().GetMousePosition();
+                    dragging = true;
+                    window.MoveToFront();
+                    dragHandle.AcceptEvent();
+                }
+                else if (dragging)
+                {
+                    dragging = false;
+                    dragHandle.AcceptEvent();
+                }
+            }
+            else if (ev is InputEventMouseMotion && dragging)
+            {
+                Vector2 vp = dragHandle.GetViewport().GetVisibleRect().Size;
+                Vector2 next = dragHandle.GetViewport().GetMousePosition() + grabOffset;
+                float maxX = Mathf.Max(vp.X - Mathf.Min(window.Size.X, vp.X - 16f) - 8f, 8f);
+                float maxY = Mathf.Max(vp.Y - 44f, 8f);
+                next.X = Mathf.Clamp(next.X, 8f, maxX);
+                next.Y = Mathf.Clamp(next.Y, 8f, maxY);
+                window.Position = next;
+                onMoved?.Invoke(next);
+                dragHandle.AcceptEvent();
+            }
+        };
+    }
+
     /// <summary>Draws a stylized side-profile contact silhouette inside <paramref name="rect"/> for the Contact Card.</summary>
     public static void DrawContactSilhouette(CanvasItem canvas, Rect2 rect, TrackCategory cat, TrackSize size, Color accent)
     {

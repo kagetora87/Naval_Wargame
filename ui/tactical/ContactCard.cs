@@ -70,6 +70,7 @@ public partial class ContactCard : PanelContainer
         header.AddChild(_title);
         header.AddChild(_badge);
         header.AddChild(close);
+        S.MakeDraggable(this, header);
         root.AddChild(header);
 
         // ---- Picture + Contact Type Name

@@ -85,6 +85,7 @@ public partial class FireMissionPlanner : PanelContainer
         hdr.AddChild(title);
         hdr.AddChild(_shooterLbl);
         hdr.AddChild(close);
+        S.MakeDraggable(this, hdr);
         root.AddChild(hdr);
 
         root.AddChild(S.MakeDivider());

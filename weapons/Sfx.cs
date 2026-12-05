@@ -48,7 +48,10 @@ public static class Sfx
     public static readonly Def LightDetonation = new() { Takes = Detonation.Takes, Db = -3f, UnitSize = 150f, MaxDistance = 6000f, Pitch = 1.35f, DistantMuffled = true };
     public static readonly Def ShipFire = new() { Takes = new[] { "ship_fire_1.ogg", "ship_fire_2.ogg", "ship_fire_3.ogg" }, Db = -2f, UnitSize = 60f, MaxDistance = 3000f, Loop = true };
     public static readonly Def AirLaunch = new() { Takes = Launch.Takes, Db = -3f, UnitSize = 130f, MaxDistance = 4500f, Pitch = 1.08f, DistantMuffled = true };
+    public static readonly Def HellfireLaunch = new() { Takes = new[] { "hellfire_launch_1.mp3", "hellfire_launch_2.mp3" }, Db = -1f, UnitSize = 120f, MaxDistance = 4500f, PitchRand = 0.05f, DistantMuffled = true };
+    public static readonly Def M240D = new() { Takes = new[] { "machine_gun_m240.mp3" }, Db = -2f, UnitSize = 95f, MaxDistance = 3800f, PitchRand = 0.04f, DistantMuffled = true };
     public static readonly Def JetEngine = new() { Takes = new[] { "res://assets/audio/aircraft/jet_airplane_flying.mp3" }, Db = -2f, UnitSize = 110f, MaxDistance = 3800f, PitchRand = 0.03f, Loop = true };
+    public static readonly Def HeloFlight = new() { Takes = new[] { "res://assets/audio/aircraft/helicopter_flying.mp3" }, Db = -1f, UnitSize = 115f, MaxDistance = 4200f, PitchRand = 0.02f, Loop = true };
 
     private static readonly RandomNumberGenerator Rng = new();
 
@@ -101,6 +104,36 @@ public static class Sfx
         if (fadeIn > 0f) p.CreateTween().TweenProperty(p, "volume_db", useMuffledFloor ? muffledDb : d.Db, fadeIn).SetTrans(Tween.TransitionType.Sine);
         if (!d.Loop) p.Finished += p.QueueFree;
         return p;
+    }
+
+    /// <summary>Updates a looping weapon audio player (e.g. CIWS) to use the 3 nm / camera-overlook half-volume muffled floor.</summary>
+    public static void ApplyDistantMuffledLoop(AudioStreamPlayer3D p, Vector3 worldPos, float baseDb, float normalRange, float maxDist)
+    {
+        if (p == null || !GodotObject.IsInstanceValid(p)) return;
+        if (p.GetViewport()?.GetCamera3D() is not Camera3D cam) return;
+
+        float camDist = cam.GlobalPosition.DistanceTo(worldPos);
+        bool inView = cam.IsPositionInFrustum(worldPos);
+        if (camDist > normalRange && (camDist <= ThreeNmMeters || inView))
+        {
+            EnsureMuffledBus();
+            float t = Mathf.Clamp((camDist - normalRange) / Mathf.Max(ThreeNmMeters - normalRange, 500f), 0f, 1f);
+            p.Bus = MuffledBusName;
+            p.AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled;
+            p.MaxDistance = 0f;
+            p.VolumeDb = Mathf.Lerp(baseDb - 2.5f, baseDb - 6.0f, t);
+            p.AttenuationFilterCutoffHz = 20500f;
+            p.AttenuationFilterDb = 0f;
+        }
+        else
+        {
+            p.Bus = "Master";
+            p.AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance;
+            p.MaxDistance = maxDist;
+            p.VolumeDb = baseDb;
+            p.AttenuationFilterCutoffHz = 12000f;
+            p.AttenuationFilterDb = -12f;
+        }
     }
 
     /// <summary>Fades a (looping) player out and frees it.</summary>

@@ -149,7 +149,8 @@ public partial class Helicopter : Node3D
     private Node3D _mgModel, _mgTrain, _mgElev, _mgMuzzle;
     private CrewFigure _doorGunner;
     private MgTracers _mgTracers;
-    private float _mgCooldown;
+    private float _mgCooldown, _mgSfxCooldown;
+    private AudioStreamPlayer3D _rotorAudio;
     private readonly List<(Vector3 pos, Vector3 prev, Vector3 vel, float t, Ship target)> _mgRounds = new();
 
     // Deck handling crew (little people who walk out & mill around during unfold/fold)
@@ -184,6 +185,7 @@ public partial class Helicopter : Node3D
         BuildOrdnance();
         BuildDoorGun();
         BuildSonarCable();
+        BuildRotorAudio();
 
         // Start stowed & folded inside host ship's hangar bay
         State = HeloState.InHangar;
@@ -358,6 +360,43 @@ public partial class Helicopter : Node3D
             Visible = false,
         };
         AddChild(_sonarCable);
+    }
+
+    private void BuildRotorAudio()
+    {
+        if (DisplayServer.GetName() == "headless") return;
+        string path = "res://assets/audio/aircraft/helicopter_flying.mp3";
+        if (!ResourceLoader.Exists(path)) return;
+        var stream = ResourceLoader.Load<AudioStream>(path);
+        if (stream is AudioStreamMP3 mp3) mp3.Loop = true;
+        else if (stream is AudioStreamOggVorbis ogg) ogg.Loop = true;
+        if (stream == null) return;
+        _rotorAudio = new AudioStreamPlayer3D
+        {
+            Name = "HeloRotorAudio",
+            Stream = stream,
+            UnitSize = 115f,
+            MaxDistance = 4200f,
+            VolumeDb = -24f,
+            PitchScale = 0.65f,
+        };
+        AddChild(_rotorAudio);
+    }
+
+    private void UpdateRotorAudio()
+    {
+        if (_rotorAudio == null || !IsInstanceValid(_rotorAudio)) return;
+        bool shouldPlay = RotorRpm01 > 0.08f && State != HeloState.Crashed;
+        if (shouldPlay)
+        {
+            if (!_rotorAudio.Playing) _rotorAudio.Play();
+            _rotorAudio.PitchScale = Mathf.Lerp(0.55f, 1.04f, RotorRpm01);
+            _rotorAudio.VolumeDb = Mathf.Lerp(-20f, -1f, RotorRpm01);
+        }
+        else if (_rotorAudio.Playing)
+        {
+            _rotorAudio.Stop();
+        }
     }
 
     // Cached resource references (never call ResourceLoader.Load / GD.Load per-frame — avoids Godot .NET GC handle race!)
@@ -538,20 +577,55 @@ public partial class Helicopter : Node3D
         var wh = ws.Warhead;
         m.Impact = (ms, at, d, hit) => Explosion.At(w, at, d, hit ? (ms.StruckShip ?? ms.LockedShip) : null, warhead: wh, onLand: ms.HitLand);
 
-        // Play real Hellfire launch sound
-        PlayOneShot3D("res://assets/audio/weapons/hellfire_launch_1.mp3", spawnPos, -2f);
+        // Play real Hellfire launch sound (takes 1 & 2, with 3 nm / camera-overlook muffled floor)
+        Sfx.Play(w ?? this, Sfx.HellfireLaunch, spawnPos);
         LastAlert = $"Fired AGM-114R Hellfire at {track.Name} ({HellfireReady} remaining).";
         return m;
     }
 
-    /// <summary>Detaches and drops the Mk 54 Lightweight Torpedo from starboard pylon.</summary>
-    public bool DropMk54()
+    /// <summary>Detaches and drops a real physical Mk 54 Lightweight Torpedo from starboard pylon.</summary>
+    public bool DropMk54(RadarTrack cuedTrack = null)
     {
         if (State != HeloState.Airborne || _mk54Pylon == null || _mk54Pylon.Fired) return false;
         _mk54Pylon.Fired = true;
         if (_mk54Pylon.Visual != null && IsInstanceValid(_mk54Pylon.Visual))
             _mk54Pylon.Visual.Visible = false;
-        LastAlert = "Dropped Mk 54 Lightweight Torpedo (entering water search pattern).";
+
+        Vector3 dropPos = _mk54Pylon.Mount != null && IsInstanceValid(_mk54Pylon.Mount)
+            ? _mk54Pylon.Mount.GlobalPosition
+            : GlobalPosition + Vector3.Down * 1.5f;
+
+        float dropHdg = HeadingDeg;
+        if (cuedTrack != null)
+        {
+            Vector3 toT = (TrackFiles.EstimateNow(cuedTrack) - dropPos) with { Y = 0f };
+            if (toT.LengthSquared() > 4f)
+                dropHdg = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(toT.X, -toT.Z)), 360f);
+        }
+
+        var mk54Set = new Weapons.Torpedo.TorpedoSettings
+        {
+            DisplayName = "Mk 54 Lightweight Torpedo",
+            ModelPath = Settings.Mk54ModelPath,
+            WarheadFile = "res://weapons/warheads/mk48_warhead.tres",
+            CruiseSpeedKnots = 38f,
+            AttackSpeedKnots = 45f,
+            MaxRangeMeters = 9100f,
+            TurnRateDegPerSec = 26f,
+            DepthRateMetersPerSec = 10f,
+            SeekerRangeMeters = 1850f,
+            SeekerConeDeg = 95f,
+        };
+
+        var torp = new Weapons.Torpedo.Torpedo { Name = $"Mk54_{Name}" };
+        Node w = World ?? GetTree()?.CurrentScene;
+        w?.AddChild(torp);
+        Vector3 initVel = _vel + Vector3.Down * 4f;
+        torp.InitializeAirDropped(dropPos, initVel, dropHdg, cuedTrack, HostShip, Side, mk54Set);
+
+        LastAlert = cuedTrack != null
+            ? $"Dropped Mk 54 Lightweight Torpedo cued on {cuedTrack.Name}!"
+            : "Dropped Mk 54 Lightweight Torpedo (entering water acoustic search).";
         return true;
     }
 
@@ -605,6 +679,7 @@ public partial class Helicopter : Node3D
             SyncTransformToHostDeck();
 
         ApplyArticulation(dt);
+        UpdateRotorAudio();
         if (IsAirborne)
         {
             StepSensors(dt);
@@ -1084,6 +1159,7 @@ public partial class Helicopter : Node3D
 
         if (!DoorGunAutoEngage || DoorGunRounds <= 0 || _mgMuzzle == null) return;
         _mgCooldown -= dt;
+        if (_mgSfxCooldown > 0f) _mgSfxCooldown -= dt;
         var tgt = FindNearestHostileShip(Settings.DoorGunRange);
         if (tgt == null) return;
 
@@ -1109,6 +1185,11 @@ public partial class Helicopter : Node3D
             Vector3 shotVel = (toTgt.Normalized() + spread).Normalized() * 780f;
             _mgRounds.Add((_mgMuzzle.GlobalPosition, _mgMuzzle.GlobalPosition, shotVel, 0f, tgt));
             _doorGunner?.Recoil();
+            if (_mgSfxCooldown <= 0f)
+            {
+                _mgSfxCooldown = 0.55f;
+                Sfx.Play(World ?? this, Sfx.M240D, _mgMuzzle.GlobalPosition);
+            }
         }
     }
 

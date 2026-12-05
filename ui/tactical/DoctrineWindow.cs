@@ -92,13 +92,9 @@ public partial class DoctrineWindow : Control
         _mainPanel = new PanelContainer
         {
             CustomMinimumSize = new Vector2(MainWidth, MainHeight),
+            Size = new Vector2(MainWidth, MainHeight),
             MouseFilter = MouseFilterEnum.Stop,
         };
-        _mainPanel.SetAnchorsPreset(LayoutPreset.Center);
-        _mainPanel.OffsetLeft = -MainWidth * 0.5f - 40f;
-        _mainPanel.OffsetRight = MainWidth * 0.5f - 40f;
-        _mainPanel.OffsetTop = -MainHeight * 0.5f;
-        _mainPanel.OffsetBottom = MainHeight * 0.5f;
         _mainPanel.AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBg, 6, 12));
         AddChild(_mainPanel);
 
@@ -126,6 +122,7 @@ public partial class DoctrineWindow : Control
         hdr.AddChild(titleCol);
         hdr.AddChild(_activeBadge);
         hdr.AddChild(closeBtn);
+        S.MakeDraggable(_mainPanel, hdr, _ => SyncInfoCardPosition());
         root.AddChild(hdr);
         root.AddChild(S.MakeDivider());
 
@@ -412,15 +409,10 @@ public partial class DoctrineWindow : Control
         _customInfoCard = new PanelContainer
         {
             CustomMinimumSize = new Vector2(InfoCardWidth, 0),
+            Size = new Vector2(InfoCardWidth, 340f),
             MouseFilter = MouseFilterEnum.Stop,
             Visible = false,
         };
-        _customInfoCard.SetAnchorsPreset(LayoutPreset.Center);
-        // Attached cleanly to the top-right edge of the main Doctrine Window!
-        _customInfoCard.OffsetLeft = MainWidth * 0.5f - 32f;
-        _customInfoCard.OffsetRight = MainWidth * 0.5f - 32f + InfoCardWidth;
-        _customInfoCard.OffsetTop = -MainHeight * 0.5f;
-        _customInfoCard.OffsetBottom = -MainHeight * 0.5f + 335f;
         _customInfoCard.AddThemeStyleboxOverride("panel", S.PanelBox(S.Hostile, S.PanelBg, 5, 10));
         AddChild(_customInfoCard);
 
@@ -463,6 +455,30 @@ public partial class DoctrineWindow : Control
         row.AddChild(l);
     }
 
+    private void CenterWindow()
+    {
+        Vector2 vp = GetViewport()?.GetVisibleRect().Size ?? new Vector2(1920f, 1080f);
+        float w = Mathf.Max(_mainPanel.Size.X, MainWidth);
+        float h = Mathf.Max(_mainPanel.Size.Y, MainHeight);
+        float x = Mathf.Clamp((vp.X - w) * 0.5f, 16f, Mathf.Max(vp.X - w - 16f, 16f));
+        float y = Mathf.Clamp((vp.Y - h) * 0.5f, 16f, Mathf.Max(vp.Y - h - 16f, 16f));
+        _mainPanel.Position = new Vector2(x, y);
+        SyncInfoCardPosition();
+    }
+
+    private void SyncInfoCardPosition()
+    {
+        if (_customInfoCard == null || _mainPanel == null) return;
+        Vector2 vp = GetViewport()?.GetVisibleRect().Size ?? new Vector2(1920f, 1080f);
+        float mainW = Mathf.Max(_mainPanel.Size.X, MainWidth);
+        float cardX = _mainPanel.Position.X + mainW + 8f;
+        // If card would go off right edge, dock it cleanly to the left edge or clamp inside viewport
+        if (cardX + InfoCardWidth > vp.X - 8f)
+            cardX = Mathf.Max(8f, vp.X - InfoCardWidth - 8f);
+        float cardY = Mathf.Clamp(_mainPanel.Position.Y, 8f, Mathf.Max(vp.Y - 360f, 8f));
+        _customInfoCard.Position = new Vector2(cardX, cardY);
+    }
+
     // ========================================================================= PUBLIC API
     public void OpenForShip(Ship ship)
     {
@@ -472,6 +488,7 @@ public partial class DoctrineWindow : Control
         _titleLbl.Text = $"UNIT SELF-DEFENSE DOCTRINE · {ship.Name.ToString().ToUpperInvariant()}";
         ShowDoctrineView();
         Visible = true;
+        CenterWindow();
         MoveToFront();
     }
 
@@ -592,7 +609,10 @@ public partial class DoctrineWindow : Control
         // Attached Top-Right Custom Threat Info Card
         _customInfoCard.Visible = _doctrineView.Visible && isCustom && _activeCustomThreat != null;
         if (_customInfoCard.Visible && _activeCustomThreat != null)
+        {
             PopulateCustomInfoCard(_activeCustomThreat);
+            SyncInfoCardPosition();
+        }
 
         _syncingUi = false;
     }

@@ -336,8 +336,8 @@ public partial class ChaffLauncher : Node, IDefence
 /// chaff1.mp3 -> chaff_burst_1.ogg.</summary>
 public static class ChaffSfx
 {
-    public static readonly Sfx.Def Launch = new() { Takes = new[] { "chaff_launch_1.ogg", "chaff_launch_2.ogg" }, Db = -2f, UnitSize = 60f, MaxDistance = 2500f, PitchRand = 0.04f };
-    public static readonly Sfx.Def Burst = new() { Takes = new[] { "chaff_burst_1.ogg" }, Db = -2f, UnitSize = 70f, MaxDistance = 3000f, PitchRand = 0.04f };
+    public static readonly Sfx.Def Launch = new() { Takes = new[] { "chaff_launch_1.ogg", "chaff_launch_2.ogg" }, Db = -2f, UnitSize = 60f, MaxDistance = 2500f, PitchRand = 0.04f, DistantMuffled = true };
+    public static readonly Sfx.Def Burst = new() { Takes = new[] { "chaff_burst_1.ogg" }, Db = -2f, UnitSize = 70f, MaxDistance = 3000f, PitchRand = 0.04f, DistantMuffled = true };
 }
 
 /// <summary>A chaff cartridge in flight: the tube's own cartridge model on a ballistic arc (inherits the ship's

@@ -87,6 +87,7 @@ public partial class ScreenCommanderWindow : PanelContainer
         hdr.AddChild(btnZoomIn);
         hdr.AddChild(btnZoomOut);
         hdr.AddChild(btnClose);
+        S.MakeDraggable(this, hdr);
         root.AddChild(hdr);
 
         root.AddChild(S.MakeDivider());

@@ -18,8 +18,8 @@ namespace NavalWargame.Ui.Tactical;
 /// </summary>
 public partial class AircraftControlWindow : PanelContainer
 {
-    public const float WinWidth = 560f;
-    public const float WinHeight = 520f;
+    public const float WinWidth = 540f;
+    public const float WinHeight = 365f;
 
     public Func<RadarTrack> GetSelectedTrack;
     public event Action Closed;
@@ -30,13 +30,9 @@ public partial class AircraftControlWindow : PanelContainer
     public Helicopter ActiveHelo { get; private set; }
 
     private Label _titleLbl, _statusLbl, _fuelLbl, _paxLbl, _windWarnLbl, _alertLbl;
-    private Label _spdVal, _altVal;
     private OptionButton _heloOpt;
-    private HSlider _spdSlider, _altSlider;
     private Button _btnRollOut, _btnLaunch, _btnRecover, _btnShutdown, _btnSelectHelo;
-    private Button _btnRadar, _btnFlir, _btnSonar, _btnHellfire, _btnMk54, _btnDoorGun;
     private WindRoseCanvas _windCanvas;
-    private bool _syncing, _dragSpd, _dragAlt;
 
     public override void _Ready()
     {
@@ -75,6 +71,7 @@ public partial class AircraftControlWindow : PanelContainer
         hdr.AddChild(_titleLbl);
         hdr.AddChild(_heloOpt);
         hdr.AddChild(close);
+        S.MakeDraggable(this, hdr);
         root.AddChild(hdr);
 
         root.AddChild(S.MakeDivider());
@@ -135,69 +132,13 @@ public partial class AircraftControlWindow : PanelContainer
         rightCol.AddChild(deckRow2);
 
         rightCol.AddChild(S.MakeDivider());
-        rightCol.AddChild(S.MakeLabel("FLIGHT PARAMETERS", 10, S.Friendly));
-
-        var spRow = new HBoxContainer();
-        spRow.AddThemeConstantOverride("separation", 6);
-        spRow.AddChild(S.MakeLabel("Speed", 11, S.TextMuted));
-        _spdSlider = new HSlider { MinValue = 0f, MaxValue = 145f, Step = 5f, SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
-        _spdSlider.DragStarted += () => _dragSpd = true;
-        _spdSlider.DragEnded += _ => _dragSpd = false;
-        _spdSlider.ValueChanged += v => { if (!_syncing && ActiveHelo != null) { ActiveHelo.OrderedSpeedKnots = (float)v; _spdVal.Text = $"{v:0} kn"; } };
-        _spdVal = S.MakeLabel("115 kn", 11, S.Friendly);
-        _spdVal.CustomMinimumSize = new Vector2(48, 0);
-        _spdVal.HorizontalAlignment = HorizontalAlignment.Right;
-        spRow.AddChild(_spdSlider); spRow.AddChild(_spdVal);
-        rightCol.AddChild(spRow);
-
-        var altRow = new HBoxContainer();
-        altRow.AddThemeConstantOverride("separation", 6);
-        altRow.AddChild(S.MakeLabel("Altitude", 11, S.TextMuted));
-        _altSlider = new HSlider { MinValue = 15f, MaxValue = 1500f, Step = 15f, SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
-        _altSlider.DragStarted += () => _dragAlt = true;
-        _altSlider.DragEnded += _ => _dragAlt = false;
-        _altSlider.ValueChanged += v => { if (!_syncing && ActiveHelo != null) { ActiveHelo.OrderedAltitude = (float)v; _altVal.Text = $"{v:0} m"; } };
-        _altVal = S.MakeLabel("150 m", 11, S.Friendly);
-        _altVal.CustomMinimumSize = new Vector2(48, 0);
-        _altVal.HorizontalAlignment = HorizontalAlignment.Right;
-        altRow.AddChild(_altSlider); altRow.AddChild(_altVal);
-        rightCol.AddChild(altRow);
-
-        rightCol.AddChild(S.MakeDivider());
-        rightCol.AddChild(S.MakeLabel("SENSORS & WEAPONS", 10, S.Friendly));
-
-        var senRow = new HBoxContainer();
-        senRow.AddThemeConstantOverride("separation", 4);
-        _btnRadar = S.MakeButton("APS-153", S.Friendly);
-        _btnRadar.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _btnRadar.Pressed += () => { if (ActiveHelo != null) { ActiveHelo.RadarEnabled = !ActiveHelo.RadarEnabled; Refresh(); } };
-        _btnFlir = S.MakeButton("AAS-44 FLIR", S.Friendly);
-        _btnFlir.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _btnFlir.Pressed += () => { if (ActiveHelo != null) { ActiveHelo.FlirEnabled = !ActiveHelo.FlirEnabled; Refresh(); } };
-        _btnSonar = S.MakeButton("AQS-22 DIP", S.RouteCyan);
-        _btnSonar.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _btnSonar.Pressed += () => { ActiveHelo?.ToggleDippingSonar(); Refresh(); };
-        senRow.AddChild(_btnRadar); senRow.AddChild(_btnFlir); senRow.AddChild(_btnSonar);
-        rightCol.AddChild(senRow);
-
-        var wepRow = new HBoxContainer();
-        wepRow.AddThemeConstantOverride("separation", 4);
-        _btnHellfire = S.MakeButton("FIRE MISSION", S.Hostile, primary: true);
-        _btnHellfire.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _btnHellfire.Pressed += () =>
-        {
-            if (ActiveHelo != null) FireMissionRequested?.Invoke(ActiveHelo);
-        };
-        _btnMk54 = S.MakeButton("DROP MK 54", S.Unknown);
-        _btnMk54.Pressed += () => { ActiveHelo?.DropMk54(); Refresh(); };
-        _btnDoorGun = S.MakeButton("M240D AUTO", S.Friendly);
-        _btnDoorGun.Pressed += () => { if (ActiveHelo != null) { ActiveHelo.DoorGunAutoEngage = !ActiveHelo.DoorGunAutoEngage; Refresh(); } };
-        wepRow.AddChild(_btnHellfire); wepRow.AddChild(_btnMk54); wepRow.AddChild(_btnDoorGun);
-        rightCol.AddChild(wepRow);
-
-        _btnSelectHelo = S.MakeButton("SELECT HELICOPTER ON MAP", S.RouteCyan);
+        _btnSelectHelo = S.MakeButton("SELECT HELICOPTER (FLIGHT / WEAPONS)", S.RouteCyan, primary: true);
         _btnSelectHelo.Pressed += () => { if (ActiveHelo != null) SelectHeloRequested?.Invoke(ActiveHelo); };
         rightCol.AddChild(_btnSelectHelo);
+
+        var note = S.MakeLabel("Flight speed, altitude, sensors & weapons are on the aircraft unit card.", 10, S.TextDim);
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        rightCol.AddChild(note);
 
         root.AddChild(S.MakeDivider());
         _alertLbl = S.MakeLabel("Ready.", 10, S.TextMuted);
@@ -270,35 +211,7 @@ public partial class AircraftControlWindow : PanelContainer
         _btnRecover.AddThemeStyleboxOverride("normal", S.ButtonBox(wind.InEnvelope ? S.Friendly : S.Hostile, !wind.InEnvelope && h.State == HeloState.Airborne));
         _btnShutdown.Disabled = h.State is not (HeloState.OnDeckHot or HeloState.OnDeckReady);
 
-        _syncing = true;
-        if (!_dragSpd)
-        {
-            _spdSlider.MaxValue = h.Settings.MaxSpeedKnots;
-            _spdSlider.Value = h.OrderedSpeedKnots;
-            _spdVal.Text = $"{h.OrderedSpeedKnots:0} kn";
-        }
-        if (!_dragAlt)
-        {
-            _altSlider.MaxValue = h.Settings.MaxAltitude;
-            _altSlider.Value = h.OrderedAltitude;
-            _altVal.Text = $"{h.OrderedAltitude:0} m";
-        }
-        _syncing = false;
-
-        _btnRadar.AddThemeStyleboxOverride("normal", S.ButtonBox(S.Friendly, h.RadarEnabled));
-        _btnFlir.AddThemeStyleboxOverride("normal", S.ButtonBox(S.Friendly, h.FlirEnabled));
-        _btnSonar.AddThemeStyleboxOverride("normal", S.ButtonBox(S.RouteCyan, h.DippingSonarDeployed));
-        _btnSonar.Disabled = h.State != HeloState.Airborne;
-
-        var tr = GetSelectedTrack?.Invoke();
-        _btnHellfire.Text = $"FIRE MISSION ({h.HellfireReady}/{h.HellfireMax})";
-        _btnHellfire.Disabled = h.Crashed || h.HellfireReady <= 0;
-        _btnMk54.Text = $"MK 54 ({h.Mk54Ready})";
-        _btnMk54.Disabled = h.State != HeloState.Airborne || h.Mk54Ready <= 0;
-        _btnDoorGun.Text = h.DoorGunAutoEngage ? $"M240D ON ({h.DoorGunRounds})" : "M240D HOLD";
-        _btnDoorGun.AddThemeStyleboxOverride("normal", S.ButtonBox(S.Friendly, h.DoorGunAutoEngage));
-
-        _alertLbl.Text = string.IsNullOrEmpty(h.LastAlert) ? $"Selected target: {(tr != null ? tr.Name : "None")}" : h.LastAlert;
+        _alertLbl.Text = string.IsNullOrEmpty(h.LastAlert) ? "Flight deck ready." : h.LastAlert;
     }
 
     // ---- True & Relative Wind Rose Canvas ----------------------------------------------------------------

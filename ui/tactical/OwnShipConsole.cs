@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using NavalWargame.Sensors.Radar;
 using NavalWargame.Ships;
 using NavalWargame.Ships.Hulls;
 using NavalWargame.Weapons;
@@ -24,6 +25,7 @@ public partial class OwnShipConsole : PanelContainer
     public const float ConsoleWidth = 340f;
 
     public Func<Ship, NsmLauncher> FindNsmLauncher;
+    public Func<RadarTrack> GetSelectedTrack;
     public event Action Closed;
     public event Action<Ship> FireMissionRequested;
     public event Action<Aircraft.Aircraft> AircraftFireMissionRequested;
@@ -50,7 +52,10 @@ public partial class OwnShipConsole : PanelContainer
     private GridContainer _systemsGrid;
     private readonly Dictionary<string, Label> _systemPills = new();
     private Label _courseVal, _speedVal, _missionVal, _linkVal, _weaponsVal;
-    private Label _heloFuelVal, _heloPaxVal;
+    private Label _heloFuelVal, _heloPaxVal, _heloSpdVal, _heloAltVal;
+    private HSlider _heloSpdSlider, _heloAltSlider;
+    private Button _btnHeloRadar, _btnHeloFlir, _btnHeloSonar, _btnHeloMk54, _btnHeloDoorGun;
+    private bool _syncingHelo, _dragHeloSpd, _dragHeloAlt;
     private Label _subDepthVal, _subAcousticVal, _sm6StatusLbl;
     private HSlider _subDepthSlider;
     private Button _btnSubSonar, _btnSubTorpedo, _btnSm6Variant, _btnSm6Mode, _btnSm6Fire;
@@ -96,6 +101,7 @@ public partial class OwnShipConsole : PanelContainer
         close.Pressed += () => { SetShip(null); SetAircraft(null); SetHelicopter(null); Closed?.Invoke(); };
         header.AddChild(titleBox);
         header.AddChild(close);
+        S.MakeDraggable(this, header);
         root.AddChild(header);
 
         root.AddChild(S.MakeDivider());
@@ -156,6 +162,69 @@ public partial class OwnShipConsole : PanelContainer
         _btnPaxPlus.Pressed += () => { if (OwnHelo != null && OwnHelo.IsOnDeck) { OwnHelo.Passengers = Mathf.Min(OwnHelo.Passengers + 1, OwnHelo.Settings.MaxPassengers); Refresh(); } };
         paxRow.AddChild(paxKey); paxRow.AddChild(_heloPaxVal); paxRow.AddChild(_btnPaxMinus); paxRow.AddChild(_btnPaxPlus);
         heloBox.AddChild(paxRow);
+
+        heloBox.AddChild(S.MakeDivider());
+        heloBox.AddChild(S.MakeLabel("FLIGHT PARAMETERS", 10, S.Friendly));
+
+        var hSpdRow = new HBoxContainer();
+        hSpdRow.AddThemeConstantOverride("separation", 6);
+        hSpdRow.AddChild(S.MakeLabel("Speed", 11, S.TextMuted));
+        _heloSpdSlider = new HSlider { MinValue = 0f, MaxValue = 145f, Step = 5f, SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
+        _heloSpdSlider.DragStarted += () => _dragHeloSpd = true;
+        _heloSpdSlider.DragEnded += _ => _dragHeloSpd = false;
+        _heloSpdSlider.ValueChanged += v => { if (!_syncingHelo && OwnHelo != null) { OwnHelo.OrderedSpeedKnots = (float)v; _heloSpdVal.Text = $"{v:0} kn"; } };
+        _heloSpdVal = S.MakeLabel("115 kn", 11, S.Friendly);
+        _heloSpdVal.CustomMinimumSize = new Vector2(48, 0);
+        _heloSpdVal.HorizontalAlignment = HorizontalAlignment.Right;
+        hSpdRow.AddChild(_heloSpdSlider); hSpdRow.AddChild(_heloSpdVal);
+        heloBox.AddChild(hSpdRow);
+
+        var hAltRow = new HBoxContainer();
+        hAltRow.AddThemeConstantOverride("separation", 6);
+        hAltRow.AddChild(S.MakeLabel("Altitude", 11, S.TextMuted));
+        _heloAltSlider = new HSlider { MinValue = 15f, MaxValue = 1500f, Step = 15f, SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
+        _heloAltSlider.DragStarted += () => _dragHeloAlt = true;
+        _heloAltSlider.DragEnded += _ => _dragHeloAlt = false;
+        _heloAltSlider.ValueChanged += v => { if (!_syncingHelo && OwnHelo != null) { OwnHelo.OrderedAltitude = (float)v; _heloAltVal.Text = $"{v:0} m"; } };
+        _heloAltVal = S.MakeLabel("150 m", 11, S.Friendly);
+        _heloAltVal.CustomMinimumSize = new Vector2(48, 0);
+        _heloAltVal.HorizontalAlignment = HorizontalAlignment.Right;
+        hAltRow.AddChild(_heloAltSlider); hAltRow.AddChild(_heloAltVal);
+        heloBox.AddChild(hAltRow);
+
+        heloBox.AddChild(S.MakeDivider());
+        heloBox.AddChild(S.MakeLabel("SENSORS & WEAPONS", 10, S.Friendly));
+
+        var hSenRow = new HBoxContainer();
+        hSenRow.AddThemeConstantOverride("separation", 4);
+        _btnHeloRadar = S.MakeButton("APS-153", S.Friendly);
+        _btnHeloRadar.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnHeloRadar.AddThemeFontSizeOverride("font_size", 10);
+        _btnHeloRadar.Pressed += () => { if (OwnHelo != null) { OwnHelo.RadarEnabled = !OwnHelo.RadarEnabled; Refresh(); } };
+        _btnHeloFlir = S.MakeButton("AAS-44 FLIR", S.Friendly);
+        _btnHeloFlir.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnHeloFlir.AddThemeFontSizeOverride("font_size", 10);
+        _btnHeloFlir.Pressed += () => { if (OwnHelo != null) { OwnHelo.FlirEnabled = !OwnHelo.FlirEnabled; Refresh(); } };
+        _btnHeloSonar = S.MakeButton("AQS-22 DIP", S.RouteCyan);
+        _btnHeloSonar.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnHeloSonar.AddThemeFontSizeOverride("font_size", 10);
+        _btnHeloSonar.Pressed += () => { OwnHelo?.ToggleDippingSonar(); Refresh(); };
+        hSenRow.AddChild(_btnHeloRadar); hSenRow.AddChild(_btnHeloFlir); hSenRow.AddChild(_btnHeloSonar);
+        heloBox.AddChild(hSenRow);
+
+        var hWepRow = new HBoxContainer();
+        hWepRow.AddThemeConstantOverride("separation", 4);
+        _btnHeloMk54 = S.MakeButton("DROP MK 54 (1)", S.Unknown, primary: true);
+        _btnHeloMk54.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnHeloMk54.AddThemeFontSizeOverride("font_size", 10);
+        _btnHeloMk54.Pressed += () => { OwnHelo?.DropMk54(GetSelectedTrack?.Invoke()); Refresh(); };
+        _btnHeloDoorGun = S.MakeButton("M240D ON", S.Friendly);
+        _btnHeloDoorGun.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnHeloDoorGun.AddThemeFontSizeOverride("font_size", 10);
+        _btnHeloDoorGun.Pressed += () => { if (OwnHelo != null) { OwnHelo.DoorGunAutoEngage = !OwnHelo.DoorGunAutoEngage; Refresh(); } };
+        hWepRow.AddChild(_btnHeloMk54); hWepRow.AddChild(_btnHeloDoorGun);
+        heloBox.AddChild(hWepRow);
+
         _heloInfoBox = heloBox;
         root.AddChild(heloBox);
 
@@ -580,6 +649,30 @@ public partial class OwnShipConsole : PanelContainer
             _heloFuelVal.Text = h.FuelReadout;
             _heloFuelVal.AddThemeColorOverride("font_color", h.FuelFraction < 0.25f ? S.HealthCrit : S.RouteCyan);
             _heloPaxVal.Text = $"{h.Settings.CrewCount} CREW · {h.Passengers} PAX";
+
+            _syncingHelo = true;
+            if (!_dragHeloSpd)
+            {
+                _heloSpdSlider.MaxValue = h.Settings.MaxSpeedKnots;
+                _heloSpdSlider.Value = h.OrderedSpeedKnots;
+                _heloSpdVal.Text = $"{h.OrderedSpeedKnots:0} kn";
+            }
+            if (!_dragHeloAlt)
+            {
+                _heloAltSlider.MaxValue = h.Settings.MaxAltitude;
+                _heloAltSlider.Value = h.OrderedAltitude;
+                _heloAltVal.Text = $"{h.OrderedAltitude:0} m";
+            }
+            _syncingHelo = false;
+
+            _btnHeloRadar.AddThemeStyleboxOverride("normal", S.ButtonBox(S.Friendly, h.RadarEnabled));
+            _btnHeloFlir.AddThemeStyleboxOverride("normal", S.ButtonBox(S.Friendly, h.FlirEnabled));
+            _btnHeloSonar.AddThemeStyleboxOverride("normal", S.ButtonBox(S.RouteCyan, h.DippingSonarDeployed));
+            _btnHeloSonar.Disabled = h.State != Aircraft.HeloState.Airborne;
+            _btnHeloMk54.Text = $"DROP MK 54 ({h.Mk54Ready})";
+            _btnHeloMk54.Disabled = h.State != Aircraft.HeloState.Airborne || h.Mk54Ready <= 0;
+            _btnHeloDoorGun.Text = h.DoorGunAutoEngage ? $"M240D ON ({h.DoorGunRounds})" : "M240D HOLD";
+            _btnHeloDoorGun.AddThemeStyleboxOverride("normal", S.ButtonBox(S.Friendly, h.DoorGunAutoEngage));
             return;
         }
 

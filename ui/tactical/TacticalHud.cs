@@ -96,6 +96,7 @@ public partial class TacticalHud : CanvasLayer
         {
             Name = "OwnShipConsole",
             FindNsmLauncher = FindNsmLauncher,
+            GetSelectedTrack = () => SelectedTrack,
         };
         OwnShipConsole.Closed += () => { SelectedOwnShip = null; SelectedOwnShips.Clear(); SelectedOwnAircraft = null; SelectedOwnHelo = null; PatrolBoxMode = false; };
         OwnShipConsole.FireMissionRequested += sh => Planner.Open(sh, SelectedTrack);

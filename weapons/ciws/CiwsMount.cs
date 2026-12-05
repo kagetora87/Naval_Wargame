@@ -204,6 +204,8 @@ public partial class CiwsMount : Node
         if (onTarget && inRange && !hullBlocked && AmmoRemaining > 0)
         {
             StartFiring();
+            if (_fireAudio != null && _muzzleNode != null)
+                Sfx.ApplyDistantMuffledLoop(_fireAudio, _muzzleNode.GlobalPosition, 1.5f, 380f, 5500f);
             if (_barrelsNode != null && IsInstanceValid(_barrelsNode))
                 _barrelsNode.RotateZ(dt * 78f); // 750+ RPM barrel cluster spin (4,500 rds/min across 6 barrels!)
 

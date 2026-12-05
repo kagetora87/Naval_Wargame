@@ -29,6 +29,8 @@ public partial class Torpedo : Node3D
 
     private Vector3 _targetPoint;
     private bool _hasTargetPoint;
+    private bool _airDropping;
+    private Vector3 _dropVel;
     private Node3D _model;
     private MeshInstance3D _wakeMesh;
     private ImmediateMesh _wakeImm;
@@ -60,6 +62,35 @@ public partial class Torpedo : Node3D
         }
     }
 
+    /// <summary>Initializes an air-dropped lightweight torpedo (e.g. MH-60R Mk 54) falling under drag chute until water entry.</summary>
+    public void InitializeAirDropped(Vector3 dropPos, Vector3 initialVel, float headingDeg, RadarTrack track, Ship shooter, int side, TorpedoSettings settings)
+    {
+        Settings = settings ?? TorpedoSettings.Load();
+        Shooter = shooter;
+        LaunchSide = side;
+        CuedTrack = track;
+        HeadingDeg = Mathf.Wrap(headingDeg, 0f, 360f);
+        _airDropping = true;
+        _dropVel = initialVel;
+        DepthMeters = 0f;
+        GlobalPosition = dropPos;
+        Rotation = new Vector3(-0.35f, -Mathf.DegToRad(HeadingDeg), 0f);
+
+        if (track != null)
+        {
+            _targetPoint = TrackFiles.EstimateNow(track) with { Y = 0f };
+            _hasTargetPoint = true;
+            if (track.Echo?.Ship is Submarine sub) TargetDepthMeters = Mathf.Clamp(sub.CurrentDepthMeters, 6f, 360f);
+            else TargetDepthMeters = 7.5f;
+        }
+        else
+        {
+            _targetPoint = (dropPos + Forward * 4000f) with { Y = 0f };
+            _hasTargetPoint = true;
+            TargetDepthMeters = 18f; // search depth for ASW/ASuW acquisition
+        }
+    }
+
     public override void _Ready()
     {
         if (!string.IsNullOrEmpty(Settings.ModelPath) && ResourceLoader.Exists(Settings.ModelPath) && GD.Load<PackedScene>(Settings.ModelPath) is PackedScene ps)
@@ -85,6 +116,41 @@ public partial class Torpedo : Node3D
     {
         if (Detonated) return;
         float dt = (float)delta;
+
+        // Air-drop ballistic + stabilizing chute phase until water entry
+        if (_airDropping)
+        {
+            _dropVel.X = Mathf.MoveToward(_dropVel.X, 0f, 4.5f * dt);
+            _dropVel.Z = Mathf.MoveToward(_dropVel.Z, 0f, 4.5f * dt);
+            _dropVel.Y = Mathf.Max(_dropVel.Y - 9.81f * dt, -22f); // parachute-stabilized terminal descent
+            GlobalPosition += _dropVel * dt;
+            Vector3 horiz = new(_dropVel.X, 0f, _dropVel.Z);
+            if (horiz.LengthSquared() > 1f)
+                HeadingDeg = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(horiz.X, -horiz.Z)), 360f);
+            float pitch = Mathf.Clamp(Mathf.Atan2(_dropVel.Y, Mathf.Max(horiz.Length(), 4f)), -1.1f, 0.1f);
+            Rotation = new Vector3(pitch, -Mathf.DegToRad(HeadingDeg), 0f);
+
+            if (GlobalPosition.Y <= 0f)
+            {
+                _airDropping = false;
+                DepthMeters = 5.5f;
+                GlobalPosition = new Vector3(GlobalPosition.X, -DepthMeters, GlobalPosition.Z);
+                SeekerActive = true; // Mk 54 begins active/passive acoustic search immediately on splashdown
+                if (DisplayServer.GetName() != "headless" && GetParent() != null)
+                {
+                    Fx.Fx.Burst(GetParent(), new Fx.Fx.Spec
+                    {
+                        Amount = 24, LifeMin = 0.7f, LifeMax = 1.6f, EmitBox = new Vector3(1.2f, 0.3f, 1.2f),
+                        Direction = Vector3.Up, Spread = 38f, SpeedMin = 5f, SpeedMax = 15f,
+                        Gravity = new Vector3(0f, -12f, 0f), Tau = 1.4f,
+                        SizeStart = 1.2f, SizeEnd = 4.2f, Opacity = 0.82f,
+                        ColorStart = new Color(0.92f, 0.96f, 0.99f), ColorEnd = new Color(0.75f, 0.85f, 0.92f),
+                        VisibleRadius = 1500f,
+                    }, new Vector3(GlobalPosition.X, 0.2f, GlobalPosition.Z));
+                }
+            }
+            return;
+        }
 
         // Wire-guidance update while shooter is alive and within range
         if (CuedTrack != null && Shooter != null && IsInstanceValid(Shooter) && !Shooter.Sunk)
