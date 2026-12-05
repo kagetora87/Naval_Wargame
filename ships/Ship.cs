@@ -107,24 +107,37 @@ public partial class Ship : Node3D
         Handling.Rudder = Mathf.Clamp(rudder, -1f, 1f);
     }
 
-    // ---- RTS Move & Combat Patrol Box orders ----
-    public Vector3? MoveTarget { get; private set; }
+    // ---- RTS Move (queued waypoints) & Combat Patrol Box orders ----
+    public readonly List<Vector3> MoveWaypoints = new();
+    public Vector3? MoveTarget => MoveWaypoints.Count > 0 ? MoveWaypoints[0] : null;
     public Rect2? PatrolBox { get; private set; }
     public Vector3[] PatrolCorners { get; private set; }
     public int PatrolIndex { get; private set; }
 
     public string MissionStatus =>
         PatrolBox.HasValue ? "PATROL BOX"
-        : MoveTarget.HasValue ? "TRANSITING"
+        : MoveWaypoints.Count > 1 ? $"TRANSITING ({MoveWaypoints.Count} WPs)"
+        : MoveWaypoints.Count == 1 ? "TRANSITING"
         : Speed > 0.5f ? "CRUISING"
         : "ALL STOP";
 
-    /// <summary>RTS Move Order: steer smoothly to <paramref name="seaPos"/> and hold station on arrival.</summary>
+    /// <summary>RTS Move Order: replace movement queue and steer smoothly to <paramref name="seaPos"/>.</summary>
     public void OrderMoveTo(Vector3 seaPos)
     {
         PatrolBox = null;
         PatrolCorners = null;
-        MoveTarget = seaPos with { Y = 0f };
+        MoveWaypoints.Clear();
+        MoveWaypoints.Add(seaPos with { Y = 0f });
+        if (float.IsNaN(TargetSpeed) || TargetSpeed < 4f)
+            TargetSpeed = Mathf.Max(Speed, Orders.RtsOrderRules.Load().TransitSpeed);
+    }
+
+    /// <summary>Shift+Right-Click Move Waypoint: append <paramref name="seaPos"/> to the movement sequence.</summary>
+    public void AppendMoveWaypoint(Vector3 seaPos)
+    {
+        PatrolBox = null;
+        PatrolCorners = null;
+        MoveWaypoints.Add(seaPos with { Y = 0f });
         if (float.IsNaN(TargetSpeed) || TargetSpeed < 4f)
             TargetSpeed = Mathf.Max(Speed, Orders.RtsOrderRules.Load().TransitSpeed);
     }
@@ -160,14 +173,14 @@ public partial class Ship : Node3D
             if (d < bestD) { bestD = d; best = i; }
         }
         PatrolIndex = best;
-        MoveTarget = null;
+        MoveWaypoints.Clear();
         if (float.IsNaN(TargetSpeed) || TargetSpeed < 4f)
             TargetSpeed = Mathf.Max(Speed, rules.PatrolSpeed);
     }
 
     public void ClearOrders()
     {
-        MoveTarget = null;
+        MoveWaypoints.Clear();
         PatrolBox = null;
         PatrolCorners = null;
     }
@@ -286,7 +299,7 @@ public partial class Ship : Node3D
     private void StepOrders(float dt)
     {
         if (Sunk) return;
-        if (PatrolCorners == null && MoveTarget == null) return;
+        if (PatrolCorners == null && MoveWaypoints.Count == 0) return;
         var rules = Orders.RtsOrderRules.Load();
         Vector3 flat = GlobalPosition with { Y = 0f };
         Vector3? dest = null;
@@ -296,13 +309,18 @@ public partial class Ship : Node3D
                 PatrolIndex = (PatrolIndex + 1) % PatrolCorners.Length;
             dest = PatrolCorners[PatrolIndex];
         }
-        else if (MoveTarget is Vector3 mt)
+        else if (MoveWaypoints.Count > 0)
         {
+            Vector3 mt = MoveWaypoints[0];
             if (flat.DistanceTo(mt) < rules.ArrivalRadius)
             {
-                MoveTarget = null;
-                if (rules.StopOnArrival) TargetSpeed = 0f;
-                return;
+                MoveWaypoints.RemoveAt(0);
+                if (MoveWaypoints.Count == 0)
+                {
+                    if (rules.StopOnArrival) TargetSpeed = 0f;
+                    return;
+                }
+                mt = MoveWaypoints[0];
             }
             dest = mt;
         }

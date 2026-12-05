@@ -40,7 +40,7 @@ public partial class NtdsOverlay : Control
     public event Action<Aircraft.Aircraft> OwnAircraftClicked;
     public event Action<RadarTrack> TrackClicked;
     public event Action<Vector3> SeaWaypointClicked;
-    public event Action<Vector3> SeaMoveOrderClicked;
+    public event Action<Vector3, bool> SeaMoveOrderClicked;
     public event Action<Vector3, Vector3> PatrolBoxDefined;
     public event Action<int, Vector3> WaypointDragged;
     public event Action<int> WaypointRemoved;
@@ -151,7 +151,7 @@ public partial class NtdsOverlay : Control
             bool inMode = (IsWaypointMode != null && IsWaypointMode()) || (IsPatrolBoxMode != null && IsPatrolBoxMode());
             if (!inMode && (GetOwnShip?.Invoke() != null || GetOwnAircraft?.Invoke() != null) && ScreenToSea(click, out Vector3 movePt))
             {
-                SeaMoveOrderClicked?.Invoke(movePt);
+                SeaMoveOrderClicked?.Invoke(movePt, mb.ShiftPressed);
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -283,14 +283,14 @@ public partial class NtdsOverlay : Control
             if (sh == null || !IsInstanceValid(sh) || !sh.IsInsideTree() || sh.Sunk || sh.Side != playerSide) continue;
             bool sel = sh == ownShip;
             if (sh.PatrolBox is Rect2 pb) DrawPatrolBoxRect(pb, sh.Name, sel, font);
-            if (sh.MoveTarget is Vector3 mt) DrawMoveOrderLine(sh.GlobalPosition, mt, sel, font);
+            if (sh.MoveWaypoints.Count > 0) DrawMoveQueue(sh.GlobalPosition, sh.MoveWaypoints, sel, font);
         }
         foreach (var ac in Aircraft.Aircraft.All)
         {
             if (ac == null || !IsInstanceValid(ac) || !ac.IsInsideTree() || ac.Side != playerSide) continue;
             bool sel = ac == ownAc;
             if (ac.PatrolBox is Rect2 pb) DrawPatrolBoxRect(pb, ac.Name, sel, font);
-            if (ac.MoveTarget is Vector3 mt) DrawMoveOrderLine(ac.GlobalPosition with { Y = 0f }, mt, sel, font);
+            if (ac.MoveWaypoints.Count > 0) DrawMoveQueue(ac.GlobalPosition with { Y = 0f }, ac.MoveWaypoints, sel, font);
         }
         if (_draggingPatrol)
         {
@@ -615,16 +615,34 @@ public partial class NtdsOverlay : Control
         DrawString(font, pts[0] + new Vector2(6f, 14f), $"PATROL · {label} ({box.Size.X / 1000f:0.0}×{box.Size.Y / 1000f:0.0} km)", HorizontalAlignment.Left, -1, 10, c);
     }
 
-    private void DrawMoveOrderLine(Vector3 from, Vector3 to, bool selected, Font font)
+    private void DrawMoveQueue(Vector3 unitPos, IReadOnlyList<Vector3> queue, bool selected, Font font)
     {
-        if (!Project(from + Vector3.Up * 4f, out Vector2 a) || !Project(to + Vector3.Up * 4f, out Vector2 b)) return;
+        if (queue == null || queue.Count == 0) return;
         Color c = selected ? S.RouteCyan : new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.40f);
-        DrawDashedLine(a, b, c, selected ? 1.6f : 1.1f, 8f);
-        DrawArc(b, 5.5f, 0f, Mathf.Tau, 16, c, 1.5f, true);
-        if (selected)
+        Vector3 prev = unitPos with { Y = 0f };
+        float totalKm = 0f;
+        for (int i = 0; i < queue.Count; i++)
         {
-            float km = (to - from).Length() / 1000f;
-            DrawString(font, b + new Vector2(8f, 4f), $"MOVE {km:0.0} km", HorizontalAlignment.Left, -1, 10, c);
+            Vector3 next = queue[i] with { Y = 0f };
+            totalKm += prev.DistanceTo(next) / 1000f;
+            bool hasA = Project(prev + Vector3.Up * 4f, out Vector2 a);
+            bool hasB = Project(next + Vector3.Up * 4f, out Vector2 b);
+            if (hasA && hasB)
+                DrawDashedLine(a, b, c, selected ? 1.6f : 1.1f, 8f);
+            if (hasB)
+            {
+                bool last = i == queue.Count - 1;
+                DrawArc(b, last ? 5.5f : 4.2f, 0f, Mathf.Tau, 16, c, 1.5f, true);
+                if (!last) DrawCircle(b, 2.0f, c);
+                if (selected)
+                {
+                    string tag = queue.Count == 1 ? $"MOVE {totalKm:0.0} km"
+                        : last ? $"M{i + 1} · {totalKm:0.0} km"
+                        : $"M{i + 1}";
+                    DrawString(font, b + new Vector2(8f, 4f), tag, HorizontalAlignment.Left, -1, 10, c);
+                }
+            }
+            prev = next;
         }
     }
 

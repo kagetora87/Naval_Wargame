@@ -79,6 +79,7 @@ public static class TacticalStyle
         b.AddThemeStyleboxOverride("hover", ButtonBox(accent, true));
         b.AddThemeStyleboxOverride("pressed", ButtonBox(Colors.White, true));
         b.AddThemeStyleboxOverride("disabled", ButtonBox(TextDim, false));
+        b.Pressed += () => UiSfx.PlayClick(b);
         return b;
     }
 

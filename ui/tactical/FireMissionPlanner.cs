@@ -94,6 +94,7 @@ public partial class FireMissionPlanner : PanelContainer
         _launchModeOpt.AddItem("BOL · Bearing-Only Launch (Corridor)", (int)MissileLaunchMode.Bol);
         _launchModeOpt.ItemSelected += _ =>
         {
+            UiSfx.PlayClick(this);
             if (SelectedLaunchMode == MissileLaunchMode.Bol && TargetTrack != null && ActiveShooter != null)
             {
                 Vector3 d = (TrackFiles.EstimateNow(TargetTrack) - ActiveShooter.GlobalPosition) with { Y = 0f };
@@ -114,6 +115,7 @@ public partial class FireMissionPlanner : PanelContainer
         _targetOpt.AddThemeFontSizeOverride("font_size", 12);
         _targetOpt.ItemSelected += idx =>
         {
+            UiSfx.PlayClick(this);
             int i = (int)idx;
             TargetTrack = i >= 0 && i < _listedTracks.Count ? _listedTracks[i] : null;
             Refresh();
@@ -194,6 +196,7 @@ public partial class FireMissionPlanner : PanelContainer
         _guidanceOpt.AddThemeFontSizeOverride("font_size", 12);
         _guidanceOpt.AddItem("Midcourse Datalink (Track Updates)", (int)MissileGuidanceMode.MidcourseUpdate);
         _guidanceOpt.AddItem("Fire & Forget (Launch Estimate Only)", (int)MissileGuidanceMode.FireAndForget);
+        _guidanceOpt.ItemSelected += _ => UiSfx.PlayClick(this);
         gRow.AddChild(_guidanceOpt);
         _guidanceRow = gRow;
         root.AddChild(gRow);
@@ -205,6 +208,7 @@ public partial class FireMissionPlanner : PanelContainer
         _terminalOpt.AddThemeFontSizeOverride("font_size", 12);
         _terminalOpt.AddItem("Sea-Skim (Low Hull Impact)", (int)MissileTerminalProfile.SeaSkim);
         _terminalOpt.AddItem("Pop-Up (Climb & Steep Deck Dive)", (int)MissileTerminalProfile.PopUp);
+        _terminalOpt.ItemSelected += _ => UiSfx.PlayClick(this);
         tRow.AddChild(_terminalOpt);
         _terminalRow = tRow;
         root.AddChild(tRow);
@@ -214,6 +218,7 @@ public partial class FireMissionPlanner : PanelContainer
         _hojCheck = new CheckBox { Text = "Home-On-Jam (HOJ) against Radar Seeker Jammers", ButtonPressed = true, FocusMode = FocusModeEnum.None };
         _hojCheck.AddThemeFontSizeOverride("font_size", 11);
         _hojCheck.AddThemeColorOverride("font_color", S.TextPrimary);
+        _hojCheck.Toggled += _ => UiSfx.PlayClick(this);
         hRow.AddChild(_hojCheck);
         _hojRow = hRow;
         root.AddChild(hRow);
@@ -553,7 +558,7 @@ public partial class FireMissionPlanner : PanelContainer
         if (_salvoSpin.Value > _salvoSpin.MaxValue) _salvoSpin.Value = _salvoSpin.MaxValue;
 
         var check = EvaluateFeasibility(out float routeM);
-        _routeIssues = RouteAnalyzer.Analyze(shooterNode, ws, SelectedLaunchMode, TargetTrack, Waypoints, SelectedBolDirection, SelectedBolDestructRange);
+        _routeIssues = RouteAnalyzer.Analyze(shooterNode, ws, SelectedLaunchMode, TargetTrack, Waypoints, SelectedBolDirection, SelectedBolDestructRange, SelectedBolEnableDistance);
         RouteIssue? worstIssue = null;
         foreach (var iss in _routeIssues)
             if (worstIssue == null || iss.Severity > worstIssue.Value.Severity) worstIssue = iss;
@@ -562,7 +567,9 @@ public partial class FireMissionPlanner : PanelContainer
         {
             if (worstIssue is RouteIssue wi && wi.Severity == RouteIssueSeverity.Danger)
             {
-                _feasibilityLbl.Text = $"ROUTE WARNING: {wi.Message.ToUpper()}  (DRAG WP TO FIX)";
+                string fixHint = wi.ShortTag == "TOO CLOSE / ALT" ? "  (ADD DOG-LEG WP OR EXTEND RANGE)"
+                    : Waypoints.Count > 0 ? "  (DRAG WP TO FIX)" : "";
+                _feasibilityLbl.Text = $"ROUTE WARNING: {wi.Message.ToUpper()}{fixHint}";
                 _feasibilityLbl.AddThemeColorOverride("font_color", S.Hostile);
             }
             else if (worstIssue is RouteIssue wc && wc.Severity == RouteIssueSeverity.Caution)

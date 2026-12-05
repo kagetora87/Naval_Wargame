@@ -53,7 +53,8 @@ public static class RouteAnalyzer
         RadarTrack targetTrack,
         IReadOnlyList<Vector3> waypoints,
         Vector3 bolDir,
-        float bolDestructRange)
+        float bolDestructRange,
+        float bolEnableDistance = 0f)
     {
         var issues = new List<RouteIssue>();
         if (shooter == null || !GodotObject.IsInstanceValid(shooter) || settings == null) return issues;
@@ -154,6 +155,43 @@ public static class RouteAnalyzer
             if (hasIp && wi == wpCount - 1 && outLen < MinFinalLeg)
             {
                 issues.Add(new RouteIssue(vIdx, wi, RouteIssueSeverity.Danger, "SHORT FINAL", $"Final leg from WP{wi + 1} to target is only {outLen:0} m (< {MinFinalLeg:0} m) — seeker may miss"));
+            }
+        }
+
+        // 3. Air-launch minimum descent / sea-skim range feasibility check
+        if (shooter is Aircraft.Aircraft launchAc)
+        {
+            float alt = launchAc.GlobalPosition.Y;
+            float minSeaSkim = R.MinAirDescentRun(alt, settings);
+            float minRecommended = R.MinAirLaunchRange(alt, settings);
+            if (minSeaSkim > 0f)
+            {
+                if (hasIp)
+                {
+                    if (cumDist < minSeaSkim)
+                    {
+                        issues.Add(new RouteIssue(0, -1, RouteIssueSeverity.Danger, "TOO CLOSE / ALT",
+                            $"Route ({cumDist / 1000f:0.0} km) is too short for {alt:0} m air drop — needs ≥ {minSeaSkim / 1000f:0.0} km to reach sea-skim (will overshoot)"));
+                    }
+                    else if (cumDist < minRecommended)
+                    {
+                        issues.Add(new RouteIssue(0, -1, RouteIssueSeverity.Caution, "SHORT AIR DROP",
+                            $"Route ({cumDist / 1000f:0.0} km) leaves minimal sea-skim run after {alt:0} m descent (recommend ≥ {minRecommended / 1000f:0.0} km)"));
+                    }
+                }
+                else if (mode == MissileLaunchMode.Bol)
+                {
+                    if (bolDestructRange < minRecommended)
+                    {
+                        issues.Add(new RouteIssue(0, -1, RouteIssueSeverity.Danger, "TOO CLOSE / ALT",
+                            $"BOL destruct ({bolDestructRange / 1000f:0.0} km) is shorter than {alt:0} m descent + terminal run ({minRecommended / 1000f:0.0} km)"));
+                    }
+                    else if (bolEnableDistance > 0f && bolEnableDistance < minSeaSkim)
+                    {
+                        issues.Add(new RouteIssue(0, -1, RouteIssueSeverity.Caution, "EARLY SEEKER",
+                            $"BOL seeker enable ({bolEnableDistance / 1000f:0.0} km) occurs before {alt:0} m descent reaches sea-skim (~{minSeaSkim / 1000f:0.0} km)"));
+                    }
+                }
             }
         }
 
