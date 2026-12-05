@@ -271,9 +271,8 @@ def generate_textures():
         alb[mb] *= 0.94
         ao[mb] *= 0.92
 
-    # Access hatches along nose avionics bay & aft tail boom
+    # Access hatches along aft tail boom only (keep cockpit & nose panels clean — zero ghost window outlines!)
     for hu0, hu1, hv0, hv1 in [
-        (0.82, 0.87, 0.24, 0.32), (0.82, 0.87, 0.68, 0.76),
         (0.26, 0.32, 0.20, 0.28), (0.26, 0.32, 0.72, 0.80),
         (0.45, 0.50, 0.70, 0.78),
     ]:
@@ -316,21 +315,21 @@ def generate_textures():
     stamp_text(alb, "NAVY", 0.165, 0.255, 0.022, 0.036, ink_dark, thickness_px=4.8, flip180=False)
     stamp_text(alb, "NAVY", 0.165, 0.745, 0.022, 0.036, ink_dark, thickness_px=4.8, flip180=True)
 
-    # "701" modex on clean forward nose side panel (ahead of cockpit door & well above chin window!)
-    stamp_text(alb, "701", 0.835, 0.268, 0.014, 0.024, ink_dark, thickness_px=3.8, flip180=False)
-    stamp_text(alb, "701", 0.835, 0.732, 0.014, 0.024, ink_dark, thickness_px=3.8, flip180=True)
+    # "701" modex centered cleanly on solid forward cheek panel (generous margin above chin window bezel!)
+    stamp_text(alb, "701", 0.862, 0.292, 0.012, 0.021, ink_dark, thickness_px=3.6, flip180=False)
+    stamp_text(alb, "701", 0.862, 0.708, 0.012, 0.021, ink_dark, thickness_px=3.6, flip180=True)
 
     # Low-vis US Star-and-Bar national insignia on aft cabin sides (Y ~ -2.1 -> u ~ 0.38)
     stamp_star_and_bar(alb, 0.375, 0.265, 0.014, 0.016, ink_med, (0.45, 0.48, 0.51), flip180=False)
     stamp_star_and_bar(alb, 0.375, 0.735, 0.014, 0.016, ink_med, (0.45, 0.48, 0.51), flip180=True)
 
     # Crisp vector HSM squadron shield crest forward of starboard doorway & on port forward cabin
-    stamp_squadron_crest(alb, 0.675, 0.278, 0.015, 0.021, flip180=False)
-    stamp_squadron_crest(alb, 0.675, 0.722, 0.015, 0.021, flip180=True)
+    stamp_squadron_crest(alb, 0.695, 0.278, 0.015, 0.021, flip180=False)
+    stamp_squadron_crest(alb, 0.695, 0.722, 0.015, 0.021, flip180=True)
 
-    # Clean "RESCUE" stencil aligned beside cockpit door seam (ZERO overlap with lower kick window!)
-    stamp_text(alb, "RESCUE", 0.718, 0.242, 0.0052, 0.0092, ink_res, thickness_px=1.8, flip180=False)
-    stamp_text(alb, "RESCUE", 0.718, 0.758, 0.0052, 0.0092, ink_res, thickness_px=1.8, flip180=True)
+    # Clean "RESCUE" stencil on solid airframe panel just aft of cockpit door seam (ZERO seam overlap!)
+    stamp_text(alb, "RESCUE", 0.722, 0.248, 0.0050, 0.0090, ink_res, thickness_px=1.8, flip180=False)
+    stamp_text(alb, "RESCUE", 0.722, 0.752, 0.0050, 0.0090, ink_res, thickness_px=1.8, flip180=True)
     stamp_text(alb, "DANGER", 0.055, 0.275, 0.0055, 0.0095, ink_dark, thickness_px=1.8, flip180=False)
     stamp_text(alb, "DANGER", 0.055, 0.725, 0.0055, 0.0095, ink_dark, thickness_px=1.8, flip180=True)
 
@@ -636,7 +635,7 @@ def build_mh60r():
     if bsdf_gl and "Coat Weight" in bsdf_gl.inputs:
         bsdf_gl.inputs["Coat Weight"].default_value = 1.0
         bsdf_gl.inputs["Coat Roughness"].default_value = 0.02
-    m_mullion = make_mat("M_MH60_Mullion", (0.34, 0.37, 0.40), roughness=0.46, metallic=0.14)
+    m_mullion = make_mat("M_MH60_Mullion", (0.10, 0.11, 0.12), roughness=0.42, metallic=0.22)  # crisp dark rubber window gaskets/mullions
     m_cabin_wall = make_mat("M_MH60_CabinWall", (0.44, 0.46, 0.48), roughness=0.72, metallic=0.08)
     m_cabin_floor = make_mat("M_MH60_CabinFloor", (0.20, 0.22, 0.24), roughness=0.78, metallic=0.15)
     m_seat = make_mat("M_MH60_Seat", (0.14, 0.16, 0.15), roughness=0.76, metallic=0.08)
@@ -669,14 +668,14 @@ def build_mh60r():
         (-0.35, 1.18, 2.63, 0.78, 0.62, 0.64),   # 8: OPEN DOORWAY AFT EDGE
         ( 0.30, 1.18, 2.64, 0.78, 0.62, 0.64),   # 9: OPEN DOORWAY MID
         ( 0.95, 1.18, 2.64, 0.78, 0.62, 0.64),   # 10: OPEN DOORWAY FWD EDGE
-        ( 1.95, 1.16, 2.62, 0.78, 0.64, 0.66),   # 11: cockpit rear bulkhead
-        ( 2.65, 1.12, 2.58, 0.80, 0.68, 0.68),   # 12: cockpit brow / door mid
-        ( 3.18, 1.04, 2.36, 0.84, 0.74, 0.72),   # 13: windshield mid slope
-        ( 3.75, 0.96, 1.96, 0.88, 0.78, 0.74),   # 14: windshield base / instrument deck
-        ( 4.26, 0.86, 1.82, 0.96, 0.80, 0.76),   # 15: chin window front / nose bay
-        ( 4.68, 0.70, 1.68, 1.06, 0.84, 0.82),   # 16: rounded nose taper
-        ( 4.96, 0.44, 1.52, 1.16, 0.90, 0.90),   # 17: blunt rounded nose cap
-        ( 5.08, 0.16, 1.38, 1.24, 0.96, 0.96),   # 18: blunt rounded nose tip
+        ( 1.95, 1.16, 2.62, 0.78, 0.64, 0.66),   # 11: cockpit rear bulkhead / cockpit door aft
+        ( 2.88, 1.12, 2.56, 0.80, 0.66, 0.68),   # 12: tall upright windshield top brow / door top-fwd
+        ( 3.25, 1.06, 2.24, 0.83, 0.70, 0.70),   # 13: tall 44-deg windshield mid slope
+        ( 3.62, 1.00, 1.88, 0.87, 0.76, 0.74),   # 14: windshield base / nose deck
+        ( 4.08, 0.88, 1.75, 0.94, 0.80, 0.78),   # 15: short stubby broad nose bay
+        ( 4.44, 0.64, 1.58, 1.04, 0.86, 0.84),   # 16: blunt rounded nose shoulder
+        ( 4.64, 0.34, 1.42, 1.14, 0.92, 0.92),   # 17: blunt rounded nose cap
+        ( 4.72, 0.12, 1.32, 1.22, 0.96, 0.96),   # 18: blunt stubby Seahawk nose tip
     ]
 
     bm_f = bmesh.new()
@@ -719,18 +718,18 @@ def build_mh60r():
             if r in (8, 9) and (5 <= i <= 13):
                 continue
 
-            # 2) Wraparound 4-pane windshield cutout (stations 12..14, i in 15..24)
-            if r in (12, 13) and (15 <= i <= 24):
+            # 2) Tall broad 4-pane wraparound windshield cutout (stations 12..14, i in 14..25)
+            if r in (12, 13) and (14 <= i <= 25):
                 ws_faces_coords.append((r0[i].co.copy(), r0[j].co.copy(), r1[j].co.copy(), r1[i].co.copy()))
                 continue
 
-            # 3) Cockpit side door upper window cutouts (station 11->12, i in 10..13 stbd & 26..29 port)
-            if r == 11 and ((10 <= i <= 13) or (26 <= i <= 29)):
+            # 3) Real 3D pilot/copilot cockpit door upper & lower window cutouts (station 11->12, stbd & port)
+            if r == 11 and ((10 <= i <= 13) or (26 <= i <= 29) or (5 <= i <= 7) or (32 <= i <= 34)):
                 doorwin_faces_coords.append((r0[i].co.copy(), r0[j].co.copy(), r1[j].co.copy(), r1[i].co.copy()))
                 continue
 
-            # 4) Lower curved chin window cutouts (clean non-pinched quad: station 13->14, i in 5..8 stbd & 31..34 port)
-            if r == 13 and ((5 <= i <= 8) or (31 <= i <= 34)):
+            # 4) Large curved D-shaped/teardrop lower chin bubble window cutouts (stations 13..15, stbd 4..9 & port 30..35)
+            if r in (13, 14) and ((4 <= i <= 9) or (30 <= i <= 35)):
                 chin_faces_coords.append((r0[i].co.copy(), r0[j].co.copy(), r1[j].co.copy(), r1[i].co.copy()))
                 continue
 
@@ -787,9 +786,12 @@ def build_mh60r():
     bm_st = bmesh.new()  # Seats, consoles, interior equipment
     bm_mf = bmesh.new()  # Glowing MFD instrument displays
 
-    # Cabin floor (strictly inset inside fuselage chine so ZERO interior geometry pokes through!)
+    # Cabin floor (strictly inset inside fuselage chine; cockpit floor widened to seal lower cockpit door sill!)
     make_box(bm_cf, (0.0, 0.32, 0.90), (1.92, 3.24, 0.045))
-    make_box(bm_cf, (0.0, 2.75, 0.92), (1.68, 1.55, 0.045))
+    make_box(bm_cf, (0.0, 2.66, 0.91), (2.06, 1.56, 0.055))
+    for sx in (-1, 1):
+        # Lower interior cockpit sill kick-panel sealing lower door-sill corner against cabin floor (ZERO ground peek!)
+        make_box(bm_cf, (sx * 1.02, 2.52, 1.00), (0.06, 1.24, 0.22))
     for tx in (-0.75, -0.38, 0.0, 0.38, 0.75):
         make_box(bm_cf, (tx, 0.32, 0.928), (0.025, 3.10, 0.012))
 
@@ -834,20 +836,19 @@ def build_mh60r():
         make_tube(bm_st, (cx, 2.94, 0.94), (cx, 2.84, 1.44), 0.016, 0.018, seg=8)
     # Center avionics pedestal
     make_box(bm_st, (0.0, 2.84, 1.24), (0.34, 0.84, 0.54), bevel=0.015)
-    # Solid dark cockpit forward footwell & rudder-pedal tub backing the chin windows (ZERO see-through to horizon!)
-    make_box(bm_cf, (0.0, 3.62, 1.28), (1.58, 0.88, 0.72))
-    make_box(bm_cf, (0.0, 4.18, 1.34), (1.28, 0.44, 0.56))
+    # Solid dark cockpit forward footwell & rudder-pedal tub tucked strictly INSIDE lower nose curve (ZERO protruding ledge!)
+    make_box(bm_cf, (0.0, 3.42, 1.36), (1.36, 0.78, 0.56))
+    make_box(bm_cf, (0.0, 3.84, 1.40), (0.98, 0.34, 0.42))
     for sx in (-1, 1):
-        # Rudder pedals visible dimly inside chin window
-        make_box(bm_st, (sx * 0.48, 3.55, 1.08), (0.14, 0.04, 0.18), (math.radians(-18), 0, 0))
-        make_box(bm_st, (sx * 0.28, 3.55, 1.08), (0.14, 0.04, 0.18), (math.radians(-18), 0, 0))
+        make_box(bm_st, (sx * 0.44, 3.38, 1.12), (0.14, 0.04, 0.18), (math.radians(-18), 0, 0))
+        make_box(bm_st, (sx * 0.24, 3.38, 1.12), (0.14, 0.04, 0.18), (math.radians(-18), 0, 0))
 
     # Full-width instrument panel + glare shield hood (strictly inset inside cockpit glazing!)
-    make_box(bm_st, (0.0, 3.32, 1.60), (1.46, 0.34, 0.42), (math.radians(16), 0, 0), bevel=0.015)
-    make_box(bm_st, (0.0, 3.40, 1.84), (1.52, 0.44, 0.055), bevel=0.01)
+    make_box(bm_st, (0.0, 3.20, 1.58), (1.46, 0.34, 0.42), (math.radians(16), 0, 0), bevel=0.015)
+    make_box(bm_st, (0.0, 3.28, 1.82), (1.52, 0.42, 0.055), bevel=0.01)
     # 4 glowing cockpit MFDs
     for mx in (-0.54, -0.20, 0.20, 0.54):
-        make_box(bm_mf, (mx, 3.16, 1.64), (0.22, 0.02, 0.18), (math.radians(16), 0, 0))
+        make_box(bm_mf, (mx, 3.04, 1.62), (0.22, 0.02, 0.18), (math.radians(16), 0, 0))
 
     add_obj("Cabin_Interior_Walls", bm_cw, m_cabin_wall, root)
     add_obj("Cabin_Interior_Floor", bm_cf, m_cabin_floor, root)
@@ -861,60 +862,93 @@ def build_mh60r():
     bm_mul = bmesh.new()
 
     # Fill the exact fuselage cutout quads with flush semi-transparent glazing!
-    for quad_list in (ws_faces_coords, doorwin_faces_coords, chin_faces_coords):
+    for quad_list in (ws_faces_coords, doorwin_faces_coords):
         for q in quad_list:
             verts = [bm_gl.verts.new(p) for p in q]
             bm_gl.faces.new(verts)
 
-    # Overhead cockpit eyebrow windows (flush tinted strips above brow)
+    # Large curved outward-bulged D-shaped/teardrop chin bubble windows (matching MH-60R - 1.jpg & MH-60R folded.jpg!)
+    for q in chin_faces_coords:
+        # Subtle outward bubble puff on inner chin-window vertices for authentic curved acrylic dome look
+        q_buf = []
+        for p in q:
+            if abs(p.y - 3.62) < 0.05 and 1.05 < p.z < 1.58:
+                q_buf.append(p + Vector((math.copysign(0.035, p.x), 0.015, 0.0)))
+            else:
+                q_buf.append(p)
+        bm_gl.faces.new([bm_gl.verts.new(p) for p in q_buf])
+
+    # Smooth curved overhead eyebrow windows above windshield corners
     for s in (-1, 1):
         eb = [
-            Vector((s * 0.16, 2.72, 2.58)),
-            Vector((s * 0.68, 2.68, 2.50)),
-            Vector((s * 0.64, 2.28, 2.56)),
-            Vector((s * 0.16, 2.28, 2.63)),
+            Vector((s * 0.16, 2.88, 2.56)),
+            Vector((s * 0.72, 2.86, 2.46)),
+            Vector((s * 0.68, 2.46, 2.53)),
+            Vector((s * 0.16, 2.46, 2.61)),
         ]
         v = [bm_gl.verts.new(p) for p in eb]
         bm_gl.faces.new(v if s > 0 else list(reversed(v)))
         for k in range(4):
             make_tube(bm_mul, eb[k], eb[(k + 1) % 4], 0.014, 0.014, seg=6)
 
-    # Crisp thin structural mullions for 4-pane windshield (center post + 2 mid posts + outer posts + sill/brow)
-    for i_post in (15, 18, 20, 22, 25):
+    # Crisp thin dark rubber mullions for tall broad 4-pane windshield (outer A-pillars, corner posts, center post, sill/brow)
+    for i_post in (14, 17, 20, 23, 26):
         p0, p1, p2 = ring_coords[12][i_post], ring_coords[13][i_post], ring_coords[14][i_post]
-        make_tube(bm_mul, p0, p1, 0.018, 0.018, seg=8)
-        make_tube(bm_mul, p1, p2, 0.018, 0.018, seg=8)
+        make_tube(bm_mul, p0, p1, 0.020, 0.020, seg=8)
+        make_tube(bm_mul, p1, p2, 0.020, 0.020, seg=8)
     for r_edge in (12, 14):
-        for i_c in range(15, 25):
-            make_tube(bm_mul, ring_coords[r_edge][i_c], ring_coords[r_edge][i_c + 1], 0.017, 0.017, seg=8)
+        for i_c in range(14, 26):
+            make_tube(bm_mul, ring_coords[r_edge][i_c], ring_coords[r_edge][i_c + 1], 0.018, 0.018, seg=8)
 
-    # Cockpit door seams, lower kick windows, handles & window frame trims
+    # Real 3D Pilot & Copilot Cockpit Side Doors (Port & Starboard): 3D perimeter frame, hinge knuckles, handle & shaped glazing!
+    bm_cdoors = bmesh.new()
     for s in (-1, 1):
-        # Upper door window trim
+        # Upper door window gasket trim (station 11->12, i in 10..14 stbd / 26..30 port)
         i0, i1 = (10, 14) if s > 0 else (26, 30)
         for ii in range(i0, i1):
-            make_tube(bm_mul, ring_coords[11][ii], ring_coords[11][ii + 1], 0.014, 0.014, seg=6)
-            make_tube(bm_mul, ring_coords[12][ii], ring_coords[12][ii + 1], 0.014, 0.014, seg=6)
-        make_tube(bm_mul, ring_coords[11][i0], ring_coords[12][i0], 0.014, 0.014, seg=6)
-        make_tube(bm_mul, ring_coords[11][i1], ring_coords[12][i1], 0.014, 0.014, seg=6)
-        # Lower door kick window (flush on cockpit door)
-        kw = [
-            Vector((s * 1.155, 2.60, 1.14)), Vector((s * 1.175, 2.08, 1.14)),
-            Vector((s * 1.180, 2.08, 1.46)), Vector((s * 1.155, 2.60, 1.46)),
-        ]
-        vk = [bm_gl.verts.new(p) for p in kw]
-        bm_gl.faces.new(vk if s > 0 else list(reversed(vk)))
-        for k in range(4):
-            make_tube(bm_mul, kw[k], kw[(k + 1) % 4], 0.012, 0.012, seg=6)
-        # Cockpit door exterior handle
-        make_box(bm_mul, (s * 1.18, 2.15, 1.56), (0.03, 0.14, 0.03), bevel=0.005)
-        # Chin window frame trim (clean non-pinched station 13->14)
-        c0, c1 = (5, 9) if s > 0 else (31, 35)
+            make_tube(bm_mul, ring_coords[11][ii], ring_coords[11][ii + 1], 0.016, 0.016, seg=6)
+            make_tube(bm_mul, ring_coords[12][ii], ring_coords[12][ii + 1], 0.016, 0.016, seg=6)
+        make_tube(bm_mul, ring_coords[11][i0], ring_coords[12][i0], 0.016, 0.016, seg=6)
+        make_tube(bm_mul, ring_coords[11][i1], ring_coords[12][i1], 0.016, 0.016, seg=6)
+
+        # Lower door window gasket trim (station 11->12, i in 5..8 stbd / 32..35 port)
+        l0, l1 = (5, 8) if s > 0 else (32, 35)
+        for ii in range(l0, l1):
+            make_tube(bm_mul, ring_coords[11][ii], ring_coords[11][ii + 1], 0.015, 0.015, seg=6)
+            make_tube(bm_mul, ring_coords[12][ii], ring_coords[12][ii + 1], 0.015, 0.015, seg=6)
+        make_tube(bm_mul, ring_coords[11][l0], ring_coords[12][l0], 0.015, 0.015, seg=6)
+        make_tube(bm_mul, ring_coords[11][l1], ring_coords[12][l1], 0.015, 0.015, seg=6)
+
+        # 3D raised/recessed cockpit door outer perimeter frame & seam line (tracing real pilot door contour!)
+        d_bot, d_top = (4, 14) if s > 0 else (26, 36)
+        for ii in range(d_bot, d_top):
+            p_a = ring_coords[11][ii] + Vector((s * 0.008, 0.02, 0.0))
+            p_b = ring_coords[11][ii + 1] + Vector((s * 0.008, 0.02, 0.0))
+            make_tube(bm_cdoors, p_a, p_b, 0.014, 0.014, seg=6)  # aft vertical door edge
+            p_c = ring_coords[12][ii] + Vector((s * 0.008, -0.02, 0.0))
+            p_d = ring_coords[12][ii + 1] + Vector((s * 0.008, -0.02, 0.0))
+            make_tube(bm_cdoors, p_c, p_d, 0.014, 0.014, seg=6)  # forward hinged door edge
+        make_tube(bm_cdoors, ring_coords[11][d_bot] + Vector((s * 0.008, 0.02, 0)),
+                  ring_coords[12][d_bot] + Vector((s * 0.008, -0.02, 0)), 0.014, 0.014, seg=6)  # bottom door sill
+        make_tube(bm_cdoors, ring_coords[11][d_top] + Vector((s * 0.008, 0.02, 0)),
+                  ring_coords[12][d_top] + Vector((s * 0.008, -0.02, 0)), 0.014, 0.014, seg=6)  # top door header
+        # Twin forward cockpit door hinge knuckles & 3D exterior recessed door handle
+        for h_idx in ((7, 12) if s > 0 else (28, 33)):
+            hp = ring_coords[12][h_idx] + Vector((s * 0.012, -0.02, 0.0))
+            make_box(bm_mul, hp, (0.028, 0.055, 0.042), bevel=0.005)
+        make_box(bm_mul, (s * 1.155, 2.12, 1.52), (0.032, 0.14, 0.032), bevel=0.005)
+
+        # Large curved chin bubble window dark rubber gasket seal (stations 13..15, stbd 4..10 / port 30..36)
+        c0, c1 = (4, 10) if s > 0 else (30, 36)
         for ii in range(c0, c1):
-            make_tube(bm_mul, ring_coords[13][ii], ring_coords[13][ii + 1], 0.013, 0.013, seg=6)
-            make_tube(bm_mul, ring_coords[14][ii], ring_coords[14][ii + 1], 0.013, 0.013, seg=6)
-        make_tube(bm_mul, ring_coords[13][c0], ring_coords[14][c0], 0.013, 0.013, seg=6)
-        make_tube(bm_mul, ring_coords[13][c1], ring_coords[14][c1], 0.013, 0.013, seg=6)
+            make_tube(bm_mul, ring_coords[13][ii], ring_coords[13][ii + 1], 0.016, 0.016, seg=6)
+            make_tube(bm_mul, ring_coords[15][ii], ring_coords[15][ii + 1], 0.016, 0.016, seg=6)
+        for rr in (13, 14):
+            make_tube(bm_mul, ring_coords[rr][c0], ring_coords[rr + 1][c0], 0.016, 0.016, seg=6)
+            make_tube(bm_mul, ring_coords[rr][c1], ring_coords[rr + 1][c1], 0.016, 0.016, seg=6)
+
+    box_uv_project(bm_cdoors)
+    add_obj("Cockpit_Door_Frames", bm_cdoors, m_air, root)
 
     # Enlarged refined port sensor-operator cabin window with rounded corners & sliding frame
     po_c = Vector((-1.185, 0.56, 1.74))
@@ -931,7 +965,6 @@ def build_mh60r():
     bm_gl.faces.new(list(reversed([bm_gl.verts.new(p) for p in po_pts])))
     for k in range(len(po_pts)):
         make_tube(bm_mul, po_pts[k], po_pts[(k + 1) % len(po_pts)], 0.014, 0.014, seg=6)
-    # Sliding vertical divider bar inside port cabin window
     make_tube(bm_mul, Vector((-1.192, 0.62, 1.48)), Vector((-1.168, 0.62, 2.00)), 0.010, 0.010, seg=6)
 
     # Recessed window on the parked starboard sliding cabin door (door sits at Y = -1.66..-0.36)
@@ -946,14 +979,21 @@ def build_mh60r():
     add_obj("Canopy_Glass", bm_gl, m_glass, root, smooth=True, auto_sharp_deg=55.0)
     add_obj("Canopy_Mullions", bm_mul, m_mullion, root)
 
-    # Twin flush windshield wipers + ultra-short tucked cockpit wing-mirror stalks (matching MH-60R - 1.jpg!)
+    # Twin flush windshield wipers + PHYSICALLY ANCHORED cockpit wing mirrors (anchored directly to windshield A-pillar vertices — ZERO floating!)
     bm_wp = bmesh.new()
     for s in (-1, 1):
-        make_tube(bm_wp, (s * 0.22, 3.72, 1.97), (s * 0.34, 3.38, 2.26), 0.006, 0.005, seg=6)
-        make_tube(bm_wp, (s * 0.34, 3.38, 2.26), (s * 0.22, 3.26, 2.35), 0.005, 0.005, seg=6)
-        # Tight tucked wing-mirror right beside windshield pillar
-        make_tube(bm_wp, (s * 0.96, 3.12, 2.34), (s * 1.04, 3.20, 2.36), 0.008, 0.007, seg=6)
-        make_box(bm_wp, (s * 1.06, 3.22, 2.37), (0.034, 0.062, 0.105), (0, 0, s * math.radians(-18)), bevel=0.012)
+        # Thin flush wiper arm + blade resting on the upright center windshield panes
+        make_tube(bm_wp, (s * 0.24, 3.60, 1.92), (s * 0.34, 3.30, 2.22), 0.007, 0.006, seg=6)
+        make_tube(bm_wp, (s * 0.34, 3.30, 2.22), (s * 0.22, 3.16, 2.34), 0.006, 0.005, seg=6)
+        # Solid L-bracket anchored directly into the exact windshield A-pillar vertex (i=14 stbd, i=26 port at station 12/13!)
+        p_top = ring_coords[12][14 if s > 0 else 26]
+        p_mid = ring_coords[13][14 if s > 0 else 26]
+        p_anchor_u = p_top.lerp(p_mid, 0.30) + Vector((-s * 0.03, 0.0, 0.0))  # embedded 3 cm inside A-pillar!
+        p_anchor_l = p_top.lerp(p_mid, 0.62) + Vector((-s * 0.03, 0.0, 0.0))
+        p_mirror = p_top.lerp(p_mid, 0.38) + Vector((s * 0.13, 0.05, 0.02))
+        make_tube(bm_wp, p_anchor_u, p_mirror, 0.009, 0.008, seg=8)
+        make_tube(bm_wp, p_anchor_l, p_mirror, 0.008, 0.008, seg=8)
+        make_box(bm_wp, p_mirror + Vector((s * 0.015, 0.0, 0.0)), (0.036, 0.068, 0.112), (0, 0, s * math.radians(-18)), bevel=0.014)
     add_obj("Wipers_Mirrors", bm_wp, m_dark, root)
 
     # ============================================================
@@ -1142,24 +1182,24 @@ def build_mh60r():
     # ============================================================
     # 6. NOSE CHIN SHELF, FLIR ON TOP, TWIN CHIN ESM BOXES, RADOME & 25-TUBE SONOBUOY
     # ============================================================
-    # Seamless Forward Chin Shelf blended cleanly into lower nose (ZERO air gap above twin ESM boxes!)
+    # Seamless Forward Chin Shelf blended cleanly into the shorter blunt nose (ZERO air gap above twin ESM boxes!)
     bm_sh = bmesh.new()
-    make_box(bm_sh, (0.0, 5.04, 1.17), (0.62, 1.02, 0.085), bevel=0.015)     # chin shelf blended deep into nose
+    make_box(bm_sh, (0.0, 4.68, 1.15), (0.62, 0.96, 0.085), bevel=0.015)     # chin shelf snug at blunt nose tip
     for s in (-1, 1):
-        make_tube(bm_sh, (s * 0.22, 4.66, 0.98), (s * 0.22, 5.42, 1.14), 0.022, 0.020, seg=8)
+        make_tube(bm_sh, (s * 0.22, 4.30, 0.96), (s * 0.22, 5.04, 1.12), 0.022, 0.020, seg=8)
         # Twin rectangular box-shaped nose ESM / avionics housings tucked FLUSH into underside of nose/shelf!
-        make_box(bm_sh, (s * 0.42, 4.68, 1.14), (0.30, 0.48, 0.26), (0, 0, s * math.radians(-8)), bevel=0.020)
+        make_box(bm_sh, (s * 0.42, 4.34, 1.12), (0.30, 0.46, 0.25), (0, 0, s * math.radians(-8)), bevel=0.020)
     box_uv_project(bm_sh)
     add_obj("Nose_Chin_Shelf_ESM", bm_sh, m_air, root)
 
     # Small recessed circular apertures on front of twin chin ESM boxes
     bm_esma = bmesh.new()
     for s in (-1, 1):
-        make_cyl_y(bm_esma, 4.90, 4.935, 0.048, 0.048, seg=14, cx=s * 0.42, cz=1.14)
+        make_cyl_y(bm_esma, 4.55, 4.585, 0.048, 0.048, seg=14, cx=s * 0.42, cz=1.12)
     add_obj("Nose_ESM_Apertures", bm_esma, m_dark, root)
 
     # FlirTurret (AN/AAS-44C) mounted ON TOP of the forward chin shelf!
-    flir = add_empty("FlirTurret", root, loc=(0.0, 5.34, 1.44))
+    flir = add_empty("FlirTurret", root, loc=(0.0, 4.96, 1.42))
     bm_fl = bmesh.new()
     # Azimuth base ring sitting flush on shelf top (local Z = -0.24 -> world Z = 1.16)
     bmesh.ops.create_cone(bm_fl, cap_ends=True, segments=20, radius1=0.16, radius2=0.14, depth=0.08,
@@ -1255,17 +1295,17 @@ def build_mh60r():
     box_uv_project(bm_esm)
     add_obj("ESM_Blisters", bm_esm, m_air, root)
 
-    # Clean dark aerodynamic teardrop cheek ESM domes (zero smoothing smudges!)
+    # Clean dark aerodynamic teardrop cheek ESM domes (snug on shorter blunt nose!)
     bm_chd = bmesh.new()
     for s in (-1, 1):
-        bmesh.ops.create_uvsphere(bm_chd, u_segments=20, v_segments=12, radius=0.10,
-                                  matrix=Matrix.Translation((s * 0.88, 4.10, 1.56)) @ Matrix.Diagonal((0.52, 2.2, 0.62, 1.0)))
+        bmesh.ops.create_uvsphere(bm_chd, u_segments=20, v_segments=12, radius=0.095,
+                                  matrix=Matrix.Translation((s * 0.88, 3.88, 1.56)) @ Matrix.Diagonal((0.50, 2.0, 0.60, 1.0)))
     add_obj("Cheek_ESM_Domes", bm_chd, m_dark, root)
 
     # External Sensors: Notched triangular WSPS cutters, pitot probes, SATCOM dome, HF towel-bar, razor-sleek airfoil antennas
     bm_det = bmesh.new()
     for s in (-1, 1):
-        make_tube(bm_det, (s * 0.44, 4.68, 1.60), (s * 0.50, 5.10, 1.60), 0.011, 0.006, seg=8)  # pitot probes
+        make_tube(bm_det, (s * 0.40, 4.38, 1.54), (s * 0.46, 4.78, 1.54), 0.011, 0.006, seg=8)  # pitot probes
     # Dorsal SATCOM dome
     bmesh.ops.create_uvsphere(bm_det, u_segments=20, v_segments=12, radius=0.24,
                               matrix=Matrix.Translation((0.0, -2.18, 2.58)) @ Matrix.Diagonal((1.0, 1.18, 0.50, 1.0)))
@@ -1281,8 +1321,8 @@ def build_mh60r():
             j = (i + 1) % n_p
             bm_det.faces.new((left[i], right[i], right[j], left[j]))
 
-    add_wsps_blade([(2.88, 2.54), (2.78, 2.62), (2.82, 2.66), (2.68, 2.74), (2.56, 2.56)])   # upper brow WSPS
-    add_wsps_blade([(4.32, 0.96), (4.22, 0.88), (4.26, 0.84), (4.12, 0.77), (4.00, 0.94)])   # lower chin WSPS
+    add_wsps_blade([(2.98, 2.52), (2.88, 2.60), (2.92, 2.64), (2.78, 2.72), (2.66, 2.55)])   # upper brow WSPS
+    add_wsps_blade([(4.04, 0.94), (3.94, 0.86), (3.98, 0.82), (3.84, 0.75), (3.72, 0.92)])   # lower chin WSPS
 
     # Razor-sleek tapered airfoil dorsal UHF & ventral VHF blade antennas
     make_airfoil_loft(bm_det, [
