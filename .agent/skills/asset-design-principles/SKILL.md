@@ -34,11 +34,12 @@ believable, never toy-like. Every asset is judged in the game, not in Blender.
    on similar past entries. New builds are usually faster than first guesses.
 2. **References.** Save Takeru's photos and renders in `docs/reference/<asset>/refN_<view>.png`. When he
    sends better references mid-build, add them, and treat his own renders as the authority on layout.
-3. **Design spec.** A fresh reviewer model (Fable 5.2 where available) gets only the references and the
-   ask, and writes a short spec in `docs/specs/<asset>_design_spec.md`: forms, sizes, real-texture
+3. **Design spec.** A fresh reviewer (a separate agent or session on a strong vision model, e.g. Fable or
+   Carbon, never the one that will build it) gets only the references and the ask, and writes a short spec in `docs/specs/<asset>_design_spec.md`: forms, sizes, real-texture
    materials, attach points, moving parts, LOD budget. Where Takeru's ask differs from the spec, his ask wins.
-4. **Build it yourself.** The working session builds to the spec. No builder subagents for modelling.
-   Prefer live Blender (MCP) so Takeru can watch and steer; otherwise use scripts under `tools/blender/<asset>/`
+4. **Build it yourself.** The working agent builds to the spec itself; don't hand modelling to helper
+   agents, and never run more than one asset-writing helper at a time. Prefer live Blender (through an
+   MCP or plugin connection) so Takeru can watch and steer; otherwise use scripts under `tools/blender/<asset>/`
    so a rebuild is one command and every dimension is a number you can change.
 5. **Base forms before detail.** Render the same angles as the references and fix proportions and layout
    before adding fittings.
@@ -52,12 +53,12 @@ believable, never toy-like. Every asset is judged in the game, not in Blender.
 8. **Finish.** BC7 compression (keep the `.import` files), baked AO, far LOD, small parts marked fine
    (hidden at range, no sun shadows, out of reflections).
 9. **In-game pictures on Takeru's PC GPU.** Captures, critic images, final screenshots and FPS checks run on
-   his PC, never in the cloud. Import twice with the GPU console exe and check that the imported cache is
+   his PC GPU, never on a cloud machine without a real GPU. Import twice with the GPU console exe and check that the imported cache is
    newer than the pull before launching. Each launch tests one thing, has a 2-minute time-out and quits
    through `GameQuit.Request(GetTree())`.
-10. **Critic and director.** Up to 2 critic passes by a fresh reviewer model (Fable 5.2) given only the
-    in-game images, the references and the bar. On pass 2, list what was fixed so it isn't raised again.
-    A director keeps only findings a player will notice and drops nitpicks. Act on them before showing Takeru.
+10. **Critic and director.** Up to 2 critic passes by a fresh critic (a separate agent or session on a strong
+    vision model, e.g. a Fable or Carbon critic) given only the in-game images, the references and the bar. On pass 2, list what was fixed so it isn't raised again.
+    A director (the working agent or another fresh one) keeps only findings a player will notice and drops nitpicks. Act on them before showing Takeru.
 11. **FPS once, at the end,** with Blender and any local LLM server (llama-server) closed: release build,
     asset shown vs hidden at close, RTS and far zoom in one run (about 10% noise).
 12. **Report and write-up.** The final report is a page with in-game screenshots beside the references.
@@ -93,6 +94,6 @@ believable, never toy-like. Every asset is judged in the game, not in Blender.
 
 ## 6. Git and folders
 
-- Work from `main` (Takeru's base for all tools). Never `commit -a` or a folder-wide `git add`; check the
+- Work from `main`, the shared base for every tool and agent (Claude, Antigravity, others). Never `commit -a` or a folder-wide `git add`; check the
   branch first. Merge or push to main only when Takeru types "merge".
 - Reuse existing worktrees and folders. Run the game with the .NET Godot (Play.bat).
