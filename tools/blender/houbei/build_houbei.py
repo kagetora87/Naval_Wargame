@@ -475,9 +475,25 @@ def build_houbei():
                 f.material_index = 0
                 for loop in f.loops:
                     loop[uv].uv = ship_uv(loop.vert.co)
-        # Aft bulkhead (camo) & Forward launch bay face (deep scorched interior!)
+        # Aft bulkhead (camo) — DO NOT cap the front! Build a REAL DEEP HOLLOW 3D MISSILE BAY instead!
         bm.faces.new(s_rings[0]).material_index = 0
-        bm.faces.new(list(reversed(s_rings[-1]))).material_index = 4
+
+        # Real thick-walled front perimeter lip & deep hollow recessed interior chamber (Y = -4.6 -> -13.5 m!)
+        r_front = s_rings[-1]  # 4 corner verts of the outer front opening at Y = -4.6
+        # Compute 4 inset inner lip verts (inset 0.22 m inward from perimeter) + 4 deep rear chamber verts at Y = -13.5!
+        c_front = sum((v.co for v in r_front), Vector()) * 0.25
+        v_in_f = [bm.verts.new(v.co.lerp(c_front, 0.12)) for v in r_front]
+        v_in_b = [bm.verts.new(Vector((v.co.x, -13.5, v.co.z - 1.55))) for v in v_in_f]
+        for k in range(4):
+            kn = (k + 1) % 4
+            # Front steel lip bevel connecting outer shell to inner bay opening
+            fl = bm.faces.new((r_front[k], r_front[kn], v_in_f[kn], v_in_f[k]))
+            fl.material_index = 3
+            # Deep inward-facing hollow bay walls, floor & ceiling (visible 9 meters deep inside!)
+            fw = bm.faces.new((v_in_f[kn], v_in_f[k], v_in_b[k], v_in_b[kn]))
+            fw.material_index = 3
+        # Deep shadowed rear bay bulkhead at Y = -13.5 m
+        bm.faces.new(list(reversed(v_in_b))).material_index = 4
 
         bx = s * 2.65
         # Flush low-profile segmented roof hatch panels on top of each missile bay (thin 2.5cm flush plates, ref3!)
@@ -486,24 +502,43 @@ def build_houbei():
             append_box(bm, uv, (bx, float(ly), lz - 0.06), (2.70, 1.52, 0.03), (math.radians(12), 0, 0), bevel=0.005, mat_idx=2, is_deck=True)
 
         # Paired Dark Vertical Ventilation/Intake Louver Grilles seated 100% FLUSH on outer tumblehome plane (ZERO clipping!)
-        # Exact outer wall plane at Y=-11, Z=5.15 has X=4.985 & inward tumblehome slope = +20.1 deg around Y!
         for gy in (-11.6, -10.3):
             append_box(bm, uv, (s * 5.01, gy, 5.15), (0.06, 0.88, 1.15), (0, s * math.radians(20.1), 0), mat_idx=4)
             for gl in range(5):
                 append_box(bm, uv, (s * 5.04, gy, 4.72 + gl * 0.21), (0.03, 0.82, 0.045), (0, s * math.radians(20.1), 0), mat_idx=3)
 
-        # 4 REAL HOLLOW ANGLED QUAD CANISTER TUBES INSIDE EACH FORWARD LAUNCH BAY (clearly visible when doors open!)
-        for cell_i, cx_off in enumerate((-1.08, -0.36, 0.36, 1.08), start=1):
+        # 4 REAL FULL-LENGTH HOLLOW INCLINED YJ-83 LAUNCH CANISTERS INSIDE THE OPEN 3D BAY!
+        # Transverse steel mounting cradle beams inside the hollow bay
+        append_box(bm, uv, (bx, -6.4, 5.10), (2.95, 0.22, 0.18), mat_idx=3)
+        append_box(bm, uv, (bx, -9.8, 4.55), (2.95, 0.22, 0.18), mat_idx=3)
+        for cell_i, cx_off in enumerate((-1.02, -0.34, 0.34, 1.02), start=1):
             slot_num = cell_i if s < 0 else (cell_i + 4)
-            p_m0 = Vector((bx + cx_off, -6.8, 5.25))
-            p_m1 = Vector((bx + cx_off, -4.55, 6.35))
-            add_tube(bm, uv, p_m0, p_m1, 0.33, 0.33, seg=18, mat_idx=3, cap=False)  # outer steel canister sleeve
-            add_tube(bm, uv, p_m0, p_m1 + Vector((0, 0.02, 0.01)), 0.27, 0.27, seg=18, mat_idx=4, cap=True)  # deep scorched bore!
-            # Crisp metallic canister muzzle collar ring
-            add_tube(bm, uv, p_m1 - Vector((0, 0.10, 0.05)), p_m1, 0.355, 0.355, seg=18, mat_idx=3, cap=False)
+            tx = bx + cx_off
+            p_m0 = Vector((tx, -11.4, 4.55))   # Deep aft end of canister inside bay
+            p_m1 = Vector((tx,  -5.05, 6.95))  # Open forward canister mouth recessed cleanly inside bay opening!
+            # Real hollow double-walled launch tube (outer painted steel sleeve + inner blackened scorched bore + front flange!)
+            d_t = (p_m1 - p_m0).normalized()
+            x_a = Vector((1.0, 0.0, 0.0))
+            y_a = d_t.cross(x_a).normalized()
+            seg_c = 16
+            ro_c, ri_c = 0.27, 0.22
+            c_oa = [bm.verts.new(p_m0 + (x_a * math.cos(2 * math.pi * i / seg_c) + y_a * math.sin(2 * math.pi * i / seg_c)) * ro_c) for i in range(seg_c)]
+            c_of = [bm.verts.new(p_m1 + (x_a * math.cos(2 * math.pi * i / seg_c) + y_a * math.sin(2 * math.pi * i / seg_c)) * ro_c) for i in range(seg_c)]
+            c_ia = [bm.verts.new(p_m0 + (x_a * math.cos(2 * math.pi * i / seg_c) + y_a * math.sin(2 * math.pi * i / seg_c)) * ri_c) for i in range(seg_c)]
+            c_if = [bm.verts.new(p_m1 + (x_a * math.cos(2 * math.pi * i / seg_c) + y_a * math.sin(2 * math.pi * i / seg_c)) * ri_c) for i in range(seg_c)]
+            for i in range(seg_c):
+                j = (i + 1) % seg_c
+                fo = bm.faces.new((c_oa[i], c_oa[j], c_of[j], c_of[i]))
+                fo.smooth = True
+                fo.material_index = 2  # naval grey exterior canister
+                fi = bm.faces.new((c_ia[j], c_ia[i], c_if[i], c_if[j]))
+                fi.smooth = True
+                fi.material_index = 4  # deep blackened scorched interior bore!
+                bm.faces.new((c_of[i], c_of[j], c_if[j], c_if[i])).material_index = 3  # crisp steel muzzle rim
+            bm.faces.new(c_ia).material_index = 4  # deep dark bore backstop
             make_empty(f"Missile_Spawn_{slot_num}", parent=root,
-                       loc=(bx + cx_off, -5.8, 6.20),
-                       rot=(math.radians(26.0), 0.0, s * math.radians(-4.0)), size=0.35)
+                       loc=(tx, -6.2, 6.50),
+                       rot=(math.radians(21.0), 0.0, s * math.radians(-3.0)), size=0.35)
 
         # Flush louvered rear back-blast exhaust vent on aft missile bay face
         append_box(bm, uv, (bx, -17.42, 4.45), (2.75, 0.12, 1.25), mat_idx=4)
@@ -610,9 +645,9 @@ def build_houbei():
     add_tube(bm, uv, (0.0, 1.85, 11.55), (0.0, 1.55, 14.85), 0.11, 0.032, seg=10, mat_idx=3)  # tapered top mast
     for s in (-1, 1):
         append_box(bm, uv, (s * 2.55, 2.05, 11.50), (0.14, 0.22, 0.26), mat_idx=3)  # yardarm ESM/nav light pods
-    # Tapered HF/UHF whip antennas with ceramic base insulator mounts along waist & aft missile bay ridges (ref1 & ref3!)
-    for ax, ay, az, ah in [(-4.15, -5.8, 7.9, 4.4), (4.15, -5.8, 7.9, 4.4),
-                           (-4.45, -13.5, 6.2, 3.8), (4.45, -13.5, 6.2, 3.8),
+    # Tapered HF/UHF whip antennas with ceramic base insulator mounts along waist & aft missile bay ridges (clear of launch path!)
+    for ax, ay, az, ah in [(-4.25, -8.5, 7.3, 4.2), (4.25, -8.5, 7.3, 4.2),
+                           (-4.45, -13.8, 6.1, 3.8), (4.45, -13.8, 6.1, 3.8),
                            (-4.65, 1.2, 4.65, 3.6), (4.65, 1.2, 4.65, 3.6)]:
         add_tube(bm, uv, (ax, ay, az), (ax, ay, az + 0.35), 0.075, 0.055, seg=8, mat_idx=6)  # insulator base
         add_tube(bm, uv, (ax, ay, az + 0.35), (ax, ay, az + ah), 0.032, 0.010, seg=8, mat_idx=3)  # tapered whip
