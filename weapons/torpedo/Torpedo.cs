@@ -1,0 +1,212 @@
+using System.Collections.Generic;
+using Godot;
+using NavalWargame.Sensors.Radar;
+using NavalWargame.Sensors.Sonar;
+using NavalWargame.Ships;
+
+namespace NavalWargame.Weapons.Torpedo;
+
+/// <summary>
+/// Wire-guided &amp; active/passive acoustic homing heavyweight torpedo (Mk 48 Mod 7 ADCAP).
+/// Swims underwater at target depth, acquires targets via acoustic cone homing, leaves a visible bubble wake,
+/// and detonates under the target's keel with heavy warhead damage.
+/// </summary>
+public partial class Torpedo : Node3D
+{
+    public static readonly List<Torpedo> All = new();
+
+    public TorpedoSettings Settings = TorpedoSettings.Load();
+    public int LaunchSide;
+    public Ship Shooter;
+    public RadarTrack CuedTrack;
+    public Ship LockedShip { get; private set; }
+    public float HeadingDeg { get; private set; }
+    public float DepthMeters { get; private set; } = 12f;
+    public float TargetDepthMeters = 8f;
+    public float DistanceRun { get; private set; }
+    public bool SeekerActive { get; private set; }
+    public bool Detonated { get; private set; }
+
+    private Vector3 _targetPoint;
+    private bool _hasTargetPoint;
+    private Node3D _model;
+    private MeshInstance3D _wakeMesh;
+    private ImmediateMesh _wakeImm;
+    private readonly List<Vector3> _wakePoints = new();
+    private float _wakeTimer;
+
+    public Vector3 Forward => new(Mathf.Sin(Mathf.DegToRad(HeadingDeg)), 0f, -Mathf.Cos(Mathf.DegToRad(HeadingDeg)));
+
+    public override void _EnterTree() { if (!All.Contains(this)) All.Add(this); }
+    public override void _ExitTree() { All.Remove(this); }
+
+    public void Initialize(Vector3 startPos, float headingDeg, float startDepth, RadarTrack track, Ship shooter, int side, TorpedoSettings settings)
+    {
+        Settings = settings ?? TorpedoSettings.Load();
+        Shooter = shooter;
+        LaunchSide = side;
+        CuedTrack = track;
+        HeadingDeg = Mathf.Wrap(headingDeg, 0f, 360f);
+        DepthMeters = Mathf.Max(startDepth, 4f);
+        GlobalPosition = new Vector3(startPos.X, -DepthMeters, startPos.Z);
+        Rotation = new Vector3(0f, -Mathf.DegToRad(HeadingDeg), 0f);
+
+        if (track != null)
+        {
+            _targetPoint = TrackFiles.EstimateNow(track) with { Y = 0f };
+            _hasTargetPoint = true;
+            if (track.Echo?.Ship is Submarine sub) TargetDepthMeters = Mathf.Clamp(sub.CurrentDepthMeters, 6f, 360f);
+            else TargetDepthMeters = 7.5f; // under-keel surface ship attack depth
+        }
+    }
+
+    public override void _Ready()
+    {
+        if (!string.IsNullOrEmpty(Settings.ModelPath) && ResourceLoader.Exists(Settings.ModelPath) && GD.Load<PackedScene>(Settings.ModelPath) is PackedScene ps)
+        {
+            _model = ps.Instantiate<Node3D>();
+            AddChild(_model);
+        }
+
+        // Subtle surface/underwater bubble wake ribbon behind pump-jet
+        _wakeImm = new ImmediateMesh();
+        var mat = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = new Color(0.84f, 0.94f, 0.98f, 0.42f),
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        };
+        _wakeMesh = new MeshInstance3D { Mesh = _wakeImm, MaterialOverride = mat, TopLevel = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        AddChild(_wakeMesh);
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (Detonated) return;
+        float dt = (float)delta;
+
+        // Wire-guidance update while shooter is alive and within range
+        if (CuedTrack != null && Shooter != null && IsInstanceValid(Shooter) && !Shooter.Sunk)
+        {
+            _targetPoint = TrackFiles.EstimateNow(CuedTrack) with { Y = 0f };
+            _hasTargetPoint = true;
+            if (CuedTrack.Echo?.Ship is Submarine sub && !sub.Sunk)
+                TargetDepthMeters = Mathf.Clamp(sub.CurrentDepthMeters, 6f, 360f);
+        }
+
+        // Acoustic homing seeker check
+        float distToAim = _hasTargetPoint ? new Vector2(_targetPoint.X - GlobalPosition.X, _targetPoint.Z - GlobalPosition.Z).Length() : 99999f;
+        if (!SeekerActive && distToAim <= Settings.SeekerRangeMeters)
+            SeekerActive = true;
+
+        if (SeekerActive)
+            AcquireAcousticTarget();
+
+        Vector3 aimPos = _targetPoint;
+        if (LockedShip != null && IsInstanceValid(LockedShip) && !LockedShip.Sunk)
+        {
+            aimPos = LockedShip.GlobalPosition with { Y = 0f };
+            TargetDepthMeters = LockedShip is Submarine lsub ? Mathf.Clamp(lsub.CurrentDepthMeters, 6f, 360f) : 7.5f;
+        }
+
+        // Steer smoothly toward target / aim point
+        Vector3 toAim = new Vector3(aimPos.X - GlobalPosition.X, 0f, aimPos.Z - GlobalPosition.Z);
+        if (toAim.LengthSquared() > 4f)
+        {
+            float wantHdg = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(toAim.X, -toAim.Z)), 360f);
+            float err = Mathf.PosMod(wantHdg - HeadingDeg + 180f, 360f) - 180f;
+            HeadingDeg = Mathf.PosMod(HeadingDeg + Mathf.Clamp(err, -Settings.TurnRateDegPerSec * dt, Settings.TurnRateDegPerSec * dt), 360f);
+        }
+
+        float speedKn = LockedShip != null ? Settings.AttackSpeedKnots : Settings.CruiseSpeedKnots;
+        float speedMs = speedKn * 0.514444f;
+        float depthStep = Mathf.Clamp(TargetDepthMeters - DepthMeters, -Settings.DepthRateMetersPerSec * dt, Settings.DepthRateMetersPerSec * dt);
+        DepthMeters = Mathf.Max(DepthMeters + depthStep, 3f);
+
+        Vector3 step = Forward * (speedMs * dt);
+        GlobalPosition = new Vector3(GlobalPosition.X + step.X, -DepthMeters, GlobalPosition.Z + step.Z);
+        Rotation = new Vector3(Mathf.Clamp(-depthStep * 0.08f, -0.35f, 0.35f), -Mathf.DegToRad(HeadingDeg), 0f);
+        DistanceRun += speedMs * dt;
+
+        UpdateWake(dt);
+        CheckImpact();
+
+        if (DistanceRun >= Settings.MaxRangeMeters)
+            QueueFree();
+    }
+
+    private void AcquireAcousticTarget()
+    {
+        if (LockedShip != null && (!IsInstanceValid(LockedShip) || LockedShip.Sunk))
+            LockedShip = null;
+
+        float bestScore = float.MaxValue;
+        Ship best = null;
+        float halfCone = Settings.SeekerConeDeg * 0.5f;
+
+        foreach (var se in SonarEcho.All)
+        {
+            if (se == null || !IsInstanceValid(se) || se.Body == null || se.Body.Sunk) continue;
+            if (se.Body == Shooter || se.Body.Side == LaunchSide) continue;
+            Vector3 d = (se.Body.GlobalPosition - GlobalPosition) with { Y = 0f };
+            float r = d.Length();
+            if (r > Settings.SeekerRangeMeters) continue;
+            float ang = Mathf.RadToDeg(Mathf.Acos(Mathf.Clamp(Forward.Dot(d.Normalized()), -1f, 1f)));
+            if (ang > halfCone && r > 220f) continue;
+            if (r < bestScore) { bestScore = r; best = se.Body; }
+        }
+        if (best != null) LockedShip = best;
+    }
+
+    private void CheckImpact()
+    {
+        foreach (var sh in Ship.All)
+        {
+            if (sh == null || !IsInstanceValid(sh) || sh.Sunk || sh == Shooter) continue;
+            if (sh.Side == LaunchSide && DistanceRun < 400f) continue;
+            float shDepth = sh is Submarine sub ? sub.CurrentDepthMeters : 6f;
+            float horiz = new Vector2(sh.GlobalPosition.X - GlobalPosition.X, sh.GlobalPosition.Z - GlobalPosition.Z).Length();
+            float vert = Mathf.Abs(shDepth - DepthMeters);
+            float hitR = Mathf.Max(sh.Beam * 1.15f, 14f);
+            if (horiz <= hitR && vert <= 16f)
+            {
+                Detonate(sh);
+                return;
+            }
+        }
+    }
+
+    private void Detonate(Ship target)
+    {
+        Detonated = true;
+        Vector3 hitPos = new(GlobalPosition.X, Mathf.Max(-DepthMeters, -6f), GlobalPosition.Z);
+        Explosion.At(GetParent(), hitPos, Forward, target, warhead: Settings.Warhead);
+        QueueFree();
+    }
+
+    private void UpdateWake(float dt)
+    {
+        _wakeTimer -= dt;
+        if (_wakeTimer <= 0f)
+        {
+            _wakeTimer = 0.25f;
+            _wakePoints.Insert(0, GlobalPosition with { Y = Mathf.Max(-DepthMeters + 0.5f, -3f) });
+            if (_wakePoints.Count > 28) _wakePoints.RemoveAt(_wakePoints.Count - 1);
+        }
+        _wakeImm.ClearSurfaces();
+        if (_wakePoints.Count < 2) return;
+        _wakeImm.SurfaceBegin(Mesh.PrimitiveType.TriangleStrip);
+        for (int i = 0; i < _wakePoints.Count; i++)
+        {
+            Vector3 p = _wakePoints[i];
+            Vector3 dir = i < _wakePoints.Count - 1 ? (_wakePoints[i] - _wakePoints[i + 1]) : (_wakePoints[i - 1] - _wakePoints[i]);
+            Vector3 side = dir.Cross(Vector3.Up).Normalized();
+            if (side.LengthSquared() < 0.01f) side = Vector3.Right;
+            float w = Mathf.Lerp(0.45f, 2.2f, i / (float)_wakePoints.Count);
+            _wakeImm.SurfaceAddVertex(p - side * w);
+            _wakeImm.SurfaceAddVertex(p + side * w);
+        }
+        _wakeImm.SurfaceEnd();
+    }
+}

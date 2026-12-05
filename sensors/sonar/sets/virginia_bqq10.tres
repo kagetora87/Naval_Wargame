@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SonarSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/sonar/SonarSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "AN/BQQ-10(V)4 (LAB + LWWAA + TB-29A)"
+ShortName = "BQQ-10"
+PassiveDiDb = 24.0
+PassiveDtDb = 6.0
+HasTowedArray = true
+TowedArrayBonusDb = 5.0
+MaxPassiveRangeKm = 55.0
+HasActive = true
+ActiveSourceLevelDb = 228.0
+ActiveDiDb = 22.0
+ActiveDtDb = 8.0
+MaxActiveRangeKm = 24.0
+SelfNoisePerKnotDb = 0.75
+ScanPeriod = 2.0

@@ -103,6 +103,7 @@ public partial class TacticalHud : CanvasLayer
         OwnShipConsole.PatrolBoxRequested += TogglePatrolBoxMode;
         OwnShipConsole.AircraftControlRequested += sh => AircraftControl.OpenForShip(sh);
         OwnShipConsole.HeloControlRequested += h => { if (h?.HostShip != null) AircraftControl.OpenForShip(h.HostShip, h); };
+        OwnShipConsole.FireTorpedoRequested += sub => { if (SelectedTrack != null) sub.Torpedoes?.FireAt(SelectedTrack); };
         AddChild(OwnShipConsole);
 
         AircraftControl = new AircraftControlWindow
@@ -145,6 +146,8 @@ public partial class TacticalHud : CanvasLayer
         PatrolBoxMode = false;
         MassOrders.Visible = false;
         ScreenCommander.Visible = false;
+        if (CameraRig != null)
+            CameraRig.UnderwaterFocusSub = SelectedOwnShip as Submarine;
         OwnShipConsole.SetShip(ship);
         if (Planner.Visible && ship != null)
             Planner.Open(ship, Planner.TargetTrack ?? SelectedTrack);

@@ -70,6 +70,33 @@ public partial class NsmLauncher : Node
             GD.Print($"NsmLauncher ({WeaponSettings?.ShortName ?? "Harpoon"} Mk141): {Cells.Count} cells on {Ship.Name}");
             return;
         }
+        // Virginia-class Block V submarine VLS: 2x6 forward VPT + 4x7 midships VPM = 40 Tomahawks
+        if (model.FindChild("VLS_Tube_1", true, false) != null)
+        {
+            int[] perTube = { 6, 6, 7, 7, 7, 7 };
+            string[] coverNames = { "VPT_Cover_1", "VPT_Cover_2", "VPM_Cover_1", "VPM_Cover_2", "VPM_Cover_3", "VPM_Cover_4" };
+            int idx = 1;
+            for (int t = 0; t < 6; t++)
+            {
+                if (model.FindChild($"VLS_Tube_{t + 1}", true, false) is not Node3D mouth) continue;
+                var cover = model.FindChild(coverNames[t], true, false) as Node3D;
+                for (int k = 0; k < perTube[t]; k++)
+                {
+                    Cells.Add(new Cell
+                    {
+                        Launcher = $"VLS_Tube_{t + 1}",
+                        Index = idx++,
+                        Mouth = mouth,
+                        Round = null,
+                        Cover = cover,
+                        CoverRest = cover?.Basis ?? Basis.Identity,
+                    });
+                }
+            }
+            GD.Print($"NsmLauncher ({WeaponSettings?.ShortName ?? "Tomahawk"} VLS): {Cells.Count} cells on {Ship.Name}");
+            return;
+        }
+
         foreach (string side in new[] { "NSM_S", "NSM_P" })
             for (int k = 1; k <= 8; k++)
             {
@@ -88,9 +115,10 @@ public partial class NsmLauncher : Node
         return null;
     }
 
-    /// <summary>Firing axis (world) of a cell: from the round's base toward the mouth.</summary>
+    /// <summary>Firing axis (world) of a cell: vertical up for VLS tubes, else from round base toward mouth.</summary>
     public static Vector3 Axis(Cell c)
     {
+        if (c.Launcher.StartsWith("VLS")) return Vector3.Up;
         Vector3 a = c.Round != null ? c.Mouth.GlobalPosition - c.Round.GlobalPosition : -c.Mouth.GlobalBasis.Z;
         return a.Normalized();
     }

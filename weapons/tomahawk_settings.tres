@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="NsmSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/NsmSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Tomahawk · BGM-109 Block V"
+SeekerKind = 1
+SeekerType = "Multi-Mode RF / IIR"
+MaxRange = 450000.0
+SeekerOnDistance = 14000.0
+SeekerConeWidth = 75.0
+SeekerRange = 28000.0
+SeekerReferenceRcs = 500.0
+SeekerJamResistance = 0.72
+SeekerWeatherSensitivity = 0.25
+RequireFirmTrack = false
+AllowCoastingTrack = true
+MinTrackQuality = 0.25
+MaxTrackError = 3500.0
+RejectAirTracks = true
+GuidanceMode = 0
+DatalinkRange = 250000.0
+DatalinkInterval = 4.0
+DatalinkJamResistance = 0.7
+DatalinkMinQuality = 0.25
+UseNetworkTracks = true
+SeekerUsesWeather = true
+SeekerUsesHorizon = true
+SeekerMatchSize = true
+SizeMismatchPenalty = 10.0
+IgnoreOwnSide = true
+LockConfirmTime = 0.5
+ReacquireOnLoss = true
+AimpointSpread = 12.0
+AimpointVerticalSpread = 2.5
+AllowPopUp = true
+DefaultTerminalProfile = 0
+PopUpStartDistance = 1400.0
+PopUpApexHeight = 95.0
+AllowBol = true
+BolEnableDistance = 12000.0
+AllowHomeOnJam = true
+DefaultHomeOnJam = false
+AirDropTime = 0.0
+AirDropMinSpeed = 240.0
+AirDescentMaxDive = 22.0
+AirDescentAbove = 45.0
+ModelPath = "res://assets/weapons/tomahawk/tomahawk.gltf"
+LauncherModelPath = ""
+FrangibleCover = false
+WarheadFile = "res://weapons/warheads/tomahawk_warhead.tres"

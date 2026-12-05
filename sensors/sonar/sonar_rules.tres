@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SonarRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/sonar/SonarRules.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+ThermoclineDepthMeters = 80.0
+LayerLossDb = 14.0
+SpreadingTransitionMeters = 2000.0
+PassiveAbsorptionDbPerKm = 0.06
+ActiveAbsorptionDbPerKm = 0.45
+AmbientNoiseDb = 66.0
+CavitationPenaltyDb = 18.0
+SubSurfaceCavitationKnots = 9.0
+CavitationKnotsPer100m = 9.5
+BafflesHalfAngleDeg = 28.0
+BafflesLossDb = 24.0

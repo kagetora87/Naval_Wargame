@@ -30,18 +30,23 @@ public partial class OwnShipConsole : PanelContainer
     public event Action PatrolBoxRequested;
     public event Action<Ship> AircraftControlRequested;
     public event Action<Aircraft.Helicopter> HeloControlRequested;
+    public event Action<Submarine> FireTorpedoRequested;
 
     public Ship OwnShip { get; private set; }
     public Aircraft.Aircraft OwnAircraft { get; private set; }
     public Aircraft.Helicopter OwnHelo { get; private set; }
 
     private Label _nameLbl, _classLbl, _hullSummary;
-    private Control _hullSectionBox, _heloInfoBox;
+    private Control _hullSectionBox, _heloInfoBox, _subControlBox;
     private HullCanvas _hullCanvas;
     private GridContainer _systemsGrid;
     private readonly Dictionary<string, Label> _systemPills = new();
     private Label _courseVal, _speedVal, _missionVal, _linkVal, _weaponsVal;
     private Label _heloFuelVal, _heloPaxVal;
+    private Label _subDepthVal, _subAcousticVal;
+    private HSlider _subDepthSlider;
+    private Button _btnSubSonar, _btnSubTorpedo;
+    private bool _draggingDepth, _syncingDepth;
     private Control _speedControlBox;
     private HSlider _speedSlider;
     private Label _speedOrderVal;
@@ -188,6 +193,78 @@ public partial class OwnShipConsole : PanelContainer
         spdBox.AddChild(telRow);
         _speedControlBox = spdBox;
         root.AddChild(spdBox);
+
+        // ---- Submarine depth, acoustics & Mk 48 torpedo controls (Submarine only)
+        var subBox = new VBoxContainer();
+        subBox.AddThemeConstantOverride("separation", 4);
+        subBox.AddChild(S.MakeDivider());
+        subBox.AddChild(S.MakeLabel("SUBMARINE DEPTH & SONAR", 10, S.RouteCyan));
+
+        var depRow = new HBoxContainer();
+        depRow.AddThemeConstantOverride("separation", 6);
+        depRow.AddChild(S.MakeLabel("Order Depth", 11, S.TextMuted));
+        _subDepthSlider = new HSlider { MinValue = 0f, MaxValue = 360f, Step = 2f, SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
+        _subDepthSlider.DragStarted += () => _draggingDepth = true;
+        _subDepthSlider.DragEnded += _ => _draggingDepth = false;
+        _subDepthSlider.ValueChanged += v =>
+        {
+            if (_syncingDepth || OwnShip is not Submarine sub || !IsInstanceValid(sub)) return;
+            sub.OrderDepth((float)v);
+            _subDepthVal.Text = $"{v:0} m";
+        };
+        _subDepthVal = S.MakeLabel("16 m", 11, S.RouteCyan);
+        _subDepthVal.CustomMinimumSize = new Vector2(46, 0);
+        _subDepthVal.HorizontalAlignment = HorizontalAlignment.Right;
+        depRow.AddChild(_subDepthSlider);
+        depRow.AddChild(_subDepthVal);
+        subBox.AddChild(depRow);
+
+        var presetRow = new HBoxContainer();
+        presetRow.AddThemeConstantOverride("separation", 3);
+        (string lbl, float depth)[] depthPresets = { ("SURF", 0f), ("PERI", 16f), ("ABOVE", 50f), ("BELOW", 130f), ("DEEP", 260f) };
+        foreach (var (lbl, depth) in depthPresets)
+        {
+            var b = S.MakeButton(lbl, S.RouteCyan);
+            b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            b.AddThemeFontSizeOverride("font_size", 10);
+            float d = depth;
+            b.Pressed += () =>
+            {
+                if (OwnShip is not Submarine sub || !IsInstanceValid(sub)) return;
+                sub.OrderDepth(d);
+                Refresh();
+            };
+            presetRow.AddChild(b);
+        }
+        subBox.AddChild(presetRow);
+
+        _subAcousticVal = S.MakeLabel("DEPTH: 16 m (PERISCOPE) · QUIET", 10, S.HealthGood);
+        subBox.AddChild(_subAcousticVal);
+
+        var subActRow = new HBoxContainer();
+        subActRow.AddThemeConstantOverride("separation", 4);
+        _btnSubSonar = S.MakeButton("SONAR: PASSIVE", S.Friendly);
+        _btnSubSonar.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnSubSonar.Pressed += () =>
+        {
+            if (OwnShip is Submarine sub && sub.Sonar != null)
+            {
+                sub.Sonar.ActiveEnabled = !sub.Sonar.ActiveEnabled;
+                Refresh();
+            }
+        };
+        _btnSubTorpedo = S.MakeButton("FIRE MK 48", S.Hostile, primary: true);
+        _btnSubTorpedo.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnSubTorpedo.Pressed += () =>
+        {
+            if (OwnShip is Submarine sub && IsInstanceValid(sub)) FireTorpedoRequested?.Invoke(sub);
+        };
+        subActRow.AddChild(_btnSubSonar);
+        subActRow.AddChild(_btnSubTorpedo);
+        subBox.AddChild(subActRow);
+        _subControlBox = subBox;
+        _subControlBox.Visible = false;
+        root.AddChild(subBox);
 
         root.AddChild(S.MakeDivider());
 
@@ -349,6 +426,7 @@ public partial class OwnShipConsole : PanelContainer
             var h = OwnHelo;
             _hullSectionBox.Visible = false;
             _speedControlBox.Visible = false;
+            _subControlBox.Visible = false;
             _heloInfoBox.Visible = true;
             _btnAircraft.Visible = true;
             _btnAircraft.Text = "AIRCRAFT OPS";
@@ -401,6 +479,7 @@ public partial class OwnShipConsole : PanelContainer
             var ac = OwnAircraft;
             _hullSectionBox.Visible = false;
             _speedControlBox.Visible = false;
+            _subControlBox.Visible = false;
             _heloInfoBox.Visible = false;
             _btnAircraft.Visible = false;
             _btnHeloShutdown.Visible = false;
@@ -432,6 +511,29 @@ public partial class OwnShipConsole : PanelContainer
         _btnHeloShutdown.Visible = false;
         var sh = OwnShip;
         if (sh == null) return;
+        bool isSub = sh is Submarine;
+        _subControlBox.Visible = isSub;
+        if (sh is Submarine sub)
+        {
+            _syncingDepth = true;
+            if (!_draggingDepth)
+            {
+                _subDepthSlider.MaxValue = sub.SubSettings.TestDepthMeters;
+                _subDepthSlider.Value = sub.OrderedDepthMeters;
+                _subDepthVal.Text = $"{sub.OrderedDepthMeters:0} m";
+            }
+            _syncingDepth = false;
+            string cavTxt = sub.IsCavitating ? "⚠ CAVITATING!" : $"QUIET (cav > {sub.CavitationSpeedKnots:0} kn)";
+            _subAcousticVal.Text = $"DEPTH: {sub.CurrentDepthMeters:0} m ({sub.DepthBandName}) · {cavTxt}";
+            _subAcousticVal.AddThemeColorOverride("font_color", sub.IsCavitating ? S.Hostile : S.HealthGood);
+            bool act = sub.Sonar?.ActiveEnabled ?? false;
+            _btnSubSonar.Text = act ? "SONAR: ACTIVE PING" : "SONAR: PASSIVE";
+            _btnSubSonar.AddThemeStyleboxOverride("normal", S.ButtonBox(act ? S.Hostile : S.Friendly, act));
+            int rem = sub.Torpedoes?.RemainingRounds ?? 0;
+            int rdyT = sub.Torpedoes?.ReadyTubes ?? 0;
+            _btnSubTorpedo.Text = $"MK 48 ({rem} · {rdyT}/{sub.SubSettings.TorpedoTubes})";
+            _btnSubTorpedo.Disabled = rdyT <= 0;
+        }
         _btnAircraft.Visible = sh.EmbarkedHelos.Count > 0;
         _btnAircraft.Text = sh.EmbarkedHelos.Count > 0 ? $"AIRCRAFT ({sh.EmbarkedHelos.Count})" : "AIRCRAFT";
         HullState state = sh.Damage?.State;

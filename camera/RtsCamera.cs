@@ -16,6 +16,8 @@ public partial class RtsCamera : Node3D
     [Export] public float ZoomStep = 1.15f;
 
     public Vector3 Focus = Vector3.Zero;
+    /// <summary>When set to a submerged submarine, zooming in close smoothly dips Focus.Y to the sub's depth.</summary>
+    public Submarine UnderwaterFocusSub;
     public float Yaw;
     public float Distance = 600f;
     public float PitchOverride = float.NaN;
@@ -83,7 +85,8 @@ public partial class RtsCamera : Node3D
             if (mm.ShiftPressed || Input.IsKeyPressed(Key.Shift))
             {
                 if (float.IsNaN(PitchOverride)) PitchOverride = PitchFor(Distance);
-                PitchOverride = Mathf.Clamp(PitchOverride - mm.Relative.Y * 0.25f, -88f, -2f);
+                float maxPitch = Focus.Y < -5f ? 40f : -2f; // allow looking upward when underwater!
+                PitchOverride = Mathf.Clamp(PitchOverride - mm.Relative.Y * 0.25f, -88f, maxPitch);
                 _manualPitch = true;
             }
         }
@@ -107,6 +110,17 @@ public partial class RtsCamera : Node3D
             Focus += new Vector3(v.X, 0f, v.Y);
         }
         Distance = Mathf.Lerp(Distance, _targetDistance, 1f - Mathf.Exp(-dt * 10f));
+        float desiredFocusY = 0f;
+        if (UnderwaterFocusSub != null && IsInstanceValid(UnderwaterFocusSub) && !UnderwaterFocusSub.Sunk && UnderwaterFocusSub.CurrentDepthMeters > 4f)
+        {
+            float hDist = new Vector2(Focus.X - UnderwaterFocusSub.GlobalPosition.X, Focus.Z - UnderwaterFocusSub.GlobalPosition.Z).Length();
+            if (Distance < 380f && hDist < 420f)
+            {
+                float blend = Mathf.Clamp(1f - (Distance - 90f) / 290f, 0f, 1f);
+                desiredFocusY = -UnderwaterFocusSub.CurrentDepthMeters * blend;
+            }
+        }
+        Focus.Y = Mathf.Lerp(Focus.Y, desiredFocusY, 1f - Mathf.Exp(-dt * 5f));
         Apply();
     }
 

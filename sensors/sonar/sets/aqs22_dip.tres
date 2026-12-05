@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SonarSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/sonar/SonarSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "AN/AQS-22 ALFS Dipping Sonar"
+ShortName = "AQS-22"
+PassiveDiDb = 15.0
+PassiveDtDb = 6.5
+HasTowedArray = true
+TowedArrayBonusDb = 0.0
+MaxPassiveRangeKm = 22.0
+HasActive = true
+ActiveSourceLevelDb = 218.0
+ActiveDiDb = 18.0
+ActiveDtDb = 7.5
+MaxActiveRangeKm = 18.0
+SelfNoisePerKnotDb = 0.0
+ScanPeriod = 2.0

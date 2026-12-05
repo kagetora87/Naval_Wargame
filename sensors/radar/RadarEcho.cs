@@ -34,6 +34,8 @@ public partial class RadarEcho : Node
     /// <summary>Name for readouts (kept, so it still reads after the contact is gone).</summary>
     public string Label { get; private set; } = "";
     public bool Alive => IsInstanceValid(this) && IsInsideTree() && Body != null && IsInstanceValid(Body) && Body.IsInsideTree() && !(Ship?.Sunk ?? false);
+    /// <summary>True when a submerged submarine is below periscope mast depth and invisible to radar.</summary>
+    public bool RadarInvisible => Ship is Submarine sub && sub.CurrentDepthMeters > 19f;
 
     private Vector3 _last;
     private bool _haveLast;

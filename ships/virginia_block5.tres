@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SubmarineSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/SubmarineSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Virginia-class SSN (Block V)"
+ModelPath = "res://assets/ships/ssn774/ssn774.gltf"
+PeriscopeDepthMeters = 16.0
+TestDepthMeters = 360.0
+DiveRateMetersPerSec = 2.8
+MaxDivePitchDeg = 12.0
+MaxVlsLaunchDepthMeters = 60.0
+SonarFile = "res://sensors/sonar/sets/virginia_bqq10.tres"
+BaseNoiseDb = 96.0
+NoisePerKnotDb = 0.85
+QuietSpeedKnots = 6.0
+BaseTargetStrengthDb = 10.0
+TomahawkCapacity = 40
+TorpedoCapacity = 26
+TorpedoTubes = 4

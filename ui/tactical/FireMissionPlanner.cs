@@ -444,6 +444,8 @@ public partial class FireMissionPlanner : PanelContainer
         {
             if (Shooter == null || !IsInstanceValid(Shooter) || Shooter.Sunk)
                 return LaunchCheck.Deny("No operational own unit selected");
+            if (Shooter is Submarine sub && sub.CurrentDepthMeters > sub.SubSettings.MaxVlsLaunchDepthMeters)
+                return LaunchCheck.Deny($"{sub.Name} too deep for VLS ({sub.CurrentDepthMeters:0} m > {sub.SubSettings.MaxVlsLaunchDepthMeters:0} m)");
             var launcher = FindNsmLauncher?.Invoke(Shooter);
             if (launcher == null)
                 return LaunchCheck.Deny($"{Shooter.Name} has no anti-ship missile launcher fitted");

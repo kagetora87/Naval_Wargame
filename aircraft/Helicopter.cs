@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using NavalWargame.Crew;
 using NavalWargame.Sensors.Radar;
+using NavalWargame.Sensors.Sonar;
 using NavalWargame.Ships;
 using NavalWargame.Weapons;
 using NavalWargame.Weapons.Damage;
@@ -158,7 +159,8 @@ public partial class Helicopter : Node3D
     // Host deck geometry in ship-model local space (never reparents Helicopter — avoids SceneTree mutation crashes!)
     private Vector3 _hangarLocal, _spotLocal, _deckLocalPos;
     private string _doorName;
-    private float _stateTimer, _scanTimer, _turbulencePhase;
+    private float _stateTimer, _scanTimer, _dipSonarTimer, _turbulencePhase;
+    private SonarSettings _dipSonarSet;
     private bool _recoveryCrashRolled, _willCrashOnTouchdown;
     private Vector3 _vel;
     private readonly RandomNumberGenerator _rng = new();
@@ -990,7 +992,7 @@ public partial class Helicopter : Node3D
                 RadarScans++;
                 foreach (var echo in RadarEcho.All)
                 {
-                    if (echo == null || !IsInstanceValid(echo) || echo.Body == null || echo.Body == HostShip) continue;
+                    if (echo == null || !IsInstanceValid(echo) || echo.RadarInvisible || echo.Body == null || echo.Body == HostShip) continue;
                     if (echo.Body is Ship sh && (sh.Sunk || sh.Side == Side)) continue;
                     Vector3 ePos = echo.Body.GlobalPosition;
                     Vector3 delta = ePos - GlobalPosition;
@@ -1001,6 +1003,33 @@ public partial class Helicopter : Node3D
                     if (range > horizon) continue;
                     var ret = new RadarReturn { Db = 18f, Range = range, CrossSection = 250f, Blocked = "" };
                     TrackFiles.Report(Side, echo, ret, ePos, 28f, radarSet.ShortName, null, this);
+                }
+            }
+        }
+
+        // AN/AQS-22 ALFS dipping sonar: detects submerged submarines below/above layer!
+        if (DippingSonarDeployed && State == HeloState.Airborne && GlobalPosition.Y <= Settings.DippingSonarMaxAlt + 8f)
+        {
+            _dipSonarTimer -= dt;
+            if (_dipSonarTimer <= 0f)
+            {
+                _dipSonarTimer = 2.0f;
+                _dipSonarSet ??= ResourceLoader.Exists("res://sensors/sonar/sets/aqs22_dip.tres")
+                    ? ResourceLoader.Load<SonarSettings>("res://sensors/sonar/sets/aqs22_dip.tres") : new SonarSettings();
+                var sRules = SonarRules.Load();
+                float dipDepth = sRules.ThermoclineDepthMeters + 25f; // dips below thermocline layer!
+                foreach (var se in SonarEcho.All)
+                {
+                    if (se == null || !IsInstanceValid(se) || se.Body == null || se.Body.Sunk || se.Body.Side == Side) continue;
+                    var res = SonarModel.Evaluate(
+                        GlobalPosition, dipDepth, Forward, 0f, true, _dipSonarSet,
+                        se.Body.GlobalPosition, se.DepthMeters, se.Body.Forward,
+                        se.RadiatedNoiseDb(sRules), se.BaseTargetStrengthDb, se.ActivePinging, sRules);
+                    if (!res.Detected) continue;
+                    var re = se.Body.GetNodeOrNull<RadarEcho>("RadarEcho");
+                    if (re == null) continue;
+                    var ret = new RadarReturn { Db = Mathf.Clamp(res.SignalExcessDb + 10f, 6f, 38f), Range = res.RangeMeters, CrossSection = 180f, Blocked = "" };
+                    TrackFiles.Report(Side, re, ret, se.Body.GlobalPosition, 65f, "AQS-22 DIP", null, this);
                 }
             }
         }

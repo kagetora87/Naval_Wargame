@@ -447,6 +447,15 @@ public partial class NtdsOverlay : Control
             _heloHits.Add((h, pt));
             DrawOwnHeloSymbol(h, pt, h == ownHelo, font);
         }
+        foreach (var tp in Weapons.Torpedo.Torpedo.All)
+        {
+            if (tp == null || !IsInstanceValid(tp) || tp.Detonated) continue;
+            if (!Project(tp.GlobalPosition with { Y = 0f }, out Vector2 pt)) continue;
+            Color tc = tp.LaunchSide == playerSide ? S.HealthGood : S.Hostile;
+            Vector2[] dia = { pt + new Vector2(0, -6), pt + new Vector2(5, 0), pt + new Vector2(0, 6), pt + new Vector2(-5, 0), pt + new Vector2(0, -6) };
+            DrawPolyline(dia, tc, 1.5f, true);
+            DrawString(font, pt + new Vector2(8, 3), $"MK48 {tp.DepthMeters:0}m", HorizontalAlignment.Left, -1, 9, tc);
+        }
 
         // 4. Radar tracks held by player's side (fade tracks the selected unit cannot see via own sensor or Link 16)
         foreach (var t in TrackFiles.Of(playerSide))
@@ -506,10 +515,21 @@ public partial class NtdsOverlay : Control
         Color glow = new(c.R, c.G, c.B, selected ? 0.42f : 0.22f);
         float r = selected ? 13f : 10f;
 
-        // Outer glow halo + crisp NTDS friendly circle
-        DrawArc(pt, r + 2.5f, 0f, Mathf.Tau, 28, glow, selected ? 4.5f : 3f, true);
-        DrawArc(pt, r, 0f, Mathf.Tau, 28, c, selected ? 2.0f : 1.5f, true);
-        DrawCircle(pt, 2.2f, c);
+        // Outer glow halo + crisp NTDS friendly circle (or subsurface bottom U-arc for Submarines!)
+        if (sh is Submarine)
+        {
+            DrawArc(pt, r + 2.5f, 0f, Mathf.Pi, 20, glow, selected ? 4.5f : 3f, true);
+            DrawArc(pt, r, 0f, Mathf.Pi, 20, c, selected ? 2.0f : 1.5f, true);
+            DrawLine(pt + new Vector2(-r, 0f), pt + new Vector2(-r, -r * 0.45f), c, selected ? 2.0f : 1.5f, true);
+            DrawLine(pt + new Vector2(r, 0f), pt + new Vector2(r, -r * 0.45f), c, selected ? 2.0f : 1.5f, true);
+            DrawCircle(pt, 2.2f, c);
+        }
+        else
+        {
+            DrawArc(pt, r + 2.5f, 0f, Mathf.Tau, 28, glow, selected ? 4.5f : 3f, true);
+            DrawArc(pt, r, 0f, Mathf.Tau, 28, c, selected ? 2.0f : 1.5f, true);
+            DrawCircle(pt, 2.2f, c);
+        }
 
         // Velocity / heading leader
         Vector3 ahead = sh.GlobalPosition + sh.Forward * Mathf.Max(sh.Speed * 22f, 220f);
@@ -529,10 +549,13 @@ public partial class NtdsOverlay : Control
         }
 
         // Tag
-        string tag = sh.Name;
+        string tag = sh is Submarine subTag ? $"{sh.Name} · {subTag.CurrentDepthMeters:0}m" : sh.Name;
         DrawString(font, pt + new Vector2(r + 7f, -4f), tag, HorizontalAlignment.Left, -1, 11, selected ? Colors.White : new Color(c.R, c.G, c.B, 0.90f));
         if (selected)
-            DrawString(font, pt + new Vector2(r + 7f, 9f), $"{sh.CurrentHeadingDeg:000}° · {sh.Speed * 1.94384f:0} kn", HorizontalAlignment.Left, -1, 10, S.TextMuted);
+        {
+            string subInfo = sh is Submarine sb ? $" · {sb.DepthBandName}" : "";
+            DrawString(font, pt + new Vector2(r + 7f, 9f), $"{sh.CurrentHeadingDeg:000}° · {sh.Speed * 1.94384f:0} kn{subInfo}", HorizontalAlignment.Left, -1, 10, S.TextMuted);
+        }
     }
 
     private void DrawTrackSymbol(RadarTrack t, Vector3 est, Vector2 pt, bool selected, bool unitCanSee, string linkSource, Font font)

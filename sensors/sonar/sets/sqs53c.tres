@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SonarSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/sonar/SonarSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "AN/SQS-53C Hull Sonar"
+ShortName = "SQS-53C"
+PassiveDiDb = 16.0
+PassiveDtDb = 7.0
+HasTowedArray = false
+TowedArrayBonusDb = 0.0
+MaxPassiveRangeKm = 28.0
+HasActive = true
+ActiveSourceLevelDb = 235.0
+ActiveDiDb = 20.0
+ActiveDtDb = 8.0
+MaxActiveRangeKm = 26.0
+SelfNoisePerKnotDb = 1.1
+ScanPeriod = 2.5

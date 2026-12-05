@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="TorpedoSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/torpedo/TorpedoSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Mk 48 Mod 7 ADCAP"
+ModelPath = "res://assets/weapons/mk48/mk48.gltf"
+WarheadFile = "res://weapons/warheads/mk48_warhead.tres"
+CruiseSpeedKnots = 40.0
+AttackSpeedKnots = 55.0
+MaxRangeMeters = 38000.0
+TurnRateDegPerSec = 18.0
+DepthRateMetersPerSec = 8.0
+SeekerRangeMeters = 3800.0
+SeekerConeDeg = 70.0
+TubeReloadSeconds = 25.0

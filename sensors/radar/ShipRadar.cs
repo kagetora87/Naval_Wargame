@@ -62,11 +62,12 @@ public partial class ShipRadar : Node
 
     private void Scan(RadarRules rules, Antenna a)
     {
+        if (Ship is Submarine ownSub && ownSub.CurrentDepthMeters > 19f) return;
         var set = a.Mount.Set;
         Vector3 at = Ship.GlobalPosition with { Y = a.Mount.Height };
         foreach (var e in RadarEcho.All.ToArray())
         {
-            if (!e.Alive || e.Body == Ship || (e.Side >= 0 && e.Side == Ship.Side)) continue;
+            if (!e.Alive || e.RadarInvisible || e.Body == Ship || (e.Side >= 0 && e.Side == Ship.Side)) continue;
             var ret = RadarModel.Compute(rules, set, at, a.Mount.Height, Ship, e);
             if (!ret.InCover) continue;
             if (RadarModel.Rng.Randf() >= rules.Chance(ret.Db)) continue;

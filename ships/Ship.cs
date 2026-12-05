@@ -252,7 +252,7 @@ public partial class Ship : Node3D
 
     private Vector3 _lastDrop = Vector3.Inf;
     private float _heave, _pitch, _roll;
-    private Node3D _visual;
+    protected Node3D _visual;
 
     public override void _Ready()
     {
@@ -286,6 +286,37 @@ public partial class Ship : Node3D
             AddChild(Damage);
         }
         SetupGasTurbineAudio();
+        SetupDefaultSonar();
+    }
+
+    private void SetupDefaultSonar()
+    {
+        if (GetNodeOrNull<Sensors.Sonar.SonarEcho>("SonarEcho") == null)
+        {
+            var echo = new Sensors.Sonar.SonarEcho
+            {
+                Name = "SonarEcho",
+                Body = this,
+                IsSubmarine = false,
+                BaseNoiseDb = Length > 100f ? 130f : Length > 50f ? 124f : 116f,
+                NoisePerKnotDb = 1.25f,
+                QuietSpeedKnots = 5f,
+                BaseTargetStrengthDb = Length > 100f ? 16f : 10f,
+            };
+            AddChild(echo);
+        }
+        // DDG-51 destroyers carry AN/SQS-53C bow hull sonar for ASW!
+        if (ModelPath.Contains("ddg51", System.StringComparison.OrdinalIgnoreCase) && GetNodeOrNull<Sensors.Sonar.SonarSensor>("SonarSensor") == null)
+        {
+            AddChild(new Sensors.Sonar.SonarSensor
+            {
+                Name = "SonarSensor",
+                OwnerShip = this,
+                SettingsPath = "res://sensors/sonar/sets/sqs53c.tres",
+                PassiveEnabled = true,
+                ActiveEnabled = false,
+            });
+        }
     }
 
     private void SetupGasTurbineAudio()
@@ -611,7 +642,7 @@ public partial class Ship : Node3D
             Trail.RemoveAt(Trail.Count - 1);
     }
 
-    private void UpdateBuoyancy(float dt)
+    protected virtual void UpdateBuoyancy(float dt)
     {
         if (Ocean == null)
         {

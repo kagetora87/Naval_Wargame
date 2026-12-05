@@ -46,6 +46,8 @@ public partial class OceanTest : Node3D
     private Label _hud;
     private Ui.Tactical.TacticalHud _tacticalHud;
     private readonly List<Ship> _ships = new();
+    private Submarine _virginiaSub, _redSub;
+    private Weapons.NsmLauncher _virginiaVls;
     private readonly List<float> _fpsSamples = new();
     private bool _flythrough;
     private float _flyTime;
@@ -148,6 +150,7 @@ public partial class OceanTest : Node3D
         SetupCrew();
         SetupPointDefence();
         SetupChaff();
+        SetupSubmarines();
 
         _hud = new Label { Position = new Vector2(16, 12) };
         _hud.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.9f));
@@ -165,7 +168,7 @@ public partial class OceanTest : Node3D
             {
                 Name = "TacticalHud",
                 CameraRig = _rig,
-                FindNsmLauncher = sh => sh == _ships[Lcs2Index] ? _nsm : sh == _harpoonShip ? _harpoon : null,
+                FindNsmLauncher = sh => sh == _ships[Lcs2Index] ? _nsm : sh == _harpoonShip ? _harpoon : sh == _virginiaSub ? _virginiaVls : null,
             };
             AddChild(_tacticalHud);
             _tacticalHud.SelectOwnShip(_ships[Lcs2Index]);
@@ -861,5 +864,58 @@ public partial class OceanTest : Node3D
         if (Want("14")) await Shot($"{tag}_14_missile", F(P("A missile 1")), 250f, 450f, -45f);
         if (Want("15")) await Shot($"{tag}_15_depot", F(P("A depot")), 300f, 900f, -40f);
         if (Want("16")) await Shot($"{tag}_16_pier", F(P("A pier")), 110f, 600f, -30f);
+    }
+
+    private void SetupSubmarines()
+    {
+        // Friendly Blue Virginia-class Block V SSN-774 with 40 Tomahawk Block V VLS + 26 Mk 48 ADCAP + AN/BQQ-10 sonar
+        _virginiaSub = new Submarine
+        {
+            Name = "USS Virginia (SSN-774)",
+            Ocean = _ocean,
+            Islands = _islands,
+            Side = 0,
+            Position = new Vector3(-420f, 0f, -480f),
+            HeadingDeg = 72f,
+            Speed = 5.5f,
+            CurrentDepthMeters = 0f, // Start surfaced near task group so player can see & dive it immediately
+            MobilityPath = "res://ships/mobility/placeholder_warship_mobility.tres",
+            HullClassPath = "res://ships/hulls/ddg51_hull.tres",
+            VisionPath = "res://ships/vision/classes/placeholder_warship_vision.tres",
+            RadarPath = "res://sensors/radar/classes/placeholder_warship_radar.tres",
+        };
+        AddChild(_virginiaSub);
+        _ships.Add(_virginiaSub);
+
+        var tlamSettings = ResourceLoader.Exists("res://weapons/tomahawk_settings.tres")
+            ? ResourceLoader.Load<Weapons.NsmSettings>("res://weapons/tomahawk_settings.tres")
+            : Weapons.NsmSettings.Default;
+        _virginiaVls = new Weapons.NsmLauncher
+        {
+            Name = "VirginiaTomahawkVLS",
+            Ship = _virginiaSub,
+            World = this,
+            WeaponSettings = tlamSettings,
+        };
+        AddChild(_virginiaVls);
+
+        // Hostile Red Submarine submerged below the thermocline layer (120 m) for ASW / sonar / Mk 48 testing!
+        _redSub = new Submarine
+        {
+            Name = "RedSub_SSN",
+            Ocean = _ocean,
+            Islands = _islands,
+            Side = 1,
+            Position = new Vector3(1650f, 0f, -3450f),
+            HeadingDeg = 225f,
+            Speed = 6.5f,
+            CurrentDepthMeters = 120f,
+            MobilityPath = "res://ships/mobility/placeholder_warship_mobility.tres",
+            HullClassPath = "res://ships/hulls/ddg51_hull.tres",
+            VisionPath = "res://ships/vision/classes/placeholder_warship_vision.tres",
+            RadarPath = "res://sensors/radar/classes/placeholder_warship_radar.tres",
+        };
+        AddChild(_redSub);
+        _ships.Add(_redSub);
     }
 }

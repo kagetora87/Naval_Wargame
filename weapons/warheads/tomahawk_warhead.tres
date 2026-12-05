@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="WarheadSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/damage/rules/WarheadSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Tomahawk Block V (450 kg WDU-36/B)"
+ExplosionUnits = 2.6
+BlastShare = 1.35
+FragmentShare = 1.15
+FireFactor = 1.25
+KineticHitPoints = 55.0
