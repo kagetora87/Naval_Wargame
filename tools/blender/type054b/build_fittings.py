@@ -178,10 +178,10 @@ for r, y in enumerate(ROWS):
         e = cover(f"VLS_Cover_{n:02d}", (hx, y, 7.0), vls, -90 if swing < 0 else 90, 90)
         lid = Part(f"VLS_Lid_{n:02d}")
         # lid in world coordinates (closed), built then parented to the hinge pivot
-        lid.box((x, y, 7.05), (0.94, 0.84, 0.08), "M_VLS", bevel=0.025)
+        lid.box((x, y, 7.055), (0.93, 0.84, 0.08), "M_VLS", bevel=0.025)
         lid.box((x, y, 7.1), (0.78, 0.68, 0.025), "M_VLS")
         for dy in (-0.25, 0.25):                                          # hinge lugs on the hinge edge
-            lid.box((hx - swing * 0.03, y + dy, 7.06), (0.08, 0.12, 0.1), "M_Metal")
+            lid.box((hx - swing * 0.055, y + dy, 7.07), (0.08, 0.12, 0.1), "M_Metal")
         lid.box((x + swing * 0.3, y, 7.115), (0.05, 0.36, 0.03), "M_Metal")   # actuator strut fairing
         ob = lid.build(parent=None, pivot=(hx, y, 7.0))
         ob.parent = e
@@ -216,8 +216,8 @@ for s in (-1, 1):
 dr.build(parent=ctr, pivot=CB)
 # on-mount tracking radar (port rear) and EO director (starboard rear): posts turn with the mount
 sp = Part("CIWS_SensorPosts")
-sp.lathe([(0.32, 0.0), (0.28, 1.5), (0.2, 1.6), (0.0, 1.6)], (-0.95, CB.y - 0.95, CB.z + 2.2), "M_Fit", seg=16)
-sp.lathe([(0.3, 0.0), (0.2, 1.1), (0.15, 1.15), (0.0, 1.15)], (0.95, CB.y - 0.95, CB.z + 2.2), "M_Fit", seg=16)
+sp.lathe([(0.32, 0.0), (0.28, 0.5), (0.2, 0.55), (0.0, 0.55)], (-0.95, CB.y - 0.95, CB.z + 2.2), "M_Fit", seg=16)
+sp.lathe([(0.25, 0.0), (0.18, 0.13), (0.0, 0.15)], (0.95, CB.y - 0.95, CB.z + 2.2), "M_Fit", seg=16)
 sp.build(parent=ctr, pivot=CB)
 rd = Part("CIWS_Radar_Elev")
 rc = Vector((-0.95, CB.y - 0.95, CB.z + 3.0))
@@ -228,7 +228,7 @@ for r_, h in ((0.0, 0.55), (0.25, 0.5), (0.6, 0.32), (0.6, 0.22), (0.58, 0.18), 
 rd.rings(dish, "M_Radome", cap0=False, cap1=False, smooth=True)
 rd.build(parent=ctr, pivot=rc)
 eo = Part("CIWS_EO_Elev")
-ec = Vector((0.95, CB.y - 0.95, CB.z + 2.6))
+ec = Vector((0.95, CB.y - 0.95, CB.z + 2.68))
 eo.lathe([(0.0, -0.35), (0.2, -0.33), (0.3, -0.2), (0.35, 0.0), (0.3, 0.2), (0.2, 0.33), (0.0, 0.35)], ec, "M_Fit", seg=20, axis='Y')
 eo.box(ec + Vector((0, 0.33, 0)), (0.3, 0.06, 0.24), "M_Glass")
 eo.build(parent=ctr, pivot=ec)
@@ -450,8 +450,8 @@ AX, AY = 0.0, -19.0
 am.lathe([(0.3, 24.0), (0.3, 24.15), (0.15, 31.5), (0.0, 31.5)], (AX, AY, 0), "M_Fit", seg=14)
 am.box((0, AY, 24.6), (7.0, 0.35, 0.25), "M_Fit", bevel=0.06, taper=(0.9, 1.0))
 for s in (-1, 1):
-    am.cyl((s * 3.4, AY, 24.7), (s * 3.4, AY, 25.6), 0.04, "M_Fit", seg=5)
-    am.cyl((s * 2.4, AY, 24.7), (s * 2.4, AY, 25.3), 0.03, "M_Fit", seg=5)
+    am.cyl((s * 3.0, AY, 24.62), (s * 3.0, AY, 25.6), 0.04, "M_Fit", seg=5)
+    am.cyl((s * 2.2, AY, 24.62), (s * 2.2, AY, 25.3), 0.03, "M_Fit", seg=5)
 for zp, rr in ((26.5, 1.3), (28.5, 0.8)):
     am.lathe([(rr, -0.08), (rr, 0.0), (0.0, 0.0)], (AX, AY, zp), "M_Fit", seg=20)
 am.lathe([(0.45, 31.5), (0.45, 32.4), (0.35, 32.75), (0.0, 33.0)], (AX, AY, 0), "M_Radome", seg=20)
@@ -464,7 +464,7 @@ for zp, rr in ((26.5, 1.3), (28.5, 0.8)):
 for s in (-1, 1):                                                         # signal halyards to the deck
     amf.cyl((s * 3.3, AY, 24.6), (s * 6.5, -24.0, 10.4), 0.01, "M_Metal", seg=3)
 fine(amf.build(parent=ROOT))
-navradar("NavRadar_Aft", (0, AY - 0.9, 26.5), post=0.5)
+navradar("NavRadar_Aft", (0, AY - 1.4, 26.5), post=0.75)
 ew = Part("EW_Sponsons")
 for s in (-1, 1):
     c = Vector((s * 2.9, AY, 17.7))
@@ -535,40 +535,42 @@ decoy("Decoy_S", 5.2)
 
 # ================================================================== doors (spec 4.9) and recesses' contents
 # hangar door: one cover hinged at its head, swings inward and up under the ceiling
-hy, hz = -48.0 + math.tan(math.radians(12)) * (9.6 - 5.0), 9.6
-hdo = cover("Hangar_Cover_Door", (0, hy, hz), ROOT, 0, 88)
+hy, hz = -48.0 + math.tan(math.radians(12)) * (9.4 - 5.0), 9.4
+hdo = cover("Hangar_Cover_Door", (0, hy, hz), ROOT, 0, 84)
 d = Part("Hangar_Door")
 t12h = math.tan(math.radians(12))
 for k in range(12):
-    za = 9.6 - k * 4.6 / 12; zb2 = za - 4.6 / 12 + 0.02
+    za = 9.4 - k * 4.2 / 12; zb2 = za - 4.2 / 12 + 0.02
     ya = -48.0 + t12h * (za - 5.0) + 0.05; yb = -48.0 + t12h * (zb2 - 5.0) + 0.05
     d.rings([[(-2.68, ya, za), (2.68, ya, za), (2.68, ya + 0.12, za), (-2.68, ya + 0.12, za)],
              [(-2.68, yb, zb2), (2.68, yb, zb2), (2.68, yb + 0.12, zb2), (-2.68, yb + 0.12, zb2)]], "M_Fit")
 ob = d.build(parent=None, pivot=(0, hy, hz)); ob.parent = hdo; ob.matrix_parent_inverse = hdo.matrix_world.inverted()
 hf = Part("Hangar_Frame")
-for sx in (-1, 1):
-    hf.rings([[(sx * 2.7, -48.0 - 0.02, 5.0), (sx * 3.0, -48.0 - 0.02, 5.0), (sx * 3.0, -48.0 + t12h * 4.9 - 0.02, 9.9), (sx * 2.7, -48.0 + t12h * 4.9 - 0.02, 9.9)],
-              [(sx * 2.7, -47.7, 5.0), (sx * 3.0, -47.7, 5.0), (sx * 3.0, -47.7 + t12h * 4.9, 9.9), (sx * 2.7, -47.7 + t12h * 4.9, 9.9)]], "M_Fit")
-hf.rings([[(-3.0, -48.0 + t12h * 4.6 - 0.02, 9.6), (3.0, -48.0 + t12h * 4.6 - 0.02, 9.6), (3.0, -48.0 + t12h * 4.9 - 0.02, 9.9), (-3.0, -48.0 + t12h * 4.9 - 0.02, 9.9)],
-          [(-3.0, -47.6, 9.6), (3.0, -47.6, 9.6), (3.0, -47.6, 9.9), (-3.0, -47.6, 9.9)]], "M_Fit")
+F = lambda z: -48.0 + t12h * (z - 5.0)                                   # hangar face plane
+for sx in (-1, 1):                                                       # side frames stand 0.25 m proud, outward
+    hf.rings([[(sx * 2.7, F(5.0) - 0.25, 5.0), (sx * 3.0, F(5.0) - 0.25, 5.0), (sx * 3.0, F(9.9) - 0.25, 9.9), (sx * 2.7, F(9.9) - 0.25, 9.9)],
+              [(sx * 2.7, F(5.0) + 0.02, 5.0), (sx * 3.0, F(5.0) + 0.02, 5.0), (sx * 3.0, F(9.9) + 0.02, 9.9), (sx * 2.7, F(9.9) + 0.02, 9.9)]], "M_Fit")
+hf.rings([[(-3.0, F(9.6) - 0.25, 9.6), (3.0, F(9.6) - 0.25, 9.6), (3.0, F(9.9) - 0.25, 9.9), (-3.0, F(9.9) - 0.25, 9.9)],
+          [(-3.0, F(9.6) - 0.01, 9.6), (3.0, F(9.6) - 0.01, 9.6), (3.0, F(9.9) + 0.02, 9.9), (-3.0, F(9.9) + 0.02, 9.9)]], "M_Fit")
+hf.box((0, F(5.1) + 0.3, 5.1), (5.4, 0.7, 0.18), "M_Fit")              # door sill
 for dx in (-1.8, 0, 1.8):                                                # flood lights over the door
-    hf.box((dx, -48.0 + t12h * 5.0 - 0.15, 10.05), (0.45, 0.2, 0.14), "M_Radome")
+    hf.box((dx, F(10.05) - 0.09, 10.05), (0.45, 0.2, 0.14), "M_Radome")
 hf.box((-6.1, -47.62, 9.15), (1.3, 0.05, 0.7), "M_Glass")              # flight control cabin window
 hf.build(parent=ROOT)
 
 # boat bays: smooth sliding panel with a dark louvred strip at its forward edge, RHIB on a cradle inside
 for s, nm in ((-1, "BoatBay_Slide_P"), (1, "BoatBay_Slide_S")):
     c, n, up = wall_frame(s, -26.75, 7.6)
-    piv = empty(nm, c - n * 0.06, ROOT)
+    piv = empty(nm, c - n * 0.075, ROOT)
     piv.rotation_mode = 'XYZ'; piv.rotation_euler = (0, 0, math.radians(90)); piv["slide_m"] = 7.6
     bpy.context.view_layer.update()
     p = Part(nm + "_Panel")
-    plate(p, c - n * 0.06, n, [(-3.74, -1.59), (3.74, -1.59), (3.74, 1.59), (-3.74, 1.59)], 0.055, "M_Super", up=up)
+    plate(p, c - n * 0.075, n, [(-3.74, -1.59), (3.74, -1.59), (3.74, 1.59), (-3.74, 1.59)], 0.055, "M_Super", up=up)
     ob = p.build(parent=None, pivot=piv.matrix_world.translation); ob.parent = piv; ob.matrix_parent_inverse = piv.matrix_world.inverted()
     # fixed louvred strip at the forward edge of the opening (Y -23.0 .. -22.2)
     ls = Part(nm.replace("_Slide", "") + "_Strip")
     c2, n2, up2 = wall_frame(s, -22.6, 7.6)
-    plate(ls, c2 - n2 * 0.01, n2, [(-0.4, -1.6), (0.4, -1.6), (0.4, 1.6), (-0.4, 1.6)], 0.02, "M_Louvre", up=up2)
+    plate(ls, c2 + n2 * 0.004, n2, [(-0.4, -1.6), (0.4, -1.6), (0.4, 1.6), (-0.4, 1.6)], 0.02, "M_Louvre", up=up2)
     ls.build(parent=ROOT)
 
 
@@ -585,7 +587,7 @@ def rhib(part, cx, cy, cz, L=7.0, B=2.5):
         pts = [(cx + s_ * (B / 2 - 0.15), cy - L / 2 + 0.2 + (L - 0.6) * k / 8, cz + 0.35) for k in range(9)]
         for a, b in zip(pts[:-1], pts[1:]):
             part.cyl(a, b, 0.28, "M_Rubber", seg=10)
-    part.box((cx, cy + 0.3, cz + 0.75), (0.8, 0.7, 0.9), "M_Fit", bevel=0.08)       # console
+    part.box((cx, cy + 0.3, cz + 0.68), (0.8, 0.7, 0.9), "M_Fit", bevel=0.08)       # console
     part.box((cx, cy - L / 2 - 0.25, cz + 0.2), (0.4, 0.5, 1.1), "M_FitDark", bevel=0.08)  # outboard leg
 
 
@@ -595,14 +597,14 @@ for s in (-1, 1):
     rhib(bt, x, -26.75, 6.6)
     for yy in (-28.5, -25.0):
         bt.box((x, yy, 6.15), (1.6, 0.25, 0.3), "M_FitDark")
-    bt.box((s * (wall_x(-26.75, 9.0) - 3.8), -26.75, 8.9), (0.3, 5.0, 0.3), "M_Fit", bevel=0.05)  # folded davit arm
+    bt.box((s * (wall_x(-26.75, 9.0) - 3.8), -26.75, 9.05), (0.3, 5.0, 0.3), "M_Fit", bevel=0.05)  # folded davit arm, hung from the bay roof
 fine(bt.build(parent=ROOT))
 
 # torpedo doors (top hinge, outboard and up) and the fixed triple 324 mm tubes behind them
 for s, nm in ((-1, "Torpedo_Cover_P"), (1, "Torpedo_Cover_S")):
     hc, n, up = wall_frame(s, -36.9, 7.5)
     e = cover(nm, hc, ROOT, 90 if s < 0 else -90, 100)
-    p = Part(nm.replace("_Cover", "_Door"))
+    p = Part(nm.replace("_Cover_", "_") + "_Hatch")
     plate(p, hc - up * 0.65 - n * 0.02, n, rrect(2.2, 1.3, 0.25), 0.05, "M_Super", up=up)
     ob = p.build(parent=None, pivot=hc); ob.parent = e; ob.matrix_parent_inverse = e.matrix_world.inverted()
     tb = Part(nm.replace("_Cover", "_Tubes"))
@@ -632,11 +634,11 @@ fc.cyl((0, 72.0, deck_z(72.0)), (0, 72.0, deck_z(72.0) + 4.0), 0.05, "M_Fit", r1
 for y in (66.0, 55.0, 44.0, 30.0, -70.0):
     for s in (-1, 1):
         x = s * (float(HB_KN(y)) - 0.9)
-        z = deck_z(y) + 0.08
+        z = deck_z(y) + 0.0
         fc.box((x, y, z + 0.04), (0.55, 1.3, 0.08), "M_Fit")
         for dy in (-0.38, 0.38):
             fc.lathe([(0.18, 0.0), (0.18, 0.45), (0.24, 0.5), (0.24, 0.57), (0.0, 0.57)], (x, y + dy, z + 0.08), "M_Fit", seg=12)
-        fc.box((s * (float(HB_KN(y)) - 0.18), y, z + 0.22), (0.2, 0.8, 0.42), "M_Fit", bevel=0.08)   # closed chock
+        fc.box((s * (float(HB_KN(y)) - 0.18), y, z + 0.21), (0.2, 0.8, 0.42), "M_Fit", bevel=0.08)   # closed chock
 fc.cyl((0, -73.0, 5.1), (0, -73.0, 9.0), 0.05, "M_Fit", r1=0.03, seg=6)  # ensign staff
 fine(fc.build(parent=ROOT))
 # stem anchor in its pocket

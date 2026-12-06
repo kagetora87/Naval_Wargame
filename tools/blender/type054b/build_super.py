@@ -29,13 +29,14 @@ def flush_block(part, ys, ztop, y_front_top=None, y_aft_top=None, m="M_Super"):
     part.rings(rings, m)
 
 
-def side_plate(part, pts_yz, thick=0.3, m="M_Super"):
-    """Thin plate in the side-wall plane, both sides: pts_yz = [(y, ztop)] along the plate, base on the deck."""
+def side_plate(part, pts_yz, thick=0.3, m="M_Super", inset=0.0):
+    """Thin plate in the side-wall plane, both sides: pts_yz = [(y, ztop)] along the plate, base on the deck.
+    inset moves the outer face inboard (fairings that start inside a block, so the two faces never coincide)."""
     for s in (-1, 1):
         rings = []
         for y, zt in pts_yz:
-            z0 = deck_z(y) - 0.03
-            xo0 = wall_x(y, z0); xo1 = wall_x(y, zt)
+            z0 = deck_z(y) - 0.06
+            xo0 = wall_x(y, z0) - inset; xo1 = wall_x(y, zt) - inset
             ring = [(s * (xo0 - thick), y, z0), (s * xo0, y, z0), (s * xo1, y, zt), (s * (xo1 - thick), y, zt)]
             if s < 0:
                 ring = [ring[1], ring[0], ring[3], ring[2]]
@@ -66,14 +67,14 @@ for k in range(13):
     y = 25.0 - 9.0 * math.cos(a)
     dz = deck_z(y)
     pts.append((y, max(dz + 0.05, 11.6 - (11.6 - deck_z(25.0)) * math.sin(a))))
-side_plate(fair, pts)
+side_plate(fair, pts, inset=0.006)
 # aft fairings: from the hangar roof corner down to the flight deck edge (ref2)
 pts = []
 for k in range(11):
     a = (math.pi / 2) * k / 10
     y = -46.95 - 4.05 * (1 - math.cos(a))
     pts.append((y, max(deck_z(y) + 0.05, 5.0 + 5.4 * (1 - math.sin(a)))))
-side_plate(fair, list(reversed(pts)))
+side_plate(fair, list(reversed(pts)), inset=0.015)
 fair.build(parent=ROOT)
 
 # CIWS house: hexagon, straight sides to Y 27.5 then 45 deg chamfers to a 3.2 m front; walls lean 12 deg
@@ -146,10 +147,3 @@ fc = Part("Super_FlightControl")
 fc.box((-6.1, -47.0, 8.9), (1.8, 1.2, 1.8), "M_Super", bevel=0.12)
 fc.build(parent=ROOT)
 
-# hangar interior room (seen only through the open door) - floor, walls, ceiling facing inward
-hi = Part("Hangar_Interior")
-x0, x1, y0, y1, z0, z1 = -3.0, 3.0, -47.2, -31.0, 5.02, 9.9
-c = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
-for q in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 4, 7, 3), (1, 2, 6, 5), (3, 7, 6, 2)):
-    hi.face([c[i] for i in reversed(q)], "M_Interior")
-hi.build(parent=ROOT, recalc=False)

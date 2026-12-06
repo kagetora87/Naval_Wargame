@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 054B · Type 726 decoy launcher, starboard"
+MountName = "Decoy_S"
+TrainMin = -80.0
+TrainMax = 80.0
+StowYaw = 90.0
+TrainSpeed = 40.0
+ElevMin = -30.0
+ElevMax = 30.0
+ElevSpeed = 30.0

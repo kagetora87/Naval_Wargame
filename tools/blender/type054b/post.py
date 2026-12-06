@@ -105,10 +105,10 @@ def block_rule(f, cur):
 
 def aft_rule(f, cur):
     c = f.calc_center_median(); n = f.normal
-    if -47.3 < c.y < -30.9 and abs(c.x) < 3.05 and c.z < 9.95:
+    if -47.3 < c.y < -30.9 and abs(c.x) < 3.05 and c.z < 9.95 and n.y > -0.9:
         return "M_Interior"
     for (y0, y1, z0, z1, d) in ((-30.5, -23.0, 6.0, 9.2, 4.5), (-38.0, -35.8, 6.2, 7.5, 3.6)):
-        if y0 - 0.01 < c.y < y1 + 0.01 and z0 - 0.01 < c.z < z1 + 0.01 and abs(c.x) < float(HB_KN(c.y)) - 0.15:
+        if y0 - 0.01 < c.y < y1 + 0.01 and z0 - 0.01 < c.z < z1 + 0.01 and abs(c.x) < float(HB_KN(c.y)) - 0.15 and n.x * (1 if c.x > 0 else -1) < 0.8:
             return "M_Interior"
     return block_rule(f, cur)
 

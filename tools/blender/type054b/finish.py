@@ -1,18 +1,18 @@
-# Materials, UVs (projection UV1 + packed UV2), AO bake, far LOD, glTF export for the DDG-51.
-#   blender -b ddg51.blend --python finish.py -- <out.gltf> [ao_size] [ao_samples]
-# Adapted from tools/blender/lcs2/finish.py; the DDG is built in spec = Blender coordinates.
+# Materials, UVs (projection UV1 + packed UV2), AO bake, far LOD, glTF export for the Type 054B.
+#   blender -b type054b.blend --python finish.py -- <out.gltf> [ao_size] [ao_samples]
+# Adapted from tools/blender/ddg51/finish.py; built in spec = Blender coordinates.
 import bpy, bmesh, sys, os, math
 import numpy as np
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = args[0] if args else os.path.join(HERE, "out", "ddg51.gltf")
+OUT = args[0] if args else os.path.join(HERE, "out", "type054b.gltf")
 AO_SIZE = int(args[1]) if len(args) > 1 else 4096
 AO_SAMPLES = int(args[2]) if len(args) > 2 else 48
 TEX = os.path.join(HERE, "tex")
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
-YS, YB, L, ZT, ZB = -77.65, 77.65, 155.3, 10.2, -7.0
+YS, YB, L, ZT, ZB = -73.6, 73.6, 147.2, 8.4, -6.6
 
 for o in [o for o in bpy.data.objects if o.type in ('CAMERA', 'LIGHT')]:
     bpy.data.objects.remove(o)
@@ -34,9 +34,9 @@ def tinted(name, rgb, rough, metal=0.0):
     bpy.data.images.remove(o)
 
 for nm, rgb, r, m in (("black", (26, 26, 26), 0.8, 0.0), ("metal", (95, 95, 95), 0.4, 0.9), ("white", (215, 215, 210), 0.5, 0.0),
-                      ("red", (170, 35, 30), 0.6, 0.0), ("fitdark", (92, 92, 90), 0.6, 0.0), ("interior", (80, 79, 76), 0.75, 0.0),
-                      ("bronze", (150, 120, 60), 0.35, 1.0), ("vls", (140, 140, 136), 0.5, 0.1), ("exhaust", (30, 29, 28), 0.75, 0.3),
-                      ("rubber", (32, 32, 34), 0.8, 0.0), ("antifoul", (110, 32, 28), 0.7, 0.0), ("sonar", (24, 24, 26), 0.6, 0.0)):
+                      ("red", (175, 40, 35), 0.6, 0.0), ("fitdark", (60, 63, 66), 0.6, 0.0), ("interior", (90, 95, 98), 0.8, 0.0),
+                      ("bronze", (150, 115, 60), 0.35, 1.0), ("vls", (120, 126, 134), 0.5, 0.1), ("exhaust", (28, 27, 26), 0.75, 0.3),
+                      ("rubber", (30, 30, 32), 0.8, 0.0), ("antifoul", (140, 42, 38), 0.7, 0.0), ("gunblack", (30, 30, 32), 0.4, 0.8)):
     tinted(nm, rgb, r, m)
 
 # material -> (texture set, normal set, uv mode, tile metres, alpha)
@@ -50,17 +50,17 @@ MATS = {
     "M_FlightDeck": ("flightdeck", "flightdeck", "flight", None, False),
     "M_Glass": ("glass", "glass", "glass", 1.5, False),
     "M_Radome": ("radome", "radome", "box", 4.0, False),
-    "M_SPY": ("spy", "spy", "plane", 3.7, False),
+    "M_Array": ("array", "array", "plane", 1.6, False),
+    "M_DeckTop": ("deck", "deck", "box", 4.8, False),
+    "M_LouvreDark": ("louvre", "louvre", "box", 0.6, False),
     "M_Louvre": ("louvre", "louvre", "box", 0.6, False),
     "M_Net": ("net", None, "box", 1.5, True),
     "M_VLS": ("vls", "paintfit", "box", 2.4, False),
     "M_Exhaust": ("exhaust", "paintfit", "box", 2.4, False),
     "M_Rubber": ("rubber", "paintfit", "box", 2.4, False),
     "M_Antifoul": ("antifoul", "paintfit", "box", 2.4, False),
-    "M_SonarDome": ("sonar", "paintfit", "box", 2.4, False),
-    "M_Black": ("black", "paintfit", "box", 2.4, False),
+    "M_Black": ("gunblack", "paintfit", "box", 2.4, False),
     "M_Metal": ("metal", "paintfit", "box", 2.4, False),
-    "M_White": ("white", "paintfit", "box", 2.4, False),
     "M_Red": ("red", "paintfit", "box", 2.4, False),
     "M_FitDark": ("fitdark", "paintfit", "box", 2.4, False),
     "M_Interior": ("interior", "paintfit", "box", 2.4, False),
@@ -76,7 +76,7 @@ def gltf_output_group():
     g.interface.new_socket("Thickness", in_out='INPUT', socket_type='NodeSocketFloat')
     return g
 
-AO = bpy.data.images.new("ddg51_ao", AO_SIZE, AO_SIZE)
+AO = bpy.data.images.new("type054b_ao", AO_SIZE, AO_SIZE)
 AO.colorspace_settings.name = 'Non-Color'
 AO.generated_color = (1, 1, 1, 1)
 
@@ -158,14 +158,13 @@ for ob in meshes:
                 else:
                     u, v = (p.y - YS) / L, 0.5 * min(1.0, max(0.0, vz))
             elif mode == "foredeck":
-                u, v = (p.x + 10.0) / 20.0, (p.y - 34.0) / 44.0
+                u, v = (p.x + 10.0) / 20.0, (p.y - 24.0) / 50.0
             elif mode == "flight":
-                u, v = (p.x + 10.0) / 20.0, (p.y + 78.0) / 25.0
+                u, v = (p.x + 10.0) / 20.0, (p.y + 74.0) / 26.0
             elif mode == "transom":
-                u, v = (p.x + 9.0) / 18.0, (p.z + 1.0) / 5.0
+                u, v = (8.0 - p.x) / 16.0, (p.z + 1.0) / 6.5
             elif mode == "glass":
-                h = p.x if abs(n.y) >= abs(n.x) else p.y
-                u, v = h / 1.5, (p.z - 18.35) / 1.0 * (1.3 / 1.3)
+                u, v = 0.5, (p.z - 12.4) / 1.2
             elif mode == "plane":
                 t = Vector((0, 0, 1)).cross(n); t = t.normalized() if t.length > 1e-6 else Vector((1, 0, 0))
                 b = n.cross(t)
@@ -228,14 +227,14 @@ bpy.ops.object.bake(type='AO', uv_layer="UV2", use_clear=True, margin=4)
 a = np.array(AO.pixels[:], dtype=np.float32).reshape(-1, 4)
 a[:, :3] = 0.35 + 0.65 * a[:, :3]
 AO.pixels.foreach_set(a.ravel()); AO.update()
-AO.filepath_raw = os.path.join(TEX, "ddg51_ao.png"); AO.file_format = 'PNG'; AO.save()
+AO.filepath_raw = os.path.join(TEX, "type054b_ao.png"); AO.file_format = 'PNG'; AO.save()
 print("AO baked")
 
 # ------------------------------------------------------------------ far LOD: joined, decimated silhouette mesh
-FAR_SRC = ["Hull", "Super_Fwd", "Super_Bridge", "Super_Mid", "Super_Aft", "Super_Hangars", "Super_Breakwater", "Mast", "Stacks",
-           "Domes", "Mk45_Train", "Mk45_Elev", "VLS_Fwd_Deck", "VLS_Aft_Deck", "SPY_Faces", "SPS67_Rot", "CIWS_Aft_Train",
-           "CIWS_Aft_Elev", "CIWS_Fwd_Train", "CIWS_Fwd_Elev", "CIWS_Fwd_Pedestal", "SPG62_Fwd_Elev", "SPG62_Aft_P_Elev",
-           "SPG62_Aft_S_Elev", "Director_Fwd_Pedestal", "Super_BridgeWings", "Super_HangarFairing"]
+FAR_SRC = ["Hull", "Hull_Bulb", "Super_Fwd", "Super_Fairings", "Super_CIWSHouse", "Super_Bridge", "Super_MastFwd", "Super_Well",
+           "Super_Aft", "Super_MastAft", "Super_Stack", "Super_HHQ10Plinth", "Mast_Aft_Top", "Mast_Fwd_Arrays", "Radar_Main_Rot",
+           "Gun100_Train", "Gun100_Elev", "VLS_Plinth", "CIWS_Train", "CIWS_Elev", "HHQ10_Train", "HHQ10_Elev", "Roof_Fwd",
+           "EW_Sponsons", "YJ83_P", "YJ83_S", "Hangar_Door", "Bridge_Glass", "Stack_Fittings"]
 copies = []
 for n in FAR_SRC:
     o = bpy.data.objects.get(n)
@@ -251,16 +250,16 @@ for c in copies:
 bpy.context.view_layer.objects.active = copies[0]
 bpy.ops.object.join()
 far = bpy.context.view_layer.objects.active
-far.name = "DDG51_Far"; far.data.name = "DDG51_Far"
+far.name = "Type054B_Far"; far.data.name = "Type054B_Far"
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 tris = sum(len(p.vertices) - 2 for p in far.data.polygons)
 dec = far.modifiers.new("dec", 'DECIMATE'); dec.ratio = min(1.0, 5000.0 / max(1, tris))
 bpy.ops.object.modifier_apply(modifier="dec")
-far.parent = bpy.data.objects["DDG51"]
-far.matrix_parent_inverse = bpy.data.objects["DDG51"].matrix_world.inverted()
+far.parent = bpy.data.objects["Type054B"]
+far.matrix_parent_inverse = bpy.data.objects["Type054B"].matrix_world.inverted()
 print("far tris", sum(len(p.vertices) - 2 for p in far.data.polygons), "from", tris)
 
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.dirname(OUT), "ddg51_final.blend"))
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.dirname(OUT), "type054b_final.blend"))
 bpy.ops.object.select_all(action='DESELECT')
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLTF_SEPARATE', export_texture_dir='textures', export_yup=True, export_apply=True,
                           export_texcoords=True, export_normals=True, export_tangents=True,
