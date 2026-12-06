@@ -1,0 +1,24 @@
+{
+  "pack": "tactical_comms",
+  "operational_binding": "TheaterSite.Operational01",
+  "assets": {
+    "comms_mast_lattice": {
+      "path": "assets/buildings/comms/comms_mast_lattice.gltf",
+      "height_m": 35.0,
+      "hooks": {
+        "antenna_top": "Antenna_Top",
+        "beacon_light": "Beacon_Light"
+      }
+    },
+    "satcom_terminal_iso": {
+      "path": "assets/buildings/comms/satcom_terminal_iso.gltf",
+      "dish_diameter_m": 3.5,
+      "hooks": {
+        "dish_train": "Dish_Train",
+        "dish_elev": "Dish_Elev",
+        "elev_min_deg": 5.0,
+        "elev_max_deg": 85.0
+      }
+    }
+  }
+}
