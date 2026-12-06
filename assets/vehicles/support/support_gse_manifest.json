@@ -1,0 +1,46 @@
+{
+  "pack": "base_logistics_and_gse",
+  "version": "1.0.0",
+  "target_engine": "Godot 4.7.2 Forward+",
+  "assets": [
+    {
+      "id": "fuel_tanker_6x6",
+      "gltf": "assets/vehicles/support/fuel_tanker_6x6.gltf",
+      "dimensions_m": [9.8, 2.55, 3.2],
+      "rig_hooks": {
+        "steer": ["Wheel_FL_Train", "Wheel_FR_Train"],
+        "roll": ["Wheel_L1_Roll", "Wheel_L2_Roll", "Wheel_L3_Roll", "Wheel_R1_Roll", "Wheel_R2_Roll", "Wheel_R3_Roll"]
+      },
+      "gameplay_binding": "RoadNavigator convoy refueler between depot, airfield, helipad & missile sites"
+    },
+    {
+      "id": "munitions_truck_6x6",
+      "gltf": "assets/vehicles/support/munitions_truck_6x6.gltf",
+      "dimensions_m": [9.8, 2.55, 3.4],
+      "rig_hooks": {
+        "steer": ["Wheel_FL_Train", "Wheel_FR_Train"],
+        "roll": ["Wheel_L1_Roll", "Wheel_L2_Roll", "Wheel_L3_Roll", "Wheel_R1_Roll", "Wheel_R2_Roll", "Wheel_R3_Roll"],
+        "crane_yaw": "Crane_Train"
+      },
+      "gameplay_binding": "RoadNavigator EaboShootAndScoot missile reload convoy"
+    },
+    {
+      "id": "tow_tractor",
+      "gltf": "assets/props/gse/tow_tractor.gltf",
+      "dimensions_m": [6.4, 1.65, 1.3],
+      "gameplay_binding": "Deterministic apron_pad & hangar_* flight-line dressing"
+    },
+    {
+      "id": "gpu_cart",
+      "gltf": "assets/props/gse/gpu_cart.gltf",
+      "dimensions_m": [3.8, 1.45, 1.6],
+      "gameplay_binding": "Deterministic apron_pad & hangar_* flight-line dressing"
+    },
+    {
+      "id": "ordnance_dolly",
+      "gltf": "assets/props/gse/ordnance_dolly.gltf",
+      "dimensions_m": [4.6, 1.65, 1.4],
+      "gameplay_binding": "Deterministic apron_pad & hangar_* flight-line dressing"
+    }
+  ]
+}
