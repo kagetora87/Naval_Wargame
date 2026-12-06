@@ -55,6 +55,7 @@ public partial class OceanTest : Node3D
     private Label _hud;
     private Ui.Tactical.TacticalHud _tacticalHud;
     private Ui.Menu.MainMenuOverlay _mainMenu;
+    private World.Audio.DynamicMusicController _music;
     private CanvasLayer _standaloneMapEditorLayer;
     private Ui.Scenarios.IslandMapEditorPanel _standaloneMapEditor;
     private CanvasLayer _standaloneScenarioEditorLayer;
@@ -105,6 +106,12 @@ public partial class OceanTest : Node3D
             Camera = _rig.Camera,
             Islands = _islands,
         });
+
+        _music = new World.Audio.DynamicMusicController
+        {
+            Name = "DynamicMusic",
+        };
+        AddChild(_music);
 
         _wakes = new WakeSystem { Ocean = _ocean };
         AddChild(_wakes);
@@ -163,6 +170,7 @@ public partial class OceanTest : Node3D
             {
                 _mainMenu?.HideMenu();
                 _appMode = AppMode.DevelopmentSandbox;
+                _music?.SetAppContext(World.Audio.MusicAppContext.Gameplay);
             }
         }
         if (args.Contains("--fps-spray"))
@@ -1621,12 +1629,14 @@ public partial class OceanTest : Node3D
         _mainMenu.OpenScenarioEditorRequested += () => OpenStandaloneScenarioEditor();
         _mainMenu.SettingsApplied += settings =>
         {
+            _music?.SetUserVolume(settings.MusicVolume);
             if (_islands != null && IsInstanceValid(_islands))
             {
                 var trees = _islands.GetNodeOrNull<Node3D>("Trees");
                 if (trees != null) trees.Visible = settings.TreesEnabled;
             }
         };
+        _music?.SetUserVolume(_mainMenu.Settings.MusicVolume);
     }
 
     private void EnterMainMenu()
@@ -1651,6 +1661,7 @@ public partial class OceanTest : Node3D
         if (_standaloneScenarioEditor != null) _standaloneScenarioEditor.Visible = false;
         _standaloneMapEditor?.DropTool();
         _mainMenu?.ShowMenu();
+        _music?.SetAppContext(World.Audio.MusicAppContext.MainMenu);
     }
 
     private void LaunchDevelopmentSandbox()
@@ -1671,6 +1682,8 @@ public partial class OceanTest : Node3D
                 _tacticalHud.SelectOwnShip(_ships[Lcs2Index]);
         }
         _rig?.SetView(new Vector3(-250, 0, 0), 205f, 900f);
+        _music?.ResetScenarioState();
+        _music?.SetAppContext(World.Audio.MusicAppContext.Gameplay);
     }
 
     private void LaunchScenarioDefinition(World.Scenarios.ScenarioDefinition def, World.Campaign.CampaignMode mode)
@@ -1695,6 +1708,8 @@ public partial class OceanTest : Node3D
             _tacticalHud?.SelectOwnShip(firstBlue);
             _rig?.SetView(firstBlue.GlobalPosition with { Y = 0f }, 205f, 1800f);
         }
+        _music?.ResetScenarioState();
+        _music?.SetAppContext(World.Audio.MusicAppContext.Gameplay);
     }
 
     private void OpenStandaloneMapEditor(string layoutPath = null)
@@ -1728,6 +1743,7 @@ public partial class OceanTest : Node3D
             Callable.From(() => { _ = _standaloneMapEditor.EnsureVisibleThumbnailsAsync(); }).CallDeferred();
         }
         FramePrimaryIsland();
+        _music?.SetAppContext(World.Audio.MusicAppContext.Editor);
     }
 
     private void OpenStandaloneScenarioEditor(int? seedOverride = null)
@@ -1750,6 +1766,7 @@ public partial class OceanTest : Node3D
             _standaloneScenarioEditor.Visible = true;
         }
         _rig?.SetView(GetPrimaryIslandAnchor(), 205f, 3800f, -34f);
+        _music?.SetAppContext(World.Audio.MusicAppContext.Editor);
     }
 
     private void EnsureIslandsActive()

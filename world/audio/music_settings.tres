@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="MusicSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://world/audio/MusicSettings.cs" id="1_music"]
+
+[resource]
+script = ExtResource("1_music")
+DisplayName = "Dynamic music"
+Enabled = true
+MusicPeakDb = -9.5
+CrossfadeSec = 3.5
+EscalationCrossfadeSec = 1.6
+AmbientGapMinSec = 5.0
+AmbientGapMaxSec = 12.0
+BattleActiveWeaponsThreshold = 3
+BattleRecentLaunchesThreshold = 4
+BattleRecentBlastsThreshold = 2
+BattleHoldSec = 28.0
+ContactHoldSec = 24.0
+TenseProximityRangeM = 65000.0

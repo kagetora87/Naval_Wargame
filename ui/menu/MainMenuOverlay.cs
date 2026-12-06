@@ -28,6 +28,7 @@ public partial class MainMenuOverlay : CanvasLayer
         public float RenderScale { get; set; } = 1.0f;
         public bool TreesEnabled { get; set; } = true;
         public float MasterVolume { get; set; } = 0.85f;
+        public float MusicVolume { get; set; } = 0.70f;
         public float AmbientVolume { get; set; } = 0.75f;
         public float SfxVolume { get; set; } = 0.85f;
     }
@@ -504,6 +505,7 @@ public partial class MainMenuOverlay : CanvasLayer
     private void BuildSoundSettings()
     {
         AddVolumeSlider("Master Volume", Settings.MasterVolume, v => { Settings.MasterVolume = v; ApplyAndSaveSettings(); });
+        AddVolumeSlider("Soundtrack Music", Settings.MusicVolume, v => { Settings.MusicVolume = v; ApplyAndSaveSettings(); });
         AddVolumeSlider("Ambient Ocean & Wind", Settings.AmbientVolume, v => { Settings.AmbientVolume = v; ApplyAndSaveSettings(); });
         AddVolumeSlider("Tactical UI & Weapons SFX", Settings.SfxVolume, v => { Settings.SfxVolume = v; ApplyAndSaveSettings(); });
     }
@@ -631,6 +633,7 @@ public partial class MainMenuOverlay : CanvasLayer
             AudioServer.SetBusMute(masterIdx, Settings.MasterVolume <= 0.01f);
         }
 
+        World.Audio.DynamicMusicController.Current?.SetUserVolume(Settings.MusicVolume);
         SettingsApplied?.Invoke(Settings);
     }
 
