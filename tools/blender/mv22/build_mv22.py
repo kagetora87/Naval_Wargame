@@ -523,74 +523,221 @@ def build_mv22():
     m_slate = make_solid_mat("MV22_UpperSlate", (0.21, 0.23, 0.26), metallic=0.08, roughness=0.76)
     m_blade = make_solid_mat("MV22_BladeBlack", (0.022, 0.024, 0.028), metallic=0.04, roughness=0.62, spec=0.22)
     m_dark = make_solid_mat("MV22_DarkMetal", (0.07, 0.08, 0.10), metallic=0.65, roughness=0.46)
-    # Dark reflective aviation greenhouse glass (NOT milky grey!)
-    m_glass = make_solid_mat("MV22_CockpitGlass", (0.014, 0.024, 0.032), metallic=0.14, roughness=0.08, alpha=0.68, spec=0.78)
+    # Crisp anti-reflective tinted aviation glass (dark green-slate tint, zero milky noise!)
+    m_glass = make_solid_mat("MV22_CockpitGlass", (0.015, 0.036, 0.044), metallic=0.10, roughness=0.02, alpha=0.34, spec=0.82)
     m_strut = make_solid_mat("MV22_GearGrey", (0.42, 0.44, 0.46), metallic=0.48, roughness=0.46)
-    m_rim = make_solid_mat("MV22_RimGunmetal", (0.22, 0.24, 0.26), metallic=0.58, roughness=0.48)  # realistic dark rim!
+    m_rim = make_solid_mat("MV22_RimGunmetal", (0.22, 0.24, 0.26), metallic=0.58, roughness=0.48)
     m_tire = make_solid_mat("MV22_TireBlack", (0.032, 0.032, 0.036), metallic=0.01, roughness=0.90, spec=0.14)
-    m_cavity = make_solid_mat("MV22_DeepCavity", (0.008, 0.009, 0.011), metallic=0.04, roughness=0.96, spec=0.04)
+    m_cavity = make_solid_mat("MV22_DeepCavity", (0.010, 0.011, 0.013), metallic=0.04, roughness=0.96, spec=0.04)
     m_chrome = make_solid_mat("MV22_ChromeOleo", (0.80, 0.82, 0.84), metallic=0.94, roughness=0.12)
-    # Thin flush dark-crimson painted fin tip strip (NOT glowing salmon!)
     m_red = make_solid_mat("MV22_TipCrimson", (0.34, 0.05, 0.05), metallic=0.04, roughness=0.68, spec=0.22)
     m_stripe = make_solid_mat("MV22_TipStripe", (0.68, 0.68, 0.66), metallic=0.04, roughness=0.64)
-    m_interior = make_solid_mat("MV22_CabinInterior", (0.14, 0.16, 0.15), metallic=0.10, roughness=0.86)
+    m_interior = make_solid_mat("MV22_CabinInterior", (0.14, 0.15, 0.15), metallic=0.12, roughness=0.84)
+    m_mfd = make_solid_mat("MV22_MFDScreen", (0.05, 0.48, 0.26), metallic=0.05, roughness=0.18, spec=0.60)
+    m_marine = make_solid_mat("MV22_MarineCamo", (0.16, 0.19, 0.13), metallic=0.02, roughness=0.88)  # dark tactical olive!
+    m_skin = make_solid_mat("MV22_CrewSkin", (0.52, 0.39, 0.30), metallic=0.01, roughness=0.80)
+    m_helmet = make_solid_mat("MV22_FlightHelmet", (0.15, 0.16, 0.17), metallic=0.12, roughness=0.48)  # matte dark-charcoal HGU-56!
     m_fdec = make_decal_mat("MV22_FuselageDecal", tex["fuse_decal"])
     m_tdec = make_decal_mat("MV22_TailDecal", tex["tail_decal"])
     m_mdec = make_decal_mat("MV22_ModexDecal", tex["modex_decal"])
 
-    # 0=air, 1=slate, 2=blade, 3=dark, 4=glass, 5=strut, 6=tire, 7=cavity, 8=chrome, 9=red, 10=stripe, 11=interior, 12=rim
-    mats = [m_air, m_slate, m_blade, m_dark, m_glass, m_strut, m_tire, m_cavity, m_chrome, m_red, m_stripe, m_interior, m_rim]
+    # 0=air, 1=slate, 2=blade, 3=dark, 4=glass, 5=strut, 6=tire, 7=cavity, 8=chrome, 9=red, 10=stripe, 11=interior, 12=rim, 13=mfd, 14=marine, 15=skin, 16=helmet
+    mats = [m_air, m_slate, m_blade, m_dark, m_glass, m_strut, m_tire, m_cavity, m_chrome, m_red, m_stripe, m_interior, m_rim, m_mfd, m_marine, m_skin, m_helmet]
 
     root = make_empty("MV22", size=0.9)
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
 
     # ==========================================================================
-    # 1. BROAD STUBBY OSPREY FUSELAGE (17.48 m L) + 4-PANE GREENHOUSE + FAIRED CHIN FLIR!
+    # 1. BROAD STUBBY OSPREY FUSELAGE (REAL HOLLOW FLIGHT DECK + REAL WALK-IN AFT TROOP BAY!)
     # ==========================================================================
-    fuse_st = [
-        ( 8.66, 0.34, 0.30, -0.18, -0.66, 0.18),  # Broad stubby Osprey nose snout (ref2, ref5, ref7!)
-        ( 8.10, 0.78, 0.76,  0.04, -0.92, 0.30),
-        ( 7.35, 1.00, 1.02,  0.34, -1.02, 0.34),  # Nose-to-windscreen base
-        ( 6.45, 1.06, 1.12,  1.24, -1.04, 0.34),  # Cockpit roof peak!
-        ( 4.85, 1.14, 1.20,  1.40, -1.06, 0.34),  # Forward cabin
-        ( 2.20, 1.16, 1.22,  1.44, -1.06, 0.34),  # Mid cabin under BFWS carousel!
-        (-1.20, 1.14, 1.20,  1.42, -1.04, 0.34),  # Aft cabin
-        (-3.65, 1.04, 1.08,  1.26, -0.92, 0.32),  # Rear ramp hinge bulkhead
-        (-5.85, 0.72, 0.62,  1.06, -0.14, 0.26),  # Upswept beaver-tail ramp roof
-        (-7.45, 0.44, 0.34,  0.96,  0.32, 0.18),  # Tail boom
-        (-8.45, 0.24, 0.18,  0.88,  0.48, 0.12),  # Tail apex (H-tail mount!)
+    # 1A. Smooth 24-Segment Forward Nose + Integrated Matte-Black Weather Radome (ZERO sawtooth seam, ZERO faceting!)
+    # Smoothly lofted circular-to-oval nose cone (radome Y=8.72..8.22 in mat_idx=2, Ghost Grey nose Y=8.22..7.35 in mat_idx=0!)
+    rad_st = [
+        (8.72, 0.04, -0.42, -0.46, 2),
+        (8.64, 0.26, -0.26, -0.60, 2),
+        (8.46, 0.46, -0.14, -0.74, 2),
+        (8.22, 0.62, -0.04, -0.86, 2),  # Razor-clean circular radome panel line!
+        (7.85, 0.84,  0.14, -0.96, 0),
+        (7.35, 1.00,  0.34, -1.02, 0),  # Windscreen sill base!
     ]
-    add_loft_oct(bm, uv, fuse_st, mat_idx=0, smooth=True)
+    N_RN = 24
+    rn_rings = []
+    for y, rx, zt, zb, mi in rad_st:
+        zc, rz = 0.5 * (zt + zb), 0.5 * (zt - zb)
+        ring = [bm.verts.new((math.cos(2 * math.pi * i / N_RN) * rx, y, zc + math.sin(2 * math.pi * i / N_RN) * rz)) for i in range(N_RN)]
+        rn_rings.append((ring, mi))
+    for ri in range(len(rn_rings) - 1):
+        r0, mi0 = rn_rings[ri]
+        r1, mi1 = rn_rings[ri + 1]
+        for i in range(N_RN):
+            j = (i + 1) % N_RN
+            f = bm.faces.new((r0[i], r0[j], r1[j], r1[i]))
+            f.smooth = True
+            f.material_index = mi0
+            for loop in f.loops:
+                loop[uv].uv = air_uv(loop.vert.co)
+    bm.faces.new(rn_rings[0][0]).material_index = 2
 
-    # Seamless matte-black weather radar nose tip + streamlined chin fairing housing the AN/AAQ-27 FLIR turret!
-    add_sphere(bm, uv, (0.0, 8.38, -0.42), 0.50, 0.40, 0.35, seg=16, rings=10, mat_idx=2)
-    append_box(bm, uv, (0.0, 7.35, -0.96), (0.48, 0.85, 0.24), bevel=0.06, mat_idx=0, smooth=True)  # faired chin shroud!
-    add_sphere(bm, uv, (0.0, 7.68, -1.08), 0.18, 0.20, 0.17, seg=14, rings=10, mat_idx=2)  # snug FLIR turret!
-    # Faired starboard retractable refueling probe housing (ref1 & ref7!)
-    add_tube(bm, uv, (0.92, 6.10, -0.54), (0.82, 8.05, -0.48), 0.11, 0.065, seg=12, mat_idx=0)
-    add_tube(bm, uv, (0.82, 8.05, -0.48), (0.80, 8.55, -0.48), 0.042, 0.028, seg=10, mat_idx=3)
+    # Lower Cockpit Tub (Y = 7.35 .. 5.30, tops out at windscreen sill Z = 0.34 so flight deck is REAL HOLLOW!)
+    tub_st = [
+        (7.35, 1.00, 1.02, 0.34, -1.02, 0.24),
+        (6.45, 1.08, 1.12, 0.36, -1.04, 0.22),
+        (5.30, 1.14, 1.18, 0.38, -1.06, 0.22),
+    ]
+    add_loft_oct(bm, uv, tub_st, mat_idx=0, smooth=True)
 
-    # 4-PANE WRAPAROUND MV-22B COCKPIT GREENHOUSE (2 Front + 2 Angled Corner Panes + Framed Side Windows!)
-    append_box(bm, uv, (0.0, 6.08, 0.56), (1.42, 1.15, 0.58), mat_idx=7)
+    # 1B. Main Mid-Fuselage Shell (Y = +5.35 .. -3.65) — hollow inside at rear (cap_end=False) for walk-in troop bay!
+    # Built as outer shell + inner cabin floor/walls/ceiling so looking from the aft ramp opens into a REAL 5.5 m deep troop bay!
+    mid_st = [
+        ( 5.35, 1.13, 1.18,  1.38, -1.06, 0.34),  # Cockpit aft bulkhead
+        ( 2.20, 1.16, 1.22,  1.44, -1.06, 0.34),  # Mid cabin under BFWS carousel
+        (-1.20, 1.14, 1.20,  1.42, -1.04, 0.34),  # Aft cabin
+        (-3.65, 1.04, 1.08,  1.26, -0.92, 0.32),  # Rear ramp bulkhead frame (OPEN!)
+    ]
+    add_loft_oct(bm, uv, mid_st, mat_idx=0, smooth=True, cap_start=True, cap_end=False)
+
+    # 1C. REAL HOLLOW OPEN BEAVER-TAIL TROOP BAY TUNNEL (clean flat-beveled walls — ZERO dark smoothing artifacts!)
+    append_box(bm, uv, (0.0, -4.75, 1.14), (1.76, 2.25, 0.18), (math.radians(-5), 0, 0), bevel=0.03, mat_idx=0, smooth=False)
+    for s in (-1, 1):
+        # Clean tapered outer/inner side flanks framing the open aft cargo bay (smooth=False -> crisp edges, zero dark smudges!)
+        append_box(bm, uv, (s * 0.90, -4.65, 0.38), (0.20, 2.10, 1.44), (0, 0, s * math.radians(-10)), bevel=0.03, mat_idx=0, smooth=False)
+        # Ribbed interior cabin side walls extending forward to Y = +0.50!
+        append_box(bm, uv, (s * 0.92, -1.75, 0.16), (0.10, 4.40, 1.95), mat_idx=11)
+        for ry in (-3.3, -2.6, -1.9, -1.2, -0.5, 0.2):
+            append_box(bm, uv, (s * 0.85, ry, 0.16), (0.05, 0.07, 1.90), mat_idx=3)
+    # Interior troop-bay floor, bulkhead, ceiling, cargo tracks, tubular bench frames & olive canvas webbing (NO random red blocks!)
+    append_box(bm, uv, (0.0, -1.75, -0.82), (1.76, 4.40, 0.10), mat_idx=11)
+    append_box(bm, uv, (0.0, -1.75,  1.16), (1.76, 4.40, 0.10), mat_idx=11)
+    append_box(bm, uv, (0.0,  0.42,  0.16), (1.76, 0.14, 1.95), mat_idx=11)
     for sx in (-1, 1):
-        append_box(bm, uv, (sx * 0.42, 6.08, 0.60), (0.36, 0.28, 0.56), bevel=0.04, mat_idx=3)
-        add_sphere(bm, uv, (sx * 0.42, 6.18, 0.94), 0.12, 0.135, 0.13, seg=12, rings=8, mat_idx=5)
-        # Main sloped front windscreen pane (+42 deg aft lean)
-        append_box(bm, uv, (sx * 0.36, 6.98, 0.78), (0.64, 0.06, 0.94), (math.radians(42), 0, sx * math.radians(-10)), mat_idx=4)
-        # Angled corner quarter-pane bridging front windscreen to side window (real MV-22 4-pane look!)
-        append_box(bm, uv, (sx * 0.84, 6.72, 0.78), (0.44, 0.06, 0.90), (math.radians(28), 0, sx * math.radians(-48)), mat_idx=4)
-        # Framed side cockpit window + lower forward quarter-pane
-        append_box(bm, uv, (sx * 1.08, 5.95, 0.76), (0.05, 1.02, 0.76), (0, 0, sx * math.radians(5)), mat_idx=4)
-        append_box(bm, uv, (sx * 1.09, 5.95, 1.15), (0.07, 1.08, 0.06), (0, 0, sx * math.radians(5)), mat_idx=3)
-        append_box(bm, uv, (sx * 1.09, 5.95, 0.37), (0.07, 1.08, 0.06), (0, 0, sx * math.radians(5)), mat_idx=3)
-        append_box(bm, uv, (sx * 1.09, 5.44, 0.76), (0.07, 0.06, 0.82), (0, 0, sx * math.radians(5)), mat_idx=3)
-        append_box(bm, uv, (sx * 1.09, 6.46, 0.76), (0.07, 0.06, 0.82), (0, 0, sx * math.radians(5)), mat_idx=3)
-        # Corner A-pillar mullion
-        append_box(bm, uv, (sx * 0.68, 6.86, 0.78), (0.07, 0.07, 0.96), (math.radians(38), 0, sx * math.radians(-26)), mat_idx=3)
-    append_box(bm, uv, (0.0, 7.02, 0.78), (0.07, 0.07, 0.98), (math.radians(42), 0, 0), mat_idx=3)  # center mullion
-    append_box(bm, uv, (0.0, 6.56, 1.18), (1.76, 0.14, 0.09), mat_idx=3)  # dark anti-glare brow
-    append_box(bm, uv, (0.0, 7.30, 0.38), (1.72, 0.12, 0.08), mat_idx=3)  # lower windscreen sill
+        append_box(bm, uv, (sx * 0.34, -1.85, -0.76), (0.09, 3.80, 0.025), mat_idx=3)  # cargo floor roller track
+        # Tubular dark-steel bench frame + olive canvas troop-seat cushion & backrest webbing!
+        add_tube(bm, uv, (sx * 0.54, -3.55, -0.36), (sx * 0.54, -0.20, -0.36), 0.024, 0.024, seg=8, mat_idx=3)
+        for ly in (-3.45, -2.35, -1.25, -0.30):
+            add_tube(bm, uv, (sx * 0.54, ly, -0.36), (sx * 0.54, ly, -0.80), 0.020, 0.020, seg=8, mat_idx=3)
+        append_box(bm, uv, (sx * 0.69, -1.88, -0.35), (0.30, 3.35, 0.06), mat_idx=14)  # olive canvas bench seat
+        append_box(bm, uv, (sx * 0.82, -1.88,  0.04), (0.05, 3.35, 0.52), mat_idx=14)  # olive canvas backrest!
+    # Compact overhead cabin dome light fixture
+    append_box(bm, uv, (0.0, -2.40, 1.10), (0.18, 0.65, 0.04), mat_idx=10)
+
+    # 1D. Upswept Closed Tail Boom (Y = -5.75 .. -8.45, stays cleanly ABOVE the open troop bay doorway!)
+    tail_st = [
+        (-5.75, 0.72, 0.56,  1.06,  0.46, 0.20),
+        (-7.45, 0.44, 0.32,  0.96,  0.48, 0.16),
+        (-8.45, 0.22, 0.16,  0.88,  0.54, 0.10),
+    ]
+    add_loft_oct(bm, uv, tail_st, mat_idx=0, smooth=True)
+
+    # Streamlined Chin AN/AAQ-27 FLIR Turret Shroud + Cheek Pitot/AOA Probes + Faired Starboard Refueling Probe (ref2, ref4!)
+    append_box(bm, uv, (0.0, 7.45, -0.96), (0.56, 0.96, 0.28), bevel=0.08, mat_idx=0, smooth=True)
+    add_sphere(bm, uv, (0.0, 7.78, -1.10), 0.20, 0.22, 0.18, seg=16, rings=10, mat_idx=2)
+    for sx in (-1, 1):
+        add_tube(bm, uv, (sx * 0.82, 7.75, -0.44), (sx * 0.84, 8.22, -0.44), 0.018, 0.006, seg=8, mat_idx=3)  # cheek pitot!
+    # Faired starboard refueling probe housing blended into right nose cheek
+    append_box(bm, uv, (0.88, 6.85, -0.54), (0.24, 1.55, 0.24), bevel=0.06, mat_idx=0, smooth=True)
+    add_tube(bm, uv, (0.86, 7.60, -0.52), (0.82, 8.55, -0.50), 0.048, 0.028, seg=10, mat_idx=3)
+
+    # ==========================================================================
+    # 1E. AAA AUTHENTIC 2-FRONT-PANE + STEPPED SIDE-WINDOW MV-22B GREENHOUSE (ref2, ref4, ref7!)
+    # ==========================================================================
+    # Smoothly sculpted cockpit brow & roof cap blending into cabin spine
+    roof_st = [
+        (6.46, 0.94, 1.00, 1.26, 1.18, 0.12),
+        (5.30, 1.08, 1.14, 1.38, 1.18, 0.16),
+    ]
+    add_loft_oct(bm, uv, roof_st, mat_idx=0, smooth=True)
+
+    # Dark Flight Deck Interior: contoured black glareshield hood, 4 glowing MFD screens, center TCL pedestal & 2 USMC pilots!
+    append_box(bm, uv, (0.0, 6.50, 0.34), (1.76, 1.20, 0.08), mat_idx=7)  # dark cockpit floor/deck
+    append_box(bm, uv, (0.0, 6.54, 0.46), (1.36, 0.54, 0.20), (math.radians(-6), 0, 0), bevel=0.04, mat_idx=2)  # contoured glareshield!
+    append_box(bm, uv, (0.0, 6.46, 0.56), (1.28, 0.36, 0.05), bevel=0.02, mat_idx=7)  # matte anti-glare hood lip!
+    for mx in (-0.46, -0.16, 0.16, 0.46):
+        append_box(bm, uv, (mx, 6.26, 0.46), (0.22, 0.05, 0.17), (math.radians(16), 0, 0), mat_idx=13)  # 4 glowing green MFDs!
+    append_box(bm, uv, (0.0, 6.04, 0.38), (0.30, 0.88, 0.28), bevel=0.02, mat_idx=2)  # center avionics pedestal
+    append_box(bm, uv, (0.0, 6.04, 1.14), (0.56, 0.84, 0.07), mat_idx=2)  # overhead switch console!
+    for sx in (-1, 1):
+        append_box(bm, uv, (sx * 0.44, 5.66, 0.64), (0.38, 0.12, 0.68), (math.radians(-10), 0, 0), bevel=0.03, mat_idx=2)
+        add_sphere(bm, uv, (sx * 0.44, 5.84, 0.62), 0.19, 0.14, 0.24, seg=12, rings=8, mat_idx=14)  # dark olive flight suit!
+        append_box(bm, uv, (sx * 0.44, 5.88, 0.64), (0.28, 0.18, 0.32), bevel=0.03, mat_idx=3)     # dark tactical survival vest!
+        add_tube(bm, uv, (sx * 0.44 - sx * 0.14, 5.84, 0.72), (sx * 0.44 - sx * 0.04, 6.14, 0.54), 0.048, 0.040, seg=8, mat_idx=14)
+        add_tube(bm, uv, (sx * 0.44 + sx * 0.14, 5.84, 0.72), (sx * 0.44 + sx * 0.06, 6.14, 0.54), 0.048, 0.040, seg=8, mat_idx=14)
+        add_sphere(bm, uv, (sx * 0.44, 5.88, 0.94), 0.12, 0.135, 0.13, seg=12, rings=8, mat_idx=16)  # matte dark-charcoal flight helmet!
+        add_sphere(bm, uv, (sx * 0.44, 5.96, 0.94), 0.10, 0.08, 0.065, seg=10, rings=6, mat_idx=7)   # black tinted visor!
+        add_tube(bm, uv, (sx * 0.44, 6.16, 0.34), (sx * 0.44, 6.12, 0.58), 0.020, 0.016, seg=8, mat_idx=3)
+
+    # Flush Dark-Charcoal Structural Window Mullions (2 WIDE Front Panes + Narrow Corner + Divided Side Window, ref2 & ref4!)
+    def add_mullion(p0, p1, w=0.065, d=0.055, mat_i=3):
+        v0, v1 = Vector(p0), Vector(p1)
+        vec = v1 - v0
+        L = vec.length
+        if L < 1e-5:
+            return
+        mid = 0.5 * (v0 + v1)
+        rot = vec.to_track_quat("Z", "Y").to_euler()
+        append_box(bm, uv, mid, (w, d, L + 0.02), rot, bevel=0.010, mat_idx=mat_i)
+
+    # Single central windscreen post separating the 2 WIDE front windscreen panes (X = -0.84..0 and 0..+0.84!)
+    add_mullion((0.0, 7.26, 0.34), (0.0, 6.46, 1.22), w=0.075, d=0.065, mat_i=3)
+    add_mullion((-0.82, 6.44, 1.21), (0.82, 6.44, 1.21), w=0.075, d=0.075, mat_i=3)
+    add_mullion((-0.84, 7.06, 0.34), (0.0, 7.26, 0.34), w=0.075, d=0.075, mat_i=3)
+    add_mullion(( 0.0, 7.26, 0.34), (0.84, 7.06, 0.34), w=0.075, d=0.075, mat_i=3)
+
+    for sx in (-1, 1):
+        # Flush outer front A-pillar (at X=±0.84 -> wide front panes!), corner B-pillar, divided side-window bar & rear C-pillar!
+        add_mullion((sx * 0.84, 7.06, 0.34), (sx * 0.82, 6.44, 1.21), w=0.078, d=0.068, mat_i=3)
+        add_mullion((sx * 1.07, 6.54, 0.35), (sx * 0.96, 6.38, 1.20), w=0.082, d=0.072, mat_i=3)
+        add_mullion((sx * 1.10, 5.96, 0.36), (sx * 1.02, 5.92, 1.21), w=0.055, d=0.055, mat_i=3)  # side-window vertical divider (ref4!)
+        add_mullion((sx * 1.12, 5.34, 0.36), (sx * 1.06, 5.34, 1.23), w=0.095, d=0.085, mat_i=3)
+        add_mullion((sx * 0.82, 6.44, 1.21), (sx * 0.96, 6.38, 1.20), w=0.075, d=0.075, mat_i=3)
+        add_mullion((sx * 0.96, 6.38, 1.20), (sx * 1.06, 5.34, 1.23), w=0.080, d=0.080, mat_i=3)
+        add_mullion((sx * 0.84, 7.06, 0.34), (sx * 1.07, 6.54, 0.35), w=0.080, d=0.080, mat_i=3)
+        add_mullion((sx * 1.07, 6.54, 0.35), (sx * 1.12, 5.34, 0.36), w=0.080, d=0.080, mat_i=3)
+
+        # Symmetrical Windshield Wiper (pivot boss + angled arm + blade seated flush on each of the 2 wide front panes!)
+        add_sphere(bm, uv, (sx * 0.14, 7.24, 0.36), 0.025, 0.025, 0.025, seg=8, rings=6, mat_idx=2)
+        add_tube(bm, uv, (sx * 0.14, 7.24, 0.36), (sx * 0.56, 7.02, 0.54), 0.012, 0.010, seg=6, mat_idx=2)
+        add_tube(bm, uv, (sx * 0.52, 7.05, 0.51), (sx * 0.62, 6.96, 0.62), 0.010, 0.010, seg=6, mat_idx=2)
+
+        # 1. WIDE Front Windscreen Pane (0.0 -> ±0.84!)
+        fg = bm.faces.new([
+            bm.verts.new((0.0, 7.25, 0.35)),
+            bm.verts.new((sx * 0.84, 7.05, 0.35)),
+            bm.verts.new((sx * 0.82, 6.44, 1.21)),
+            bm.verts.new((0.0, 6.45, 1.22)),
+        ] if sx > 0 else [
+            bm.verts.new((sx * 0.84, 7.05, 0.35)),
+            bm.verts.new((0.0, 7.25, 0.35)),
+            bm.verts.new((0.0, 6.45, 1.22)),
+            bm.verts.new((sx * 0.82, 6.44, 1.21)),
+        ])
+        fg.material_index = 4
+        # 2. Compact Angled Corner Pane
+        cg = bm.faces.new([
+            bm.verts.new((sx * 0.84, 7.05, 0.35)),
+            bm.verts.new((sx * 1.07, 6.54, 0.35)),
+            bm.verts.new((sx * 0.96, 6.38, 1.20)),
+            bm.verts.new((sx * 0.82, 6.44, 1.21)),
+        ] if sx > 0 else [
+            bm.verts.new((sx * 1.07, 6.54, 0.35)),
+            bm.verts.new((sx * 0.84, 7.05, 0.35)),
+            bm.verts.new((sx * 0.82, 6.44, 1.21)),
+            bm.verts.new((sx * 0.96, 6.38, 1.20)),
+        ])
+        cg.material_index = 4
+        # 3. Divided Side Cockpit Window Pane
+        sg = bm.faces.new([
+            bm.verts.new((sx * 1.07, 6.54, 0.35)),
+            bm.verts.new((sx * 1.12, 5.34, 0.36)),
+            bm.verts.new((sx * 1.06, 5.34, 1.23)),
+            bm.verts.new((sx * 0.96, 6.38, 1.20)),
+        ] if sx > 0 else [
+            bm.verts.new((sx * 1.12, 5.34, 0.36)),
+            bm.verts.new((sx * 1.07, 6.54, 0.35)),
+            bm.verts.new((sx * 0.96, 6.38, 1.20)),
+            bm.verts.new((sx * 1.06, 5.34, 1.23)),
+        ])
+        sg.material_index = 4
 
     # Rounded Rubber-Framed Reflective Cabin Windows with Emergency-Exit Outlines (ref1, ref4, ref6!)
     for sx in (-1, 1):
@@ -624,8 +771,6 @@ def build_mv22():
     add_sphere(bm, uv, (1.06, 3.95, 0.58), 0.12, 0.13, 0.13, seg=12, rings=8, mat_idx=5)  # crewman white/grey helmet!
     add_sphere(bm, uv, (1.13, 3.95, 0.58), 0.08, 0.10, 0.06, seg=10, rings=6, mat_idx=7)  # dark visor!
 
-    # Recessed dark aft cargo bay doorway pocket tucked cleanly inside beaver-tail (zero closed protrusion!)
-    append_box(bm, uv, (0.0, -4.55, -0.10), (1.16, 1.65, 0.56), (math.radians(21), 0, 0), mat_idx=7)
     # Low-vis dark-slate dorsal APU exhaust fairing, non-skid walkway strip & UHF/SATCOM blade antennas (NO white cylinder!)
     append_box(bm, uv, (0.0, -2.55, 1.44), (0.68, 2.35, 0.18), bevel=0.05, mat_idx=1)
     add_sphere(bm, uv, (0.0, -3.55, 1.46), 0.22, 0.26, 0.14, seg=12, rings=8, mat_idx=1)
@@ -655,6 +800,29 @@ def build_mv22():
     add_tube(bm, uv, (0.0, 0.55, 1.34), (0.0, 0.55, 1.72), 1.24, 1.16, seg=24, mat_idx=1)
 
     make_obj("MV22_Airframe", bm, mats, parent=root)
+
+    # ==========================================================================
+    # 4B. 6 SEATED LITTLE MARINES INSIDE THE WALK-IN TROOP BAY (Troop_Bay_Crew — disembarkable!)
+    # ==========================================================================
+    crew_root = make_empty("Troop_Bay_Crew", parent=root, loc=(0.0, 0.0, 0.0), size=0.30)
+    for si, s in enumerate((-1, 1)):
+        for mi, my in enumerate((-3.15, -2.35, -1.55)):
+            m_piv = make_empty(f"Marine_{'L' if s < 0 else 'R'}_{mi}", parent=crew_root, loc=(s * 0.62, my, -0.34), rot=(0.0, 0.0, math.radians(-90.0 if s > 0 else 90.0)), size=0.15)
+            bm_m = bmesh.new()
+            uv_m = bm_m.loops.layers.uv.new("UVMap")
+            # Seated little Marine (same clean placeholder style as our machine gunners & truck crew!)
+            append_box(bm_m, uv_m, (0.0, 0.0, 0.26), (0.34, 0.22, 0.44), bevel=0.04, mat_idx=14)       # torso + plate carrier
+            add_sphere(bm_m, uv_m, (0.0, 0.02, 0.60), 0.11, 0.11, 0.12, seg=10, rings=8, mat_idx=15)   # head
+            add_sphere(bm_m, uv_m, (0.0, 0.01, 0.64), 0.125, 0.13, 0.10, seg=10, rings=6, mat_idx=14)  # combat helmet!
+            for lx in (-0.09, 0.09):
+                add_tube(bm_m, uv_m, (lx, 0.04, 0.04), (lx, 0.34, 0.02), 0.055, 0.050, seg=8, mat_idx=14)   # thighs
+                add_tube(bm_m, uv_m, (lx, 0.34, 0.02), (lx, 0.36, -0.40), 0.050, 0.045, seg=8, mat_idx=14)  # lower legs
+                append_box(bm_m, uv_m, (lx, 0.40, -0.43), (0.10, 0.18, 0.08), mat_idx=3)                    # combat boots!
+            # Arms + carbine held across lap
+            for ax in (-0.20, 0.20):
+                add_tube(bm_m, uv_m, (ax, 0.0, 0.40), (ax * 0.65, 0.22, 0.20), 0.042, 0.038, seg=8, mat_idx=14)
+            add_tube(bm_m, uv_m, (-0.18, 0.24, 0.20), (0.28, 0.24, 0.26), 0.022, 0.018, seg=8, mat_idx=3)  # M27 rifle!
+            make_obj(f"Marine_{'L' if s < 0 else 'R'}_{mi}_Mesh", bm_m, mats, parent=m_piv)
 
     # Clean, Non-Ghosted, Aspect-Correct Low-Vis USMC Decals (Fuselage MARINES+VMM-263, Tail 03/YZ, Forward Modex 03!)
     for s in (-1, 1):
@@ -802,19 +970,26 @@ def build_mv22():
         append_box(bm_dl, uv_dl, (-0.11, 0.0, 0.16 + si * 0.24), (0.16, 0.80, 0.035), mat_idx=3)
     make_obj("Door_Cabin_Lower_Mesh", bm_dl, mats, parent=door_lo)
 
-    # Aft Hydraulic Cargo Ramp (rotates +52 deg around +X to swing DOWN cleanly to deck level!)
+    # Aft Hydraulic Cargo Ramp with non-skid tread, hinge knuckles, side hydraulic struts & articulated toe-ramp lip!
     ramp_lo = make_empty("Ramp_Aft_Lower", parent=root, loc=(0.0, -3.75, -0.84), size=0.28)
     bm_rl = bmesh.new()
     uv_rl = bm_rl.loops.layers.uv.new("UVMap")
     append_box(bm_rl, uv_rl, (0.0, -0.96, 0.36), (1.16, 1.98, 0.14), (math.radians(21), 0, 0), bevel=0.02, mat_idx=0)
-    # Flush dark non-skid cargo deck tread surface seated directly on ramp top face!
-    append_box(bm_rl, uv_rl, (0.0, -0.96, 0.43), (0.98, 1.82, 0.025), (math.radians(21), 0, 0), mat_idx=3)
+    append_box(bm_rl, uv_rl, (0.0, -0.96, 0.43), (0.98, 1.82, 0.025), (math.radians(21), 0, 0), mat_idx=3)  # non-skid tread!
+    # Articulated toe-ramp lip at bottom edge + hinge knuckles at cabin sill + twin side hydraulic actuator rails!
+    append_box(bm_rl, uv_rl, (0.0, -2.02, 0.72), (1.12, 0.34, 0.06), (math.radians(12), 0, 0), bevel=0.01, mat_idx=3)
+    for hx in (-0.42, 0.0, 0.42):
+        add_tube(bm_rl, uv_rl, (hx - 0.06, 0.0, 0.0), (hx + 0.06, 0.0, 0.0), 0.055, 0.055, seg=10, mat_idx=3)
+    for sx in (-1, 1):
+        append_box(bm_rl, uv_rl, (sx * 0.56, -0.96, 0.45), (0.05, 1.92, 0.10), (math.radians(21), 0, 0), mat_idx=3)
     make_obj("Ramp_Aft_Lower_Mesh", bm_rl, mats, parent=ramp_lo)
 
-    door_aft_up = make_empty("Door_Aft_Upper", parent=root, loc=(0.0, -3.85, 0.82), size=0.24)
+    door_aft_up = make_empty("Door_Aft_Upper", parent=root, loc=(0.0, -3.85, 0.88), size=0.24)
     bm_au = bmesh.new()
     uv_au = bm_au.loops.layers.uv.new("UVMap")
     append_box(bm_au, uv_au, (0.0, -0.78, -0.14), (1.06, 1.56, 0.10), (math.radians(-10), 0, 0), bevel=0.02, mat_idx=0)
+    for sx in (-1, 1):
+        add_tube(bm_au, uv_au, (sx * 0.48, -0.10, 0.14), (sx * 0.48, -0.30, -0.06), 0.026, 0.026, seg=8, mat_idx=3)  # hinge strut
     make_obj("Door_Aft_Upper_Mesh", bm_au, mats, parent=door_aft_up)
 
     # ==========================================================================
@@ -1022,11 +1197,23 @@ def main():
     rig["door_up"].rotation_euler = (0.0, math.radians(-86.0), 0.0)
     rig["door_lo"].rotation_euler = (0.0, math.radians(104.0), 0.0)
     rig["ramp_lo"].rotation_euler = (math.radians(48.0), 0.0, 0.0)     # Swings DOWN cleanly to deck level!
-    rig["door_aft_up"].rotation_euler = (math.radians(-34.0), 0.0, 0.0) # Swings UP into tail roof!
+    rig["door_aft_up"].rotation_euler = (math.radians(14.0), 0.0, 0.0) # Tucks cleanly up inside beaver-tail roof!
     aim_cam(cam, (19.5, -19.5, 4.5), (0.0, -1.5, 0.5), lens=44.0)
     render("mv22_5_aft_ramp_doors_open.png")
 
-    print("ALL 5 MV-22B OSPREY PASS 4 STUDIO PREVIEWS RENDERED SUCCESSFULLY.")
+    # 6. Direct Rear Troop-Bay Close-Up (looking straight up the lowered aft ramp into hollow troop bay & 6 seated Marines!)
+    aim_cam(cam, (0.9, -11.6, -0.55), (0.0, -2.0, -0.05), lens=40.0)
+    render("mv22_6_rear_troop_bay_closeup.png")
+
+    # 7. Dedicated AAA Cockpit Close-Up (flush painted structural 6-pane greenhouse, hollow 3D flight deck, MFDs, pilots & FLIR!)
+    rig["door_up"].rotation_euler = (0.0, 0.0, 0.0)
+    rig["door_lo"].rotation_euler = (0.0, 0.0, 0.0)
+    rig["ramp_lo"].rotation_euler = (0.0, 0.0, 0.0)
+    rig["door_aft_up"].rotation_euler = (0.0, 0.0, 0.0)
+    aim_cam(cam, (5.2, 11.2, 1.35), (0.0, 6.65, 0.55), lens=50.0)
+    render("mv22_7_cockpit_closeup.png")
+
+    print("ALL 7 MV-22B OSPREY STUDIO PREVIEWS RENDERED SUCCESSFULLY.")
 
 
 if __name__ == "__main__":
