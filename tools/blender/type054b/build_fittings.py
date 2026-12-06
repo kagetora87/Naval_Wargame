@@ -287,11 +287,11 @@ ht.rings([[(x, HB.y + y, HB.z) for x, y in oc], [(x * 1.05, HB.y + y * 1.05, HB.
           [(x * 0.9, HB.y + y * 0.9, HB.z + 0.5) for x, y in oc]], "M_Fit")
 # single side arm on the launcher's own right (starboard when facing forward) with three access panels
 ht.box((1.25, HB.y - 0.1, HB.z + 1.55), (0.9, 1.6, 2.1), "M_Fit", bevel=0.06)
-ht.box((1.25, HB.y - 0.1, HB.z + 2.6), (0.9, 1.6, 0.06), "M_Fit")
+ht.box((1.25, HB.y - 0.1, HB.z + 2.62), (0.96, 1.66, 0.06), "M_Fit")
 for k, (zz, hh) in enumerate(((1.2, 0.55), (1.85, 0.6), (2.45, 0.35))):
     ht.box((1.71, HB.y - 0.1, HB.z + zz), (0.03, 0.75, hh), "M_Fit", bevel=0.01)
     ht.box((1.73, HB.y - 0.1, HB.z + zz), (0.03, 0.04, hh * 0.45), "M_Metal")
-ht.box((0.55, HB.y - 0.1, HB.z + 0.85), (0.5, 1.4, 0.6), "M_Fit", bevel=0.05)   # yoke foot
+ht.box((0.97, HB.y - 0.1, HB.z + 0.78), (0.42, 1.3, 0.5), "M_Fit", bevel=0.05)   # yoke foot, outboard of the launcher swing
 htr = ht.build(parent=hq, pivot=HB)
 he = Part("HHQ10_Elev")
 EP = Vector((0, HB.y, HB.z + 2.2))
