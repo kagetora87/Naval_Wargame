@@ -123,6 +123,7 @@ public partial class OceanTest : Node3D
         bool captureOpordUi = args.Contains("--capture") && args.Contains("opord_briefing_ui");
         bool captureEditorUi = args.Contains("--capture") && args.Contains("scenario_editor_ui");
         bool captureMapEditorUi = args.Contains("--capture") && args.Contains("island_map_editor_ui");
+        bool captureMissionEditorUi = args.Contains("--capture") && args.Contains("mission_editor_ui");
         bool captureMainMenuUi = args.Contains("--capture") && args.Contains("main_menu_ui");
         bool hasAutomationArg = args.Any(a =>
             a.StartsWith("--capture") || a.StartsWith("--fps") || a == "--flythrough" || a == "--tree-clip" || a.EndsWith("-selftest"));
@@ -139,7 +140,7 @@ public partial class OceanTest : Node3D
         layer.AddChild(_hud);
         AddChild(layer);
 
-        bool interactive = captureTheaterUi || captureAirWingUi || captureOpordUi || captureEditorUi || captureMapEditorUi || captureMainMenuUi || !hasAutomationArg;
+        bool interactive = captureTheaterUi || captureAirWingUi || captureOpordUi || captureEditorUi || captureMapEditorUi || captureMissionEditorUi || captureMainMenuUi || !hasAutomationArg;
         if (interactive)
         {
             _tacticalHud = new Ui.Tactical.TacticalHud
@@ -276,6 +277,11 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunIslandMapEditorUiCapture(); }).CallDeferred();
+        }
+        else if (captureMissionEditorUi)
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunMissionEditorUiCapture(); }).CallDeferred();
         }
         else if (captureMainMenuUi)
         {
@@ -1448,6 +1454,70 @@ public partial class OceanTest : Node3D
 
             SaveUiCapture("user://captures/island_map_editor_ui.png");
             SaveUiCapture("res://captures/island_map_editor_ui.png");
+        }
+
+        GameQuit.Request(GetTree(), 0);
+    }
+
+    private async Task RunMissionEditorUiCapture()
+    {
+        DirAccess.MakeDirRecursiveAbsolute("user://captures");
+        DirAccess.MakeDirRecursiveAbsolute("res://captures");
+        for (int i = 0; i < 6; i++)
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        if (_tacticalHud != null)
+        {
+            _tacticalHud.OwnShipConsole.Visible = false;
+            _tacticalHud.MocDashboard.Visible = false;
+
+            var ed = _tacticalHud.ScenarioEditor;
+            ed.Camera = _rig?.Camera;
+            ed.NewScenario("strait_ambush_showcase", "First Island Chain · Strait Ambush");
+            ed.Visible = true;
+            ed.SetMissionEditorMode(true);
+
+            var me = ed.MissionEditorPanel;
+            me.Camera = _rig?.Camera;
+
+            // Author a sample dynamic mission with Blue DDG, Neutral Merchant, TriggerZone, PatrolRoute & Event
+            me.SelectFaction(0);
+            me.SelectUnitClass("ddg51");
+            me.PlaceUnitAt(new Vector3(-650f, 0f, 320f), 45f);
+
+            me.SelectFaction(2);
+            me.SelectUnitClass("cargo_ship");
+            me.PlaceUnitAt(new Vector3(450f, 0f, -420f), 255f);
+
+            me.AddCircleZone("North Strait Chokepoint", new Vector3(120f, 0f, -120f), 680f, "Cyan");
+            me.AddPatrolRoute("Merchant Shipping Lane", new[]
+            {
+                new Vector3(-950f, 0f, -520f),
+                new Vector3(120f, 0f, -460f),
+                new Vector3(1150f, 0f, -380f),
+            }, isShippingLane: true, assignedCallsign: "MV-CARGO_SHIP-1");
+            me.AddTemplateEvent("ambush_zone");
+
+            // Show UNITS tab with 80x80 visual thumbnail cards + live CIC Flash Traffic banner
+            me.SelectFaction(0);
+            me.SelectTab(Ui.Missions.MissionEditorPanel.TabUnits);
+
+            _tacticalHud.FlashTrafficBanner.PushMessage(
+                "SATINT",
+                "2x HOUBEI DETECTED EXITING NORTH HARBOUR — AMBUSH TRIGGER ARMED",
+                World.Missions.FlashSeverity.Flash,
+                simTimeSec: 12.0,
+                eventId: "evt_ambush_1");
+
+            if (_rig != null)
+                _rig.SetView(new Vector3(-180f, 0f, -100f), 210f, 2200f, -36f);
+
+            await me.EnsureVisibleThumbnailsAsync();
+            for (int i = 0; i < 8; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            SaveUiCapture("user://captures/mission_editor_ui.png");
+            SaveUiCapture("res://captures/mission_editor_ui.png");
         }
 
         GameQuit.Request(GetTree(), 0);

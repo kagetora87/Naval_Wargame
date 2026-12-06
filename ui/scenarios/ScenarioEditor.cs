@@ -107,9 +107,12 @@ public partial class ScenarioEditor : Control
     private PanelContainer _oobRightPanel;
     private Button _btnModeOob;
     private Button _btnModeMap;
+    private Button _btnModeMission;
 
     public IslandMapEditorPanel MapEditorPanel { get; private set; }
+    public Missions.MissionEditorPanel MissionEditorPanel { get; private set; }
     public bool MapEditorMode { get; private set; }
+    public bool MissionEditorMode { get; private set; }
 
     // Left palette controls
     private SpinBox _seedSpin;
@@ -578,6 +581,11 @@ public partial class ScenarioEditor : Control
         _btnModeMap.Pressed += () => SetMapEditorMode(true);
         topRow.AddChild(_btnModeMap);
 
+        _btnModeMission = S.MakeButton("MISSION", S.Unknown, primary: false);
+        _btnModeMission.CustomMinimumSize = new Vector2(84, 32);
+        _btnModeMission.Pressed += () => SetMissionEditorMode(true);
+        topRow.AddChild(_btnModeMission);
+
         var btnLoad = S.MakeButton("LOAD", S.RouteCyan);
         btnLoad.CustomMinimumSize = new Vector2(68, 32);
         btnLoad.Pressed += OpenLoadPopup;
@@ -725,29 +733,81 @@ public partial class ScenarioEditor : Control
             SetStatus($"Island layout saved & bound to scenario: {path}");
         };
         AddChild(MapEditorPanel);
+
+        // 5. Docked 4-Tab Visual Mission & Campaign Editor mode panel (Slice 8 Phase 3)
+        MissionEditorPanel = new Missions.MissionEditorPanel
+        {
+            Name = "MissionEditorPanel",
+            Visible = false,
+        };
+        MissionEditorPanel.MissionSaved += (def, path) =>
+        {
+            Draft = def;
+            LastSavedPath = path;
+            SetStatus($"Mission saved (v2): {path}");
+        };
+        MissionEditorPanel.LaunchMissionRequested += (def, path) =>
+        {
+            Draft = def;
+            LastSavedPath = path;
+            PlayScenarioRequested?.Invoke(path, def);
+        };
+        AddChild(MissionEditorPanel);
     }
 
     public void SetMapEditorMode(bool enabled)
     {
         MapEditorMode = enabled;
-        if (_oobLeftPanel != null) _oobLeftPanel.Visible = !enabled;
-        if (_oobRightPanel != null) _oobRightPanel.Visible = !enabled;
-        if (_viewportOverlay != null) _viewportOverlay.Visible = !enabled;
+        if (enabled) MissionEditorMode = false;
+        UpdateEditorModePanels();
+    }
+
+    public void SetMissionEditorMode(bool enabled)
+    {
+        MissionEditorMode = enabled;
+        if (enabled) MapEditorMode = false;
+        UpdateEditorModePanels();
+    }
+
+    private void UpdateEditorModePanels()
+    {
+        bool oob = !MapEditorMode && !MissionEditorMode;
+        if (_oobLeftPanel != null) _oobLeftPanel.Visible = oob;
+        if (_oobRightPanel != null) _oobRightPanel.Visible = oob;
+        if (_viewportOverlay != null) _viewportOverlay.Visible = oob;
+
         if (MapEditorPanel != null)
         {
-            MapEditorPanel.Visible = enabled;
-            if (enabled)
+            MapEditorPanel.Visible = MapEditorMode;
+            if (MapEditorMode)
                 MapEditorPanel.BindContext(TerrainWorld.Current, Camera, Draft);
             else
                 MapEditorPanel.DropTool();
         }
+
+        if (MissionEditorPanel != null)
+        {
+            MissionEditorPanel.Visible = MissionEditorMode;
+            if (MissionEditorMode)
+            {
+                MissionEditorPanel.Camera = Camera;
+                MissionEditorPanel.BindDefinition(Draft, LastSavedPath);
+            }
+        }
+
         if (_btnModeOob != null)
-            _btnModeOob.AddThemeStyleboxOverride("normal", S.ButtonBox(!enabled ? S.Friendly : S.PanelBorder, !enabled));
+            _btnModeOob.AddThemeStyleboxOverride("normal", S.ButtonBox(oob ? S.Friendly : S.PanelBorder, oob));
         if (_btnModeMap != null)
-            _btnModeMap.AddThemeStyleboxOverride("normal", S.ButtonBox(enabled ? S.HealthGood : S.PanelBorder, enabled));
-        SetStatus(enabled
-            ? "ISLAND MAP EDITOR: 1-click asset/stamp · Drag roads/power/fences/piers/runways · Q/E rotate · Right-click cancel"
-            : "Left-click sea/island to place · Drag to move · Wheel or Q/E to rotate · Del to remove");
+            _btnModeMap.AddThemeStyleboxOverride("normal", S.ButtonBox(MapEditorMode ? S.HealthGood : S.PanelBorder, MapEditorMode));
+        if (_btnModeMission != null)
+            _btnModeMission.AddThemeStyleboxOverride("normal", S.ButtonBox(MissionEditorMode ? S.Unknown : S.PanelBorder, MissionEditorMode));
+
+        if (MapEditorMode)
+            SetStatus("ISLAND MAP EDITOR: 1-click asset/stamp · Drag roads/power/fences/piers/runways · Q/E rotate · Right-click cancel");
+        else if (MissionEditorMode)
+            SetStatus("MISSION EDITOR: 4-tab visual units, trigger zones, patrol routes, WHEN -> IF -> DO events & branching campaigns");
+        else
+            SetStatus("Left-click sea/island to place · Drag to move · Wheel or Q/E to rotate · Del to remove");
     }
 
     private void BuildLeftPaletteContent(VBoxContainer col)
@@ -757,11 +817,37 @@ public partial class ScenarioEditor : Control
         var seedRow = new HBoxContainer();
         seedRow.AddThemeConstantOverride("separation", 6);
         seedRow.AddChild(S.MakeLabel("Seed", 11, S.TextMuted));
-        _seedSpin = new SpinBox { MinValue = 1, MaxValue = 9999, Step = 1, Value = 11, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _seedSpin.ValueChanged += v => { if (!_syncingUi) Draft.Environment.MapSeed = (int)v; };
+        _seedSpin = new SpinBox
+        {
+            MinValue = 1,
+            MaxValue = 9999,
+            Step = 1,
+            Value = 11,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            UpdateOnTextChanged = false,
+            FocusMode = FocusModeEnum.None,
+        };
+        void ReleaseSeedFocus()
+        {
+            _seedSpin?.Apply();
+            _seedSpin?.GetLineEdit()?.ReleaseFocus();
+            _seedSpin?.ReleaseFocus();
+        }
+        _seedSpin.ValueChanged += v =>
+        {
+            if (!_syncingUi) Draft.Environment.MapSeed = (int)v;
+            Callable.From(ReleaseSeedFocus).CallDeferred();
+        };
+        var seedLe = _seedSpin.GetLineEdit();
+        if (seedLe != null)
+        {
+            seedLe.FocusMode = FocusModeEnum.Click;
+            seedLe.TextSubmitted += _ => ReleaseSeedFocus();
+        }
         var btnRegen = S.MakeButton("REGENERATE MAP", S.RouteCyan);
         btnRegen.Pressed += () =>
         {
+            ReleaseSeedFocus();
             Draft.Environment.MapSeed = (int)_seedSpin.Value;
             RegenerateMapRequested?.Invoke(Draft.Environment.MapSeed);
             SetStatus($"Regenerated procedural map for seed {Draft.Environment.MapSeed}.");

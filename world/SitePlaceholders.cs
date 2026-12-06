@@ -22,6 +22,22 @@ public partial class SitePlaceholders : Node3D
 
     private readonly List<Vector2> _placedLighthouses = new();
     private readonly List<(Vector2 pos, float halfExtent)> _reservedZones = new();
+    private readonly List<SurfacePadSpec> _proceduralSlabs = new();
+    private readonly List<Node3D> _proceduralBuildingNodes = new();
+
+    /// <summary>
+    /// Hides the procedural building instances that were exported into <see cref="TerrainWorld.ProceduralBuildings"/>
+    /// once <see cref="IslandLayoutLoader"/> takes over rendering them as first-class editable buildings.
+    /// </summary>
+    public void HideProceduralBuildings()
+    {
+        for (int i = 0; i < _proceduralBuildingNodes.Count; i++)
+        {
+            var n = _proceduralBuildingNodes[i];
+            if (n != null && GodotObject.IsInstanceValid(n))
+                n.Visible = false;
+        }
+    }
 
     public override void _Ready()
     {
@@ -29,6 +45,7 @@ public partial class SitePlaceholders : Node3D
         SiteAssetHooks.ClearAllHooks();
         _placedLighthouses.Clear();
         _reservedZones.Clear();
+        _proceduralBuildingNodes.Clear();
 
         IslandLayoutDefinition layout = Terrain.ActiveLayout;
         if (layout != null)
@@ -217,7 +234,74 @@ public partial class SitePlaceholders : Node3D
         if (node == null) return null;
 
         node.Name = string.IsNullOrEmpty(label) ? relPath.Replace('/', '_') : label;
+        var entry = IslandAssetCatalog.Resolve($"{Bld}/{relPath}");
+        InfrastructureMeshBuilder.StripBuiltInGroundSlab(node, entry.Id);
         AddChild(node);
+        _proceduralBuildingNodes.Add(node);
+
+        // Export into TerrainWorld.ProceduralBuildings so Map Editor & Tactical Building Cards
+        // treat original map seed buildings identically to editor-placed buildings.
+        if (Terrain != null)
+        {
+            Terrain.ProceduralBuildings.Add(new PlacedBuildingSpec
+            {
+                Id = $"proc_{Terrain.ProceduralBuildings.Count + 1}",
+                AssetPath = entry.AssetPath,
+                Position = new Vector3(xz.X, y, xz.Y),
+                YawDeg = SnapEngine.NormalizeYawDeg(Mathf.RadToDeg(basis.GetEuler().Y)),
+                SiteRole = entry.DefaultSiteRole,
+                Side = site?.Side ?? (markNeutral ? -1 : 0),
+                SiteName = site?.Name ?? "",
+                Landmass = site?.Landmass ?? -1,
+                LockExplicitY = !float.IsNaN(fixedY),
+            });
+        }
+
+        if (requireLand && entry.Domain == PlacementDomain.Land)
+        {
+            float yawDeg = Mathf.RadToDeg(basis.GetEuler().Y);
+            bool onSlab = SurfacePadMeshBuilder.IsPointCoveredBySurfacePad(xz, _proceduralSlabs);
+            if (MathF.Max(entry.FootprintSize.X, entry.FootprintSize.Y) >= 5f)
+            {
+                bool frontOnly = entry.Id.Contains("ammo_igloo", StringComparison.OrdinalIgnoreCase);
+                if (!frontOnly && !onSlab)
+                    TerrainGrader.PaintBuildingGravelMaskIncremental(Terrain, xz, entry.HalfExtents, yawDeg, marginM: 6.5f);
+
+                var apron = InfrastructureMeshBuilder.BuildBuildingGravelAoApron(
+                    xz,
+                    entry.FootprintSize,
+                    yawDeg,
+                    Terrain.HeightAt,
+                    frontEntranceOnly: frontOnly,
+                    surfacePads: _proceduralSlabs);
+                if (apron != null)
+                {
+                    apron.Name = $"{node.Name}_GravelAo";
+                    apron.TopLevel = true;
+                    node.AddChild(apron);
+                }
+                if (onSlab || frontOnly)
+                {
+                    var ao = InfrastructureMeshBuilder.BuildBuildingContactAoOnly(xz, entry.FootprintSize, yawDeg, Terrain.HeightAt, onSlab);
+                    if (ao != null)
+                    {
+                        ao.Name = $"{node.Name}_ContactAo";
+                        ao.TopLevel = true;
+                        node.AddChild(ao);
+                    }
+                }
+            }
+            else
+            {
+                var ao = InfrastructureMeshBuilder.BuildBuildingContactAoOnly(xz, entry.FootprintSize, yawDeg, Terrain.HeightAt, onSlab);
+                if (ao != null)
+                {
+                    ao.Name = $"{node.Name}_ContactAo";
+                    ao.TopLevel = true;
+                    node.AddChild(ao);
+                }
+            }
+        }
 
         ulong hookSeed = SiteAssetHooks.MakeSeed(seed, $"{site?.Name ?? "world"}:{node.Name}", salt);
         SiteAssetHooks.BindAssetHooks(node, site, hookSeed, beaconColor, node.Name);
@@ -466,12 +550,24 @@ public partial class SitePlaceholders : Node3D
         void PlaceSlab(string rel, Vector2 xz, Basis basis, int salt)
         {
             if (!Clear(xz, 18f, 18f, basis, 1f, requireLand: true)) return;
-            Node3D n = SiteAssetHooks.InstantiateAsset($"{Bld}/{rel}", new Vector3(xz.X, slabY, xz.Y), basis);
+            float layerY = rel.Contains("runway") ? 0.06f : (rel.Contains("taxiway") ? 0.02f : 0f);
+            Node3D n = SiteAssetHooks.InstantiateAsset($"{Bld}/{rel}", new Vector3(xz.X, slabY + layerY, xz.Y), basis);
             if (n == null) return;
             n.Scale = new Vector3(1f, skirtScaleY, 1f);
             n.Name = rel.Replace('/', '_');
             AddChild(n);
             SiteAssetHooks.BindSiteDestruction(n, ts);
+
+            // Register procedural airfield slab so adjacent hangars/buildings clip their gravel pads cleanly
+            Vector2 half = rel.Contains("runway") ? new Vector2(24f, 32f)
+                : (rel.Contains("taxiway") ? new Vector2(12f, 32f) : new Vector2(32f, 32f));
+            _proceduralSlabs.Add(new SurfacePadSpec
+            {
+                Kind = SurfacePadKind.ConcreteApron,
+                Center = xz,
+                HalfExtents = half,
+                YawDeg = Mathf.RadToDeg(basis.GetEuler().Y),
+            });
         }
 
         // Runway: 8 x 60 m = 480 m

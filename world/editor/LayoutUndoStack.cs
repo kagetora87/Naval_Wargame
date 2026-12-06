@@ -403,6 +403,103 @@ public sealed class CompositeLayoutCommand : ILayoutCommand
 /// <summary>
 /// Pure-C# undo/redo history stack (<c>Ctrl+Z</c> / <c>Ctrl+Y</c>) over <see cref="IslandLayoutDefinition"/> edits.
 /// </summary>
+/// <summary>Adds a <see cref="SurfacePadSpec"/> and optional <see cref="PadGrade"/> onto the layout.</summary>
+public sealed class AddSurfacePadCommand : ILayoutCommand
+{
+    private readonly SurfacePadSpec _pad;
+    private readonly PadGrade _grade;
+    public string Description => $"Place {_pad.Kind}";
+
+    public AddSurfacePadCommand(SurfacePadSpec pad, PadGrade grade = null)
+    {
+        _pad = pad?.Clone() ?? throw new ArgumentNullException(nameof(pad));
+        _grade = grade?.Clone();
+    }
+
+    public void Execute(IslandLayoutDefinition layout)
+    {
+        if (layout == null) return;
+        if (string.IsNullOrWhiteSpace(_pad.Id)) _pad.Id = layout.NextSurfacePadId();
+        if (_grade != null)
+        {
+            if (string.IsNullOrWhiteSpace(_grade.Id)) _grade.Id = layout.NextPadId();
+            _pad.PadGradeId = _grade.Id;
+            AddBuildingCommand.RemovePadById(layout, _grade.Id);
+            layout.PadGrades.Add(_grade.Clone());
+        }
+        RemoveSurfacePadById(layout, _pad.Id);
+        layout.SurfacePads.Add(_pad.Clone());
+    }
+
+    public void Undo(IslandLayoutDefinition layout)
+    {
+        if (layout == null) return;
+        RemoveSurfacePadById(layout, _pad.Id);
+        if (_grade != null) AddBuildingCommand.RemovePadById(layout, _grade.Id);
+    }
+
+    internal static void RemoveSurfacePadById(IslandLayoutDefinition layout, string id)
+    {
+        if (layout == null || string.IsNullOrWhiteSpace(id)) return;
+        for (int i = layout.SurfacePads.Count - 1; i >= 0; i--)
+            if (string.Equals(layout.SurfacePads[i]?.Id, id, StringComparison.OrdinalIgnoreCase))
+                layout.SurfacePads.RemoveAt(i);
+    }
+}
+
+/// <summary>Removes an existing <see cref="SurfacePadSpec"/> and its paired <see cref="PadGrade"/>.</summary>
+public sealed class RemoveSurfacePadCommand : ILayoutCommand
+{
+    private readonly string _padId;
+    private SurfacePadSpec _snapshot;
+    private PadGrade _gradeSnapshot;
+    private int _padIdx = -1;
+    private int _gradeIdx = -1;
+    public string Description => $"Remove surface '{_padId}'";
+
+    public RemoveSurfacePadCommand(string padId) => _padId = padId ?? "";
+
+    public void Execute(IslandLayoutDefinition layout)
+    {
+        if (layout == null || string.IsNullOrWhiteSpace(_padId)) return;
+        for (int i = 0; i < layout.SurfacePads.Count; i++)
+        {
+            if (string.Equals(layout.SurfacePads[i]?.Id, _padId, StringComparison.OrdinalIgnoreCase))
+            {
+                _snapshot = layout.SurfacePads[i].Clone();
+                _padIdx = i;
+                layout.SurfacePads.RemoveAt(i);
+                break;
+            }
+        }
+        if (_snapshot != null && !string.IsNullOrWhiteSpace(_snapshot.PadGradeId))
+        {
+            for (int i = 0; i < layout.PadGrades.Count; i++)
+            {
+                if (string.Equals(layout.PadGrades[i]?.Id, _snapshot.PadGradeId, StringComparison.OrdinalIgnoreCase))
+                {
+                    _gradeSnapshot = layout.PadGrades[i].Clone();
+                    _gradeIdx = i;
+                    layout.PadGrades.RemoveAt(i);
+                    break;
+                }
+            }
+        }
+    }
+
+    public void Undo(IslandLayoutDefinition layout)
+    {
+        if (layout == null || _snapshot == null) return;
+        if (_gradeSnapshot != null)
+        {
+            AddBuildingCommand.RemovePadById(layout, _gradeSnapshot.Id);
+            layout.PadGrades.Insert(Math.Clamp(_gradeIdx, 0, layout.PadGrades.Count), _gradeSnapshot.Clone());
+        }
+        AddSurfacePadCommand.RemoveSurfacePadById(layout, _snapshot.Id);
+        layout.SurfacePads.Insert(Math.Clamp(_padIdx, 0, layout.SurfacePads.Count), _snapshot.Clone());
+    }
+}
+
 public sealed class LayoutUndoStack
 {
     private readonly List<ILayoutCommand> _undo = new();

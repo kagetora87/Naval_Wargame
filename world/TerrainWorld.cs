@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -89,6 +90,7 @@ public partial class TerrainWorld : Node3D
     public float[] BaseFlat { get; private set; }
     public Editor.IslandLayoutDefinition ActiveLayout { get; set; }
     public bool HasInstantiatedLayoutVisuals { get; set; }
+    public List<Editor.PlacedBuildingSpec> ProceduralBuildings { get; } = new();
     private Image _heightImg;
     private Image _normalImg;
     private Image _maskImg;
@@ -114,6 +116,7 @@ public partial class TerrainWorld : Node3D
         GD.Print($"terrain ready in {Time.GetTicksMsec() - t0} ms");
         ActiveLayout = null;
         HasInstantiatedLayoutVisuals = false;
+        ProceduralBuildings.Clear();
         BaseHeights = Gen.Heights != null ? (float[])Gen.Heights.Clone() : null;
         BaseFlat = Gen.Flat != null ? (float[])Gen.Flat.Clone() : null;
         Theater.TheaterSiteRegistry.EnsureFor(this);
@@ -143,6 +146,14 @@ public partial class TerrainWorld : Node3D
         }
         Lod?.RebuildMinMax();
     }
+
+    /// <summary>Hides forest trees overlapping a placed road segment.</summary>
+    public void ClearTreesAlongSegment(Vector2 a, Vector2 b, float halfWidth) =>
+        Forest?.ClearTreesAlongSegment(a, b, halfWidth);
+
+    /// <summary>Hides forest trees inside a placed building or surface pad OBB.</summary>
+    public void ClearTreesInObb(Vector2 center, Vector2 halfExtents, float yawDeg) =>
+        Forest?.ClearTreesInObb(center, halfExtents, yawDeg);
 
     /// <summary>
     /// Fast incremental local height/normal/mask/LOD update for a single newly graded pad rect [x0..x1, z0..z1],

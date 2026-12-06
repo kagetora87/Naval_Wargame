@@ -129,6 +129,8 @@ public partial class RtsCamera : Node3D
         float pitch = Mathf.DegToRad(float.IsNaN(PitchOverride) ? PitchFor(Distance) : PitchOverride);
         Vector3 dir = new Vector3(0, 0, 1).Rotated(Vector3.Right, pitch).Rotated(Vector3.Up, Yaw);
         Camera.GlobalPosition = Focus + dir * Distance;
+        // Scale near clip with camera distance so 24-bit depth precision stays high at RTS altitudes
+        Camera.Near = Mathf.Clamp(Distance * 0.004f, 0.5f, 12.0f);
         Camera.LookAt(Focus, Vector3.Up);
     }
 }

@@ -193,8 +193,10 @@ public static class MapEditorPhase3SelfTest
             var sp = new SitePlaceholders { Terrain = runtime.Terrain };
             runtime.Terrain.AddChild(sp);
             var vis = sp.GetNodeOrNull<Node3D>(IslandLayoutLoader.VisualsNodeName);
-            Check(vis != null && vis.GetChildCount() >= expectedMinBuildings + 5,
-                $"SitePlaceholders instantiated all stamped buildings & network tiles cleanly (nodes={vis?.GetChildCount() ?? 0})");
+            bool hasRoadNet = vis?.GetNodeOrNull("RoadRibbonNetwork") != null;
+            bool hasFenceNet = vis?.GetNodeOrNull("SecurityFenceNetwork") != null;
+            Check(vis != null && vis.GetChildCount() >= expectedMinBuildings + 2 && hasRoadNet && hasFenceNet,
+                $"SitePlaceholders instantiated all stamped buildings + welded RoadRibbonNetwork ({hasRoadNet}) & SecurityFenceNetwork ({hasFenceNet}) (nodes={vis?.GetChildCount() ?? 0})");
         }
         catch (Exception e)
         {

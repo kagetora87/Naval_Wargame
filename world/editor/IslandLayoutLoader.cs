@@ -94,7 +94,11 @@ public static class IslandLayoutLoader
                 }
             }
 
-            TerrainGrader.ApplyToTerrainWorld(terrain, effectivePads, rebuildTextures: needTextures);
+            TerrainGrader.ApplyToTerrainWorld(
+                terrain,
+                effectivePads,
+                rebuildTextures: needTextures,
+                roadSegments: compiledNetworks?.RoadSegments);
         }
 
         var reg = EnsureRegistry(terrain, parent);
@@ -260,7 +264,16 @@ public static class IslandLayoutLoader
         if (instantiateVisuals && parent != null && GodotObject.IsInstanceValid(parent))
         {
             if (layout.ReplaceAllProceduralSites && parent is not SitePlaceholders)
+            {
                 SiteAssetHooks.ClearAllHooks();
+                var sp = parent.GetNodeOrNull<SitePlaceholders>("SitePlaceholders");
+                if (sp == null)
+                {
+                    foreach (Node ch in parent.GetChildren())
+                        if (ch is SitePlaceholders found) { sp = found; break; }
+                }
+                sp?.HideProceduralBuildings();
+            }
             InstantiateVisuals(layout, terrain, parent, result.BuildingSites, result.SpawnedVisuals);
             if (terrain != null)
                 terrain.HasInstantiatedLayoutVisuals = true;
@@ -301,7 +314,8 @@ public static class IslandLayoutLoader
             var entry = IslandAssetCatalog.Resolve(b.AssetPath);
             SiteRole role = b.EffectiveSiteRole(entry);
             float y = ResolveBuildingY(b, entry, heightAt);
-            Vector3 worldPos = new(b.Position.X, y, b.Position.Z);
+            float visualLift = (entry.Domain == PlacementDomain.Land && MathF.Max(entry.FootprintSize.X, entry.FootprintSize.Y) >= 5f) ? 0.04f : 0f;
+            Vector3 worldPos = new(b.Position.X, y + visualLift, b.Position.Z);
             Basis basis = new(Vector3.Up, Mathf.DegToRad(b.YawDeg));
 
             Node3D node = SiteAssetHooks.InstantiateAsset(entry.AssetPath, worldPos, basis, entry.VisibilityRangeEndM);
@@ -320,8 +334,54 @@ public static class IslandLayoutLoader
 
             string nodeName = SanitizeNodeName(!string.IsNullOrWhiteSpace(b.Id) ? b.Id : $"{entry.Id}_{i + 1}");
             node.Name = nodeName;
+            InfrastructureMeshBuilder.StripBuiltInGroundSlab(node, entry.Id);
             root.AddChild(node);
             outVisuals?.Add(node);
+
+            if (entry.Domain == PlacementDomain.Land)
+            {
+                Vector2 pos2 = new(worldPos.X, worldPos.Z);
+                terrain?.ClearTreesInObb(pos2, entry.HalfExtents + new Vector2(3f, 3f), b.YawDeg);
+                bool onSurfacePad = SurfacePadMeshBuilder.IsPointCoveredBySurfacePad(pos2, layout.SurfacePads);
+                if (MathF.Max(entry.FootprintSize.X, entry.FootprintSize.Y) >= 5f)
+                {
+                    bool frontOnly = entry.Id.Contains("ammo_igloo", StringComparison.OrdinalIgnoreCase);
+                    var apron = InfrastructureMeshBuilder.BuildBuildingGravelAoApron(
+                        pos2,
+                        entry.FootprintSize,
+                        b.YawDeg,
+                        heightAt,
+                        frontEntranceOnly: frontOnly,
+                        surfacePads: layout.SurfacePads);
+                    if (apron != null)
+                    {
+                        apron.Name = $"{nodeName}_GravelAo";
+                        apron.TopLevel = true;
+                        node.AddChild(apron);
+                    }
+                    if (onSurfacePad || frontOnly)
+                    {
+                        var ao = InfrastructureMeshBuilder.BuildBuildingContactAoOnly(pos2, entry.FootprintSize, b.YawDeg, heightAt, onSurfacePad);
+                        if (ao != null)
+                        {
+                            ao.Name = $"{nodeName}_ContactAo";
+                            ao.TopLevel = true;
+                            node.AddChild(ao);
+                        }
+                    }
+                }
+                else
+                {
+                    // Small poles, lighthouses, props on land still receive grounded Contact AO
+                    var ao = InfrastructureMeshBuilder.BuildBuildingContactAoOnly(pos2, entry.FootprintSize, b.YawDeg, heightAt, onSurfacePad);
+                    if (ao != null)
+                    {
+                        ao.Name = $"{nodeName}_ContactAo";
+                        ao.TopLevel = true;
+                        node.AddChild(ao);
+                    }
+                }
+            }
 
             TheaterSite site = null;
             if (buildingSiteMap == null || !buildingSiteMap.TryGetValue(b, out site))
@@ -340,20 +400,127 @@ public static class IslandLayoutLoader
             }
         }
 
-        // Instantiate modular network tiles (roads, power lines, fences, piers/quays, breakwaters, runways)
+        // Instantiate unified tile-grid foundation surface pads (Concrete / Tarmac / Gravel / Dirt)
+        if (layout.SurfacePads != null && layout.SurfacePads.Count > 0)
+        {
+            foreach (var sp in layout.SurfacePads)
+                if (sp != null) terrain?.ClearTreesInObb(sp.Center, sp.HalfExtents + new Vector2(2f, 2f), sp.YawDeg);
+            var surfNode = SurfacePadMeshBuilder.BuildSurfacePadsNode(layout.SurfacePads, heightAt);
+            root.AddChild(surfNode);
+            outVisuals?.Add(surfNode);
+        }
+
+        // Instantiate modular network tiles (roads & fences as continuous welded terrain-conforming ribbons;
+        // power wires as pole-matched catenary meshes; piers/quays/breakwaters/runways/poles as glTF assets)
         if (layout.Networks.Count > 0)
         {
             var compiled = NetworkBuilder.CompileNetworks(layout.Networks, heightAt);
+            if (compiled.RoadSegments.Count > 0)
+            {
+                foreach (var rs in compiled.RoadSegments)
+                    terrain?.ClearTreesAlongSegment(rs.A, rs.B, rs.HalfWidth + 4.5f);
+                var roadNetNode = RoadRibbonMeshBuilder.BuildRoadNetworkNode(compiled.RoadSegments, heightAt);
+                root.AddChild(roadNetNode);
+                outVisuals?.Add(roadNetNode);
+            }
+
+            bool hasFences = false, hasPower = false;
+            foreach (var n in layout.Networks)
+            {
+                if (n?.Kind == NetworkKind.PerimeterFence) hasFences = true;
+                else if (n?.Kind == NetworkKind.PowerLine) hasPower = true;
+            }
+            if (hasFences)
+            {
+                var fenceNode = InfrastructureMeshBuilder.BuildFenceNetworkNode(layout.Networks, compiled.RoadSegments, heightAt);
+                root.AddChild(fenceNode);
+                outVisuals?.Add(fenceNode);
+            }
+            if (hasPower)
+            {
+                var wireNode = InfrastructureMeshBuilder.BuildPowerWiresNode(layout.Networks, heightAt, layout.Buildings);
+                root.AddChild(wireNode);
+                outVisuals?.Add(wireNode);
+            }
+
+            // Collect standalone placed power building positions so network power lines never duplicate a pole on top of one
+            var standalonePowerPositions = new List<Vector2>();
+            foreach (var b in layout.Buildings)
+            {
+                if (b == null) continue;
+                string bid = IslandAssetCatalog.Resolve(b.AssetPath).Id;
+                if (bid.Contains("power_", StringComparison.OrdinalIgnoreCase) || bid.Contains("diesel_generator", StringComparison.OrdinalIgnoreCase))
+                    standalonePowerPositions.Add(new Vector2(b.Position.X, b.Position.Z));
+            }
+
             for (int i = 0; i < compiled.Tiles.Count; i++)
             {
                 var tile = compiled.Tiles[i];
+                if (tile.NetworkKind is NetworkKind.AsphaltRoad or NetworkKind.DirtRoad or NetworkKind.Taxiway or NetworkKind.IslandRoad)
+                    continue;
+                if (tile.NetworkKind == NetworkKind.PerimeterFence && tile.AssetPath != NetworkBuilder.CheckpointGate)
+                    continue;
+                if (tile.NetworkKind == NetworkKind.PowerLine && tile.IsSpan)
+                    continue;
+                if (tile.NetworkKind == NetworkKind.PowerLine && !tile.IsSpan)
+                {
+                    Vector2 tp = new(tile.Position.X, tile.Position.Z);
+                    bool dupOnBuilding = false;
+                    for (int sp = 0; sp < standalonePowerPositions.Count; sp++)
+                        if (standalonePowerPositions[sp].DistanceTo(tp) <= 4.5f) { dupOnBuilding = true; break; }
+                    if (dupOnBuilding) continue;
+                }
+
                 var entry = IslandAssetCatalog.Resolve(tile.AssetPath);
-                Basis basis = new(Vector3.Up, Mathf.DegToRad(tile.YawDeg));
+                Basis basis = tile.BuildBasis();
                 Node3D node = SiteAssetHooks.InstantiateAsset(entry.AssetPath, tile.Position, basis, entry.VisibilityRangeEndM);
                 if (node == null) continue;
+                if (MathF.Abs(tile.LengthScale - 1f) > 0.002f)
+                    node.Scale = new Vector3(1f, 1f, tile.LengthScale);
                 node.Name = SanitizeNodeName($"net_{entry.Id}_{i + 1}");
                 root.AddChild(node);
                 outVisuals?.Add(node);
+
+                // Match standalone HV pylons & distribution poles with gravel/AO pads
+                if (tile.AssetPath == NetworkBuilder.PowerTowerHv)
+                {
+                    Vector2 tp2 = new(tile.Position.X, tile.Position.Z);
+                    bool onPad = SurfacePadMeshBuilder.IsPointCoveredBySurfacePad(tp2, layout.SurfacePads);
+                    var apron = InfrastructureMeshBuilder.BuildBuildingGravelAoApron(
+                        tp2,
+                        entry.FootprintSize,
+                        tile.YawDeg,
+                        heightAt,
+                        surfacePads: layout.SurfacePads);
+                    if (apron != null)
+                    {
+                        apron.Name = $"{node.Name}_GravelAo";
+                        apron.TopLevel = true;
+                        node.AddChild(apron);
+                    }
+                    if (onPad)
+                    {
+                        var ao = InfrastructureMeshBuilder.BuildBuildingContactAoOnly(tp2, entry.FootprintSize, tile.YawDeg, heightAt, true);
+                        if (ao != null)
+                        {
+                            ao.Name = $"{node.Name}_ContactAo";
+                            ao.TopLevel = true;
+                            node.AddChild(ao);
+                        }
+                    }
+                }
+                else if (tile.AssetPath == NetworkBuilder.PowerPoleDist)
+                {
+                    Vector2 tp2 = new(tile.Position.X, tile.Position.Z);
+                    bool onPad = SurfacePadMeshBuilder.IsPointCoveredBySurfacePad(tp2, layout.SurfacePads);
+                    var ao = InfrastructureMeshBuilder.BuildBuildingContactAoOnly(tp2, entry.FootprintSize, tile.YawDeg, heightAt, onPad);
+                    if (ao != null)
+                    {
+                        ao.Name = $"{node.Name}_ContactAo";
+                        ao.TopLevel = true;
+                        node.AddChild(ao);
+                    }
+                }
 
                 ulong hookSeed = SiteAssetHooks.MakeSeed(seed, $"net:{node.Name}", i + 1);
                 SiteAssetHooks.BindAssetHooks(node, null, hookSeed, entry.DefaultBeaconColor, node.Name);
@@ -381,7 +548,8 @@ public static class IslandLayoutLoader
             : TerrainWorld.SampleGroundHeight;
 
         float y = ResolveBuildingY(b, entry, heightAt);
-        Vector3 worldPos = new(b.Position.X, y, b.Position.Z);
+        float visualLift = (entry.Domain == PlacementDomain.Land && MathF.Max(entry.FootprintSize.X, entry.FootprintSize.Y) >= 5f) ? 0.04f : 0f;
+        Vector3 worldPos = new(b.Position.X, y + visualLift, b.Position.Z);
         Basis basis = new(Vector3.Up, Mathf.DegToRad(b.YawDeg));
 
         var visRoot = parent.GetNodeOrNull<Node3D>(VisualsNodeName);
@@ -396,7 +564,54 @@ public static class IslandLayoutLoader
 
         string nodeName = SanitizeNodeName(!string.IsNullOrWhiteSpace(b.Id) ? b.Id : entry.Id);
         node.Name = nodeName;
+        InfrastructureMeshBuilder.StripBuiltInGroundSlab(node, entry.Id);
         visRoot.AddChild(node);
+
+        if (entry.Domain == PlacementDomain.Land)
+        {
+            Vector2 pos2 = new(worldPos.X, worldPos.Z);
+            terrain?.ClearTreesInObb(pos2, entry.HalfExtents + new Vector2(3f, 3f), b.YawDeg);
+            bool onSurfacePad = SurfacePadMeshBuilder.IsPointCoveredBySurfacePad(pos2, layout?.SurfacePads);
+            if (MathF.Max(entry.FootprintSize.X, entry.FootprintSize.Y) >= 5f)
+            {
+                bool frontOnly = entry.Id.Contains("ammo_igloo", StringComparison.OrdinalIgnoreCase);
+                if (!frontOnly && !onSurfacePad)
+                    TerrainGrader.PaintBuildingGravelMaskIncremental(terrain, pos2, entry.HalfExtents, b.YawDeg, marginM: 8f);
+                var apron = InfrastructureMeshBuilder.BuildBuildingGravelAoApron(
+                    pos2,
+                    entry.FootprintSize,
+                    b.YawDeg,
+                    heightAt,
+                    frontEntranceOnly: frontOnly,
+                    surfacePads: layout?.SurfacePads);
+                if (apron != null)
+                {
+                    apron.Name = $"{nodeName}_GravelAo";
+                    apron.TopLevel = true;
+                    node.AddChild(apron);
+                }
+                if (onSurfacePad || frontOnly)
+                {
+                    var ao = InfrastructureMeshBuilder.BuildBuildingContactAoOnly(pos2, entry.FootprintSize, b.YawDeg, heightAt, onSurfacePad);
+                    if (ao != null)
+                    {
+                        ao.Name = $"{nodeName}_ContactAo";
+                        ao.TopLevel = true;
+                        node.AddChild(ao);
+                    }
+                }
+            }
+            else
+            {
+                var ao = InfrastructureMeshBuilder.BuildBuildingContactAoOnly(pos2, entry.FootprintSize, b.YawDeg, heightAt, onSurfacePad);
+                if (ao != null)
+                {
+                    ao.Name = $"{nodeName}_ContactAo";
+                    ao.TopLevel = true;
+                    node.AddChild(ao);
+                }
+            }
+        }
 
         // Register or bind matching TheaterSite COG
         var reg = EnsureRegistry(terrain, parent);

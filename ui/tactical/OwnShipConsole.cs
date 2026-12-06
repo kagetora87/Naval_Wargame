@@ -1030,6 +1030,12 @@ public partial class OwnShipConsole : PanelContainer
             _heloInfoBox.Visible = false;
             _nmesisControlBox.Visible = false;
             _jltvControlBox.Visible = true;
+            if (_emconBarBox != null) _emconBarBox.Visible = false;
+            if (_airbaseDeckBox != null) _airbaseDeckBox.Visible = false;
+            if (_btnNulkaFire != null) _btnNulkaFire.Visible = false;
+            if (_fightHurtBox != null) _fightHurtBox.Visible = false;
+            if (_acousticStripBox != null) _acousticStripBox.Visible = false;
+            if (_buoyStripBox != null) _buoyStripBox.Visible = false;
             _btnAircraft.Visible = false;
             _btnHeloShutdown.Visible = false;
             _btnPatrolBox.Visible = false;
@@ -1093,6 +1099,12 @@ public partial class OwnShipConsole : PanelContainer
             _doctrineControlBox.Visible = false;
             _heloInfoBox.Visible = false;
             _nmesisControlBox.Visible = true;
+            if (_emconBarBox != null) _emconBarBox.Visible = false;
+            if (_airbaseDeckBox != null) _airbaseDeckBox.Visible = false;
+            if (_btnNulkaFire != null) _btnNulkaFire.Visible = false;
+            if (_fightHurtBox != null) _fightHurtBox.Visible = false;
+            if (_acousticStripBox != null) _acousticStripBox.Visible = false;
+            if (_buoyStripBox != null) _buoyStripBox.Visible = false;
             _btnAircraft.Visible = false;
             _btnHeloShutdown.Visible = false;
             _btnPatrolBox.Visible = false;

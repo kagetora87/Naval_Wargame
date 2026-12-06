@@ -80,6 +80,7 @@ public partial class NtdsOverlay : Control
     public event Action<int, Vector3> WaypointDragged;
     public event Action<int> WaypointRemoved;
     public event Action RightClicked;
+    public event Action<Vector2> MapClicked;
 
     private const float PickRadiusPx = 24f;
     private const float WpPickRadiusPx = 18f;
@@ -242,6 +243,10 @@ public partial class NtdsOverlay : Control
                     else if (hitVehicles.Count > 0)
                         VehiclesBoxSelected?.Invoke(hitVehicles);
                     GetViewport().SetInputAsHandled();
+                }
+                else
+                {
+                    MapClicked?.Invoke(mb.Position);
                 }
                 return;
             }

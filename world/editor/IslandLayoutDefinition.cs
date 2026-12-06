@@ -96,6 +96,8 @@ public enum NetworkKind
     PierQuay,
     Breakwater,
     Runway,
+    Taxiway,
+    IslandRoad,
 }
 
 /// <summary>Polyline specification for drag-to-build modular networks (roads, power, fences, piers, breakwaters, runways).</summary>
@@ -107,6 +109,9 @@ public sealed class NetworkPolylineSpec
     public bool Closed;
     public bool UseHvTowers;
     public bool IsQuay;
+    public bool NoEndcap;
+    public bool Flipped;
+    public bool WiresOnly;
     public int Side = -1;
     public string SiteName = "";
 
@@ -118,6 +123,9 @@ public sealed class NetworkPolylineSpec
         Closed = Closed,
         UseHvTowers = UseHvTowers,
         IsQuay = IsQuay,
+        NoEndcap = NoEndcap,
+        Flipped = Flipped,
+        WiresOnly = WiresOnly,
         Side = Side,
         SiteName = SiteName,
     };
@@ -144,6 +152,37 @@ public sealed class StampPlacementSpec
 /// Portable JSON override layered on top of a procedural <see cref="BaseMapSeed"/> island map
 /// without mutating base seed heightmap caches.
 /// </summary>
+public enum SurfacePadKind
+{
+    ConcreteApron,
+    BaseTarmac,
+    CompactedGravel,
+    HardpackDirt,
+}
+
+/// <summary>Player-placed ground surface foundation pad rendered on a unified 4 m tile grid.</summary>
+public sealed class SurfacePadSpec
+{
+    public string Id = "";
+    public SurfacePadKind Kind = SurfacePadKind.ConcreteApron;
+    public Vec2Spec Center;
+    public Vec2Spec HalfExtents = new(12f, 12f);
+    public float YawDeg;
+    public float TargetHeight;
+    public string PadGradeId = "";
+
+    public SurfacePadSpec Clone() => new()
+    {
+        Id = Id,
+        Kind = Kind,
+        Center = Center,
+        HalfExtents = HalfExtents,
+        YawDeg = YawDeg,
+        TargetHeight = TargetHeight,
+        PadGradeId = PadGradeId,
+    };
+}
+
 public sealed class IslandLayoutDefinition
 {
     public const int CurrentSchemaVersion = 1;
@@ -165,6 +204,7 @@ public sealed class IslandLayoutDefinition
     public bool ReplaceAllProceduralSites = true;
     public List<int> OverriddenLandmasses = new();
     public List<PadGrade> PadGrades = new();
+    public List<SurfacePadSpec> SurfacePads = new();
     public List<NetworkPolylineSpec> Networks = new();
     public List<PlacedBuildingSpec> Buildings = new();
     public List<StampPlacementSpec> Stamps = new();
@@ -228,6 +268,24 @@ public sealed class IslandLayoutDefinition
         }
     }
 
+    public string NextSurfacePadId()
+    {
+        while (true)
+        {
+            string candidate = $"surf_{_nextIdSeq++}";
+            bool exists = false;
+            foreach (var s in SurfacePads)
+            {
+                if (string.Equals(s?.Id, candidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    exists = true;
+                    break;
+                }
+            }
+            if (!exists) return candidate;
+        }
+    }
+
     public IslandLayoutDefinition Clone()
     {
         var copy = new IslandLayoutDefinition
@@ -242,6 +300,8 @@ public sealed class IslandLayoutDefinition
         };
         foreach (var p in PadGrades)
             if (p != null) copy.PadGrades.Add(p.Clone());
+        foreach (var sp in SurfacePads)
+            if (sp != null) copy.SurfacePads.Add(sp.Clone());
         foreach (var n in Networks)
             if (n != null) copy.Networks.Add(n.Clone());
         foreach (var b in Buildings)
@@ -261,6 +321,7 @@ public sealed class IslandLayoutDefinition
         var def = JsonSerializer.Deserialize<IslandLayoutDefinition>(json, JsonOpts) ?? new IslandLayoutDefinition();
         def.OverriddenLandmasses ??= new List<int>();
         def.PadGrades ??= new List<PadGrade>();
+        def.SurfacePads ??= new List<SurfacePadSpec>();
         def.Networks ??= new List<NetworkPolylineSpec>();
         def.Buildings ??= new List<PlacedBuildingSpec>();
         def.Stamps ??= new List<StampPlacementSpec>();
@@ -275,6 +336,12 @@ public sealed class IslandLayoutDefinition
             var p = PadGrades[i];
             if (p != null && string.IsNullOrWhiteSpace(p.Id))
                 p.Id = NextPadId();
+        }
+        for (int i = 0; i < SurfacePads.Count; i++)
+        {
+            var sp = SurfacePads[i];
+            if (sp != null && string.IsNullOrWhiteSpace(sp.Id))
+                sp.Id = NextSurfacePadId();
         }
         for (int i = 0; i < Buildings.Count; i++)
         {

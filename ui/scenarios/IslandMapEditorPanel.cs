@@ -7,6 +7,7 @@ using NavalWargame.World;
 using NavalWargame.World.Editor;
 using NavalWargame.World.Scenarios;
 using NavalWargame.World.Theater;
+using NavalWargame.Ui.Tactical;
 using S = NavalWargame.Ui.Tactical.TacticalStyle;
 
 namespace NavalWargame.Ui.Scenarios;
@@ -29,6 +30,7 @@ public partial class IslandMapEditorPanel : Control
         Buildings = 1,
         Nature = 2,
         Military = 3,
+        Surfaces = 4,
     }
 
     public enum FactionFilter
@@ -46,6 +48,7 @@ public partial class IslandMapEditorPanel : Control
         Network = 2,
         Stamp = 3,
         Bulldoze = 4,
+        SurfacePad = 5,
     }
 
     public sealed class PaletteItem
@@ -58,6 +61,8 @@ public partial class IslandMapEditorPanel : Control
         public NetworkKind NetworkKind { get; init; }
         public bool NetworkUseHv { get; init; }
         public bool NetworkIsQuay { get; init; }
+        public bool NetworkNoEndcap { get; init; }
+        public SurfacePadKind SurfaceKind { get; init; }
         public string StampId { get; init; } = "";
         public bool IsNeutralOnly { get; init; }
         public Color AccentColor { get; init; } = S.Friendly;
@@ -78,11 +83,22 @@ public partial class IslandMapEditorPanel : Control
 
     public bool SnapEnabled { get; private set; } = true;
     public bool CurbSnapEnabled { get; private set; } = true;
-    public float AngleSnapStepDeg { get; private set; } = 15f; // cycles 15 -> 90 -> 0
+    public float AngleSnapStepDeg { get; private set; } = 0f; // FREE by default; cycles FREE -> 15 -> 90
     public bool AutoFlattenEnabled { get; private set; } = true;
     public bool BulldozeMode { get; private set; }
+    public bool CurvedMode { get; private set; }
+    public bool FlipSide { get; private set; }
 
     public int CachedThumbnailCount => _thumbCache.Count;
+    public BuildingCard BuildingCard { get; private set; }
+
+    public static Texture2D GetCachedThumbnail(string assetPath, Color accent)
+    {
+        if (!string.IsNullOrWhiteSpace(assetPath) && _thumbCache.TryGetValue(assetPath, out var cached) && cached != null)
+            return cached;
+        string key = string.IsNullOrWhiteSpace(assetPath) ? "building" : IslandAssetCatalog.Resolve(assetPath).Id;
+        return BuildFallbackThumbnail(key, accent);
+    }
 
     public event Action<string, IslandLayoutDefinition> LayoutSaved;
     public event Action<string> StatusChanged;
@@ -95,7 +111,7 @@ public partial class IslandMapEditorPanel : Control
     private static readonly Dictionary<string, Texture2D> _thumbCache = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly List<PaletteItem> _items = new();
-    private readonly Button[] _tabBtns = new Button[4];
+    private readonly Button[] _tabBtns = new Button[5];
     private readonly Button[] _factionBtns = new Button[4];
     private readonly Dictionary<string, Button> _cardButtons = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, TextureRect> _cardThumbRects = new(StringComparer.OrdinalIgnoreCase);
@@ -111,8 +127,16 @@ public partial class IslandMapEditorPanel : Control
     private PanelContainer _tooltipPanel;
     private Label _tooltipLbl;
 
-    private Button _btnSnap, _btnCurb, _btnAngle, _btnFlatten, _btnBulldoze, _btnUndo, _btnRedo;
+    private Button _btnSnap, _btnCurb, _btnAngle, _btnCurveMode, _btnFlip, _btnFlatten, _btnBulldoze, _btnUndo, _btnRedo;
     private bool _freeRotateActive;
+
+    private enum NetworkChainState { Idle, HasStart, HasControl }
+    private NetworkChainState _chainState = NetworkChainState.Idle;
+    private Vector3 _chainStartWorld;
+    private Vector3 _chainControlWorld;
+    private Vector2 _lastMouseScreenPos;
+    private bool _placingSurfacePad;
+    private Vector3 _surfaceAnchorWorld;
 
     // 3D Ghost & network drag preview nodes
     private Node3D _ghostRoot;
@@ -193,6 +217,31 @@ public partial class IslandMapEditorPanel : Control
             if (loaded != null)
                 Layout = loaded;
         }
+
+        // Import original map seed buildings into Layout.Buildings so they behave 100% identically
+        // to editor-placed buildings (Building Cards, rotate/delete, surface-pad gravel clipping).
+        if (Layout.Buildings.Count == 0 && Terrain?.ProceduralBuildings != null && Terrain.ProceduralBuildings.Count > 0)
+        {
+            foreach (var pb in Terrain.ProceduralBuildings)
+            {
+                if (pb == null) continue;
+                Layout.Buildings.Add(new PlacedBuildingSpec
+                {
+                    Id = string.IsNullOrWhiteSpace(pb.Id) ? Layout.NextBuildingId() : pb.Id,
+                    AssetPath = pb.AssetPath,
+                    Position = pb.Position,
+                    YawDeg = pb.YawDeg,
+                    Scale = pb.Scale,
+                    SiteRole = pb.SiteRole,
+                    Side = pb.Side,
+                    SiteName = pb.SiteName,
+                    Landmass = pb.Landmass,
+                    LockExplicitY = pb.LockExplicitY,
+                });
+            }
+            Layout.ReplaceAllProceduralSites = true;
+            ApplyLayoutLive(skipTerrainRegrade: true);
+        }
     }
 
     public void ResetLayout(int mapSeed = 11, string layoutId = "custom_island_layout")
@@ -211,7 +260,7 @@ public partial class IslandMapEditorPanel : Control
     public void SelectTab(PaletteTab tab)
     {
         ActiveTab = tab;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < _tabBtns.Length; i++)
         {
             bool active = i == (int)tab;
             if (_tabBtns[i] != null)
@@ -260,6 +309,8 @@ public partial class IslandMapEditorPanel : Control
         ActiveTool = item;
         BulldozeMode = item?.Kind == ToolKind.Bulldoze;
         _draggingNetwork = false;
+        _chainState = NetworkChainState.Idle;
+        _placingSurfacePad = false;
         HighlightSelectedCard();
         RefreshToolbarState();
 
@@ -269,9 +320,16 @@ public partial class IslandMapEditorPanel : Control
             HideTooltip();
             EmitStatus("Tool cleared (Right-click).");
         }
+        else if (item.Kind == ToolKind.Network)
+        {
+            string modeHint = SupportsCurve(item.NetworkKind)
+                ? $"Mode: {(CurvedMode ? "CURVED (3-click)" : "STRAIGHT (click-to-chain)")} · C toggle curve · F flip side · Right-click finish chain"
+                : "Click points to chain · F flip side · Right-click finish chain";
+            EmitStatus($"Selected: {item.Label} ({modeHint})");
+        }
         else
         {
-            EmitStatus($"Selected: {item.Label} (Left-click{(item.Kind == ToolKind.Network ? " + drag" : "")} to place · R/Shift+R or Shift+Wheel rotate · Right-click cancel)");
+            EmitStatus($"Selected: {item.Label} (Left-click to place · R/Shift+R or Shift+Wheel rotate · F flip · Right-click cancel)");
         }
     }
 
@@ -293,7 +351,7 @@ public partial class IslandMapEditorPanel : Control
         {
             float targetY = TerrainGrader.ComputeAutoTargetHeight(entry, new Vector2(finalPos.X, finalPos.Z), finalYaw, heightAt);
             finalPos.Y = targetY;
-            pad = TerrainGrader.CreatePadForBuilding(entry, new Vector2(finalPos.X, finalPos.Z), finalYaw, targetY, padMarginM: 8f, id: Layout.NextPadId());
+            pad = TerrainGrader.CreatePadForBuilding(entry, new Vector2(finalPos.X, finalPos.Z), finalYaw, targetY, padMarginM: 14f, id: Layout.NextPadId());
         }
 
         int side = sideOverride ?? (entry.DefaultSiteRole == SiteRole.Civilian ? -1 : ActivePlacementSide);
@@ -354,12 +412,13 @@ public partial class IslandMapEditorPanel : Control
         return true;
     }
 
-    /// <summary>Programmatically commits a dragged network segment onto the layout and rebuilds live roads.</summary>
-    public NetworkDragResult CommitNetworkDrag(NetworkKind kind, Vector3 start, Vector3 end, bool? snap15Override = null, bool useHv = false, bool isQuay = false)
+    /// <summary>Programmatically commits a dragged or click-chained network segment onto the layout and rebuilds live roads.</summary>
+    public NetworkDragResult CommitNetworkDrag(NetworkKind kind, Vector3 start, Vector3 end, bool? snap15Override = null, bool useHv = false, bool isQuay = false, bool noEndcap = false, bool flipped = false, bool freeLength = false, bool wiresOnly = false)
     {
         Func<Vector2, float> heightAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
         var compiled = Layout.Networks.Count > 0 ? NetworkBuilder.CompileNetworks(Layout.Networks, heightAt) : null;
         bool snap15 = snap15Override ?? (AngleSnapStepDeg > 0f);
+        var sockets = GetSocketsForKind(compiled, kind);
 
         var drag = NetworkBuilder.SolveDrag(
             kind,
@@ -367,21 +426,119 @@ public partial class IslandMapEditorPanel : Control
             end,
             snap15,
             heightAt,
-            SnapEnabled ? compiled?.RoadSockets : null,
+            SnapEnabled ? sockets : null,
             useHv,
             isQuay,
-            ActivePlacementSide);
+            ActivePlacementSide,
+            noEndcap: noEndcap,
+            flipped: flipped,
+            freeLength: freeLength,
+            wiresOnly: wiresOnly);
 
+        CommitSolvedNetwork(drag, kind);
+        EmitStatus($"Built {kind}: {drag.LengthM:0} m ({drag.TileCount} tiles).");
+        return drag;
+    }
+
+    /// <summary>Commits a Cities: Skylines-style curved quadratic Bézier network segment onto the layout.</summary>
+    public NetworkDragResult CommitCurvedNetwork(NetworkKind kind, Vector3 start, Vector3 control, Vector3 end, bool useHv = false, bool isQuay = false, bool noEndcap = false, bool flipped = false)
+    {
+        Func<Vector2, float> heightAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
+        var compiled = Layout.Networks.Count > 0 ? NetworkBuilder.CompileNetworks(Layout.Networks, heightAt) : null;
+        var sockets = GetSocketsForKind(compiled, kind);
+
+        var drag = NetworkBuilder.SolveCurve(
+            kind,
+            start,
+            control,
+            end,
+            heightAt,
+            SnapEnabled ? sockets : null,
+            useHv,
+            isQuay,
+            ActivePlacementSide,
+            noEndcap: noEndcap,
+            flipped: flipped);
+
+        CommitSolvedNetwork(drag, kind);
+        EmitStatus($"Built curved {kind}: {drag.LengthM:0} m ({drag.Polyline.Points.Count - 1} segments).");
+        return drag;
+    }
+
+    private void CommitSolvedNetwork(NetworkDragResult drag, NetworkKind kind)
+    {
         drag.Polyline.Id = Layout.NextNetworkId();
         UndoStack.Execute(new AddNetworkCommand(drag.Polyline, drag.GeneratedPads), Layout);
         if (Terrain != null && GodotObject.IsInstanceValid(Terrain))
         {
             foreach (var p in drag.GeneratedPads)
                 TerrainGrader.ApplyPadToTerrainWorldIncremental(Terrain, p);
+            if (IsRibbonRoadKind(kind))
+            {
+                float halfW = GetRoadHalfWidth(kind);
+                for (int i = 0; i < drag.Polyline.Points.Count - 1; i++)
+                {
+                    Vector3 pa = drag.Polyline.Points[i];
+                    Vector3 pb = drag.Polyline.Points[i + 1];
+                    Vector2 a2 = new(pa.X, pa.Z);
+                    Vector2 b2 = new(pb.X, pb.Z);
+                    TerrainGrader.ApplyRoadbedToTerrainWorldIncremental(
+                        Terrain,
+                        a2,
+                        b2,
+                        halfW + 1.0f,
+                        blendWidth: 7.0f);
+                    Terrain.ClearTreesAlongSegment(a2, b2, halfW + 4.5f);
+                }
+            }
             ApplyLayoutLive(skipTerrainRegrade: true);
         }
-        EmitStatus($"Built {kind}: {drag.LengthM:0} m ({drag.TileCount} tiles).");
-        return drag;
+    }
+
+    private static bool IsRibbonRoadKind(NetworkKind kind) =>
+        kind is NetworkKind.AsphaltRoad or NetworkKind.DirtRoad or NetworkKind.Taxiway or NetworkKind.IslandRoad;
+
+    private static bool SupportsCurve(NetworkKind kind) =>
+        kind is NetworkKind.AsphaltRoad or NetworkKind.DirtRoad or NetworkKind.Taxiway or NetworkKind.IslandRoad
+            or NetworkKind.PerimeterFence or NetworkKind.Breakwater or NetworkKind.PierQuay;
+
+    private static float GetRoadHalfWidth(NetworkKind kind) => kind switch
+    {
+        NetworkKind.DirtRoad => SnapEngine.DefaultDirtRoadHalfWidthM,
+        NetworkKind.Taxiway => NetworkBuilder.TaxiwayHalfWidthM,
+        _ => SnapEngine.DefaultAsphaltRoadHalfWidthM,
+    };
+
+    private IReadOnlyList<Vector3> GetSocketsForKind(CompiledNetworkSet compiled, NetworkKind kind)
+    {
+        if (kind == NetworkKind.PerimeterFence)
+        {
+            var list = new List<Vector3>();
+            if (compiled?.FenceSockets != null)
+                list.AddRange(compiled.FenceSockets);
+            // Snap security fences cleanly to the left & right ends of placed Security Gates (checkpoint_gate)
+            if (Layout?.Buildings != null)
+            {
+                Func<Vector2, float> hAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
+                foreach (var b in Layout.Buildings)
+                {
+                    if (b == null) continue;
+                    string id = IslandAssetCatalog.Resolve(b.AssetPath).Id;
+                    if (!id.Contains("checkpoint_gate", StringComparison.OrdinalIgnoreCase)) continue;
+                    TerrainGrader.LocalAxesXZ(b.YawDeg, out Vector2 ax, out _);
+                    Vector2 c = new(b.Position.X, b.Position.Z);
+                    Vector2 left = c - ax * 8.5f;
+                    Vector2 right = c + ax * 8.5f;
+                    list.Add(new Vector3(left.X, hAt(left), left.Y));
+                    list.Add(new Vector3(right.X, hAt(right), right.Y));
+                }
+            }
+            return list;
+        }
+        if (compiled == null) return null;
+        return kind is NetworkKind.PierQuay or NetworkKind.Breakwater
+            ? compiled.WaterlineSockets
+            : compiled.RoadSockets;
     }
 
     /// <summary>Saves the active layout to <c>user://layouts/&lt;name&gt;.json</c> and binds it to <see cref="BoundDraft"/>.</summary>
@@ -544,8 +701,60 @@ public partial class IslandMapEditorPanel : Control
     public override void _Input(InputEvent @event)
     {
         if (!Visible || !IsVisibleInTree()) return;
-        if (ActiveTool == null || ActiveTool.Kind is not (ToolKind.Asset or ToolKind.Stamp)) return;
+
+        // Keep Map Seed SpinBox from hijacking WASD camera controls:
+        // release focus whenever the user presses Escape or clicks outside the SpinBox.
+        if (_seedSpin != null && GodotObject.IsInstanceValid(_seedSpin))
+        {
+            var le = _seedSpin.GetLineEdit();
+            if (le != null && le.HasFocus())
+            {
+                if (@event is InputEventKey ek && ek.Pressed && ek.Keycode == Key.Escape)
+                {
+                    ReleaseSeedSpinFocus();
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+                if (@event is InputEventMouseButton emb && emb.Pressed)
+                {
+                    if (!_seedSpin.GetGlobalRect().HasPoint(emb.Position))
+                        ReleaseSeedSpinFocus();
+                }
+            }
+        }
+
+        if (ActiveTool == null || ActiveTool.Kind == ToolKind.None) return;
         if (GetViewport()?.GuiGetFocusOwner() is LineEdit or TextEdit) return;
+
+        // C key: toggle Straight <-> Curved placement mode for connectable networks
+        if (@event is InputEventKey cKey && cKey.Pressed && !cKey.Echo
+            && cKey.Keycode == Key.C && !cKey.CtrlPressed && !cKey.AltPressed
+            && ActiveTool.Kind == ToolKind.Network && SupportsCurve(ActiveTool.NetworkKind))
+        {
+            ToggleCurveMode();
+            if (_hasCursorWorld && _chainState != NetworkChainState.Idle)
+                UpdateNetworkDragGhost(_lastCursorWorld, _lastMouseScreenPos);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        // F key: flip non-symmetrical side (Breakwater / QuayWall) or flip asset 180°
+        if (@event is InputEventKey fKey && fKey.Pressed && !fKey.Echo
+            && fKey.Keycode == Key.F && !fKey.CtrlPressed && !fKey.AltPressed)
+        {
+            ToggleFlipSide();
+            if (ActiveTool.Kind == ToolKind.Network && _hasCursorWorld && _chainState != NetworkChainState.Idle)
+                UpdateNetworkDragGhost(_lastCursorWorld, _lastMouseScreenPos);
+            else if (ActiveTool.Kind is ToolKind.Asset or ToolKind.Stamp)
+            {
+                GhostYawDeg = SnapEngine.NormalizeYawDeg(GhostYawDeg + 180f);
+                if (_hasCursorWorld) SetGhostPreviewAt(_lastCursorWorld, GhostYawDeg);
+            }
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (ActiveTool.Kind is not (ToolKind.Asset or ToolKind.Stamp or ToolKind.SurfacePad)) return;
 
         // Shift + Mouse Wheel Up/Down: smooth CCW / CW rotation without zooming the camera
         if (@event is InputEventMouseButton mb && mb.Pressed && mb.ShiftPressed
@@ -555,7 +764,10 @@ public partial class IslandMapEditorPanel : Control
             float delta = mb.ButtonIndex == MouseButton.WheelUp ? 4f : -4f;
             GhostYawDeg = SnapEngine.NormalizeYawDeg(GhostYawDeg + delta);
             if (_hasCursorWorld)
-                SetGhostPreviewAt(_lastCursorWorld, GhostYawDeg);
+            {
+                if (ActiveTool.Kind == ToolKind.SurfacePad) UpdateSurfacePadGhost(_lastCursorWorld, mb.Position);
+                else SetGhostPreviewAt(_lastCursorWorld, GhostYawDeg);
+            }
             ShowTooltip($"YAW {GhostYawDeg:000}° · SMOOTH", S.RouteCyan);
             PositionTooltipNear(mb.Position);
             GetViewport().SetInputAsHandled();
@@ -571,7 +783,10 @@ public partial class IslandMapEditorPanel : Control
             float next = key.ShiftPressed ? GhostYawDeg + step : GhostYawDeg - step;
             GhostYawDeg = SnapEngine.NormalizeYawDeg(MathF.Round(next / step) * step);
             if (_hasCursorWorld)
-                SetGhostPreviewAt(_lastCursorWorld, GhostYawDeg);
+            {
+                if (ActiveTool.Kind == ToolKind.SurfacePad) UpdateSurfacePadGhost(_lastCursorWorld, _lastMouseScreenPos);
+                else SetGhostPreviewAt(_lastCursorWorld, GhostYawDeg);
+            }
             ShowTooltip($"YAW {GhostYawDeg:000}° ({step:0}°)", S.RouteCyan);
             GetViewport().SetInputAsHandled();
         }
@@ -608,11 +823,26 @@ public partial class IslandMapEditorPanel : Control
 
         if (@event is InputEventMouseMotion mm)
         {
+            _lastMouseScreenPos = mm.Position;
             if (ActiveTool == null || ActiveTool.Kind == ToolKind.None) return;
             if (TryRaycastTerrain(mm.Position, out Vector3 hit))
             {
-                if (_draggingNetwork && ActiveTool.Kind == ToolKind.Network)
-                    UpdateNetworkDragGhost(hit, mm.Position);
+                _lastCursorWorld = hit;
+                _hasCursorWorld = true;
+                if (ActiveTool.Kind == ToolKind.Network)
+                {
+                    if (_chainState != NetworkChainState.Idle)
+                        UpdateNetworkDragGhost(hit, mm.Position);
+                    else
+                    {
+                        ShowTooltip($"CLICK TO START {ActiveTool.Label.ToUpperInvariant()} · {(CurvedMode && SupportsCurve(ActiveTool.NetworkKind) ? "CURVED (C)" : "STRAIGHT (C)")}", S.RouteCyan);
+                        PositionTooltipNear(mm.Position);
+                    }
+                }
+                else if (ActiveTool.Kind == ToolKind.SurfacePad)
+                {
+                    UpdateSurfacePadGhost(hit, mm.Position);
+                }
                 else if (ActiveTool.Kind is ToolKind.Asset or ToolKind.Stamp)
                 {
                     SetGhostPreviewAt(hit);
@@ -624,11 +854,25 @@ public partial class IslandMapEditorPanel : Control
         {
             if (mb.ButtonIndex == MouseButton.Right && mb.Pressed)
             {
-                if (_draggingNetwork)
+                if (_chainState == NetworkChainState.HasControl)
                 {
+                    _chainState = NetworkChainState.HasStart;
+                    if (_hasCursorWorld) UpdateNetworkDragGhost(_lastCursorWorld, mb.Position);
+                }
+                else if (_chainState == NetworkChainState.HasStart)
+                {
+                    _chainState = NetworkChainState.Idle;
                     _draggingNetwork = false;
                     ClearGhostNodes();
                     HideTooltip();
+                    EmitStatus($"Chain ended · Click to start a new {ActiveTool?.Label ?? "network"} or Right-click again to cancel tool.");
+                }
+                else if (_placingSurfacePad)
+                {
+                    _placingSurfacePad = false;
+                    ClearGhostNodes();
+                    HideTooltip();
+                    EmitStatus("Cancelled surface pad sizing.");
                 }
                 else
                 {
@@ -638,16 +882,23 @@ public partial class IslandMapEditorPanel : Control
                 return;
             }
 
-            if (mb.ButtonIndex == MouseButton.Left && ActiveTool != null && ActiveTool.Kind != ToolKind.None)
+            if (mb.ButtonIndex == MouseButton.Left && mb.Pressed)
             {
                 if (!TryRaycastTerrain(mb.Position, out Vector3 hit)) return;
 
-                if (ActiveTool.Kind == ToolKind.Bulldoze && mb.Pressed)
+                if (ActiveTool == null || ActiveTool.Kind == ToolKind.None)
+                {
+                    if (InspectNearestAt(hit))
+                        GetViewport().SetInputAsHandled();
+                    return;
+                }
+
+                if (ActiveTool.Kind == ToolKind.Bulldoze)
                 {
                     BulldozeNearest(hit);
                     GetViewport().SetInputAsHandled();
                 }
-                else if (ActiveTool.Kind == ToolKind.Asset && mb.Pressed)
+                else if (ActiveTool.Kind == ToolKind.Asset)
                 {
                     SetGhostPreviewAt(hit);
                     if (_lastGhostValid)
@@ -656,30 +907,215 @@ public partial class IslandMapEditorPanel : Control
                         EmitStatus($"Blocked: {_lastGhostReason}");
                     GetViewport().SetInputAsHandled();
                 }
-                else if (ActiveTool.Kind == ToolKind.Stamp && mb.Pressed)
+                else if (ActiveTool.Kind == ToolKind.Stamp)
                 {
                     StampCompoundAt(ActiveTool.StampId, hit, GhostYawDeg);
                     GetViewport().SetInputAsHandled();
                 }
                 else if (ActiveTool.Kind == ToolKind.Network)
                 {
-                    if (mb.Pressed)
-                    {
-                        _draggingNetwork = true;
-                        _dragStartWorld = hit;
-                        UpdateNetworkDragGhost(hit, mb.Position);
-                    }
-                    else if (_draggingNetwork)
-                    {
-                        _draggingNetwork = false;
-                        ClearGhostNodes();
-                        HideTooltip();
-                        CommitNetworkDrag(ActiveTool.NetworkKind, _dragStartWorld, hit, null, ActiveTool.NetworkUseHv, ActiveTool.NetworkIsQuay);
-                    }
+                    HandleNetworkChainClick(hit, mb.Position);
+                    GetViewport().SetInputAsHandled();
+                }
+                else if (ActiveTool.Kind == ToolKind.SurfacePad)
+                {
+                    HandleSurfacePadClick(hit, mb.Position);
                     GetViewport().SetInputAsHandled();
                 }
             }
         }
+    }
+
+    private void HandleNetworkChainClick(Vector3 hit, Vector2 screenPos)
+    {
+        if (ActiveTool == null || ActiveTool.Kind != ToolKind.Network) return;
+        Func<Vector2, float> heightAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
+
+        if (_chainState == NetworkChainState.Idle)
+        {
+            Vector3 startPt = hit;
+            if (SnapEnabled)
+            {
+                var compiled = Layout.Networks.Count > 0 ? NetworkBuilder.CompileNetworks(Layout.Networks, heightAt) : null;
+                var sockets = GetSocketsForKind(compiled, ActiveTool.NetworkKind);
+                if (sockets != null && sockets.Count > 0)
+                {
+                    var snap = SnapEngine.SnapToNearestSocket(hit, sockets, NetworkBuilder.SocketSnapRadiusM);
+                    if (snap.snapped) startPt = snap.snappedPos;
+                }
+            }
+            _chainStartWorld = startPt;
+            _dragStartWorld = startPt;
+            _chainState = NetworkChainState.HasStart;
+            UpdateNetworkDragGhost(hit, screenPos);
+            EmitStatus(CurvedMode && SupportsCurve(ActiveTool.NetworkKind)
+                ? $"Start set · Click curve bend point (Right-click to finish chain)."
+                : $"Start set · Click next point to place & continue chaining (Right-click to finish chain).");
+        }
+        else if (_chainState == NetworkChainState.HasStart)
+        {
+            float dist = new Vector2(hit.X - _chainStartWorld.X, hit.Z - _chainStartWorld.Z).Length();
+            if (dist < 4f) return;
+
+            if (CurvedMode && SupportsCurve(ActiveTool.NetworkKind))
+            {
+                _chainControlWorld = hit;
+                _chainState = NetworkChainState.HasControl;
+                UpdateNetworkDragGhost(hit, screenPos);
+                EmitStatus("Bend point set · Click end point to complete curve (Right-click to undo bend).");
+            }
+            else
+            {
+                bool freeLen = ActiveTool.NetworkKind is NetworkKind.PowerLine or NetworkKind.PerimeterFence
+                    or NetworkKind.AsphaltRoad or NetworkKind.IslandRoad or NetworkKind.DirtRoad or NetworkKind.Taxiway;
+                var drag = CommitNetworkDrag(
+                    ActiveTool.NetworkKind,
+                    _chainStartWorld,
+                    hit,
+                    null,
+                    ActiveTool.NetworkUseHv,
+                    ActiveTool.NetworkIsQuay,
+                    ActiveTool.NetworkNoEndcap,
+                    FlipSide,
+                    freeLength: freeLen);
+                // Automatically chain from the end of the segment just placed!
+                _chainStartWorld = drag.SnappedEnd;
+                _dragStartWorld = drag.SnappedEnd;
+                _chainState = NetworkChainState.HasStart;
+                UpdateNetworkDragGhost(hit, screenPos);
+            }
+        }
+        else if (_chainState == NetworkChainState.HasControl)
+        {
+            float dist = new Vector2(hit.X - _chainStartWorld.X, hit.Z - _chainStartWorld.Z).Length();
+            if (dist < 6f) return;
+
+            var drag = CommitCurvedNetwork(
+                ActiveTool.NetworkKind,
+                _chainStartWorld,
+                _chainControlWorld,
+                hit,
+                ActiveTool.NetworkUseHv,
+                ActiveTool.NetworkIsQuay,
+                ActiveTool.NetworkNoEndcap,
+                FlipSide);
+            // Automatically chain from the end of the curve just placed!
+            _chainStartWorld = drag.SnappedEnd;
+            _dragStartWorld = drag.SnappedEnd;
+            _chainState = NetworkChainState.HasStart;
+            UpdateNetworkDragGhost(hit, screenPos);
+        }
+    }
+
+    private void HandleSurfacePadClick(Vector3 hit, Vector2 screenPos)
+    {
+        if (ActiveTool == null || ActiveTool.Kind != ToolKind.SurfacePad) return;
+        if (!_placingSurfacePad)
+        {
+            _surfaceAnchorWorld = hit;
+            _placingSurfacePad = true;
+            UpdateSurfacePadGhost(hit, screenPos);
+            EmitStatus($"Corner set · Move mouse to size {ActiveTool.Label}, R/Shift+Wheel to rotate, Left-click to place.");
+            return;
+        }
+
+        var spec = BuildCandidateSurfacePad(hit);
+        _placingSurfacePad = false;
+        ClearGhostNodes();
+        HideTooltip();
+
+        Func<Vector2, float> heightAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
+        spec.TargetHeight = MathF.Max(heightAt(spec.Center), 1.2f);
+        spec.Id = Layout.NextSurfacePadId();
+
+        PadGrade padGrade = null;
+        if (AutoFlattenEnabled)
+        {
+            padGrade = new PadGrade
+            {
+                Id = Layout.NextPadId(),
+                Center = spec.Center,
+                HalfExtents = new Vector2(spec.HalfExtents.X + 4f, spec.HalfExtents.Y + 4f),
+                TargetHeight = spec.TargetHeight,
+                BlendRadius = 12f,
+                YawDeg = spec.YawDeg,
+            };
+        }
+
+        UndoStack.Execute(new AddSurfacePadCommand(spec, padGrade), Layout);
+        if (Terrain != null && GodotObject.IsInstanceValid(Terrain))
+        {
+            if (padGrade != null)
+                TerrainGrader.ApplyPadToTerrainWorldIncremental(Terrain, padGrade);
+            Terrain.ClearTreesInObb(spec.Center, spec.HalfExtents + new Vector2(2f, 2f), spec.YawDeg);
+            ApplyLayoutLive(skipTerrainRegrade: true);
+        }
+        EmitStatus($"Placed {ActiveTool.Label} ({spec.HalfExtents.X * 2f:0}×{spec.HalfExtents.Y * 2f:0} m).");
+    }
+
+    private SurfacePadSpec BuildCandidateSurfacePad(Vector3 cursorWorld)
+    {
+        float yaw = GhostYawDeg;
+        Vector2 center;
+        Vector2 half;
+        if (!_placingSurfacePad)
+        {
+            // Preview a default 24x24 m square centered under the cursor before first click
+            center = new Vector2(cursorWorld.X, cursorWorld.Z);
+            half = new Vector2(12f, 12f);
+        }
+        else
+        {
+            Vector2 a = new(_surfaceAnchorWorld.X, _surfaceAnchorWorld.Z);
+            Vector2 b = new(cursorWorld.X, cursorWorld.Z);
+            center = (a + b) * 0.5f;
+            TerrainGrader.LocalAxesXZ(yaw, out Vector2 ax, out Vector2 az);
+            Vector2 diff = b - a;
+            float w = MathF.Max(MathF.Abs(diff.Dot(ax)), SurfacePadMeshBuilder.TileSizeM * 2f);
+            float d = MathF.Max(MathF.Abs(diff.Dot(az)), SurfacePadMeshBuilder.TileSizeM * 2f);
+            // Quantize to clean 4 m tile multiples
+            w = MathF.Max(SurfacePadMeshBuilder.TileSizeM * 2f, MathF.Round(w / SurfacePadMeshBuilder.TileSizeM) * SurfacePadMeshBuilder.TileSizeM);
+            d = MathF.Max(SurfacePadMeshBuilder.TileSizeM * 2f, MathF.Round(d / SurfacePadMeshBuilder.TileSizeM) * SurfacePadMeshBuilder.TileSizeM);
+            half = new Vector2(w * 0.5f, d * 0.5f);
+        }
+
+        if (SnapEnabled && Layout.SurfacePads.Count > 0)
+        {
+            var snap = SurfacePadMeshBuilder.SnapPadToExisting(center, half, yaw, Layout.SurfacePads);
+            if (snap.snapped)
+            {
+                center = snap.center;
+                yaw = snap.yawDeg;
+            }
+        }
+
+        return new SurfacePadSpec
+        {
+            Kind = ActiveTool?.SurfaceKind ?? SurfacePadKind.ConcreteApron,
+            Center = center,
+            HalfExtents = half,
+            YawDeg = yaw,
+        };
+    }
+
+    private void UpdateSurfacePadGhost(Vector3 cursorWorld, Vector2 screenPos)
+    {
+        if (ActiveTool == null || ActiveTool.Kind != ToolKind.SurfacePad) return;
+        EnsureGhostRoot();
+        if (_ghostRoot == null) return;
+
+        Func<Vector2, float> heightAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
+        var spec = BuildCandidateSurfacePad(cursorWorld);
+
+        ClearGhostChildren();
+        _ghostLoadedAsset = "";
+        var prev = SurfacePadMeshBuilder.BuildPreviewPad(spec, Layout.SurfacePads, heightAt, _ghostValidMat);
+        if (prev != null)
+            _ghostRoot.AddChild(prev);
+
+        string phase = _placingSurfacePad ? "CLICK TO PLACE" : "CLICK FIRST CORNER";
+        ShowTooltip($"{phase} · {spec.HalfExtents.X * 2f:0}×{spec.HalfExtents.Y * 2f:0} m · {spec.YawDeg:000}°", S.HealthGood);
+        PositionTooltipNear(screenPos);
     }
 
     private bool TryRaycastTerrain(Vector2 screenPos, out Vector3 hit)
@@ -774,6 +1210,20 @@ public partial class IslandMapEditorPanel : Control
             UndoStack.Execute(new RemoveNetworkCommand(bestNet), Layout);
             ApplyLayoutLive();
             EmitStatus($"Bulldozed network '{bestNet}'.");
+            return;
+        }
+
+        // Check surface foundation pads
+        for (int i = Layout.SurfacePads.Count - 1; i >= 0; i--)
+        {
+            var sp = Layout.SurfacePads[i];
+            if (sp != null && SurfacePadMeshBuilder.IsPointCoveredBySurfacePad(p2, new[] { sp }))
+            {
+                UndoStack.Execute(new RemoveSurfacePadCommand(sp.Id), Layout);
+                ApplyLayoutLive();
+                EmitStatus($"Bulldozed surface pad '{sp.Kind}'.");
+                return;
+            }
         }
     }
 
@@ -852,29 +1302,115 @@ public partial class IslandMapEditorPanel : Control
 
         Func<Vector2, float> heightAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
         var compiled = Layout.Networks.Count > 0 ? NetworkBuilder.CompileNetworks(Layout.Networks, heightAt) : null;
-        var drag = NetworkBuilder.SolveDrag(
-            ActiveTool.NetworkKind,
-            _dragStartWorld,
-            endWorld,
-            AngleSnapStepDeg > 0f,
-            heightAt,
-            SnapEnabled ? compiled?.RoadSockets : null,
-            ActiveTool.NetworkUseHv,
-            ActiveTool.NetworkIsQuay);
+        var sockets = GetSocketsForKind(compiled, ActiveTool.NetworkKind);
+        bool isCurveStep = _chainState == NetworkChainState.HasControl && CurvedMode && SupportsCurve(ActiveTool.NetworkKind);
+        bool freeLen = ActiveTool.NetworkKind is NetworkKind.PowerLine or NetworkKind.PerimeterFence
+            or NetworkKind.AsphaltRoad or NetworkKind.IslandRoad or NetworkKind.DirtRoad or NetworkKind.Taxiway;
+
+        NetworkDragResult drag = isCurveStep
+            ? NetworkBuilder.SolveCurve(
+                ActiveTool.NetworkKind,
+                _chainStartWorld,
+                _chainControlWorld,
+                endWorld,
+                heightAt,
+                SnapEnabled ? sockets : null,
+                ActiveTool.NetworkUseHv,
+                ActiveTool.NetworkIsQuay,
+                noEndcap: ActiveTool.NetworkNoEndcap,
+                flipped: FlipSide)
+            : NetworkBuilder.SolveDrag(
+                ActiveTool.NetworkKind,
+                _chainStartWorld,
+                endWorld,
+                AngleSnapStepDeg > 0f,
+                heightAt,
+                SnapEnabled ? sockets : null,
+                ActiveTool.NetworkUseHv,
+                ActiveTool.NetworkIsQuay,
+                noEndcap: ActiveTool.NetworkNoEndcap,
+                flipped: FlipSide,
+                freeLength: freeLen);
 
         ClearGhostChildren();
         _ghostLoadedAsset = "";
-        int maxPreview = Math.Min(drag.Tiles.Count, 24);
-        for (int i = 0; i < maxPreview; i++)
+        if (IsRibbonRoadKind(ActiveTool.NetworkKind))
         {
-            var t = drag.Tiles[i];
-            var inst = SiteAssetHooks.InstantiateAsset(t.AssetPath, t.Position, new Basis(Vector3.Up, Mathf.DegToRad(t.YawDeg)));
-            if (inst == null) continue;
-            ApplyMaterialRecursive(inst, _ghostValidMat);
-            _ghostRoot.AddChild(inst);
+            float halfW = GetRoadHalfWidth(ActiveTool.NetworkKind);
+            MeshInstance3D ribbon = isCurveStep
+                ? RoadRibbonMeshBuilder.BuildCurvedPreviewRibbon(
+                    new Vector2(drag.SnappedStart.X, drag.SnappedStart.Z),
+                    new Vector2(_chainControlWorld.X, _chainControlWorld.Z),
+                    new Vector2(drag.SnappedEnd.X, drag.SnappedEnd.Z),
+                    halfW,
+                    heightAt,
+                    _ghostValidMat)
+                : RoadRibbonMeshBuilder.BuildPreviewRibbon(
+                    new Vector2(drag.SnappedStart.X, drag.SnappedStart.Z),
+                    new Vector2(drag.SnappedEnd.X, drag.SnappedEnd.Z),
+                    halfW,
+                    heightAt,
+                    _ghostValidMat);
+            if (ribbon != null)
+                _ghostRoot.AddChild(ribbon);
+        }
+        else if (ActiveTool.NetworkKind == NetworkKind.PerimeterFence)
+        {
+            var pts2 = new List<Vector2>(drag.Polyline.Points.Count);
+            foreach (var p in drag.Polyline.Points)
+            {
+                Vector3 v = p;
+                pts2.Add(new Vector2(v.X, v.Z));
+            }
+            var fencePrev = InfrastructureMeshBuilder.BuildFencePreview(pts2, heightAt, _ghostValidMat);
+            if (fencePrev != null)
+                _ghostRoot.AddChild(fencePrev);
+        }
+        else if (ActiveTool.NetworkKind == NetworkKind.PowerLine)
+        {
+            // Preview exact poles + pole-matched catenary wires (no floating HV wires on small poles)
+            foreach (var t in drag.Tiles)
+            {
+                if (t.IsSpan) continue;
+                var inst = SiteAssetHooks.InstantiateAsset(t.AssetPath, t.Position, t.BuildBasis());
+                if (inst == null) continue;
+                ApplyMaterialRecursive(inst, _ghostValidMat);
+                _ghostRoot.AddChild(inst);
+            }
+            var wirePrev = InfrastructureMeshBuilder.BuildPowerWiresNode(new[] { drag.Polyline }, heightAt);
+            ApplyMaterialRecursive(wirePrev, _ghostValidMat);
+            _ghostRoot.AddChild(wirePrev);
+        }
+        else
+        {
+            int maxPreview = Math.Min(drag.Tiles.Count, 32);
+            for (int i = 0; i < maxPreview; i++)
+            {
+                var t = drag.Tiles[i];
+                var inst = SiteAssetHooks.InstantiateAsset(t.AssetPath, t.Position, t.BuildBasis());
+                if (inst == null) continue;
+                if (MathF.Abs(t.LengthScale - 1f) > 0.002f)
+                    inst.Scale = new Vector3(1f, 1f, t.LengthScale);
+                ApplyMaterialRecursive(inst, _ghostValidMat);
+                _ghostRoot.AddChild(inst);
+            }
         }
 
-        ShowTooltip($"{drag.LengthM:0} m · {drag.TileCount} TILES · {drag.HeadingDeg:000}°", S.HealthGood);
+        string flipTag = FlipSide ? " · FLIPPED" : "";
+        string modeTag = isCurveStep
+            ? "CURVE END"
+            : (CurvedMode && SupportsCurve(ActiveTool.NetworkKind) ? "SET BEND" : "STRAIGHT");
+        if (ActiveTool.NetworkKind == NetworkKind.PowerLine)
+        {
+            float maxSpan = ActiveTool.NetworkUseHv ? NetworkBuilder.MaxPowerHvSpanM : NetworkBuilder.MaxPowerDistSpanM;
+            int autoPoles = Math.Max(0, (int)MathF.Ceiling((drag.LengthM - 0.5f) / maxSpan) - 1);
+            string autoTag = autoPoles > 0 ? $" · +{autoPoles} AUTO PYLON{(autoPoles > 1 ? "S" : "")}" : "";
+            ShowTooltip($"{drag.LengthM:0} m (max {maxSpan:0} m){autoTag}", S.HealthGood);
+        }
+        else
+        {
+            ShowTooltip($"{modeTag} · {drag.LengthM:0} m · {drag.HeadingDeg:000}°{flipTag}", S.HealthGood);
+        }
         PositionTooltipNear(mouseScreenPos);
     }
 
@@ -950,13 +1486,23 @@ public partial class IslandMapEditorPanel : Control
             Step = 1,
             Value = Terrain?.Gen?.Seed ?? 11,
             CustomMinimumSize = new Vector2(88, 30),
+            UpdateOnTextChanged = false,
+            FocusMode = FocusModeEnum.None,
         };
+        _seedSpin.ValueChanged += _ => Callable.From(ReleaseSeedSpinFocus).CallDeferred();
+        var seedEdit = _seedSpin.GetLineEdit();
+        if (seedEdit != null)
+        {
+            seedEdit.FocusMode = FocusModeEnum.Click;
+            seedEdit.TextSubmitted += _ => ReleaseSeedSpinFocus();
+        }
         topRow.AddChild(_seedSpin);
 
         var btnLoadSeed = S.MakeButton("LOAD MAP", S.RouteCyan);
         btnLoadSeed.CustomMinimumSize = new Vector2(96, 32);
         btnLoadSeed.Pressed += () =>
         {
+            ReleaseSeedSpinFocus();
             int seed = (int)_seedSpin.Value;
             ResetLayout(seed, $"island_seed_{seed}");
             LoadMapSeedRequested?.Invoke(seed);
@@ -1025,7 +1571,7 @@ public partial class IslandMapEditorPanel : Control
         };
         drawer.SetAnchorsAndOffsetsPreset(LayoutPreset.LeftWide);
         drawer.OffsetLeft = 8;
-        drawer.OffsetRight = 352;
+        drawer.OffsetRight = 374;
         drawer.OffsetTop = 68;
         drawer.OffsetBottom = -66;
         drawer.AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBgDeep, 5, 10));
@@ -1035,19 +1581,26 @@ public partial class IslandMapEditorPanel : Control
         rootCol.AddThemeConstantOverride("separation", 6);
         drawer.AddChild(rootCol);
 
-        // Header + 4 Clean Tabs (INFRASTRUCTURE | BUILDINGS | NATURE | MILITARY)
-        var tabGrid = new GridContainer { Columns = 4 };
-        tabGrid.AddThemeConstantOverride("h_separation", 4);
-        string[] tabLabels = { "INFRA", "BUILDINGS", "NATURE", "MILITARY" };
-        for (int i = 0; i < 4; i++)
+        // Header + 5 Clean Tabs (INFRA | SURFACES | BUILDINGS | NATURE | MILITARY)
+        var tabGrid = new GridContainer { Columns = 5 };
+        tabGrid.AddThemeConstantOverride("h_separation", 3);
+        (string Label, PaletteTab Tab)[] tabDefs =
         {
-            int idx = i;
-            var btn = S.MakeButton(tabLabels[i], S.Friendly, i == 0);
+            ("INFRA", PaletteTab.Infrastructure),
+            ("SURFACES", PaletteTab.Surfaces),
+            ("BUILDINGS", PaletteTab.Buildings),
+            ("NATURE", PaletteTab.Nature),
+            ("MILITARY", PaletteTab.Military),
+        };
+        for (int i = 0; i < tabDefs.Length; i++)
+        {
+            var def = tabDefs[i];
+            var btn = S.MakeButton(def.Label, S.Friendly, def.Tab == PaletteTab.Infrastructure);
             btn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             btn.CustomMinimumSize = new Vector2(0, 30);
-            btn.AddThemeFontSizeOverride("font_size", 11);
-            btn.Pressed += () => SelectTab((PaletteTab)idx);
-            _tabBtns[i] = btn;
+            btn.AddThemeFontSizeOverride("font_size", 10);
+            btn.Pressed += () => SelectTab(def.Tab);
+            _tabBtns[(int)def.Tab] = btn;
             tabGrid.AddChild(btn);
         }
         rootCol.AddChild(tabGrid);
@@ -1107,14 +1660,16 @@ public partial class IslandMapEditorPanel : Control
         _btnSnap = MakeStripButton("SNAP", S.Friendly, () => { SnapEnabled = !SnapEnabled; RefreshToolbarState(); });
         _btnCurb = MakeStripButton("CURB", S.Friendly, () => { CurbSnapEnabled = !CurbSnapEnabled; RefreshToolbarState(); });
         _btnAngle = MakeStripButton("15°", S.RouteCyan, CycleAngleSnap);
+        _btnCurveMode = MakeStripButton("STRAIGHT (C)", S.RouteCyan, ToggleCurveMode);
+        _btnFlip = MakeStripButton("FLIP (F)", S.Unknown, ToggleFlipSide);
         _btnFlatten = MakeStripButton("FLATTEN", S.HealthGood, () => { AutoFlattenEnabled = !AutoFlattenEnabled; RefreshToolbarState(); });
         _btnBulldoze = MakeStripButton("BULLDOZE", S.Hostile, ToggleBulldoze);
         _btnUndo = MakeStripButton("UNDO (Ctrl+Z)", S.TextPrimary, PerformUndo);
         _btnRedo = MakeStripButton("REDO (Ctrl+Y)", S.TextPrimary, PerformRedo);
-        var btnSaveStamp = MakeStripButton("SAVE SELECTION AS STAMP", S.Unknown, () => SaveCurrentAsStamp());
+        var btnSaveStamp = MakeStripButton("SAVE STAMP", S.Unknown, () => SaveCurrentAsStamp());
         var btnSaveLayout = MakeStripButton("SAVE LAYOUT", S.HealthGood, () => SaveLayout(), primary: true);
 
-        foreach (var b in new[] { _btnSnap, _btnCurb, _btnAngle, _btnFlatten, _btnBulldoze, _btnUndo, _btnRedo, btnSaveStamp, btnSaveLayout })
+        foreach (var b in new[] { _btnSnap, _btnCurb, _btnAngle, _btnCurveMode, _btnFlip, _btnFlatten, _btnBulldoze, _btnUndo, _btnRedo, btnSaveStamp, btnSaveLayout })
             stripRow.AddChild(b);
 
         // 3. Floating Cursor Tooltip (blocked reason / drag readout)
@@ -1129,6 +1684,305 @@ public partial class IslandMapEditorPanel : Control
         _tooltipLbl = S.MakeLabel("", 11, S.TextPrimary);
         _tooltipPanel.AddChild(_tooltipLbl);
         AddChild(_tooltipPanel);
+
+        // 4. Top-Right Building Inspector Card (click any placed building when no tool is active)
+        BuildingCard = new BuildingCard
+        {
+            Name = "MapEditorBuildingCard",
+            EditorMode = true,
+        };
+        BuildingCard.ConnectPowerRequested += (pos, hv) => ConnectPowerNodeAt(pos, hv);
+        BuildingCard.DisconnectPowerRequested += DisconnectPowerNodeAt;
+        BuildingCard.RotateBuildingRequested += (b, deltaYaw) =>
+        {
+            if (b == null) return;
+            float newYaw = SnapEngine.NormalizeYawDeg(b.YawDeg + deltaYaw);
+            UndoStack.Execute(new MoveOrRotateBuildingCommand(b.Id, b.Position, b.YawDeg, b.Position, newYaw), Layout);
+            ApplyLayoutLive(skipTerrainRegrade: true);
+            ShowBuildingCardFor(b);
+            EmitStatus($"Rotated {IslandAssetCatalog.Resolve(b.AssetPath).DisplayName} to {newYaw:000}°.");
+        };
+        BuildingCard.CycleFactionRequested += b =>
+        {
+            if (b == null) return;
+            b.Side = b.Side == 0 ? 1 : (b.Side == 1 ? -1 : 0);
+            ApplyLayoutLive(skipTerrainRegrade: true);
+            ShowBuildingCardFor(b);
+        };
+        BuildingCard.DeleteBuildingRequested += b =>
+        {
+            if (b == null) return;
+            UndoStack.Execute(new RemoveBuildingCommand(b.Id), Layout);
+            ApplyLayoutLive();
+            BuildingCard.HideCard();
+            EmitStatus($"Deleted {IslandAssetCatalog.Resolve(b.AssetPath).DisplayName}.");
+        };
+        AddChild(BuildingCard);
+    }
+
+    /// <summary>Inspects the nearest placed building or power pole near <paramref name="worldPos"/> and opens <see cref="BuildingCard"/>.</summary>
+    public bool InspectNearestAt(Vector3 worldPos)
+    {
+        if (BuildingCard == null) return false;
+        Vector2 p2 = new(worldPos.X, worldPos.Z);
+
+        PlacedBuildingSpec bestBld = null;
+        float bestBldDist = float.MaxValue;
+        foreach (var b in Layout.Buildings)
+        {
+            if (b == null) continue;
+            var entry = IslandAssetCatalog.Resolve(b.AssetPath);
+            float pickR = MathF.Max(MathF.Max(entry.FootprintSize.X, entry.FootprintSize.Y) * 0.65f + 8f, 24f);
+            float d = new Vector2(b.Position.X, b.Position.Z).DistanceTo(p2);
+            if (d <= pickR && d < bestBldDist)
+            {
+                bestBldDist = d;
+                bestBld = b;
+            }
+        }
+
+        if (bestBld != null)
+        {
+            ShowBuildingCardFor(bestBld);
+            return true;
+        }
+
+        // Check ALL compiled PowerLine network poles/pylons (including intermediate auto-placed poles)
+        Vector3 bestPole = Vector3.Zero;
+        bool bestPoleHv = false;
+        float bestPoleDist = 18f;
+        if (Layout.Networks.Count > 0)
+        {
+            Func<Vector2, float> hAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
+            var compiled = NetworkBuilder.CompileNetworks(Layout.Networks, hAt);
+            foreach (var tile in compiled.Tiles)
+            {
+                if (tile.NetworkKind != NetworkKind.PowerLine || tile.IsSpan) continue;
+                float d = new Vector2(tile.Position.X, tile.Position.Z).DistanceTo(p2);
+                if (d < bestPoleDist)
+                {
+                    bestPoleDist = d;
+                    bestPole = tile.Position;
+                    bestPoleHv = tile.AssetPath == NetworkBuilder.PowerTowerHv;
+                }
+            }
+        }
+
+        if (bestPoleDist < 18f)
+        {
+            string assetPath = bestPoleHv ? NetworkBuilder.PowerTowerHv : NetworkBuilder.PowerPoleDist;
+            int links = CountPowerLinksAt(bestPole);
+            BuildingCard.ShowForPowerNetworkNode(bestPole, bestPoleHv, GetCachedThumbnail(assetPath, S.RouteCyan), links);
+            return true;
+        }
+
+        BuildingCard.HideCard();
+        return false;
+    }
+
+    private void ShowBuildingCardFor(PlacedBuildingSpec b)
+    {
+        if (b == null || BuildingCard == null) return;
+        var entry = IslandAssetCatalog.Resolve(b.AssetPath);
+        TheaterSite site = null;
+        if (TheaterSiteRegistry.Current != null)
+        {
+            if (!string.IsNullOrWhiteSpace(b.SiteName))
+                site = TheaterSiteRegistry.Current.Find(b.SiteName);
+            if (site == null)
+            {
+                Vector2 p2 = new(b.Position.X, b.Position.Z);
+                foreach (var s in TheaterSiteRegistry.Current.Sites)
+                {
+                    if (s.Pos.DistanceTo(p2) <= 35f) { site = s; break; }
+                }
+            }
+        }
+        int links = BuildingCard.IsPowerAssetId(entry.Id) ? CountPowerLinksAt(b.Position) : 0;
+        BuildingCard.ShowForBuilding(b, site, GetCachedThumbnail(entry.AssetPath, S.Friendly), links);
+    }
+
+    /// <summary>
+    /// Connects a power pole, HV pylon, substation, or generator to the nearest compatible existing
+    /// power node (including intermediate poles along existing power lines!) at any angle using wires only
+    /// (never spawns duplicate pylons). Emits a clear error message if no compatible node is in range.
+    /// </summary>
+    public int ConnectPowerNodeAt(Vector3 nodePos, bool preferHv)
+    {
+        bool sourceIsSub = false;
+        if (BuildingCard?.SelectedBuilding != null)
+        {
+            string sid = IslandAssetCatalog.Resolve(BuildingCard.SelectedBuilding.AssetPath).Id;
+            sourceIsSub = sid.Contains("substation", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Generous interactive connect spans: 65 m for distribution poles, 140 m for HV pylons/substations
+        float maxDistSpan = 65f;
+        float maxHvSpan = 140f;
+        Vector2 origin2 = new(nodePos.X, nodePos.Z);
+        var candidates = new List<(Vector3 Pos, float Dist, bool UseHvWire)>();
+
+        void Consider(Vector3 p, bool candIsHv, bool candIsSub)
+        {
+            float d = new Vector2(p.X, p.Z).DistanceTo(origin2);
+            if (d < 4f) return;
+
+            bool compatible;
+            bool useHvWire;
+            float allowedSpan;
+
+            if (sourceIsSub)
+            {
+                // Substations accept BOTH HV transmission incoming lines AND local distribution outgoing lines
+                compatible = true;
+                useHvWire = candIsHv;
+                allowedSpan = candIsHv ? maxHvSpan : maxDistSpan;
+            }
+            else if (preferHv)
+            {
+                // HV Pylons connect to HV pylons and substations
+                compatible = candIsHv || candIsSub;
+                useHvWire = true;
+                allowedSpan = maxHvSpan;
+            }
+            else
+            {
+                // Small distribution poles connect to distribution poles and substations
+                compatible = !candIsHv || candIsSub;
+                useHvWire = false;
+                allowedSpan = maxDistSpan;
+            }
+
+            if (!compatible || d > allowedSpan) return;
+            if (HasDirectPowerLink(nodePos, p)) return;
+            for (int i = 0; i < candidates.Count; i++)
+                if (new Vector2(candidates[i].Pos.X - p.X, candidates[i].Pos.Z - p.Z).Length() < 4f) return;
+            candidates.Add((p, d, useHvWire));
+        }
+
+        // 1. All standalone power buildings with overhead terminals (poles, HV pylons, substations)
+        foreach (var b in Layout.Buildings)
+        {
+            if (b == null) continue;
+            var entry = IslandAssetCatalog.Resolve(b.AssetPath);
+            if (!BuildingCard.IsPowerAssetId(entry.Id)) continue;
+            bool isHv = entry.Id.Contains("hv", StringComparison.OrdinalIgnoreCase);
+            bool isSub = entry.Id.Contains("substation", StringComparison.OrdinalIgnoreCase);
+            Consider(b.Position, isHv, isSub);
+        }
+
+        // 2. ALL compiled power poles & intermediate pylons along existing PowerLine networks
+        if (Layout.Networks.Count > 0)
+        {
+            Func<Vector2, float> hAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
+            var compiled = NetworkBuilder.CompileNetworks(Layout.Networks, hAt);
+            foreach (var tile in compiled.Tiles)
+            {
+                if (tile.NetworkKind != NetworkKind.PowerLine || tile.IsSpan) continue;
+                bool isHv = tile.AssetPath == NetworkBuilder.PowerTowerHv;
+                Consider(tile.Position, isHv, candIsSub: false);
+            }
+        }
+
+        if (candidates.Count == 0)
+        {
+            float shownSpan = (preferHv || sourceIsSub) ? maxHvSpan : maxDistSpan;
+            string msg = $"Cannot connect: no compatible power node within {shownSpan:0} m.";
+            EmitStatus(msg);
+            ShowTooltip(msg, S.Hostile);
+            return 0;
+        }
+
+        candidates.Sort((a, b) => a.Dist.CompareTo(b.Dist));
+        CommitNetworkDrag(
+            NetworkKind.PowerLine,
+            nodePos,
+            candidates[0].Pos,
+            snap15Override: false,
+            useHv: candidates[0].UseHvWire,
+            freeLength: true,
+            wiresOnly: true);
+
+        if (BuildingCard != null && BuildingCard.Visible)
+        {
+            if (BuildingCard.SelectedBuilding != null)
+                ShowBuildingCardFor(BuildingCard.SelectedBuilding);
+            else if (BuildingCard.SelectedIsPowerNode)
+            {
+                string path = preferHv ? NetworkBuilder.PowerTowerHv : NetworkBuilder.PowerPoleDist;
+                BuildingCard.ShowForPowerNetworkNode(nodePos, preferHv, GetCachedThumbnail(path, S.RouteCyan), CountPowerLinksAt(nodePos));
+            }
+        }
+
+        EmitStatus($"Connected power wire ({candidates[0].Dist:0} m span).");
+        return 1;
+    }
+
+    private void DisconnectPowerNodeAt(Vector3 nodePos)
+    {
+        Vector2 p2 = new(nodePos.X, nodePos.Z);
+        var toRemove = new List<string>();
+        foreach (var net in Layout.Networks)
+        {
+            if (net == null || net.Kind != NetworkKind.PowerLine || net.Points == null) continue;
+            foreach (var pt in net.Points)
+            {
+                Vector3 v = pt;
+                if (new Vector2(v.X, v.Z).DistanceTo(p2) <= 5f)
+                {
+                    toRemove.Add(net.Id);
+                    break;
+                }
+            }
+        }
+        foreach (string id in toRemove)
+            UndoStack.Execute(new RemoveNetworkCommand(id), Layout);
+        if (toRemove.Count > 0)
+        {
+            ApplyLayoutLive(skipTerrainRegrade: true);
+            if (BuildingCard?.SelectedBuilding != null) ShowBuildingCardFor(BuildingCard.SelectedBuilding);
+            else BuildingCard?.HideCard();
+            EmitStatus($"Disconnected {toRemove.Count} power line(s).");
+        }
+    }
+
+    private int CountPowerLinksAt(Vector3 nodePos)
+    {
+        Vector2 p2 = new(nodePos.X, nodePos.Z);
+        int count = 0;
+        foreach (var net in Layout.Networks)
+        {
+            if (net == null || net.Kind != NetworkKind.PowerLine || net.Points == null) continue;
+            foreach (var pt in net.Points)
+            {
+                Vector3 v = pt;
+                if (new Vector2(v.X, v.Z).DistanceTo(p2) <= 5f)
+                {
+                    count++;
+                    break;
+                }
+            }
+        }
+        return count;
+    }
+
+    private bool HasDirectPowerLink(Vector3 a, Vector3 b)
+    {
+        Vector2 a2 = new(a.X, a.Z);
+        Vector2 b2 = new(b.X, b.Z);
+        foreach (var net in Layout.Networks)
+        {
+            if (net == null || net.Kind != NetworkKind.PowerLine || net.Points == null || net.Points.Count < 2) continue;
+            bool hasA = false, hasB = false;
+            foreach (var pt in net.Points)
+            {
+                Vector3 v = pt;
+                if (new Vector2(v.X, v.Z).DistanceTo(a2) <= 5f) hasA = true;
+                if (new Vector2(v.X, v.Z).DistanceTo(b2) <= 5f) hasB = true;
+            }
+            if (hasA && hasB) return true;
+        }
+        return false;
     }
 
     private static Button MakeStripButton(string text, Color accent, Action onPressed, bool primary = false)
@@ -1138,6 +1992,30 @@ public partial class IslandMapEditorPanel : Control
         b.AddThemeFontSizeOverride("font_size", 11);
         b.Pressed += onPressed;
         return b;
+    }
+
+    private void ReleaseSeedSpinFocus()
+    {
+        if (_seedSpin == null || !GodotObject.IsInstanceValid(_seedSpin)) return;
+        _seedSpin.Apply();
+        _seedSpin.GetLineEdit()?.ReleaseFocus();
+        _seedSpin.ReleaseFocus();
+    }
+
+    private void ToggleCurveMode()
+    {
+        CurvedMode = !CurvedMode;
+        if (!CurvedMode && _chainState == NetworkChainState.HasControl)
+            _chainState = NetworkChainState.HasStart;
+        RefreshToolbarState();
+        EmitStatus(CurvedMode ? "Road/Network mode: CURVED (Start → Bend → End)" : "Road/Network mode: STRAIGHT (Start → End)");
+    }
+
+    private void ToggleFlipSide()
+    {
+        FlipSide = !FlipSide;
+        RefreshToolbarState();
+        EmitStatus($"Side orientation: {(FlipSide ? "FLIPPED" : "NORMAL")} (F)");
     }
 
     private void CycleAngleSnap()
@@ -1228,6 +2106,16 @@ public partial class IslandMapEditorPanel : Control
             _btnAngle.Text = AngleSnapStepDeg > 0f ? $"{AngleSnapStepDeg:0}°" : "FREE";
             StyleToggle(_btnAngle, AngleSnapStepDeg > 0f, S.RouteCyan);
         }
+        if (_btnCurveMode != null)
+        {
+            _btnCurveMode.Text = CurvedMode ? "CURVED (C)" : "STRAIGHT (C)";
+            StyleToggle(_btnCurveMode, CurvedMode, S.RouteCyan);
+        }
+        if (_btnFlip != null)
+        {
+            _btnFlip.Text = FlipSide ? "FLIPPED (F)" : "FLIP (F)";
+            StyleToggle(_btnFlip, FlipSide, S.Unknown);
+        }
         StyleToggle(_btnFlatten, AutoFlattenEnabled, S.HealthGood);
         StyleToggle(_btnBulldoze, BulldozeMode, S.Hostile);
 
@@ -1255,7 +2143,7 @@ public partial class IslandMapEditorPanel : Control
         {
             if (it.Tab != ActiveTab) return false;
             if (ActiveFaction == FactionFilter.Neutral)
-                return it.IsNeutralOnly || it.Tab == PaletteTab.Nature || it.Kind == ToolKind.Network;
+                return it.IsNeutralOnly || it.Tab == PaletteTab.Nature || it.Kind is ToolKind.Network or ToolKind.SurfacePad;
             if (ActiveFaction is FactionFilter.Blue or FactionFilter.Red)
                 return !it.IsNeutralOnly;
             return true;
@@ -1554,11 +2442,11 @@ public partial class IslandMapEditorPanel : Control
     {
         _items.Clear();
 
-        void Net(string id, string label, NetworkKind kind, string previewAsset, bool hv = false, bool quay = false)
+        void Net(string id, string label, NetworkKind kind, string previewAsset, bool hv = false, bool quay = false, bool noEndcap = false)
             => _items.Add(new PaletteItem
             {
                 Id = id, Label = label, Tab = PaletteTab.Infrastructure, Kind = ToolKind.Network,
-                NetworkKind = kind, AssetPath = previewAsset, NetworkUseHv = hv, NetworkIsQuay = quay,
+                NetworkKind = kind, AssetPath = previewAsset, NetworkUseHv = hv, NetworkIsQuay = quay, NetworkNoEndcap = noEndcap,
                 AccentColor = S.RouteCyan,
             });
 
@@ -1571,19 +2459,37 @@ public partial class IslandMapEditorPanel : Control
             });
 
         // --- TAB 0: INFRASTRUCTURE ---
+        Net("net_island_road", "Island Road", NetworkKind.IslandRoad, NetworkBuilder.RoadAsphaltStraight);
         Net("net_asphalt", "Asphalt Road", NetworkKind.AsphaltRoad, NetworkBuilder.RoadAsphaltStraight);
         Net("net_dirt", "Dirt Track", NetworkKind.DirtRoad, NetworkBuilder.RoadDirtStraight);
         Net("net_power", "Power Line", NetworkKind.PowerLine, NetworkBuilder.PowerPoleDist);
         Net("net_power_hv", "HV Pylon Line", NetworkKind.PowerLine, NetworkBuilder.PowerTowerHv, hv: true);
+        Asset("infra_pole_dist", "Power Pole", PaletteTab.Infrastructure, "power_pole_dist", S.RouteCyan);
+        Asset("infra_tower_hv", "HV Pylon", PaletteTab.Infrastructure, "power_tower_hv", S.RouteCyan);
         Net("net_fence", "Security Fence", NetworkKind.PerimeterFence, NetworkBuilder.FenceStraight20m);
+        Asset("infra_gate", "Security Gate", PaletteTab.Infrastructure, "checkpoint_gate", S.RouteCyan);
         Net("net_pier", "Pier Finger", NetworkKind.PierQuay, NetworkBuilder.PierStraight);
         Net("net_quay", "Quay Wall", NetworkKind.PierQuay, NetworkBuilder.QuayWallStraight, quay: true);
-        Net("net_breakwater", "Breakwater", NetworkKind.Breakwater, NetworkBuilder.BreakwaterStraight);
+        Net("net_breakwater", "Breakwater", NetworkKind.Breakwater, NetworkBuilder.BreakwaterStraight, noEndcap: true);
+        Asset("infra_bw_endcap", "Breakwater Light", PaletteTab.Infrastructure, "breakwater_endcap", S.RouteCyan);
         Net("net_runway", "Runway Strip", NetworkKind.Runway, NetworkBuilder.RunwayThreshold);
+        Net("net_taxiway", "Taxiway", NetworkKind.Taxiway, NetworkBuilder.TaxiwayStraight);
         Asset("infra_substation", "Substation", PaletteTab.Infrastructure, "power_substation_small", S.RouteCyan);
         Asset("infra_gen_lg", "Diesel Gen L", PaletteTab.Infrastructure, "diesel_generator_large", S.RouteCyan);
         Asset("infra_apron", "Apron Pad", PaletteTab.Infrastructure, "apron_pad", S.RouteCyan);
-        Asset("infra_taxiway", "Taxiway", PaletteTab.Infrastructure, "taxiway_straight", S.RouteCyan);
+
+        // --- TAB 4: SURFACES / FOUNDATION PADS ---
+        void Surface(string id, string label, SurfacePadKind kind, string previewAssetId, Color accent)
+            => _items.Add(new PaletteItem
+            {
+                Id = id, Label = label, Tab = PaletteTab.Surfaces, Kind = ToolKind.SurfacePad,
+                SurfaceKind = kind, AssetPath = IslandAssetCatalog.Resolve(previewAssetId).AssetPath,
+                AccentColor = accent,
+            });
+        Surface("surf_concrete", "Concrete Apron", SurfacePadKind.ConcreteApron, "apron_pad", S.RouteCyan);
+        Surface("surf_tarmac", "Base Tarmac", SurfacePadKind.BaseTarmac, "road_asphalt_straight_20m", S.Friendly);
+        Surface("surf_gravel", "Gravel Yard", SurfacePadKind.CompactedGravel, "road_dirt_straight_20m", S.Unknown);
+        Surface("surf_dirt", "Hardpack Dirt", SurfacePadKind.HardpackDirt, "road_dirt_straight_20m", S.Neutral);
 
         // --- TAB 1: BUILDINGS ---
         Asset("bld_hq", "Command HQ", PaletteTab.Buildings, "military_hq", S.Friendly);

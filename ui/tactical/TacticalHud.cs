@@ -34,6 +34,7 @@ public partial class TacticalHud : CanvasLayer
     public NtdsOverlay Overlay { get; private set; }
     public NtdsDisplayPanel DisplayPanel { get; private set; }
     public ContactCard ContactCard { get; private set; }
+    public BuildingCard BuildingCard { get; private set; }
     public OwnShipConsole OwnShipConsole { get; private set; }
     public MassOrdersPanel MassOrders { get; private set; }
     public ScreenCommanderWindow ScreenCommander { get; private set; }
@@ -49,6 +50,9 @@ public partial class TacticalHud : CanvasLayer
     public Scenarios.OpordBriefingScreen OpordBriefing { get; private set; }
     public Scenarios.AarDebriefScreen AarDebrief { get; private set; }
     public Scenarios.ScenarioEditor ScenarioEditor { get; private set; }
+    public Missions.FlashTrafficBanner FlashTrafficBanner { get; private set; }
+    public Missions.InstructorInjectDrawer InstructorDrawer { get; private set; }
+    private Button _instructorToggleBtn;
     public PanelContainer PreHHourBanner { get; private set; }
     private Label _preHHourTitleLbl;
 
@@ -125,6 +129,7 @@ public partial class TacticalHud : CanvasLayer
         Overlay.WaypointDragged += (idx, pt) => Planner.MoveWaypoint(idx, pt);
         Overlay.WaypointRemoved += idx => Planner.RemoveWaypoint(idx);
         Overlay.RightClicked += OnRightClick;
+        Overlay.MapClicked += OnTacticalMapClicked;
         AddChild(Overlay);
 
         DisplayPanel = new NtdsDisplayPanel { Name = "NtdsDisplayPanel" };
@@ -239,6 +244,21 @@ public partial class TacticalHud : CanvasLayer
         menuBtn.Pressed += () => MainMenuRequested?.Invoke();
         AddChild(menuBtn);
 
+        _instructorToggleBtn = S.MakeButton("INSTRUCTOR", S.Unknown);
+        _instructorToggleBtn.Name = "InstructorToggleBtn";
+        _instructorToggleBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        _instructorToggleBtn.Position = new Vector2(586f, 10f);
+        _instructorToggleBtn.CustomMinimumSize = new Vector2(96f, 26f);
+        _instructorToggleBtn.Visible = World.Campaign.CampaignRules.Load().Mode == World.Campaign.CampaignMode.RealisticTraining;
+        _instructorToggleBtn.Pressed += () =>
+        {
+            if (InstructorDrawer == null) return;
+            InstructorDrawer.Camera = CameraRig?.Camera;
+            InstructorDrawer.Visible = !InstructorDrawer.Visible;
+            if (InstructorDrawer.Visible) InstructorDrawer.RefreshInjects();
+        };
+        AddChild(_instructorToggleBtn);
+
         ContactCard = new ContactCard
         {
             Name = "ContactCard",
@@ -249,6 +269,13 @@ public partial class TacticalHud : CanvasLayer
         ContactCard.FocusRequested += FocusTrack;
         ContactCard.FireMissionRequested += OpenFireMissionForTrack;
         AddChild(ContactCard);
+
+        BuildingCard = new BuildingCard
+        {
+            Name = "TacticalBuildingCard",
+            EditorMode = false,
+        };
+        AddChild(BuildingCard);
 
         OwnShipConsole = new OwnShipConsole
         {
@@ -389,6 +416,18 @@ public partial class TacticalHud : CanvasLayer
             OpordBriefing.Visible = true;
         };
         AddChild(ScenarioEditor);
+
+        FlashTrafficBanner = new Missions.FlashTrafficBanner { Name = "FlashTrafficBanner" };
+        AddChild(FlashTrafficBanner);
+
+        InstructorDrawer = new Missions.InstructorInjectDrawer
+        {
+            Name = "InstructorInjectDrawer",
+            Visible = false,
+            FlashBanner = FlashTrafficBanner,
+            Camera = CameraRig?.Camera,
+        };
+        AddChild(InstructorDrawer);
     }
 
     public void EnterPreHHourPlanning(string title)
@@ -932,7 +971,8 @@ public partial class TacticalHud : CanvasLayer
             }
             if (ke.Keycode == Key.Escape)
             {
-                if (DoctrineWindow.Visible) DoctrineWindow.Visible = false;
+                if (BuildingCard != null && BuildingCard.Visible) BuildingCard.HideCard();
+                else if (DoctrineWindow.Visible) DoctrineWindow.Visible = false;
                 else if (ConvoyLeader.Visible) ConvoyLeader.Visible = false;
                 else if (AircraftControl.Visible) AircraftControl.Close();
                 else if (ScreenCommander.Visible) ScreenCommander.Close();
@@ -951,6 +991,95 @@ public partial class TacticalHud : CanvasLayer
                 GetViewport().SetInputAsHandled();
             }
         }
+    }
+
+    private void OnTacticalMapClicked(Vector2 screenPos)
+    {
+        if (BuildingCard == null || CameraRig?.Camera == null || !IsInstanceValid(CameraRig.Camera)) return;
+        if ((ScenarioEditor != null && ScenarioEditor.Visible) || (ScenarioBrowser != null && ScenarioBrowser.Visible)) return;
+
+        var cam = CameraRig.Camera;
+
+        // 1. Check custom placed buildings in the active IslandLayout, or original procedural map buildings
+        World.Editor.PlacedBuildingSpec bestBld = null;
+        float bestBldPx = 36f;
+        var layout = World.TerrainWorld.Current?.ActiveLayout;
+        System.Collections.Generic.IReadOnlyList<World.Editor.PlacedBuildingSpec> bldList =
+            (layout?.Buildings != null && layout.Buildings.Count > 0)
+                ? layout.Buildings
+                : World.TerrainWorld.Current?.ProceduralBuildings;
+        if (bldList != null)
+        {
+            foreach (var b in bldList)
+            {
+                if (b == null) continue;
+                Vector3 wp = b.Position;
+                if (cam.IsPositionBehind(wp)) continue;
+                float d = cam.UnprojectPosition(wp).DistanceTo(screenPos);
+                if (d < bestBldPx)
+                {
+                    bestBldPx = d;
+                    bestBld = b;
+                }
+            }
+        }
+
+        if (bestBld != null)
+        {
+            World.Theater.TheaterSite site = null;
+            if (World.Theater.TheaterSiteRegistry.Current != null)
+            {
+                if (!string.IsNullOrWhiteSpace(bestBld.SiteName))
+                    site = World.Theater.TheaterSiteRegistry.Current.Find(bestBld.SiteName);
+                if (site == null)
+                {
+                    Vector2 p2 = new(bestBld.Position.X, bestBld.Position.Z);
+                    foreach (var s in World.Theater.TheaterSiteRegistry.Current.Sites)
+                        if (s.Pos.DistanceTo(p2) <= 45f) { site = s; break; }
+                }
+            }
+            var thumb = Scenarios.IslandMapEditorPanel.GetCachedThumbnail(bestBld.AssetPath, S.Friendly);
+            BuildingCard.ShowForBuilding(bestBld, site, thumb);
+            return;
+        }
+
+        // 2. Fallback: check procedural TheaterSites (Airfields, Radars, Depots, Piers, Shipyards, Bases)
+        World.Theater.TheaterSite bestSite = null;
+        float bestSitePx = 42f;
+        if (World.Theater.TheaterSiteRegistry.Current != null)
+        {
+            foreach (var s in World.Theater.TheaterSiteRegistry.Current.Sites)
+            {
+                if (s == null) continue;
+                Vector3 wp = s.WorldPos;
+                if (cam.IsPositionBehind(wp)) continue;
+                float d = cam.UnprojectPosition(wp).DistanceTo(screenPos);
+                if (d < bestSitePx)
+                {
+                    bestSitePx = d;
+                    bestSite = s;
+                }
+            }
+        }
+
+        if (bestSite != null)
+        {
+            string previewId = bestSite.Kind switch
+            {
+                World.TerrainGenerator.SiteKind.Radar => "radome_tower_tall",
+                World.TerrainGenerator.SiteKind.Depot => "silo_fuel_large",
+                World.TerrainGenerator.SiteKind.Pier => "pier_straight",
+                World.TerrainGenerator.SiteKind.Shipyard => "drydock_graving",
+                World.TerrainGenerator.SiteKind.Missile => "revetment_u_vehicle",
+                _ => "military_hq",
+            };
+            var entry = World.Editor.IslandAssetCatalog.Resolve(previewId);
+            var thumb = Scenarios.IslandMapEditorPanel.GetCachedThumbnail(entry.AssetPath, S.Friendly);
+            BuildingCard.ShowForTheaterSite(bestSite, thumb);
+            return;
+        }
+
+        BuildingCard.HideCard();
     }
 
     private NsmLauncher DefaultFindLauncher(Ship ship)

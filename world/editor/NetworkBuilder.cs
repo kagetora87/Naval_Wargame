@@ -12,6 +12,9 @@ public sealed class NetworkTilePlacement
     public string AssetId => IslandAssetCatalog.Resolve(AssetPath).Id;
     public Vector3 Position { get; init; }
     public float YawDeg { get; init; }
+    public float PitchDeg { get; init; }
+    public float RollDeg { get; init; }
+    public float LengthScale { get; init; } = 1f;
     public NetworkKind NetworkKind { get; init; }
     public string NetworkId { get; init; } = "";
     public SiteRole SiteRole { get; init; } = SiteRole.Prop;
@@ -19,6 +22,17 @@ public sealed class NetworkTilePlacement
     public string SiteName { get; init; } = "";
     public bool IsJunction { get; init; }
     public bool IsSpan { get; init; }
+
+    /// <summary>Builds the 3D orientation basis (yaw around +Y, then local slope pitch around +X and roll around +Z).</summary>
+    public Basis BuildBasis()
+    {
+        Basis b = new Basis(Vector3.Up, Mathf.DegToRad(YawDeg));
+        if (MathF.Abs(PitchDeg) > 0.01f)
+            b *= new Basis(Vector3.Right, Mathf.DegToRad(PitchDeg));
+        if (MathF.Abs(RollDeg) > 0.01f)
+            b *= new Basis(Vector3.Back, Mathf.DegToRad(RollDeg));
+        return b;
+    }
 }
 
 /// <summary>Result of solving a single drag-to-build network gesture.</summary>
@@ -43,6 +57,8 @@ public sealed class CompiledNetworkSet
     public readonly List<NetworkTilePlacement> Tiles = new();
     public readonly List<PadGrade> GeneratedPads = new();
     public readonly List<Vector3> RoadSockets = new();
+    public readonly List<Vector3> WaterlineSockets = new();
+    public readonly List<Vector3> FenceSockets = new();
     public readonly List<(Vector2 A, Vector2 B, float HalfWidth, NetworkKind Kind)> RoadSegments = new();
 }
 
@@ -57,6 +73,9 @@ public static class NetworkBuilder
     public const float SocketSnapRadiusM = 6.0f;
     public const float RoadSegmentLengthM = 20.0f;
     public const float PowerSpanLengthM = 40.0f;
+    public const float MaxPowerDistSpanM = 40.0f;
+    public const float MaxPowerHvSpanM = 80.0f;
+    public const float TaxiwayHalfWidthM = 9.0f;
     public const float FenceSegmentLengthM = 20.0f;
     public const float PierSegmentLengthM = 20.0f;
     public const float RunwayTileLengthM = 60.0f;
@@ -87,6 +106,7 @@ public static class NetworkBuilder
 
     public const string RunwayThreshold = "res://assets/buildings/airfield/runway_threshold.gltf";
     public const string RunwayMid = "res://assets/buildings/airfield/runway_mid.gltf";
+    public const string TaxiwayStraight = "res://assets/buildings/airfield/taxiway_straight.gltf";
 
     /// <summary>Computes Godot yaw (deg) so local <c>-Z</c> points along horizontal <paramref name="dirXZ"/>.</summary>
     public static float YawDegForNegZ(Vector2 dirXZ)
@@ -106,7 +126,7 @@ public static class NetworkBuilder
 
     public static float SegmentStepFor(NetworkKind kind) => kind switch
     {
-        NetworkKind.AsphaltRoad or NetworkKind.DirtRoad => RoadSegmentLengthM,
+        NetworkKind.AsphaltRoad or NetworkKind.DirtRoad or NetworkKind.Taxiway or NetworkKind.IslandRoad => RoadSegmentLengthM,
         NetworkKind.PowerLine => PowerSpanLengthM,
         NetworkKind.PerimeterFence => FenceSegmentLengthM,
         NetworkKind.PierQuay or NetworkKind.Breakwater => PierSegmentLengthM,
@@ -129,7 +149,11 @@ public static class NetworkBuilder
         bool useHvTowers = false,
         bool isQuay = false,
         int side = -1,
-        string siteName = "")
+        string siteName = "",
+        bool noEndcap = false,
+        bool flipped = false,
+        bool freeLength = false,
+        bool wiresOnly = false)
     {
         float step = SegmentStepFor(kind);
         bool waterline = kind is NetworkKind.PierQuay or NetworkKind.Breakwater;
@@ -169,9 +193,9 @@ public static class NetworkBuilder
             dir = new Vector2(MathF.Sin(rad), -MathF.Cos(rad));
         }
 
-        float minLen = kind == NetworkKind.Runway ? RunwayTileLengthM * 3f : step;
-        float quantizedLen = snappedEnd
-            ? MathF.Max(rawLen, step)
+        float minLen = kind == NetworkKind.Runway ? RunwayTileLengthM * 3f : (freeLength ? 6f : step);
+        float quantizedLen = (snappedEnd || freeLength)
+            ? MathF.Max(rawLen, minLen)
             : MathF.Max(minLen, MathF.Round(rawLen / step) * step);
 
         Vector2 finalEnd2 = snappedEnd ? e2 : (s2 + dir * quantizedLen);
@@ -186,6 +210,9 @@ public static class NetworkBuilder
             Points = new List<Vec3Spec> { finalStart, finalEnd },
             UseHvTowers = useHvTowers,
             IsQuay = isQuay,
+            NoEndcap = noEndcap,
+            Flipped = flipped,
+            WiresOnly = wiresOnly,
             Side = side,
             SiteName = siteName ?? "",
         };
@@ -200,6 +227,96 @@ public static class NetworkBuilder
             SnappedStart = finalStart,
             SnappedEnd = finalEnd,
             LengthM = finalLen,
+            HeadingDeg = headingDeg,
+            TileCount = compiled.Tiles.Count,
+            SnappedStartToSocket = snappedStart,
+            SnappedEndToSocket = snappedEnd,
+            Polyline = poly,
+        };
+        drag.Tiles.AddRange(compiled.Tiles);
+        drag.GeneratedPads.AddRange(compiled.GeneratedPads);
+        return drag;
+    }
+
+    /// <summary>
+    /// Solves a Cities: Skylines-style quadratic Bézier curved network segment from <paramref name="start"/>
+    /// through bend/tangent <paramref name="control"/> to <paramref name="end"/>.
+    /// </summary>
+    public static NetworkDragResult SolveCurve(
+        NetworkKind kind,
+        Vector3 start,
+        Vector3 control,
+        Vector3 end,
+        Func<Vector2, float> sampleHeight = null,
+        IReadOnlyList<Vector3> existingSockets = null,
+        bool useHvTowers = false,
+        bool isQuay = false,
+        int side = -1,
+        string siteName = "",
+        bool noEndcap = false,
+        bool flipped = false)
+    {
+        bool waterline = kind is NetworkKind.PierQuay or NetworkKind.Breakwater;
+        Vector3 s = start;
+        Vector3 e = end;
+        bool snappedStart = false, snappedEnd = false;
+
+        if (existingSockets != null && existingSockets.Count > 0)
+        {
+            var sSnap = SnapEngine.SnapToNearestSocket(s, existingSockets, SocketSnapRadiusM);
+            if (sSnap.snapped) { s = sSnap.snappedPos; snappedStart = true; }
+            var eSnap = SnapEngine.SnapToNearestSocket(e, existingSockets, SocketSnapRadiusM);
+            if (eSnap.snapped && new Vector2(eSnap.snappedPos.X - s.X, eSnap.snappedPos.Z - s.Z).Length() >= 8f)
+            {
+                e = eSnap.snappedPos;
+                snappedEnd = true;
+            }
+        }
+
+        Vector2 p0 = new(s.X, s.Z);
+        Vector2 p1 = new(control.X, control.Z);
+        Vector2 p2 = new(e.X, e.Z);
+
+        float approxLen = p0.DistanceTo(p1) + p1.DistanceTo(p2);
+        float chordStep = kind is NetworkKind.AsphaltRoad or NetworkKind.DirtRoad or NetworkKind.Taxiway or NetworkKind.IslandRoad ? 10f : 16f;
+        int segs = Math.Clamp((int)MathF.Ceiling(approxLen / chordStep), 3, 24);
+
+        var pts = new List<Vec3Spec>(segs + 1);
+        float totalLen = 0f;
+        Vector2 prev = p0;
+        for (int i = 0; i <= segs; i++)
+        {
+            float t = i / (float)segs;
+            float omt = 1f - t;
+            Vector2 p = omt * omt * p0 + 2f * omt * t * p1 + t * t * p2;
+            float y = waterline ? 0f : (sampleHeight != null ? sampleHeight(p) : Mathf.Lerp(s.Y, e.Y, t));
+            pts.Add(new Vector3(p.X, y, p.Y));
+            if (i > 0) totalLen += p.DistanceTo(prev);
+            prev = p;
+        }
+
+        var poly = new NetworkPolylineSpec
+        {
+            Kind = kind,
+            Points = pts,
+            UseHvTowers = useHvTowers,
+            IsQuay = isQuay,
+            NoEndcap = noEndcap,
+            Flipped = flipped,
+            Side = side,
+            SiteName = siteName ?? "",
+        };
+
+        var compiled = CompileNetworks(new[] { poly }, sampleHeight);
+        Vector2 endTan = (p2 - p1).LengthSquared() > 1e-4f ? (p2 - p1).Normalized() : (p2 - p0).Normalized();
+        float headingDeg = SnapEngine.NormalizeYawDeg(Mathf.RadToDeg(MathF.Atan2(endTan.X, -endTan.Y)));
+
+        var drag = new NetworkDragResult
+        {
+            Kind = kind,
+            SnappedStart = pts[0],
+            SnappedEnd = pts[^1],
+            LengthM = totalLen,
             HeadingDeg = headingDeg,
             TileCount = compiled.Tiles.Count,
             SnappedStartToSocket = snappedStart,
@@ -250,7 +367,8 @@ public static class NetworkBuilder
     {
         public Vector2 A, B;
         public float Ya, Yb;
-        public bool IsDirt;
+        public NetworkKind Kind;
+        public bool IsDirt => Kind == NetworkKind.DirtRoad;
         public string NetId;
     }
 
@@ -265,7 +383,8 @@ public static class NetworkBuilder
     private sealed class RoadEdge
     {
         public int U, V;
-        public bool IsDirt;
+        public NetworkKind Kind;
+        public bool IsDirt => Kind == NetworkKind.DirtRoad;
         public string NetId;
     }
 
@@ -278,8 +397,7 @@ public static class NetworkBuilder
         foreach (var net in networks)
         {
             if (net == null || net.Points == null || net.Points.Count < 2) continue;
-            if (net.Kind is not (NetworkKind.AsphaltRoad or NetworkKind.DirtRoad)) continue;
-            bool isDirt = net.Kind == NetworkKind.DirtRoad;
+            if (net.Kind is not (NetworkKind.AsphaltRoad or NetworkKind.DirtRoad or NetworkKind.Taxiway or NetworkKind.IslandRoad)) continue;
 
             for (int i = 0; i < net.Points.Count - 1; i++)
             {
@@ -288,7 +406,7 @@ public static class NetworkBuilder
                 Vector2 a = new(pa.X, pa.Z);
                 Vector2 b = new(pb.X, pb.Z);
                 if (a.DistanceTo(b) < 2f) continue;
-                rawSegs.Add(new RawRoadSeg { A = a, B = b, Ya = pa.Y, Yb = pb.Y, IsDirt = isDirt, NetId = net.Id });
+                rawSegs.Add(new RawRoadSeg { A = a, B = b, Ya = pa.Y, Yb = pb.Y, Kind = net.Kind, NetId = net.Id });
             }
         }
         if (rawSegs.Count == 0) return;
@@ -361,7 +479,7 @@ public static class NetworkBuilder
                 }
                 if (dup) continue;
 
-                var edge = new RoadEdge { U = u, V = v, IsDirt = seg.IsDirt, NetId = seg.NetId };
+                var edge = new RoadEdge { U = u, V = v, Kind = seg.Kind, NetId = seg.NetId };
                 edges.Add(edge);
                 nodes[u].Edges.Add(edge);
                 nodes[v].Edges.Add(edge);
@@ -388,17 +506,20 @@ public static class NetworkBuilder
             }
 
             float y = heightAt(node.Pos, node.FallbackY);
-            Vector3 worldPos = new(node.Pos.X, y, node.Pos.Y);
             NetworkKind tileKind = allDirt ? NetworkKind.DirtRoad : NetworkKind.AsphaltRoad;
 
             if (deg >= 4)
             {
                 node.JunctionTrimM = 10f;
+                float jYaw = YawDegForNegZ(dirs[0]);
+                SampleSlopeAngles(node.Pos, dirs[0], 12f, 8f, y, heightAt, out float jp, out float jr, out float jy);
                 result.Tiles.Add(new NetworkTilePlacement
                 {
                     AssetPath = RoadAsphaltJunctionX,
-                    Position = worldPos,
-                    YawDeg = YawDegForNegZ(dirs[0]),
+                    Position = new Vector3(node.Pos.X, jy, node.Pos.Y),
+                    YawDeg = jYaw,
+                    PitchDeg = jp,
+                    RollDeg = jr,
                     NetworkKind = tileKind,
                     NetworkId = node.Edges[0].NetId,
                     IsJunction = true,
@@ -421,11 +542,16 @@ public static class NetworkBuilder
                 }
 
                 node.JunctionTrimM = 10f;
+                float tYaw = YawDegForPosX(dirs[stemIdx]);
+                Vector2 tFwd = new(-MathF.Sin(Mathf.DegToRad(tYaw)), -MathF.Cos(Mathf.DegToRad(tYaw)));
+                SampleSlopeAngles(node.Pos, tFwd, 12f, 8f, y, heightAt, out float tp, out float tr, out float ty);
                 result.Tiles.Add(new NetworkTilePlacement
                 {
                     AssetPath = allDirt ? RoadDirtJunctionT : RoadAsphaltJunctionT,
-                    Position = worldPos,
-                    YawDeg = YawDegForPosX(dirs[stemIdx]),
+                    Position = new Vector3(node.Pos.X, ty, node.Pos.Y),
+                    YawDeg = tYaw,
+                    PitchDeg = tp,
+                    RollDeg = tr,
                     NetworkKind = tileKind,
                     NetworkId = node.Edges[0].NetId,
                     IsJunction = true,
@@ -439,11 +565,14 @@ public static class NetworkBuilder
                     // Asphalt meeting dirt along straight continuation
                     Vector2 dirtDir = node.Edges[0].IsDirt ? dirs[0] : dirs[1];
                     node.JunctionTrimM = 6f;
+                    SampleSlopeAngles(node.Pos, dirtDir, 12f, 8f, y, heightAt, out float dp, out float dr, out float dy);
                     result.Tiles.Add(new NetworkTilePlacement
                     {
                         AssetPath = RoadAsphaltToDirt,
-                        Position = worldPos,
+                        Position = new Vector3(node.Pos.X, dy, node.Pos.Y),
                         YawDeg = YawDegForNegZ(dirtDir),
+                        PitchDeg = dp,
+                        RollDeg = dr,
                         NetworkKind = NetworkKind.AsphaltRoad,
                         NetworkId = node.Edges[0].NetId,
                         IsJunction = true,
@@ -458,11 +587,14 @@ public static class NetworkBuilder
                     float cross = d0.X * d1.Y - d0.Y * d1.X;
                     Vector2 entryFwd = cross < 0f ? -d0 : -d1;
                     node.JunctionTrimM = 10f;
+                    SampleSlopeAngles(node.Pos, entryFwd, 12f, 8f, y, heightAt, out float cp, out float cr, out float cy);
                     result.Tiles.Add(new NetworkTilePlacement
                     {
                         AssetPath = allDirt ? RoadDirtCurve90 : RoadAsphaltCurve90,
-                        Position = worldPos,
+                        Position = new Vector3(node.Pos.X, cy, node.Pos.Y),
                         YawDeg = YawDegForNegZ(entryFwd),
+                        PitchDeg = cp,
+                        RollDeg = cr,
                         NetworkKind = tileKind,
                         NetworkId = node.Edges[0].NetId,
                         IsJunction = true,
@@ -481,8 +613,13 @@ public static class NetworkBuilder
             if (len < 1f) continue;
             Vector2 dir = delta / len;
 
-            NetworkKind kind = edge.IsDirt ? NetworkKind.DirtRoad : NetworkKind.AsphaltRoad;
-            float halfW = edge.IsDirt ? SnapEngine.DefaultDirtRoadHalfWidthM : SnapEngine.DefaultAsphaltRoadHalfWidthM;
+            NetworkKind kind = edge.Kind;
+            float halfW = kind switch
+            {
+                NetworkKind.DirtRoad => SnapEngine.DefaultDirtRoadHalfWidthM,
+                NetworkKind.Taxiway => TaxiwayHalfWidthM,
+                _ => SnapEngine.DefaultAsphaltRoadHalfWidthM,
+            };
             result.RoadSegments.Add((nu.Pos, nv.Pos, halfW, kind));
 
             // Add 20 m quantized socket points along edge for snapping future drags
@@ -509,17 +646,71 @@ public static class NetworkBuilder
                 float distAlong = trimStart + (i + 0.5f) * segStep;
                 Vector2 pos2 = nu.Pos + dir * distAlong;
                 float t = distAlong / len;
-                float y = heightAt(pos2, Mathf.Lerp(nu.FallbackY, nv.FallbackY, t));
+                float fallbackY = Mathf.Lerp(nu.FallbackY, nv.FallbackY, t);
+                SampleSlopeAngles(pos2, dir, segStep, halfW * 2f, fallbackY, heightAt, out float pitchDeg, out float rollDeg, out float tileY, out float slopedLen);
+                float lenScale = (slopedLen / RoadSegmentLengthM) * 1.03f;
                 result.Tiles.Add(new NetworkTilePlacement
                 {
                     AssetPath = asset,
-                    Position = new Vector3(pos2.X, y, pos2.Y),
+                    Position = new Vector3(pos2.X, tileY, pos2.Y),
                     YawDeg = yaw,
+                    PitchDeg = pitchDeg,
+                    RollDeg = rollDeg,
+                    LengthScale = lenScale,
                     NetworkKind = kind,
                     NetworkId = edge.NetId,
                 });
             }
         }
+    }
+
+    private static void SampleSlopeAngles(
+        Vector2 centerXZ,
+        Vector2 forwardXZ,
+        float segLengthM,
+        float widthM,
+        float fallbackY,
+        Func<Vector2, float, float> heightAt,
+        out float pitchDeg,
+        out float rollDeg,
+        out float tileY)
+    {
+        SampleSlopeAngles(centerXZ, forwardXZ, segLengthM, widthM, fallbackY, heightAt, out pitchDeg, out rollDeg, out tileY, out _);
+    }
+
+    private static void SampleSlopeAngles(
+        Vector2 centerXZ,
+        Vector2 forwardXZ,
+        float segLengthM,
+        float widthM,
+        float fallbackY,
+        Func<Vector2, float, float> heightAt,
+        out float pitchDeg,
+        out float rollDeg,
+        out float tileY,
+        out float slopedLengthM)
+    {
+        float halfLen = MathF.Max(segLengthM * 0.5f, 1f);
+        float halfW = MathF.Max(widthM * 0.5f, 1f);
+        Vector2 fwd = forwardXZ.LengthSquared() > 1e-6f ? forwardXZ.Normalized() : new Vector2(0f, -1f);
+        Vector2 right = new(-fwd.Y, fwd.X);
+
+        float yBack = heightAt(centerXZ - fwd * halfLen, fallbackY);
+        float yFront = heightAt(centerXZ + fwd * halfLen, fallbackY);
+        float yMid = heightAt(centerXZ, fallbackY);
+        float yLeft = heightAt(centerXZ - right * halfW, fallbackY);
+        float yRight = heightAt(centerXZ + right * halfW, fallbackY);
+
+        float dyFwd = yFront - yBack;
+        float dySide = yRight - yLeft;
+        pitchDeg = Mathf.Clamp(Mathf.RadToDeg(MathF.Atan2(dyFwd, halfLen * 2f)), -38f, 38f);
+        rollDeg = Mathf.Clamp(Mathf.RadToDeg(MathF.Atan2(dySide, halfW * 2f)), -22f, 22f);
+
+        // Bias slightly above convex terrain midpoint only when terrain has slope so flat tests stay exact
+        float slopeMag = MathF.Abs(dyFwd) + MathF.Abs(dySide) + MathF.Abs(yMid - 0.5f * (yBack + yFront));
+        float lift = slopeMag > 0.02f ? 0.14f : 0f;
+        tileY = MathF.Max(0.5f * (yBack + yFront), yMid) + lift;
+        slopedLengthM = MathF.Sqrt(segLengthM * segLengthM + dyFwd * dyFwd);
     }
 
     private static void CheckEndpointTouch(Vector2 pt, RawRoadSeg target, List<float> targetSplits)
@@ -551,6 +742,7 @@ public static class NetworkBuilder
                 continue;
 
             string poleAsset = net.UseHvTowers ? PowerTowerHv : PowerPoleDist;
+            float maxSpan = net.UseHvTowers ? MaxPowerHvSpanM : MaxPowerDistSpanM;
             for (int seg = 0; seg < net.Points.Count - 1; seg++)
             {
                 Vector3 pa = net.Points[seg];
@@ -562,7 +754,8 @@ public static class NetworkBuilder
 
                 Vector2 dir = (b - a) / dist;
                 float yaw = YawDegForNegZ(dir);
-                int spans = Math.Max(1, (int)MathF.Round(dist / PowerSpanLengthM));
+                // Free-placed poles up to maxSpan; automatically inserts intermediate poles when exceeding maxSpan
+                int spans = Math.Max(1, (int)MathF.Ceiling((dist - 0.5f) / maxSpan));
 
                 Vector3 prevPolePos = Vector3.Zero;
                 for (int i = 0; i <= spans; i++)
@@ -581,7 +774,7 @@ public static class NetworkBuilder
                             break;
                         }
                     }
-                    if (!alreadyPlaced)
+                    if (!net.WiresOnly && !alreadyPlaced)
                     {
                         placedPoles.Add(p2);
                         result.Tiles.Add(new NetworkTilePlacement
@@ -597,11 +790,17 @@ public static class NetworkBuilder
                     if (i > 0)
                     {
                         Vector3 mid = (prevPolePos + polePos) * 0.5f;
+                        float hDist = new Vector2(polePos.X - prevPolePos.X, polePos.Z - prevPolePos.Z).Length();
+                        float dy = polePos.Y - prevPolePos.Y;
+                        float pitchDeg = Mathf.Clamp(Mathf.RadToDeg(MathF.Atan2(dy, MathF.Max(hDist, 1f))), -40f, 40f);
+                        float slopedLen = MathF.Sqrt(hDist * hDist + dy * dy);
                         result.Tiles.Add(new NetworkTilePlacement
                         {
                             AssetPath = PowerLineSpan40m,
                             Position = mid,
                             YawDeg = yaw,
+                            PitchDeg = pitchDeg,
+                            LengthScale = MathF.Max(slopedLen / PowerSpanLengthM, 0.1f),
                             NetworkKind = NetworkKind.PowerLine,
                             NetworkId = net.Id,
                             IsSpan = true,
@@ -637,6 +836,8 @@ public static class NetworkBuilder
                 Vector2 b = new(pb.X, pb.Z);
                 if (a.DistanceTo(b) < 2f) continue;
                 fenceSegs.Add((a, b, pa.Y, pb.Y, net.Id));
+                AddUniqueSocket(result.FenceSockets, new Vector3(a.X, heightAt(a, pa.Y), a.Y));
+                AddUniqueSocket(result.FenceSockets, new Vector3(b.X, heightAt(b, pb.Y), b.Y));
             }
             if (net.Closed && count >= 3)
             {
@@ -752,6 +953,7 @@ public static class NetworkBuilder
         CompiledNetworkSet result)
     {
         var pierLegs = new List<(Vector2 A, Vector2 B, NetworkPolylineSpec Net)>();
+        var bwLegs = new List<(Vector2 A, Vector2 B, NetworkPolylineSpec Net)>();
 
         foreach (var net in networks)
         {
@@ -764,35 +966,61 @@ public static class NetworkBuilder
                 Vector2 b = new(net.Points[i + 1].X, net.Points[i + 1].Z);
                 if (a.DistanceTo(b) < 4f) continue;
 
+                AddUniqueSocket(result.WaterlineSockets, new Vector3(a.X, 0f, a.Y));
+                AddUniqueSocket(result.WaterlineSockets, new Vector3(b.X, 0f, b.Y));
+
                 if (net.Kind == NetworkKind.PierQuay)
                     pierLegs.Add((a, b, net));
+                else
+                    bwLegs.Add((a, b, net));
+            }
+        }
 
-                Vector2 dir = (b - a).Normalized();
-                float len = a.DistanceTo(b);
-                float yaw = YawDegForNegZ(dir);
-
-                if (net.Kind == NetworkKind.Breakwater)
+        // Breakwaters: lay straight 20m segments and only add lighthouse endcap when requested (NoEndcap==false)
+        // AND the tip is not connected to another breakwater leg.
+        for (int bi = 0; bi < bwLegs.Count; bi++)
+        {
+            var (a, b, net) = bwLegs[bi];
+            Vector2 dir = (b - a).Normalized();
+            float len = a.DistanceTo(b);
+            float yaw = YawDegForNegZ(dir);
+            float tileYaw = net.Flipped ? SnapEngine.NormalizeYawDeg(yaw + 180f) : yaw;
+            int segs = Math.Max(1, (int)MathF.Round(len / PierSegmentLengthM));
+            float step = len / segs;
+            for (int k = 0; k < segs; k++)
+            {
+                Vector2 mid = a + dir * ((k + 0.5f) * step);
+                result.Tiles.Add(new NetworkTilePlacement
                 {
-                    int segs = Math.Max(1, (int)MathF.Round(len / PierSegmentLengthM));
-                    float step = len / segs;
-                    for (int k = 0; k < segs; k++)
+                    AssetPath = BreakwaterStraight,
+                    Position = new Vector3(mid.X, 0f, mid.Y),
+                    YawDeg = tileYaw,
+                    NetworkKind = NetworkKind.Breakwater,
+                    NetworkId = net.Id,
+                    Side = net.Side,
+                    SiteName = net.SiteName,
+                });
+            }
+
+            if (!net.NoEndcap)
+            {
+                bool tipIsA = sampleHeight != null && sampleHeight(a) < sampleHeight(b) - 0.5f;
+                Vector2 tip = tipIsA ? a : b;
+                Vector2 tipDir = tipIsA ? -dir : dir;
+
+                bool connectedToOther = false;
+                for (int bj = 0; bj < bwLegs.Count; bj++)
+                {
+                    if (bj == bi) continue;
+                    if (DistanceToSegment2D(tip, bwLegs[bj].A, bwLegs[bj].B) <= SocketSnapRadiusM)
                     {
-                        Vector2 mid = a + dir * ((k + 0.5f) * step);
-                        result.Tiles.Add(new NetworkTilePlacement
-                        {
-                            AssetPath = BreakwaterStraight,
-                            Position = new Vector3(mid.X, 0f, mid.Y),
-                            YawDeg = yaw,
-                            NetworkKind = NetworkKind.Breakwater,
-                            NetworkId = net.Id,
-                            Side = net.Side,
-                            SiteName = net.SiteName,
-                        });
+                        connectedToOther = true;
+                        break;
                     }
-                    // Endcap at seaward tip (whichever end has deeper water, defaulting to b)
-                    bool tipIsA = sampleHeight != null && sampleHeight(a) < sampleHeight(b) - 0.5f;
-                    Vector2 tip = tipIsA ? a : b;
-                    Vector2 tipDir = tipIsA ? -dir : dir;
+                }
+
+                if (!connectedToOther)
+                {
                     result.Tiles.Add(new NetworkTilePlacement
                     {
                         AssetPath = BreakwaterEndcap,
@@ -804,44 +1032,49 @@ public static class NetworkBuilder
                         SiteName = net.SiteName,
                     });
                 }
-                else
+            }
+        }
+
+        foreach (var (a, b, net) in pierLegs)
+        {
+            Vector2 dir = (b - a).Normalized();
+            float len = a.DistanceTo(b);
+            float yaw = YawDegForNegZ(dir);
+            float tileYaw = net.Flipped ? SnapEngine.NormalizeYawDeg(yaw + 180f) : yaw;
+            string straightAsset = net.IsQuay ? QuayWallStraight : PierStraight;
+            int segs = Math.Max(1, (int)MathF.Round(len / PierSegmentLengthM));
+            float step = len / segs;
+            for (int k = 0; k < segs; k++)
+            {
+                Vector2 mid = a + dir * ((k + 0.5f) * step);
+                result.Tiles.Add(new NetworkTilePlacement
                 {
-                    string straightAsset = net.IsQuay ? QuayWallStraight : PierStraight;
-                    int segs = Math.Max(1, (int)MathF.Round(len / PierSegmentLengthM));
-                    float step = len / segs;
-                    for (int k = 0; k < segs; k++)
-                    {
-                        Vector2 mid = a + dir * ((k + 0.5f) * step);
-                        result.Tiles.Add(new NetworkTilePlacement
-                        {
-                            AssetPath = straightAsset,
-                            Position = new Vector3(mid.X, 0f, mid.Y),
-                            YawDeg = yaw,
-                            NetworkKind = NetworkKind.PierQuay,
-                            NetworkId = net.Id,
-                            SiteRole = SiteRole.Pier,
-                            Side = net.Side,
-                            SiteName = net.SiteName,
-                        });
-                    }
-                    if (!net.IsQuay && i == net.Points.Count - 2)
-                    {
-                        bool tipIsA = sampleHeight != null && sampleHeight(a) < sampleHeight(b) - 0.5f;
-                        Vector2 tip = tipIsA ? a : b;
-                        Vector2 tipDir = tipIsA ? -dir : dir;
-                        result.Tiles.Add(new NetworkTilePlacement
-                        {
-                            AssetPath = PierEndcap,
-                            Position = new Vector3(tip.X, 0f, tip.Y),
-                            YawDeg = YawDegForNegZ(tipDir),
-                            NetworkKind = NetworkKind.PierQuay,
-                            NetworkId = net.Id,
-                            SiteRole = SiteRole.Pier,
-                            Side = net.Side,
-                            SiteName = net.SiteName,
-                        });
-                    }
-                }
+                    AssetPath = straightAsset,
+                    Position = new Vector3(mid.X, 0f, mid.Y),
+                    YawDeg = tileYaw,
+                    NetworkKind = NetworkKind.PierQuay,
+                    NetworkId = net.Id,
+                    SiteRole = SiteRole.Pier,
+                    Side = net.Side,
+                    SiteName = net.SiteName,
+                });
+            }
+            if (!net.IsQuay && !net.NoEndcap)
+            {
+                bool tipIsA = sampleHeight != null && sampleHeight(a) < sampleHeight(b) - 0.5f;
+                Vector2 tip = tipIsA ? a : b;
+                Vector2 tipDir = tipIsA ? -dir : dir;
+                result.Tiles.Add(new NetworkTilePlacement
+                {
+                    AssetPath = PierEndcap,
+                    Position = new Vector3(tip.X, 0f, tip.Y),
+                    YawDeg = YawDegForNegZ(tipDir),
+                    NetworkKind = NetworkKind.PierQuay,
+                    NetworkId = net.Id,
+                    SiteRole = SiteRole.Pier,
+                    Side = net.Side,
+                    SiteName = net.SiteName,
+                });
             }
         }
 
@@ -930,7 +1163,7 @@ public static class NetworkBuilder
                 result.Tiles.Add(new NetworkTilePlacement
                 {
                     AssetPath = asset,
-                    Position = new Vector3(p.X, stripY, p.Y),
+                    Position = new Vector3(p.X, stripY + 0.16f, p.Y),
                     YawDeg = tileYaw,
                     NetworkKind = NetworkKind.Runway,
                     NetworkId = net.Id,
@@ -1016,6 +1249,15 @@ public static class NetworkBuilder
         for (int i = 0; i < list.Count; i++)
             if (list[i].DistanceTo(p) <= tol) return true;
         return false;
+    }
+
+    private static float DistanceToSegment2D(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        float lenSq = ab.LengthSquared();
+        if (lenSq < 1e-6f) return p.DistanceTo(a);
+        float t = Mathf.Clamp((p - a).Dot(ab) / lenSq, 0f, 1f);
+        return p.DistanceTo(a + ab * t);
     }
 
     private static void AddUniqueSocket(List<Vector3> sockets, Vector3 pos)

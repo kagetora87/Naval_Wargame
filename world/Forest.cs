@@ -55,6 +55,81 @@ public partial class Forest : Node3D
         foreach (var m in _impostors) m.Visible = impostors;
     }
 
+    /// <summary>Hides all tree models and impostors within <paramref name="halfWidth"/> of road segment A→B.</summary>
+    public void ClearTreesAlongSegment(Vector2 a, Vector2 b, float halfWidth)
+    {
+        Vector2 ab = b - a;
+        float lenSq = ab.LengthSquared();
+        if (lenSq < 0.25f) return;
+        float hwSq = halfWidth * halfWidth;
+        Vector2 mid = (a + b) * 0.5f;
+        float segRadius = MathF.Sqrt(lenSq) * 0.5f + halfWidth;
+
+        void ClearList(List<MultiMeshInstance3D> list, float cellRadius)
+        {
+            float cullR = segRadius + cellRadius;
+            float cullRSq = cullR * cullR;
+            var hidden = new Transform3D(new Basis(Vector3.Zero, Vector3.Zero, Vector3.Zero), new Vector3(0f, -1000f, 0f));
+
+            foreach (var mmi in list)
+            {
+                if (mmi?.Multimesh == null) continue;
+                Vector2 cellCenter = new(mmi.Position.X, mmi.Position.Z);
+                if (cellCenter.DistanceSquaredTo(mid) > cullRSq) continue;
+
+                var mm = mmi.Multimesh;
+                int count = mm.InstanceCount;
+                for (int i = 0; i < count; i++)
+                {
+                    Transform3D xf = mm.GetInstanceTransform(i);
+                    if (xf.Origin.Y < -500f) continue;
+                    Vector2 p = new(mmi.Position.X + xf.Origin.X, mmi.Position.Z + xf.Origin.Z);
+                    float t = Mathf.Clamp((p - a).Dot(ab) / lenSq, 0f, 1f);
+                    if (p.DistanceSquaredTo(a + ab * t) <= hwSq)
+                        mm.SetInstanceTransform(i, hidden);
+                }
+            }
+        }
+
+        ClearList(_models, ModelCell * 0.75f);
+        ClearList(_impostors, ImpCell * 0.75f);
+    }
+
+    /// <summary>Hides all tree models and impostors inside an oriented rectangle (building or surface pad).</summary>
+    public void ClearTreesInObb(Vector2 center, Vector2 halfExtents, float yawDeg)
+    {
+        World.Editor.TerrainGrader.LocalAxesXZ(yawDeg, out Vector2 ax, out Vector2 az);
+        float obbRadius = MathF.Sqrt(halfExtents.X * halfExtents.X + halfExtents.Y * halfExtents.Y);
+
+        void ClearList(List<MultiMeshInstance3D> list, float cellRadius)
+        {
+            float cullR = obbRadius + cellRadius;
+            float cullRSq = cullR * cullR;
+            var hidden = new Transform3D(new Basis(Vector3.Zero, Vector3.Zero, Vector3.Zero), new Vector3(0f, -1000f, 0f));
+
+            foreach (var mmi in list)
+            {
+                if (mmi?.Multimesh == null) continue;
+                Vector2 cellCenter = new(mmi.Position.X, mmi.Position.Z);
+                if (cellCenter.DistanceSquaredTo(center) > cullRSq) continue;
+
+                var mm = mmi.Multimesh;
+                int count = mm.InstanceCount;
+                for (int i = 0; i < count; i++)
+                {
+                    Transform3D xf = mm.GetInstanceTransform(i);
+                    if (xf.Origin.Y < -500f) continue;
+                    Vector2 rel = new Vector2(mmi.Position.X + xf.Origin.X, mmi.Position.Z + xf.Origin.Z) - center;
+                    if (MathF.Abs(rel.Dot(ax)) <= halfExtents.X && MathF.Abs(rel.Dot(az)) <= halfExtents.Y)
+                        mm.SetInstanceTransform(i, hidden);
+                }
+            }
+        }
+
+        ClearList(_models, ModelCell * 0.75f);
+        ClearList(_impostors, ImpCell * 0.75f);
+    }
+
     public override void _Ready()
     {
         LoadVariants();
