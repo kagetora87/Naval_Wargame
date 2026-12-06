@@ -180,3 +180,11 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-04 | Review and rebuild Arleigh Burke (DDG-51) | Critic pass 1 (Fable, 14 PC shots; 10 findings, 5 kept: SPY arrays, stack height, mast, hull streaks, nets) and fixes, --fps-ddg51 mode, rebuild | 21 |
 | 2026-12-04 | Review and rebuild Arleigh Burke (DDG-51) | PC round r3 (10 shots) and FPS (model on/off within noise at close/RTS/far, ~8.3 ms capped) | 4 |
 | 2026-12-04 | Review and rebuild Arleigh Burke (DDG-51) | Critic pass 2 (passes at RTS; SPY panel plane wrong, bridge roof dark, fwd VLS tall) and fixes, rebuild | 18 |
+| 2026-12-06 | Model Type 054B Jiangkai III | Reference review (12 refs), research, Fable 5.2 design spec | 13 |
+| 2026-12-06 | Model Type 054B Jiangkai III | Build scripts from the DDG pipeline (hull loft, superstructure, rigged fittings), first block-out | 12 |
+| 2026-12-06 | Model Type 054B Jiangkai III | Generated textures, mount files, generic cover angle + sliding doors in ModelRig, capture mode | 12 |
+| 2026-12-06 | Model Type 054B Jiangkai III | Sweep/gap fixes (VLS lugs, CIWS posts, hangar door, nav radar, boat bay), AO 4096 build | 16 |
+| 2026-12-06 | Model Type 054B Jiangkai III | Takeru: gun has no elevating cradle. Slot + trunnion drum + cradle + mantlet, in-mount elevation sweep (found HHQ-10 clash), close-up renders | 17 |
+| 2026-12-06 | Model Type 054B Jiangkai III | Full rebuild, BC7 .import files, gun close-up capture shots | 16 |
+| 2026-12-06 | Model Type 054B Jiangkai III | PC capture r1 via Remote Control in the deepseek worktree (17 shots) | 4 |
+| 2026-12-06 | Model Type 054B Jiangkai III | Critic pass 1 (Fable; 8 findings, 4 kept: helo spot, hull tone, seams, VLS tone) + camera fix, rebuild | 21 |
