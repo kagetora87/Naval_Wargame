@@ -1,0 +1,33 @@
+{
+  "pack": "naval_shipyard",
+  "operational_binding": "TheaterSite.Operational01",
+  "assets": {
+    "drydock_graving": {
+      "path": "assets/buildings/shipyard/drydock_graving.gltf",
+      "inner_length_m": 130.0,
+      "inner_width_m": 26.0,
+      "floor_z_m": -8.2,
+      "coping_z_m": 2.8,
+      "hooks": {
+        "dock_berth": "Dock_Berth",
+        "caisson_gate_slide": "Caisson_Gate_Slide",
+        "caisson_slide_distance_m": 28.0
+      }
+    },
+    "slipway_cradle": {
+      "path": "assets/buildings/shipyard/slipway_cradle.gltf",
+      "ramp_length_m": 60.0,
+      "slope_deg": 8.5,
+      "hooks": {
+        "cradle_winch": "Cradle_Winch",
+        "cradle_travel_m": 34.0
+      }
+    },
+    "shipyard_gantry_shed": {
+      "path": "assets/buildings/shipyard/shipyard_gantry_shed.gltf",
+      "length_m": 45.0,
+      "width_m": 24.0,
+      "height_m": 18.0
+    }
+  }
+}
