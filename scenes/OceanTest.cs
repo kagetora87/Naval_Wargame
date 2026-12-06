@@ -825,6 +825,17 @@ public partial class OceanTest : Node3D
             foreach (var m in rig.Mounts.Keys) rig.SetMount(m, 0f, 0f, true);
             foreach (var g in new[] { "VLS", "Hangar", "BoatBay", "Torpedo", "VDS" }) rig.SetDeploy(g, 0f, true);
         }
+        if (Want("m"))   // 100 mm gun cradle in its slot: level, mid and full elevation (gun train axis at +49 m)
+        {
+            Vector3 g = C() + f * 49f + Vector3.Up * 8.5f;
+            for (int k = 0; k < 3; k++)
+            {
+                float e = new[] { 0.035f, 0.55f, 1f }[k];
+                rig.SetMount("Gun100", 0.5f, e, true);
+                await Shot($"{tag}_m{k}_gun_elev", g, YawTo(-f * 0.7f - r * 0.7f), 14f, -12f);
+            }
+            rig.SetMount("Gun100", 0f, 0f, true);
+        }
         GameQuit.Request(GetTree());
     }
 
