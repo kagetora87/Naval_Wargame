@@ -65,6 +65,33 @@ for name, (tmin, tmax, emin, emax, stow) in LIMITS.items():
     if el:
         el.rotation_euler = e0
 
+# elevating mass against its own gunhouse/carriage (the train-sweep above only tests against the ship):
+# every _Elev must swing through its whole elevation range inside its slot without passing through the
+# _Train mesh or the _Train's other children
+for name, (tmin, tmax, emin, emax, stow) in LIMITS.items():
+    tr = bpy.data.objects.get(name + "_Train"); el = bpy.data.objects.get(name + "_Elev")
+    if not (tr and el):
+        continue
+    mv = moving_set(el)
+    fixed = [o for o in moving_set(tr) if o not in mv]
+    e0 = el.rotation_euler.copy()
+    def own_hits():
+        bpy.context.view_layer.update()
+        out = set()
+        for m in mv:
+            tm = bvh(m)
+            for o in fixed:
+                if tm.overlap(bvh(o)):
+                    out.add(f"{m.name} x {o.name}")
+        return out
+    base = own_hits()
+    for ed in range(emin, emax + 1):
+        el.rotation_euler = (math.radians(ed), 0, 0)
+        for h in own_hits() - base:
+            problems.setdefault(h, []).append((0, ed))
+    el.rotation_euler = e0
+    print("elev-in-mount", name, "base contacts:", sorted(base) or "none")
+
 # CIWS on-mount sensors elevate on their own (train with the mount, checked above at their stowed elevation)
 for nm in ("CIWS_Radar_Elev", "CIWS_EO_Elev"):
     el = bpy.data.objects.get(nm)

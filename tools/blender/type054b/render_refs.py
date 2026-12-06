@@ -51,7 +51,13 @@ SHOTS = {
     "mid_close": ((28.0, 6.0, 30.0), (0.0, -12.0, 12.0), 30),
     "profile": ((260.0, 0.0, 8.0), (0.0, 0.0, 10.0), 50),
     "top": ((0.0, 0.0, 420.0), (0.0, 0.0, 0.0), 50),
+    "gun_q": ((7.5, 56.5, 11.0), (0.0, 50.0, 8.6), 35),       # 100 mm gun close-ups (cradle in its slot)
+    "gun_side": ((14.0, 50.4, 9.0), (0.0, 50.4, 9.0), 40),
+    "gun_front": ((1.6, 60.0, 10.5), (0.0, 50.0, 8.6), 40),
 }
+# POSE="Gun100_Elev=45,CIWS_Elev=30" sets elevations (degrees, local X) before rendering
+for kv in filter(None, os.environ.get("POSE", "").split(",")):
+    k, v = kv.split("="); bpy.data.objects[k].rotation_euler.x = math.radians(float(v))
 for name, (p, t, lens) in SHOTS.items():
     if ONLY and name not in ONLY:
         continue

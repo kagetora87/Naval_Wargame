@@ -106,13 +106,21 @@ for k in range(24):                                                   # flange b
 ZB, ZT, R = 0.30, 3.25, 1.35
 
 
-def cupola_ring(yl, w, zt, r):
-    """Cross-section: flat vertical sides, rounded roof corners of radius r."""
+TY, TZ = GY + 0.9, GZ + 1.9          # trunnion axis: 0.9 m ahead of the train axis, 1.9 m above the deck
+SLOT, ZF = 0.45, 1.0                   # cradle slot half-width and slot floor height above the base
+SLOT_Y0 = -0.2                         # slot runs from here (on the roof) forward and down the front face
+
+
+def cupola_ring(yl, w, zt, r, notch):
+    """Cross-section: flat vertical sides, rounded roof corners of radius r, and the cradle slot cut
+    down through the roof to ZF (notch False collapses the slot onto the roof line)."""
+    r = min(r, w * 0.95, zt - ZB - 0.05, w - SLOT - 0.04)
     ring = [(-w, GY + yl, GZ + ZB), (w, GY + yl, GZ + ZB)]
-    r = min(r, w * 0.95, zt - ZB - 0.05)
     for i in range(7):
         a = (math.pi / 2) * i / 6
         ring.append((w - r + r * math.cos(a), GY + yl, GZ + zt - r + r * math.sin(a)))
+    zf = GZ + (ZF if notch else zt)
+    ring += [(SLOT, GY + yl, GZ + zt), (SLOT, GY + yl, zf), (-SLOT, GY + yl, zf), (-SLOT, GY + yl, GZ + zt)]
     for i in range(7):
         a = math.pi / 2 + (math.pi / 2) * i / 6
         ring.append((-w + r + r * math.cos(a), GY + yl, GZ + zt - r + r * math.sin(a)))
@@ -124,21 +132,34 @@ for i in range(9):                     # rounded back: roof curves down into the
     a = (math.pi / 2) * (1 - i / 8)
     yl = -1.0 - 1.4 * math.sin(a)
     zt = ZT - 1.4 * (1 - math.cos(a))
-    rings.append(cupola_ring(yl, 1.7, zt, 0.55))
-for yl in (0.0, 0.7):
-    rings.append(cupola_ring(yl, 1.7, ZT, 0.55))
-for i, yl in enumerate((1.2, 1.65, 2.0)):  # two front facets closing to the cradle slot
-    w = 1.7 - (yl - 0.7) * (1.7 - 0.36) / 1.3
-    rings.append(cupola_ring(yl, w, ZT - 0.08 * (i + 1), 0.5))
+    rings.append(cupola_ring(yl, 1.7, zt, 0.55, False))
+rings.append(cupola_ring(SLOT_Y0, 1.7, ZT, 0.55, False))   # back wall of the slot (welded)
+for yl in (SLOT_Y0, 0.0, 0.7):
+    rings.append(cupola_ring(yl, 1.7, ZT, 0.55, True))
+for i, yl in enumerate((1.2, 1.65, 2.0)):  # two front facets closing on the slot cheeks
+    w = 1.7 - (yl - 0.7) * (1.7 - 0.6) / 1.3
+    rings.append(cupola_ring(yl, w, ZT - 0.08 * (i + 1), 0.5, True))
 tr.rings(rings, "M_Fit", smooth=False)
+# trunnion bearing housings on the slot cheeks (inside faces), seen through the slot
+for s in (-1, 1):
+    tr.cyl((s * SLOT, TY, TZ), (s * (SLOT - 0.025), TY, TZ), 0.26, "M_Metal", seg=20)
+    tr.cyl((s * (SLOT - 0.025), TY, TZ), (s * (SLOT - 0.035), TY, TZ), 0.16, "M_Metal", seg=16)
 # access door outline (port side), hand rail and sighting hood
 tr.box((-1.72, GY - 0.4, GZ + 1.5), (0.04, 0.8, 1.2), "M_Fit", bevel=0.06)
 tr.box((-1.75, GY - 0.05, GZ + 1.5), (0.05, 0.05, 0.25), "M_Metal")
-tr.box((0.0, GY - 0.6, GZ + ZT + 0.02), (0.9, 1.4, 0.06), "M_Fit", bevel=0.03)
-gtr = tr.build(parent=gun, pivot=(0, GY, GZ))
+tr.box((-0.9, GY - 0.9, GZ + ZT + 0.02), (0.7, 1.2, 0.06), "M_Fit", bevel=0.03)
+gtr = tr.build(parent=gun, pivot=(0, GY, GZ), weld=0.0005)
+# elevating mass: trunnion drum between the cheeks, cradle body, recuperator, mantlet shield, barrel
 el = Part("Gun100_Elev")
-TY, TZ = GY + 0.9, GZ + 1.9
-el.box((0, TY + 0.85, TZ), (0.62, 1.1, 0.75), "M_Fit", bevel=0.18)                 # mantlet out of the slot
+el.cyl((-0.40, TY, TZ), (0.40, TY, TZ), 0.40, "M_Fit", seg=28)                       # trunnion drum
+for s in (-1, 1):
+    el.cyl((s * 0.40, TY, TZ), (s * 0.408, TY, TZ), 0.15, "M_Metal", seg=16)          # trunnion pins
+el.box((0, TY + 0.35, TZ + 0.03), (0.70, 1.9, 0.56), "M_Fit", bevel=0.08)            # cradle body
+el.cyl((0, TY - 0.45, TZ + 0.36), (0, TY + 1.05, TZ + 0.36), 0.10, "M_Metal", seg=12)   # recuperator
+el.cyl((-0.2, TY - 0.3, TZ - 0.24), (-0.2, TY + 1.0, TZ - 0.24), 0.07, "M_Metal", seg=10)  # recoil buffers
+el.cyl((0.2, TY - 0.3, TZ - 0.24), (0.2, TY + 1.0, TZ - 0.24), 0.07, "M_Metal", seg=10)
+el.lathe([(0.0, 0.0), (0.42, 0.0), (0.42, 0.25), (0.40, 0.45), (0.33, 0.80), (0.27, 0.95), (0.24, 1.0), (0.0, 1.0)],
+         (0, TY + 1.1, TZ + 0.03), "M_Fit", seg=28, axis='Y')                       # rounded mantlet
 el.lathe([(0.0, 0.0), (0.21, 0.0), (0.21, 1.5), (0.20, 1.55), (0.18, 4.6), (0.15, 5.6), (0.19, 5.7), (0.19, 6.3), (0.14, 6.4), (0.11, 6.4), (0.11, 6.35)],
          (0, TY + 0.6, TZ), "M_Fit", seg=18, axis='Y')
 eob = el.build(parent=gtr, pivot=(0, TY, TZ))
