@@ -33,7 +33,7 @@ uniform int debug_view = 0;
 // TARGET * luminance replaces the hue (grass and dirt scans are brown leaf litter / orange soil).
 const float TILE[NLAYERS] = float[](9.0, 3.2, 3.0, 3.0, 3.0, 26.0, 4.0);
 const vec3 TINT[NLAYERS] = vec3[](
-	vec3(3.70, 4.43, 5.39),
+	vec3(3.95, 4.10, 4.15),
 	vec3(1.08, 1.10, 1.12),
 	vec3(0.340, 0.726, 0.334),
 	vec3(0.885, 0.882, 0.661),
@@ -53,7 +53,7 @@ const vec3 TARGET[NLAYERS] = vec3[](
 );
 
 vec3 grade(int i, vec3 raw) {
-	float k = (i == L_GRASS || i == L_DIRT) ? 0.85 : 0.0;
+	float k = (i == L_GRASS || i == L_DIRT) ? 0.85 : (i == L_CLIFF ? 0.72 : 0.0);
 	float l = dot(raw, vec3(0.2126, 0.7152, 0.0722)) / MEANLUM[i];
 	return mix(raw * TINT[i], TARGET[i] * mix(1.0, l, 0.9), k);
 }
@@ -129,7 +129,7 @@ float rock_noise(vec3 p) {
 	return ledges * 0.55 + b * 0.3 + c * 0.15 - 0.5;
 }
 
-const float ROCK_AMP = 6.5;
+const float ROCK_AMP = 2.4;
 
 // Fine rock detail for the fragment shader (metres): thin bedding ledges plus blocky joints.
 float rock_fine(vec3 p) {
@@ -143,20 +143,22 @@ float rock_fine(vec3 p) {
 	return smoothstep(0.47, 0.53, a + chip * 0.14 + (c - 0.5) * 0.1) * 0.5 + smoothstep(0.4, 0.6, b) * 0.3 + c * 0.2 - 0.5;
 }
 
-vec3 surf(vec2 xz, float d, out float disp_n) {
+vec3 surf(vec2 xz, float d, out float disp_n, out float rock_w) {
 	float h = height_cont(xz, d);
 	vec2 nn = textureLod(normal_tex, terrain_uv(xz), 0.0).xy * 2.0 - 1.0;
 	float sl = length(nn);
 	float roadm = textureLod(mask_tex, terrain_uv(xz), 0.0).r;
-	float amp = ROCK_AMP * smoothstep(0.5, 0.8, sl) * (1.0 - smoothstep(1800.0, 3500.0, d)) * (1.0 - smoothstep(0.02, 0.25, roadm));
+	float slope_w = smoothstep(0.55, 0.85, sl) * (1.0 - smoothstep(1800.0, 3500.0, d)) * (1.0 - smoothstep(0.02, 0.25, roadm));
+	float amp = ROCK_AMP * slope_w;
 	vec3 p = vec3(xz.x, h, xz.y);
 	disp_n = 0.0;
+	rock_w = slope_w;
 	if (amp > 0.01) {
 		float r = rock_noise(p);
 		disp_n = r;
 		vec2 hn = nn / max(sl, 1e-3);
-		p.xz += hn * r * amp;
-		p.y += r * amp * 0.25;
+		p.xz += hn * r * amp * 0.65;
+		p.y += r * amp * 0.35;
 	}
 	return p;
 }
@@ -171,17 +173,23 @@ void vertex() {
 	float k = clamp((d - mr.x) / (mr.y - mr.x), 0.0, 1.0);
 	vec2 f = fract(UV * 0.5) * 2.0;
 	wp.xz -= f * cell * k;
-	float dn;
-	vec3 p = surf(wp.xz, d, dn);
+	float dn, rw;
+	vec3 p = surf(wp.xz, d, dn, rw);
 	v_rock = 0.0;
 	v_nrm = vec3(0.0, 1.0, 0.0);
-	if (abs(dn) > 0.0) {
+	if (rw > 0.01) {
 		float e = max(cell, 2.0);
-		float t;
-		vec3 px = surf(wp.xz + vec2(e, 0.0), d, t) - surf(wp.xz - vec2(e, 0.0), d, t);
-		vec3 pz = surf(wp.xz + vec2(0.0, e), d, t) - surf(wp.xz - vec2(0.0, e), d, t);
-		v_nrm = normalize(cross(pz, px));
-		v_rock = 1.0 - smoothstep(1800.0, 3500.0, d);
+		float t, trw;
+		vec3 px = surf(wp.xz + vec2(e, 0.0), d, t, trw) - surf(wp.xz - vec2(e, 0.0), d, t, trw);
+		vec3 pz = surf(wp.xz + vec2(0.0, e), d, t, trw) - surf(wp.xz - vec2(0.0, e), d, t, trw);
+		vec3 cn = cross(pz, px);
+		float cl = length(cn);
+		if (cl > 1e-4) {
+			cn /= cl;
+			if (cn.y < 0.08) cn = normalize(vec3(cn.x, 0.08, cn.z));
+			v_nrm = cn;
+			v_rock = rw;
+		}
 	}
 	v_disp = dn;
 	VERTEX = p;

@@ -30,7 +30,8 @@ public partial class Forest : Node3D
     // Models switch to impostors by 571 m at most (lod_switch 480 + margin, 9% jitter); a 256 m cell's
     // trees lie within 181 m of its centre, so cells past 760 m hold only collapsed models.
     private const float ModelRangeEnd = 760f;
-    private readonly List<MultiMeshInstance3D> _models = new(), _impostors = new();
+    private readonly List<MultiMeshInstance3D> _models = new(), _impostors = new(), _baseAo = new();
+    private ShaderMaterial _baseAoMat;
 
     /// <summary>Centre of the model cell holding the most trees (a good spot to look at woodland).</summary>
     public Vector3 DensestWood()
@@ -52,10 +53,11 @@ public partial class Forest : Node3D
     public void SetParts(bool models, bool impostors)
     {
         foreach (var m in _models) m.Visible = models;
+        foreach (var a in _baseAo) a.Visible = models;
         foreach (var m in _impostors) m.Visible = impostors;
     }
 
-    /// <summary>Hides all tree models and impostors within <paramref name="halfWidth"/> of road segment A→B.</summary>
+    /// <summary>Hides all tree models, base AO discs, and impostors within <paramref name="halfWidth"/> of road segment A→B without altering MultiMesh AABBs.</summary>
     public void ClearTreesAlongSegment(Vector2 a, Vector2 b, float halfWidth)
     {
         Vector2 ab = b - a;
@@ -69,7 +71,6 @@ public partial class Forest : Node3D
         {
             float cullR = segRadius + cellRadius;
             float cullRSq = cullR * cullR;
-            var hidden = new Transform3D(new Basis(Vector3.Zero, Vector3.Zero, Vector3.Zero), new Vector3(0f, -1000f, 0f));
 
             foreach (var mmi in list)
             {
@@ -81,21 +82,23 @@ public partial class Forest : Node3D
                 int count = mm.InstanceCount;
                 for (int i = 0; i < count; i++)
                 {
+                    Color cd = mm.GetInstanceCustomData(i);
+                    if (cd.G > 0.5f) continue;
                     Transform3D xf = mm.GetInstanceTransform(i);
-                    if (xf.Origin.Y < -500f) continue;
                     Vector2 p = new(mmi.Position.X + xf.Origin.X, mmi.Position.Z + xf.Origin.Z);
                     float t = Mathf.Clamp((p - a).Dot(ab) / lenSq, 0f, 1f);
                     if (p.DistanceSquaredTo(a + ab * t) <= hwSq)
-                        mm.SetInstanceTransform(i, hidden);
+                        mm.SetInstanceCustomData(i, new Color(cd.R, 1f, cd.B, cd.A));
                 }
             }
         }
 
         ClearList(_models, ModelCell * 0.75f);
+        ClearList(_baseAo, ModelCell * 0.75f);
         ClearList(_impostors, ImpCell * 0.75f);
     }
 
-    /// <summary>Hides all tree models and impostors inside an oriented rectangle (building or surface pad).</summary>
+    /// <summary>Hides all tree models, base AO discs, and impostors inside an oriented rectangle without altering MultiMesh AABBs.</summary>
     public void ClearTreesInObb(Vector2 center, Vector2 halfExtents, float yawDeg)
     {
         World.Editor.TerrainGrader.LocalAxesXZ(yawDeg, out Vector2 ax, out Vector2 az);
@@ -105,7 +108,6 @@ public partial class Forest : Node3D
         {
             float cullR = obbRadius + cellRadius;
             float cullRSq = cullR * cullR;
-            var hidden = new Transform3D(new Basis(Vector3.Zero, Vector3.Zero, Vector3.Zero), new Vector3(0f, -1000f, 0f));
 
             foreach (var mmi in list)
             {
@@ -117,16 +119,18 @@ public partial class Forest : Node3D
                 int count = mm.InstanceCount;
                 for (int i = 0; i < count; i++)
                 {
+                    Color cd = mm.GetInstanceCustomData(i);
+                    if (cd.G > 0.5f) continue;
                     Transform3D xf = mm.GetInstanceTransform(i);
-                    if (xf.Origin.Y < -500f) continue;
                     Vector2 rel = new Vector2(mmi.Position.X + xf.Origin.X, mmi.Position.Z + xf.Origin.Z) - center;
                     if (MathF.Abs(rel.Dot(ax)) <= halfExtents.X && MathF.Abs(rel.Dot(az)) <= halfExtents.Y)
-                        mm.SetInstanceTransform(i, hidden);
+                        mm.SetInstanceCustomData(i, new Color(cd.R, 1f, cd.B, cd.A));
                 }
             }
         }
 
         ClearList(_models, ModelCell * 0.75f);
+        ClearList(_baseAo, ModelCell * 0.75f);
         ClearList(_impostors, ImpCell * 0.75f);
     }
 
@@ -261,7 +265,12 @@ public partial class Forest : Node3D
             TreeCount++;
         }
 
+        var aoShader = GD.Load<Shader>("res://world/trees/tree_base_ao.gdshader");
+        if (aoShader != null)
+            _baseAoMat = new ShaderMaterial { Shader = aoShader, RenderPriority = 1 };
+
         var quad = new QuadMesh { Size = Vector2.One };
+        var aoQuad = new PlaneMesh { Size = new Vector2(3.6f, 3.6f) };
         foreach (var (key, list) in model)
         {
             Variant v = _variants[key.v];
@@ -270,6 +279,16 @@ public partial class Forest : Node3D
             mmi.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
             AddChild(mmi);
             _models.Add(mmi);
+
+            if (_baseAoMat != null)
+            {
+                var aoMmi = MakeBaseAoMmi(aoQuad, list);
+                aoMmi.MaterialOverride = _baseAoMat;
+                aoMmi.VisibilityRangeEnd = ModelRangeEnd;
+                aoMmi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                AddChild(aoMmi);
+                _baseAo.Add(aoMmi);
+            }
         }
         foreach (var (key, list) in impost)
         {
@@ -307,6 +326,40 @@ public partial class Forest : Node3D
             Tree t = list[k];
             var basis = new Basis(Vector3.Up, t.Yaw).Scaled(Vector3.One * t.Scale);
             mm.SetInstanceTransform(k, new Transform3D(basis, t.Pos - c));
+        }
+        return new MultiMeshInstance3D { Multimesh = mm, Position = c };
+    }
+
+    private MultiMeshInstance3D MakeBaseAoMmi(Mesh planeMesh, List<Tree> list)
+    {
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true,
+            Mesh = planeMesh,
+            InstanceCount = list.Count,
+        };
+        Vector3 c = Vector3.Zero;
+        for (int k = 0; k < list.Count; k++)
+            c += list[k].Pos;
+        c /= list.Count;
+
+        for (int k = 0; k < list.Count; k++)
+        {
+            Tree t = list[k];
+            Vector2 p = new(t.Pos.X, t.Pos.Z);
+            // Align AO disc to local terrain slope so it hugs hills cleanly without clipping or floating
+            float hx = Terrain.HeightAt(p + new Vector2(1.5f, 0f)) - Terrain.HeightAt(p - new Vector2(1.5f, 0f));
+            float hz = Terrain.HeightAt(p + new Vector2(0f, 1.5f)) - Terrain.HeightAt(p - new Vector2(0f, 1.5f));
+            Vector3 up = new Vector3(-hx, 3.0f, -hz).Normalized();
+            Vector3 refFwd = MathF.Abs(up.Z) < 0.9f ? Vector3.Forward : Vector3.Right;
+            Vector3 right = up.Cross(refFwd).Normalized();
+            Vector3 fwd = right.Cross(up).Normalized();
+            var basis = new Basis(right, up, fwd).Scaled(Vector3.One * Mathf.Clamp(t.Scale, 0.7f, 1.35f));
+            // Trees are sunk 0.25 m into terrain in Scatter(); place AO disc +0.05 m above ground surface
+            Vector3 groundPos = new(t.Pos.X, t.Pos.Y + 0.30f, t.Pos.Z);
+            mm.SetInstanceTransform(k, new Transform3D(basis, groundPos - c));
+            mm.SetInstanceCustomData(k, new Color(t.Tint, 0f, 0f, 0f));
         }
         return new MultiMeshInstance3D { Multimesh = mm, Position = c };
     }

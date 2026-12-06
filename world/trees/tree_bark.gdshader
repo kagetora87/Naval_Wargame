@@ -12,11 +12,18 @@ varying float base_y;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
-	mw = model_weight(origin, CAMERA_POSITION_WORLD);
-	if (mw <= 0.0) VERTEX = vec3(0.0);
-	ao = COLOR.r;
-	base_y = VERTEX.y;
-	VERTEX += tree_wind(VERTEX, COLOR, MODEL_MATRIX, TIME);
+	if (INSTANCE_CUSTOM.g > 0.5) {
+		mw = 0.0;
+		VERTEX = vec3(0.0);
+		ao = 1.0;
+		base_y = 0.0;
+	} else {
+		mw = model_weight(origin, CAMERA_POSITION_WORLD);
+		if (mw <= 0.0) VERTEX = vec3(0.0);
+		ao = COLOR.r;
+		base_y = VERTEX.y;
+		VERTEX += tree_wind(VERTEX, COLOR, MODEL_MATRIX, TIME);
+	}
 }
 
 void fragment() {

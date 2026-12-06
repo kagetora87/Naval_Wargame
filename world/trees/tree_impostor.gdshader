@@ -24,31 +24,41 @@ vec2 frame_uv(vec2 uv, vec2 offset) {
 }
 
 void vertex() {
-	vec3 origin = MODEL_MATRIX[3].xyz;
-	float s = length(MODEL_MATRIX[0].xyz);
-	mat3 rot = mat3(MODEL_MATRIX) / s;
-	vec3 centre = origin + rot * imp_centre * s;
-	vec3 view = normalize(CAMERA_POSITION_WORLD - centre);
-	vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), view));
-	vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), cross(view, right), smoothstep(0.25, 0.6, abs(view.y))));
-	float above = (centre.y - origin.y) * sqrt(max(1.0 - view.y * view.y, 0.0));
-	vec3 world = vec3(centre.x, origin.y, centre.z) + up * above + (right * VERTEX.x + up * VERTEX.y) * imp_radius * 2.0 * s;
-	// Same sway as the models: the quad's top follows the tip, its foot stays planted.
-	float tq = clamp(VERTEX.y + 0.5, 0.0, 1.0);
-	world += wind_sway(origin, TIME, tq) * s;
-	iw = 1.0 - model_weight(origin, CAMERA_POSITION_WORLD);
-	if (iw <= 0.0) world = vec3(0.0);
-	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
-	NORMAL = (VIEW_MATRIX * vec4(view, 0.0)).xyz;
-	vec3 l = view * rot;
-	vec3 d = vec3(l.x, -l.z, max(l.y, 0.0));
-	vec2 o = d.xy / (abs(d.x) + abs(d.y) + d.z + 1e-5);
-	vec2 g = vec2(o.x + o.y, o.x - o.y) * 0.5 + 0.5;
-	g = clamp(g * GRID - 0.5, 0.0, GRID - 1.001);
-	frame_base = floor(g);
-	frame_mix = fract(g);
-	world_basis = rot;
-	tint = mix(vec3(1.06, 1.0, 0.82), vec3(0.88, 1.0, 1.04), INSTANCE_CUSTOM.r) * leaf_tone;
+	if (INSTANCE_CUSTOM.g > 0.5) {
+		iw = 0.0;
+		VERTEX = vec3(0.0);
+		NORMAL = vec3(0.0, 1.0, 0.0);
+		frame_base = vec2(0.0);
+		frame_mix = vec2(0.0);
+		world_basis = mat3(1.0);
+		tint = vec3(1.0);
+	} else {
+		vec3 origin = MODEL_MATRIX[3].xyz;
+		float s = length(MODEL_MATRIX[0].xyz);
+		mat3 rot = mat3(MODEL_MATRIX) / s;
+		vec3 centre = origin + rot * imp_centre * s;
+		vec3 view = normalize(CAMERA_POSITION_WORLD - centre);
+		vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), view));
+		vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), cross(view, right), smoothstep(0.25, 0.6, abs(view.y))));
+		float above = (centre.y - origin.y) * sqrt(max(1.0 - view.y * view.y, 0.0));
+		vec3 world = vec3(centre.x, origin.y, centre.z) + up * above + (right * VERTEX.x + up * VERTEX.y) * imp_radius * 2.0 * s;
+		// Same sway as the models: the quad's top follows the tip, its foot stays planted.
+		float tq = clamp(VERTEX.y + 0.5, 0.0, 1.0);
+		world += wind_sway(origin, TIME, tq) * s;
+		iw = 1.0 - model_weight(origin, CAMERA_POSITION_WORLD);
+		if (iw <= 0.0) world = vec3(0.0);
+		VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
+		NORMAL = (VIEW_MATRIX * vec4(view, 0.0)).xyz;
+		vec3 l = view * rot;
+		vec3 d = vec3(l.x, -l.z, max(l.y, 0.0));
+		vec2 o = d.xy / (abs(d.x) + abs(d.y) + d.z + 1e-5);
+		vec2 g = vec2(o.x + o.y, o.x - o.y) * 0.5 + 0.5;
+		g = clamp(g * GRID - 0.5, 0.0, GRID - 1.001);
+		frame_base = floor(g);
+		frame_mix = fract(g);
+		world_basis = rot;
+		tint = mix(vec3(1.06, 1.0, 0.82), vec3(0.88, 1.0, 1.04), INSTANCE_CUSTOM.r) * leaf_tone;
+	}
 }
 
 void fragment() {

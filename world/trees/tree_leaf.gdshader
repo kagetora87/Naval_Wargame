@@ -14,12 +14,19 @@ varying float ao;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
-	mw = model_weight(origin, CAMERA_POSITION_WORLD);
-	if (mw <= 0.0) VERTEX = vec3(0.0);
-	NORMAL = normalize(NORMAL + vec3(0.0, 0.7, 0.0));
-	VERTEX += tree_wind(VERTEX, COLOR, MODEL_MATRIX, TIME);
-	ao = COLOR.r;
-	tint = mix(vec3(1.06, 1.0, 0.82), vec3(0.88, 1.0, 1.04), INSTANCE_CUSTOM.r) * leaf_tone;
+	if (INSTANCE_CUSTOM.g > 0.5) {
+		mw = 0.0;
+		VERTEX = vec3(0.0);
+		ao = 1.0;
+		tint = vec3(1.0);
+	} else {
+		mw = model_weight(origin, CAMERA_POSITION_WORLD);
+		if (mw <= 0.0) VERTEX = vec3(0.0);
+		NORMAL = normalize(NORMAL + vec3(0.0, 0.7, 0.0));
+		VERTEX += tree_wind(VERTEX, COLOR, MODEL_MATRIX, TIME);
+		ao = COLOR.r;
+		tint = mix(vec3(1.06, 1.0, 0.82), vec3(0.88, 1.0, 1.04), INSTANCE_CUSTOM.r) * leaf_tone;
+	}
 }
 
 void fragment() {
