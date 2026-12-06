@@ -831,7 +831,7 @@ public partial class OceanTest : Node3D
             for (int k = 0; k < 3; k++)
             {
                 float e = new[] { 0.035f, 0.55f, 1f }[k];
-                rig.SetMount("Gun100", 0.5f, e, true);
+                rig.SetMount("Gun100", 0f, e, true);
                 await Shot($"{tag}_m{k}_gun_elev", g, YawTo(-f * 0.7f - r * 0.7f), 14f, -12f);
             }
             rig.SetMount("Gun100", 0f, 0f, true);
