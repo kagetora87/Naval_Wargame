@@ -1,0 +1,33 @@
+{
+  "pack": "civilian_coastal",
+  "roe_tag": "NeutralCivilian",
+  "doctrine_grader_collateral": true,
+  "assets": {
+    "coastal_house_small": {
+      "path": "assets/buildings/civilian/coastal_house_small.gltf",
+      "footprint_m": [9.5, 7.0],
+      "height_m": 4.6
+    },
+    "coastal_house_med": {
+      "path": "assets/buildings/civilian/coastal_house_med.gltf",
+      "footprint_m": [12.0, 8.5],
+      "height_m": 7.8
+    },
+    "fishing_jetty_wood": {
+      "path": "assets/buildings/civilian/fishing_jetty_wood.gltf",
+      "length_m": 20.0,
+      "width_m": 4.2,
+      "deck_height_m": 1.35,
+      "hooks": {
+        "moor_points": ["Moor_Point_1", "Moor_Point_2"],
+        "snap_shore": "Snap_Shore"
+      }
+    },
+    "harbor_tug_small": {
+      "path": "assets/buildings/civilian/harbor_tug_small.gltf",
+      "length_m": 16.0,
+      "beam_m": 4.8,
+      "waterline_z": 0.0
+    }
+  }
+}
