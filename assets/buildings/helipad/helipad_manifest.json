@@ -1,0 +1,41 @@
+{
+  "pack": "military_helipad",
+  "version": "1.0.0",
+  "target_engine": "Godot 4.7.2 Forward+",
+  "assets": [
+    {
+      "id": "helipad_concrete",
+      "gltf": "assets/buildings/helipad/helipad_concrete.gltf",
+      "footprint_m": [28.0, 28.0],
+      "apron_m": [31.6, 31.6],
+      "deck_height_m": 0.28,
+      "skirt_depth_m": -1.60,
+      "supported_aircraft": ["MH-60R", "MV-22B"],
+      "site_tags": ["base", "radar", "hill", "table", "eabo"],
+      "rig_hooks": {
+        "Landing_Spot": {
+          "type": "Empty",
+          "role": "Touchdown anchor for Helicopter (MH-60R) and Mv22Aircraft (MV-22B) recovery & cargo unload",
+          "local_pos_blender": [0.0, 0.0, 0.28]
+        },
+        "Windsock_Rot": {
+          "type": "Empty",
+          "control": "0..1 yaw (0..360 deg)",
+          "role": "Aligns live with Wind.Direction in-game"
+        },
+        "Pad_Light_1..8": {
+          "type": "Empty[]",
+          "count": 8,
+          "role": "Emissive perimeter TLOF/FATO markers illuminated when Conditions.Light < 0.4"
+        }
+      },
+      "destructibility": {
+        "foundation": "Foundation_Pad",
+        "fragments": ["Frag_Windsock_Mast", "Frag_Fire_Cart"],
+        "fire_nodes": ["Fire_Node_1", "Fire_Node_2"],
+        "ruin_base": "Ruin_Base",
+        "operational_binding": "TheaterSite.Operational01"
+      }
+    }
+  ]
+}
