@@ -1,0 +1,54 @@
+{
+  "pack": "island_utilities",
+  "roads": {
+    "asphalt": {
+      "total_width_m": 9.0,
+      "carriageway_width_m": 7.0,
+      "shoulder_width_m": 1.0,
+      "straight_length_m": 20.0,
+      "curve_radius_m": 14.0,
+      "skirt_depth_m": 0.6,
+      "textures": {
+        "albedo": "assets/buildings/utilities_textures/road_asphalt_albedo.png",
+        "normal": "assets/buildings/utilities_textures/road_asphalt_normal.png",
+        "orm": "assets/buildings/utilities_textures/road_asphalt_orm.png"
+      },
+      "pieces": [
+        "assets/buildings/roads/asphalt/road_asphalt_straight_20m.gltf",
+        "assets/buildings/roads/asphalt/road_asphalt_curve_90.gltf",
+        "assets/buildings/roads/asphalt/road_asphalt_junction_t.gltf",
+        "assets/buildings/roads/asphalt/road_asphalt_junction_x.gltf"
+      ]
+    },
+    "dirt": {
+      "total_width_m": 5.0,
+      "rut_spacing_m": 1.7,
+      "straight_length_m": 20.0,
+      "curve_radius_m": 12.0,
+      "skirt_depth_m": 0.6,
+      "textures": {
+        "albedo": "assets/buildings/utilities_textures/road_dirt_albedo.png",
+        "normal": "assets/buildings/utilities_textures/road_dirt_normal.png",
+        "orm": "assets/buildings/utilities_textures/road_dirt_orm.png"
+      },
+      "pieces": [
+        "assets/buildings/roads/dirt/road_dirt_straight_20m.gltf",
+        "assets/buildings/roads/dirt/road_dirt_curve_90.gltf",
+        "assets/buildings/roads/dirt/road_dirt_junction_t.gltf",
+        "assets/buildings/roads/dirt/road_asphalt_to_dirt_transition.gltf"
+      ]
+    }
+  },
+  "power_grid": {
+    "topology": "diesel_generator_large / diesel_generator_mobile -> power_substation_small -> power_tower_hv / power_pole_dist -> buildings",
+    "wire_sag_ratio": 0.045,
+    "assets": {
+      "hv_tower": "assets/buildings/power/power_tower_hv.gltf",
+      "dist_pole": "assets/buildings/power/power_pole_dist.gltf",
+      "line_span_40m": "assets/buildings/power/power_line_span_40m.gltf",
+      "substation_small": "assets/buildings/power/power_substation_small.gltf",
+      "generator_large": "assets/buildings/power/diesel_generator_large.gltf",
+      "generator_mobile": "assets/buildings/power/diesel_generator_mobile.gltf"
+    }
+  }
+}
