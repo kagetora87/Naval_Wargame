@@ -164,11 +164,65 @@ public partial class ObjectiveEvaluator : Node
     }
 
     /// <summary>
+    /// Adds a new objective mid-mission or updates an existing objective sharing <see cref="ObjectiveSpec.Id"/>.
+    /// </summary>
+    public ObjectiveState AddOrUpdateObjective(ObjectiveSpec spec)
+    {
+        if (spec == null) return null;
+        ObjectiveState existing = !string.IsNullOrWhiteSpace(spec.Id)
+            ? States.FirstOrDefault(s => string.Equals(s.Spec?.Id, spec.Id, StringComparison.OrdinalIgnoreCase))
+            : null;
+        if (existing != null)
+        {
+            existing.Spec = spec;
+            existing.Status = ObjectiveStatus.Pending;
+            existing.Progress01 = 0f;
+            existing.StatusDetail = "Updated";
+            existing.ZoneHoldElapsedSec = 0f;
+            if (!Finalized) EvaluateNow(ElapsedSec, 0f);
+            return existing;
+        }
+
+        var st = new ObjectiveState
+        {
+            Spec = spec,
+            Status = ObjectiveStatus.Pending,
+            Progress01 = 0f,
+            StatusDetail = "Pending",
+        };
+        States.Add(st);
+        if (!Finalized) EvaluateNow(ElapsedSec, 0f);
+        return st;
+    }
+
+    /// <summary>
+    /// Ends the mission immediately with an explicit <paramref name="outcome"/> (driven by <c>MissionDirector.EndMission</c>).
+    /// </summary>
+    public MissionResult ForceEnd(MissionResult outcome, string detail = "")
+    {
+        var prev = Result;
+        Finalized = true;
+        Result = outcome;
+        if (!string.IsNullOrWhiteSpace(detail))
+        {
+            foreach (var st in States)
+            {
+                if (st.Status == ObjectiveStatus.Pending)
+                    st.StatusDetail = detail;
+            }
+        }
+        if (Result != prev)
+            MissionResultChanged?.Invoke(Result);
+        return Result;
+    }
+
+    /// <summary>
     /// Finalizes the mission at scenario end: surviving <c>SurviveUnit</c> / <c>ProtectHvu</c> objectives
     /// resolve to <see cref="ObjectiveStatus.Completed"/>, while unfinished attack/zone objectives resolve to <see cref="ObjectiveStatus.Failed"/>.
     /// </summary>
     public MissionResult FinalizeMission()
     {
+        if (Finalized) return Result;
         EvaluateNow(ElapsedSec, 0f);
         Finalized = true;
 

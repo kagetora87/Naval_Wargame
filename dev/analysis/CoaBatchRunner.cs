@@ -193,7 +193,10 @@ public static class CoaBatchRunner
 
                 double elapsed = 0.0;
                 ulong wallGuard = Time.GetTicksMsec() + 45000;
-                while (elapsed < stepDur && Time.GetTicksMsec() < wallGuard)
+                while (elapsed < stepDur
+                    && Time.GetTicksMsec() < wallGuard
+                    && !(runtime.MissionDirector?.MissionEnded ?? false)
+                    && !(runtime.Objectives?.Finalized ?? false))
                 {
                     await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
                     elapsed += tree.Root.GetProcessDeltaTime();

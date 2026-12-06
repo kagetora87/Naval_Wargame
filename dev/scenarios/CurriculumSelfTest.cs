@@ -160,9 +160,9 @@ public static class CurriculumSelfTest
         Check(def != null, $"{shortName}: JSON deserialized cleanly");
         if (def == null) return;
 
-        // 1. Metadata & OPORD Briefing validation
+        // 1. Metadata & OPORD Briefing validation (accepts v1 and v2 backward-compatible schemas)
         var opord = def.Meta?.BriefingOpord;
-        bool validMeta = def.SchemaVersion == ScenarioDefinition.CurrentSchemaVersion
+        bool validMeta = def.SchemaVersion >= 1 && def.SchemaVersion <= ScenarioDefinition.CurrentSchemaVersion
             && !string.IsNullOrWhiteSpace(def.Meta?.Id)
             && !string.IsNullOrWhiteSpace(def.Meta?.Title)
             && !string.IsNullOrWhiteSpace(def.Meta?.DifficultyTag)

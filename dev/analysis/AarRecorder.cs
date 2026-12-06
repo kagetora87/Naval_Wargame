@@ -10,6 +10,7 @@ using NavalWargame.Ships;
 using NavalWargame.Ships.Mobility;
 using NavalWargame.Weapons;
 using NavalWargame.Weapons.Damage;
+using NavalWargame.World.Missions;
 using NavalWargame.World.Theater;
 
 namespace NavalWargame.Dev.Analysis;
@@ -30,6 +31,8 @@ public enum AarEventKind
     OpforStrikePlanned,
     OpforCounterBattery,
     OpforBdaAssessed,
+    MissionEventFired,
+    FlashTraffic,
 }
 
 /// <summary>
@@ -136,6 +139,7 @@ public partial class AarRecorder : Node
     private OpforDirector _hookedDirector;
     private OpforStrikeCommander _hookedStrike;
     private OpforBdaAndLogistics _hookedBda;
+    private MissionDirector _hookedMissionDirector;
 
     public override void _EnterTree()
     {
@@ -149,6 +153,7 @@ public partial class AarRecorder : Node
             _hooked = true;
         }
         RefreshOpforHooks();
+        RefreshMissionHooks();
     }
 
     public override void _ExitTree()
@@ -160,6 +165,7 @@ public partial class AarRecorder : Node
             _hooked = false;
         }
         UnhookOpfor();
+        UnhookMission();
         if (Current == this) Current = null;
     }
 
@@ -238,6 +244,55 @@ public partial class AarRecorder : Node
         _hookedDirector = null;
         _hookedStrike = null;
         _hookedBda = null;
+    }
+
+    /// <summary>Subscribes to the live <see cref="MissionDirector"/> so fired ECA rules and CIC Flash Traffic log to AAR.</summary>
+    public void RefreshMissionHooks()
+    {
+        var md = MissionDirector.Current;
+        if (_hookedMissionDirector != md)
+        {
+            UnhookMission();
+            _hookedMissionDirector = md;
+            if (_hookedMissionDirector != null && IsInstanceValid(_hookedMissionDirector))
+            {
+                _hookedMissionDirector.EventTriggeredAt += OnMissionEventTriggered;
+                _hookedMissionDirector.FlashTrafficReceived += OnFlashTrafficReceived;
+            }
+        }
+    }
+
+    private void UnhookMission()
+    {
+        if (_hookedMissionDirector != null && IsInstanceValid(_hookedMissionDirector))
+        {
+            _hookedMissionDirector.EventTriggeredAt -= OnMissionEventTriggered;
+            _hookedMissionDirector.FlashTrafficReceived -= OnFlashTrafficReceived;
+        }
+        _hookedMissionDirector = null;
+    }
+
+    private void OnMissionEventTriggered(MissionEvent ev, Vector3 pos)
+    {
+        string label = !string.IsNullOrWhiteSpace(ev?.Name) ? ev.Name : (ev?.Id ?? "MissionEvent");
+        RecordEvent(
+            AarEventKind.MissionEventFired,
+            $"Mission event '{label}' ({ev?.Trigger?.Kind})",
+            pos,
+            side: -1,
+            visibleInCic: false);
+    }
+
+    private void OnFlashTrafficReceived(MissionDirector.FlashTrafficMessage msg)
+    {
+        if (msg == null) return;
+        string sev = msg.Severity.ToString().ToUpperInvariant();
+        RecordEvent(
+            AarEventKind.FlashTraffic,
+            $"{sev} // {msg.Headline}: {msg.Body}",
+            msg.WorldPosition,
+            side: 0,
+            visibleInCic: true);
     }
 
     private void OnOpforPostureChanged(OpforPosture from, OpforPosture to, string reason)
@@ -347,6 +402,7 @@ public partial class AarRecorder : Node
     {
         if (!Recording || delta <= 0.0) return;
         RefreshOpforHooks();
+        RefreshMissionHooks();
         SimClockSec += delta;
         _accum += (float)delta;
         if (_accum >= Mathf.Max(SampleIntervalSec, 0.25f))

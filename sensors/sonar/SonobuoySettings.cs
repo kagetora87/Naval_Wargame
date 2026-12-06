@@ -66,10 +66,17 @@ public partial class SonobuoySettings : Resource, IReadout
     /// <summary>3D glTF model path for the floating sonobuoy.</summary>
     [Export(PropertyHint.File, "*.gltf,*.glb")] public string ModelPath = "res://assets/weapons/sonobuoy_difar/sonobuoy_difar.gltf";
 
+    private static readonly System.Collections.Generic.Dictionary<string, SonobuoySettings> _cache = new();
+
     public static SonobuoySettings Load(string path)
     {
+        if (!string.IsNullOrEmpty(path) && _cache.TryGetValue(path, out var cached) && cached != null)
+            return cached;
         if (!string.IsNullOrEmpty(path) && ResourceLoader.Exists(path) && ResourceLoader.Load<SonobuoySettings>(path) is { } s)
+        {
+            _cache[path] = s;
             return s;
+        }
         return path == DicassPath ? CreateDefaultDicass() : CreateDefaultDifar();
     }
 

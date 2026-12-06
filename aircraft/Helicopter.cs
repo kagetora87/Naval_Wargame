@@ -438,9 +438,7 @@ public partial class Helicopter : Node3D
             if (path != _radarPath)
             {
                 _radarPath = path;
-                _radarSet = !string.IsNullOrEmpty(path) && ResourceLoader.Exists(path)
-                    ? ResourceLoader.Load<RadarSettings>(path)
-                    : null;
+                _radarSet = RadarSettings.Load(path);
             }
             return _radarSet;
         }
@@ -454,9 +452,7 @@ public partial class Helicopter : Node3D
             if (path != _hellfirePath)
             {
                 _hellfirePath = path;
-                _hellfireSet = !string.IsNullOrEmpty(path) && ResourceLoader.Exists(path)
-                    ? ResourceLoader.Load<NsmSettings>(path)
-                    : null;
+                _hellfireSet = NsmSettings.Load(path);
             }
             return _hellfireSet;
         }
@@ -1268,8 +1264,7 @@ public partial class Helicopter : Node3D
             if (_dipSonarTimer <= 0f)
             {
                 _dipSonarTimer = 2.0f;
-                _dipSonarSet ??= ResourceLoader.Exists("res://sensors/sonar/sets/aqs22_dip.tres")
-                    ? ResourceLoader.Load<SonarSettings>("res://sensors/sonar/sets/aqs22_dip.tres") : new SonarSettings();
+                _dipSonarSet ??= SonarSettings.Load("res://sensors/sonar/sets/aqs22_dip.tres");
                 var sRules = SonarRules.Load();
                 float dipDepth = sRules.ThermoclineDepthMeters + 25f; // dips below thermocline layer!
                 bool allowActiveDip = emcon == null || emcon.AllowsActiveSonar();

@@ -107,7 +107,7 @@ public partial class Aircraft : Node3D
             if (path != _radarPath)
             {
                 _radarPath = path;
-                _radarSet = !string.IsNullOrEmpty(path) && ResourceLoader.Exists(path) ? ResourceLoader.Load<RadarSettings>(path) : null;
+                _radarSet = RadarSettings.Load(path);
             }
             return _radarSet;
         }

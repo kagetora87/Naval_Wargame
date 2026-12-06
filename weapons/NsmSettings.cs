@@ -164,11 +164,10 @@ public partial class NsmSettings : Resource, IReadout
     [Export(PropertyHint.File, "*.tres")] public string WarheadFile = "res://weapons/warheads/nsm_warhead.tres";
     public Weapons.Damage.Rules.WarheadSettings Warhead => Weapons.Damage.Rules.WarheadSettings.Load(WarheadFile);
 
+    private static readonly System.Collections.Generic.Dictionary<string, NsmSettings> _cache = new();
     private static NsmSettings _default, _harpoon;
-    public static NsmSettings Default => _default ??=
-        ResourceLoader.Exists("res://weapons/nsm_settings.tres") ? GD.Load<NsmSettings>("res://weapons/nsm_settings.tres") : new NsmSettings();
-    public static NsmSettings Harpoon => _harpoon ??=
-        ResourceLoader.Exists("res://weapons/harpoon_settings.tres") ? GD.Load<NsmSettings>("res://weapons/harpoon_settings.tres") : new NsmSettings
+    public static NsmSettings Default => _default ??= Load("res://weapons/nsm_settings.tres") ?? new NsmSettings();
+    public static NsmSettings Harpoon => _harpoon ??= Load("res://weapons/harpoon_settings.tres") ?? new NsmSettings
         {
             DisplayName = "Harpoon · RGM-84D",
             SeekerKind = MissileSeekerKind.ActiveRadar,
@@ -188,6 +187,15 @@ public partial class NsmSettings : Resource, IReadout
             DefaultHomeOnJam = true,
             WarheadFile = "res://weapons/warheads/harpoon_warhead.tres",
         };
+
+    public static NsmSettings Load(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return null;
+        if (_cache.TryGetValue(path, out var cached) && cached != null) return cached;
+        var loaded = ResourceLoader.Exists(path) ? ResourceLoader.Load<NsmSettings>(path) : null;
+        if (loaded != null) _cache[path] = loaded;
+        return loaded;
+    }
 
     public string ShortName => DisplayName.Contains('·') ? DisplayName.Split('·')[0].Trim() : DisplayName;
 

@@ -38,6 +38,7 @@ using NavalWargame.Weapons.Sm6;
 using NavalWargame.Weapons.Strike;
 using NavalWargame.World.Campaign;
 using NavalWargame.World.Editor;
+using NavalWargame.World.Missions;
 using NavalWargame.World.Theater;
 
 namespace NavalWargame.World.Scenarios;
@@ -77,6 +78,7 @@ public partial class ScenarioRuntime : Node
     public OpforBdaAndLogistics OpforBda { get; internal set; }
     public ObjectiveEvaluator Objectives { get; internal set; }
     public DoctrineGrader Grader { get; internal set; }
+    public MissionDirector MissionDirector { get; internal set; }
 
     public readonly List<TrackedUnitRef> TrackedUnits = new();
     public readonly List<MineField> Minefields = new();
@@ -288,101 +290,16 @@ public static class ScenarioLoader
         // 4. Units (2-pass so embarked helos, CLF escorts, and SwarmLaunchers bind cleanly)
         var shipByCallsign = new Dictionary<string, Ship>(StringComparer.OrdinalIgnoreCase);
         var clfByCallsign = new Dictionary<string, ClfShip>(StringComparer.OrdinalIgnoreCase);
-        var deferredHelos = new List<UnitSpawnSpec>();
-        var deferredOrders = new List<(UnitSpawnSpec Spec, Node3D Node)>();
-        var swarmNodes = new List<(int Side, SwarmLauncher Launcher)>();
-
-        for (int i = 0; i < def.Units.Count; i++)
-        {
-            var sp = def.Units[i];
-            if (sp == null) continue;
-            string cls = ScenarioDefinition.NormalizeClassId(sp.ClassId);
-            if (cls == "mh60r")
-            {
-                deferredHelos.Add(sp);
-                continue;
-            }
-
-            var spawned = SpawnUnit(sp, cls, i, runtime, options, out ClfShip clf, out SwarmLauncher swarm, out TheaterSite gatorSite);
-            if (spawned == null) continue;
-
-            if (spawned is Ship ship)
-            {
-                if (!string.IsNullOrWhiteSpace(sp.Callsign)) shipByCallsign[sp.Callsign] = ship;
-                if (!string.IsNullOrWhiteSpace(sp.Id)) shipByCallsign[sp.Id] = ship;
-                if (clf != null)
-                {
-                    if (!string.IsNullOrWhiteSpace(sp.Callsign)) clfByCallsign[sp.Callsign] = clf;
-                    if (!string.IsNullOrWhiteSpace(sp.Id)) clfByCallsign[sp.Id] = clf;
-                }
-            }
-            if (swarm != null)
-                swarmNodes.Add((sp.Side, swarm));
-
-            runtime.TrackedUnits.Add(new TrackedUnitRef
-            {
-                Id = sp.EffectiveId,
-                Callsign = sp.Callsign,
-                ClassId = cls,
-                NodeName = spawned.Name,
-                Side = sp.Side,
-                Node = spawned,
-                Site = gatorSite,
-                IsHvu = cls == "clfoiler" || clf != null || def.Airbases.Any(ab =>
-                    ab.Kind != AirbaseKind.LandAirfield &&
-                    string.Equals(ab.HostUnitCallsign, sp.Callsign, StringComparison.OrdinalIgnoreCase)),
-            });
-
-            if (sp.OptaskOrder != null || sp.WsmZone != null)
-                deferredOrders.Add((sp, spawned));
-        }
-
-        // Pass 2: Embarked or airborne MH-60R helicopters
-        for (int i = 0; i < deferredHelos.Count; i++)
-        {
-            var sp = deferredHelos[i];
-            Ship host = null;
-            if (!string.IsNullOrWhiteSpace(sp.HostUnitCallsign))
-                shipByCallsign.TryGetValue(sp.HostUnitCallsign, out host);
-
-            var helo = SpawnHelicopter(sp, host, runtime);
-            if (helo != null)
-            {
-                runtime.TrackedUnits.Add(new TrackedUnitRef
-                {
-                    Id = sp.EffectiveId,
-                    Callsign = sp.Callsign,
-                    ClassId = "mh60r",
-                    NodeName = helo.Name,
-                    Side = sp.Side,
-                    Node = helo,
-                });
-            }
-        }
-
-        // Link standalone SwarmLaunchers to an alive ship of the same side if none assigned (for TotScheduler compatibility)
-        foreach (var (side, sl) in swarmNodes)
-        {
-            if (sl.LauncherShip != null) continue;
-            sl.LauncherShip = Ship.All.FirstOrDefault(s => GodotObject.IsInstanceValid(s) && !s.Sunk && s.Side == side);
-        }
-
-        // Pass 3: Apply OptaskOrder and WsmZone now that CLF targets exist
-        ClfShip ResolveClf(string name) =>
-            !string.IsNullOrWhiteSpace(name) && clfByCallsign.TryGetValue(name, out var clf) ? clf : null;
-
-        foreach (var (sp, node) in deferredOrders)
-        {
-            if (node is Submarine sub && sp.WsmZone != null)
-            {
-                var zone = sp.WsmZone.ToWsmZone(ResolveClf);
-                sub.Comms?.AssignZone(zone);
-            }
-            else if (node is Ship sh && sp.OptaskOrder != null)
-            {
-                sh.AssignOptask(sp.OptaskOrder.ToOptaskOrder(ResolveClf));
-            }
-        }
+        var spawnedUnits = SpawnUnitsInternal(
+            def.Units,
+            runtime,
+            runtime.Terrain,
+            def.Airbases,
+            options,
+            shipByCallsign,
+            clfByCallsign,
+            indexOffset: 0);
+        runtime.TrackedUnits.AddRange(spawnedUnits);
 
         // 5. Minefields
         foreach (var mf in def.Minefields)
@@ -465,7 +382,184 @@ public static class ScenarioLoader
         grader.Initialize(objEval, runtime.TrackedUnits);
         runtime.Grader = grader;
 
+        // 8. Dynamic MissionDirector (TriggerZones, PatrolRoutes, ECA MissionEvents)
+        var director = new MissionDirector
+        {
+            Name = "MissionDirector",
+            Runtime = runtime,
+            SpawnWorld = runtime,
+            Objectives = objEval,
+            Grader = grader,
+            Aar = aar,
+        };
+        runtime.AddChild(director);
+        director.Initialize(def, runtime, runtime.TrackedUnits);
+        runtime.MissionDirector = director;
+        aar.RefreshMissionHooks();
+
         return runtime;
+    }
+
+    /// <summary>
+    /// Spawns a reinforcement or ambush wave mid-mission into <paramref name="world"/> (and registers all
+    /// spawned units into <paramref name="runtime"/>, <see cref="ObjectiveEvaluator"/>, and <see cref="DoctrineGrader"/>).
+    /// </summary>
+    public static List<TrackedUnitRef> SpawnUnitWave(
+        IReadOnlyList<UnitSpawnSpec> specs,
+        Node world,
+        ScenarioRuntime runtime = null,
+        ScenarioLoadOptions options = null)
+    {
+        if (specs == null || specs.Count == 0 || world == null || !GodotObject.IsInstanceValid(world))
+            return new List<TrackedUnitRef>();
+
+        var shipByCallsign = new Dictionary<string, Ship>(StringComparer.OrdinalIgnoreCase);
+        var clfByCallsign = new Dictionary<string, ClfShip>(StringComparer.OrdinalIgnoreCase);
+        if (runtime != null)
+        {
+            foreach (var u in runtime.TrackedUnits)
+            {
+                if (u?.Node is Ship sh && GodotObject.IsInstanceValid(sh))
+                {
+                    if (!string.IsNullOrWhiteSpace(u.Callsign)) shipByCallsign[u.Callsign] = sh;
+                    if (!string.IsNullOrWhiteSpace(u.Id)) shipByCallsign[u.Id] = sh;
+                    if (ClfShip.Find(sh) is { } clf)
+                    {
+                        if (!string.IsNullOrWhiteSpace(u.Callsign)) clfByCallsign[u.Callsign] = clf;
+                        if (!string.IsNullOrWhiteSpace(u.Id)) clfByCallsign[u.Id] = clf;
+                    }
+                }
+            }
+        }
+
+        int offset = runtime?.TrackedUnits.Count ?? 0;
+        var spawned = SpawnUnitsInternal(
+            specs,
+            world,
+            runtime?.Terrain ?? ScenarioRuntime.Current?.Terrain,
+            runtime?.Definition?.Airbases,
+            options,
+            shipByCallsign,
+            clfByCallsign,
+            offset);
+
+        if (runtime != null && spawned.Count > 0)
+        {
+            runtime.TrackedUnits.AddRange(spawned);
+            runtime.Objectives?.TrackedUnits.AddRange(spawned);
+            runtime.Grader?.TrackedUnits.AddRange(spawned);
+        }
+
+        return spawned;
+    }
+
+    private static List<TrackedUnitRef> SpawnUnitsInternal(
+        IReadOnlyList<UnitSpawnSpec> specs,
+        Node world,
+        TerrainWorld terrain,
+        IReadOnlyList<AirbaseSpec> airbases,
+        ScenarioLoadOptions options,
+        Dictionary<string, Ship> shipByCallsign,
+        Dictionary<string, ClfShip> clfByCallsign,
+        int indexOffset)
+    {
+        var results = new List<TrackedUnitRef>();
+        if (specs == null || specs.Count == 0) return results;
+
+        var deferredHelos = new List<UnitSpawnSpec>();
+        var deferredOrders = new List<(UnitSpawnSpec Spec, Node3D Node)>();
+        var swarmNodes = new List<(int Side, SwarmLauncher Launcher)>();
+
+        for (int i = 0; i < specs.Count; i++)
+        {
+            var sp = specs[i];
+            if (sp == null) continue;
+            string cls = ScenarioDefinition.NormalizeClassId(sp.ClassId);
+            if (cls == "mh60r")
+            {
+                deferredHelos.Add(sp);
+                continue;
+            }
+
+            var spawned = SpawnUnit(sp, cls, indexOffset + i, world, terrain, options, out ClfShip clf, out SwarmLauncher swarm, out TheaterSite gatorSite);
+            if (spawned == null) continue;
+
+            if (spawned is Ship ship)
+            {
+                if (!string.IsNullOrWhiteSpace(sp.Callsign)) shipByCallsign[sp.Callsign] = ship;
+                if (!string.IsNullOrWhiteSpace(sp.Id)) shipByCallsign[sp.Id] = ship;
+                if (clf != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(sp.Callsign)) clfByCallsign[sp.Callsign] = clf;
+                    if (!string.IsNullOrWhiteSpace(sp.Id)) clfByCallsign[sp.Id] = clf;
+                }
+            }
+            if (swarm != null)
+                swarmNodes.Add((sp.Side, swarm));
+
+            results.Add(new TrackedUnitRef
+            {
+                Id = sp.EffectiveId,
+                Callsign = sp.Callsign,
+                ClassId = cls,
+                NodeName = spawned.Name,
+                Side = sp.Side,
+                Node = spawned,
+                Site = gatorSite,
+                IsHvu = cls == "clfoiler" || clf != null || (airbases != null && airbases.Any(ab =>
+                    ab.Kind != AirbaseKind.LandAirfield &&
+                    string.Equals(ab.HostUnitCallsign, sp.Callsign, StringComparison.OrdinalIgnoreCase))),
+            });
+
+            if (sp.OptaskOrder != null || sp.WsmZone != null)
+                deferredOrders.Add((sp, spawned));
+        }
+
+        for (int i = 0; i < deferredHelos.Count; i++)
+        {
+            var sp = deferredHelos[i];
+            Ship host = null;
+            if (!string.IsNullOrWhiteSpace(sp.HostUnitCallsign))
+                shipByCallsign.TryGetValue(sp.HostUnitCallsign, out host);
+
+            var helo = SpawnHelicopter(sp, host, world);
+            if (helo != null)
+            {
+                results.Add(new TrackedUnitRef
+                {
+                    Id = sp.EffectiveId,
+                    Callsign = sp.Callsign,
+                    ClassId = "mh60r",
+                    NodeName = helo.Name,
+                    Side = sp.Side,
+                    Node = helo,
+                });
+            }
+        }
+
+        foreach (var (side, sl) in swarmNodes)
+        {
+            if (sl.LauncherShip != null) continue;
+            sl.LauncherShip = Ship.All.FirstOrDefault(s => GodotObject.IsInstanceValid(s) && !s.Sunk && s.Side == side);
+        }
+
+        ClfShip ResolveClf(string name) =>
+            !string.IsNullOrWhiteSpace(name) && clfByCallsign.TryGetValue(name, out var clf) ? clf : null;
+
+        foreach (var (sp, node) in deferredOrders)
+        {
+            if (node is Submarine sub && sp.WsmZone != null)
+            {
+                var zone = sp.WsmZone.ToWsmZone(ResolveClf);
+                sub.Comms?.AssignZone(zone);
+            }
+            else if (node is Ship sh && sp.OptaskOrder != null)
+            {
+                sh.AssignOptask(sp.OptaskOrder.ToOptaskOrder(ResolveClf));
+            }
+        }
+
+        return results;
     }
 
     private static void ApplyRulesetAndEnvironment(ScenarioDefinition def, ScenarioLoadOptions options)
@@ -594,7 +688,8 @@ public static class ScenarioLoader
         UnitSpawnSpec sp,
         string cls,
         int index,
-        ScenarioRuntime runtime,
+        Node runtime,
+        TerrainWorld terrain,
         ScenarioLoadOptions options,
         out ClfShip clfOut,
         out SwarmLauncher swarmOut,
@@ -614,12 +709,10 @@ public static class ScenarioLoader
             case "ddg51":
             {
                 var s = CreateSurfaceShip(safeName, sp.Side, DdgModel, 155.3f, 20.1f, 6.6f, HullMetal.Steel,
-                    WarshipHull, WarshipMob, WarshipVision, WarshipRadar, pos, sp.HeadingDeg, sp.SpeedKn, runtime, options);
+                    WarshipHull, WarshipMob, WarshipVision, WarshipRadar, pos, sp.HeadingDeg, sp.SpeedKn, runtime, options, terrain);
                 var sm6 = new Sm6VlsLauncher { Name = "Sm6Vls", Ship = s, World = runtime, CellCount = 24, SettingsPath = Sm6Settings.DefaultPath };
                 s.AddChild(sm6);
-                var tlamSet = ResourceLoader.Exists("res://weapons/tomahawk_settings.tres")
-                    ? ResourceLoader.Load<NsmSettings>("res://weapons/tomahawk_settings.tres")
-                    : NsmSettings.Default;
+                var tlamSet = NsmSettings.Load("res://weapons/tomahawk_settings.tres") ?? NsmSettings.Default;
                 var nsm = new NsmLauncher { Name = "NsmLauncher", Ship = s, World = runtime, WeaponSettings = tlamSet };
                 s.AddChild(nsm);
                 if (nsm.Cells.Count == 0)
@@ -638,7 +731,7 @@ public static class ScenarioLoader
             case "lcs2":
             {
                 var s = CreateSurfaceShip(safeName, sp.Side, LcsModel, 127.4f, 22f, 4.5f, HullMetal.Aluminium,
-                    LcsHull, LcsMob, LcsVision, LcsRadar, pos, sp.HeadingDeg, sp.SpeedKn, runtime, options);
+                    LcsHull, LcsMob, LcsVision, LcsRadar, pos, sp.HeadingDeg, sp.SpeedKn, runtime, options, terrain);
                 var nsm = new NsmLauncher { Name = "NsmLauncher", Ship = s, World = runtime, WeaponSettings = NsmSettings.Default };
                 s.AddChild(nsm);
                 McmSweepController.For(s);
@@ -660,16 +753,14 @@ public static class ScenarioLoader
                     VisionPath = WarshipVision,
                     RadarPath = WarshipRadar,
                     Ocean = options?.Ocean,
-                    Islands = runtime.Terrain,
+                    Islands = terrain,
                     Position = pos with { Y = 0f },
                 };
                 runtime.AddChild(sub);
                 sub.GlobalPosition = pos with { Y = 0f };
                 sub.OrderHeading(sp.HeadingDeg);
                 if (sp.DepthM > 0f) sub.OrderDepth(sp.DepthM);
-                var tlamSet = ResourceLoader.Exists("res://weapons/tomahawk_settings.tres")
-                    ? ResourceLoader.Load<NsmSettings>("res://weapons/tomahawk_settings.tres")
-                    : NsmSettings.Default;
+                var tlamSet = NsmSettings.Load("res://weapons/tomahawk_settings.tres") ?? NsmSettings.Default;
                 var vls = new NsmLauncher { Name = "TomahawkVls", Ship = sub, World = runtime, WeaponSettings = tlamSet };
                 sub.AddChild(vls);
                 ApplyShipPostSpawn(sub, sp, fuelShare, ammoShare, index);
@@ -684,7 +775,7 @@ public static class ScenarioLoader
             {
                 bool militia = sp.IsMilitiaShadower || sp.Side == 1;
                 var s = CreateSurfaceShip(safeName, sp.Side, CargoModel, 145f, 23f, 8f, HullMetal.Steel,
-                    WarshipHull, WarshipMob, WarshipVision, SmallBoatRadar, pos, sp.HeadingDeg, sp.SpeedKn, runtime, options);
+                    WarshipHull, WarshipMob, WarshipVision, SmallBoatRadar, pos, sp.HeadingDeg, sp.SpeedKn, runtime, options, terrain);
                 s.GasTurbineOverride = false;
                 if (militia)
                 {
@@ -704,7 +795,7 @@ public static class ScenarioLoader
             case "houbei":
             {
                 var s = CreateSurfaceShip(safeName, sp.Side, HoubeiModel, 42.6f, 12.2f, 1.5f, HullMetal.Aluminium,
-                    SmallBoatHull, SmallBoatMob, SmallBoatVision, SmallBoatRadar, pos, sp.HeadingDeg, sp.SpeedKn, runtime, options);
+                    SmallBoatHull, SmallBoatMob, SmallBoatVision, SmallBoatRadar, pos, sp.HeadingDeg, sp.SpeedKn, runtime, options, terrain);
                 var nsm = new NsmLauncher { Name = "NsmLauncher", Ship = s, World = runtime, WeaponSettings = NsmSettings.Default };
                 s.AddChild(nsm);
                 if (nsm.Cells.Count == 0)
@@ -725,7 +816,7 @@ public static class ScenarioLoader
                 if (VisionSettings.Load(WarshipVision) is { } vis && clf.Ship.GetNodeOrNull<ShipVision>("Vision") == null)
                     clf.Ship.AddChild(new ShipVision { Ship = clf.Ship, Settings = vis, Name = "Vision" });
                 clf.Ship.Ocean = options?.Ocean;
-                clf.Ship.Islands = runtime.Terrain;
+                clf.Ship.Islands = terrain;
                 options?.Wakes?.AddShip(clf.Ship);
                 clfOut = clf;
                 ApplyShipPostSpawn(clf.Ship, sp, fuelShare, ammoShare, index);
@@ -838,7 +929,7 @@ public static class ScenarioLoader
             {
                 GD.PushWarning($"ScenarioLoader: unknown ClassId '{sp.ClassId}', falling back to ddg51.");
                 var s = CreateSurfaceShip(safeName, sp.Side, DdgModel, 155.3f, 20.1f, 6.6f, HullMetal.Steel,
-                    WarshipHull, WarshipMob, WarshipVision, WarshipRadar, pos, sp.HeadingDeg, sp.SpeedKn, runtime, options);
+                    WarshipHull, WarshipMob, WarshipVision, WarshipRadar, pos, sp.HeadingDeg, sp.SpeedKn, runtime, options, terrain);
                 ApplyShipPostSpawn(s, sp, fuelShare, ammoShare, index);
                 return s;
             }
@@ -861,7 +952,8 @@ public static class ScenarioLoader
         float headingDeg,
         float speedKn,
         Node parent,
-        ScenarioLoadOptions options)
+        ScenarioLoadOptions options,
+        TerrainWorld terrain = null)
     {
         float speedMs = Mathf.Max(speedKn, 0f) * MobilitySettings.Knot;
         var s = new Ship
@@ -881,7 +973,7 @@ public static class ScenarioLoader
             Speed = speedMs,
             TargetSpeed = speedMs,
             Ocean = options?.Ocean,
-            Islands = ScenarioRuntime.Current?.Terrain,
+            Islands = terrain ?? ScenarioRuntime.Current?.Terrain,
             Position = pos with { Y = 0f },
         };
         parent.AddChild(s);
@@ -950,7 +1042,7 @@ public static class ScenarioLoader
         });
     }
 
-    private static Aircraft.Aircraft SpawnFixedWing(string name, UnitSpawnSpec sp, string loadoutPath, ScenarioRuntime runtime, bool attachBvr = false, bool isTiltrotor = false)
+    private static Aircraft.Aircraft SpawnFixedWing(string name, UnitSpawnSpec sp, string loadoutPath, Node runtime, bool attachBvr = false, bool isTiltrotor = false)
     {
         var lo = AircraftLoadout.Load(loadoutPath);
         float alt = sp.Position.Y > 10f
@@ -1019,7 +1111,7 @@ public static class ScenarioLoader
         return ac;
     }
 
-    private static Helicopter SpawnHelicopter(UnitSpawnSpec sp, Ship hostShip, ScenarioRuntime runtime)
+    private static Helicopter SpawnHelicopter(UnitSpawnSpec sp, Ship hostShip, Node runtime)
     {
         string safeName = SanitizeNodeName(!string.IsNullOrWhiteSpace(sp.Callsign) ? sp.Callsign : "MH60R");
         var helo = new Helicopter

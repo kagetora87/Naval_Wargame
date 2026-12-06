@@ -16,6 +16,7 @@ using NavalWargame.Ships.Wsm;
 using NavalWargame.Weapons.Doctrine;
 using NavalWargame.Weapons.Mines;
 using NavalWargame.World.Campaign;
+using NavalWargame.World.Missions;
 
 namespace NavalWargame.World.Scenarios;
 
@@ -74,12 +75,13 @@ public enum ObjectiveKind
 }
 
 /// <summary>
-/// Portable single-file JSON scenario schema (`SchemaVersion = 1`) binding environment, rulesets,
-/// uncertain OPORD intelligence briefing, units, minefields, airbases, and tactical objectives.
+/// Portable single-file JSON scenario schema (`SchemaVersion = 2`, 100% backward compatible with v1)
+/// binding environment, rulesets, uncertain OPORD intelligence briefing, units, minefields, airbases,
+/// tactical objectives, trigger zones, patrol/shipping routes, and MissionDirector ECA events.
 /// </summary>
 public sealed class ScenarioDefinition
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     public static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -124,6 +126,11 @@ public sealed class ScenarioDefinition
     public List<AtoMissionSpec> AtoMissions = new();
     public List<SiteOverrideSpec> SiteOverrides = new();
     public List<ObjectiveSpec> Objectives = new();
+
+    // v2 Dynamic Mission Director extensions (empty by default for v1 backward compatibility)
+    public List<TriggerZone> TriggerZones = new();
+    public List<PatrolRoute> PatrolRoutes = new();
+    public List<MissionEvent> MissionEvents = new();
 
     /// <summary>Optional path to an <see cref="Editor.IslandLayoutDefinition"/> JSON override replacing procedural site auto-scatter.</summary>
     public string IslandLayoutPath = "";
@@ -182,6 +189,32 @@ public sealed class ScenarioDefinition
         def.AtoMissions ??= new List<AtoMissionSpec>();
         def.SiteOverrides ??= new List<SiteOverrideSpec>();
         def.Objectives ??= new List<ObjectiveSpec>();
+        def.TriggerZones ??= new List<TriggerZone>();
+        foreach (var z in def.TriggerZones)
+        {
+            if (z == null) continue;
+            z.Vertices ??= new List<Vec3Spec>();
+        }
+        def.PatrolRoutes ??= new List<PatrolRoute>();
+        foreach (var r in def.PatrolRoutes)
+        {
+            if (r == null) continue;
+            r.Waypoints ??= new List<Vec3Spec>();
+            r.AssignedUnitCallsigns ??= new List<string>();
+        }
+        def.MissionEvents ??= new List<MissionEvent>();
+        foreach (var ev in def.MissionEvents)
+        {
+            if (ev == null) continue;
+            ev.Trigger ??= new MissionTriggerSpec();
+            ev.Conditions ??= new List<MissionConditionSpec>();
+            ev.Actions ??= new List<MissionActionSpec>();
+            foreach (var act in ev.Actions)
+            {
+                if (act != null)
+                    act.SpawnUnits ??= new List<UnitSpawnSpec>();
+            }
+        }
         return def;
     }
 

@@ -43,12 +43,10 @@ public partial class SonarSensor : Node
     {
         get
         {
-            if (SettingsPath != _loadedPath)
+            if (SettingsPath != _loadedPath || _settings == null)
             {
                 _loadedPath = SettingsPath;
-                _settings = !string.IsNullOrEmpty(SettingsPath) && ResourceLoader.Exists(SettingsPath)
-                    ? ResourceLoader.Load<SonarSettings>(SettingsPath)
-                    : new SonarSettings();
+                _settings = SonarSettings.Load(SettingsPath);
             }
             return _settings;
         }

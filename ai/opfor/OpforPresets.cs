@@ -197,13 +197,18 @@ public static class OpforPresets
         RedTelAutoScoot = true,
     };
 
+    private static readonly Dictionary<OpforDoctrine, OpforRules> _presetCache = new();
+
     /// <summary>Loads a doctrine preset from its <c>.tres</c> file on disk (falling back to code defaults if absent).</summary>
     public static OpforRules Load(OpforDoctrine doctrine)
     {
+        if (_presetCache.TryGetValue(doctrine, out var cached) && cached != null)
+            return cached;
         string path = PathFor(doctrine);
-        if (ResourceLoader.Exists(path) && ResourceLoader.Load<OpforRules>(path) is { } res)
-            return res;
-        return CreateDefault(doctrine);
+        OpforRules res = ResourceLoader.Exists(path) ? ResourceLoader.Load<OpforRules>(path) : null;
+        res ??= CreateDefault(doctrine);
+        _presetCache[doctrine] = res;
+        return res;
     }
 
     public static OpforRules LoadByName(string name) =>

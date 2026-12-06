@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace NavalWargame.Sensors.Sonar;
@@ -39,4 +40,17 @@ public partial class SonarSettings : Resource
     [Export(PropertyHint.Range, "0,3.0,0.05")] public float SelfNoisePerKnotDb = 0.85f;
     /// <summary>Update interval between sonar processing cycles (s).</summary>
     [Export(PropertyHint.Range, "0.5,10,0.5")] public float ScanPeriod = 2.0f;
+
+    private static readonly Dictionary<string, SonarSettings> _cache = new();
+
+    /// <summary>Loads and caches a <see cref="SonarSettings"/> resource so C# wrappers are never GC-collected while in Godot's ResourceCache.</summary>
+    public static SonarSettings Load(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return new SonarSettings();
+        if (_cache.TryGetValue(path, out var cached) && cached != null) return cached;
+        var loaded = ResourceLoader.Exists(path) ? ResourceLoader.Load<SonarSettings>(path) : null;
+        loaded ??= new SonarSettings();
+        _cache[path] = loaded;
+        return loaded;
+    }
 }
