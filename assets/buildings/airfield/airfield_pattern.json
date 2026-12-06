@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "description": "Modular Island Airfield Placement & Terrain-Flattening Patterns for Naval Wargame",
+  "terrain_flattening_defaults": {
+    "max_allowed_terrain_slope_deg": 12.0,
+    "flatten_blend_margin_m": 25.0,
+    "slab_skirt_depth_m": 1.0,
+    "road_ribbon_width_m": 12.0
+  },
+  "tile_assets": {
+    "runway_threshold": "res://assets/buildings/airfield/runway_threshold.gltf",
+    "runway_mid": "res://assets/buildings/airfield/runway_mid.gltf",
+    "taxiway_straight": "res://assets/buildings/airfield/taxiway_straight.gltf",
+    "taxiway_turn": "res://assets/buildings/airfield/taxiway_turn.gltf",
+    "apron_pad": "res://assets/buildings/airfield/apron_pad.gltf"
+  },
+  "patterns": {
+    "small_outpost_strip": {
+      "footprint_m": [110.0, 200.0],
+      "runway_length_m": 180.0,
+      "tiles": [
+        { "tile": "runway_threshold", "pos": [0, 0, -60], "rot_y_deg": 0 },
+        { "tile": "runway_mid", "pos": [0, 0, 0], "rot_y_deg": 0 },
+        { "tile": "runway_threshold", "pos": [0, 0, 60], "rot_y_deg": 180 },
+        { "tile": "taxiway_straight", "pos": [34, 0, 0], "rot_y_deg": 90 },
+        { "tile": "apron_pad", "pos": [68, 0, 0], "rot_y_deg": -90 }
+      ],
+      "hangar_slots": [
+        { "size": "small", "pos": [104, 0, 0], "rot_y_deg": -90 }
+      ],
+      "road_connect_sockets": [
+        { "pos": [68, 0, -30], "dir": [0, 0, -1] }
+      ]
+    },
+    "full_island_airbase": {
+      "footprint_m": [210.0, 320.0],
+      "runway_length_m": 300.0,
+      "tiles": [
+        { "tile": "runway_threshold", "pos": [0, 0, -120], "rot_y_deg": 0 },
+        { "tile": "runway_mid", "pos": [0, 0, -60], "rot_y_deg": 0 },
+        { "tile": "runway_mid", "pos": [0, 0, 0], "rot_y_deg": 0 },
+        { "tile": "runway_mid", "pos": [0, 0, 60], "rot_y_deg": 0 },
+        { "tile": "runway_threshold", "pos": [0, 0, 120], "rot_y_deg": 180 },
+        { "tile": "taxiway_straight", "pos": [56, 0, -100], "rot_y_deg": 0 },
+        { "tile": "taxiway_straight", "pos": [56, 0, -60], "rot_y_deg": 0 },
+        { "tile": "taxiway_straight", "pos": [56, 0, -20], "rot_y_deg": 0 },
+        { "tile": "taxiway_straight", "pos": [56, 0, 20], "rot_y_deg": 0 },
+        { "tile": "taxiway_straight", "pos": [56, 0, 60], "rot_y_deg": 0 },
+        { "tile": "taxiway_straight", "pos": [56, 0, 100], "rot_y_deg": 0 },
+        { "tile": "apron_pad", "pos": [87, 0, -60], "rot_y_deg": -90 },
+        { "tile": "apron_pad", "pos": [87, 0, 0], "rot_y_deg": -90 },
+        { "tile": "apron_pad", "pos": [87, 0, 60], "rot_y_deg": -90 }
+      ],
+      "hangar_slots": [
+        { "size": "small", "pos": [124, 0, -72], "rot_y_deg": -90 },
+        { "size": "medium", "pos": [125, 0, -24], "rot_y_deg": -90 },
+        { "size": "large", "pos": [128, 0, 52], "rot_y_deg": -90 }
+      ],
+      "road_connect_sockets": [
+        { "pos": [87, 0, -90], "dir": [0, 0, -1] },
+        { "pos": [110, 0, 95], "dir": [1, 0, 0] }
+      ]
+    }
+  }
+}
