@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "description": "Modular Pier & Quay Wall Harbor Kit Snap Schema",
+  "deck_elevation_m": 2.6,
+  "piling_depth_m": -10.0,
+  "tiles": {
+    "quay_wall_straight": {
+      "asset": "res://assets/buildings/pier/quay_wall_straight.gltf",
+      "size_m": [16.0, 40.0],
+      "water_side": "-X"
+    },
+    "quay_wall_corner": {
+      "asset": "res://assets/buildings/pier/quay_wall_corner.gltf",
+      "size_m": [16.0, 16.0],
+      "water_sides": ["-X", "-Y"]
+    },
+    "pier_straight": {
+      "asset": "res://assets/buildings/pier/pier_straight.gltf",
+      "size_m": [28.0, 40.0],
+      "berth_sides": ["-X", "+X"]
+    },
+    "pier_endcap": {
+      "asset": "res://assets/buildings/pier/pier_endcap.gltf",
+      "size_m": [28.0, 20.0],
+      "berth_sides": ["-X", "+X", "+Y"]
+    }
+  }
+}

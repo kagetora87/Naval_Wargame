@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "asset": "res://assets/buildings/ammo_igloo/ammo_igloo.gltf",
+  "terrain_integration": {
+    "description": "Hide optional child node 'Terrain_Berm_Shell' when deforming surrounding island terrain directly over 'Frag_Vault_Roof', or leave visible for standalone placement.",
+    "berm_footprint_m": [23.6, 25.2],
+    "berm_center_offset_local_m": [0.0, 0.0, 12.8],
+    "peak_height_m": 6.85,
+    "clear_apron_front_m": [-6.5, 0.2]
+  },
+  "interactive_nodes": {
+    "blast_door": "Door_Blast",
+    "door_open_slide_x_m": 4.95,
+    "vehicle_park_slot": "Park_Slot_0",
+    "personnel_entry": "Personnel_Enter_0",
+    "road_connect": "Road_Connect_Front"
+  }
+}
