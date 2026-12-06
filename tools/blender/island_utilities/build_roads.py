@@ -19,7 +19,7 @@ ASPH_DIR = os.path.join(REPO_ROOT, "assets", "buildings", "roads", "asphalt")
 DIRT_DIR = os.path.join(REPO_ROOT, "assets", "buildings", "roads", "dirt")
 
 
-def _extrude_profile_strip(bm, frames, profile_pts, mat_indices, u_width=9.0):
+def _extrude_profile_strip(bm, frames, profile_pts, mat_indices, u_width=9.0, v_repeats=None):
     uv_layer = bm.loops.layers.uv.verify()
     rings = []
     cum_len = [0.0]
@@ -27,6 +27,9 @@ def _extrude_profile_strip(bm, frames, profile_pts, mat_indices, u_width=9.0):
         dx = frames[i][0][0] - frames[i - 1][0][0]
         dy = frames[i][0][1] - frames[i - 1][0][1]
         cum_len.append(cum_len[-1] + math.hypot(dx, dy))
+
+    total_len = max(cum_len[-1], 1e-5)
+    v_scale = (v_repeats / total_len) if v_repeats is not None else (max(1.0, round(total_len * 0.15)) / total_len)
 
     for pos, right, _ in frames:
         ring = []
@@ -38,8 +41,8 @@ def _extrude_profile_strip(bm, frames, profile_pts, mat_indices, u_width=9.0):
     half_w = u_width * 0.5
     for fi in range(len(frames) - 1):
         r0, r1 = rings[fi], rings[fi + 1]
-        v0 = cum_len[fi] * 0.14
-        v1 = cum_len[fi + 1] * 0.14
+        v0 = cum_len[fi] * v_scale
+        v1 = cum_len[fi + 1] * v_scale
         for si in range(n_seg):
             try:
                 f = bm.faces.new((r0[si], r0[si + 1], r1[si + 1], r1[si]))
@@ -52,13 +55,13 @@ def _extrude_profile_strip(bm, frames, profile_pts, mat_indices, u_width=9.0):
                 pass
 
 
-# Asphalt 9.0m cross-section profile (consistent Z = 0.08m deck so junctions weld with ZERO step/seam!)
+# Asphalt 9.0m cross-section profile: exact Z=0.088m flat carriageway matching junctions 1:1 (ZERO step or shadow seam!)
 ASPH_PROFILE = [
-    (-4.85, -0.55), (-4.50, 0.01), (-3.65, 0.04),
-    (-3.62, 0.17), (-3.44, 0.17), (-3.40, 0.06),
-    (-1.75, 0.085), (0.00, 0.095), (1.75, 0.085),
-    (3.40, 0.06), (3.44, 0.17), (3.62, 0.17),
-    (3.65, 0.04), (4.50, 0.01), (4.85, -0.55),
+    (-4.85, -0.55), (-4.50, 0.03), (-3.65, 0.03),
+    (-3.62, 0.175), (-3.41, 0.175), (-3.41, 0.088),
+    (-1.75, 0.088), (0.00, 0.088), (1.75, 0.088),
+    (3.41, 0.088), (3.41, 0.175), (3.62, 0.175),
+    (3.65, 0.03), (4.50, 0.03), (4.85, -0.55),
 ]
 
 # Dirt 5.0m cross-section profile: wheel ruts sit cleanly at +0.025m (above Z=0 terrain!) with +0.11m grass crown & -0.50m earth skirt!
@@ -99,20 +102,20 @@ def build_asphalt_straight(parent_loc=(0, 0, 0)):
     mats, IDX = _get_road_mats()
     root = create_empty("road_asphalt_straight_20m_Root", location=parent_loc)
     bm = bmesh.new()
-    # Slight 0.02m end overlap (-10.01..+10.01) guarantees zero hairline crack between snapped tiles!
-    frames = [((0.0, -10.01 + i * 2.5025, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)) for i in range(9)]
-    _extrude_profile_strip(bm, frames, ASPH_PROFILE, _asph_mat_indices(IDX), u_width=9.0)
+    # Exact -10.000..+10.000 boundaries (ZERO overlap Z-fighting, ZERO gap!) with exact integer V repeats!
+    frames = [((0.0, -10.0 + i * 2.5, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)) for i in range(9)]
+    _extrude_profile_strip(bm, frames, ASPH_PROFILE, _asph_mat_indices(IDX), u_width=9.0, v_repeats=3.0)
 
     for sx in (-3.18, 3.18):
-        add_box(bm, (sx, 0.0, 0.072), (0.14, 20.0, 0.012), mat_idx=IDX["paint_white"])
+        add_box(bm, (sx, 0.0, 0.094), (0.14, 20.0, 0.010), mat_idx=IDX["paint_white"])
     for cy in (-6.6, 0.0, 6.6):
-        add_box(bm, (0.0, cy, 0.102), (0.14, 3.2, 0.012), mat_idx=IDX["paint_yellow"])
+        add_box(bm, (0.0, cy, 0.094), (0.14, 3.2, 0.010), mat_idx=IDX["paint_yellow"])
     # Recessed cast-iron storm drain grates with slatted bars along curb gutter
-    for sx in (-3.26, 3.26):
+    for sx in (-3.24, 3.24):
         for gy in (-5.0, 5.0):
-            add_box(bm, (sx, gy, 0.068), (0.36, 0.72, 0.022), mat_idx=IDX["steel_dark"])
+            add_box(bm, (sx, gy, 0.092), (0.34, 0.72, 0.014), mat_idx=IDX["steel_dark"])
             for k in range(-2, 3):
-                add_box(bm, (sx, gy + k * 0.12, 0.082), (0.30, 0.04, 0.012), mat_idx=IDX["steel_galv"])
+                add_box(bm, (sx, gy + k * 0.12, 0.100), (0.28, 0.04, 0.008), mat_idx=IDX["steel_galv"])
     finalize_mesh_obj("Road_Asphalt_Straight", bm, mats, parent=root, custom_uv=True)
     create_empty("Snap_Start", (0, -10.0, 0), parent=root)
     create_empty("Snap_End", (0, 10.0, 0), parent=root)
@@ -132,7 +135,7 @@ def build_asphalt_curve_90(parent_loc=(0, 0, 0)):
         py = R * math.sin(ang)
         right = (math.cos(ang), -math.sin(ang), 0.0)
         frames.append(((px, py, 0.0), right, (0.0, 0.0, 1.0)))
-    _extrude_profile_strip(bm, frames, ASPH_PROFILE, _asph_mat_indices(IDX), u_width=9.0)
+    _extrude_profile_strip(bm, frames, ASPH_PROFILE, _asph_mat_indices(IDX), u_width=9.0, v_repeats=3.0)
 
     # Curved lane markings + true corrugated W-beam highway guardrail with offset blocks & flared end terminals!
     for i in range(n_steps):
@@ -143,13 +146,13 @@ def build_asphalt_curve_90(parent_loc=(0, 0, 0)):
         if i % 3 != 2:
             cx = R - R * math.cos(am)
             cy = R * math.sin(am)
-            add_box(bm, (cx, cy, 0.102), (0.14, seg_len * 0.96, 0.012),
+            add_box(bm, (cx, cy, 0.094), (0.14, seg_len * 0.96, 0.010),
                     mat_idx=IDX["paint_yellow"], rot_euler=(0, 0, -am))
-        for dr, hz in [(-3.18, 0.072), (3.18, 0.072)]:
+        for dr, hz in [(-3.18, 0.094), (3.18, 0.094)]:
             rr = R - dr
             ex = R - rr * math.cos(am)
             ey = rr * math.sin(am)
-            add_box(bm, (ex, ey, hz), (0.14, rr * (a1 - a0) * 1.02, 0.012),
+            add_box(bm, (ex, ey, hz), (0.14, rr * (a1 - a0) * 1.02, 0.010),
                     mat_idx=IDX["paint_white"], rot_euler=(0, 0, -am))
         # Corrugated 3-rib W-beam steel guardrail on outer verge (rg = R + 4.05m)
         rg = R + 4.05
@@ -206,52 +209,69 @@ def build_asphalt_junction(kind="T", parent_loc=(0, 0, 0)):
     root = create_empty(f"{name}_Root", location=parent_loc)
     bm = bmesh.new()
 
-    # Single unified top height Z = 0.088m (matches ASPH_PROFILE deck seamlessly — ZERO seam!)
-    # Central 7.0m x 7.0m asphalt core + non-overlapping 6.52m branch arms (ZERO asphalt poking outside curved curbs!)
-    add_box(bm, (0, 0, -0.262), (7.0, 7.0, 0.70), mat_idx=IDX["asphalt"])
+    # Single unified top height Z = 0.088m (EXACT match to ASPH_PROFILE — ZERO step, ZERO shadow seam!)
+    add_box(bm, (0, 0, -0.262), (6.82, 6.82, 0.70), mat_idx=IDX["asphalt"])
 
     branches = [(0, -1), (0, 1), (1, 0)]
     if kind == "X":
         branches.append((-1, 0))
     for bx, by in branches:
-        # Non-overlapping 6.52m branch arms from +/-3.5m to +/-10.02m!
-        cx, cy = bx * 6.76, by * 6.76
+        cx, cy = bx * 6.705, by * 6.705
         is_x = (bx != 0)
-        sx, sy = (6.52, 7.0) if is_x else (7.0, 6.52)
+        sx, sy = (6.59, 6.82) if is_x else (6.82, 6.59)
         add_box(bm, (cx, cy, -0.262), (sx, sy, 0.70), mat_idx=IDX["asphalt"])
         for sgn in (-1, 1):
             if is_x:
-                add_box(bm, (bx * 7.81, cy + sgn * 3.53, 0.11), (4.42, 0.24, 0.13), mat_idx=IDX["curb"])
-                add_box(bm, (bx * 7.81, cy + sgn * 4.08, -0.27), (4.42, 0.88, 0.60), mat_idx=IDX["gravel"])
+                add_box(bm, (bx * 7.80, cy + sgn * 3.515, 0.11), (4.40, 0.21, 0.13), mat_idx=IDX["curb"])
+                add_box(bm, (bx * 7.80, cy + sgn * 4.075, -0.27), (4.40, 0.85, 0.60), mat_idx=IDX["gravel"])
             else:
-                add_box(bm, (cx + sgn * 3.53, by * 7.81, 0.11), (0.24, 4.42, 0.13), mat_idx=IDX["curb"])
-                add_box(bm, (cx + sgn * 4.08, by * 7.81, -0.27), (0.88, 4.42, 0.60), mat_idx=IDX["gravel"])
-        # Preceding white stop bar (at +/-8.35m) + pedestrian crosswalk zebra stripes (at +/-6.55m)
+                add_box(bm, (cx + sgn * 3.515, by * 7.80, 0.11), (0.21, 4.40, 0.13), mat_idx=IDX["curb"])
+                add_box(bm, (cx + sgn * 4.075, by * 7.80, -0.27), (0.85, 4.40, 0.60), mat_idx=IDX["gravel"])
         if is_x:
-            add_box(bm, (bx * 8.35, 0.0, 0.095), (0.42, 6.4, 0.012), mat_idx=IDX["paint_white"])
+            add_box(bm, (bx * 8.35, 0.0, 0.094), (0.42, 6.4, 0.010), mat_idx=IDX["paint_white"])
             for kz in (-2.4, -1.2, 0.0, 1.2, 2.4):
-                add_box(bm, (bx * 6.55, kz, 0.095), (1.75, 0.54, 0.012), mat_idx=IDX["paint_white"])
+                add_box(bm, (bx * 6.55, kz, 0.094), (1.75, 0.54, 0.010), mat_idx=IDX["paint_white"])
         else:
-            add_box(bm, (0.0, by * 8.35, 0.095), (6.4, 0.42, 0.012), mat_idx=IDX["paint_white"])
+            add_box(bm, (0.0, by * 8.35, 0.094), (6.4, 0.42, 0.010), mat_idx=IDX["paint_white"])
             for kx in (-2.4, -1.2, 0.0, 1.2, 2.4):
-                add_box(bm, (kx, by * 6.55, 0.095), (0.54, 1.75, 0.012), mat_idx=IDX["paint_white"])
+                add_box(bm, (kx, by * 6.55, 0.094), (0.54, 1.75, 0.010), mat_idx=IDX["paint_white"])
 
-    # Smooth filleted curb-return arcs + inner triangular asphalt fillet at every open intersection corner!
+    # Clean single-ribbon curved curb-return arcs (ZERO black overlapping triangular notches!)
     corners = [(5.6, 5.6, math.pi, 1, 1), (5.6, -5.6, math.pi * 0.5, 1, -1)]
     if kind == "X":
         corners += [(-5.6, 5.6, math.pi * 1.5, -1, 1), (-5.6, -5.6, 0.0, -1, -1)]
     else:
-        add_box(bm, (-3.53, 0.0, 0.11), (0.24, 11.2, 0.13), mat_idx=IDX["curb"])
-        add_box(bm, (-4.08, 0.0, -0.27), (0.88, 11.2, 0.60), mat_idx=IDX["gravel"])
+        add_box(bm, (-3.515, 0.0, 0.11), (0.21, 11.2, 0.13), mat_idx=IDX["curb"])
+        add_box(bm, (-4.075, 0.0, -0.27), (0.85, 11.2, 0.60), mat_idx=IDX["gravel"])
     for ccx, ccy, ang0, sx_c, sy_c in corners:
-        _add_filleted_curb_corner(bm, ccx, ccy, ang0, IDX["curb"], IDX["gravel"], r=2.07, n_seg=6)
-        # Inner corner asphalt triangle fill tucked cleanly inside the curved curb!
-        add_box(bm, (sx_c * 3.85, sy_c * 3.85, -0.264), (1.15, 1.15, 0.69), mat_idx=IDX["asphalt"], rot_euler=(0, 0, math.pi * 0.25))
+        n_arc = 8
+        curb_frames = []
+        for k in range(n_arc + 1):
+            a = ang0 + (math.pi * 0.5) * (k / n_arc)
+            px = ccx + math.cos(a) * 2.085
+            py = ccy + math.sin(a) * 2.085
+            r_vec = (-math.cos(a), -math.sin(a), 0.0)
+            curb_frames.append(((px, py, 0.0), r_vec, (0.0, 0.0, 1.0)))
+        curb_prof = [(-0.85, 0.03), (-0.11, 0.03), (-0.11, 0.175), (0.11, 0.175), (0.11, 0.088)]
+        _extrude_profile_strip(bm, curb_frames, curb_prof,
+                               [IDX["gravel"], IDX["curb"], IDX["curb"], IDX["curb"]], u_width=2.0, v_repeats=1.0)
+        add_box(bm, (sx_c * 3.82, sy_c * 3.82, -0.264), (1.10, 1.10, 0.698),
+                mat_idx=IDX["asphalt"], rot_euler=(0, 0, math.pi * 0.25))
 
-    # Detailed cast-iron utility manhole with outer collar ring & textured recessed cover
-    add_cylinder(bm, (0.0, 0.0, 0.094), 0.52, 0.52, 0.018, segments=18, mat_idx=IDX["steel_galv"])
-    add_cylinder(bm, (0.0, 0.0, 0.098), 0.42, 0.42, 0.016, segments=18, mat_idx=IDX["steel_dark"])
-    finalize_mesh_obj(f"Road_Asphalt_Junction_{kind}", bm, mats, parent=root, uv_scale=0.14)
+    # Delete vertical end-cap faces at +/-10.0m so snapped road tiles join with ZERO hairline seam!
+    bm.faces.ensure_lookup_table()
+    end_faces = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        n = f.normal
+        if (abs(abs(c.y) - 10.0) < 0.02 and abs(n.y) > 0.9) or (abs(abs(c.x) - 10.0) < 0.02 and abs(n.x) > 0.9):
+            end_faces.append(f)
+    if end_faces:
+        bmesh.ops.delete(bm, geom=end_faces, context='FACES')
+
+    add_cylinder(bm, (0.0, 0.0, 0.094), 0.52, 0.52, 0.016, segments=18, mat_idx=IDX["steel_galv"])
+    add_cylinder(bm, (0.0, 0.0, 0.098), 0.42, 0.42, 0.014, segments=18, mat_idx=IDX["steel_dark"])
+    finalize_mesh_obj(f"Road_Asphalt_Junction_{kind}", bm, mats, parent=root, uv_scale=0.15)
     return root
 
 
@@ -274,8 +294,9 @@ def build_dirt_straight(parent_loc=(0, 0, 0)):
     mats, IDX = _get_road_mats()
     root = create_empty("road_dirt_straight_20m_Root", location=parent_loc)
     bm = bmesh.new()
-    frames = [((0.0, -10.01 + i * 2.5025, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)) for i in range(9)]
-    _extrude_profile_strip(bm, frames, DIRT_PROFILE, _dirt_mat_indices(IDX), u_width=5.0)
+    # Exact -10.000..+10.000 boundaries (ZERO overlap Z-fighting!) + exact integer V repeats (3.0)!
+    frames = [((0.0, -10.0 + i * 2.5, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)) for i in range(9)]
+    _extrude_profile_strip(bm, frames, DIRT_PROFILE, _dirt_mat_indices(IDX), u_width=5.0, v_repeats=3.0)
 
     _add_dirt_culvert(bm, 0.0, IDX["concrete"], IDX["steel_dark"], IDX["steel_galv"])
     # Organic smooth roadside boulders & weathered timber marker posts with dirt mounds
@@ -308,7 +329,7 @@ def build_dirt_curve_90(parent_loc=(0, 0, 0)):
         py = R * math.sin(ang)
         right = (math.cos(ang), -math.sin(ang), 0.0)
         frames.append(((px, py, 0.0), right, (0.0, 0.0, 1.0)))
-    _extrude_profile_strip(bm, frames, DIRT_PROFILE, _dirt_mat_indices(IDX), u_width=5.0)
+    _extrude_profile_strip(bm, frames, DIRT_PROFILE, _dirt_mat_indices(IDX), u_width=5.0, v_repeats=3.0)
 
     for i in range(0, n_steps + 1, 3):
         ang = (math.pi * 0.5) * (i / n_steps)
@@ -348,11 +369,11 @@ def build_asphalt_to_dirt_transition(parent_loc=(0, 0, 0)):
     mats, IDX = _get_road_mats()
     root = create_empty("road_asphalt_to_dirt_transition_Root", location=parent_loc)
     bm = bmesh.new()
-    frames_a = [((0.0, -6.01 + i * 2.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)) for i in range(4)]
-    _extrude_profile_strip(bm, frames_a, ASPH_PROFILE, _asph_mat_indices(IDX), u_width=9.0)
+    frames_a = [((0.0, -6.0 + i * 2.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)) for i in range(4)]
+    _extrude_profile_strip(bm, frames_a, ASPH_PROFILE, _asph_mat_indices(IDX), u_width=9.0, v_repeats=1.0)
     add_box(bm, (0.0, 0.15, -0.23), (7.6, 0.85, 0.66), mat_idx=IDX["concrete"])
-    frames_d = [((0.0, 0.20 + i * 1.94, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)) for i in range(4)]
-    _extrude_profile_strip(bm, frames_d, DIRT_PROFILE, _dirt_mat_indices(IDX), u_width=5.0)
+    frames_d = [((0.0, 0.20 + i * 1.9333333, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)) for i in range(4)]
+    _extrude_profile_strip(bm, frames_d, DIRT_PROFILE, _dirt_mat_indices(IDX), u_width=5.0, v_repeats=1.0)
     for sx in (-3.6, 3.6):
         add_cylinder(bm, (sx, 0.15, 0.52), 0.09, 0.09, 1.04, segments=12, mat_idx=IDX["paint_yellow"])
         add_cylinder(bm, (sx, 0.15, 0.85), 0.094, 0.094, 0.16, segments=12, mat_idx=IDX["safety_red"])
