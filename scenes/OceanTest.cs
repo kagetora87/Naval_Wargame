@@ -827,12 +827,12 @@ public partial class OceanTest : Node3D
         }
         if (Want("m"))   // 100 mm gun cradle in its slot: level, mid and full elevation (gun train axis at +49 m)
         {
-            Vector3 g = C() + f * 49f + Vector3.Up * 8.5f;
+            Vector3 g = C() + f * 48f + Vector3.Up * 8.5f;   // RtsCamera eases Focus.Y back to 0, so frame from above
             for (int k = 0; k < 3; k++)
             {
                 float e = new[] { 0.035f, 0.55f, 1f }[k];
                 rig.SetMount("Gun100", 0f, e, true);
-                await Shot($"{tag}_m{k}_gun_elev", g, YawTo(-f * 0.7f - r * 0.7f), 14f, -12f);
+                await Shot($"{tag}_m{k}_gun_elev", g, YawTo(-f * 0.7f - r * 0.7f), 22f, -30f);
             }
             rig.SetMount("Gun100", 0f, 0f, true);
         }

@@ -152,10 +152,10 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
     h = (blot - 0.5) * 0.4
     if seams:
         sm = np.maximum(line_mask(xx, 3.6, 2.0, ppu), line_mask(yy, 2.4, 2.0, ppu))
-        h += sm * 1.0
+        h += sm * 0.35
         # dishing between frames ("hungry horse"), very low amplitude
         h += (np.cos(xx / 0.6 * math.pi) * 0.5 + 0.5) * 0.08
-        alb *= (1 - sm * 0.05)[..., None]
+        alb *= (1 - sm * 0.02)[..., None]
     # orange-peel fine grain
     h += fbm((N, N), (64, 64), 2) * 0.25
     nrm = normal_from_height(h, 2.5)
@@ -166,8 +166,8 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
 
 
 # Type 054B colours (spec 5): pale blue-grey, kept under the in-game clip point (sunlit greys above ~150 sRGB go white)
-paint_set("paint", (146, 151, 154))
-paint_set("paintfit", (142, 147, 150), N=512, tile=2.4, seams=False)
+paint_set("paint", (158, 162, 164))
+paint_set("paintfit", (154, 158, 160), N=512, tile=2.4, seams=False)
 paint_set("radome", (205, 206, 200), N=512, tile=4.0, seams=False, rough0=0.35)
 paint_set("array", (166, 165, 158), N=512, tile=1.6, seams=False, rough0=0.4)
 # array element lattice (normal)
@@ -250,7 +250,7 @@ ppu_u = W / L; ppu_v = H / (ZT - ZB)
 num = text_mask("545", 512, font_scale=0.5)
 _r = np.nonzero(num.max(1) > 0.1)[0]; _c = np.nonzero(num.max(0) > 0.1)[0]
 num = num[_r[0]:_r[-1] + 1, _c[0]:_c[-1] + 1]
-HULL = (146, 151, 154)
+HULL = (158, 162, 164)
 
 
 def side(starboard):
