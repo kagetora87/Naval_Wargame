@@ -71,7 +71,34 @@ public partial class ShipVision : Node
         if (_sinceCheck >= rules.CheckInterval)
         {
             _sinceCheck = 0f;
-            SightBy by = Sight.SideSees(rules.PlayerSide, this, out Ship from);
+            SightBy by = Sight.SideSees(rules.PlayerSide, this, out Ship from, out Node3D reporter);
+            if (by is SightBy.Lookout or SightBy.Infrared)
+            {
+                var tr = Sensors.Radar.TrackFiles.Find(rules.PlayerSide, Ship);
+                if (tr == null && Ship.GetNodeOrNull<Sensors.Radar.RadarEcho>("RadarEcho") is { } echo)
+                {
+                    float rangeM = reporter != null && IsInstanceValid(reporter)
+                        ? new Vector2(Ship.GlobalPosition.X - reporter.GlobalPosition.X, Ship.GlobalPosition.Z - reporter.GlobalPosition.Z).Length()
+                        : 1000f;
+                    var ret = new Sensors.Radar.RadarReturn { Db = 28f, Range = rangeM, CrossSection = 200f, Blocked = "" };
+                    Sensors.Radar.TrackFiles.Report(
+                        rules.PlayerSide,
+                        echo,
+                        ret,
+                        Ship.GlobalPosition,
+                        45f,
+                        by == SightBy.Infrared ? "FLIR/EO" : "VISUAL",
+                        from,
+                        reporter);
+                    tr = Sensors.Radar.TrackFiles.Find(rules.PlayerSide, Ship);
+                }
+                if (tr != null)
+                {
+                    tr.VisuallySighted = true;
+                    tr.TrackQuality = Mathf.Max(tr.TrackQuality, 13);
+                    Weapons.Doctrine.PidLedger.SyncFromSensors(rules.PlayerSide, tr);
+                }
+            }
             var radar = Sensors.Radar.RadarRules.Load();
             if (by == SightBy.None && radar.FogUsesTracks && Sensors.Radar.TrackFiles.Find(rules.PlayerSide, Ship) is { Live: true } track && track.Quality >= radar.FogMinQuality)
             {

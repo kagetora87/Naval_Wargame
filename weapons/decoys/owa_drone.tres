@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="DecoyDroneSettings" format=3]
+
+[ext_resource type="Script" path="res://weapons/decoys/DecoyDroneSettings.cs" id="1_0bkv6"]
+
+[resource]
+script = ExtResource("1_0bkv6")
+DisplayName = "OWA Drone · Saturation Loitering Munition"
+ShortName = "OWA Drone"
+IsDecoy = false
+CruiseSpeedMps = 59.0
+CruiseAltitudeM = 60.0
+TerminalAltitudeM = 6.0
+MaxRangeKm = 250.0
+TurnRateDegPerSec = 32.0
+DiveStartDistanceM = 1200.0
+ActualCrossSectionM2 = 0.05
+EmulatedCrossSectionM2 = 0.0
+DiscriminateRangeKm = 0.0
+EmulatorPowerKw = 0.0
+EmulatorGainDb = 0.0
+ExplosionUnits = 0.12
+BlastShare = 0.7
+FragmentShare = 1.2
+FireFactor = 0.8
+KineticDamage = 10.0
+ModelPath = "res://assets/weapons/shahed136/shahed136.gltf"

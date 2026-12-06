@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="NulkaSettings" format=3]
+
+[ext_resource type="Script" path="res://weapons/nulka/NulkaSettings.cs" id="1_ldm6p"]
+
+[resource]
+script = ExtResource("1_ldm6p")

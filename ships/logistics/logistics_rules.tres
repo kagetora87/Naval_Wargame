@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="LogisticsRules" format=3]
+
+[ext_resource type="Script" path="res://ships/logistics/LogisticsRules.cs" id="1_5iddu"]
+
+[resource]
+script = ExtResource("1_5iddu")
+UnrepBreakTurnRateDegPerSec = 0.7
+DisplayName = "Logistics · Sites, Fuel & UNREP"
+EnforceFuelAndAmmo = false
+LogisticsTimeScale = 1.0
+SiteRadiusM = 300.0
+SiteBlastDamageScale = 250.0
+DepotLossPenalty = 0.75
+SiteMinOperational = 0.25
+DefaultBaseHp = 2000.0
+DefaultHarbourHp = 1800.0
+DefaultDepotHp = 1200.0
+DefaultShipyardHp = 2200.0
+DefaultPierHp = 1000.0
+DefaultRadarHp = 500.0
+DefaultMissileSiteHp = 700.0
+DefaultDepotFuelTons = 12000.0
+DefaultPierFuelTons = 4000.0
+DefaultDepotSm6 = 96
+DefaultDepotNsm = 48
+DefaultDepotTomahawk = 48
+DefaultDepotTorpedo = 32
+DefaultPierSm6 = 48
+DefaultPierNsm = 16
+DefaultPierTomahawk = 16
+DefaultPierTorpedo = 8
+DefaultShipyardRepairSlots = 2
+DdgMaxFuelTons = 1400.0
+DdgCruiseKnots = 15.0
+DdgCruiseBurnTonsPerHour = 2.8
+DdgHotelLoadTonsPerHour = 0.5
+LcsMaxFuelTons = 500.0
+LcsCruiseKnots = 14.0
+LcsCruiseBurnTonsPerHour = 1.4
+LcsHotelLoadTonsPerHour = 0.25
+ClfMaxFuelTons = 2200.0
+ClfCruiseKnots = 16.0
+ClfCruiseBurnTonsPerHour = 2.4
+ClfHotelLoadTonsPerHour = 0.45
+ClfCargoFuelTons = 18000.0
+DefaultMaxFuelTons = 1000.0
+DefaultCruiseKnots = 15.0
+DefaultCruiseBurnTonsPerHour = 2.2
+DefaultHotelLoadTonsPerHour = 0.4
+UnrepMaxDistanceM = 120.0
+UnrepMaxHeadingDiffDeg = 10.0
+UnrepMinSpeedKn = 8.0
+UnrepMaxSpeedKn = 14.0
+UnrepMaxSeaState = 5
+FuelTransferTonsPerMin = 10.0
+StoresReloadIntervalSec = 4.0
+UnrepRadarRcsMultiplier = 1.6
+UnrepAcousticNoiseDbBonus = 6.0
+PierDockRadiusM = 400.0
+PierMaxDockSpeedKn = 5.0
+VlsReloadSecondsPerCell = 60.0
+ShipyardRepairHpPerSec = 10.0

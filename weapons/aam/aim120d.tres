@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="AamSettings" format=3]
+
+[ext_resource type="Script" path="res://weapons/aam/AamSettings.cs" id="1_bkdj8"]
+
+[resource]
+script = ExtResource("1_bkdj8")
+DisplayName = "AAM · AIM-120D AMRAAM"
+ShortName = "AIM-120D"
+BoostDurationSec = 6.5
+BoostDeltaVMps = 900.0
+SustainDurationSec = 12.0
+SustainDeltaVMps = 560.0
+MaxSpeedMps = 1360.0
+BaseDragCoeff = 3.6e-05
+MaxFlightTimeSec = 160.0
+RmaxRefKm = 135.0
+NezRefKm = 52.0
+SeekerKind = 1
+RequiresMidcourseDatalink = true
+PitbullRangeM = 18000.0
+SeekerConeHalfDeg = 45.0
+EccmGrade = 0.78
+ModelPath = "res://assets/weapons/pl15/pl15.gltf"
+MaxG = 35.0
+TurnEnergyBleedPer10GSq = 12.0
+MinInterceptSpeedMps = 260.0
+KillRadiusM = 25.0

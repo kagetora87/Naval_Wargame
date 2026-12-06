@@ -23,6 +23,9 @@ public sealed class HullState
         public float Breach;           // flood rate, t/s
         public float Fire;             // intensity 0-1 (0 = no fire)
         public float FireAge;          // s
+        public float MagazineHeat01;   // 0-1 heat buildup toward secondary cook-off
+        public bool MagazineCookedOff;
+        public float ListBias;         // -1 port .. +1 starboard asymmetric flooding bias
         public float MaxHp => S.HitPoints;
     }
 
@@ -44,10 +47,22 @@ public sealed class HullState
     public float SinkProgress { get; private set; }      // 0-1 once foundering
     public float Time { get; private set; }
 
+    /// <summary>Standing commander Damage Control policy (used when FightHurtRules.Enabled == true).</summary>
+    public DcPolicy DcPolicy = DcPolicy.Standard;
+    /// <summary>Standing automatic Power &amp; Chilled Water load-shedding policy (used when FightHurtRules.Enabled == true).</summary>
+    public LoadShedPolicy LoadShedPolicy = LoadShedPolicy.CombatFirst;
+    /// <summary>Optional Repair Locker count override (0 = resolve from hull class / FightHurtRules defaults).</summary>
+    public int RepairLockerCountOverride;
+    /// <summary>Shared ship services state (Power, Chilled Water, list penalties, cook-off risk).</summary>
+    public ShipServices Services { get; } = new();
+    /// <summary>Active Repair Locker assignments from the most recent Fight-Hurt DC tick.</summary>
+    public readonly List<DcAssignment> ActiveDcAssignments = new();
+
     public event Action<string, bool> SystemChanged;     // name, up
     public event Action<Section> SectionDestroyed;
     public event Action<Section> FireStarted;
     public event Action<Section> FireOut;
+    public event Action<Section> MagazineCookOff;
     public event Action Foundered;
     public event Action WentUnder;
     /// <summary>Every hit: section, damage dealt (HP).</summary>
@@ -75,6 +90,75 @@ public sealed class HullState
     public bool IsUp(string system) => !Systems.TryGetValue(system, out var s) || !s.Down;
     /// <summary>Nothing is getting worse: no fire, no breach, no water left to pump.</summary>
     public bool Quiet => Sections.All(s => s.Fire <= 0f && s.Breach <= 0f) && Water <= 0.01f;
+
+    /// <summary>True when this hull has temporary or permanent section/system damage eligible for Shipyard repair.</summary>
+    public bool NeedsShipyardRepair =>
+        !Sunk && !Foundering && (
+            Sections.Any(s => s.Destroyed || s.Hp < s.MaxHp - 0.5f || s.Fire > 0f || s.Breach > 0f || s.Water > 0.1f || s.MagazineCookedOff)
+            || Systems.Values.Any(sys => sys.Down || sys.Permanent));
+
+    /// <summary>
+    /// Repairs permanent and temporary section HP, destroyed sections, permanent/temporary system knockouts,
+    /// fires, breaches, and flooding at a friendly <see cref="World.Theater.TheaterSite"/> Shipyard.
+    /// Returns total section HP restored this step.
+    /// </summary>
+    public float StepShipyardRepair(float dt, float hpPerSec)
+    {
+        if (Sunk || Foundering || dt <= 0f || hpPerSec <= 0f) return 0f;
+
+        float pump = Mathf.Max(Hull.PumpRate * 10f, 20f) * dt;
+        foreach (var s in Sections)
+        {
+            if (s.Fire > 0f) { s.Fire = 0f; s.FireAge = 0f; FireOut?.Invoke(s); }
+            s.Breach = 0f;
+            if (s.Water > 0f) s.Water = Mathf.Max(0f, s.Water - pump);
+        }
+
+        float budget = hpPerSec * dt;
+        float repairedTotal = 0f;
+
+        // Prioritize destroyed sections first, then remaining damaged sections
+        foreach (var s in Sections.OrderByDescending(x => x.Destroyed ? 1 : 0).ThenBy(x => x.Hp / Mathf.Max(x.MaxHp, 1f)))
+        {
+            if (budget <= 0f) break;
+            float need = Mathf.Max(0f, s.MaxHp - s.Hp);
+            if (need <= 0f) continue;
+            float add = Mathf.Min(budget, need);
+            s.Hp += add;
+            budget -= add;
+            repairedTotal += add;
+            if (s.Destroyed && s.Hp >= s.MaxHp * 0.25f)
+            {
+                s.Destroyed = false;
+                s.MagazineCookedOff = false;
+                s.MagazineHeat01 = 0f;
+            }
+        }
+
+        float sysTime = Mathf.Max(Hull.SystemRepairTime * 0.2f, 4f);
+        foreach (var sys in Systems.Values)
+        {
+            if (!sys.Down && !sys.Permanent) continue;
+            var sec = Sections[sys.Section];
+            if (sec.Destroyed) continue;
+            sys.Permanent = false;
+            sys.Repair += dt / sysTime;
+            if (sys.Repair >= 1f && sec.Hp >= sec.MaxHp * 0.5f)
+            {
+                sys.Down = false;
+                sys.Repair = 0f;
+                SystemChanged?.Invoke(sys.Name, true);
+            }
+        }
+
+        var fh = FightHurtRules.Load();
+        if (fh.Enabled)
+            Services.Evaluate(this, fh, LoadShedPolicy);
+        else
+            Services.ResetHealthy();
+
+        return repairedTotal;
+    }
 
     /// <summary>Section at a share of the hull length (0 = stem, 1 = stern), or the nearest one.</summary>
     public int SectionAt(float along)
@@ -163,6 +247,20 @@ public sealed class HullState
         FireStarted?.Invoke(s);
     }
 
+    internal void NotifyFireOut(Section s) => FireOut?.Invoke(s);
+    internal void NotifySystemChanged(string name, bool up) => SystemChanged?.Invoke(name, up);
+
+    /// <summary>Triggers catastrophic secondary magazine detonation in <paramref name="magSec"/> and adjacent sections.</summary>
+    internal void TriggerMagazineCookOff(Section magSec, FightHurtRules fh)
+    {
+        Hit(magSec, fh.CookOffSectionDamageHp, breach: true, rollKnockouts: true);
+        if (magSec.Index > 0)
+            Hit(Sections[magSec.Index - 1], fh.CookOffAdjacentDamageHp, breach: false, rollKnockouts: true);
+        if (magSec.Index < Sections.Count - 1)
+            Hit(Sections[magSec.Index + 1], fh.CookOffAdjacentDamageHp, breach: false, rollKnockouts: true);
+        MagazineCookOff?.Invoke(magSec);
+    }
+
     // ---- time ---------------------------------------------------------------------------------------------------
 
     public void Step(float dt)
@@ -175,9 +273,17 @@ public sealed class HullState
             if (SinkProgress >= 1f) { Sunk = true; WentUnder?.Invoke(); }
             return;
         }
+        var fh = FightHurtRules.Load();
         StepFires(dt);
-        StepDamageControl(dt);
+        if (fh.Enabled)
+            DcAllocator.Step(this, fh, DcPolicy, dt);
+        else
+            StepDamageControl(dt);
         StepFlooding(dt);
+        if (fh.Enabled)
+            Services.Evaluate(this, fh, LoadShedPolicy);
+        else
+            Services.ResetHealthy();
     }
 
     private void StepFires(float dt)
@@ -247,7 +353,12 @@ public sealed class HullState
                     && Sections[n].Water < Sections[n].S.FloodCapacity).ToList();
                 if (open.Count == 0) continue;
                 s.Water = s.S.FloodCapacity;
-                foreach (int n in open) Sections[n].Water += extra / open.Count;
+                foreach (int n in open)
+                {
+                    Sections[n].Water += extra / open.Count;
+                    if (Mathf.Abs(s.ListBias) > 1e-3f && Mathf.Abs(Sections[n].ListBias) < 1e-3f)
+                        Sections[n].ListBias = s.ListBias;
+                }
                 moved = true;
             }
             if (!moved) break;
@@ -270,7 +381,8 @@ public sealed class HullState
             if (Foundering) return 0f;
             var prop = Hull.PropulsionSystems;
             float up = prop.Length == 0 ? 1f : prop.Count(IsUp) / (float)prop.Length;
-            return up * (1f - Rules.FloodSpeedLoss * FloodShare);
+            float baseSpeed = up * (1f - Rules.FloodSpeedLoss * FloodShare);
+            return FightHurtRules.Load().Enabled ? baseSpeed * Services.PropulsionPowerFactor : baseSpeed;
         }
     }
 

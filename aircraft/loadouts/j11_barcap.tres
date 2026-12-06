@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="AircraftLoadout" format=3]
+
+[ext_resource type="Script" path="res://aircraft/loadouts/AircraftLoadout.cs" id="1_t4q3l"]
+
+[resource]
+script = ExtResource("1_t4q3l")
+PylonWeaponName = "4x PL-15 + 2x PL-10"
+DisplayName = "Loadout · J-11B BARCAP"
+Role = 0
+AircraftType = "J-11B"
+ModelPath = "res://assets/aircraft/j11/j11.gltf"
+AircraftSettingsPath = "res://aircraft/p8_settings.tres"
+EmptyWeightKg = 16380.0
+InternalFuelKg = 7200.0
+ExternalFuelKg = 0.0
+DropTankDryKg = 0.0
+DropTankDragFactor = 0.1
+OrdnanceKg = 1600.0
+OffloadFuelKg = 0.0
+CruiseBurnKgPerMin = 55.0
+AfterburnerMultiplier = 4.2
+TransitSpeedKn = 450.0
+DashSpeedKn = 900.0
+ReserveFuelMargin = 0.15
+PylonWeaponModelPath = "res://assets/weapons/pl15/pl15.gltf"
+PylonWeaponCount = 6
+DropTankModelPath = ""
+HasEwPod = false
+AewRadarOverridePath = ""

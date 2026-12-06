@@ -32,8 +32,8 @@ public partial class Ship : Node3D
     /// <summary>Every live ship currently in the scene tree (for sensors and seekers).</summary>
     public static readonly List<Ship> All = new();
 
-    public override void _EnterTree() { if (!All.Contains(this)) All.Add(this); }
-    public override void _ExitTree() => All.Remove(this);
+    public override void _EnterTree() { if (!All.Contains(this)) All.Add(this); Sensors.Emcon.EmitterRegistry.Invalidate(); }
+    public override void _ExitTree() { All.Remove(this); Sensors.Emcon.EmitterRegistry.Invalidate(); }
 
     [Export] public float Length = 150f;
     [Export] public float Beam = 20f;
@@ -57,7 +57,16 @@ public partial class Ship : Node3D
     /// flooding (deg, positive = bow up), the share of ordered speed it can make, and whether it has gone under.</summary>
     public float DamageSettle, DamageTrimDeg;
     public float SpeedFactor = 1f;
+    /// <summary>Fight-Hurt combat-degradation readouts (1.0 / healthy defaults when FightHurtRules.Enabled == false).</summary>
+    public float RadarPowerFactor = 1f;
+    public float VlsCadenceFactor = 1f;
+    public bool AecmPowerAvailable = true;
+    public float ListDeg;
+    public bool FlightDeckLockedByList;
+    public float GunListSpreadFactor = 1f;
+    public float CookOffRisk01;
     public bool Sunk;
+    private bool _lifeRaftsSpawned;
 
     public Ocean Ocean;
     public TerrainWorld Islands;
@@ -75,6 +84,19 @@ public partial class Ship : Node3D
     [Export] public string MobilityPath = "";
     /// <summary>Handling rules running for this ship (null without a mobility file).</summary>
     public Mobility.ShipHandling Handling { get; private set; }
+    /// <summary>Speed-cubed fuel tank &amp; endurance state for this ship.</summary>
+    public Logistics.FuelState Fuel { get; private set; }
+    /// <summary>Underway replenishment (UNREP) and Pier/Shipyard dock logistics controller.</summary>
+    public Logistics.UnrepController Unrep { get; private set; }
+    /// <summary>Active CWC OPTASK autonomous mission executor, if assigned.</summary>
+    public Orders.OptaskExecutor Optask => Orders.OptaskExecutor.Find(this);
+    /// <summary>Assigns a standing CWC OPTASK mission to this ship (creating an OptaskExecutor if needed).</summary>
+    public Orders.OptaskExecutor AssignOptask(Orders.OptaskOrder order)
+    {
+        var ex = Orders.OptaskExecutor.For(this);
+        ex?.Assign(order);
+        return ex;
+    }
     /// <summary>Side the ship fights for. The player's side is <see cref="Vision.VisionRules.PlayerSide"/> (0 by default).</summary>
     [Export] public int Side;
     /// <summary>Vision file (res://ships/vision/classes/&lt;class&gt;_vision.tres): what the ship sees and how easily it is
@@ -83,6 +105,8 @@ public partial class Ship : Node3D
     /// <summary>Radar file (res://sensors/radar/classes/&lt;class&gt;_radar.tres): the class's radars and its echo (radar
     /// track files). Empty = no radar and invisible to radar.</summary>
     [Export] public string RadarPath = "";
+    /// <summary>Passive ESM settings file (res://sensors/esm/sets/*.tres); empty = auto-fitted on DDG-51/LCS-2.</summary>
+    [Export] public string EsmPath = "";
     /// <summary>Link 16 override: null = use Link16Rules.DefaultShipsEquipped.</summary>
     public bool? Link16Equipped;
     /// <summary>Whether Link 16 is currently switched on for this ship (can still be knocked out by battle damage).</summary>
@@ -98,9 +122,13 @@ public partial class Ship : Node3D
     public float MaxSpeedMs => Handling?.S?.TopSpeedMs(Conditions.SeaState) ?? MaxSpeedKnots * Mobility.MobilitySettings.Knot;
     /// <summary>Current ordered speed in knots.</summary>
     public float OrderedSpeedKnots => (float.IsNaN(TargetSpeed) ? Speed : TargetSpeed) / Mobility.MobilitySettings.Knot;
-    /// <summary>Orders a new speed in knots, clamped to this ship's top speed.</summary>
-    public void OrderSpeedKnots(float knots) =>
+    /// <summary>Orders a new speed in knots, clamped to this ship's top speed (or 0 kn if empty under EnforceFuelAndAmmo).</summary>
+    public void OrderSpeedKnots(float knots)
+    {
+        if (Logistics.LogisticsRules.Load().EnforceFuelAndAmmo && Fuel != null && Fuel.IsEmpty)
+            knots = 0f;
         TargetSpeed = Mathf.Clamp(knots, 0f, MaxSpeedKnots) * Mobility.MobilitySettings.Knot;
+    }
 
     /// <summary>Override for gas-turbine propulsion audio (null = auto-enabled for DDG-51 and LCS hulls).</summary>
     public bool? GasTurbineOverride;
@@ -158,9 +186,23 @@ public partial class Ship : Node3D
         PatrolCorners = null;
     }
 
+    /// <summary>Orders this ship to station alongside a friendly <see cref="Logistics.ClfShip"/> and conduct UNREP.</summary>
+    public bool OrderUnrep(Logistics.ClfShip clf) => Unrep != null && Unrep.BeginUnrep(clf);
+
+    /// <summary>Orders this ship to transit to and moor at a friendly <see cref="World.Theater.TheaterSite"/> Pier or Shipyard.</summary>
+    public void OrderDockAt(World.Theater.TheaterSite site)
+    {
+        if (site == null) return;
+        OrderMoveTo(site.DockWorldPos);
+        if (Unrep != null) Unrep.DockTargetSite = site;
+    }
+
     /// <summary>RTS Move Order: replace movement queue and steer smoothly to <paramref name="seaPos"/>.</summary>
     public void OrderMoveTo(Vector3 seaPos)
     {
+        Optask?.NotifyCommanderOverride("move order");
+        Unrep?.CancelAutoStation("move order");
+        if (Unrep != null) Unrep.DockTargetSite = null;
         LeaveFormation();
         PatrolBox = null;
         PatrolCorners = null;
@@ -173,6 +215,9 @@ public partial class Ship : Node3D
     /// <summary>Shift+Right-Click Move Waypoint: append <paramref name="seaPos"/> to the movement sequence.</summary>
     public void AppendMoveWaypoint(Vector3 seaPos)
     {
+        Optask?.NotifyCommanderOverride("waypoint order");
+        Unrep?.CancelAutoStation("waypoint order");
+        if (Unrep != null) Unrep.DockTargetSite = null;
         LeaveFormation();
         PatrolBox = null;
         PatrolCorners = null;
@@ -184,6 +229,9 @@ public partial class Ship : Node3D
     /// <summary>RTS Combat Patrol Box: transit to the box spanned by two sea corners and patrol its perimeter.</summary>
     public void OrderPatrolBox(Vector3 cornerA, Vector3 cornerB)
     {
+        Optask?.NotifyCommanderOverride("patrol order");
+        Unrep?.CancelAutoStation("patrol order");
+        if (Unrep != null) Unrep.DockTargetSite = null;
         LeaveFormation();
         var rules = Orders.RtsOrderRules.Load();
         float minX = Mathf.Min(cornerA.X, cornerB.X);
@@ -220,6 +268,9 @@ public partial class Ship : Node3D
 
     public void ClearOrders()
     {
+        Optask?.NotifyCommanderOverride("orders cleared");
+        Unrep?.CancelAutoStation("orders cleared");
+        if (Unrep != null) Unrep.DockTargetSite = null;
         LeaveFormation();
         ClearIndividualMoveOrders();
     }
@@ -264,6 +315,8 @@ public partial class Ship : Node3D
             _visual.AddChild(model);
             Rig = new ModelRig { Model = model, Ship = this, MountsDir = ResolveMountsDir() };
             AddChild(Rig);
+            if (ModelPath.Contains("cargo_ship", System.StringComparison.OrdinalIgnoreCase))
+                CargoContainerStack.Attach(this, model);
         }
         else
             BuildVisual();
@@ -274,12 +327,21 @@ public partial class Ship : Node3D
         AddChild(Spray);
         if (Vision.VisionSettings.Load(VisionPath) is { } vis)
             AddChild(new Vision.ShipVision { Ship = this, Settings = vis, Name = "Vision" });
+        Sensors.Emcon.EmconController.For(this);
         if (Sensors.Radar.RadarFit.Load(RadarPath) is { } radarFit)
         {
             if (radarFit.EchoSettings is { } echo) Sensors.Radar.RadarEcho.Attach(this, echo, this);
             if (System.Linq.Enumerable.Any(radarFit.Mounts()))
                 AddChild(new Sensors.Radar.ShipRadar { Ship = this, Fit = radarFit, Name = "Radar" });
         }
+        string esmPath = !string.IsNullOrEmpty(EsmPath)
+            ? EsmPath
+            : (ModelPath.Contains("ddg51", System.StringComparison.OrdinalIgnoreCase)
+               || ModelPath.Contains("lcs2", System.StringComparison.OrdinalIgnoreCase))
+                ? Sensors.Esm.EsmSettings.Slq32Path
+                : "";
+        if (!string.IsNullOrEmpty(esmPath) && GetNodeOrNull<Sensors.Esm.ShipEsm>("Esm") == null)
+            AddChild(new Sensors.Esm.ShipEsm { Ship = this, SettingsPath = esmPath, Name = "Esm" });
         if (Hulls.HullClassSettings.Load(HullClassPath) is { } hull)
         {
             Damage = new Hulls.ShipDamage { Ship = this, Hull = hull, Name = "Damage" };
@@ -287,6 +349,8 @@ public partial class Ship : Node3D
         }
         SetupGasTurbineAudio();
         SetupDefaultSonar();
+        Fuel = Logistics.FuelState.CreateFor(this);
+        Unrep = Logistics.UnrepController.For(this);
     }
 
     private void SetupDefaultSonar()
@@ -315,6 +379,18 @@ public partial class Ship : Node3D
                 SettingsPath = "res://sensors/sonar/sets/sqs53c.tres",
                 PassiveEnabled = true,
                 ActiveEnabled = false,
+            });
+        }
+        // Modular Mk 53 Nulka DLS twin launchers on DDG-51 and LCS-2!
+        if ((ModelPath.Contains("ddg51", System.StringComparison.OrdinalIgnoreCase)
+             || ModelPath.Contains("lcs2", System.StringComparison.OrdinalIgnoreCase))
+            && GetNodeOrNull<Weapons.Nulka.NulkaLauncher>("NulkaLauncher") == null)
+        {
+            AddChild(new Weapons.Nulka.NulkaLauncher
+            {
+                Name = "NulkaLauncher",
+                Ship = this,
+                World = GetParent(),
             });
         }
     }
@@ -394,20 +470,28 @@ public partial class Ship : Node3D
     {
         float dt = (float)delta;
         Time += dt;
+        if (Sunk && !_lifeRaftsSpawned)
+            SpawnLifeRaftsIfNeeded();
         if (float.IsNaN(TargetSpeed)) TargetSpeed = Speed;
         StepOrders(dt);
+        var logRules = Logistics.LogisticsRules.Load();
+        if (!Sunk && logRules.EnforceFuelAndAmmo)
+            Fuel?.Step(dt, Speed / Mobility.MobilitySettings.Knot);
+        bool fuelDry = logRules.EnforceFuelAndAmmo && Fuel != null && Fuel.IsEmpty;
+        if (fuelDry) TargetSpeed = 0f;
+        float moveFactor = fuelDry ? 0f : SpeedFactor;
         if (Handling != null)
         {
             // Speed and heading may also be set from outside (test scenes, island steering): pick them up, then step the rules.
             Handling.Speed = Speed;
             Handling.HeadingDeg = CurrentHeadingDeg;
-            Handling.OrderedSpeed = TargetSpeed * _smoothAvoidSpeedFactor;
-            Handling.Step(dt, Conditions.SeaState, SpeedFactor);
+            Handling.OrderedSpeed = fuelDry ? 0f : TargetSpeed * _smoothAvoidSpeedFactor;
+            Handling.Step(dt, Conditions.SeaState, moveFactor);
             Speed = Handling.Speed;
             Rotation = new Vector3(0f, -Mathf.DegToRad(Handling.HeadingDeg), 0f);
         }
         else
-            Speed = Mathf.MoveToward(Speed, TargetSpeed * _smoothAvoidSpeedFactor * Mathf.Clamp(SpeedFactor, 0f, 1f), Acceleration * dt);
+            Speed = Mathf.MoveToward(Speed, (fuelDry ? 0f : TargetSpeed * _smoothAvoidSpeedFactor) * Mathf.Clamp(moveFactor, 0f, 1f), Acceleration * dt);
         Odometer += Speed * dt;
         Steer(dt);
         Vector3 pos = GlobalPosition + Forward * Speed * dt;
@@ -426,6 +510,12 @@ public partial class Ship : Node3D
 
         // Staggered periodic collision-risk check for ALL moving ships (runs at staggered intervals, never all at once)
         StepStaggeredCollisionAvoidance(dt, fr);
+
+        if (Unrep != null && Unrep.IsStationKeeping)
+        {
+            Unrep.StepOrders(dt);
+            return;
+        }
 
         // 1. Formation station-keeping (best speed: speed up or slow down while turning, with collision avoidance)
         if (Formation != null)
@@ -574,6 +664,7 @@ public partial class Ship : Node3D
         foreach (var other in All)
         {
             if (other == null || other == this || !IsInstanceValid(other) || other.Sunk) continue;
+            if (IsUnrepPairedWith(other)) continue;
             Vector3 relPos = (other.GlobalPosition with { Y = 0f }) - myPos;
             float dist = relPos.Length();
             float safeR = Mathf.Max(fr.AvoidanceRadius, (Length + other.Length) * 1.15f);
@@ -621,9 +712,26 @@ public partial class Ship : Node3D
         }
     }
 
+    private bool IsUnrepPairedWith(Ship other) =>
+        (Unrep?.TargetClf?.Ship == other) || (other?.Unrep?.TargetClf?.Ship == this);
+
     private void Steer(float dt)
     {
         if (Islands == null) return;
+        bool dockApproach = Unrep?.DockTargetSite != null
+            || Unrep?.DockedSite != null
+            || (World.Theater.TheaterSiteRegistry.Current?.IsDockApproach(this, MoveTarget) ?? false);
+        if (dockApproach)
+        {
+            Vector3 aheadShort = GlobalPosition + Forward * 40f;
+            float stopHeight = this is LandingCraft ? 0.35f : -1.2f;
+            if (Islands.HeightAt(new Vector2(aheadShort.X, aheadShort.Z)) > stopHeight)
+            {
+                Speed = 0f;
+                TargetSpeed = 0f;
+            }
+            return;
+        }
         Vector3 ahead = GlobalPosition + Forward * 700f;
         if (Islands.HeightAt(new Vector2(ahead.X, ahead.Z)) > -6f)
             Rotation += new Vector3(0f, dt * 0.08f, 0f);
@@ -679,6 +787,56 @@ public partial class Ship : Node3D
             _immHistory.Dequeue();
         StemPlungeSpeed = Slope(_immHistory);
         _visual.Rotation = new Vector3(_pitch + Mathf.DegToRad(DamageTrimDeg), 0f, _roll);
+    }
+
+    /// <summary>Spawns 1-2 seeded survivor life rafts onto the ocean near a sunken hull.</summary>
+    public void SpawnLifeRaftsIfNeeded()
+    {
+        if (_lifeRaftsSpawned) return;
+        Node parent = GetParent();
+        if (parent == null || !IsInsideTree()) return;
+        _lifeRaftsSpawned = true;
+
+        const string RaftPath = "res://assets/props/maritime/life_raft_orange.gltf";
+        var rng = World.Theater.SiteAssetHooks.MakeRng(11, $"liferaft:{Name}");
+        int count = Length >= 90f ? 2 : 1;
+        Vector3 origin = GlobalPosition with { Y = 0f };
+        Vector3 sideAxis = GlobalBasis.X with { Y = 0f };
+        Vector3 fwdAxis = (-GlobalBasis.Z) with { Y = 0f };
+        if (sideAxis.LengthSquared() < 1e-6f) sideAxis = Vector3.Right; else sideAxis = sideAxis.Normalized();
+        if (fwdAxis.LengthSquared() < 1e-6f) fwdAxis = Vector3.Forward; else fwdAxis = fwdAxis.Normalized();
+
+        for (int i = 0; i < count; i++)
+        {
+            float latSign = i == 0 ? 1f : -1f;
+            float latDist = Beam * 0.65f + rng.RandfRange(6f, 15f);
+            float lonOff = rng.RandfRange(-Length * 0.22f, Length * 0.22f);
+            Vector3 raftPos = (origin + sideAxis * (latSign * latDist) + fwdAxis * lonOff) with { Y = 0f };
+            float yaw = rng.RandfRange(0f, Mathf.Tau);
+
+            var raft = World.Theater.SiteAssetHooks.InstantiateAsset(
+                RaftPath,
+                raftPos,
+                new Basis(Vector3.Up, yaw),
+                visibilityEndM: 2800f);
+            if (raft == null) break;
+
+            raft.Name = $"{Name}_LifeRaft_{i + 1}";
+            parent.AddChild(raft);
+            World.Theater.SiteAssetHooks.BindAssetHooks(
+                raft,
+                site: null,
+                phaseSeed: World.Theater.SiteAssetHooks.MakeSeed(11, raft.Name, i),
+                beaconColor: new Color(1.0f, 0.52f, 0.12f),
+                label: raft.Name);
+            raft.AddChild(new World.Theater.SiteAssetHooks.WaterHeaveController
+            {
+                Name = "WaterHeave",
+                HeaveAmplitude = 0.24f,
+                TiltDeg = 5.5f,
+                Phase = rng.RandfRange(0f, Mathf.Tau),
+            });
+        }
     }
 
     // --- placeholder geometry -----------------------------------------------------------------

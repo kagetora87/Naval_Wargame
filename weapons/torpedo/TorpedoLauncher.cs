@@ -23,6 +23,22 @@ public partial class TorpedoLauncher : Node
 
     public TorpedoSettings Settings => _settings ??= TorpedoSettings.Load(SettingsPath);
     public int ReadyTubes => _tubeReload == null ? 0 : Mathf.Min(_tubeReload.Count(t => t <= 0f), RemainingRounds);
+    public int MissingRounds => Mathf.Max(0, TotalRounds - RemainingRounds);
+
+    public bool ReloadOneTorpedo()
+    {
+        if (RemainingRounds >= TotalRounds) return false;
+        RemainingRounds++;
+        return true;
+    }
+
+    /// <summary>Marks up to <paramref name="count"/> rounds as expended (for scenario AmmoShare setup).</summary>
+    public int ExpendTorpedoes(int count)
+    {
+        int n = Mathf.Clamp(count, 0, RemainingRounds);
+        RemainingRounds -= n;
+        return n;
+    }
 
     public override void _Ready()
     {
@@ -50,6 +66,11 @@ public partial class TorpedoLauncher : Node
     public Torpedo FireAt(RadarTrack track)
     {
         if (OwnerShip == null || !IsInstanceValid(OwnerShip) || OwnerShip.Sunk || track == null) return null;
+        if (!Doctrine.RoeEvaluator.CanEngage(OwnerShip, track, out string roeReason))
+        {
+            GD.Print($"TorpedoLauncher: launch on {track.Name} denied ({roeReason})");
+            return null;
+        }
         if (RemainingRounds <= 0) return null;
 
         int tubeIdx = -1;

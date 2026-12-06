@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="AirWingRules" format=3]
+
+[ext_resource type="Script" path="res://aircraft/airbase/AirWingRules.cs" id="1_qw3et"]
+
+[resource]
+script = ExtResource("1_qw3et")
+DisplayName = "Air Wing · Airbase & Carrier Deck Ops"
+EnforceFuelAndDeckOps = false
+LandAirfieldMinOperational = 0.4
+MaxFlightOpsSeaState = 6
+CarrierMaxWindOffBowDeg = 25.0
+CarrierMaxWodKnots = 55.0
+RecoveryCaptureRadiusM = 2800.0
+TurnaroundFuelTonsPerSortie = 5.0
+TurnaroundOrdnancePerSortie = 2
+MinCycleTimerSec = 0.25
+BlockTurnaroundWhenDry = false
+DefaultAfterburnerMultiplier = 4.2
+DefaultReserveFuelMargin = 0.15
+DefaultJokerBingoFactor = 1.25
+AarHookupRadiusM = 400.0
+AarTransferRateKgPerSec = 25.0
+AarMaxAltitudeDiffM = 250.0
+AarMaxSpeedDiffMps = 45.0

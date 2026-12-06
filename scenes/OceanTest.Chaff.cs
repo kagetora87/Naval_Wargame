@@ -41,6 +41,9 @@ public partial class OceanTest
         {
             _chaffTarget = new ChaffLauncher { Ship = _nsmTarget, World = this, Name = "ChaffTarget", Enabled = false };
             AddChild(_chaffTarget);
+            // Match _ramTarget/_chaffTarget: target ship starts with all defences OFF until F11 toggles them ON
+            if (_nsmTarget.GetNodeOrNull<Weapons.Nulka.NulkaLauncher>("NulkaLauncher") is { } nl)
+                nl.Enabled = false;
         }
     }
 

@@ -31,7 +31,7 @@ public partial class Torpedo : Node3D
     private bool _hasTargetPoint;
     private bool _airDropping;
     private Vector3 _dropVel;
-    private Node3D _model;
+    private Node3D _model, _chuteNode;
     private MeshInstance3D _wakeMesh, _surfaceWakeMesh;
     private ImmediateMesh _wakeImm, _surfaceWakeImm;
     private readonly List<Vector3> _wakePoints = new();
@@ -100,6 +100,10 @@ public partial class Torpedo : Node3D
             AddChild(_model);
         }
 
+        // Stabilizing drogue parachute for air-dropped Mk 54 lightweight torpedoes
+        if (_airDropping && DisplayServer.GetName() != "headless")
+            BuildDrogueChute();
+
         // Underwater cavitation bubble wake ribbon behind pump-jet
         _wakeImm = new ImmediateMesh();
         var mat = new StandardMaterial3D
@@ -135,7 +139,7 @@ public partial class Torpedo : Node3D
         {
             _dropVel.X = Mathf.MoveToward(_dropVel.X, 0f, 4.5f * dt);
             _dropVel.Z = Mathf.MoveToward(_dropVel.Z, 0f, 4.5f * dt);
-            _dropVel.Y = Mathf.Max(_dropVel.Y - 9.81f * dt, -22f); // parachute-stabilized terminal descent
+            _dropVel.Y = Mathf.Max(_dropVel.Y - 9.81f * dt, -18.5f); // Mk 54 drogue-chute terminal descent (faster than sonobuoy)
             GlobalPosition += _dropVel * dt;
             Vector3 horiz = new(_dropVel.X, 0f, _dropVel.Z);
             if (horiz.LengthSquared() > 1f)
@@ -146,11 +150,13 @@ public partial class Torpedo : Node3D
             if (GlobalPosition.Y <= 0f)
             {
                 _airDropping = false;
+                if (_chuteNode != null && IsInstanceValid(_chuteNode)) { _chuteNode.QueueFree(); _chuteNode = null; }
                 DepthMeters = 5.5f;
                 GlobalPosition = new Vector3(GlobalPosition.X, -DepthMeters, GlobalPosition.Z);
                 SeekerActive = true; // Mk 54 begins active/passive acoustic search immediately on splashdown
                 if (DisplayServer.GetName() != "headless" && GetParent() != null)
                 {
+                    Sfx.Play(GetParent(), Sfx.TorpedoSplash, new Vector3(GlobalPosition.X, 0.5f, GlobalPosition.Z));
                     Fx.Fx.Burst(GetParent(), new Fx.Fx.Spec
                     {
                         Amount = 24, LifeMin = 0.7f, LifeMax = 1.6f, EmitBox = new Vector3(1.2f, 0.3f, 1.2f),
@@ -260,6 +266,8 @@ public partial class Torpedo : Node3D
     {
         Detonated = true;
         Vector3 surfPos = new(GlobalPosition.X, 0f, GlobalPosition.Z);
+        // Deep muffled underwater detonation sound (follows 3 nm / frustum distant-muffled rule)
+        Sfx.Play(GetParent(), Sfx.TorpedoDetonation, surfPos);
         if (target is Submarine sub && sub.CurrentDepthMeters > 4f)
         {
             // Realistic underwater torpedo detonation: massive water geyser plume at surface, NO underwater fire/smoke!
@@ -275,6 +283,40 @@ public partial class Torpedo : Node3D
             Explosion.At(GetParent(), hitPos, Forward, target, warhead: Settings.Warhead);
         }
         QueueFree();
+    }
+
+    private void BuildDrogueChute()
+    {
+        _chuteNode = new Node3D { Name = "Mk54DrogueChute", Position = new Vector3(0f, 0f, 1.4f) };
+        var canopyMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.94f, 0.94f, 0.91f),
+            Roughness = 0.85f,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        };
+        var canopy = new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.85f, BottomRadius = 1.35f, Height = 0.75f, RadialSegments = 10 },
+            MaterialOverride = canopyMat,
+            Position = new Vector3(0f, 0f, 2.1f),
+            Rotation = new Vector3(Mathf.Pi * 0.5f, 0f, 0f),
+        };
+        _chuteNode.AddChild(canopy);
+
+        var cordMat = new StandardMaterial3D { AlbedoColor = new Color(0.75f, 0.75f, 0.72f), Roughness = 0.9f };
+        for (int i = 0; i < 4; i++)
+        {
+            float a = i * Mathf.Pi * 0.5f + Mathf.Pi * 0.25f;
+            var cord = new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.015f, BottomRadius = 0.015f, Height = 1.9f, RadialSegments = 4 },
+                MaterialOverride = cordMat,
+                Position = new Vector3(Mathf.Cos(a) * 0.55f, Mathf.Sin(a) * 0.55f, 1.0f),
+                Rotation = new Vector3(Mathf.Pi * 0.5f - Mathf.Sin(a) * 0.35f, Mathf.Cos(a) * 0.35f, 0f),
+            };
+            _chuteNode.AddChild(cord);
+        }
+        AddChild(_chuteNode);
     }
 
     private void UpdateWake(float dt)

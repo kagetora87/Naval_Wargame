@@ -21,7 +21,11 @@ public partial class TerrainWorld : Node3D
     public static Func<Vector2, float> GroundHeightOverride;
 
     public override void _EnterTree() => Current = this;
-    public override void _ExitTree() { if (Current == this) Current = null; }
+    public override void _ExitTree()
+    {
+        if (Current == this) Current = null;
+        Theater.TheaterSiteRegistry.ClearIfBound(this);
+    }
 
     /// <summary>Ground elevation (m) at world XZ; returns &lt; 0 over open sea or when no terrain is active.</summary>
     public static float SampleGroundHeight(Vector2 xz)
@@ -81,15 +85,24 @@ public partial class TerrainWorld : Node3D
     public TerrainLod Lod;
     public Forest Forest;
     public ShaderMaterial Material;
+    public float[] BaseHeights { get; private set; }
+    public float[] BaseFlat { get; private set; }
+    public Editor.IslandLayoutDefinition ActiveLayout { get; set; }
+    public bool HasInstantiatedLayoutVisuals { get; set; }
+    private Image _heightImg;
+    private Image _normalImg;
+    private Image _maskImg;
 
     public float WorldSize => TerrainGenerator.WorldSize;
     public int Resolution => TerrainGenerator.Res;
     public Vector4 Rect => new(-WorldSize * 0.5f, -WorldSize * 0.5f, WorldSize, WorldSize);
 
-    public void Generate()
+    public void Generate() => Generate(MapSeed());
+
+    public void Generate(int seed)
     {
         ulong t0 = Time.GetTicksMsec();
-        Gen = new TerrainGenerator(MapSeed());
+        Gen = new TerrainGenerator(seed);
         Roads = new Roads(Gen);
         string cache = ProjectSettings.GlobalizePath($"user://terrain_cache_v{CacheVersion}_s{Gen.Seed}.bin");
         if (!LoadCache(cache))
@@ -99,7 +112,82 @@ public partial class TerrainWorld : Node3D
             SaveCache(cache);
         }
         GD.Print($"terrain ready in {Time.GetTicksMsec() - t0} ms");
+        ActiveLayout = null;
+        HasInstantiatedLayoutVisuals = false;
+        BaseHeights = Gen.Heights != null ? (float[])Gen.Heights.Clone() : null;
+        BaseFlat = Gen.Flat != null ? (float[])Gen.Flat.Clone() : null;
+        Theater.TheaterSiteRegistry.EnsureFor(this);
         BuildTextures();
+    }
+
+    /// <summary>Ensures immutable base height/flat arrays exist before non-destructive pad grading.</summary>
+    public void EnsureBaseHeightBackup()
+    {
+        if (Gen == null) return;
+        if (BaseHeights == null && Gen.Heights != null)
+            BaseHeights = (float[])Gen.Heights.Clone();
+        if (BaseFlat == null && Gen.Flat != null)
+            BaseFlat = (float[])Gen.Flat.Clone();
+    }
+
+    /// <summary>Rebuilds GPU textures and CDLOD bounds after full heightmap pad edits (e.g. layout load or undo).</summary>
+    public void RefreshAfterHeightEdit()
+    {
+        if (Gen == null) return;
+        BuildTextures();
+        if (Material != null)
+        {
+            Material.SetShaderParameter("height_tex", HeightTexture);
+            Material.SetShaderParameter("normal_tex", NormalTexture);
+            Material.SetShaderParameter("mask_tex", MaskTexture);
+        }
+        Lod?.RebuildMinMax();
+    }
+
+    /// <summary>
+    /// Fast incremental local height/normal/mask/LOD update for a single newly graded pad rect [x0..x1, z0..z1],
+    /// avoiding full 16M-texel texture &amp; shore-distance rebuilds during live placement.
+    /// </summary>
+    public void UpdateHeightRegion(int x0, int z0, int x1, int z1)
+    {
+        if (Gen?.Heights == null || _heightImg == null || _normalImg == null || _maskImg == null
+            || HeightTexture == null || NormalTexture == null || MaskTexture == null)
+        {
+            RefreshAfterHeightEdit();
+            return;
+        }
+
+        int n = Resolution;
+        float cell = WorldSize / n;
+        float[] h = Gen.Heights;
+        int rx0 = Math.Clamp(x0 - 1, 0, n - 1);
+        int rx1 = Math.Clamp(x1 + 1, 0, n - 1);
+        int rz0 = Math.Clamp(z0 - 1, 0, n - 1);
+        int rz1 = Math.Clamp(z1 + 1, 0, n - 1);
+
+        for (int z = rz0; z <= rz1; z++)
+        {
+            int zu = Math.Max(z - 1, 0), zd = Math.Min(z + 1, n - 1);
+            for (int x = rx0; x <= rx1; x++)
+            {
+                int i = z * n + x;
+                int xl = Math.Max(x - 1, 0), xr = Math.Min(x + 1, n - 1);
+                float dx = (h[z * n + xr] - h[z * n + xl]) / ((xr - xl) * cell);
+                float dz = (h[zd * n + x] - h[zu * n + x]) / ((zd - zu) * cell);
+                var v = new Vector3(-dx, 1f, -dz).Normalized();
+
+                _heightImg.SetPixel(x, z, new Color(h[i], 0f, 0f, 1f));
+                _normalImg.SetPixel(x, z, new Color(v.X * 0.5f + 0.5f, v.Z * 0.5f + 0.5f, Gen.Flow[i], Gen.Deposit[i]));
+                float oldForest = ForestMask != null ? ForestMask[i * 4 + 2] / 255f : 0f;
+                float newForest = oldForest * (1f - Gen.Flat[i] * 0.85f);
+                _maskImg.SetPixel(x, z, new Color(Roads.Mask[i], Gen.Flat[i], newForest, Gen.Cliff[i]));
+            }
+        }
+
+        HeightTexture.Update(_heightImg);
+        NormalTexture.Update(_normalImg);
+        MaskTexture.Update(_maskImg);
+        Lod?.RebuildMinMaxRegion(rx0, rz0, rx1, rz1);
     }
 
     /// <summary>Map seed: `-- --seed=N`, else env MAP_SEED, else 11.</summary>
@@ -199,7 +287,7 @@ public partial class TerrainWorld : Node3D
         float cell = WorldSize / n;
         float[] h = Gen.Heights;
         var hImg = Image.CreateFromData(n, n, false, Image.Format.Rf, ToBytes(h));
-        hImg.GenerateMipmaps();
+        _heightImg = hImg;
         HeightTexture = ImageTexture.CreateFromImage(hImg);
 
         var nrm = new byte[n * n * 4];
@@ -235,10 +323,10 @@ public partial class TerrainWorld : Node3D
             }
         });
         var nImg = Image.CreateFromData(n, n, false, Image.Format.Rgba8, nrm);
-        nImg.GenerateMipmaps();
+        _normalImg = nImg;
         NormalTexture = ImageTexture.CreateFromImage(nImg);
         var mImg = Image.CreateFromData(n, n, false, Image.Format.Rgba8, mask);
-        mImg.GenerateMipmaps();
+        _maskImg = mImg;
         MaskTexture = ImageTexture.CreateFromImage(mImg);
         ForestMask = mask;
         BuildShoreDistance();

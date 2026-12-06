@@ -29,6 +29,14 @@ public partial class ShipDamage : Node
         State.SectionDestroyed += s => { if (Log) GD.Print($"damage {n}: {s.S.DisplayName} destroyed"); };
         State.FireStarted += s => { if (Log) GD.Print($"damage {n}: fire in {s.S.DisplayName}"); };
         State.FireOut += s => { if (Log) GD.Print($"damage {n}: fire out in {s.S.DisplayName}"); };
+        State.MagazineCookOff += s =>
+        {
+            if (Log) GD.Print($"damage {n}: MAGAZINE COOK-OFF in {s.S.DisplayName}!");
+            // Destroy remaining VLS cells on any SM-6 launcher fitted to this ship
+            foreach (Node ch in Ship.GetChildren())
+                if (ch is Weapons.Sm6.Sm6VlsLauncher vls)
+                    vls.DestroyAllCells();
+        };
         State.Foundered += () => { if (Log) GD.Print($"damage {n}: foundering ({State.Water:0} t of water)"); };
         State.WentUnder += () => { if (Log) GD.Print($"damage {n}: sunk at t={State.Time:0} s"); };
         State.Damaged += (s, d) => { if (Log && d >= 1f) GD.Print($"damage {n}: {s.S.DisplayName} -{d:0} HP ({Mathf.Max(s.Hp - d, 0):0}/{s.MaxHp:0})"); };
@@ -44,9 +52,31 @@ public partial class ShipDamage : Node
         Ship.DamageSettle = State.Settle(Ship.Draft);
         Ship.DamageTrimDeg = State.TrimDeg;
         Ship.SpeedFactor = State.SpeedFactor;
+        var fh = FightHurtRules.Load();
+        if (fh.Enabled)
+        {
+            Ship.RadarPowerFactor = State.Services.RadarPowerFactor;
+            Ship.VlsCadenceFactor = State.Services.VlsCadenceFactor;
+            Ship.AecmPowerAvailable = State.Services.AecmAvailable;
+            Ship.ListDeg = State.Services.ListDeg;
+            Ship.FlightDeckLockedByList = State.Services.FlightDeckLockedByList;
+            Ship.GunListSpreadFactor = State.Services.GunSpreadListFactor;
+            Ship.CookOffRisk01 = State.Services.CookOffRisk01;
+        }
+        else
+        {
+            Ship.RadarPowerFactor = 1f;
+            Ship.VlsCadenceFactor = 1f;
+            Ship.AecmPowerAvailable = true;
+            Ship.ListDeg = 0f;
+            Ship.FlightDeckLockedByList = false;
+            Ship.GunListSpreadFactor = 1f;
+            Ship.CookOffRisk01 = 0f;
+        }
         if (State.Sunk && !Ship.Sunk)
         {
             Ship.Sunk = true;
+            Ship.SpawnLifeRaftsIfNeeded();
             Ship.Visible = false;
         }
     }

@@ -72,6 +72,10 @@ public partial class Sm6Settings : Resource
     [Export(PropertyHint.Range, "15000,50000,1000")] public float MaxAltitude = 34000f;
 
     [ExportGroup("Guidance & Seeker")]
+    /// <summary>Unified countermeasure seeker family (ActiveRf for SM-6 terminal ARH, SemiActiveRf in SARH mode).</summary>
+    [Export] public Ew.SeekerType SeekerProfile = Ew.SeekerType.ActiveRf;
+    /// <summary>Seeker ECCM grade (0-1) for SM-6 AIM-120-derived digital active radar seeker. Estimate.</summary>
+    [Export(PropertyHint.Range, "0,1,0.01")] public float EccmGrade = 0.75f;
     /// <summary>Active Radar Homing (ARH) seeker acquisition range (m).</summary>
     [Export(PropertyHint.Range, "5000,60000,1000")] public float ActiveSeekerRange = 28000f;
     /// <summary>Single-round hit probability against subsonic/supersonic ASCMs.</summary>

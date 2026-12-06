@@ -20,9 +20,9 @@ public partial class RouteRules : Resource, IReadout
     /// <summary>Cruise speed (m/s) assumed for route timing, intercept prediction and turn radius. Matches the
     /// missile's 290 m/s cruise. Estimate.</summary>
     [Export] public float PlanningSpeed = 290f;
-    /// <summary>Sideways acceleration (g) assumed for cruise turns at waypoints; the missile caps cruise turns at 4 g.
+    /// <summary>Sideways acceleration (g) assumed for cruise turns at waypoints; matches the missile's cruise G cap (8 g).
     /// Turn radius = speed² / (g × 9.81). Estimate.</summary>
-    [Export(PropertyHint.Range, "1,12,0.1")] public float CruiseTurnG = 4f;
+    [Export(PropertyHint.Range, "1,15,0.1")] public float CruiseTurnG = 8f;
 
     [ExportGroup("Turn warnings")]
     /// <summary>A waypoint turn sharper than this (deg) is always flagged as an overshoot. Placeholder.</summary>

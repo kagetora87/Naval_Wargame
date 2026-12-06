@@ -2,9 +2,23 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using NavalWargame.Aircraft;
+using NavalWargame.Aircraft.Ato;
+using NavalWargame.Aircraft.Bvr;
+using NavalWargame.Sensors.Esm;
 using NavalWargame.Sensors.Radar;
+using NavalWargame.Sensors.Satvul;
+using NavalWargame.Sensors.Sonar;
+using NavalWargame.Sensors.Tma;
 using NavalWargame.Ships;
+using NavalWargame.Ships.Orders;
 using NavalWargame.Ships.Vision;
+using NavalWargame.Weapons.Aam;
+using NavalWargame.Weapons.Doctrine;
+using NavalWargame.Weapons.Mines;
+using NavalWargame.Weapons.Nulka;
+using NavalWargame.Weapons.Sm6;
+using NavalWargame.Weapons.Strike;
+using NavalWargame.World.Theater;
 using S = NavalWargame.Ui.Tactical.TacticalStyle;
 
 namespace NavalWargame.Ui.Tactical;
@@ -26,6 +40,7 @@ namespace NavalWargame.Ui.Tactical;
 public partial class NtdsOverlay : Control
 {
     public Camera3D Camera;
+    public NtdsDisplaySettings Display = new();
     public Func<Ship> GetOwnShip;
     public Func<IReadOnlyList<Ship>> GetSelectedShips;
     public Func<Aircraft.Aircraft> GetOwnAircraft;
@@ -38,10 +53,14 @@ public partial class NtdsOverlay : Control
     public Func<RadarTrack> GetSelectedTrack;
     public Func<bool> IsWaypointMode;
     public Func<bool> IsPatrolBoxMode;
+    public Func<bool> IsMk54TargetMode;
+    public Func<(bool active, SonobuoyPattern pattern, SonobuoyType type, bool deep)> GetSonobuoyPlacementMode;
+    public Func<(bool active, AtoMissionKind kind)> GetOrbitPlacementMode;
     public Func<IReadOnlyList<Vector3>> GetWaypoints;
     public Func<RadarTrack> GetMissionTrack;
     public Func<(bool active, Vector3 dir, float enableDist, float destructRange)> GetBolPreview;
     public Func<IReadOnlyList<RouteIssue>> GetRouteIssues;
+    public Func<(Dev.Analysis.AarReplayData.AarFrame frame, bool godView)> GetAarReplayFrame;
 
     public event Action<Ship> OwnShipClicked;
     public event Action<Ship> OwnShipShiftClicked;
@@ -56,6 +75,8 @@ public partial class NtdsOverlay : Control
     public event Action<Vector3> SeaWaypointClicked;
     public event Action<Vector3, bool> SeaMoveOrderClicked;
     public event Action<Vector3, Vector3> PatrolBoxDefined;
+    public event Action<List<Vector3>> SonobuoyPatternDefined;
+    public event Action<AtoMissionKind, Vector3, Vector3> OrbitRacetrackDefined;
     public event Action<int, Vector3> WaypointDragged;
     public event Action<int> WaypointRemoved;
     public event Action RightClicked;
@@ -67,6 +88,11 @@ public partial class NtdsOverlay : Control
     private int _hoverWp = -1;
     private bool _draggingPatrol;
     private Vector3 _patrolStart, _patrolCurrent;
+    private bool _draggingOrbit;
+    private Vector3 _orbitStart, _orbitCurrent;
+    private bool _draggingBuoy;
+    private Vector3 _buoyStart, _buoyCurrent, _buoyHover;
+    private bool _hasBuoyHover;
     private bool _draggingGroundForm;
     private Vector2 _groundFormStartScreen, _groundFormCurScreen;
     private Vector3 _groundFormAnchor, _groundFormCurWorld;
@@ -77,6 +103,7 @@ public partial class NtdsOverlay : Control
     private readonly List<(Aircraft.Helicopter helo, Vector2 screen)> _heloHits = new();
     private readonly List<(Vehicles.NmesisVehicle nm, Vector2 screen)> _nmesisHits = new();
     private readonly List<(Vehicles.JltvVehicle jltv, Vector2 screen)> _jltvHits = new();
+    private readonly List<(Vehicles.GroundVehicleBase v, Vector2 screen)> _auxVehicleHits = new();
     private readonly List<(RadarTrack track, Vector2 screen)> _trackHits = new();
     private readonly List<(int index, Vector2 screen)> _wpHits = new();
 
@@ -126,6 +153,24 @@ public partial class NtdsOverlay : Control
                     GetViewport().SetInputAsHandled();
                 return;
             }
+            if (_draggingBuoy)
+            {
+                if (ScreenToSea(mm.Position, out Vector3 seaPt))
+                    _buoyCurrent = seaPt;
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (GetSonobuoyPlacementMode != null && GetSonobuoyPlacementMode().active)
+            {
+                _hasBuoyHover = ScreenToSea(mm.Position, out _buoyHover);
+            }
+            if (_draggingOrbit)
+            {
+                _draggingOrbit = false;
+                RightClicked?.Invoke();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (_draggingPatrol)
             {
                 if (ScreenToSea(mm.Position, out Vector3 seaPt))
@@ -137,6 +182,12 @@ public partial class NtdsOverlay : Control
             {
                 if (ScreenToSea(mm.Position, out Vector3 seaPt))
                     WaypointDragged?.Invoke(_dragWp, seaPt);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (_draggingOrbit)
+            {
+                if (ScreenToSea(mm.Position, out Vector3 curPt)) _orbitCurrent = curPt;
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -183,12 +234,36 @@ public partial class NtdsOverlay : Control
                     foreach (var (nm, pt) in _nmesisHits)
                         if (box.HasPoint(pt) && nm != null && IsInstanceValid(nm) && !nm.Destroyed)
                             hitVehicles.Add(nm);
+                    foreach (var (av, pt) in _auxVehicleHits)
+                        if (box.HasPoint(pt) && av != null && IsInstanceValid(av) && !av.Destroyed)
+                            hitVehicles.Add(av);
                     if (hitShips.Count > 0)
                         ShipsBoxSelected?.Invoke(hitShips);
                     else if (hitVehicles.Count > 0)
                         VehiclesBoxSelected?.Invoke(hitVehicles);
                     GetViewport().SetInputAsHandled();
                 }
+                return;
+            }
+            if (mb.ButtonIndex == MouseButton.Left && _draggingBuoy)
+            {
+                _draggingBuoy = false;
+                if (ScreenToSea(mb.Position, out Vector3 endPt))
+                    _buoyCurrent = endPt;
+                var bm = GetSonobuoyPlacementMode != null ? GetSonobuoyPlacementMode() : (active: false, pattern: SonobuoyPattern.Single, type: SonobuoyType.Difar, deep: true);
+                var pts = ComputeDraggedBuoyPoints(bm.pattern, _buoyStart, _buoyCurrent);
+                SonobuoyPatternDefined?.Invoke(pts);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (mb.ButtonIndex == MouseButton.Left && _draggingOrbit)
+            {
+                _draggingOrbit = false;
+                if (ScreenToSea(mb.Position, out Vector3 endPt))
+                    _orbitCurrent = endPt;
+                if (GetOrbitPlacementMode != null)
+                    OrbitRacetrackDefined?.Invoke(GetOrbitPlacementMode().kind, _orbitStart, _orbitCurrent);
+                GetViewport().SetInputAsHandled();
                 return;
             }
             if (mb.ButtonIndex == MouseButton.Left && _draggingPatrol)
@@ -218,6 +293,20 @@ public partial class NtdsOverlay : Control
                 GetViewport().SetInputAsHandled();
                 return;
             }
+            if (_draggingBuoy)
+            {
+                _draggingBuoy = false;
+                RightClicked?.Invoke();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (_draggingOrbit)
+            {
+                _draggingOrbit = false;
+                RightClicked?.Invoke();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (_draggingPatrol)
             {
                 _draggingPatrol = false;
@@ -233,7 +322,11 @@ public partial class NtdsOverlay : Control
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            bool inMode = (IsWaypointMode != null && IsWaypointMode()) || (IsPatrolBoxMode != null && IsPatrolBoxMode());
+            bool inMode = (IsWaypointMode != null && IsWaypointMode())
+                || (IsPatrolBoxMode != null && IsPatrolBoxMode())
+                || (IsMk54TargetMode != null && IsMk54TargetMode())
+                || (GetSonobuoyPlacementMode != null && GetSonobuoyPlacementMode().active)
+                || (GetOrbitPlacementMode != null && GetOrbitPlacementMode().active);
             bool hasGroundSel = GetOwnNmesis?.Invoke() != null || GetOwnJltv?.Invoke() != null || (GetSelectedVehicles?.Invoke()?.Count ?? 0) > 0;
             bool hasSelection = GetOwnShip?.Invoke() != null || GetOwnAircraft?.Invoke() != null || GetOwnHelo?.Invoke() != null || hasGroundSel || (GetSelectedShips?.Invoke()?.Count ?? 0) > 0;
             bool gotMovePt = hasGroundSel ? ScreenToGroundOrSea(click, out Vector3 movePt) : ScreenToSea(click, out movePt);
@@ -260,6 +353,43 @@ public partial class NtdsOverlay : Control
             return;
         }
         if (mb.ButtonIndex != MouseButton.Left) return;
+
+        // Sonobuoy pattern placement mode: click (Single) or click-and-drag (Barrier / Box4) on sea
+        if (GetSonobuoyPlacementMode != null)
+        {
+            var bm = GetSonobuoyPlacementMode();
+            if (bm.active)
+            {
+                if (ScreenToSea(click, out Vector3 startPt))
+                {
+                    if (bm.pattern == SonobuoyPattern.Single)
+                    {
+                        SonobuoyPatternDefined?.Invoke(new List<Vector3> { startPt with { Y = 0f } });
+                    }
+                    else
+                    {
+                        _draggingBuoy = true;
+                        _buoyStart = startPt;
+                        _buoyCurrent = startPt;
+                    }
+                    GetViewport().SetInputAsHandled();
+                }
+                return;
+            }
+        }
+
+        // ATO standing orbit racetrack placement mode: left-click & drag on sea
+        if (GetOrbitPlacementMode != null && GetOrbitPlacementMode().active)
+        {
+            if (ScreenToSea(click, out Vector3 startPt))
+            {
+                _draggingOrbit = true;
+                _orbitStart = startPt;
+                _orbitCurrent = startPt;
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
 
         // Patrol Box placement mode: left-click & drag on sea
         if (IsPatrolBoxMode != null && IsPatrolBoxMode())
@@ -343,6 +473,14 @@ public partial class NtdsOverlay : Control
             if (d < bestJltvD) { bestJltvD = d; bestJltv = j; }
         }
 
+        Vehicles.GroundVehicleBase bestAux = null;
+        float bestAuxD = PickRadiusPx + 6f;
+        foreach (var (av, pt) in _auxVehicleHits)
+        {
+            float d = click.DistanceTo(pt);
+            if (d < bestAuxD) { bestAuxD = d; bestAux = av; }
+        }
+
         if (bestJltv != null && (bestNm == null || bestJltvD <= bestNmD) && (bestTrack == null || bestJltvD < bestTrackD) && (bestShip == null || bestJltvD < bestShipD))
         {
             if (mb.ShiftPressed) OwnVehicleShiftClicked?.Invoke(bestJltv);
@@ -353,6 +491,12 @@ public partial class NtdsOverlay : Control
         {
             if (mb.ShiftPressed) OwnVehicleShiftClicked?.Invoke(bestNm);
             else OwnNmesisClicked?.Invoke(bestNm);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (bestAux != null && (bestTrack == null || bestAuxD < bestTrackD) && (bestHelo == null || bestAuxD <= bestHeloD) && (bestShip == null || bestAuxD < bestShipD))
+        {
+            if (mb.ShiftPressed) OwnVehicleShiftClicked?.Invoke(bestAux);
+            else VehiclesBoxSelected?.Invoke(new List<Vehicles.GroundVehicleBase> { bestAux });
             GetViewport().SetInputAsHandled();
         }
         else if (bestHelo != null && (bestTrack == null || bestHeloD < bestTrackD) && (bestAc == null || bestHeloD <= bestAcD) && (bestShip == null || bestHeloD < bestShipD))
@@ -422,6 +566,7 @@ public partial class NtdsOverlay : Control
         _heloHits.Clear();
         _nmesisHits.Clear();
         _jltvHits.Clear();
+        _auxVehicleHits.Clear();
         _trackHits.Clear();
         _wpHits.Clear();
         if (Camera == null || !IsInstanceValid(Camera)) return;
@@ -441,39 +586,56 @@ public partial class NtdsOverlay : Control
         RadarTrack missionTrack = GetMissionTrack?.Invoke();
         Font font = ThemeDB.FallbackFont;
 
-        // 0. Active Formations, Patrol Boxes & RTS Move Orders for friendly ships & aircraft
-        foreach (var grp in Ships.Orders.FormationGroup.All)
+        // Theater Campaign Phase 6: Operational COG sites, WSM zones, OPTASK overlays, Q-routes & SATVUL swaths
+        if (Display.ShowTheaterLayer)
+            DrawTheaterLayer(font, playerSide);
+
+        // Air Wing & ATO Phase 5: Standing orbit racetracks, StandoffEwPod jamming corridors & BVR Pitbull AAM vectors
+        DrawAirWingAtoLayer(font, playerSide);
+
+        // AAR Replay overlay (CIC View vs God View) when replay bar has a frame loaded
+        if (GetAarReplayFrame != null)
         {
-            if (grp == null || grp.Stations.Count == 0) continue;
-            bool grpSel = selShips != null && selShips.Count > 0 && grp.Stations.ContainsKey(selShips[0]);
-            if (grp.Waypoints.Count > 0) DrawMoveQueue(grp.Anchor, grp.Waypoints, grpSel, font);
-            foreach (var kv in grp.Stations)
+            var (aarFrame, godView) = GetAarReplayFrame();
+            if (aarFrame != null) DrawAarReplayOverlay(aarFrame, godView, font);
+        }
+
+        // 0. Active Formations, Patrol Boxes & RTS Move Orders for friendly ships & aircraft
+        if (Display.ShowRoutesAndOrders)
+        {
+            foreach (var grp in Ships.Orders.FormationGroup.All)
             {
-                if (kv.Key == null || !IsInstanceValid(kv.Key) || kv.Key.Sunk) continue;
-                Vector3 st = grp.WorldStationFor(kv.Key);
-                if (kv.Key.GlobalPosition.DistanceTo(st) > 75f &&
-                    Project(kv.Key.GlobalPosition + Vector3.Up * 4f, out Vector2 a) &&
-                    Project(st + Vector3.Up * 4f, out Vector2 b))
+                if (grp == null || grp.Stations.Count == 0) continue;
+                bool grpSel = selShips != null && selShips.Count > 0 && grp.Stations.ContainsKey(selShips[0]);
+                if (grp.Waypoints.Count > 0) DrawMoveQueue(grp.Anchor, grp.Waypoints, grpSel, font);
+                foreach (var kv in grp.Stations)
                 {
-                    Color fc = grpSel ? new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.72f) : new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.28f);
-                    DrawDashedLine(a, b, fc, 1.3f, 6f);
-                    DrawArc(b, 4.5f, 0f, Mathf.Tau, 14, fc, 1.3f, true);
+                    if (kv.Key == null || !IsInstanceValid(kv.Key) || kv.Key.Sunk) continue;
+                    Vector3 st = grp.WorldStationFor(kv.Key);
+                    if (kv.Key.GlobalPosition.DistanceTo(st) > 75f &&
+                        Project(kv.Key.GlobalPosition + Vector3.Up * 4f, out Vector2 a) &&
+                        Project(st + Vector3.Up * 4f, out Vector2 b))
+                    {
+                        Color fc = grpSel ? new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.72f) : new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.28f);
+                        DrawDashedLine(a, b, fc, 1.3f, 6f);
+                        DrawArc(b, 4.5f, 0f, Mathf.Tau, 14, fc, 1.3f, true);
+                    }
                 }
             }
-        }
-        foreach (var sh in Ship.All)
-        {
-            if (sh == null || !IsInstanceValid(sh) || !sh.IsInsideTree() || sh.Sunk || sh.Side != playerSide) continue;
-            bool sel = sh == ownShip || (selShips != null && ContainsShip(selShips, sh));
-            if (sh.PatrolBox is Rect2 pb) DrawPatrolBoxRect(pb, sh.Name, sel, font);
-            if (sh.MoveWaypoints.Count > 0) DrawMoveQueue(sh.GlobalPosition, sh.MoveWaypoints, sel, font);
-        }
-        foreach (var ac in Aircraft.Aircraft.All)
-        {
-            if (ac == null || !IsInstanceValid(ac) || !ac.IsInsideTree() || ac.Side != playerSide) continue;
-            bool sel = ac == ownAc;
-            if (ac.PatrolBox is Rect2 pb) DrawPatrolBoxRect(pb, ac.Name, sel, font);
-            if (ac.MoveWaypoints.Count > 0) DrawMoveQueue(ac.GlobalPosition with { Y = 0f }, ac.MoveWaypoints, sel, font);
+            foreach (var sh in Ship.All)
+            {
+                if (sh == null || !IsInstanceValid(sh) || !sh.IsInsideTree() || sh.Sunk || sh.Side != playerSide) continue;
+                bool sel = sh == ownShip || (selShips != null && ContainsShip(selShips, sh));
+                if (sh.PatrolBox is Rect2 pb) DrawPatrolBoxRect(pb, sh.Name, sel, font);
+                if (sh.MoveWaypoints.Count > 0) DrawMoveQueue(sh.GlobalPosition, sh.MoveWaypoints, sel, font);
+            }
+            foreach (var ac in Aircraft.Aircraft.All)
+            {
+                if (ac == null || !IsInstanceValid(ac) || !ac.IsInsideTree() || ac.Side != playerSide) continue;
+                bool sel = ac == ownAc;
+                if (ac.PatrolBox is Rect2 pb) DrawPatrolBoxRect(pb, ac.Name, sel, font);
+                if (ac.MoveWaypoints.Count > 0) DrawMoveQueue(ac.GlobalPosition with { Y = 0f }, ac.MoveWaypoints, sel, font);
+            }
         }
         foreach (var nm in Vehicles.NmesisVehicle.All)
         {
@@ -536,6 +698,48 @@ public partial class NtdsOverlay : Control
                 }
             }
         }
+        foreach (var gv in Vehicles.GatorVehicle.All)
+        {
+            if (gv == null || !IsInstanceValid(gv) || gv.Destroyed || gv.Embarked || gv.Side != playerSide) continue;
+            if (!Project(gv.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
+            _auxVehicleHits.Add((gv, pt));
+            bool sel = selVehicles != null && ContainsVehicle(selVehicles, gv);
+            Color col = sel ? S.RouteCyan : S.Friendly;
+            var box = new Rect2(pt - new Vector2(11, 8), new Vector2(22, 16));
+            DrawRect(box, new Color(0.04f, 0.08f, 0.14f, 0.85f), true);
+            DrawRect(box, col, false, sel ? 2.2f : 1.5f);
+            DrawArc(pt, 5f, Mathf.DegToRad(-140f), Mathf.DegToRad(-40f), 8, col, 1.5f, true);
+            if (sel) DrawRect(new Rect2(pt - new Vector2(15, 12), new Vector2(30, 24)), S.RouteCyan, false, 1.2f);
+            DrawString(font, pt + new Vector2(15, 4), $"{gv.Name} ({(gv.RadarWorking ? "RAD" : gv.DeployState.ToString().ToUpperInvariant())})", HorizontalAlignment.Left, -1, 10, col);
+        }
+        foreach (var sv in Vehicles.SupportResupplyVehicle.All)
+        {
+            if (sv == null || !IsInstanceValid(sv) || sv.Destroyed || sv.Embarked || sv.Side != playerSide) continue;
+            if (!Project(sv.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
+            _auxVehicleHits.Add((sv, pt));
+            bool sel = selVehicles != null && ContainsVehicle(selVehicles, sv);
+            Color col = sel ? S.RouteCyan : S.Friendly;
+            var box = new Rect2(pt - new Vector2(11, 8), new Vector2(22, 16));
+            DrawRect(box, new Color(0.04f, 0.08f, 0.14f, 0.85f), true);
+            DrawRect(box, col, false, sel ? 2.2f : 1.5f);
+            DrawString(font, pt + new Vector2(-5, 4), sv.Variant == Vehicles.SupportTruckVariant.FuelTanker ? "JP" : "AM", HorizontalAlignment.Left, -1, 8, col);
+            if (sel) DrawRect(new Rect2(pt - new Vector2(15, 12), new Vector2(30, 24)), S.RouteCyan, false, 1.2f);
+            DrawString(font, pt + new Vector2(15, 4), sv.Name, HorizontalAlignment.Left, -1, 10, col);
+        }
+        foreach (var slv in Vehicles.ShahedLauncherVehicle.All)
+        {
+            if (slv == null || !IsInstanceValid(slv) || slv.Destroyed || slv.Embarked || slv.Side != playerSide) continue;
+            if (!Project(slv.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
+            _auxVehicleHits.Add((slv, pt));
+            bool sel = selVehicles != null && ContainsVehicle(selVehicles, slv);
+            Color col = sel ? S.RouteCyan : S.Friendly;
+            var box = new Rect2(pt - new Vector2(11, 8), new Vector2(22, 16));
+            DrawRect(box, new Color(0.04f, 0.08f, 0.14f, 0.85f), true);
+            DrawRect(box, col, false, sel ? 2.2f : 1.5f);
+            DrawString(font, pt + new Vector2(-6, 4), "OWA", HorizontalAlignment.Left, -1, 8, col);
+            if (sel) DrawRect(new Rect2(pt - new Vector2(15, 12), new Vector2(30, 24)), S.RouteCyan, false, 1.2f);
+            DrawString(font, pt + new Vector2(15, 4), $"{slv.Name} ({slv.ReadyCount}/{slv.MaxCells})", HorizontalAlignment.Left, -1, 10, col);
+        }
         foreach (var h in Aircraft.Helicopter.All)
         {
             if (h == null || !IsInstanceValid(h) || !h.IsInsideTree() || h.Crashed || h.Side != playerSide || !h.IsAirborne) continue;
@@ -584,6 +788,11 @@ public partial class NtdsOverlay : Control
             bool selected = sh == ownShip || (selShips != null && ContainsShip(selShips, sh));
             DrawOwnShipSymbol(sh, pt, selected, font);
         }
+
+        // 2c. Dark Ocean passive LOB rays, Cross-Fix & TMA uncertainty ellipses, and friendly sonobuoys
+        DrawPassiveBearingTracks(playerSide, font);
+        DrawSonobuoys(playerSide, font);
+        DrawKillWebAndFireMissions(playerSide, GetOwnShip?.Invoke(), font);
 
         // 3b. Own-side aircraft (P-8A Poseidon & MH-60R Seahawks)
         foreach (var ac in Aircraft.Aircraft.All)
@@ -655,6 +864,48 @@ public partial class NtdsOverlay : Control
                 }
             }
         }
+        foreach (var gv in Vehicles.GatorVehicle.All)
+        {
+            if (gv == null || !IsInstanceValid(gv) || gv.Destroyed || gv.Embarked || gv.Side != playerSide) continue;
+            if (!Project(gv.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
+            _auxVehicleHits.Add((gv, pt));
+            bool sel = selVehicles != null && ContainsVehicle(selVehicles, gv);
+            Color col = sel ? S.RouteCyan : S.Friendly;
+            var box = new Rect2(pt - new Vector2(11, 8), new Vector2(22, 16));
+            DrawRect(box, new Color(0.04f, 0.08f, 0.14f, 0.85f), true);
+            DrawRect(box, col, false, sel ? 2.2f : 1.5f);
+            DrawArc(pt, 5f, Mathf.DegToRad(-140f), Mathf.DegToRad(-40f), 8, col, 1.5f, true);
+            if (sel) DrawRect(new Rect2(pt - new Vector2(15, 12), new Vector2(30, 24)), S.RouteCyan, false, 1.2f);
+            DrawString(font, pt + new Vector2(15, 4), $"{gv.Name} ({(gv.RadarWorking ? "RAD" : gv.DeployState.ToString().ToUpperInvariant())})", HorizontalAlignment.Left, -1, 10, col);
+        }
+        foreach (var sv in Vehicles.SupportResupplyVehicle.All)
+        {
+            if (sv == null || !IsInstanceValid(sv) || sv.Destroyed || sv.Embarked || sv.Side != playerSide) continue;
+            if (!Project(sv.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
+            _auxVehicleHits.Add((sv, pt));
+            bool sel = selVehicles != null && ContainsVehicle(selVehicles, sv);
+            Color col = sel ? S.RouteCyan : S.Friendly;
+            var box = new Rect2(pt - new Vector2(11, 8), new Vector2(22, 16));
+            DrawRect(box, new Color(0.04f, 0.08f, 0.14f, 0.85f), true);
+            DrawRect(box, col, false, sel ? 2.2f : 1.5f);
+            DrawString(font, pt + new Vector2(-5, 4), sv.Variant == Vehicles.SupportTruckVariant.FuelTanker ? "JP" : "AM", HorizontalAlignment.Left, -1, 8, col);
+            if (sel) DrawRect(new Rect2(pt - new Vector2(15, 12), new Vector2(30, 24)), S.RouteCyan, false, 1.2f);
+            DrawString(font, pt + new Vector2(15, 4), sv.Name, HorizontalAlignment.Left, -1, 10, col);
+        }
+        foreach (var slv in Vehicles.ShahedLauncherVehicle.All)
+        {
+            if (slv == null || !IsInstanceValid(slv) || slv.Destroyed || slv.Embarked || slv.Side != playerSide) continue;
+            if (!Project(slv.GlobalPosition + Vector3.Up * 3f, out Vector2 pt)) continue;
+            _auxVehicleHits.Add((slv, pt));
+            bool sel = selVehicles != null && ContainsVehicle(selVehicles, slv);
+            Color col = sel ? S.RouteCyan : S.Friendly;
+            var box = new Rect2(pt - new Vector2(11, 8), new Vector2(22, 16));
+            DrawRect(box, new Color(0.04f, 0.08f, 0.14f, 0.85f), true);
+            DrawRect(box, col, false, sel ? 2.2f : 1.5f);
+            DrawString(font, pt + new Vector2(-6, 4), "OWA", HorizontalAlignment.Left, -1, 8, col);
+            if (sel) DrawRect(new Rect2(pt - new Vector2(15, 12), new Vector2(30, 24)), S.RouteCyan, false, 1.2f);
+            DrawString(font, pt + new Vector2(15, 4), $"{slv.Name} ({slv.ReadyCount}/{slv.MaxCells})", HorizontalAlignment.Left, -1, 10, col);
+        }
         foreach (var h in Aircraft.Helicopter.All)
         {
             if (h == null || !IsInstanceValid(h) || !h.IsInsideTree() || h.Crashed || h.Side != playerSide) continue;
@@ -685,14 +936,20 @@ public partial class NtdsOverlay : Control
         }
 
         // 4. Radar tracks held by player's side (fade tracks the selected unit cannot see via own sensor or Link 16)
-        foreach (var t in TrackFiles.Of(playerSide))
+        if (Display.ShowRadarTracks)
         {
-            Vector3 est = TrackFiles.EstimateNow(t);
-            if (!Project(est + Vector3.Up * 6f, out Vector2 pt)) continue;
-            _trackHits.Add((t, pt));
-            bool selected = t == selTrack;
-            bool unitCanSee = TrackFiles.CanUnitSeeTrack(activeShooter, t, out string linkSource);
-            DrawTrackSymbol(t, est, pt, selected, unitCanSee, linkSource, font);
+            float maxDispM = Display.MaxDisplayRangeKm * 1000f;
+            Vector3 camFlat = Camera.GlobalPosition with { Y = 0f };
+            foreach (var t in TrackFiles.Of(playerSide))
+            {
+                Vector3 est = TrackFiles.EstimateNow(t);
+                if (t != selTrack && est.DistanceTo(camFlat) > maxDispM) continue;
+                if (!Project(est + Vector3.Up * 6f, out Vector2 pt)) continue;
+                _trackHits.Add((t, pt));
+                bool selected = t == selTrack;
+                bool unitCanSee = TrackFiles.CanUnitSeeTrack(activeShooter, t, out string linkSource);
+                DrawTrackSymbol(t, est, pt, selected, unitCanSee, linkSource, font);
+            }
         }
 
         // 5b. Live RMB-drag Ground Formation Ghost Spots (shows exact landing spots & facing direction!)
@@ -731,7 +988,57 @@ public partial class NtdsOverlay : Control
             DrawRect(box, S.Friendly, false, 1.5f);
         }
 
-        // 6. Mode banners (Patrol Box / Waypoint drag / Waypoint placement)
+        // 6. Mode banners (Sonobuoy placement / Patrol Box / Waypoint drag / Waypoint placement)
+        if (GetSonobuoyPlacementMode != null)
+        {
+            var bm = GetSonobuoyPlacementMode();
+            if (bm.active)
+            {
+                Color bc = bm.type == SonobuoyType.Dicass ? S.Unknown : S.RouteCyan;
+                if (_draggingBuoy)
+                {
+                    var pts = ComputeDraggedBuoyPoints(bm.pattern, _buoyStart, _buoyCurrent);
+                    Vector3? unitPos = null;
+                    if (ownAc != null && IsInstanceValid(ownAc))
+                    {
+                        unitPos = ownAc.GlobalPosition with { Y = 0f };
+                        pts = Sonobuoy.OptimizeDropOrder(ownAc.GlobalPosition, ownAc.Forward, pts, 350f);
+                    }
+                    else if (ownHelo != null && IsInstanceValid(ownHelo))
+                    {
+                        unitPos = ownHelo.GlobalPosition with { Y = 0f };
+                        pts = Sonobuoy.OptimizeDropOrder(ownHelo.GlobalPosition, ownHelo.Forward, pts, 150f);
+                    }
+                    DrawBuoyPatternPreview(pts, bm.pattern, bm.type, bc, font, unitPos);
+                }
+                else if (bm.pattern == SonobuoyPattern.Single && _hasBuoyHover && Project(_buoyHover + Vector3.Up * 2f, out Vector2 hp))
+                {
+                    DrawArc(hp, 9f, 0f, Mathf.Tau, 20, bc, 2.0f, true);
+                    DrawString(font, hp + new Vector2(12f, 4f), $"{(bm.type == SonobuoyType.Dicass ? "DICASS" : "DIFAR")} ({(bm.deep ? "DEEP" : "SHALLOW")})", HorizontalAlignment.Left, -1, 10, bc);
+                }
+
+                Rect2 vp = GetViewportRect();
+                string patLbl = bm.pattern == SonobuoyPattern.Single ? "CLICK SEA TO DROP SINGLE BUOY"
+                    : bm.pattern == SonobuoyPattern.BarrierLine ? "DRAG ON SEA TO PLACE 3-BUOY BARRIER"
+                    : "DRAG ON SEA TO PLACE 4-BUOY BOX";
+                string msg = $"SONOBUOY {(bm.type == SonobuoyType.Dicass ? "DICASS" : "DIFAR")} ({(bm.deep ? "DEEP" : "SHALLOW")}): {patLbl} · RMB / ESC TO CANCEL";
+                Vector2 sz = font.GetStringSize(msg, HorizontalAlignment.Left, -1, 12);
+                Vector2 pos = new((vp.Size.X - sz.X) * 0.5f, 38f);
+                DrawRect(new Rect2(pos.X - 10, pos.Y - 14, sz.X + 20, 22), new Color(0.03f, 0.06f, 0.10f, 0.88f), true);
+                DrawRect(new Rect2(pos.X - 10, pos.Y - 14, sz.X + 20, 22), bc, false, 1.3f);
+                DrawString(font, pos, msg, HorizontalAlignment.Left, -1, 12, bc);
+            }
+        }
+        if (IsMk54TargetMode != null && IsMk54TargetMode())
+        {
+            Rect2 vp = GetViewportRect();
+            const string msg = "MK 54 TORPEDO ATTACK: CLICK TARGET TRACK ON NTDS · RMB / ESC TO CANCEL";
+            Vector2 sz = font.GetStringSize(msg, HorizontalAlignment.Left, -1, 12);
+            Vector2 pos = new((vp.Size.X - sz.X) * 0.5f, 38f);
+            DrawRect(new Rect2(pos.X - 10, pos.Y - 14, sz.X + 20, 22), new Color(0.08f, 0.04f, 0.04f, 0.90f), true);
+            DrawRect(new Rect2(pos.X - 10, pos.Y - 14, sz.X + 20, 22), S.Unknown, false, 1.3f);
+            DrawString(font, pos, msg, HorizontalAlignment.Left, -1, 12, S.Unknown);
+        }
         if (IsPatrolBoxMode != null && IsPatrolBoxMode())
         {
             Rect2 vp = GetViewportRect();
@@ -939,13 +1246,18 @@ public partial class NtdsOverlay : Control
         if (selected)
             DrawCornerBrackets(pt, r + 7f, 6f, Colors.White, 2.0f);
 
-        // Track ID & status tag (show [EMIT], [L16], [NO LINK], and Link 16 TQ)
+        // Track ID & status tag (show [EMIT], [AIS]/[AIS!], [L16], [NO LINK], and Link 16 TQ)
         string stateTag = t.State == TrackState.Tentative ? " ?" : t.State == TrackState.Coasting ? " CST" : "";
         string emitTag = t.Echo?.Body is Weapons.Missile em && em.EmittingRadar ? " [EMIT]" : "";
+        var pidRec = Display.ShowAisLabels ? PidLedger.Find(t) : null;
+        string aisTag = pidRec != null && pidRec.HasAisMismatch ? " [AIS!]"
+            : pidRec != null && pidRec.HasAisCivilian ? " [AIS]" : "";
         string linkTag = !unitCanSee ? " [NO LINK]" : linkSource.StartsWith("LINK 16") ? " [L16]" : "";
         Color titleC = selected ? new Color(1f, 1f, 1f, unitCanSee ? 1f : Mathf.Max(alpha * 2f, 0.45f)) : c;
-        DrawString(font, pt + new Vector2(r + 7f, -4f), $"{t.Name}{stateTag}{emitTag}{linkTag}", HorizontalAlignment.Left, -1, 11, titleC);
-        string sub = t.Category == TrackCategory.Unknown ? $"TQ{t.TrackQuality:00} · Q:{t.Quality * 100f:0}%"
+        DrawString(font, pt + new Vector2(r + 7f, -4f), $"{t.Name}{stateTag}{emitTag}{aisTag}{linkTag}", HorizontalAlignment.Left, -1, 11, titleC);
+        string sub = pidRec != null && !string.IsNullOrEmpty(pidRec.AisVesselName) && t.Disposition == TrackDisposition.Neutral
+            ? $"{pidRec.AisVesselName} · {speed * 1.94384f:0}kn"
+            : t.Category == TrackCategory.Unknown ? $"TQ{t.TrackQuality:00} · Q:{t.Quality * 100f:0}%"
             : $"TQ{t.TrackQuality:00} · {t.Category.ToString().ToUpper()[..3]}/{t.Size.ToString().ToUpper()[..3]} · {speed * 1.94384f:0}kn";
         DrawString(font, pt + new Vector2(r + 7f, 9f), sub, HorizontalAlignment.Left, -1, 10, new Color(S.TextMuted.R, S.TextMuted.G, S.TextMuted.B, alpha));
     }
@@ -1232,6 +1544,252 @@ public partial class NtdsOverlay : Control
         }
     }
 
+    // ---- Dark Ocean: Passive LOB rays, Cross-Fix / TMA uncertainty ellipses, and friendly Sonobuoys ----
+    private void DrawPassiveBearingTracks(int playerSide, Font font)
+    {
+        var tracks = BearingTrackFiles.Of(playerSide);
+        float maxDispM = Display.MaxDisplayRangeKm * 1000f;
+        float defaultRayLenM = Mathf.Clamp(Display.LobRangeKm * 1000f, 3000f, 160000f);
+        Vector3 camFlat = Camera.GlobalPosition with { Y = 0f };
+
+        for (int i = 0; i < tracks.Count; i++)
+        {
+            var bt = tracks[i];
+            if (bt == null) continue;
+            float alpha = bt.State == BearingTrackState.Coasting ? 0.45f : 0.85f;
+            bool isEsm = bt.LatestSource == LobSource.Esm;
+            Color baseCol = isEsm
+                ? new Color(1.00f, 0.72f, 0.18f, alpha)   // amber for ESM
+                : new Color(0.24f, 0.90f, 0.88f, alpha);  // cyan-teal for Passive Sonar / DIFAR
+
+            float rayLenM = bt.HasFix ? Mathf.Clamp(bt.LatestOrigin.DistanceTo(bt.FixPosition) * 1.15f, 4000f, defaultRayLenM)
+                : bt.HasTmaSolution ? Mathf.Clamp(bt.LatestOrigin.DistanceTo(bt.Tma.Position) * 1.15f, 4000f, defaultRayLenM)
+                : defaultRayLenM;
+
+            foreach (var kv in bt.Cuts)
+            {
+                var cut = kv.Value;
+                bool cutEsm = cut.Source == LobSource.Esm;
+                if (cutEsm && !Display.ShowEsmLobs) continue;
+                if (!cutEsm && !Display.ShowAcousticLobs) continue;
+
+                Vector3 orig = cut.Origin with { Y = 2f };
+                if (orig.DistanceTo(camFlat) > maxDispM + rayLenM) continue;
+                float rad = Mathf.DegToRad(cut.BearingDeg);
+                Vector3 dir = new(Mathf.Sin(rad), 0f, -Mathf.Cos(rad));
+                Vector3 endW = orig + dir * rayLenM;
+
+                if (ProjectSegment(orig, endW, out Vector2 p0, out Vector2 p1))
+                {
+                    Color rayCol = cutEsm
+                        ? new Color(1.00f, 0.72f, 0.18f, alpha * 0.78f)
+                        : new Color(0.24f, 0.90f, 0.88f, alpha * 0.78f);
+                    DrawDashedLine(p0, p1, rayCol, 1.4f, 9f);
+
+                    float tickR = Mathf.Min(rayLenM * 0.35f, 12000f);
+                    float errRad = Mathf.DegToRad(Mathf.Clamp(cut.BearingErrorDeg, 0.5f, 12f));
+                    Vector3 leftW = orig + new Vector3(Mathf.Sin(rad - errRad), 0f, -Mathf.Cos(rad - errRad)) * tickR;
+                    Vector3 rightW = orig + new Vector3(Mathf.Sin(rad + errRad), 0f, -Mathf.Cos(rad + errRad)) * tickR;
+                    Color fanCol = new(rayCol.R, rayCol.G, rayCol.B, rayCol.A * 0.42f);
+                    if (ProjectSegment(orig, leftW, out Vector2 pl0, out Vector2 pl1))
+                        DrawLine(pl0, pl1, fanCol, 1.0f, true);
+                    if (ProjectSegment(orig, rightW, out Vector2 pr0, out Vector2 pr1))
+                        DrawLine(pr0, pr1, fanCol, 1.0f, true);
+                }
+            }
+
+            if (!Display.ShowErrorEllipses) continue;
+
+            if (bt.HasFix && bt.SemiMajorM > 1f && bt.FixPosition.DistanceTo(camFlat) <= maxDispM)
+            {
+                DrawWorldEllipse(bt.FixPosition, bt.SemiMajorM, bt.SemiMinorM, bt.EllipseAngleDeg, baseCol, solid: true);
+                if (Project(bt.FixPosition + Vector3.Up * 3f, out Vector2 fp))
+                {
+                    DrawCircle(fp, 3.2f, baseCol);
+                    string cls = bt.EmitterClass != EmitterClass.Unknown ? $" · {bt.EmitterClass}" : "";
+                    DrawString(font, fp + new Vector2(8f, -4f), $"{bt.Name} XFIX{cls}", HorizontalAlignment.Left, -1, 10, baseCol);
+                    DrawString(font, fp + new Vector2(8f, 8f), $"±{bt.SemiMajorM:0}×{bt.SemiMinorM:0} m", HorizontalAlignment.Left, -1, 9, new Color(S.TextMuted.R, S.TextMuted.G, S.TextMuted.B, alpha));
+                }
+            }
+            else if (bt.HasTmaSolution && bt.Tma.SemiMajorM > 1f && !float.IsInfinity(bt.Tma.SemiMajorM) && bt.Tma.Position.DistanceTo(camFlat) <= maxDispM)
+            {
+                bool fc = bt.Tma.State == TmaState.FireControlSolution;
+                DrawWorldEllipse(bt.Tma.Position, bt.Tma.SemiMajorM, bt.Tma.SemiMinorM, bt.Tma.EllipseAngleDeg, baseCol, solid: fc);
+                if (Project(bt.Tma.Position + Vector3.Up * 3f, out Vector2 tp))
+                {
+                    DrawCircle(tp, 3.0f, baseCol);
+                    string tmaTag = fc ? "TMA FC" : "TMA ROUGH";
+                    DrawString(font, tp + new Vector2(8f, -4f), $"{bt.Name} {tmaTag}", HorizontalAlignment.Left, -1, 10, baseCol);
+                    DrawString(font, tp + new Vector2(8f, 8f), $"±{bt.Tma.SemiMajorM:0} m · Q:{bt.Tma.SolutionQuality01 * 100f:0}%", HorizontalAlignment.Left, -1, 9, new Color(S.TextMuted.R, S.TextMuted.G, S.TextMuted.B, alpha));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Clips a 3D world line segment against the camera near plane before projecting to screen space,
+    /// preventing long LOB rays from vanishing whenever either endpoint falls behind the camera.
+    /// </summary>
+    private bool ProjectSegment(Vector3 a, Vector3 b, out Vector2 p0, out Vector2 p1)
+    {
+        p0 = p1 = Vector2.Zero;
+        if (Camera == null || !IsInstanceValid(Camera)) return false;
+        Vector3 camPos = Camera.GlobalPosition;
+        Vector3 camFwd = -Camera.GlobalBasis.Z;
+        const float nearPlane = 2.0f;
+
+        float da = (a - camPos).Dot(camFwd) - nearPlane;
+        float db = (b - camPos).Dot(camFwd) - nearPlane;
+        if (da < 0f && db < 0f) return false;
+        if (da < 0f)
+        {
+            float t = da / (da - db);
+            a = a.Lerp(b, t);
+        }
+        else if (db < 0f)
+        {
+            float t = da / (da - db);
+            b = a.Lerp(b, t);
+        }
+
+        p0 = Camera.UnprojectPosition(a);
+        p1 = Camera.UnprojectPosition(b);
+        // Clip 2D screen segment to viewport bounds so DrawDashedLine never iterates 50,000+ off-screen dashes!
+        return ClipSegmentToRect(ref p0, ref p1, GetViewportRect().Grow(64f));
+    }
+
+    private static bool ClipSegmentToRect(ref Vector2 p0, ref Vector2 p1, Rect2 rect)
+    {
+        float x0 = p0.X, y0 = p0.Y, x1 = p1.X, y1 = p1.Y;
+        float xmin = rect.Position.X, ymin = rect.Position.Y, xmax = rect.End.X, ymax = rect.End.Y;
+        float dx = x1 - x0, dy = y1 - y0;
+        float t0 = 0f, t1 = 1f;
+
+        bool Clip(float p, float q)
+        {
+            if (Mathf.Abs(p) < 1e-6f) return q >= 0f;
+            float r = q / p;
+            if (p < 0f) { if (r > t1) return false; if (r > t0) t0 = r; }
+            else { if (r < t0) return false; if (r < t1) t1 = r; }
+            return true;
+        }
+
+        if (!Clip(-dx, x0 - xmin) || !Clip(dx, xmax - x0) || !Clip(-dy, y0 - ymin) || !Clip(dy, ymax - y0))
+            return false;
+
+        p0 = new Vector2(x0 + t0 * dx, y0 + t0 * dy);
+        p1 = new Vector2(x0 + t1 * dx, y0 + t1 * dy);
+        return true;
+    }
+
+    private void DrawWorldEllipse(Vector3 center, float semiMajorM, float semiMinorM, float angleDeg, Color col, bool solid)
+    {
+        const int segs = 32;
+        float rad = Mathf.DegToRad(angleDeg);
+        Vector3 uMaj = new(Mathf.Sin(rad), 0f, -Mathf.Cos(rad));
+        Vector3 uMin = new(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+        float a = Mathf.Clamp(semiMajorM, 25f, 30000f);
+        float b = Mathf.Clamp(semiMinorM, 25f, 30000f);
+
+        Vector2? prev = null;
+        for (int i = 0; i <= segs; i++)
+        {
+            float th = i * Mathf.Tau / segs;
+            Vector3 w = center + uMaj * (Mathf.Cos(th) * a) + uMin * (Mathf.Sin(th) * b) + Vector3.Up * 2f;
+            if (Project(w, out Vector2 pt))
+            {
+                if (prev.HasValue && (solid || (i % 2 == 1)))
+                    DrawLine(prev.Value, pt, col, solid ? 1.8f : 1.3f, true);
+                prev = pt;
+            }
+            else prev = null;
+        }
+    }
+
+    private static List<Vector3> ComputeDraggedBuoyPoints(SonobuoyPattern pattern, Vector3 start, Vector3 end)
+    {
+        Vector3 a = start with { Y = 0f };
+        Vector3 b = end with { Y = 0f };
+        if (pattern == SonobuoyPattern.Single) return new List<Vector3> { a };
+        if (pattern == SonobuoyPattern.BarrierLine)
+        {
+            float dist = a.DistanceTo(b);
+            if (dist < 400f)
+                return new List<Vector3>(Sonobuoy.ComputePatternPositions(SonobuoyPattern.BarrierLine, a, 3, 2500f, 90f));
+            return new List<Vector3> { a, a.Lerp(b, 0.5f), b };
+        }
+        float minX = Mathf.Min(a.X, b.X), maxX = Mathf.Max(a.X, b.X);
+        float minZ = Mathf.Min(a.Z, b.Z), maxZ = Mathf.Max(a.Z, b.Z);
+        if (maxX - minX < 600f && maxZ - minZ < 600f)
+            return new List<Vector3>(Sonobuoy.ComputePatternPositions(SonobuoyPattern.Box4, a, 4, 2500f, 0f));
+        if (maxX - minX < 400f) { float cx = 0.5f * (minX + maxX); minX = cx - 400f; maxX = cx + 400f; }
+        if (maxZ - minZ < 400f) { float cz = 0.5f * (minZ + maxZ); minZ = cz - 400f; maxZ = cz + 400f; }
+        return new List<Vector3>
+        {
+            new(minX, 0f, minZ),
+            new(maxX, 0f, minZ),
+            new(maxX, 0f, maxZ),
+            new(minX, 0f, maxZ),
+        };
+    }
+
+    private void DrawBuoyPatternPreview(List<Vector3> pts, SonobuoyPattern pattern, SonobuoyType type, Color col, Font font, Vector3? unitPos = null)
+    {
+        if (pts == null || pts.Count == 0) return;
+        string code = type == SonobuoyType.Dicass ? "A" : "D";
+        if (unitPos.HasValue && ProjectSegment(unitPos.Value + Vector3.Up * 2f, pts[0] + Vector3.Up * 2f, out Vector2 u0, out Vector2 u1))
+            DrawDashedLine(u0, u1, new Color(col.R, col.G, col.B, 0.55f), 1.4f, 10f);
+        for (int i = 0; i < pts.Count; i++)
+        {
+            if (Project(pts[i] + Vector3.Up * 2f, out Vector2 sp))
+            {
+                DrawCircle(sp, 8f, new Color(col.R, col.G, col.B, 0.22f));
+                DrawArc(sp, 8f, 0f, Mathf.Tau, 18, col, 2.0f, true);
+                DrawString(font, sp + new Vector2(-3.5f, 3.5f), code, HorizontalAlignment.Left, -1, 10, col);
+                if (pts.Count > 1)
+                    DrawString(font, sp + new Vector2(10f, 3.5f), $"{i + 1}", HorizontalAlignment.Left, -1, 10, col);
+            }
+            if (i + 1 < pts.Count)
+            {
+                if (ProjectSegment(pts[i] + Vector3.Up * 2f, pts[i + 1] + Vector3.Up * 2f, out Vector2 p0, out Vector2 p1))
+                    DrawDashedLine(p0, p1, col, 1.5f, 8f);
+            }
+            else if (pattern == SonobuoyPattern.Box4 && pts.Count > 2)
+            {
+                if (ProjectSegment(pts[i] + Vector3.Up * 2f, pts[0] + Vector3.Up * 2f, out Vector2 p0, out Vector2 p1))
+                    DrawDashedLine(p0, p1, new Color(col.R, col.G, col.B, 0.30f), 1.0f, 8f);
+            }
+        }
+    }
+
+    private void DrawSonobuoys(int playerSide, Font font)
+    {
+        if (!Display.ShowSonobuoys) return;
+        float maxDispM = Display.MaxDisplayRangeKm * 1000f;
+        Vector3 camFlat = Camera.GlobalPosition with { Y = 0f };
+        var buoys = Sonobuoy.All;
+        for (int i = 0; i < buoys.Count; i++)
+        {
+            var sb = buoys[i];
+            if (sb == null || !IsInstanceValid(sb) || !sb.IsActive || sb.Side != playerSide) continue;
+            if (sb.GlobalPosition.DistanceTo(camFlat) > maxDispM) continue;
+            if (!Project(sb.GlobalPosition + Vector3.Up * 1.5f, out Vector2 pt)) continue;
+
+            bool dicass = sb.Settings.Type == SonobuoyType.Dicass;
+            float alpha = sb.HasVhfRelay ? 0.92f : 0.35f;
+            Color col = dicass
+                ? new Color(1.00f, 0.74f, 0.20f, alpha)
+                : new Color(0.24f, 0.90f, 0.88f, alpha);
+
+            const float r = 7.5f;
+            DrawCircle(pt, r, new Color(0.03f, 0.06f, 0.09f, 0.82f));
+            float sweep = Mathf.Tau * Mathf.Clamp(sb.BatteryFraction, 0.02f, 1f);
+            DrawArc(pt, r, -Mathf.Pi * 0.5f, -Mathf.Pi * 0.5f + sweep, 18, col, 1.8f, true);
+            string code = dicass ? "A" : "D";
+            DrawString(font, pt + new Vector2(-3.5f, 3.5f), code, HorizontalAlignment.Left, -1, 9, col);
+        }
+    }
+
     /// <summary>Ray-marches against island terrain heightmap so ground vehicle clicks hit the exact 3D spot under the cursor.</summary>
     private bool ScreenToGroundOrSea(Vector2 screen, out Vector3 worldPt)
     {
@@ -1267,5 +1825,480 @@ public partial class NtdsOverlay : Control
             prevT = t;
         }
         return ScreenToSea(screen, out worldPt);
+    }
+
+    // ---- Kill-Web Phase 6: Fire Mission red target lines, TOT tags, Nulka decoys, CEC links, Blind Arcs & AAWC Sectors
+    private void DrawKillWebAndFireMissions(int playerSide, Ship ownShip, Font font)
+    {
+        // 1. Thin red line from each live Fire Mission missile/decoy to its intended target
+        var projs = TotScheduler.Shared.ActiveProjectiles;
+        Color redLine = new(1.0f, 0.24f, 0.22f, 0.78f);
+        for (int i = 0; i < projs.Count; i++)
+        {
+            var ap = projs[i];
+            if (!ap.Alive) continue;
+            if (Project(ap.Projectile.GlobalPosition, out Vector2 p1) && Project(ap.CurrentTargetPoint, out Vector2 p2))
+            {
+                DrawLine(p1, p2, redLine, 1.2f, true);
+                DrawCircle(p2, 2.5f, redLine);
+            }
+        }
+
+        // 2. TOT Arrival Countdown tag on active executing strike packages
+        foreach (var pkg in TotScheduler.Shared.ExecutingPackages)
+        {
+            float tLeft = pkg.TimeToTot(TotScheduler.Shared.Now);
+            if (tLeft <= 0.1f) continue;
+            Vector3 tgtPos = pkg.TargetTrack != null
+                ? TrackFiles.EstimateNow(pkg.TargetTrack)
+                : (pkg.FallbackTargetPoint ?? Vector3.Zero);
+            if (Project(tgtPos, out Vector2 tp))
+            {
+                int mins = (int)(tLeft / 60f);
+                int secs = (int)(tLeft % 60f);
+                string tag = $"FM{pkg.MissionNumber:00} TOT T-{mins:00}:{secs:00}";
+                DrawString(font, tp + new Vector2(14f, -14f), tag, HorizontalAlignment.Left, -1, 10, S.Unknown);
+            }
+        }
+
+        // 3. Deployed Mk 53 Nulka active hovering decoys (pulsing amber diamond with hover ring)
+        if (Display.ShowNulkaDecoys)
+        {
+            float pulse = 0.65f + 0.35f * Mathf.Sin(Time.GetTicksMsec() * 0.008f);
+            Color amber = new(1.0f, 0.74f, 0.22f, pulse);
+            foreach (var d in NulkaDecoy.All)
+            {
+                if (d == null || !IsInstanceValid(d) || !d.DecoyAlive) continue;
+                bool friendly = d.Side == playerSide;
+                if (!friendly && !d.Radiating) continue;
+                if (!Project(d.GlobalPosition, out Vector2 dp)) continue;
+                Color col = friendly ? amber : new Color(S.Hostile.R, S.Hostile.G, S.Hostile.B, pulse);
+                float r = 7.5f;
+                var pts = new[]
+                {
+                    dp + new Vector2(0, -r), dp + new Vector2(r, 0),
+                    dp + new Vector2(0, r), dp + new Vector2(-r, 0), dp + new Vector2(0, -r),
+                };
+                DrawPolyline(pts, col, 1.8f, true);
+                if (d.Radiating)
+                    DrawArc(dp, 12f + 2f * pulse, 0f, Mathf.Tau, 20, new Color(col.R, col.G, col.B, 0.45f * pulse), 1.1f, true);
+                DrawString(font, dp + new Vector2(12f, 4f), friendly ? "NULKA" : "ENEMY NULKA", HorizontalAlignment.Left, -1, 9, col);
+            }
+        }
+
+        // 4. Subtle dashed CEC / NIFC-CA relay lines between cueing elevated sensor and firing DDG
+        if (Display.ShowCecLinks)
+        {
+            foreach (var sh in Ship.All)
+            {
+                if (sh == null || !IsInstanceValid(sh) || sh.Sunk || sh.Side != playerSide) continue;
+                var vls = sh.GetNodeOrNull<Sm6VlsLauncher>("Sm6Vls");
+                if (vls == null || !vls.LastCueViaCec || vls.LastCueSource == null || !IsInstanceValid(vls.LastCueSource)) continue;
+                if (!Project(sh.GlobalPosition + Vector3.Up * 12f, out Vector2 sp)) continue;
+                if (!Project(vls.LastCueSource.GlobalPosition, out Vector2 cp)) continue;
+                bool crisp = Sensors.Link.CecNetwork.AreConnected(sh, vls.LastCueSource);
+                Color cecCol = crisp
+                    ? new Color(S.HealthGood.R, S.HealthGood.G, S.HealthGood.B, 0.70f)
+                    : new Color(S.Unknown.R, S.Unknown.G, S.Unknown.B, 0.65f);
+                DrawDashedLine(cp, sp, cecCol, 1.5f, 7f);
+                DrawString(font, (cp + sp) * 0.5f + new Vector2(4f, -4f), crisp ? "CEC" : "CEC DEG", HorizontalAlignment.Left, -1, 9, cecCol);
+            }
+        }
+
+        // 5. Optional toggleable Blind-Arc Wedges around selected own ship
+        if (Display.ShowBlindArcs && ownShip != null && IsInstanceValid(ownShip) && !ownShip.Sunk)
+        {
+            var rules = Sensors.Link.CecRules.Load();
+            float hdg = ownShip.CurrentHeadingDeg;
+            Color blindCol = new(S.Hostile.R, S.Hostile.G, S.Hostile.B, 0.22f);
+            DrawWorldWedge(ownShip.GlobalPosition, hdg, rules.AftSeaRamMaskHalfDeg, 2200f, blindCol);
+            DrawWorldWedge(ownShip.GlobalPosition, hdg + 180f, rules.FwdCiwsMaskHalfDeg, 2200f, blindCol);
+        }
+
+        // 6. Optional toggleable AAWC Escort Sector Wedges
+        if (Display.ShowAawcSectors)
+        {
+            Color secCol = new(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.14f);
+            foreach (var sh in Ship.All)
+            {
+                if (sh == null || !IsInstanceValid(sh) || sh.Sunk || sh.Side != playerSide) continue;
+                var sec = AawcSectorDoctrine.Find(sh);
+                if (sec == null || !sec.SectorEnabled || sec.SectorHalfWidthDeg >= 180f) continue;
+                float refH = sec.RelativeToFormationAxis ? (sec.FormationAxisHeadingDeg ?? sh.CurrentHeadingDeg) : 0f;
+                DrawWorldWedge(sh.GlobalPosition, refH + sec.SectorCenterDeg, sec.SectorHalfWidthDeg, 18000f, secCol);
+            }
+        }
+    }
+
+    private void DrawWorldWedge(Vector3 origin, float centerBearingDeg, float halfWidthDeg, float radiusM, Color fillCol)
+    {
+        if (!Project(origin with { Y = 1f }, out Vector2 p0)) return;
+        const int steps = 12;
+        var pts = new List<Vector2>(steps + 2) { p0 };
+        for (int i = 0; i <= steps; i++)
+        {
+            float brg = Mathf.DegToRad(centerBearingDeg - halfWidthDeg + (2f * halfWidthDeg) * (i / (float)steps));
+            Vector3 wp = origin + new Vector3(Mathf.Sin(brg) * radiusM, 1f, -Mathf.Cos(brg) * radiusM);
+            if (Project(wp, out Vector2 sp)) pts.Add(sp);
+        }
+        if (pts.Count >= 3)
+        {
+            DrawColoredPolygon(pts.ToArray(), fillCol);
+            Color edge = new(fillCol.R, fillCol.G, fillCol.B, Mathf.Min(fillCol.A * 2.5f, 0.8f));
+            DrawLine(p0, pts[1], edge, 1.1f, true);
+            DrawLine(p0, pts[^1], edge, 1.1f, true);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Theater Campaign Phase 6: Site COGs, WSM Zones, OPTASK, Q-Routes, SATVUL
+    // -------------------------------------------------------------------------
+    private void DrawTheaterLayer(Font font, int playerSide)
+    {
+        // 1. Operational Site COGs with compact health & stock bars
+        var reg = TheaterSiteRegistry.Current;
+        if (reg != null)
+        {
+            foreach (var site in reg.Sites)
+            {
+                if (site == null) continue;
+                if (!Project(site.WorldPos + Vector3.Up * 8f, out Vector2 pt)) continue;
+
+                Color col = site.Side == playerSide ? S.Friendly : site.Side < 0 ? S.Neutral : S.Hostile;
+                if (!site.IsOperational) col = S.HealthCrit;
+
+                string tag = site.Kind.ToString().ToUpperInvariant();
+                var bg = new Rect2(pt + new Vector2(-28f, -12f), new Vector2(56f, 22f));
+                DrawRect(bg, new Color(0.03f, 0.06f, 0.10f, 0.86f), true);
+                DrawRect(bg, col, false, 1.3f);
+                DrawString(font, pt + new Vector2(-24f, -1f), tag, HorizontalAlignment.Left, 50f, 9, col);
+
+                // Compact HP bar
+                float hp01 = Mathf.Clamp(site.Operational01, 0f, 1f);
+                var barBg = new Rect2(pt + new Vector2(-24f, 3f), new Vector2(48f, 3f));
+                DrawRect(barBg, new Color(0.12f, 0.16f, 0.22f, 0.9f), true);
+                DrawRect(new Rect2(barBg.Position, new Vector2(48f * hp01, 3f)), S.HealthColor(hp01), true);
+
+                // Stock count pill for depots/piers/shipyards
+                int totalVls = site.VlsStocks.Sm6 + site.VlsStocks.Nsm + site.VlsStocks.Tomahawk;
+                if (totalVls > 0 || site.MaxFuelTons > 0f)
+                {
+                    string sub = totalVls > 0 ? $"VLS:{totalVls}" : $"{site.FuelTons:0}t";
+                    DrawString(font, pt + new Vector2(-26f, 19f), $"{site.Name} · {sub}", HorizontalAlignment.Left, -1, 9, S.TextMuted);
+                }
+                else
+                {
+                    DrawString(font, pt + new Vector2(-26f, 19f), site.Name, HorizontalAlignment.Left, -1, 9, S.TextMuted);
+                }
+            }
+        }
+
+        // 2. WSM Submarine Zones (dashed blue box + next broadcast countdown)
+        foreach (var sub in Submarine.AllSubs)
+        {
+            if (sub == null || !IsInstanceValid(sub) || sub.Sunk || sub.Side != playerSide) continue;
+            var zone = sub.Comms?.AssignedZone;
+            if (zone == null || zone.PatrolBounds.Size.LengthSquared() < 10f) continue;
+
+            Color wsmCol = new(0.24f, 0.66f, 1.00f, 0.85f);
+            DrawWorldRectDashed(zone.PatrolBounds, wsmCol, 1.6f, 8f);
+            Vector3 labelWorld = new(zone.PatrolBounds.Position.X, 4f, zone.PatrolBounds.Position.Y);
+            if (Project(labelWorld, out Vector2 lp))
+            {
+                int sec = Mathf.Max(0, Mathf.RoundToInt((float)sub.Comms.SecondsUntilNextWindow));
+                string syncStr = sub.Comms.State == Ships.Wsm.WsmCommsState.SyncingAtPeriscope
+                    ? "SYNCING @ PD"
+                    : $"NEXT SYNC T+{sec / 60:D2}:{sec % 60:D2}";
+                DrawString(font, lp + new Vector2(4f, -6f), $"{zone.Name} · {syncStr}", HorizontalAlignment.Left, -1, 10, wsmCol);
+            }
+        }
+
+        // 3. OPTASK Barrier / Box / Escort Overlays
+        foreach (var sh in Ship.All)
+        {
+            if (sh == null || !IsInstanceValid(sh) || sh.Sunk || sh.Side != playerSide) continue;
+            var ex = sh.Optask;
+            var ord = ex?.ActiveOrder;
+            if (ord == null) continue;
+
+            Color oc = ex.OverriddenByCommander ? S.Unknown : S.RouteCyan;
+            string suffix = ex.OverriddenByCommander ? " (PAUSED)" : "";
+
+            if (ord.Kind == OptaskMissionKind.BarrierPatrol)
+            {
+                if (Project(ord.PointA + Vector3.Up * 3f, out Vector2 a) && Project(ord.PointB + Vector3.Up * 3f, out Vector2 b))
+                {
+                    DrawDashedLine(a, b, oc, 2.0f, 8f);
+                    DrawArc(a, 5f, 0f, Mathf.Tau, 14, oc, 1.6f, true);
+                    DrawArc(b, 5f, 0f, Mathf.Tau, 14, oc, 1.6f, true);
+                    DrawString(font, (a + b) * 0.5f + new Vector2(6f, -6f), $"OPTASK BARRIER{suffix}", HorizontalAlignment.Left, -1, 10, oc);
+                }
+            }
+            else if (ord.Kind == OptaskMissionKind.AswProsecutionBox)
+            {
+                DrawWorldRectDashed(ord.Bounds, oc, 1.5f, 7f);
+                if (Project(new Vector3(ord.Bounds.Position.X, 3f, ord.Bounds.Position.Y), out Vector2 lp))
+                    DrawString(font, lp + new Vector2(4f, 12f), $"OPTASK ASW BOX{suffix}", HorizontalAlignment.Left, -1, 10, oc);
+            }
+        }
+
+        // 4. Cleared Q-Route MCM Corridors
+        foreach (var field in MineField.All)
+        {
+            if (field == null || !IsInstanceValid(field)) continue;
+            foreach (var c in field.ClearedCorridors)
+            {
+                Vector3 dir = (c.End - c.Start) with { Y = 0f };
+                if (dir.LengthSquared() < 1f) continue;
+                Vector3 right = dir.Normalized().Cross(Vector3.Up) * c.HalfWidthM;
+                if (Project(c.Start - right, out Vector2 p1)
+                    && Project(c.Start + right, out Vector2 p2)
+                    && Project(c.End + right, out Vector2 p3)
+                    && Project(c.End - right, out Vector2 p4))
+                {
+                    Color fill = new(S.Neutral.R, S.Neutral.G, S.Neutral.B, 0.16f);
+                    Color edge = new(S.Neutral.R, S.Neutral.G, S.Neutral.B, 0.78f);
+                    DrawColoredPolygon(new[] { p1, p2, p3, p4 }, fill);
+                    DrawDashedLine(p1, p4, edge, 1.4f, 6f);
+                    DrawDashedLine(p2, p3, edge, 1.4f, 6f);
+                    DrawString(font, (p1 + p3) * 0.5f, "Q-ROUTE CLEARED", HorizontalAlignment.Left, -1, 9, edge);
+                }
+            }
+        }
+
+        // 5. Active SATVUL Satellite Swaths when overhead
+        var sched = OrbitalScheduler.Current;
+        if (sched != null && sched.Satellites.Count > 0)
+        {
+            var activePasses = sched.UpcomingPasses(-1, 0.1);
+            foreach (var pass in activePasses)
+            {
+                if (!pass.IsActive) continue;
+                Color satCol = pass.Side == playerSide
+                    ? new Color(S.Friendly.R, S.Friendly.G, S.Friendly.B, 0.12f)
+                    : new Color(S.Hostile.R, S.Hostile.G, S.Hostile.B, 0.14f);
+                Color edgeCol = new(satCol.R, satCol.G, satCol.B, 0.72f);
+
+                float rad = Mathf.DegToRad(pass.GroundTrackHeadingDeg);
+                Vector3 along = new(Mathf.Sin(rad), 0f, -Mathf.Cos(rad));
+                Vector3 across = new(-along.Z, 0f, along.X);
+                float halfW = Mathf.Min(pass.SwathWidthKm * 500f, 35000f);
+                float len = 45000f;
+                Vector3 center = Camera.GlobalPosition with { Y = 2f };
+
+                if (Project(center - along * len - across * halfW, out Vector2 q1)
+                    && Project(center - along * len + across * halfW, out Vector2 q2)
+                    && Project(center + along * len + across * halfW, out Vector2 q3)
+                    && Project(center + along * len - across * halfW, out Vector2 q4))
+                {
+                    DrawColoredPolygon(new[] { q1, q2, q3, q4 }, satCol);
+                    DrawDashedLine(q1, q4, edgeCol, 1.5f, 10f);
+                    DrawDashedLine(q2, q3, edgeCol, 1.5f, 10f);
+                }
+                DrawString(font, new Vector2(Size.X * 0.5f - 95f, 128f), $"SATVUL SWATH: {pass.SatelliteName} ({pass.Kind.ToString().ToUpperInvariant()})", HorizontalAlignment.Left, -1, 11, edgeCol);
+            }
+        }
+    }
+
+    private void DrawWorldRectDashed(Rect2 bounds, Color col, float width, float dash)
+    {
+        Vector3 c1 = new(bounds.Position.X, 3f, bounds.Position.Y);
+        Vector3 c2 = new(bounds.End.X, 3f, bounds.Position.Y);
+        Vector3 c3 = new(bounds.End.X, 3f, bounds.End.Y);
+        Vector3 c4 = new(bounds.Position.X, 3f, bounds.End.Y);
+        if (Project(c1, out Vector2 p1) && Project(c2, out Vector2 p2)) DrawDashedLine(p1, p2, col, width, dash);
+        if (Project(c2, out Vector2 p2b) && Project(c3, out Vector2 p3)) DrawDashedLine(p2b, p3, col, width, dash);
+        if (Project(c3, out Vector2 p3b) && Project(c4, out Vector2 p4)) DrawDashedLine(p3b, p4, col, width, dash);
+        if (Project(c4, out Vector2 p4b) && Project(c1, out Vector2 p1b)) DrawDashedLine(p4b, p1b, col, width, dash);
+    }
+
+    private void DrawAarReplayOverlay(Dev.Analysis.AarReplayData.AarFrame frame, bool godView, Font font)
+    {
+        if (godView)
+        {
+            foreach (var u in frame.GroundTruth)
+            {
+                if (!Project(new Vector3(u.X, 4f, u.Z), out Vector2 pt)) continue;
+                Color col = u.Side == 0 ? S.Friendly : S.Hostile;
+                if (u.Sunk) col = S.HealthDead;
+                DrawArc(pt, 7f, 0f, Mathf.Tau, 16, col, 1.8f, true);
+                DrawString(font, pt + new Vector2(10f, 4f), $"[GOD] {u.Name}{(u.Sunk ? " (SUNK)" : "")}", HorizontalAlignment.Left, -1, 10, col);
+            }
+        }
+        else
+        {
+            foreach (var tr in frame.BlueCicTracks)
+            {
+                if (!Project(new Vector3(tr.X, 4f, tr.Z), out Vector2 pt)) continue;
+                DrawRect(new Rect2(pt - new Vector2(7, 7), new Vector2(14, 14)), S.Unknown, false, 1.8f);
+                DrawString(font, pt + new Vector2(10f, 4f), $"[CIC] {tr.Name} TQ{tr.Tq}", HorizontalAlignment.Left, -1, 10, S.Unknown);
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Air Wing & ATO Phase 5: Standing Orbits, EW Corridor Wedges, BVR Pitbull Vectors
+    // -------------------------------------------------------------------------
+
+    private void DrawAirWingAtoLayer(Font font, int playerSide)
+    {
+        // 1. Live orbit drag preview
+        if (_draggingOrbit && GetOrbitPlacementMode != null)
+        {
+            var om = GetOrbitPlacementMode();
+            DrawRacetrackOrbit(_orbitStart, _orbitCurrent, $"{om.kind.ToString().ToUpperInvariant()} (DRAG)", S.RouteCyan, font);
+        }
+
+        // 2. Active ATO standing orbit racetracks
+        var sched = AtoScheduler.Current;
+        if (sched != null)
+        {
+            foreach (var m in sched.Missions)
+            {
+                if (m == null || !m.Active || m.Side != playerSide) continue;
+                Color col = m.Kind switch
+                {
+                    AtoMissionKind.AewCecOrbit => S.Friendly,
+                    AtoMissionKind.BarcapStation => S.RouteCyan,
+                    AtoMissionKind.TankerTrack => S.HealthGood,
+                    _ => S.Unknown,
+                };
+                string tag = m.Kind switch
+                {
+                    AtoMissionKind.AewCecOrbit => "AEW",
+                    AtoMissionKind.BarcapStation => "CAP",
+                    AtoMissionKind.TankerTrack => "AAR",
+                    _ => "ASW",
+                };
+                string status = m.ActiveEntries.Count > 0 ? "ACTIVE"
+                    : m.ReliefEntries.Count > 0 ? "RELIEF"
+                    : "GAP";
+                DrawRacetrackOrbit(m.OrbitAnchorA, m.OrbitAnchorB, $"{tag} · {m.Name} [{status}]", col, font);
+            }
+        }
+
+        // 3. Active StandoffEwPod jamming corridor wedges
+        foreach (var pod in StandoffEwPod.All)
+        {
+            if (pod == null || !IsInstanceValid(pod) || !pod.Working) continue;
+            Vector3 origin = (pod.HostAircraft != null && IsInstanceValid(pod.HostAircraft)
+                ? pod.HostAircraft.GlobalPosition
+                : pod.GlobalPosition) with { Y = 6f };
+
+            float centerRad = Mathf.DegToRad(pod.AimAzimuthDeg);
+            float halfRad = Mathf.DegToRad(Mathf.Clamp(pod.BeamHalfWidthDeg, 5f, 75f));
+            float visualLenM = Mathf.Min(pod.MaxRangeM, 28_000f);
+
+            const int steps = 10;
+            var poly = new List<Vector2>();
+            if (!Project(origin, out Vector2 o2)) continue;
+            poly.Add(o2);
+
+            bool ok = true;
+            for (int i = 0; i <= steps; i++)
+            {
+                float a = centerRad - halfRad + (2f * halfRad * i / steps);
+                Vector3 dir = new(Mathf.Sin(a), 0f, -Mathf.Cos(a));
+                if (!Project(origin + dir * visualLenM, out Vector2 rim)) { ok = false; break; }
+                poly.Add(rim);
+            }
+
+            if (ok && poly.Count >= 4)
+            {
+                Color fill = pod.Side == playerSide
+                    ? new Color(1.00f, 0.72f, 0.22f, 0.14f)
+                    : new Color(1.00f, 0.28f, 0.62f, 0.14f);
+                Color edge = new(fill.R, fill.G, fill.B, 0.78f);
+                DrawColoredPolygon(poly.ToArray(), fill);
+                DrawDashedLine(poly[0], poly[1], edge, 1.5f, 8f);
+                DrawDashedLine(poly[0], poly[^1], edge, 1.5f, 8f);
+                for (int i = 1; i < poly.Count - 1; i++)
+                    DrawLine(poly[i], poly[i + 1], edge, 1.4f, true);
+
+                Vector2 midRim = poly[poly.Count / 2];
+                Vector2 lblPos = o2.Lerp(midRim, 0.55f);
+                DrawString(font, lblPos, $"EW JAM ±{pod.BeamHalfWidthDeg:0}°", HorizontalAlignment.Left, -1, 10, edge);
+            }
+        }
+
+        // 4. BVR AAM vectors (with high-contrast PITBULL callout when active seeker is hot)
+        foreach (var aam in AamMissile.All)
+        {
+            if (aam == null || !IsInstanceValid(aam) || !aam.Alive) continue;
+            if (!Project(aam.GlobalPosition, out Vector2 mPt)) continue;
+
+            Color col = aam.PitbullActive
+                ? S.Hostile
+                : (aam.LaunchSide == playerSide ? S.Friendly : S.Unknown);
+
+            // Missile diamond & velocity vector
+            DrawPolyline(new[]
+            {
+                mPt + new Vector2(0, -5), mPt + new Vector2(5, 0),
+                mPt + new Vector2(0, 5), mPt + new Vector2(-5, 0), mPt + new Vector2(0, -5)
+            }, col, 1.6f, true);
+
+            if (aam.Velocity.LengthSquared() > 1f)
+            {
+                Vector3 tipWorld = aam.GlobalPosition + aam.Velocity.Normalized() * 1400f;
+                if (Project(tipWorld, out Vector2 tipPt))
+                    DrawLine(mPt, tipPt, col, 1.8f, true);
+            }
+
+            if (aam.PitbullActive)
+            {
+                Node3D tgt = (Node3D)aam.TargetAircraft ?? aam.TargetNode;
+                if (tgt != null && IsInstanceValid(tgt) && Project(tgt.GlobalPosition, out Vector2 tPt))
+                    DrawDashedLine(mPt, tPt, new Color(S.Hostile.R, S.Hostile.G, S.Hostile.B, 0.85f), 1.6f, 6f);
+
+                DrawArc(mPt, 9f + Mathf.Sin(_pulse * 8f) * 2f, 0f, Mathf.Tau, 16, S.Hostile, 1.4f, true);
+                string tag = $"PITBULL · {aam.Settings?.ShortName ?? "AAM"}";
+                DrawString(font, mPt + new Vector2(12f, -4f), tag, HorizontalAlignment.Left, -1, 10, S.Hostile);
+            }
+        }
+    }
+
+    private void DrawRacetrackOrbit(Vector3 anchorA, Vector3 anchorB, string label, Color col, Font font)
+    {
+        Vector3 a = anchorA with { Y = 5f };
+        Vector3 b = anchorB with { Y = 5f };
+        Vector3 delta = b - a;
+        float len = delta.Length();
+        if (len < 150f)
+        {
+            b = a + new Vector3(1200f, 0f, 0f);
+            delta = b - a;
+            len = delta.Length();
+        }
+        Vector3 along = delta / len;
+        Vector3 across = new(-along.Z, 0f, along.X);
+        float radius = Mathf.Clamp(len * 0.22f, 350f, 1800f);
+
+        const int arcSteps = 8;
+        var pts = new List<Vector2>();
+        for (int i = 0; i <= arcSteps; i++)
+        {
+            float ang = -Mathf.Pi * 0.5f + Mathf.Pi * i / arcSteps;
+            Vector3 p = b + along * (Mathf.Cos(ang) * radius) + across * (Mathf.Sin(ang) * radius);
+            if (Project(p, out Vector2 sp)) pts.Add(sp);
+        }
+        for (int i = 0; i <= arcSteps; i++)
+        {
+            float ang = Mathf.Pi * 0.5f + Mathf.Pi * i / arcSteps;
+            Vector3 p = a + along * (Mathf.Cos(ang) * radius) + across * (Mathf.Sin(ang) * radius);
+            if (Project(p, out Vector2 sp)) pts.Add(sp);
+        }
+
+        if (pts.Count < 4) return;
+
+        Color fill = new(col.R, col.G, col.B, 0.08f);
+        Color edge = new(col.R, col.G, col.B, 0.82f);
+        DrawColoredPolygon(pts.ToArray(), fill);
+        for (int i = 0; i < pts.Count; i++)
+            DrawDashedLine(pts[i], pts[(i + 1) % pts.Count], edge, 1.5f, 8f);
+
+        Vector3 mid = (a + b) * 0.5f;
+        if (Project(mid, out Vector2 mPt))
+            DrawString(font, mPt + new Vector2(-42f, 4f), label, HorizontalAlignment.Left, -1, 10, edge);
     }
 }

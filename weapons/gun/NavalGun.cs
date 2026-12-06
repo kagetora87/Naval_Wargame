@@ -231,8 +231,8 @@ public partial class NavalGun : Node
     {
         Vector3 at = MuzzlePos;
         Vector3 dir = _solution;
-        // spread and aim error (wider in a rough sea): independent normal errors across the line of fire
-        float sigma = HitRules.SpreadNow(MountPart) * 0.001f;
+        // spread and aim error (wider in a rough sea or heavy damage list): independent normal errors across the line of fire
+        float sigma = HitRules.SpreadNow(MountPart) * (Ship?.GunListSpreadFactor ?? 1f) * 0.001f;
         Vector3 right = dir.Cross(Vector3.Up).Normalized(), up = right.Cross(dir).Normalized();
         dir = (dir + right * Gauss() * sigma + up * Gauss() * sigma).Normalized();
         Vector3 shipVel = Ship.Forward * Ship.Speed;

@@ -8,6 +8,7 @@ using NavalWargame.Ships;
 using NavalWargame.Ships.Hulls;
 using NavalWargame.Ships.Vision;
 using NavalWargame.Weapons;
+using NavalWargame.Weapons.Strike;
 using S = NavalWargame.Ui.Tactical.TacticalStyle;
 
 namespace NavalWargame.Ui.Tactical;
@@ -27,6 +28,7 @@ public partial class FireMissionPlanner : PanelContainer
     public Func<Ship, NsmLauncher> FindNsmLauncher;
     public event Action Closed;
     public event Action<Ship, RadarTrack, int> MissionLaunched;
+    public event Action<TotStrikePackage> OrderStaged;
 
     public Ship Shooter { get; private set; }
     public Aircraft.Aircraft ShooterAircraft { get; private set; }
@@ -50,6 +52,8 @@ public partial class FireMissionPlanner : PanelContainer
     private HSlider _seekerSlider, _bolBearingSlider, _bolEnableSlider, _bolDestructSlider;
     private Control _rblTargetRow, _rblSeekerRow, _bolRowBox, _launchModeRow, _tlamModeRow, _guidanceRow, _terminalRow, _hojRow;
     private Button _btnPlaceWp, _btnAutoWp, _btnUndoWp, _btnClearWp, _btnLaunch;
+    private OptionButton _stageMissionOpt, _stageOffsetOpt;
+    private Button _btnStageOrder;
     private readonly List<RadarTrack> _listedTracks = new();
 
     private NsmSettings ActiveSettings =>
@@ -282,6 +286,23 @@ public partial class FireMissionPlanner : PanelContainer
 
         root.AddChild(S.MakeDivider());
 
+        // ---- Deferred / Multi-Platform Fire Mission Staging (Fire Mission ##)
+        var stageRow = new HBoxContainer();
+        stageRow.AddThemeConstantOverride("separation", 6);
+        _stageMissionOpt = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _stageMissionOpt.AddThemeFontSizeOverride("font_size", 11);
+        _stageOffsetOpt = new OptionButton { CustomMinimumSize = new Vector2(82, 26) };
+        _stageOffsetOpt.AddThemeFontSizeOverride("font_size", 10);
+        _stageOffsetOpt.AddItem("TOT +0s", 0);
+        _stageOffsetOpt.AddItem("PRE -15s", -15);
+        _stageOffsetOpt.AddItem("PRE -30s", -30);
+        _btnStageOrder = S.MakeButton("STAGE ORDER", S.Unknown);
+        _btnStageOrder.Pressed += StageCurrentOrder;
+        stageRow.AddChild(_stageMissionOpt);
+        stageRow.AddChild(_stageOffsetOpt);
+        stageRow.AddChild(_btnStageOrder);
+        root.AddChild(stageRow);
+
         // ---- Execute / Cancel
         var bot = new HBoxContainer();
         bot.AddThemeConstantOverride("separation", 8);
@@ -336,6 +357,7 @@ public partial class FireMissionPlanner : PanelContainer
         TargetTrack = preferredTrack;
         WaypointMode = false;
         Waypoints.Clear();
+        RebuildTrackList();
         var ws = ActiveSettings;
         _launchModeOpt.Selected = 0; // default RBL
         _tlamModeOpt.Selected = 0;   // default TLAM (player must select MST for maritime strike!)
@@ -343,9 +365,9 @@ public partial class FireMissionPlanner : PanelContainer
         _terminalOpt.Selected = ws.DefaultTerminalProfile == MissileTerminalProfile.PopUp ? 1 : 0;
         _hojCheck.ButtonPressed = ws.DefaultHomeOnJam;
         float defaultSeekerM = ws.SeekerOnDistance;
-        if (preferredTrack != null && shooterNode != null && IsInstanceValid(shooterNode))
+        if (TargetTrack != null && shooterNode != null && IsInstanceValid(shooterNode))
         {
-            Vector3 d = (TrackFiles.EstimateNow(preferredTrack) - shooterNode.GlobalPosition) with { Y = 0f };
+            Vector3 d = (TrackFiles.EstimateNow(TargetTrack) - shooterNode.GlobalPosition) with { Y = 0f };
             float dist = d.Length();
             if (dist > 1f)
             {
@@ -360,7 +382,7 @@ public partial class FireMissionPlanner : PanelContainer
         _bolDestructSlider.MaxValue = Mathf.Max(ws.MaxRange / 1000f, 20f);
         _bolDestructSlider.Value = Mathf.Clamp(ws.MaxRange * 0.5f / 1000f, 10f, ws.MaxRange / 1000f);
         Visible = true;
-        RebuildTrackList();
+        RefreshStageMissionDropdown();
         Refresh();
     }
 
@@ -515,6 +537,9 @@ public partial class FireMissionPlanner : PanelContainer
         if (!TrackFiles.CanUnitSeeTrack(shooterNode, TargetTrack, out string linkSrc))
             return LaunchCheck.Deny($"Track not held by {shooterNode.Name} ({linkSrc})");
 
+        if (Shooter != null && !Weapons.Doctrine.RoeEvaluator.CanEngage(Shooter, TargetTrack, out string roeReason))
+            return LaunchCheck.Deny(roeReason);
+
         var gate = NsmGuidance.CanFireOn(ws, TargetTrack, shooterNode.GlobalPosition);
         totalRouteMeters = ComputeRouteDistance(shooterNode.GlobalPosition, TargetTrack, Waypoints);
         if (!gate.Allowed)
@@ -572,7 +597,27 @@ public partial class FireMissionPlanner : PanelContainer
         if (same)
             for (int i = 0; i < current.Count; i++)
                 if (current[i] != _listedTracks[i]) { same = false; break; }
-        if (same) return;
+        if (same)
+        {
+            if (TargetTrack == null && _listedTracks.Count > 0)
+            {
+                int idx = _targetOpt.Selected >= 0 && _targetOpt.Selected < _listedTracks.Count ? _targetOpt.Selected : 0;
+                TargetTrack = _listedTracks[idx];
+                _targetOpt.Selected = idx;
+            }
+            else if (TargetTrack != null)
+            {
+                int idx = _listedTracks.IndexOf(TargetTrack);
+                if (idx >= 0 && _targetOpt.Selected != idx)
+                    _targetOpt.Selected = idx;
+                else if (idx < 0)
+                {
+                    TargetTrack = _listedTracks.Count > 0 ? _listedTracks[0] : null;
+                    if (_listedTracks.Count > 0) _targetOpt.Selected = 0;
+                }
+            }
+            return;
+        }
 
         _listedTracks.Clear();
         _targetOpt.Clear();
@@ -765,5 +810,60 @@ public partial class FireMissionPlanner : PanelContainer
             if (i + 1 < count)
                 await ToSignal(GetTree().CreateTimer(0.6f, false), SceneTreeTimer.SignalName.Timeout);
         }
+    }
+
+    private void RefreshStageMissionDropdown()
+    {
+        if (_stageMissionOpt == null) return;
+        _stageMissionOpt.Clear();
+        _stageMissionOpt.AddItem("+ NEW FIRE MISSION", -1);
+        foreach (var pkg in TotScheduler.Shared.StagedPackages)
+            _stageMissionOpt.AddItem($"ADD TO {pkg.MissionLabel}", pkg.MissionNumber);
+        _stageMissionOpt.Select(_stageMissionOpt.ItemCount > 1 ? 1 : 0);
+    }
+
+    private void StageCurrentOrder()
+    {
+        if (ActiveShooter == null || TargetTrack == null) return;
+
+        int chosenNum = _stageMissionOpt.Selected >= 0 ? (int)_stageMissionOpt.GetItemId(_stageMissionOpt.Selected) : -1;
+        TotStrikePackage pkg = chosenNum > 0
+            ? TotScheduler.Shared.StagedPackages.FirstOrDefault(p => p.MissionNumber == chosenNum)
+            : null;
+        pkg ??= TotScheduler.Shared.CreateStagedPackage(TargetTrack, StrikeCoordinationMode.TimeOnTarget);
+
+        float offsetSec = _stageOffsetOpt.Selected >= 0 ? (float)_stageOffsetOpt.GetItemId(_stageOffsetOpt.Selected) : 0f;
+        int count = Mathf.Max(SelectedSalvoCount, 1);
+        var mode = SelectedGuidanceMode;
+        var profile = SelectedTerminalProfile;
+        bool hoj = SelectedHomeOnJam;
+        float seekerOn = SelectedSeekerOnDistance;
+        var wpsCopy = new List<Vector3>(Waypoints);
+
+        var order = new ShooterOrder
+        {
+            Ship = Shooter,
+            Aircraft = ShooterAircraft,
+            Nmesis = ShooterNmesis,
+            ExplicitNsmLauncher = Shooter != null ? FindNsmLauncher?.Invoke(Shooter) : null,
+            ExplicitP8Launcher = ShooterAircraft?.Launcher,
+            TargetTrack = TargetTrack,
+            WeaponSettings = ActiveSettings,
+            SalvoCount = count,
+            ArrivalOffsetSec = offsetSec,
+            GuidanceMode = mode,
+            TerminalProfile = profile,
+            HomeOnJam = hoj,
+            SeekerOnDistance = seekerOn,
+        };
+        order.Waypoints.AddRange(wpsCopy);
+        pkg.AddOrder(order);
+        pkg.ComputeSchedule(TotScheduler.Shared.Now);
+        GD.Print($"FireMissionPlanner: staged {order.DisplayName} into {pkg.MissionLabel} ({wpsCopy.Count} WPs, mode={mode}, profile={profile})");
+
+        UiSfx.PlayMoveConfirm(this);
+        WaypointMode = false;
+        Visible = false;
+        OrderStaged?.Invoke(pkg);
     }
 }

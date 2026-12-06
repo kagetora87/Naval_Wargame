@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="AamSettings" format=3]
+
+[ext_resource type="Script" path="res://weapons/aam/AamSettings.cs" id="1_jfvw1"]
+
+[resource]
+script = ExtResource("1_jfvw1")
+DisplayName = "AAM · PL-15 BVRAAM"
+ShortName = "PL-15"
+SeekerKind = 1
+RequiresMidcourseDatalink = true
+PitbullRangeM = 18000.0
+SeekerConeHalfDeg = 45.0
+EccmGrade = 0.78
+ModelPath = "res://assets/weapons/pl15/pl15.gltf"
+BoostDurationSec = 7.0
+BoostDeltaVMps = 950.0
+SustainDurationSec = 14.0
+SustainDeltaVMps = 620.0
+MaxSpeedMps = 1400.0
+BaseDragCoeff = 3.4e-05
+MaxG = 35.0
+TurnEnergyBleedPer10GSq = 12.0
+MinInterceptSpeedMps = 260.0
+MaxFlightTimeSec = 180.0
+KillRadiusM = 25.0
+RmaxRefKm = 145.0
+NezRefKm = 55.0

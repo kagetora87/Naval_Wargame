@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using NavalWargame.Crew;
+using NavalWargame.Sensors.Emcon;
 using NavalWargame.Sensors.Radar;
 using NavalWargame.Sensors.Sonar;
 using NavalWargame.Ships;
+using NavalWargame.Ships.Vision;
 using NavalWargame.Weapons;
 using NavalWargame.Weapons.Damage;
 using NavalWargame.Weapons.Mg;
@@ -62,6 +64,7 @@ public partial class Helicopter : Node3D
     public float OrderedAltitude { get; set; }
     public float FuelLbs { get; private set; }
     public float FuelFraction => Mathf.Clamp(FuelLbs / Mathf.Max(Settings.FuelCapacityLbs, 1f), 0f, 1f);
+    public void SetFuelFraction(float share) => FuelLbs = Mathf.Clamp(share, 0f, 1f) * Settings.FuelCapacityLbs;
     public int Passengers { get; set; }
     public float RotorRpm01 { get; private set; }
     public float Fold01 { get; private set; } = 1f; // 1 = folded for hangar, 0 = unfolded for flight
@@ -93,6 +96,13 @@ public partial class Helicopter : Node3D
     public int Mk54Ready => _mk54Pylon != null && !_mk54Pylon.Fired ? 1 : 0;
     public int DoorGunRounds { get; private set; } = 600;
     public bool DoorGunAutoEngage = true;
+    /// <summary>Remaining sonobuoys in the MH-60R pneumatic launcher (25-buoy loadout).</summary>
+    public int SonobuoyCapacity { get; set; } = 25;
+    public int SonobuoysRemaining { get; private set; } = 25;
+    /// <summary>Queued sonobuoy drop points the MH-60R will fly over and eject in sequence.</summary>
+    public readonly List<(Vector3 SeaPos, SonobuoyType Type, bool Deep)> PendingSonobuoyDrops = new();
+    /// <summary>Target track for an active Mk 54 maneuver-and-drop attack run.</summary>
+    public RadarTrack PendingMk54Track { get; private set; }
 
     public Vector3 Forward => new(Mathf.Sin(Mathf.DegToRad(HeadingDeg)), 0f, -Mathf.Cos(Mathf.DegToRad(HeadingDeg)));
 
@@ -110,7 +120,8 @@ public partial class Helicopter : Node3D
         HeloState.Folding => "CREW FOLDING FOR HANGAR",
         HeloState.Stowing => "STOWING INTO HANGAR",
         HeloState.Crashed => "CRASHED ON FLIGHT DECK",
-        _ => DippingSonarDeployed ? "HOVER · DIPPING SONAR"
+        _ => PendingMk54Track != null ? $"MK 54 ATTACK RUN ({PendingMk54Track.Name})"
+            : DippingSonarDeployed ? "HOVER · DIPPING SONAR"
             : PatrolBox.HasValue ? "SURFACE PATROL"
             : MoveWaypoints.Count > 1 ? $"TRANSITING ({MoveWaypoints.Count} WPs)"
             : MoveWaypoints.Count == 1 ? "TRANSITING"
@@ -152,6 +163,7 @@ public partial class Helicopter : Node3D
     private float _mgCooldown, _mgSfxCooldown;
     private AudioStreamPlayer3D _rotorAudio;
     private readonly List<(Vector3 pos, Vector3 prev, Vector3 vel, float t, Ship target)> _mgRounds = new();
+    private readonly Dictionary<ulong, int> _mgHolesPerShip = new();
 
     // Deck handling crew (little people who walk out & mill around during unfold/fold)
     private readonly List<CrewFigure> _deckCrew = new();
@@ -166,10 +178,11 @@ public partial class Helicopter : Node3D
     private Vector3 _vel;
     private readonly RandomNumberGenerator _rng = new();
 
-    public override void _EnterTree() { if (!All.Contains(this)) All.Add(this); }
+    public override void _EnterTree() { if (!All.Contains(this)) All.Add(this); EmitterRegistry.Invalidate(); }
     public override void _ExitTree()
     {
         All.Remove(this);
+        EmitterRegistry.Invalidate();
         DismissDeckCrew();
     }
 
@@ -178,6 +191,7 @@ public partial class Helicopter : Node3D
         _rng.Randomize();
         var s = Settings;
         FuelLbs = s.FuelCapacityLbs;
+        SonobuoysRemaining = SonobuoyCapacity;
         OrderedSpeedKnots = s.CruiseSpeedKnots;
         OrderedAltitude = s.DefaultAltitude;
         ResolveHostDeckGeometry();
@@ -406,6 +420,16 @@ public partial class Helicopter : Node3D
     private string _hellfirePath;
     private MachineGunSettings _mgSettings;
 
+    public bool RadarWorking
+    {
+        get
+        {
+            if (Crashed || !IsAirborne || !RadarEnabled || RadarSet == null) return false;
+            var emcon = EmconController.Resolve(this);
+            return emcon == null || emcon.AllowsRadar(RadarSet);
+        }
+    }
+
     public RadarSettings RadarSet
     {
         get
@@ -528,7 +552,14 @@ public partial class Helicopter : Node3D
             new Vector3(maxX - 250f, 0f, maxZ - 250f),
             new Vector3(minX + 250f, 0f, maxZ - 250f),
         };
-        PatrolIndex = 0;
+        Vector3 flatPos = GlobalPosition with { Y = 0f };
+        int best = 0; float bestD = float.MaxValue;
+        for (int i = 0; i < PatrolCorners.Length; i++)
+        {
+            float d = flatPos.DistanceSquaredTo(PatrolCorners[i]);
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        PatrolIndex = best;
         MoveWaypoints.Clear();
     }
 
@@ -629,11 +660,151 @@ public partial class Helicopter : Node3D
         return true;
     }
 
+    /// <summary>Places this helicopter immediately airborne at <paramref name="worldPos"/> (for scenarios &amp; headless tests).</summary>
+    public void LaunchImmediateAt(Vector3 worldPos, float headingDeg = 0f)
+    {
+        DismissDeckCrew();
+        Fold01 = 0f;
+        RotorRpm01 = 1f;
+        State = HeloState.Airborne;
+        HeadingDeg = Mathf.PosMod(headingDeg, 360f);
+        GlobalPosition = new Vector3(worldPos.X, Mathf.Max(worldPos.Y, Settings.DefaultAltitude), worldPos.Z);
+        Rotation = new Vector3(0f, -Mathf.DegToRad(HeadingDeg), 0f);
+        Speed = 0f;
+        _vel = Vector3.Zero;
+        EmitterRegistry.Invalidate();
+    }
+
+    /// <summary>Drops a single DIFAR or DICASS sonobuoy from the MH-60R (must be airborne with buoys remaining).</summary>
+    public Sonobuoy DropSonobuoy(SonobuoyType type, bool deep, Vector3? seaPos = null)
+    {
+        if (!IsAirborne || Crashed || SonobuoysRemaining <= 0) return null;
+        Node parent = World ?? GetParent();
+        if (parent == null || !IsInstanceValid(parent)) return null;
+        SonobuoysRemaining--;
+        Vector3 pos = (seaPos ?? GlobalPosition) with { Y = 0f };
+        var buoy = Sonobuoy.Spawn(parent, Side, pos, type, deep);
+        LastAlert = $"Dropped {(type == SonobuoyType.Dicass ? "DICASS" : "DIFAR")} ({(deep ? "DEEP" : "SHALLOW")}) · {SonobuoysRemaining} left.";
+        return buoy;
+    }
+
+    /// <summary>Drops a standard sonobuoy pattern (Single, BarrierLine, or Box4) consuming available MH-60R buoys.</summary>
+    public List<Sonobuoy> DropSonobuoyPattern(
+        SonobuoyPattern pattern,
+        SonobuoyType type,
+        bool deep,
+        Vector3? center = null,
+        int count = 3,
+        float spacingM = 2500f,
+        float bearingDeg = 0f)
+    {
+        var dropped = new List<Sonobuoy>();
+        if (!IsAirborne || Crashed || SonobuoysRemaining <= 0) return dropped;
+        var pts = Sonobuoy.ComputePatternPositions(pattern, (center ?? GlobalPosition) with { Y = 0f }, count, spacingM, bearingDeg);
+        for (int i = 0; i < pts.Length && SonobuoysRemaining > 0; i++)
+        {
+            var b = DropSonobuoy(type, deep, pts[i]);
+            if (b != null) dropped.Add(b);
+        }
+        return dropped;
+    }
+
+    /// <summary>Orders the MH-60R to maneuver to an optimal standoff release point &amp; heading for <paramref name="track"/> before dropping its Mk 54.</summary>
+    public bool OrderMk54Attack(RadarTrack track)
+    {
+        if (State != HeloState.Airborne || Mk54Ready <= 0 || track == null) return false;
+        DippingSonarDeployed = false;
+        PatrolBox = null;
+        PatrolCorners = null;
+        PendingSonobuoyDrops.Clear();
+        PendingMk54Track = track;
+        OrderedAltitude = Mathf.Min(OrderedAltitude, 65f);
+        LastAlert = $"Maneuvering for Mk 54 torpedo attack on {track.Name}.";
+        return true;
+    }
+
+    /// <summary>Queues a fly-and-drop sonobuoy mission; the MH-60R flies over each point and physically ejects each buoy.</summary>
+    public void OrderSonobuoyDrop(IReadOnlyList<Vector3> seaPoints, SonobuoyType type, bool deep)
+    {
+        if (!IsAirborne || Crashed || seaPoints == null || seaPoints.Count == 0 || SonobuoysRemaining <= 0) return;
+        DippingSonarDeployed = false;
+        PendingSonobuoyDrops.Clear();
+        PatrolBox = null;
+        PatrolCorners = null;
+        MoveWaypoints.Clear();
+        var ordered = Sonobuoy.OptimizeDropOrder(GlobalPosition, Forward, seaPoints, turnPenaltyM: 150f);
+        int n = Math.Min(ordered.Count, SonobuoysRemaining);
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 pt = ordered[i] with { Y = 0f };
+            PendingSonobuoyDrops.Add((pt, type, deep));
+            MoveWaypoints.Add(pt);
+        }
+        LastAlert = $"Inbound to drop {n} {(type == SonobuoyType.Dicass ? "DICASS" : "DIFAR")} ({(deep ? "DEEP" : "SHALLOW")}).";
+    }
+
     // ========================================================================= MAIN TICK
     public override void _Process(double delta)
     {
         float dt = (float)delta;
         if (State == HeloState.Crashed) return;
+
+        // Execute pending Mk 54 torpedo attack run: maneuver to optimal release standoff & heading, then drop
+        if (State == HeloState.Airborne && PendingMk54Track != null)
+        {
+            var t = PendingMk54Track;
+            bool stillHeld = TrackFiles.Of(Side).Contains(t);
+            if (!stillHeld || Mk54Ready <= 0)
+            {
+                PendingMk54Track = null;
+            }
+            else
+            {
+                Vector3 tgtEst = TrackFiles.EstimateNow(t) with { Y = 0f };
+                Vector3 leadPt = tgtEst + (t.Velocity with { Y = 0f }) * 12f;
+                Vector3 flat = GlobalPosition with { Y = 0f };
+                Vector3 toLead = leadPt - flat;
+                float dist = toLead.Length();
+
+                // Fly toward a release point ~450 m short of leadPt along approach line
+                Vector3 dir = dist > 10f ? toLead / dist : Forward;
+                Vector3 releasePt = dist > 500f ? leadPt - dir * 450f : leadPt;
+                MoveWaypoints.Clear();
+                MoveWaypoints.Add(releasePt);
+                OrderedAltitude = Mathf.Min(OrderedAltitude, 65f);
+
+                float desiredHdg = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(dir.X, -dir.Z)), 360f);
+                float hdgErr = Mathf.Abs(Mathf.Wrap(desiredHdg - HeadingDeg, -180f, 180f));
+                if (dist <= 780f && hdgErr <= 25f && GlobalPosition.Y <= 95f)
+                {
+                    PendingMk54Track = null;
+                    MoveWaypoints.Clear();
+                    DropMk54(t);
+                }
+            }
+        }
+
+        // Release queued sonobuoys directly over each drop point
+        if (State == HeloState.Airborne && PendingSonobuoyDrops.Count > 0 && SonobuoysRemaining > 0)
+        {
+            var next = PendingSonobuoyDrops[0];
+            Vector3 flat = GlobalPosition with { Y = 0f };
+            if (flat.DistanceTo(next.SeaPos) <= 130f)
+            {
+                PendingSonobuoyDrops.RemoveAt(0);
+                Node parent = World ?? GetParent();
+                if (parent != null && IsInstanceValid(parent))
+                {
+                    SonobuoysRemaining--;
+                    // Eject from port LAU-126/A pneumatic launcher
+                    Vector3 port = -GlobalBasis.X;
+                    Vector3 dropPos = GlobalPosition + port * 1.6f + Vector3.Down * 1.0f;
+                    Vector3 initVel = _vel * 0.35f + port * 3.5f + Vector3.Down * 5f;
+                    Sonobuoy.SpawnAirDropped(parent, Side, dropPos, initVel, next.Type, next.Deep, next.SeaPos);
+                    LastAlert = $"Ejected {(next.Type == SonobuoyType.Dicass ? "DICASS" : "DIFAR")} ({SonobuoysRemaining} left).";
+                }
+            }
+        }
 
         switch (State)
         {
@@ -1061,26 +1232,31 @@ public partial class Helicopter : Node3D
     private void StepSensors(float dt)
     {
         var radarSet = RadarSet;
+        var emcon = EmconController.Resolve(this);
         if (RadarEnabled && radarSet != null)
         {
             _scanTimer -= dt;
             if (_scanTimer <= 0f)
             {
                 _scanTimer = Mathf.Max(radarSet.ScanPeriod, 1f);
-                RadarScans++;
-                foreach (var echo in RadarEcho.All)
+                if (emcon == null || emcon.AllowsRadar(radarSet))
                 {
-                    if (echo == null || !IsInstanceValid(echo) || echo.RadarInvisible || echo.Body == null || echo.Body == HostShip) continue;
-                    if (echo.Body is Ship sh && (sh.Sunk || sh.Side == Side)) continue;
-                    Vector3 ePos = echo.Body.GlobalPosition;
-                    Vector3 delta = ePos - GlobalPosition;
-                    float range = delta.Length();
-                    if (range < radarSet.MinRange || range > radarSet.MaxRange * 1000f) continue;
-                    // Horizon check from helo altitude
-                    float horizon = 4120f * (Mathf.Sqrt(Mathf.Max(GlobalPosition.Y, 1f)) + Mathf.Sqrt(Mathf.Max(ePos.Y + 8f, 1f)));
-                    if (range > horizon) continue;
-                    var ret = new RadarReturn { Db = 18f, Range = range, CrossSection = 250f, Blocked = "" };
-                    TrackFiles.Report(Side, echo, ret, ePos, 28f, radarSet.ShortName, null, this);
+                    RadarScans++;
+                    foreach (var echo in RadarEcho.All)
+                    {
+                        if (echo == null || !IsInstanceValid(echo) || echo.RadarInvisible || echo.Body == null || echo.Body == HostShip) continue;
+                        if (echo.Body is Ship sh && (sh.Sunk || sh.Side == Side)) continue;
+                        Vector3 ePos = echo.Body.GlobalPosition;
+                        if (emcon != null && emcon.SectorBlankHalfWidthDeg > 0f && emcon.IsBearingBlanked(EmconRules.BearingDeg(GlobalPosition, ePos))) continue;
+                        Vector3 delta = ePos - GlobalPosition;
+                        float range = delta.Length();
+                        if (range < radarSet.MinRange || range > radarSet.MaxRange * 1000f) continue;
+                        // Horizon check from helo altitude
+                        float horizon = 4120f * (Mathf.Sqrt(Mathf.Max(GlobalPosition.Y, 1f)) + Mathf.Sqrt(Mathf.Max(ePos.Y + 8f, 1f)));
+                        if (range > horizon) continue;
+                        var ret = new RadarReturn { Db = 18f, Range = range, CrossSection = 250f, Blocked = "" };
+                        TrackFiles.Report(Side, echo, ret, ePos, 28f, radarSet.ShortName, null, this);
+                    }
                 }
             }
         }
@@ -1096,11 +1272,12 @@ public partial class Helicopter : Node3D
                     ? ResourceLoader.Load<SonarSettings>("res://sensors/sonar/sets/aqs22_dip.tres") : new SonarSettings();
                 var sRules = SonarRules.Load();
                 float dipDepth = sRules.ThermoclineDepthMeters + 25f; // dips below thermocline layer!
+                bool allowActiveDip = emcon == null || emcon.AllowsActiveSonar();
                 foreach (var se in SonarEcho.All)
                 {
                     if (se == null || !IsInstanceValid(se) || se.Body == null || se.Body.Sunk || se.Body.Side == Side) continue;
                     var res = SonarModel.Evaluate(
-                        GlobalPosition, dipDepth, Forward, 0f, true, _dipSonarSet,
+                        GlobalPosition, dipDepth, Forward, 0f, allowActiveDip, _dipSonarSet,
                         se.Body.GlobalPosition, se.DepthMeters, se.Body.Forward,
                         se.RadiatedNoiseDb(sRules), se.BaseTargetStrengthDb, se.ActivePinging, sRules);
                     if (!res.Detected) continue;
@@ -1112,21 +1289,46 @@ public partial class Helicopter : Node3D
             }
         }
 
-        // AN/AAS-44C FLIR: visually classifies nearby hostile tracks & aims turret
-        if (FlirEnabled && _flirTurret != null)
+        // AN/AAS-44C FLIR: passively sights & visually classifies all nearby hostile and neutral surface ships
+        if (FlirEnabled)
         {
-            Ship nearest = FindNearestHostileShip(Settings.FlirRange);
-            if (nearest != null)
+            var vRules = VisionRules.Load();
+            float flirBase = Settings?.FlirRange ?? 16000f;
+            float obsH = Mathf.Max(GlobalPosition.Y, 15f);
+            Ship nearestForTurret = null;
+            float bestDistSq = float.MaxValue;
+
+            foreach (var s in Ship.All)
             {
-                Vector3 localDir = GlobalTransform.AffineInverse() * nearest.GlobalPosition;
-                float yaw = Mathf.Atan2(-localDir.X, -localDir.Z);
-                _flirTurret.Rotation = new Vector3(0f, yaw, 0f);
-                var tr = TrackFiles.Find(Side, nearest);
-                if (tr != null && !tr.VisuallySighted)
+                if (s == null || !IsInstanceValid(s) || s.Sunk || s.Side == Side) continue;
+                if (Sight.IsDeepSubmerged(s)) continue;
+                float targetH = ShipVision.For(s)?.Settings?.Height ?? 12f;
+                SightBy by = Sight.EvaluateOpticalOrIr(vRules, GlobalPosition, obsH, s.GlobalPosition, targetH, flirBase, 12000f, s);
+                if (by == SightBy.None) continue;
+
+                float d2 = GlobalPosition.DistanceSquaredTo(s.GlobalPosition);
+                if (d2 < bestDistSq) { bestDistSq = d2; nearestForTurret = s; }
+
+                var tr = TrackFiles.Find(Side, s);
+                if (tr == null && s.GetNodeOrNull<RadarEcho>("RadarEcho") is { } re)
+                {
+                    var ret = new RadarReturn { Db = 28f, Range = Mathf.Sqrt(d2), CrossSection = 200f, Blocked = "" };
+                    TrackFiles.Report(Side, re, ret, s.GlobalPosition, 45f, by == SightBy.Infrared ? "AN/AAS-44C FLIR" : "VISUAL", null, this);
+                    tr = TrackFiles.Find(Side, s);
+                }
+                if (tr != null)
                 {
                     tr.VisuallySighted = true;
                     tr.TrackQuality = Mathf.Max(tr.TrackQuality, 13);
+                    Weapons.Doctrine.PidLedger.SyncFromSensors(Side, tr);
                 }
+            }
+
+            if (_flirTurret != null && nearestForTurret != null)
+            {
+                Vector3 localDir = GlobalTransform.AffineInverse() * nearestForTurret.GlobalPosition;
+                float yaw = Mathf.Atan2(-localDir.X, -localDir.Z);
+                _flirTurret.Rotation = new Vector3(0f, yaw, 0f);
             }
         }
     }
@@ -1144,10 +1346,33 @@ public partial class Helicopter : Node3D
             bool done = r.pos.Y <= 0f || r.t > 2.2f;
             if (!done && r.target != null && IsInstanceValid(r.target) && !r.target.Sunk)
             {
-                if (r.pos.DistanceTo(r.target.GlobalPosition + Vector3.Up * 3f) < Mathf.Max(r.target.Beam * 0.65f, 8f))
+                Vector3 seg = r.pos - r.prev;
+                float segLen = seg.Length();
+                Vector3 segDir = segLen > 1e-4f ? seg / segLen : r.vel.Normalized();
+                var probe = HullProbe.Ray(r.target, r.prev, segDir, Mathf.Max(segLen, 1f));
+                if (probe.Ok)
+                {
+                    if (World != null && IsInstanceValid(World))
+                        MgFx.Strike(World, probe.Point, probe.Normal);
+                    Ships.Hulls.DamageSystem.Kinetic(r.target, probe.Point, MgSettings.Warhead);
+                    ulong sid = r.target.GetInstanceId();
+                    int holes = _mgHolesPerShip.GetValueOrDefault(sid);
+                    if (holes < 18 && _rng.Randf() < 0.35f)
+                    {
+                        var spec = HoleSpec.Gun();
+                        spec.Name = "bullet"; spec.DiameterMin = 0.03f; spec.DiameterMax = 0.06f; spec.RadialC = 1.6f;
+                        spec.StreakMin = 0.3f; spec.StreakMax = 0.8f;
+                        spec.Glow = 0f; spec.Fire = 0f; spec.Smoke = 0f; spec.FireDuration = 0f;
+                        HoleDamage.Apply(r.target, probe, segDir, spec);
+                        _mgHolesPerShip[sid] = holes + 1;
+                    }
+                    done = true;
+                }
+                else if (r.pos.DistanceTo(r.target.GlobalPosition + Vector3.Up * 3f) < Mathf.Max(r.target.Beam * 0.55f, 6f))
                 {
                     if (World != null && IsInstanceValid(World))
                         MgFx.Strike(World, r.pos, Vector3.Up);
+                    Ships.Hulls.DamageSystem.Kinetic(r.target, r.pos, MgSettings.Warhead);
                     done = true;
                 }
             }
@@ -1212,7 +1437,9 @@ public partial class Helicopter : Node3D
         float bestD = maxRange * maxRange;
         foreach (var sh in Ship.All)
         {
-            if (sh == null || !IsInstanceValid(sh) || sh.Sunk || sh.Side == Side) continue;
+            if (sh == null || !IsInstanceValid(sh) || sh.Sunk || sh.Side == Side || sh.Side == Ships.Vision.VisionRules.NeutralSide) continue;
+            // Never fire M240D door machine gun at submerged submarines!
+            if (sh is Submarine sub && sub.CurrentDepthMeters > 4f) continue;
             float d2 = GlobalPosition.DistanceSquaredTo(sh.GlobalPosition);
             if (d2 < bestD) { bestD = d2; best = sh; }
         }

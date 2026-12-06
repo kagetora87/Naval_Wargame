@@ -20,6 +20,9 @@ namespace NavalWargame.Weapons;
 public partial class Missile : Node3D
 {
     public const float G = 9.81f;
+    /// <summary>Global missile launch/impact telemetry hooks for AAR and DoctrineGrader ROE tracking.</summary>
+    public static event Action<Missile> AnyLaunched;
+    public static event Action<Missile, Vector3, bool> AnyImpacted;
     public Ship Target;
     public readonly List<Vector3> Waypoints = new();
     public Water.Ocean Ocean;
@@ -125,7 +128,25 @@ public partial class Missile : Node3D
         if (track != null)
         {
             Vector3 from = IsInsideTree() ? GlobalPosition : _tubeStart;
-            ExpectedTargetPoint = NsmGuidance.PredictIntercept(from, TrackFiles.EstimateNow(track), track.Velocity, CruiseSpeed, MaxRange);
+            Vector3 trackNow = TrackFiles.EstimateNow(track);
+            if (Waypoints.Count > 0)
+            {
+                // Account for full waypoint route length when leading a moving target (critical for Fire-and-Forget Harpoon!)
+                Vector3 ip = trackNow with { Y = 0f };
+                float speed = Mathf.Max(CruiseSpeed, 50f);
+                float maxT = Mathf.Max(MaxRange / speed, 10f);
+                for (int iter = 0; iter < 3; iter++)
+                {
+                    float pathLen = Weapons.Strike.TotStrikePackage.ComputePathLengthM(from, Waypoints, ip);
+                    float leadT = Mathf.Clamp(pathLen / speed, 0f, maxT);
+                    ip = (trackNow with { Y = 0f }) + (track.Velocity with { Y = 0f }) * leadT;
+                }
+                ExpectedTargetPoint = ip;
+            }
+            else
+            {
+                ExpectedTargetPoint = NsmGuidance.PredictIntercept(from, trackNow, track.Velocity, CruiseSpeed, MaxRange);
+            }
         }
     }
 
@@ -367,6 +388,7 @@ public partial class Missile : Node3D
                 if (_sustGlow != null) _sustGlow.Emitting = true;
             }
         }
+        AnyLaunched?.Invoke(this);
     }
 
     private void SetWings(float deploy01)
@@ -562,7 +584,8 @@ public partial class Missile : Node3D
             Vector3 next = _wp + 1 < Waypoints.Count ? Waypoints[_wp + 1] : (Target != null || ExpectedTargetPoint != null ? homeOn : aim);
             Vector2 leg = new(next.X - aim.X, next.Z - aim.Z);
             float theta = to.Length() > 1f && leg.Length() > 1f ? to.AngleTo(leg) : 0f;
-            float aMax = 4f * G;
+            float wpCruiseG = Mathf.Max(Settings?.CruiseMaxG ?? 8f, 4f);
+            float aMax = wpCruiseG * G;
             float lead = Mathf.Min(Speed * Speed / aMax * Mathf.Tan(Mathf.Abs(theta) * 0.5f), 900f);
             if (to.Length() < Mathf.Max(lead, 60f)) _wp++;
         }
@@ -594,7 +617,9 @@ public partial class Missile : Node3D
             distT = new Vector2(tRef.X - pos.X, tRef.Z - pos.Z).Length();
         }
 
-        float aLimit = (_onLine ? 6f : 4f) * G;
+        float cruiseG = Mathf.Max(Settings?.CruiseMaxG ?? 8f, 4f);
+        float termG = Mathf.Max(Settings?.TerminalMaxG ?? 12f, cruiseG);
+        float aLimit = (terminal ? termG : cruiseG) * G;
         float aCmd;
         if (t < 0.5f)
             aCmd = 0f;                                         // hold the launch line while the missile clears the ship
@@ -602,40 +627,72 @@ public partial class Missile : Node3D
             aCmd = 0f;                                         // straight on along the line through the cloud
         else if (terminal && Target != null)
         {
-            // Predicted intercept point against the missile's normal-distributed hull aimpoint.
+            // Two-pass predicted intercept point against the missile's normal-distributed hull aimpoint.
             Vector3 tv = Target.Forward * Target.Speed;
-            Vector3 ip = TargetAimWorld(Target) + tv * (distT / Mathf.Max(Speed, 50f));
+            Vector3 aimPos = TargetAimWorld(Target);
+            float tgo = distT / Mathf.Max(Speed, 50f);
+            Vector3 ip = aimPos + tv * tgo;
+            tgo = new Vector2(ip.X - pos.X, ip.Z - pos.Z).Length() / Mathf.Max(Speed, 50f);
+            ip = aimPos + tv * tgo;
             Vector3 to = (ip - pos) with { Y = 0 };
             float err = Wrap(Mathf.Atan2(to.X, -to.Z) - _psi);
-            if (!_onLine && Mathf.Abs(err) < Mathf.DegToRad(1.2f) && Mathf.Abs(_aLat) < 0.6f * G) { _onLine = true; _lineT = t; }
-            if (!_onLine)
-                aCmd = err * Speed / 1.5f;                       // pursuit: one smooth constant-g turn onto the target
+            bool doWeave = Settings?.TerminalWeave ?? true;
+
+            if (!doWeave)
+            {
+                // Direct high-authority proportional navigation + intercept lead (Harpoon RGM-84D)
+                Vector3 los = (aimPos - pos) with { Y = 0 };
+                float losDist = los.Length();
+                float losRate = 0f;
+                if (losDist > 5f)
+                {
+                    Vector3 vRel = (tv - Velocity) with { Y = 0 };
+                    losRate = (-los.Z * vRel.X + los.X * vRel.Z) / (losDist * losDist);
+                }
+                float pnCmd = 4.0f * Speed * losRate;
+                float leadCmd = err * Speed / 0.65f;
+                aCmd = Mathf.Abs(err) > Mathf.DegToRad(8f) ? leadCmd : pnCmd + err * Speed / 1.2f;
+            }
             else
             {
-                // Cross-track tracking of the line to the intercept point, with a gentle weave as the commanded
-                // offset (15 m, 3.6 s period, ~4.5 g peak) that eases in over 2 s and fades out from 1.4 km to 400 m.
-                if (distT > 700f) { _lineU = to.Normalized(); _lineP = ip; }   // freeze the line close in (no jitter)
-                Vector3 u = _lineU;
-                Vector3 n = new Vector3(-u.Z, 0, u.X);          // right of the line
-                Vector3 rel = pos - _lineP;
-                float e = rel.Dot(n);
-                float eDot = Velocity.Dot(n);
-                float fade = Mathf.Clamp((distT - 400f) / 1000f, 0f, 1f);
-                float W(float tt) => 15f * Mathf.SmoothStep(0f, 1f, (tt - _lineT) / 2f) * fade
-                    * Mathf.Sin((tt - _lineT) * Mathf.Tau / 3.6f + Seed * 6.28f) * (0.75f + 0.25f * Mathf.Sin(tt * 0.7f + Seed * 3f));
-                const float h2 = 0.02f, wn = 1.2f, zeta = 0.95f;
-                float w0 = W(t), wd = (W(t + h2) - W(t - h2)) / (2 * h2), wdd = (W(t + h2) - 2 * w0 + W(t - h2)) / (h2 * h2);
-                float track = wn * wn * (w0 - e) + 2f * zeta * wn * (wd - eDot) + wdd;
-                aCmd = Mathf.Lerp(err * Speed / 1.5f, track, Mathf.SmoothStep(0f, 1f, (t - _lineT) / 1.5f));   // hand over gently
+                if (!_onLine && Mathf.Abs(err) < Mathf.DegToRad(1.5f) && Mathf.Abs(_aLat) < 1.2f * G && to.LengthSquared() > 1f)
+                {
+                    _onLine = true;
+                    _lineT = t;
+                    _lineU = to.Normalized();
+                    _lineP = ip;
+                }
+                if (!_onLine || distT < 380f)
+                {
+                    aCmd = err * Speed / 0.75f;                    // crisp intercept pursuit onto the target
+                }
+                else
+                {
+                    // Cross-track tracking of the live intercept line with an evasive weave (NSM)
+                    if (to.LengthSquared() > 1f) { _lineU = to.Normalized(); _lineP = ip; }
+                    Vector3 u = _lineU;
+                    Vector3 n = new Vector3(-u.Z, 0, u.X);         // right of the line
+                    Vector3 rel = pos - _lineP;
+                    float e = rel.Dot(n);
+                    float eDot = Velocity.Dot(n);
+                    float fade = Mathf.Clamp((distT - 400f) / 1000f, 0f, 1f);
+                    float W(float tt) => 15f * Mathf.SmoothStep(0f, 1f, (tt - _lineT) / 2f) * fade
+                        * Mathf.Sin((tt - _lineT) * Mathf.Tau / 3.6f + Seed * 6.28f) * (0.75f + 0.25f * Mathf.Sin(tt * 0.7f + Seed * 3f));
+                    const float h2 = 0.02f, wn = 1.2f, zeta = 0.95f;
+                    float w0 = W(t), wd = (W(t + h2) - W(t - h2)) / (2 * h2), wdd = (W(t + h2) - 2 * w0 + W(t - h2)) / (h2 * h2);
+                    float track = wn * wn * (w0 - e) + 2f * zeta * wn * (wd - eDot) + wdd;
+                    aCmd = Mathf.Lerp(err * Speed / 0.75f, track, Mathf.SmoothStep(0f, 1f, (t - _lineT) / 1.5f));
+                }
             }
         }
         else
         {
             float psiD = Mathf.Atan2(aim.X - pos.X, -(aim.Z - pos.Z));
-            aCmd = Wrap(psiD - _psi) * Speed / 1.2f;
+            aCmd = Wrap(psiD - _psi) * Speed / 0.95f;
         }
         aCmd = Mathf.Clamp(aCmd, -aLimit, aLimit);
-        _aLat = Mathf.MoveToward(_aLat, aCmd, aLimit / 0.6f * dt);       // jerk limit: g ramps in and out
+        float jerkTau = terminal ? 0.14f : 0.28f;
+        _aLat = Mathf.MoveToward(_aLat, aCmd, aLimit / jerkTau * dt);   // jerk limit: g ramps smoothly in and out
         _psi += _aLat / Mathf.Max(Speed, 30f) * dt;
 
         // Overland terrain-clearance -> sea-skimming descent for land-based launchers (NMESIS)
@@ -656,8 +713,11 @@ public partial class Missile : Node3D
         // vertical: pitch program in boost, then critically damped altitude hold (or Harpoon Pop-Up climb & dive)
         float h = pos.Y;
         float gammaCmd;
-        bool popUpActive = terminal && Target != null && TerminalProfile == MissileTerminalProfile.PopUp
-            && Settings != null && Settings.AllowPopUp && distT < Settings.PopUpStartDistance;
+        // Never initiate a fresh Pop-Up climb if already too close to the ship (< 1150 m) — stay sea-skimming into the hull!
+        bool canPopUp = terminal && Target != null && TerminalProfile == MissileTerminalProfile.PopUp
+            && Settings != null && Settings.AllowPopUp && distT < Settings.PopUpStartDistance
+            && (_popUpDiving || h > CruiseAlt + 12f || distT > 1150f);
+        bool popUpActive = canPopUp;
         if (_lure == DecoyState.Ditching)
             gammaCmd = Mathf.DegToRad(-12f);                     // fuel gone: nose over into the sea
         else if (_vlsPitchOver)
@@ -676,33 +736,33 @@ public partial class Missile : Node3D
         {
             float apex = Mathf.Max(Settings.PopUpApexHeight, 40f);
             // Begin pitch-over early enough to crest cleanly and dive onto the deck (never overfly!)
-            if (!_popUpDiving && (h >= apex * 0.78f || distT < Mathf.Max(Settings.PopUpStartDistance * 0.58f, 900f)))
+            if (!_popUpDiving && (h >= apex * 0.65f || distT < Mathf.Max(Settings.PopUpStartDistance * 0.65f, 1100f)))
                 _popUpDiving = true;
             if (!_popUpDiving)
-                gammaCmd = Mathf.Clamp(Mathf.Atan2(apex - h, Mathf.Max(distT * 0.30f, 180f)), Mathf.DegToRad(8f), Mathf.DegToRad(26f));
+                gammaCmd = Mathf.Clamp(Mathf.Atan2(apex - h, Mathf.Max(distT * 0.28f, 160f)), Mathf.DegToRad(10f), Mathf.DegToRad(26f));
             else
             {
-                // Track exact 3D elevation angle to the target's deck/superstructure (no artificial steep floor that splashes short!)
-                float targetY = Mathf.Clamp(_aimOffsetLocal.Y + 2f, 3.5f, 8f);
-                gammaCmd = Mathf.Clamp(Mathf.Atan2(targetY - h, Mathf.Max(distT, 20f)), Mathf.DegToRad(-42f), Mathf.DegToRad(2f));
+                // Track exact 3D elevation angle to the target's deck/superstructure with steep terminal authority
+                float targetY = Mathf.Clamp(_aimOffsetLocal.Y + 1.5f, 3.0f, 6.5f);
+                gammaCmd = Mathf.Clamp(Mathf.Atan2(targetY - h, Mathf.Max(distT, 10f)), Mathf.DegToRad(-52f), Mathf.DegToRad(0f));
             }
         }
         else
         {
             float hT = terminal && distT < 4500f ? TerminalAlt : CruiseAlt;
             if (terminal && Target != null && distT < 350f) hT = Mathf.Lerp(_aimOffsetLocal.Y, hT, distT / 350f);
-            // Smooth proportional flare during air-launch descent so high-altitude drops never undershoot into the sea
+            // Smooth proportional flare during air-launch descent; allow brisker post-boost settle from steep Mk 141 apex (>25 m)
             float maxDownDeg = Settings != null && h > Settings.AirDescentAbove
-                ? -Mathf.Lerp(5f, Settings.AirDescentMaxDive, Mathf.Clamp((h - Settings.AirDescentAbove) / 140f, 0f, 1f))
-                : -5f;
-            gammaCmd = Mathf.Clamp(Mathf.Atan2(hT - h, Speed * 2.5f), Mathf.DegToRad(maxDownDeg), Mathf.DegToRad(8f));
+                ? -Mathf.Lerp(10f, Settings.AirDescentMaxDive, Mathf.Clamp((h - Settings.AirDescentAbove) / 140f, 0f, 1f))
+                : h > 25f ? -10f : -5f;
+            gammaCmd = Mathf.Clamp(Mathf.Atan2(hT - h, Speed * (h > 25f ? 1.5f : 2.5f)), Mathf.DegToRad(maxDownDeg), Mathf.DegToRad(8f));
         }
         bool flaring = h < 180f && _gamma < Mathf.DegToRad(-4f) && gammaCmd > _gamma;
-        float gRate = (gammaCmd - _gamma) / (_vlsPitchOver ? 0.14f : popUpActive ? 0.16f : flaring ? 0.28f : 0.5f);
-        float gLimit = _vlsPitchOver ? 14f : popUpActive ? 11f : flaring ? 5f : gammaCmd > _gamma ? 2.5f : (t < SepTime ? 3f : 1.5f);
+        float gRate = (gammaCmd - _gamma) / (_vlsPitchOver ? 0.14f : popUpActive ? 0.10f : flaring ? 0.28f : 0.5f);
+        float gLimit = _vlsPitchOver ? 14f : popUpActive ? 16f : flaring ? 5f : gammaCmd > _gamma ? 2.5f : (t < SepTime ? 3f : 1.5f);
         float gRateMax = gLimit * G / Mathf.Max(Speed, 30f);
         gRate = Mathf.Clamp(gRate, -gRateMax, gRateMax);
-        _gammaRate = Mathf.MoveToward(_gammaRate, gRate, gRateMax / (popUpActive ? 0.12f : 0.35f) * dt);
+        _gammaRate = Mathf.MoveToward(_gammaRate, gRate, gRateMax / (popUpActive ? 0.08f : 0.35f) * dt);
         _gamma += _gammaRate * dt;
         _apex = Mathf.Max(_apex, h);
 
@@ -726,21 +786,28 @@ public partial class Missile : Node3D
         if (Phase == "cruise" && t < SepTime + 0.45f) SetWings((t - SepTime - 0.1f) / 0.3f);
         UpdateFx(dt);
 
-        // impact / water — check EVERY live ship (including friendlies & white shipping) so missiles never ghost through hulls!
+        // impact / water — swept segment check against EVERY live ship so high-speed diving missiles never step over hulls!
         if (Phase != "tube")
         {
+            float maxHitY = _popUpDiving ? 20f : 16f;
             foreach (var sh in Ship.All)
             {
                 if (sh == null || !IsInstanceValid(sh) || !sh.IsInsideTree() || sh.Sunk) continue;
                 if (sh == LauncherShip && Flown < 150f) continue;   // safe clearance off own launcher
-                Vector3 lp = sh.GlobalTransform.AffineInverse() * pos;
+                if (pos.DistanceSquaredTo(sh.GlobalPosition) > (sh.Length + 60f) * (sh.Length + 60f)) continue;
+                Transform3D inv = sh.GlobalTransform.AffineInverse();
                 float hb = sh.Beam * 0.5f, hl = sh.Length * 0.5f;
-                if (lp.Y < 16f && (lp.X * lp.X) / (hb * hb * 0.55f) + (lp.Z * lp.Z) / (hl * hl * 0.8f) < 1f)
+                for (int sub = 1; sub <= 4; sub++)
                 {
-                    StruckShip = sh;
-                    if (sh != Target) GD.Print($"{Settings?.ShortName ?? "Missile"} struck {sh.Name} (unintended/blocking hull!) t={t:0.00}");
-                    Finish(pos, Velocity.Normalized(), true);
-                    return;
+                    Vector3 sp = prevPos.Lerp(pos, sub * 0.25f);
+                    Vector3 lp = inv * sp;
+                    if (lp.Y < maxHitY && (lp.X * lp.X) / (hb * hb * 0.65f) + (lp.Z * lp.Z) / (hl * hl * 0.85f) < 1f)
+                    {
+                        StruckShip = sh;
+                        if (sh != Target) GD.Print($"{Settings?.ShortName ?? "Missile"} struck {sh.Name} (unintended/blocking hull!) t={t:0.00}");
+                        Finish(sp, Velocity.Normalized(), true);
+                        return;
+                    }
                 }
             }
         }
@@ -814,8 +881,8 @@ public partial class Missile : Node3D
         if (!_seekerOn)
         {
             // Keep seeker off until cruise, after planned waypoints, descended out of high-altitude air-drop,
-            // and past minimum arming distance; RBL enables within SeekerOnDistance, BOL after BolEnableDistance.
-            bool atCruiseAlt = pos.Y <= Mathf.Max(CruiseAlt * 5f, 45f);
+            // and past minimum arming distance; ship-launched missiles arm immediately on cruise regardless of boost apex.
+            bool atCruiseAlt = !_airDropped || pos.Y <= Mathf.Max(CruiseAlt * 5f, 65f);
             bool armed = !_trackCued || (Phase == "cruise" && _wp >= Waypoints.Count && atCruiseAlt && Flown >= 600f);
             if (LaunchMode == MissileLaunchMode.Bol)
             {
@@ -1040,6 +1107,7 @@ public partial class Missile : Node3D
             Fx.Fx.FreeAfter(e, 3f);
         }
         if (_flightSfx != null) { Sfx.Detach(_flightSfx, world); Sfx.FadeOut(_flightSfx, 0.12f); }
+        AnyImpacted?.Invoke(this, at, hit);
         Impact?.Invoke(this, at, dir, hit);
         QueueFree();
     }

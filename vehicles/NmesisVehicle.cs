@@ -28,9 +28,11 @@ public enum NmesisLauncherState
 /// </summary>
 public partial class NmesisVehicle : GroundVehicleBase
 {
-    public static readonly List<NmesisVehicle> All = new();
+    public static new readonly List<NmesisVehicle> All = new();
 
     public const string DefaultModelPath = "res://assets/vehicles/nmesis/nmesis.gltf";
+    public const string Yj83TelModelPath = "res://assets/vehicles/yj83_tel/yj83_tel.gltf";
+    public string ModelPathOverride = "";
     public const float ElevateAngleDeg = 35f;
     public const float ElevateDurationSec = 10.0f;
     public const float FlapOpenAngleDeg = -100f;
@@ -48,7 +50,11 @@ public partial class NmesisVehicle : GroundVehicleBase
     }
     public readonly List<TubeCell> Cells = new();
     public int ReadyCount => Cells.Count(c => !c.Fired);
+    public int ExpendedCount => Cells.Count - ReadyCount;
     public int MaxCells => Cells.Count;
+    public Eabo.EaboShootAndScoot ShootAndScoot { get; private set; }
+    /// <summary>Raised when an NSM salvo finishes launching (feeds <see cref="Eabo.EaboShootAndScoot"/>).</summary>
+    public event Action<NmesisVehicle> SalvoCompleted;
 
     private Node3D _nluElev;
     private AudioStreamPlayer3D _hydraulicSfx;
@@ -56,7 +62,7 @@ public partial class NmesisVehicle : GroundVehicleBase
     private bool _launching;
     private readonly Queue<Action> _pendingFires = new();
 
-    protected override bool CanDriveNow => !Destroyed && !_wantDeployed && !_launching && Elev01 <= 0.02f;
+    protected override bool CanDriveNow => !Destroyed && !Embarked && !_wantDeployed && !_launching && Elev01 <= 0.02f;
 
     public string MissionStatus => LauncherState switch
     {
@@ -81,24 +87,25 @@ public partial class NmesisVehicle : GroundVehicleBase
         return cmd != null && distMeters <= JltvVehicle.CommandRangeMeters;
     }
 
-    public override void _EnterTree() { if (!All.Contains(this)) All.Add(this); }
-    public override void _ExitTree() { All.Remove(this); }
+    public override void _EnterTree() { base._EnterTree(); if (!All.Contains(this)) All.Add(this); }
+    public override void _ExitTree() { All.Remove(this); base._ExitTree(); }
 
     public override void _Ready()
     {
-        if (ResourceLoader.Exists(DefaultModelPath) && GD.Load<PackedScene>(DefaultModelPath) is PackedScene ps)
+        string modelPath = !string.IsNullOrEmpty(ModelPathOverride) ? ModelPathOverride : DefaultModelPath;
+        if (ResourceLoader.Exists(modelPath) && GD.Load<PackedScene>(modelPath) is PackedScene ps)
         {
             var model = ps.Instantiate<Node3D>();
             AddChild(model);
             BindChassisNodes(model);
 
             _nluElev = model.FindChild("NLU_Elev", true, false) as Node3D;
-            for (int k = 1; k <= 2; k++)
+            for (int k = 1; k <= 3; k++)
             {
-                var mouth = model.FindChild($"NSM_{k}", true, false) as Node3D;
+                var mouth = (model.FindChild($"NSM_{k}", true, false) ?? model.FindChild($"Missile_Spawn_{k}", true, false)) as Node3D;
                 var round = model.FindChild($"NSM_Round_{k}", true, false) as Node3D;
-                var cover = model.FindChild($"NSM_Cover_{k}", true, false) as Node3D;
-                var rear = model.FindChild($"NSM_Rear_{k}", true, false) as Node3D;
+                var cover = (model.FindChild($"NSM_Cover_{k}", true, false) ?? model.FindChild($"Canister_Cap_{k}", true, false)) as Node3D;
+                var rear = (model.FindChild($"NSM_Rear_{k}", true, false) ?? model.FindChild($"Backblast_{k}", true, false)) as Node3D;
                 if (mouth != null)
                 {
                     Cells.Add(new TubeCell
@@ -113,8 +120,43 @@ public partial class NmesisVehicle : GroundVehicleBase
                 }
             }
         }
+        if (Cells.Count == 0)
+        {
+            for (int k = 1; k <= 2; k++)
+                Cells.Add(new TubeCell { Index = k, Mouth = this, CoverRest = Basis.Identity });
+        }
+        ShootAndScoot = Eabo.EaboShootAndScoot.For(this);
         SetupHydraulicAudio();
         AlignToTerrain();
+    }
+
+    /// <summary>Reloads one expended NSM canister at a Depot or Pier. Returns true if a canister was reloaded.</summary>
+    public bool ReloadOneCanister()
+    {
+        foreach (var c in Cells)
+        {
+            if (!c.Fired) continue;
+            c.Fired = false;
+            if (c.Round != null && IsInstanceValid(c.Round)) c.Round.Visible = true;
+            if (c.Cover != null && IsInstanceValid(c.Cover)) c.Cover.Basis = c.CoverRest;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Marks up to <paramref name="count"/> canisters as expended (for EABO tests/scenarios).</summary>
+    public int ExpendCanisters(int count)
+    {
+        int n = 0;
+        foreach (var c in Cells)
+        {
+            if (n >= count) break;
+            if (c.Fired) continue;
+            c.Fired = true;
+            if (c.Round != null && IsInstanceValid(c.Round)) c.Round.Visible = false;
+            n++;
+        }
+        return n;
     }
 
     private void SetupHydraulicAudio()
@@ -253,6 +295,7 @@ public partial class NmesisVehicle : GroundVehicleBase
         _launching = false;
         LauncherState = NmesisLauncherState.Ready;
         LastAlert = $"NSM salvo complete ({ReadyCount}/{MaxCells} remaining).";
+        SalvoCompleted?.Invoke(this);
     }
 
     private async Task FireCellAsync(

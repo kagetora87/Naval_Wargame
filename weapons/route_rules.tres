@@ -6,7 +6,7 @@
 script = ExtResource("1")
 DisplayName = "Missile route warnings"
 PlanningSpeed = 290.0
-CruiseTurnG = 4.0
+CruiseTurnG = 8.0
 SharpTurnAngle = 130.0
 TurnRoomShare = 0.92
 MinLegLength = 50.0

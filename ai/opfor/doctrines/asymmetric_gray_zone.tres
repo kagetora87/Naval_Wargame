@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="OpforRules" format=3]
+
+[ext_resource type="Script" path="res://ai/opfor/OpforRules.cs" id="1_qpc2s"]
+
+[resource]
+script = ExtResource("1_qpc2s")
+DisplayName = "OpFor Doctrine · Asymmetric Gray Zone"
+Doctrine = 2
+FirmMinTq = 6
+MinStrikeSalvoRatio = 0.9
+LobInvestigateRangeKm = 26.0
+ShadowRangeKm = 12.0
+MilitiaRelayIntervalSec = 2.5
+MilitiaRelayErrorM = 250.0
+RedLaunchEmconRangeKm = 55.0
+SaturationFactor = 1.05
+PrecursorArrivalOffsetSec = -18.0
+PrecursorWaveCount = 8
+MultiAxisDoglegKm = 7.0
+StrikeReplanCooldownSec = 55.0
+CounterBatterySalvoCount = 4
+CounterBatteryCooldownSec = 30.0
+FinisherSalvoMultiplier = 0.45

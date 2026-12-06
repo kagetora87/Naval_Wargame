@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="AamSettings" format=3]
+
+[ext_resource type="Script" path="res://weapons/aam/AamSettings.cs" id="1_261dk"]
+
+[resource]
+script = ExtResource("1_261dk")
+DisplayName = "AAM · PL-12 MRAAM"
+ShortName = "PL-12"
+PitbullRangeM = 14000.0
+SeekerConeHalfDeg = 40.0
+EccmGrade = 0.62
+ModelPath = "res://assets/weapons/pl12/pl12.gltf"
+BoostDurationSec = 6.0
+BoostDeltaVMps = 850.0
+SustainDurationSec = 10.0
+SustainDeltaVMps = 420.0
+MaxSpeedMps = 1250.0
+BaseDragCoeff = 4.2e-05
+MaxG = 30.0
+TurnEnergyBleedPer10GSq = 13.0
+MaxFlightTimeSec = 120.0
+KillRadiusM = 22.0
+RmaxRefKm = 90.0
+NezRefKm = 36.0
+SeekerKind = 1
+RequiresMidcourseDatalink = true
+MinInterceptSpeedMps = 260.0

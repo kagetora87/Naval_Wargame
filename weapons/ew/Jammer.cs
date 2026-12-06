@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using Godot;
+using NavalWargame.Sensors.Emcon;
 using NavalWargame.Ships;
 using NavalWargame.Ships.Hulls;
+using NavalWargame.Weapons.Doctrine;
 
 namespace NavalWargame.Weapons.Ew;
 
@@ -16,15 +18,17 @@ public partial class Jammer : Node3D
     /// <summary>Switched on (the player's order).</summary>
     [Export] public bool Active = true;
 
-    public JammerSettings Settings => JammerSettings.Load(SettingsPath);
+    /// <summary>Optional in-memory settings override (tests); falls back to <see cref="SettingsPath"/>.</summary>
+    public JammerSettings SettingsOverride;
+    public JammerSettings Settings => SettingsOverride ?? JammerSettings.Load(SettingsPath);
     public Ship Ship => GetParent() as Ship;
 
     internal static readonly List<Jammer> All = new();
 
-    public override void _EnterTree() => All.Add(this);
-    public override void _ExitTree() => All.Remove(this);
+    public override void _EnterTree() { All.Add(this); EmitterRegistry.Invalidate(); }
+    public override void _ExitTree() { All.Remove(this); EmitterRegistry.Invalidate(); }
 
-    /// <summary>Jamming now: switched on, settings found, ship afloat and its system up.</summary>
+    /// <summary>Jamming now: switched on, settings found, ship afloat, its system up, and permitted by EMCON.</summary>
     public bool Working
     {
         get
@@ -32,7 +36,15 @@ public partial class Jammer : Node3D
             var s = Settings;
             if (!Active || s == null) return false;
             var ship = Ship;
-            if (ship != null && (ship.Sunk || (s.SystemName != "" && !DamageSystem.IsUp(ship, s.SystemName)))) return false;
+            if (ship != null && (ship.Sunk || !ship.AecmPowerAvailable || (s.SystemName != "" && !DamageSystem.IsUp(ship, s.SystemName)))) return false;
+            Node3D owner = (Node3D)ship ?? GetParent() as Node3D;
+            var emcon = EmconController.Resolve(owner);
+            if (emcon != null)
+            {
+                var doc = ship != null ? ShipDoctrineController.Find(ship) : null;
+                bool reactiveOverride = doc != null && doc.DoctrineActive && doc.AecmTriggeredNow;
+                if (!emcon.AllowsJammer(reactiveOverride)) return false;
+            }
             return true;
         }
     }
@@ -52,6 +64,11 @@ public static class Ew
             var s = j.Settings;
             if (!s.Works(band) || j.GlobalPosition.DistanceTo(sensorAt) > s.Range) continue;
             sum += Mathf.Max(s.Strength, 0f);
+        }
+        foreach (var pod in Aircraft.Bvr.StandoffEwPod.All)
+        {
+            if (!GodotObject.IsInstanceValid(pod)) continue;
+            sum += pod.StrengthOn(sensorAt, band, ownShip);
         }
         return sum;
     }

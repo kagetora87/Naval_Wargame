@@ -63,7 +63,10 @@ public partial class OceanTest
         if (_ramTarget == null) return;
         _ramTarget.Enabled = !_ramTarget.Enabled;
         if (_chaffTarget != null) _chaffTarget.Enabled = _ramTarget.Enabled;
-        GD.Print($"Target ship point defence {(_ramTarget.Enabled ? "ON" : "OFF")}");
+        foreach (var sh in Ship.All)
+            if (sh != null && IsInstanceValid(sh) && sh.Side != 0 && sh.GetNodeOrNull<Weapons.Nulka.NulkaLauncher>("NulkaLauncher") is { } nl)
+                nl.Enabled = _ramTarget.Enabled;
+        GD.Print($"Target ship point defence (SeaRAM/Chaff/Nulka) {(_ramTarget.Enabled ? "ON" : "OFF")}");
     }
 
     private string RamHud() =>

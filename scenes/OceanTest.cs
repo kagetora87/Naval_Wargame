@@ -38,6 +38,15 @@ public partial class OceanTest : Node3D
     private static readonly HashSet<int> Ddg51Slots = new() { 0, 1, 3, 6, 7 };
     private bool _ddg51;
 
+    private enum AppMode
+    {
+        MainMenu,
+        DevelopmentSandbox,
+        ScenarioPlay,
+        StandaloneMapEditor,
+        StandaloneScenarioEditor,
+    }
+
     private Ocean _ocean;
     private TerrainWorld _islands;
     private WakeSystem _wakes;
@@ -45,6 +54,14 @@ public partial class OceanTest : Node3D
     private DirectionalLight3D _sun;
     private Label _hud;
     private Ui.Tactical.TacticalHud _tacticalHud;
+    private Ui.Menu.MainMenuOverlay _mainMenu;
+    private CanvasLayer _standaloneMapEditorLayer;
+    private Ui.Scenarios.IslandMapEditorPanel _standaloneMapEditor;
+    private CanvasLayer _standaloneScenarioEditorLayer;
+    private Ui.Scenarios.ScenarioEditor _standaloneScenarioEditor;
+    private AppMode _appMode = AppMode.DevelopmentSandbox;
+    private bool _devSandboxActive;
+    private float _menuOrbitYawDeg = 215f;
     private readonly List<Ship> _ships = new();
     private Submarine _virginiaSub, _redSub;
     private Weapons.NsmLauncher _virginiaVls;
@@ -92,100 +109,22 @@ public partial class OceanTest : Node3D
         _wakes = new WakeSystem { Ocean = _ocean };
         AddChild(_wakes);
 
-        _ddg51 = OS.GetCmdlineUserArgs().Any(a => a == "--ddg51" || a == "--capture-ddg51" || a == "--fps-ddg51");
-        for (int si = 0; si < ShipSpecs.Length; si++)
-        {
-            float[] spec = ShipSpecs[si];
-            var s = new Ship
-            {
-                Position = new Vector3(spec[0], 0f, spec[1]),
-                HeadingDeg = spec[2], Length = spec[3], Beam = spec[4], Speed = spec[5],
-                Ocean = _ocean, Islands = _islands,
-            };
-            if (Ddg51Slots.Contains(si))
-            {
-                // Arleigh Burke Flight IIA (Blender model, tools/blender/ddg51), the default for the destroyer/frigate slots
-                s.ModelPath = "res://assets/ships/ddg51/ddg51.gltf";
-                s.Length = 155.3f; s.Beam = 20.1f; s.Draft = 6.6f;
-            }
-            if (si == Lcs2Index)
-            {
-                // Independence-class LCS 2 (Blender model, tools/blender/lcs2). Wake beam = centre hull + outriggers at the waterline.
-                s.ModelPath = "res://assets/ships/lcs2/lcs2.gltf";
-                s.Metal = Weapons.Damage.HullMetal.Aluminium;      // Independence class: all-aluminium hull
-                s.Length = 127.4f; s.Beam = 22f; s.Draft = 4.5f; s.Speed = 12f;
-            }
-            // damage rules (ships/hulls): the LCS 2 has its own hull class, the placeholder hulls share one
-            s.HullClassPath = si == Lcs2Index ? "res://ships/hulls/lcs2/lcs2_hull.tres" : "res://ships/hulls/placeholder_warship/placeholder_warship_hull.tres";
-            // handling rules (ships/mobility): top speed, acceleration, turn circle, sea-state penalty
-            s.MobilityPath = si == Lcs2Index ? "res://ships/mobility/lcs2_mobility.tres" : "res://ships/mobility/placeholder_warship_mobility.tres";
-            // fog of war (ships/vision): what the ship sees and how easily it is seen. All on the player's side here.
-            s.VisionPath = si == Lcs2Index ? "res://ships/vision/classes/lcs2_vision.tres" : "res://ships/vision/classes/placeholder_warship_vision.tres";
-            // radar (sensors/radar): the class's radars and its echo; track files only, no weapon reads them
-            s.RadarPath = si == Lcs2Index ? "res://sensors/radar/classes/lcs2_radar.tres" : "res://sensors/radar/classes/placeholder_warship_radar.tres";
-            AddChild(s);
-            s.Prewarm(80f);
-            _wakes.AddShip(s);
-            _ships.Add(s);
+        string[] args = OS.GetCmdlineUserArgs();
+        _ddg51 = args.Any(a => a == "--ddg51" || a == "--capture-ddg51" || a == "--fps-ddg51");
+        bool captureTheaterUi = args.Contains("--capture") && args.Contains("theater_moc_ui");
+        bool captureAirWingUi = args.Contains("--capture") && args.Contains("air_wing_ato_ui");
+        bool captureOpordUi = args.Contains("--capture") && args.Contains("opord_briefing_ui");
+        bool captureEditorUi = args.Contains("--capture") && args.Contains("scenario_editor_ui");
+        bool captureMapEditorUi = args.Contains("--capture") && args.Contains("island_map_editor_ui");
+        bool captureMainMenuUi = args.Contains("--capture") && args.Contains("main_menu_ui");
+        bool hasAutomationArg = args.Any(a =>
+            a.StartsWith("--capture") || a.StartsWith("--fps") || a == "--flythrough" || a == "--tree-clip" || a.EndsWith("-selftest"));
+        bool startOnMainMenu = !hasAutomationArg || captureMainMenuUi;
 
-            // Embark an MH-60R Seahawk in the hangar of LCS-2 and DDG-51 destroyers
-            if (si == Lcs2Index || Ddg51Slots.Contains(si))
-            {
-                var helo = new Aircraft.Helicopter
-                {
-                    Name = si == Lcs2Index ? "MH-60R (LCS 2)" : $"MH-60R (DDG-{si + 1})",
-                    HostShip = s,
-                    World = this,
-                    Side = s.Side,
-                    HangarBay = 0,
-                };
-                s.EmbarkedHelos.Add(helo);
-                AddChild(helo);
-            }
-            // Fit 24x RIM-174 SM-6 Standard ERAM in the forward Mk 41 VLS + 2x reusable Mk 15 Phalanx CIWS Block 1B on every DDG-51!
-            if (Ddg51Slots.Contains(si))
-            {
-                var sm6Vls = new Weapons.Sm6.Sm6VlsLauncher
-                {
-                    Name = "Sm6Vls",
-                    Ship = s,
-                    World = this,
-                    CellCount = 24,
-                    SettingsPath = Weapons.Sm6.Sm6Settings.DefaultPath,
-                };
-                s.AddChild(sm6Vls);
+        if (!startOnMainMenu)
+            SpawnDevelopmentSandbox();
 
-                s.AddChild(new Weapons.Ciws.CiwsMount
-                {
-                    Name = "CiwsFwd",
-                    Ship = s,
-                    World = this,
-                    MountNodeName = "CIWS_Fwd",
-                    RestBearingDeg = 0f,
-                    MaxTrainHalfArcDeg = 128f,
-                });
-                s.AddChild(new Weapons.Ciws.CiwsMount
-                {
-                    Name = "CiwsAft",
-                    Ship = s,
-                    World = this,
-                    MountNodeName = "CIWS_Aft",
-                    RestBearingDeg = 180f,
-                    MaxTrainHalfArcDeg = 122f,
-                });
-            }
-        }
-
-        SetupNsm();
-        SetupLightMissile();
-        SetupGun();
-        SetupCrew();
-        SetupPointDefence();
-        SetupChaff();
-        SetupSubmarines();
-        SetupNmesisBattery();
-
-        _hud = new Label { Position = new Vector2(16, 12) };
+        _hud = new Label { Position = new Vector2(16, 12), Visible = !startOnMainMenu };
         _hud.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.9f));
         _hud.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.7f));
         _hud.AddThemeConstantOverride("outline_size", 4);
@@ -193,18 +132,38 @@ public partial class OceanTest : Node3D
         layer.AddChild(_hud);
         AddChild(layer);
 
-        string[] args = OS.GetCmdlineUserArgs();
-        bool interactive = !args.Any(a => a.StartsWith("--capture") || a.StartsWith("--fps") || a == "--flythrough" || a == "--tree-clip");
+        bool interactive = captureTheaterUi || captureAirWingUi || captureOpordUi || captureEditorUi || captureMapEditorUi || captureMainMenuUi || !hasAutomationArg;
         if (interactive)
         {
             _tacticalHud = new Ui.Tactical.TacticalHud
             {
                 Name = "TacticalHud",
                 CameraRig = _rig,
-                FindNsmLauncher = sh => sh == _ships[Lcs2Index] ? _nsm : sh == _harpoonShip ? _harpoon : sh == _virginiaSub ? _virginiaVls : null,
+                FindNsmLauncher = sh => sh == null || !IsInstanceValid(sh) ? null
+                    : (Lcs2Index < _ships.Count && sh == _ships[Lcs2Index] && IsInstanceValid(_nsm)) ? _nsm
+                    : (sh == _harpoonShip && IsInstanceValid(_harpoon)) ? _harpoon
+                    : (sh == _virginiaSub && IsInstanceValid(_virginiaVls)) ? _virginiaVls
+                    : sh.GetNodeOrNull<Weapons.NsmLauncher>("NsmLauncher")
+                      ?? sh.GetNodeOrNull<Weapons.NsmLauncher>("TomahawkVls")
+                      ?? sh.GetChildren().OfType<Weapons.NsmLauncher>().FirstOrDefault(),
             };
+            _tacticalHud.ScenarioLaunchRequested += (path, def, mode, preHHourPause) =>
+                LaunchScenarioDefinition(def, mode);
+            _tacticalHud.MainMenuRequested += EnterMainMenu;
             AddChild(_tacticalHud);
-            _tacticalHud.SelectOwnShip(_ships[Lcs2Index]);
+            _tacticalHud.ScenarioEditor.RegenerateMapRequested += RegenerateIslands;
+            if (_ships.Count > Lcs2Index)
+                _tacticalHud.SelectOwnShip(_ships[Lcs2Index]);
+
+            BuildMainMenuAndStandaloneEditors();
+
+            if (startOnMainMenu)
+                EnterMainMenu();
+            else
+            {
+                _mainMenu?.HideMenu();
+                _appMode = AppMode.DevelopmentSandbox;
+            }
         }
         if (args.Contains("--fps-spray"))
         {
@@ -285,6 +244,36 @@ public partial class OceanTest : Node3D
             _hud.Visible = false;
             Callable.From(() => { _ = RunLcs2Capture(); }).CallDeferred();
         }
+        else if (captureTheaterUi)
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunTheaterMocUiCapture(); }).CallDeferred();
+        }
+        else if (captureAirWingUi)
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunAirWingAtoUiCapture(); }).CallDeferred();
+        }
+        else if (captureOpordUi)
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunOpordBriefingUiCapture(); }).CallDeferred();
+        }
+        else if (captureEditorUi)
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunScenarioEditorUiCapture(); }).CallDeferred();
+        }
+        else if (captureMapEditorUi)
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunIslandMapEditorUiCapture(); }).CallDeferred();
+        }
+        else if (captureMainMenuUi)
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunMainMenuUiCapture(); }).CallDeferred();
+        }
         else if (args.Contains("--capture"))
         {
             _hud.Visible = false;
@@ -343,6 +332,12 @@ public partial class OceanTest : Node3D
     public override void _Process(double delta)
     {
         if (_rig == null) return;
+        if (_appMode == AppMode.MainMenu)
+        {
+            _menuOrbitYawDeg = (_menuOrbitYawDeg + (float)delta * 2.8f) % 360f;
+            Vector3 focus = GetPrimaryIslandAnchor();
+            _rig.SetView(focus, _menuOrbitYawDeg, 2600f, -24f);
+        }
         if (_flythrough) UpdateFlythrough((float)delta);
         _wakes.Focus = _rig.Focus;
         _wakes.Coverage = Mathf.Clamp(_rig.Distance * 3f, 1500f, 12000f);
@@ -358,6 +353,7 @@ public partial class OceanTest : Node3D
     public override void _UnhandledInput(InputEvent @event)
     {
         if (NavalWargame.Dev.Tuning.TuningScreen.HasKeys) return;   // keys belong to the Tuning screen (F1)
+        if (_appMode != AppMode.DevelopmentSandbox) return;
         // F3 cycles the ocean debug view: normal / raw wake texture / final foam.
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F3 })
             SetDebugView((_debugView + 1) % 3);
@@ -1011,5 +1007,804 @@ public partial class OceanTest : Node3D
 
         Vector3 bPos = bestRoad.Points[midIdx];
         GD.Print($"NMESIS Battery (3 launchers + JLTV-CMD) deployed on far island road '{bestRoad.From} -> {bestRoad.To}' at ({bPos.X:0}, {bPos.Y:0}, {bPos.Z:0})");
+    }
+
+    private async System.Threading.Tasks.Task RunTheaterMocUiCapture()
+    {
+        for (int i = 0; i < 6; i++)
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        // Populate live SATVUL constellation for MOC dashboard countdowns
+        var sched = Sensors.Satvul.OrbitalScheduler.Current;
+        if (sched == null)
+        {
+            sched = new Sensors.Satvul.OrbitalScheduler { Name = "OrbitalScheduler" };
+            AddChild(sched);
+        }
+        sched.SpawnDefaultConstellation();
+
+        // Assign a WSM zone to any friendly submarine in scene (or spawn one near the fleet)
+        Submarine sub = Submarine.AllSubs.FirstOrDefault(s => s != null && IsInstanceValid(s) && s.Side == 0);
+        if (sub != null && sub.Comms != null)
+        {
+            Vector3 sp = sub.GlobalPosition;
+            sub.Comms.AssignZone(Ships.Wsm.WsmZone.Create("WSM-ALPHA", new Rect2(sp.X - 1800f, sp.Z - 1800f, 3600f, 3600f)));
+        }
+
+        // Assign an OPTASK BarrierPatrol so the barrier overlay is visible
+        Ship lead = _ships.Count > Ddg51Index ? _ships[Ddg51Index] : _ships.FirstOrDefault();
+        if (lead != null && IsInstanceValid(lead))
+        {
+            Vector3 p = lead.GlobalPosition;
+            lead.AssignOptask(Ships.Orders.OptaskOrder.BarrierPatrol(p + new Vector3(-2200f, 0f, -600f), p + new Vector3(2200f, 0f, -600f), 16f));
+            _tacticalHud?.SelectOwnShip(lead);
+        }
+
+        if (_tacticalHud != null)
+        {
+            _tacticalHud.Overlay.Display.ShowTheaterLayer = true;
+            _tacticalHud.MocDashboard.Visible = true;
+            _tacticalHud.MocDashboard.RefreshNow();
+        }
+
+        // Frame the fleet & nearby island COG sites from high tactical RTS altitude
+        if (_rig != null && lead != null)
+        {
+            Vector3 focus = lead.GlobalPosition with { Y = 0f };
+            _rig.Camera.GlobalPosition = focus + new Vector3(0f, 2600f, 3200f);
+            _rig.Camera.LookAt(focus + new Vector3(0f, 0f, -800f), Vector3.Up);
+        }
+
+        for (int i = 0; i < 8; i++)
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        DirAccess.MakeDirRecursiveAbsolute("user://captures");
+        string outPath = "user://captures/theater_moc_ui.png";
+        var img = GetViewport().GetTexture().GetImage();
+        img.SavePng(outPath);
+        GD.Print($"CAPTURE SAVED: {ProjectSettings.GlobalizePath(outPath)} ({img.GetWidth()}x{img.GetHeight()})");
+        GameQuit.Request(GetTree(), 0);
+    }
+
+    private async System.Threading.Tasks.Task RunAirWingAtoUiCapture()
+    {
+        for (int i = 0; i < 6; i++)
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        var prevWindDir = World.Wind.Direction;
+        var prevWindSpd = World.Wind.Speed;
+        World.Wind.Direction = Vector2.Right;
+        World.Wind.Speed = 8.0f;
+
+        var ato = Aircraft.Ato.AtoScheduler.Current;
+        if (ato == null)
+        {
+            ato = new Aircraft.Ato.AtoScheduler { Name = "AtoScheduler", World = this };
+            AddChild(ato);
+        }
+
+        // Attach an EMALS carrier AirbaseController to the lead Blue ship for Deck Strip verification
+        Ship lead = _ships.Count > Ddg51Index ? _ships[Ddg51Index] : _ships.FirstOrDefault();
+        if (lead != null && IsInstanceValid(lead))
+        {
+            lead.HeadingDeg = 270f;
+            lead.Rotation = new Vector3(0f, -Mathf.DegToRad(270f), 0f);
+            lead.Speed = 18f * Ships.Mobility.MobilitySettings.Knot;
+
+            var carrierAb = Aircraft.Airbase.AirbaseController.CreateCarrier(
+                lead, Aircraft.Airbase.AirbaseKind.CatobarEmalsCarrier, world: this);
+            var aew1 = carrierAb.AddAircraft(
+                Aircraft.Airbase.SquadronEntry.FromLoadout(Aircraft.Loadouts.AircraftLoadout.AewCecRelayPath, "AEW_1"),
+                spotImmediately: true);
+            var aew2 = carrierAb.AddAircraft(
+                Aircraft.Airbase.SquadronEntry.FromLoadout(Aircraft.Loadouts.AircraftLoadout.AewCecRelayPath, "AEW_2"),
+                spotImmediately: true);
+            var cap1 = carrierAb.AddAircraft(
+                Aircraft.Airbase.SquadronEntry.FromLoadout(Aircraft.Loadouts.AircraftLoadout.J11BarcapPath, "ALERT5_1"),
+                spotImmediately: true);
+            var cap2 = carrierAb.AddAircraft(
+                Aircraft.Airbase.SquadronEntry.FromLoadout(Aircraft.Loadouts.AircraftLoadout.J11BarcapPath, "ALERT5_2"),
+                spotImmediately: true);
+            cap1.Alert5 = true;
+            cap2.Alert5 = true;
+
+            Vector3 p = lead.GlobalPosition with { Y = 0f };
+            var aewMission = new Aircraft.Ato.AtoMission
+            {
+                Id = "ATO-M01",
+                Name = "Fleet CEC Hub",
+                Side = 0,
+                Kind = Aircraft.Ato.AtoMissionKind.AewCecOrbit,
+                OrbitAnchorA = p + new Vector3(-1600f, 3500f, -900f),
+                OrbitAnchorB = p + new Vector3(-200f, 3500f, -900f),
+                OrbitAltitudeM = 3500f,
+                KeepContinuous = true,
+            };
+            aewMission.AssignedAirbases.Add(carrierAb);
+            ato.AddMission(aewMission);
+
+            var capMission = new Aircraft.Ato.AtoMission
+            {
+                Id = "ATO-M02",
+                Name = "North BARCAP",
+                Side = 0,
+                Kind = Aircraft.Ato.AtoMissionKind.BarcapStation,
+                OrbitAnchorA = p + new Vector3(300f, 6000f, -1500f),
+                OrbitAnchorB = p + new Vector3(1700f, 6000f, -1500f),
+                OrbitAltitudeM = 6000f,
+                KeepContinuous = true,
+            };
+            capMission.AssignedAirbases.Add(carrierAb);
+            ato.AddMission(capMission);
+
+            var aarMission = new Aircraft.Ato.AtoMission
+            {
+                Id = "ATO-M03",
+                Name = "Tanker Track",
+                Side = 0,
+                Kind = Aircraft.Ato.AtoMissionKind.TankerTrack,
+                OrbitAnchorA = p + new Vector3(-1500f, 4500f, 700f),
+                OrbitAnchorB = p + new Vector3(-100f, 4500f, 700f),
+                OrbitAltitudeM = 4500f,
+                KeepContinuous = true,
+            };
+            aarMission.AssignedAirbases.Add(carrierAb);
+            ato.AddMission(aarMission);
+
+            // Live StandoffEwPod wedge so NtdsOverlay renders directional EW corridor
+            var ewPod = new Aircraft.Bvr.StandoffEwPod
+            {
+                Name = "CaptureEwPod",
+                SideOverride = 0,
+                Active = true,
+                BeamHalfWidthDeg = 22f,
+                AimAzimuthDeg = 45f,
+                MaxRangeM = 2200f,
+                Position = p + new Vector3(-100f, 400f, 400f),
+            };
+            AddChild(ewPod);
+
+            _tacticalHud?.SelectOwnShip(lead);
+        }
+
+        if (_tacticalHud != null)
+        {
+            _tacticalHud.Overlay.Display.ShowTheaterLayer = true;
+            _tacticalHud.MocDashboard.Visible = true;
+            _tacticalHud.MocDashboard.RefreshNow();
+            _tacticalHud.AtoBoard.Visible = true;
+            _tacticalHud.AtoBoard.RefreshNow();
+        }
+
+        if (_rig != null && lead != null)
+        {
+            Vector3 focus = lead.GlobalPosition with { Y = 0f };
+            _rig.Camera.GlobalPosition = focus + new Vector3(0f, 4600f, 5200f);
+            _rig.Camera.LookAt(focus + new Vector3(0f, 0f, -400f), Vector3.Up);
+        }
+
+        for (int i = 0; i < 10; i++)
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        DirAccess.MakeDirRecursiveAbsolute("user://captures");
+        string outPath = "user://captures/air_wing_ato_ui.png";
+        var img = GetViewport().GetTexture().GetImage();
+        img.SavePng(outPath);
+        GD.Print($"CAPTURE SAVED: {ProjectSettings.GlobalizePath(outPath)} ({img.GetWidth()}x{img.GetHeight()})");
+
+        World.Wind.Direction = prevWindDir;
+        World.Wind.Speed = prevWindSpd;
+        GameQuit.Request(GetTree(), 0);
+    }
+
+    private async System.Threading.Tasks.Task RunOpordBriefingUiCapture()
+    {
+        DirAccess.MakeDirRecursiveAbsolute("user://captures");
+        for (int i = 0; i < 6; i++)
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        if (_tacticalHud != null)
+        {
+            // 1. Scenario Browser (all 5 curriculum scenarios + mode toggle + BRIEFING button)
+            _tacticalHud.ScenarioBrowser.Visible = true;
+            _tacticalHud.ScenarioBrowser.RefreshCatalog();
+            if (_tacticalHud.ScenarioBrowser.Entries.Count >= 5)
+                _tacticalHud.ScenarioBrowser.SelectIndex(4);
+            for (int i = 0; i < 8; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            SaveUiCapture("user://captures/opord_briefing_ui_browser.png");
+
+            // 2. OPORD Briefing Room (Capstone scenario, all 4 tabs)
+            var capstone = World.Scenarios.ScenarioDefinition.LoadFromFile("res://scenarios/05_joint_maritime_campaign.json")
+                ?? new World.Scenarios.ScenarioDefinition();
+            _tacticalHud.ScenarioBrowser.Visible = false;
+            _tacticalHud.OpordBriefing.SetScenario("res://scenarios/05_joint_maritime_campaign.json", capstone, World.Campaign.CampaignMode.CompressedOperational);
+            _tacticalHud.OpordBriefing.Visible = true;
+
+            _tacticalHud.OpordBriefing.SelectTab(0);
+            for (int i = 0; i < 8; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            SaveUiCapture("user://captures/opord_briefing_ui.png");
+
+            _tacticalHud.OpordBriefing.SelectTab(1);
+            for (int i = 0; i < 6; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            SaveUiCapture("user://captures/opord_briefing_ui_env.png");
+
+            _tacticalHud.OpordBriefing.SelectTab(2);
+            for (int i = 0; i < 6; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            SaveUiCapture("user://captures/opord_briefing_ui_roe.png");
+
+            _tacticalHud.OpordBriefing.SelectTab(3);
+            for (int i = 0; i < 6; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            SaveUiCapture("user://captures/opord_briefing_ui_oob.png");
+
+            // 3. Post-Mission War-College AAR Debrief Screen
+            _tacticalHud.OpordBriefing.Visible = false;
+            var sampleEval = new World.Scenarios.ObjectiveEvaluator();
+            sampleEval.Initialize(capstone.Objectives, System.Array.Empty<World.Scenarios.TrackedUnitRef>());
+            foreach (var st in sampleEval.States)
+            {
+                st.Status = World.Scenarios.ObjectiveStatus.Completed;
+                st.Progress01 = 1f;
+                st.StatusDetail = "Objective accomplished";
+            }
+            sampleEval.FinalizeMission();
+            var sampleReport = World.Scenarios.DoctrineGrader.Evaluate(new World.Scenarios.DoctrineMetrics
+            {
+                MissionResult = World.Scenarios.MissionResult.Victory,
+                ObjectivesTotal = capstone.Objectives.Count,
+                ObjectivesCompleted = capstone.Objectives.Count,
+                CompletedWeight = 5.5f,
+                TotalWeight = 5.5f,
+                ShotsAtNeutral = 0,
+                NeutralCasualties = 0,
+                ShotsAtUnverifiedUnknownUnderTight = 0,
+                Sm6Expended = 8,
+                NsmExpended = 4,
+                ThreatsNeutralized = 9,
+                SatvulEnabled = true,
+                SatvulPassSamples = 3,
+                SatvulEmissionViolations = 0,
+                BlueUnitsInitial = 9,
+                BlueUnitsLost = 0,
+                ClfInitial = 1,
+                ClfLost = 0,
+            });
+            _tacticalHud.ShowDebrief(capstone, sampleEval, sampleReport, 1485.0);
+            for (int i = 0; i < 8; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            SaveUiCapture("user://captures/opord_briefing_ui_debrief.png");
+            sampleEval.Free();
+        }
+
+        GameQuit.Request(GetTree(), 0);
+    }
+
+    private void ClearSandboxForScenario(bool scenarioGeneratesTerrain)
+    {
+        if (World.Scenarios.ScenarioRuntime.Current != null && IsInstanceValid(World.Scenarios.ScenarioRuntime.Current))
+        {
+            var prevRt = World.Scenarios.ScenarioRuntime.Current;
+            prevRt.GetParent()?.RemoveChild(prevRt);
+            prevRt.Free();
+        }
+
+        // Clear legacy OceanTest sandbox units so only the launched scenario's forces exist
+        var toFree = new List<Node>();
+        foreach (var sh in Ship.All.ToArray()) if (sh != null && IsInstanceValid(sh)) toFree.Add(sh);
+        foreach (var ac in Aircraft.Aircraft.All.ToArray()) if (ac != null && IsInstanceValid(ac)) toFree.Add(ac);
+        foreach (var h in Aircraft.Helicopter.All.ToArray()) if (h != null && IsInstanceValid(h)) toFree.Add(h);
+        foreach (var gv in Vehicles.GroundVehicleBase.All.ToArray()) if (gv != null && IsInstanceValid(gv)) toFree.Add(gv);
+        foreach (var fr in World.Theater.FixedRadarSite.All.ToArray()) if (fr != null && IsInstanceValid(fr)) toFree.Add(fr);
+        foreach (var mf in Weapons.Mines.MineField.All.ToArray()) if (mf != null && IsInstanceValid(mf)) toFree.Add(mf);
+        foreach (var ab in Aircraft.Airbase.AirbaseController.All.ToArray()) if (ab != null && IsInstanceValid(ab)) toFree.Add(ab);
+        if (_nsm != null && IsInstanceValid(_nsm)) toFree.Add(_nsm);
+        if (_harpoon != null && IsInstanceValid(_harpoon)) toFree.Add(_harpoon);
+        if (_virginiaVls != null && IsInstanceValid(_virginiaVls)) toFree.Add(_virginiaVls);
+
+        foreach (var n in toFree.Distinct())
+        {
+            if (IsInstanceValid(n))
+            {
+                n.GetParent()?.RemoveChild(n);
+                n.Free();
+            }
+        }
+
+        _ships.Clear();
+        _nsm = null;
+        _harpoon = null;
+        _nsmTarget = null;
+        _harpoonShip = null;
+        _p8 = null;
+        _virginiaSub = null;
+        _virginiaVls = null;
+        _lm = null;
+        _devSandboxActive = false;
+        _tacticalHud?.SelectOwnShip(null);
+        _tacticalHud?.SelectTrack(null);
+
+        if (scenarioGeneratesTerrain && _islands != null && IsInstanceValid(_islands))
+        {
+            _islands.Visible = false;
+            _islands.ProcessMode = ProcessModeEnum.Disabled;
+        }
+    }
+
+    private void SaveUiCapture(string outPath)
+    {
+        var img = GetViewport().GetTexture().GetImage();
+        img.SavePng(outPath);
+        GD.Print($"CAPTURE SAVED: {ProjectSettings.GlobalizePath(outPath)} ({img.GetWidth()}x{img.GetHeight()})");
+    }
+
+    private async System.Threading.Tasks.Task RunScenarioEditorUiCapture()
+    {
+        DirAccess.MakeDirRecursiveAbsolute("user://captures");
+        for (int i = 0; i < 6; i++)
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        if (_tacticalHud != null)
+        {
+            _tacticalHud.OwnShipConsole.Visible = false;
+            _tacticalHud.MocDashboard.Visible = false;
+            if (_rig != null)
+            {
+                _rig.Camera.GlobalPosition = new Vector3(0f, 3800f, 4400f);
+                _rig.Camera.LookAt(new Vector3(0f, 0f, -600f), Vector3.Up);
+            }
+
+            var ed = _tacticalHud.ScenarioEditor;
+            ed.Camera = _rig?.Camera;
+            ed.NewScenario("strait_flashpoint", "Strait Flashpoint · Custom OOB");
+            ed.PlaceUnit(0, "ddg51", new Vector3(-700f, 0f, 400f), 10f, "DDG-51 BURKE");
+            ed.PlaceUnit(0, "lcs2", new Vector3(350f, 0f, 750f), 355f, "LCS-2 INDEP");
+            ed.PlaceUnit(1, "houbei", new Vector3(-400f, 0f, -1500f), 175f, "HOUBEI-2201");
+            ed.PlaceUnit(1, "houbei", new Vector3(600f, 0f, -1700f), 185f, "HOUBEI-2204");
+            ed.PlaceUnit(2, "cargo_ship", new Vector3(-1300f, 0f, -450f), 90f, "MV PACIFIC");
+            ed.PlaceMinefield(1, Weapons.Mines.MineKind.Influence, new Vector3(100f, 0f, -950f), 1400f, 500f, 10, "North-Barrier");
+            ed.AddObjective(World.Scenarios.ObjectiveKind.SurviveUnit, 0, "DDG-51 BURKE", "Preserve DDG-51 BURKE");
+            ed.AddObjective(World.Scenarios.ObjectiveKind.DestroyUnitOrClass, 1, "houbei", "Neutralize Red Houbei SAG", requiredCount: 2);
+            ed.Visible = true;
+
+            ed.SelectInspectorTab(0);
+            for (int i = 0; i < 8; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            SaveUiCapture("user://captures/scenario_editor_ui.png");
+
+            ed.SelectInspectorTab(1);
+            for (int i = 0; i < 6; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            SaveUiCapture("user://captures/scenario_editor_ui_ruleset.png");
+
+            ed.SelectInspectorTab(2);
+            for (int i = 0; i < 6; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            SaveUiCapture("user://captures/scenario_editor_ui_opord.png");
+        }
+
+        GameQuit.Request(GetTree(), 0);
+    }
+
+    private async System.Threading.Tasks.Task RunIslandMapEditorUiCapture()
+    {
+        DirAccess.MakeDirRecursiveAbsolute("user://captures");
+        DirAccess.MakeDirRecursiveAbsolute("res://captures");
+        for (int i = 0; i < 6; i++)
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        if (_tacticalHud != null && _islands?.Gen != null)
+        {
+            _tacticalHud.OwnShipConsole.Visible = false;
+            _tacticalHud.MocDashboard.Visible = false;
+
+            var baseSite = _islands.Gen.Sites.FirstOrDefault(s => s.Landmass == 0 && s.Kind == World.TerrainGenerator.SiteKind.Base)
+                ?? _islands.Gen.Sites.FirstOrDefault();
+            Vector2 anchorXZ = baseSite?.Pos ?? new Vector2(-8000f, 0f);
+            float baseH = Mathf.Max(_islands.HeightAt(anchorXZ), 14f);
+
+            var ed = _tacticalHud.ScenarioEditor;
+            ed.Camera = _rig?.Camera;
+            ed.NewScenario("island_base_showcase", "Island Base · Custom Map");
+            ed.Visible = true;
+            ed.SetMapEditorMode(true);
+
+            var mapEd = ed.MapEditorPanel;
+            mapEd.ResetLayout(_islands.Gen.Seed, "capture_island_base");
+            mapEd.BindContext(_islands, _rig?.Camera, ed.Draft);
+
+            // Stamp a Munitions & Fuel Depot + EABO Missile Battery connected by a dragged AsphaltRoad
+            Vector3 depotPos = new(anchorXZ.X - 95f, baseH, anchorXZ.Y - 40f);
+            Vector3 batteryPos = new(anchorXZ.X + 85f, baseH, anchorXZ.Y + 40f);
+            mapEd.StampCompoundAt(World.Editor.CompoundStamps.MunitionsDepotId, depotPos, 0f, 0, "Alpha_Depot");
+            mapEd.StampCompoundAt(World.Editor.CompoundStamps.EaboBatteryId, batteryPos, 0f, 0, "Alpha_EABO");
+            mapEd.CommitNetworkDrag(World.Editor.NetworkKind.AsphaltRoad, depotPos + new Vector3(0f, 0f, 4f), batteryPos - new Vector3(0f, 0f, 35f), snap15Override: false);
+
+            // Show MILITARY tab with 80x80 visual thumbnail cards + live translucent green ghost preview
+            mapEd.SelectTab(Ui.Scenarios.IslandMapEditorPanel.PaletteTab.Military);
+            mapEd.SelectToolById("mil_helipad");
+            mapEd.SetGhostPreviewAt(new Vector3(anchorXZ.X + 10f, baseH, anchorXZ.Y - 10f), 15f);
+
+            if (_rig != null)
+            {
+                Vector3 lookTarget = new(anchorXZ.X - 10f, baseH, anchorXZ.Y);
+                _rig.SetView(lookTarget, 225f, 340f);
+            }
+
+            await mapEd.EnsureVisibleThumbnailsAsync();
+            for (int i = 0; i < 8; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            SaveUiCapture("user://captures/island_map_editor_ui.png");
+            SaveUiCapture("res://captures/island_map_editor_ui.png");
+        }
+
+        GameQuit.Request(GetTree(), 0);
+    }
+
+    // =========================================================================
+    // Main Menu, Development Sandbox, & Standalone Editor Instances
+    // =========================================================================
+
+    private void SpawnDevelopmentSandbox()
+    {
+        if (_devSandboxActive) return;
+        _devSandboxActive = true;
+
+        EnsureIslandsActive();
+
+        for (int si = 0; si < ShipSpecs.Length; si++)
+        {
+            float[] spec = ShipSpecs[si];
+            var s = new Ship
+            {
+                Position = new Vector3(spec[0], 0f, spec[1]),
+                HeadingDeg = spec[2], Length = spec[3], Beam = spec[4], Speed = spec[5],
+                Ocean = _ocean, Islands = _islands,
+            };
+            if (Ddg51Slots.Contains(si))
+            {
+                s.ModelPath = "res://assets/ships/ddg51/ddg51.gltf";
+                s.Length = 155.3f; s.Beam = 20.1f; s.Draft = 6.6f;
+            }
+            if (si == Lcs2Index)
+            {
+                s.ModelPath = "res://assets/ships/lcs2/lcs2.gltf";
+                s.Metal = Weapons.Damage.HullMetal.Aluminium;
+                s.Length = 127.4f; s.Beam = 22f; s.Draft = 4.5f; s.Speed = 12f;
+            }
+            s.HullClassPath = si == Lcs2Index ? "res://ships/hulls/lcs2/lcs2_hull.tres" : "res://ships/hulls/placeholder_warship/placeholder_warship_hull.tres";
+            s.MobilityPath = si == Lcs2Index ? "res://ships/mobility/lcs2_mobility.tres" : "res://ships/mobility/placeholder_warship_mobility.tres";
+            s.VisionPath = si == Lcs2Index ? "res://ships/vision/classes/lcs2_vision.tres" : "res://ships/vision/classes/placeholder_warship_vision.tres";
+            s.RadarPath = si == Lcs2Index ? "res://sensors/radar/classes/lcs2_radar.tres" : "res://sensors/radar/classes/placeholder_warship_radar.tres";
+            AddChild(s);
+            s.Prewarm(80f);
+            _wakes.AddShip(s);
+            _ships.Add(s);
+
+            if (si == Lcs2Index || Ddg51Slots.Contains(si))
+            {
+                var helo = new Aircraft.Helicopter
+                {
+                    Name = si == Lcs2Index ? "MH-60R (LCS 2)" : $"MH-60R (DDG-{si + 1})",
+                    HostShip = s,
+                    World = this,
+                    Side = s.Side,
+                    HangarBay = 0,
+                };
+                s.EmbarkedHelos.Add(helo);
+                AddChild(helo);
+            }
+            if (Ddg51Slots.Contains(si))
+            {
+                var sm6Vls = new Weapons.Sm6.Sm6VlsLauncher
+                {
+                    Name = "Sm6Vls",
+                    Ship = s,
+                    World = this,
+                    CellCount = 24,
+                    SettingsPath = Weapons.Sm6.Sm6Settings.DefaultPath,
+                };
+                s.AddChild(sm6Vls);
+
+                s.AddChild(new Weapons.Ciws.CiwsMount
+                {
+                    Name = "CiwsFwd",
+                    Ship = s,
+                    World = this,
+                    MountNodeName = "CIWS_Fwd",
+                    RestBearingDeg = 0f,
+                    MaxTrainHalfArcDeg = 128f,
+                });
+                s.AddChild(new Weapons.Ciws.CiwsMount
+                {
+                    Name = "CiwsAft",
+                    Ship = s,
+                    World = this,
+                    MountNodeName = "CIWS_Aft",
+                    RestBearingDeg = 180f,
+                    MaxTrainHalfArcDeg = 122f,
+                });
+            }
+        }
+
+        SetupNsm();
+        SetupLightMissile();
+        SetupGun();
+        SetupCrew();
+        SetupPointDefence();
+        SetupChaff();
+        SetupSubmarines();
+        SetupNmesisBattery();
+    }
+
+    private void BuildMainMenuAndStandaloneEditors()
+    {
+        // 1. Dedicated Standalone Map Editor Instance
+        _standaloneMapEditorLayer = new CanvasLayer { Name = "StandaloneMapEditorLayer", Layer = 30, Visible = false };
+        _standaloneMapEditor = new Ui.Scenarios.IslandMapEditorPanel { Name = "StandaloneMapEditor" };
+        _standaloneMapEditorLayer.AddChild(_standaloneMapEditor);
+        AddChild(_standaloneMapEditorLayer);
+        _standaloneMapEditor.SetStandaloneMode(true);
+        _standaloneMapEditor.LoadMapSeedRequested += seed =>
+        {
+            RegenerateIslands(seed);
+            _standaloneMapEditor.BindContext(_islands, _rig?.Camera, null);
+            FramePrimaryIsland();
+        };
+        _standaloneMapEditor.MainMenuRequested += EnterMainMenu;
+
+        // 2. Dedicated Standalone Scenario Editor Instance
+        _standaloneScenarioEditorLayer = new CanvasLayer { Name = "StandaloneScenarioEditorLayer", Layer = 30, Visible = false };
+        _standaloneScenarioEditor = new Ui.Scenarios.ScenarioEditor { Name = "StandaloneScenarioEditor", StandaloneMode = true };
+        _standaloneScenarioEditorLayer.AddChild(_standaloneScenarioEditor);
+        AddChild(_standaloneScenarioEditorLayer);
+        _standaloneScenarioEditor.RegenerateMapRequested += seed =>
+        {
+            RegenerateIslands(seed);
+            FramePrimaryIsland();
+        };
+        _standaloneScenarioEditor.PlayScenarioRequested += (path, def) =>
+        {
+            _standaloneScenarioEditorLayer.Visible = false;
+            _standaloneScenarioEditor.Visible = false;
+            LaunchScenarioDefinition(def, def?.Ruleset?.CampaignMode ?? World.Campaign.CampaignMode.CompressedOperational);
+        };
+        _standaloneScenarioEditor.MainMenuRequested += EnterMainMenu;
+
+        // 3. Main Menu Overlay over the Live Procedural Map
+        _mainMenu = new Ui.Menu.MainMenuOverlay { Name = "MainMenuOverlay" };
+        AddChild(_mainMenu);
+
+        _mainMenu.NewCampaignRequested += () =>
+        {
+            _appMode = AppMode.ScenarioPlay;
+            if (_tacticalHud != null)
+            {
+                _tacticalHud.Visible = true;
+                _tacticalHud.ScenarioBrowser.Visible = true;
+                _tacticalHud.ScenarioBrowser.RefreshCatalog();
+            }
+        };
+        _mainMenu.NewScenarioBrowserRequested += () =>
+        {
+            _appMode = AppMode.ScenarioPlay;
+            if (_tacticalHud != null)
+            {
+                _tacticalHud.Visible = true;
+                _tacticalHud.ScenarioBrowser.Visible = true;
+                _tacticalHud.ScenarioBrowser.RefreshCatalog();
+            }
+        };
+        _mainMenu.NewCustomSkirmishRequested += seed =>
+        {
+            RegenerateIslands(seed);
+            OpenStandaloneScenarioEditor(seed);
+        };
+        _mainMenu.DevelopmentScenarioRequested += LaunchDevelopmentSandbox;
+        _mainMenu.LoadScenarioFileRequested += path =>
+        {
+            var def = World.Scenarios.ScenarioDefinition.LoadFromFile(path);
+            if (def != null)
+                LaunchScenarioDefinition(def, def.Ruleset?.CampaignMode ?? World.Campaign.CampaignMode.CompressedOperational);
+            else
+                EnterMainMenu();
+        };
+        _mainMenu.LoadLayoutFileRequested += path =>
+        {
+            OpenStandaloneMapEditor(path);
+        };
+        _mainMenu.OpenMapEditorRequested += () => OpenStandaloneMapEditor();
+        _mainMenu.OpenScenarioEditorRequested += () => OpenStandaloneScenarioEditor();
+        _mainMenu.SettingsApplied += settings =>
+        {
+            if (_islands != null && IsInstanceValid(_islands))
+            {
+                var trees = _islands.GetNodeOrNull<Node3D>("Trees");
+                if (trees != null) trees.Visible = settings.TreesEnabled;
+            }
+        };
+    }
+
+    private void EnterMainMenu()
+    {
+        GetTree().Paused = false;
+        ClearSandboxForScenario(scenarioGeneratesTerrain: false);
+        EnsureIslandsActive();
+
+        _appMode = AppMode.MainMenu;
+        if (_hud != null) _hud.Visible = false;
+        if (_tacticalHud != null)
+        {
+            _tacticalHud.Visible = false;
+            _tacticalHud.ScenarioBrowser.Visible = false;
+            _tacticalHud.ScenarioEditor.Visible = false;
+            _tacticalHud.OpordBriefing.Visible = false;
+            _tacticalHud.AarDebrief.Visible = false;
+            _tacticalHud.PreHHourBanner.Visible = false;
+        }
+        if (_standaloneMapEditorLayer != null) _standaloneMapEditorLayer.Visible = false;
+        if (_standaloneScenarioEditorLayer != null) _standaloneScenarioEditorLayer.Visible = false;
+        if (_standaloneScenarioEditor != null) _standaloneScenarioEditor.Visible = false;
+        _standaloneMapEditor?.DropTool();
+        _mainMenu?.ShowMenu();
+    }
+
+    private void LaunchDevelopmentSandbox()
+    {
+        ClearSandboxForScenario(scenarioGeneratesTerrain: false);
+        EnsureIslandsActive();
+        SpawnDevelopmentSandbox();
+
+        _appMode = AppMode.DevelopmentSandbox;
+        _mainMenu?.HideMenu();
+        if (_standaloneMapEditorLayer != null) _standaloneMapEditorLayer.Visible = false;
+        if (_standaloneScenarioEditorLayer != null) _standaloneScenarioEditorLayer.Visible = false;
+        if (_hud != null) _hud.Visible = true;
+        if (_tacticalHud != null)
+        {
+            _tacticalHud.Visible = true;
+            if (_ships.Count > Lcs2Index)
+                _tacticalHud.SelectOwnShip(_ships[Lcs2Index]);
+        }
+        _rig?.SetView(new Vector3(-250, 0, 0), 205f, 900f);
+    }
+
+    private void LaunchScenarioDefinition(World.Scenarios.ScenarioDefinition def, World.Campaign.CampaignMode mode)
+    {
+        if (def == null) return;
+        ClearSandboxForScenario(def.Environment?.GenerateTerrain ?? true);
+        _appMode = AppMode.ScenarioPlay;
+        _mainMenu?.HideMenu();
+        if (_hud != null) _hud.Visible = false;
+        if (_tacticalHud != null) _tacticalHud.Visible = true;
+
+        var rt = World.Scenarios.ScenarioLoader.LoadFromDefinition(def, this, new World.Scenarios.ScenarioLoadOptions
+        {
+            Ocean = _ocean,
+            Camera = _rig,
+            Wakes = _wakes,
+            CampaignModeOverride = mode,
+        });
+        var firstBlue = rt?.TrackedUnits.Select(u => u.Node).OfType<Ship>().FirstOrDefault(s => s.Side == 0);
+        if (firstBlue != null)
+        {
+            _tacticalHud?.SelectOwnShip(firstBlue);
+            _rig?.SetView(firstBlue.GlobalPosition with { Y = 0f }, 205f, 1800f);
+        }
+    }
+
+    private void OpenStandaloneMapEditor(string layoutPath = null)
+    {
+        ClearSandboxForScenario(scenarioGeneratesTerrain: false);
+        EnsureIslandsActive();
+        _appMode = AppMode.StandaloneMapEditor;
+        _mainMenu?.HideMenu();
+        if (_hud != null) _hud.Visible = false;
+        if (_tacticalHud != null) _tacticalHud.Visible = false;
+        if (_standaloneScenarioEditorLayer != null) _standaloneScenarioEditorLayer.Visible = false;
+
+        if (_standaloneMapEditorLayer != null && _standaloneMapEditor != null)
+        {
+            _standaloneMapEditorLayer.Visible = true;
+            _standaloneMapEditor.Visible = true;
+            _standaloneMapEditor.SetStandaloneMode(true);
+            _standaloneMapEditor.BindContext(_islands, _rig?.Camera, null);
+
+            if (!string.IsNullOrWhiteSpace(layoutPath))
+            {
+                var loaded = World.Editor.IslandLayoutLoader.LoadFromFile(layoutPath);
+                if (loaded != null)
+                {
+                    if (_islands?.Gen == null || _islands.Gen.Seed != loaded.BaseMapSeed)
+                        RegenerateIslands(loaded.BaseMapSeed);
+                    World.Editor.IslandLayoutLoader.ApplyLayout(loaded, _islands, this, instantiateVisuals: true, bindControllers: true);
+                    _standaloneMapEditor.BindContext(_islands, _rig?.Camera, null);
+                }
+            }
+            Callable.From(() => { _ = _standaloneMapEditor.EnsureVisibleThumbnailsAsync(); }).CallDeferred();
+        }
+        FramePrimaryIsland();
+    }
+
+    private void OpenStandaloneScenarioEditor(int? seedOverride = null)
+    {
+        ClearSandboxForScenario(scenarioGeneratesTerrain: false);
+        EnsureIslandsActive();
+        _appMode = AppMode.StandaloneScenarioEditor;
+        _mainMenu?.HideMenu();
+        if (_hud != null) _hud.Visible = false;
+        if (_tacticalHud != null) _tacticalHud.Visible = false;
+        if (_standaloneMapEditorLayer != null) _standaloneMapEditorLayer.Visible = false;
+
+        if (_standaloneScenarioEditorLayer != null && _standaloneScenarioEditor != null)
+        {
+            _standaloneScenarioEditorLayer.Visible = true;
+            _standaloneScenarioEditor.Camera = _rig?.Camera;
+            _standaloneScenarioEditor.NewScenario();
+            if (seedOverride.HasValue)
+                _standaloneScenarioEditor.Draft.Environment.MapSeed = seedOverride.Value;
+            _standaloneScenarioEditor.Visible = true;
+        }
+        _rig?.SetView(GetPrimaryIslandAnchor(), 205f, 3800f, -34f);
+    }
+
+    private void EnsureIslandsActive()
+    {
+        if (_islands != null && IsInstanceValid(_islands))
+        {
+            _islands.Visible = true;
+            _islands.ProcessMode = ProcessModeEnum.Inherit;
+            RebindOceanToIslands();
+        }
+    }
+
+    private void RegenerateIslands(int seed)
+    {
+        if (_islands == null || !IsInstanceValid(_islands)) return;
+        EnsureIslandsActive();
+        _islands.Generate(seed);
+        _islands.BuildMesh(_rig?.Camera);
+        RebindOceanToIslands();
+    }
+
+    private void RebindOceanToIslands()
+    {
+        if (_ocean?.Material == null || _islands == null || !IsInstanceValid(_islands)) return;
+        _ocean.Material.SetShaderParameter("terrain_height", _islands.HeightTexture);
+        _ocean.Material.SetShaderParameter("shore_distance", _islands.ShoreTexture);
+        _ocean.Material.SetShaderParameter("terrain_rect", _islands.Rect);
+    }
+
+    private Vector3 GetPrimaryIslandAnchor()
+    {
+        if (_islands?.Gen?.Sites != null && _islands.Gen.Sites.Count > 0)
+        {
+            var site = _islands.Gen.Sites.FirstOrDefault(s => s.Landmass == 0 && s.Kind == World.TerrainGenerator.SiteKind.Base)
+                ?? _islands.Gen.Sites[0];
+            float y = Mathf.Max(_islands.HeightAt(site.Pos), 12f);
+            return new Vector3(site.Pos.X, y, site.Pos.Y);
+        }
+        return new Vector3(-250f, 15f, 0f);
+    }
+
+    private void FramePrimaryIsland()
+    {
+        _rig?.SetView(GetPrimaryIslandAnchor(), 220f, 650f, -32f);
+    }
+
+    private async System.Threading.Tasks.Task RunMainMenuUiCapture()
+    {
+        DirAccess.MakeDirRecursiveAbsolute("user://captures");
+        DirAccess.MakeDirRecursiveAbsolute("res://captures");
+        for (int i = 0; i < 10; i++)
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        SaveUiCapture("user://captures/main_menu_ui.png");
+        SaveUiCapture("res://captures/main_menu_ui.png");
+        GameQuit.Request(GetTree(), 0);
     }
 }

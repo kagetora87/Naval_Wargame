@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Godot;
 using NavalWargame.Ships;
 using NavalWargame.Weapons.Doctrine;
+using NavalWargame.Weapons.Ew;
 using F = NavalWargame.Weapons.Fx.Fx;
 
 namespace NavalWargame.Weapons;
@@ -127,6 +128,8 @@ public partial class ChaffLauncher : Node, IDefence
             {
                 if (doc != null && doc.DoctrineActive)
                 {
+                    if (doc.SoftKillInhibitedByHardKill(t))
+                        continue;
                     if (!doc.EvaluateTriggerRange(WeaponSystemKind.Chaff, t.Threat, t.Range, out float docRangeM))
                         continue;
                     _rangeQuery = docRangeM;
@@ -215,6 +218,37 @@ public partial class ChaffLauncher : Node, IDefence
         _clouds.Clear();
     }
 
+    public int ExpendedCount => Tubes.Count - Ready;
+
+    public bool ReloadOneRound()
+    {
+        foreach (Tube t in Tubes)
+        {
+            if (!t.Fired) continue;
+            t.Fired = false;
+            if (t.Round != null && IsInstanceValid(t.Round)) t.Round.Visible = true;
+            Ready = Mathf.Min(Ready + 1, Tubes.Count);
+            return true;
+        }
+        return false;
+    }
+
+    public int ExpendRounds(int count)
+    {
+        int n = 0;
+        foreach (Tube t in Tubes)
+        {
+            if (n >= count) break;
+            if (t.Fired) continue;
+            t.Fired = true;
+            if (t.Round != null && IsInstanceValid(t.Round)) t.Round.Visible = false;
+            Ready = Mathf.Max(0, Ready - 1);
+            Fired++;
+            n++;
+        }
+        return n;
+    }
+
     public void Reload()
     {
         foreach (Tube t in Tubes)
@@ -289,7 +323,7 @@ public partial class ChaffLauncher : Node, IDefence
     internal void Burst(ChaffRound r, Vector3 at, Vector3 dir)
     {
         // position before AddChild: _Ready (which places the effects) runs inside it; the world sits at the origin
-        var cloud = new ChaffCloud { Name = "ChaffCloud", Settings = Settings, BurstDir = dir with { Y = 0 }, Position = at };
+        var cloud = new ChaffCloud { Name = "ChaffCloud", OwnerShip = Ship, Settings = Settings, BurstDir = dir with { Y = 0 }, Position = at };
         World.AddChild(cloud);
         Sfx.Play(World, ChaffSfx.Burst, at);
         _clouds.Add(cloud);
@@ -308,6 +342,9 @@ public partial class ChaffLauncher : Node, IDefence
             foreach (IThreat th in ThreatPicture.InFlight)
             {
                 if (!th.ThreatAlive || th.Seduced || !Susceptible(th)) continue;
+                // Unified Seeker-vs-Countermeasure matrix: PassiveIir and AntiRadiation are immune to RF chaff
+                float cmChance = CountermeasureRules.Load().EvaluateChaffSeduction(th.SeekerFamily, th.EccmGrade, 1f);
+                if (cmChance <= 0f) continue;
                 // the missile's seeker must be on and see the cloud (cone width and range from its own settings)
                 if (!th.SeekerSees(c.DecoyPosition)) continue;
                 float chance = Settings.ChanceAt(c.Age);

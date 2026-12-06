@@ -13,6 +13,8 @@ namespace NavalWargame.Ships.Vision;
 public partial class VisionRules : Resource, IReadout
 {
     public const string Path = "res://ships/vision/vision_rules.tres";
+    /// <summary>Side index reserved for neutral civilian shipping and air traffic (Side 0 = Player/Blue, 1 = OpFor/Red, 2 = Neutral/White).</summary>
+    public const int NeutralSide = 2;
 
     /// <summary>Name shown on the Tuning screen.</summary>
     [Export] public string DisplayName = "Fog of war";

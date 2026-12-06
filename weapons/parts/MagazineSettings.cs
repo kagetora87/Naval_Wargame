@@ -70,6 +70,33 @@ public sealed class Magazine
         return true;
     }
 
+    /// <summary>Rounds missing across reserve and ready magazine.</summary>
+    public int MissingRounds => S.Reserve > 0
+        ? Mathf.Max(0, S.Reserve - Reserve) + Mathf.Max(0, S.Capacity - Rounds)
+        : Mathf.Max(0, S.Capacity - Rounds);
+
+    /// <summary>Adds up to <paramref name="count"/> rounds (into reserve first if finite, else ready rounds). Returns added count.</summary>
+    public int RefillRounds(int count)
+    {
+        if (count <= 0) return 0;
+        int added = 0;
+        if (S.Reserve > 0)
+        {
+            int addRes = Mathf.Min(count, Mathf.Max(0, S.Reserve - Reserve));
+            Reserve += addRes;
+            added += addRes;
+            count -= addRes;
+        }
+        if (count > 0)
+        {
+            int addRdy = Mathf.Min(count, Mathf.Max(0, S.Capacity - Rounds));
+            Rounds += addRdy;
+            added += addRdy;
+            if (Rounds >= S.Capacity) ReloadLeft = 0f;
+        }
+        return added;
+    }
+
     /// <summary>Resupply: reserve back to full.</summary>
     public void Resupply() => Reserve = S.Reserve;
 }

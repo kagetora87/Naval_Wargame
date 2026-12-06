@@ -50,6 +50,16 @@ public partial class ScreenCommanderWindow : PanelContainer
     private PlotCanvas _canvas;
     private PopupMenu _assignMenu;
 
+    // Kill-Web Phase 6: AAWC Escort Sector Doctrine controls
+    private OptionButton _aawcShipOpt;
+    private CheckBox _aawcEnabledChk, _aawcRelChk, _aawcAsbmChk, _aawcSupChk, _aawcSubChk, _aawcDroneChk;
+    private SpinBox _aawcCenterSpin, _aawcHalfSpin;
+    private bool _syncingAawc;
+
+    // Theater Campaign Phase 6: CWC OPTASK Mission selector & Resume OPTASK
+    private OptionButton _optaskKindOpt;
+    private Button _btnAssignOptask, _btnResumeOptask;
+
     public override void _Ready()
     {
         CustomMinimumSize = new Vector2(WinWidth, WinHeight);
@@ -139,10 +149,77 @@ public partial class ScreenCommanderWindow : PanelContainer
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(680, 390),
+            CustomMinimumSize = new Vector2(680, 340),
             ClipContents = true,
         };
         root.AddChild(_canvas);
+
+        // ---- Kill-Web Phase 6: AAWC Screen Sector Doctrine Strip
+        var aawcBox = new VBoxContainer();
+        aawcBox.AddThemeConstantOverride("separation", 4);
+        var aawcRow1 = new HBoxContainer();
+        aawcRow1.AddThemeConstantOverride("separation", 6);
+        aawcRow1.AddChild(S.MakeLabel("AAWC SECTOR", 10, S.RouteCyan));
+        _aawcShipOpt = new OptionButton { CustomMinimumSize = new Vector2(120, 24) };
+        _aawcShipOpt.AddThemeFontSizeOverride("font_size", 10);
+        _aawcShipOpt.ItemSelected += _ => SyncAawcFromSelectedShip();
+        _aawcEnabledChk = new CheckBox { Text = "Active" };
+        _aawcEnabledChk.AddThemeFontSizeOverride("font_size", 10);
+        _aawcEnabledChk.Toggled += _ => ApplyAawcToSelectedShip();
+        _aawcCenterSpin = new SpinBox { MinValue = 0, MaxValue = 359, Step = 5, Suffix = "°", CustomMinimumSize = new Vector2(72, 24) };
+        _aawcCenterSpin.ValueChanged += _ => ApplyAawcToSelectedShip();
+        _aawcHalfSpin = new SpinBox { MinValue = 15, MaxValue = 180, Step = 5, Prefix = "±", Suffix = "°", CustomMinimumSize = new Vector2(76, 24) };
+        _aawcHalfSpin.ValueChanged += _ => ApplyAawcToSelectedShip();
+        _aawcRelChk = new CheckBox { Text = "Rel Form" };
+        _aawcRelChk.AddThemeFontSizeOverride("font_size", 10);
+        _aawcRelChk.Toggled += _ => ApplyAawcToSelectedShip();
+        aawcRow1.AddChild(_aawcShipOpt);
+        aawcRow1.AddChild(_aawcEnabledChk);
+        aawcRow1.AddChild(S.MakeLabel("Ctr", 10, S.TextMuted));
+        aawcRow1.AddChild(_aawcCenterSpin);
+        aawcRow1.AddChild(S.MakeLabel("Arc", 10, S.TextMuted));
+        aawcRow1.AddChild(_aawcHalfSpin);
+        aawcRow1.AddChild(_aawcRelChk);
+        aawcBox.AddChild(aawcRow1);
+
+        var aawcRow2 = new HBoxContainer();
+        aawcRow2.AddThemeConstantOverride("separation", 8);
+        aawcRow2.AddChild(S.MakeLabel("OWNERSHIP:", 10, S.TextMuted));
+        _aawcAsbmChk = new CheckBox { Text = "ASBM", ButtonPressed = true };
+        _aawcSupChk = new CheckBox { Text = "SUPERSONIC", ButtonPressed = true };
+        _aawcSubChk = new CheckBox { Text = "SUBSONIC", ButtonPressed = true };
+        _aawcDroneChk = new CheckBox { Text = "DRONES", ButtonPressed = true };
+        foreach (var cb in new[] { _aawcAsbmChk, _aawcSupChk, _aawcSubChk, _aawcDroneChk })
+        {
+            cb.AddThemeFontSizeOverride("font_size", 10);
+            cb.Toggled += _ => ApplyAawcToSelectedShip();
+            aawcRow2.AddChild(cb);
+        }
+        var ovLbl = S.MakeLabel("≤12 nm SELF-DEF OVERRIDE", 10, S.TextDim);
+        ovLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        ovLbl.HorizontalAlignment = HorizontalAlignment.Right;
+        aawcRow2.AddChild(ovLbl);
+        aawcBox.AddChild(aawcRow2);
+        root.AddChild(aawcBox);
+
+        // ---- Theater Campaign Phase 6: CWC OPTASK Mission Selector & Resume OPTASK
+        var optRow = new HBoxContainer();
+        optRow.AddThemeConstantOverride("separation", 6);
+        optRow.AddChild(S.MakeLabel("OPTASK:", 11, S.RouteCyan));
+        _optaskKindOpt = new OptionButton { CustomMinimumSize = new Vector2(165, 24), FocusMode = FocusModeEnum.None };
+        _optaskKindOpt.AddThemeFontSizeOverride("font_size", 11);
+        _optaskKindOpt.AddItem("BARRIER PATROL", (int)OptaskMissionKind.BarrierPatrol);
+        _optaskKindOpt.AddItem("ASW PROSECUTION BOX", (int)OptaskMissionKind.AswProsecutionBox);
+        _optaskKindOpt.AddItem("ESCORT CLF", (int)OptaskMissionKind.EscortClf);
+        _optaskKindOpt.AddItem("TRANSIT & STAGE", (int)OptaskMissionKind.TransitAndStage);
+        _btnAssignOptask = S.MakeButton("ASSIGN OPTASK", S.RouteCyan);
+        _btnAssignOptask.Pressed += AssignSelectedOptask;
+        _btnResumeOptask = S.MakeButton("RESUME OPTASK", S.HealthGood);
+        _btnResumeOptask.Pressed += ResumeSelectedOptask;
+        optRow.AddChild(_optaskKindOpt);
+        optRow.AddChild(_btnAssignOptask);
+        optRow.AddChild(_btnResumeOptask);
+        root.AddChild(optRow);
 
         // ---- Bottom bar: status + Reset + Execute Orders
         var bot = new HBoxContainer();
@@ -219,6 +296,7 @@ public partial class ScreenCommanderWindow : PanelContainer
                 if (_group.Stations.TryGetValue(s, out Vector2 off))
                     _directOffsets[s] = off;
         }
+        RebuildAawcShipDropdown();
 
         RebuildFormationDropdown();
         RefreshHeader();
@@ -450,6 +528,59 @@ public partial class ScreenCommanderWindow : PanelContainer
         return WorldToPlotLocal(sh.GlobalPosition);
     }
 
+    private void RebuildAawcShipDropdown()
+    {
+        if (_aawcShipOpt == null) return;
+        _syncingAawc = true;
+        _aawcShipOpt.Clear();
+        for (int i = 0; i < _ships.Count; i++)
+            _aawcShipOpt.AddItem(_ships[i].Name, i);
+        if (_ships.Count > 0) _aawcShipOpt.Select(0);
+        _syncingAawc = false;
+        SyncAawcFromSelectedShip();
+    }
+
+    private Ship SelectedAawcShip()
+    {
+        if (_aawcShipOpt == null || _aawcShipOpt.Selected < 0 || _aawcShipOpt.Selected >= _ships.Count) return null;
+        return _ships[_aawcShipOpt.Selected];
+    }
+
+    private void SyncAawcFromSelectedShip()
+    {
+        var sh = SelectedAawcShip();
+        if (sh == null) return;
+        var doc = AawcSectorDoctrine.Find(sh);
+        _syncingAawc = true;
+        _aawcEnabledChk.ButtonPressed = doc?.SectorEnabled ?? false;
+        _aawcCenterSpin.Value = doc?.SectorCenterDeg ?? 0f;
+        _aawcHalfSpin.Value = doc?.SectorHalfWidthDeg ?? 90f;
+        _aawcRelChk.ButtonPressed = doc?.RelativeToFormationAxis ?? false;
+        _aawcAsbmChk.ButtonPressed = doc?.EngageAsbm ?? true;
+        _aawcSupChk.ButtonPressed = doc?.EngageSupersonic ?? true;
+        _aawcSubChk.ButtonPressed = doc?.EngageSubsonic ?? true;
+        _aawcDroneChk.ButtonPressed = doc?.EngageDrones ?? true;
+        _syncingAawc = false;
+    }
+
+    private void ApplyAawcToSelectedShip()
+    {
+        if (_syncingAawc) return;
+        var sh = SelectedAawcShip();
+        if (sh == null) return;
+        var doc = AawcSectorDoctrine.For(sh);
+        doc.SectorEnabled = _aawcEnabledChk.ButtonPressed;
+        doc.SectorCenterDeg = (float)_aawcCenterSpin.Value;
+        doc.SectorHalfWidthDeg = (float)_aawcHalfSpin.Value;
+        doc.RelativeToFormationAxis = _aawcRelChk.ButtonPressed;
+        doc.FormationAxisHeadingDeg = _plotCourseDeg;
+        doc.EngageAsbm = _aawcAsbmChk.ButtonPressed;
+        doc.EngageSupersonic = _aawcSupChk.ButtonPressed;
+        doc.EngageSubsonic = _aawcSubChk.ButtonPressed;
+        doc.EngageDrones = _aawcDroneChk.ButtonPressed;
+        _canvas?.QueueRedraw();
+    }
+
     // ---- Interactive 2D Plot Canvas ----------------------------------------------------------------------
     private sealed partial class PlotCanvas : Control
     {
@@ -658,6 +789,31 @@ public partial class ScreenCommanderWindow : PanelContainer
             DrawString(font, top + new Vector2(10f, 10f), $"COURSE {_win._plotCourseDeg:000}°", HorizontalAlignment.Left, -1, 10, S.RouteCyan);
 
             // Formation station spots (_slots)
+            // Draw translucent AAWC sector wedges for escorts with SectorEnabled
+            foreach (var escort in _win._ships)
+            {
+                if (escort == null || !IsInstanceValid(escort)) continue;
+                var sec = AawcSectorDoctrine.Find(escort);
+                if (sec == null || !sec.SectorEnabled || sec.SectorHalfWidthDeg >= 180f) continue;
+                Vector2 ep = LocalToScreen(_win.GetStagedOffsetFor(escort));
+                float relCenterDeg = sec.RelativeToFormationAxis
+                    ? sec.SectorCenterDeg
+                    : Mathf.Wrap(sec.SectorCenterDeg - _win._plotCourseDeg, -180f, 180f);
+                // Screen angle: 0 rad = +X (right), -Pi/2 = up (course-up bow)
+                float aMid = Mathf.DegToRad(relCenterDeg - 90f);
+                float aHalf = Mathf.DegToRad(sec.SectorHalfWidthDeg);
+                float wedgeR = 95f;
+                var pts = new Vector2[18];
+                pts[0] = ep;
+                for (int k = 0; k < 17; k++)
+                {
+                    float a = aMid - aHalf + (2f * aHalf) * (k / 16f);
+                    pts[k + 1] = ep + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * wedgeR;
+                }
+                DrawColoredPolygon(pts, new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.10f));
+                DrawArc(ep, wedgeR, aMid - aHalf, aMid + aHalf, 20, new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.45f), 1.2f, true);
+            }
+
             for (int i = 0; i < _win._slots.Count; i++)
             {
                 Vector2 p = LocalToScreen(_win._slots[i]);
@@ -705,5 +861,58 @@ public partial class ScreenCommanderWindow : PanelContainer
                 DrawString(font, targetPx + new Vector2(r + 5f, 8f), $"{sh.Speed * 1.94384f:0} kn", HorizontalAlignment.Left, -1, 9, S.TextMuted);
             }
         }
+    }
+
+    private void AssignSelectedOptask()
+    {
+        if (_ships.Count == 0 || _optaskKindOpt == null) return;
+        var kind = (OptaskMissionKind)_optaskKindOpt.GetSelectedId();
+        float hdgRad = Mathf.DegToRad(_plotCourseDeg);
+        Vector3 fwd = new(Mathf.Sin(hdgRad), 0f, -Mathf.Cos(hdgRad));
+        Vector3 right = new(-fwd.Z, 0f, fwd.X);
+
+        int assigned = 0;
+        for (int i = 0; i < _ships.Count; i++)
+        {
+            var sh = _ships[i];
+            if (sh == null || !IsInstanceValid(sh) || sh.Sunk) continue;
+            OptaskOrder order = kind switch
+            {
+                OptaskMissionKind.BarrierPatrol => OptaskOrder.BarrierPatrol(_plotAnchor - right * 2500f, _plotAnchor + right * 2500f, 16f),
+                OptaskMissionKind.AswProsecutionBox => OptaskOrder.AswProsecutionBox(new Rect2(_plotAnchor.X - 2500f, _plotAnchor.Z - 2500f, 5000f, 5000f), 10f),
+                OptaskMissionKind.EscortClf => BuildEscortClfOrder(sh, i),
+                _ => OptaskOrder.TransitAndStage(_plotAnchor + fwd * 6000f, 0f),
+            };
+            if (order != null)
+            {
+                sh.AssignOptask(order);
+                assigned++;
+            }
+        }
+        SetStatus($"Assigned OPTASK {kind} to {assigned} ship(s).");
+    }
+
+    private static OptaskOrder BuildEscortClfOrder(Ship escort, int idx)
+    {
+        Ships.Logistics.ClfShip nearest = null;
+        float best = float.MaxValue;
+        foreach (var c in Ships.Logistics.ClfShip.All)
+        {
+            if (c == null || !IsInstanceValid(c) || c.Ship == null || c.Ship.Sunk || c.Ship.Side != escort.Side) continue;
+            float d = c.Ship.GlobalPosition.DistanceSquaredTo(escort.GlobalPosition);
+            if (d < best) { best = d; nearest = c; }
+        }
+        return nearest != null
+            ? OptaskOrder.EscortClf(nearest, 900f, (idx % 2 == 0 ? 45f : 315f))
+            : null;
+    }
+
+    private void ResumeSelectedOptask()
+    {
+        int resumed = 0;
+        foreach (var sh in _ships)
+            if (sh?.Optask != null && sh.Optask.ResumeOptask())
+                resumed++;
+        SetStatus(resumed > 0 ? $"Resumed OPTASK on {resumed} ship(s)." : "No paused OPTASK missions on selected ships.");
     }
 }

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WsmRules" format=3]
+
+[ext_resource type="Script" path="res://ships/wsm/WsmRules.cs" id="1_g2eqv"]
+
+[resource]
+script = ExtResource("1_g2eqv")
+DisplayName = "WSM · Sub Comms & OPTASK"
+EnforceSubComms = false
+PeriscopeDepthMaxM = 20.0
+PeriscopeSyncDepthM = 15.0
+PatrolDepthBelowLayerM = 140.0
+DefaultBroadcastIntervalSec = 1800.0
+BroadcastWindowSec = 120.0
+VlfAckDelaySec = 15.0
+OverheadThreatClearRadiusM = 4500.0
+WaypointTurnRadiusM = 350.0
+AswQuietMarginKn = 1.5

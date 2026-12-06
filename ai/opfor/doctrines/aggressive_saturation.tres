@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="OpforRules" format=3]
+
+[ext_resource type="Script" path="res://ai/opfor/OpforRules.cs" id="1_h2a2q"]
+
+[resource]
+script = ExtResource("1_h2a2q")
+DisplayName = "OpFor Doctrine · Aggressive Saturation"
+Doctrine = 1
+StrikeMaxErrorM = 3500.0
+FirmMinTrackQuality = 0.3
+MinStrikeSalvoRatio = 0.85
+PreservationThreshold = 0.2
+LobInvestigateRangeKm = 36.0
+EstimatedBlueSamEnvelopeKm = 18.0
+ShadowRangeKm = 12.0
+MilitiaRelayIntervalSec = 3.5
+RedLaunchEmconRangeKm = 120.0
+ManageRedEmcon = false
+SaturationFactor = 1.6
+PrecursorWaveCount = 6
+MultiAxisMinSeparationDeg = 50.0
+MultiAxisDoglegKm = 10.0
+StrikeReplanCooldownSec = 45.0
+CounterBatterySalvoCount = 3
+CounterBatteryCooldownSec = 35.0
+BdaWindowSec = 75.0
+BdaSunkConfirmSec = 25.0
+FinisherSalvoMultiplier = 0.65
+WinchesterAmmoShare = 0.15
+RetreatHullFraction = 0.35

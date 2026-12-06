@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using NavalWargame.Aircraft;
 using NavalWargame.Sensors.Radar;
+using NavalWargame.Sensors.Sonar;
 using NavalWargame.Ships;
 using S = NavalWargame.Ui.Tactical.TacticalStyle;
 
@@ -19,19 +20,22 @@ namespace NavalWargame.Ui.Tactical;
 public partial class AircraftControlWindow : PanelContainer
 {
     public const float WinWidth = 540f;
-    public const float WinHeight = 365f;
+    public const float WinHeight = 425f;
 
     public Func<RadarTrack> GetSelectedTrack;
     public event Action Closed;
     public event Action<Helicopter> SelectHeloRequested;
-    public event Action<Helicopter> FireMissionRequested;
+    public event Action<SonobuoyPattern, SonobuoyType, bool> SonobuoyPlacementRequested;
 
     public Ship HostShip { get; private set; }
     public Helicopter ActiveHelo { get; private set; }
 
-    private Label _titleLbl, _statusLbl, _fuelLbl, _paxLbl, _windWarnLbl, _alertLbl;
+    private Label _titleLbl, _statusLbl, _fuelLbl, _paxLbl, _windWarnLbl, _alertLbl, _buoyLbl;
     private OptionButton _heloOpt;
     private Button _btnRollOut, _btnLaunch, _btnRecover, _btnShutdown, _btnSelectHelo;
+    private Button _btnBuoyType, _btnBuoyDepth, _btnBuoySingle, _btnBuoyBarrier, _btnBuoyBox;
+    private SonobuoyType _buoyType = SonobuoyType.Difar;
+    private bool _buoyDeep = true;
     private WindRoseCanvas _windCanvas;
 
     public override void _Ready()
@@ -132,6 +136,46 @@ public partial class AircraftControlWindow : PanelContainer
         rightCol.AddChild(deckRow2);
 
         rightCol.AddChild(S.MakeDivider());
+        var bHdr = new HBoxContainer();
+        var bTit = S.MakeLabel("SONOBUOYS", 10, S.RouteCyan);
+        bTit.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _buoyLbl = S.MakeLabel("25 LEFT", 10, S.Friendly);
+        bHdr.AddChild(bTit);
+        bHdr.AddChild(_buoyLbl);
+        rightCol.AddChild(bHdr);
+
+        var bCfg = new HBoxContainer();
+        bCfg.AddThemeConstantOverride("separation", 4);
+        _btnBuoyType = S.MakeButton("DIFAR", S.RouteCyan);
+        _btnBuoyType.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnBuoyType.AddThemeFontSizeOverride("font_size", 10);
+        _btnBuoyType.Pressed += () => { _buoyType = _buoyType == SonobuoyType.Difar ? SonobuoyType.Dicass : SonobuoyType.Difar; Refresh(); };
+        _btnBuoyDepth = S.MakeButton("DEEP", S.Friendly);
+        _btnBuoyDepth.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnBuoyDepth.AddThemeFontSizeOverride("font_size", 10);
+        _btnBuoyDepth.Pressed += () => { _buoyDeep = !_buoyDeep; Refresh(); };
+        bCfg.AddChild(_btnBuoyType);
+        bCfg.AddChild(_btnBuoyDepth);
+        rightCol.AddChild(bCfg);
+
+        var bDrop = new HBoxContainer();
+        bDrop.AddThemeConstantOverride("separation", 3);
+        _btnBuoySingle = S.MakeButton("SINGLE", S.RouteCyan);
+        _btnBuoyBarrier = S.MakeButton("BARRIER (3)", S.RouteCyan);
+        _btnBuoyBox = S.MakeButton("BOX (4)", S.RouteCyan);
+        _btnBuoySingle.SizeFlagsHorizontal = _btnBuoyBarrier.SizeFlagsHorizontal = _btnBuoyBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnBuoySingle.AddThemeFontSizeOverride("font_size", 10);
+        _btnBuoyBarrier.AddThemeFontSizeOverride("font_size", 10);
+        _btnBuoyBox.AddThemeFontSizeOverride("font_size", 10);
+        _btnBuoySingle.Pressed += () => SonobuoyPlacementRequested?.Invoke(SonobuoyPattern.Single, _buoyType, _buoyDeep);
+        _btnBuoyBarrier.Pressed += () => SonobuoyPlacementRequested?.Invoke(SonobuoyPattern.BarrierLine, _buoyType, _buoyDeep);
+        _btnBuoyBox.Pressed += () => SonobuoyPlacementRequested?.Invoke(SonobuoyPattern.Box4, _buoyType, _buoyDeep);
+        bDrop.AddChild(_btnBuoySingle);
+        bDrop.AddChild(_btnBuoyBarrier);
+        bDrop.AddChild(_btnBuoyBox);
+        rightCol.AddChild(bDrop);
+
+        rightCol.AddChild(S.MakeDivider());
         _btnSelectHelo = S.MakeButton("SELECT HELICOPTER (FLIGHT / WEAPONS)", S.RouteCyan, primary: true);
         _btnSelectHelo.Pressed += () => { if (ActiveHelo != null) SelectHeloRequested?.Invoke(ActiveHelo); };
         rightCol.AddChild(_btnSelectHelo);
@@ -210,6 +254,14 @@ public partial class AircraftControlWindow : PanelContainer
         _btnRecover.Disabled = h.State != HeloState.Airborne;
         _btnRecover.AddThemeStyleboxOverride("normal", S.ButtonBox(wind.InEnvelope ? S.Friendly : S.Hostile, !wind.InEnvelope && h.State == HeloState.Airborne));
         _btnShutdown.Disabled = h.State is not (HeloState.OnDeckHot or HeloState.OnDeckReady);
+
+        _buoyLbl.Text = $"{h.SonobuoysRemaining} LEFT";
+        _buoyLbl.AddThemeColorOverride("font_color", h.SonobuoysRemaining > 0 ? S.HealthGood : S.Hostile);
+        _btnBuoyType.Text = _buoyType == SonobuoyType.Difar ? "DIFAR" : "DICASS";
+        _btnBuoyType.AddThemeStyleboxOverride("normal", S.ButtonBox(_buoyType == SonobuoyType.Difar ? S.RouteCyan : S.Unknown, true));
+        _btnBuoyDepth.Text = _buoyDeep ? "DEEP" : "SHALLOW";
+        bool canDrop = h.IsAirborne && !h.Crashed && h.SonobuoysRemaining > 0;
+        _btnBuoySingle.Disabled = _btnBuoyBarrier.Disabled = _btnBuoyBox.Disabled = !canDrop;
 
         _alertLbl.Text = string.IsNullOrEmpty(h.LastAlert) ? "Flight deck ready." : h.LastAlert;
     }

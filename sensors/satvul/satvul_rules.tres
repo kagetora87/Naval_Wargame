@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SatvulRules" format=3]
+
+[ext_resource type="Script" path="res://sensors/satvul/SatvulRules.cs" id="1_e1kgf"]
+
+[resource]
+script = ExtResource("1_e1kgf")
+DisplayName = "SATVUL · Orbital ISR Passes"
+Enabled = false
+DefaultOrbitPeriodSec = 5400.0
+DefaultSwathWidthKm = 180.0
+PassDurationSec = 180.0
+SarSeaClutterDegradePerState = 0.08
+EoMinLight01 = 0.25
+EoMinVisibilityKm = 6.0
+SnapshotPositionErrorM = 650.0
+ElintPositionErrorM = 1400.0

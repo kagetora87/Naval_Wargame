@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CecRules" format=3]
+
+[ext_resource type="Script" path="res://sensors/link/CecRules.cs" id="1_exl0j"]
+
+[resource]
+script = ExtResource("1_exl0j")
+DisplayName = "CEC / NIFC-CA · Fire-Control & Channels"
+EnforceHorizonAndChannels = false
+CecMinLinkShare = 0.5
+DefaultShipRadarHeightM = 20.0
+DatalinkJamResistance = 0.2
+AllowAirborneRelay = true
+DdgMaxTerminalIlluminators = 3
+DdgMaxActiveUplinks = 12
+VlsRippleIntervalSec = 1.5
+DefaultMaxTerminalIlluminators = 1
+DefaultMaxActiveUplinks = 4
+TerminalIllumSeconds = 10.0
+EnforceBlindArcs = true
+AftSeaRamMaskHalfDeg = 35.0
+AftCiwsMaskHalfDeg = 35.0
+FwdCiwsMaskHalfDeg = 35.0
+FwdIlluminatorMaskHalfDeg = 35.0
+AftIlluminatorMaskHalfDeg = 35.0

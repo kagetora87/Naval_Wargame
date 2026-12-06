@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RadarSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "AN/TPS-80 G/ATOR · EABO 360° AESA"
+ShortName = "TPS-80 G/ATOR"
+Power = 180.0
+AntennaGain = 35.0
+Losses = 1.5
+ScanPeriod = 2.0
+MaxRange = 280.0
+MinRange = 150.0
+MaxAltitude = 30000.0
+WeatherSensitivity = 0.65
+ClutterRejection = 0.85
+DopplerSpeed = 6.0
+JamResistance = 0.55
+BearingErrorMrad = 4.0
+RangeError = 25.0

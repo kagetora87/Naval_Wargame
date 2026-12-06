@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="EsmRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/esm/EsmRules.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "ESM · Passive intercept & LOB"
+Enabled = true
+ReferenceTxPowerKw = 100.0
+ReferenceTxGainDb = 30.0
+ReferenceEsmGainDb = 0.0
+ReferenceRangeKm = 72.0
+FluctuationDb = 4.0
+ClassifyMinDb = 6.0
+ClassifyHits = 3
+CrossFixWindowSec = 15.0
+MinIntersectionAngleDeg = 12.0
+CoastAfter = 10.0
+DropAfter = 45.0
+EsmFeedsTrackFiles = false
+PromotionMaxErrorM = 3000.0

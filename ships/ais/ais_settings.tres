@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="AisSettings" format=3]
+
+[ext_resource type="Script" path="res://ships/ais/AisSettings.cs" id="1_bbj4v"]
+
+[resource]
+script = ExtResource("1_bbj4v")

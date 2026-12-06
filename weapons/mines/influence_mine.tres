@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MineSettings" format=3]
+
+[ext_resource type="Script" path="res://weapons/mines/MineSettings.cs" id="1_jpmn8"]
+
+[resource]
+script = ExtResource("1_jpmn8")
+DisplayName = "Influence Mine · Mk 62/65 Quickstrike"
+Kind = 0
+MinShipDisplacementTons = 500.0
+ShipCountSetting = 0
+InfluenceRadiusM = 65.0
+AcousticTriggerRangeM = 1200.0
+WarheadExplosionUnits = 1.6
+SweepCorridorWidthM = 280.0
+SweepMinSpeedKn = 6.0
+SweepMaxSpeedKn = 10.0
+SweepNeutralizeProb = 1.0

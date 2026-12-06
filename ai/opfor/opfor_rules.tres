@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="OpforRules" format=3]
+
+[ext_resource type="Script" path="res://ai/opfor/OpforRules.cs" id="1_kdfbb"]
+
+[resource]
+script = ExtResource("1_kdfbb")
+DisplayName = "OpFor · Picture & Director"
+Enabled = false
+RedSide = 1
+Doctrine = 0
+UpdateIntervalSec = 1.0
+StrikeMaxErrorM = 2500.0
+FirmMinTrackQuality = 0.35
+FirmMinTq = 4
+LaunchDatumMaxAgeSec = 180.0
+MissileMinSpeedMps = 230.0
+EscortDefenseWeight = 3.0
+HvuSelfDefenseWeight = 2.0
+BaseOtherDefenseWeight = 1.0
+MilitaryEmitterDefenseBonus = 1.0
+EscortSupportRadiusKm = 45.0
+NearbyEscortSupportShare = 0.75
+MinStrikeSalvoRatio = 1.0
+PreservationThreshold = 0.3
+ExploitationSpeedDropFraction = 0.35
+MinBaselineSpeedMps = 3.0
+LobInvestigateRangeKm = 28.0
+EstimatedBlueSamEnvelopeKm = 24.0
+ScoutReassignCooldownSec = 8.0
+PicketInvestigateSpeedKn = 28.0
+ShadowRangeKm = 14.0
+MilitiaMaxSpeedKn = 16.0
+MilitiaRelayIntervalSec = 4.0
+MilitiaRelayErrorM = 350.0
+RedLaunchEmconRangeKm = 80.0
+ManageRedEmcon = true
+SaturationFactor = 1.25
+PrecursorArrivalOffsetSec = -15.0
+PrecursorWaveCount = 4
+MultiAxisMinSeparationDeg = 45.0
+MultiAxisDoglegKm = 8.0
+StrikeReplanCooldownSec = 60.0
+CounterBatterySalvoCount = 2
+CounterBatteryCooldownSec = 45.0
+BdaWindowSec = 90.0
+BdaSunkConfirmSec = 30.0
+FinisherSalvoMultiplier = 0.5
+WinchesterAmmoShare = 0.25
+RetreatHullFraction = 0.5
+RedTelAutoScoot = true

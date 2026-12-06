@@ -2,7 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using NavalWargame.Aircraft.Airbase;
+using NavalWargame.Aircraft.Ato;
+using NavalWargame.Sensors.Emcon;
 using NavalWargame.Sensors.Radar;
+using NavalWargame.Sensors.Sonar;
 using NavalWargame.Ships;
 using NavalWargame.Ships.Hulls;
 using NavalWargame.Weapons;
@@ -32,14 +36,17 @@ public partial class OwnShipConsole : PanelContainer
     public event Action<Aircraft.Helicopter> HeloFireMissionRequested;
     public event Action<Vehicles.NmesisVehicle> NmesisFireMissionRequested;
     public event Action PatrolBoxRequested;
+    public event Action<SonobuoyPattern, SonobuoyType, bool> SonobuoyPlacementRequested;
     public event Action<Ship> AircraftControlRequested;
     public event Action<Aircraft.Helicopter> HeloControlRequested;
+    public event Action<Aircraft.Helicopter> HeloMk54Requested;
     public event Action<Submarine> FireTorpedoRequested;
     public event Action<Ship> FireSm6Requested;
     public event Action<Ship> DoctrineRequested;
     public event Action ConvoyLeaderRequested;
 
     public Ship OwnShip { get; private set; }
+    public AirbaseController OwnAirbase { get; private set; }
     public Aircraft.Aircraft OwnAircraft { get; private set; }
     public Aircraft.Helicopter OwnHelo { get; private set; }
     public Vehicles.NmesisVehicle OwnNmesis { get; private set; }
@@ -73,6 +80,33 @@ public partial class OwnShipConsole : PanelContainer
     private Button _btnPatrolBox, _btnFireMission, _btnAircraft, _btnHeloShutdown, _btnPaxMinus, _btnPaxPlus;
     private Node _builtSystemsFor;
 
+    // Dark Ocean: Standing EMCON bar, Acoustic/SVP strip, and Air Sonobuoy drop strip
+    private Control _emconBarBox, _acousticStripBox, _buoyStripBox;
+    private Label _emconBlinkLbl, _acousticLayerLbl, _acousticCavLbl, _acousticTaLbl, _buoyCountLbl;
+    private ProgressBar _acousticTaBar;
+    private readonly Button[] _emconBtns = new Button[4];
+    private Button _btnBuoyType, _btnBuoyDepth, _btnBuoySingle, _btnBuoyBarrier, _btnBuoyBox, _btnNulkaFire;
+    private SonobuoyType _selectedBuoyType = SonobuoyType.Difar;
+    private bool _selectedBuoyDeep = true;
+
+    // Kill-Web Phase 6: Fight-Hurt Ship Services & Priority-Policy DC strip
+    private Control _fightHurtBox;
+    private ProgressBar _pwrBar, _cwBar;
+    private Label _pwrVal, _cwVal, _lockersLbl, _magHeatBadge, _listLockBadge;
+    private OptionButton _dcPolicyOpt, _loadShedOpt;
+    private bool _syncingFightHurt;
+
+    // Theater Campaign Phase 6: Fuel Endurance / UNREP readout & Submarine WSM panel
+    private Control _fuelEnduranceBox;
+    private Label _fuelEnduranceLbl, _unrepStatusLbl;
+    private Label _subWsmBadge, _subWsmWindowLbl, _subWsmQueueLbl;
+    private Button _btnSubVlf;
+
+    // Air Wing & ATO Phase 5: Carrier / Airfield Deck Strip
+    private Control _airbaseDeckBox;
+    private Label _deckStateBadge, _deckWodBadge, _deckSlotsLbl, _deckTurnaroundLbl, _deckAlertLbl;
+    private Button _btnScrambleAlert5;
+
     private sealed partial class HullCanvas : Control
     {
         public HullState State;
@@ -86,12 +120,12 @@ public partial class OwnShipConsole : PanelContainer
         GrowHorizontal = GrowDirection.Begin;
         OffsetLeft = -ConsoleWidth - 14f;
         OffsetRight = -14f;
-        OffsetTop = 14f;
+        OffsetTop = 8f;
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBg, 5, 10));
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBg, 5, 8));
 
         var root = new VBoxContainer();
-        root.AddThemeConstantOverride("separation", 6);
+        root.AddThemeConstantOverride("separation", 4);
         AddChild(root);
 
         // ---- Header
@@ -104,7 +138,7 @@ public partial class OwnShipConsole : PanelContainer
         titleBox.AddChild(_classLbl);
         var close = S.MakeButton("×", S.TextMuted);
         close.CustomMinimumSize = new Vector2(26, 22);
-        close.Pressed += () => { SetShip(null); SetAircraft(null); SetHelicopter(null); SetNmesis(null); SetJltv(null); Closed?.Invoke(); };
+        close.Pressed += () => { SetShip(null); SetAirbase(null); SetAircraft(null); SetHelicopter(null); SetNmesis(null); SetJltv(null); Closed?.Invoke(); };
         header.AddChild(titleBox);
         header.AddChild(close);
         S.MakeDraggable(this, header);
@@ -150,6 +184,17 @@ public partial class OwnShipConsole : PanelContainer
         root.AddChild(S.MakeKvRow("Mission", out _missionVal));
         root.AddChild(S.MakeKvRow("Link 16", out _linkVal));
         root.AddChild(S.MakeKvRow("AShM Cells", out _weaponsVal));
+
+        // ---- Theater Campaign Phase 6: Ship Fuel Endurance & UNREP indicator
+        var fuelBox = new VBoxContainer { Visible = false };
+        fuelBox.AddThemeConstantOverride("separation", 2);
+        _fuelEnduranceLbl = S.MakeLabel("FUEL 100% · —", 10, S.RouteCyan);
+        _fuelEnduranceLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _unrepStatusLbl = S.MakeLabel("UNREP: STANDBY", 10, S.TextMuted);
+        fuelBox.AddChild(_fuelEnduranceLbl);
+        fuelBox.AddChild(_unrepStatusLbl);
+        _fuelEnduranceBox = fuelBox;
+        root.AddChild(fuelBox);
 
         // ---- Helicopter-only Fuel & Passengers rows
         var heloBox = new VBoxContainer { Visible = false };
@@ -223,7 +268,7 @@ public partial class OwnShipConsole : PanelContainer
         _btnHeloMk54 = S.MakeButton("DROP MK 54 (1)", S.Unknown, primary: true);
         _btnHeloMk54.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _btnHeloMk54.AddThemeFontSizeOverride("font_size", 10);
-        _btnHeloMk54.Pressed += () => { OwnHelo?.DropMk54(GetSelectedTrack?.Invoke()); Refresh(); };
+        _btnHeloMk54.Pressed += () => { if (OwnHelo != null) HeloMk54Requested?.Invoke(OwnHelo); Refresh(); };
         _btnHeloDoorGun = S.MakeButton("M240D ON", S.Friendly);
         _btnHeloDoorGun.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _btnHeloDoorGun.AddThemeFontSizeOverride("font_size", 10);
@@ -421,9 +466,219 @@ public partial class OwnShipConsole : PanelContainer
         subActRow.AddChild(_btnSubSonar);
         subActRow.AddChild(_btnSubTorpedo);
         subBox.AddChild(subActRow);
+
+        // ---- Theater Campaign Phase 6: Submarine WSM Comms Panel
+        subBox.AddChild(S.MakeDivider());
+        var wsmHdr = new HBoxContainer();
+        wsmHdr.AddThemeConstantOverride("separation", 6);
+        _subWsmBadge = S.MakeLabel("WSM: DIRECT", 10, S.HealthGood);
+        _subWsmBadge.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _subWsmWindowLbl = S.MakeLabel("NEXT WINDOW: —", 10, S.TextMuted);
+        wsmHdr.AddChild(_subWsmBadge);
+        wsmHdr.AddChild(_subWsmWindowLbl);
+        subBox.AddChild(wsmHdr);
+
+        var wsmAct = new HBoxContainer();
+        wsmAct.AddThemeConstantOverride("separation", 6);
+        _btnSubVlf = S.MakeButton("SEND VLF BELL-RINGER", S.Unknown);
+        _btnSubVlf.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnSubVlf.Pressed += () =>
+        {
+            if (OwnShip is Submarine sub && IsInstanceValid(sub))
+            {
+                Ships.Wsm.SubmarineComms.SendVlfBellRinger(sub);
+                Refresh();
+            }
+        };
+        _subWsmQueueLbl = S.MakeLabel("QUEUE: NONE", 10, S.TextDim);
+        wsmAct.AddChild(_btnSubVlf);
+        wsmAct.AddChild(_subWsmQueueLbl);
+        subBox.AddChild(wsmAct);
+
         _subControlBox = subBox;
         _subControlBox.Visible = false;
         root.AddChild(subBox);
+
+        // ---- Dark Ocean: Standing EMCON bar (selected ship)
+        var emconBox = new VBoxContainer { Visible = false };
+        emconBox.AddThemeConstantOverride("separation", 3);
+        emconBox.AddChild(S.MakeDivider());
+        var emHdr = new HBoxContainer();
+        var emLbl = S.MakeLabel("EMCON POSTURE", 10, S.Unknown);
+        emLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _emconBlinkLbl = S.MakeLabel("", 10, S.Unknown);
+        emHdr.AddChild(emLbl);
+        emHdr.AddChild(_emconBlinkLbl);
+        emconBox.AddChild(emHdr);
+
+        var emRow = new HBoxContainer();
+        emRow.AddThemeConstantOverride("separation", 3);
+        EmconState[] emStates = { EmconState.Alpha, EmconState.Bravo, EmconState.Charlie, EmconState.Delta };
+        string[] emLabels = { "ALPHA", "BRAVO", "CHARLIE", "DELTA" };
+        for (int i = 0; i < 4; i++)
+        {
+            var st = emStates[i];
+            var b = S.MakeButton(emLabels[i], st == EmconState.Delta ? S.HealthGood : st == EmconState.Charlie ? S.Unknown : S.RouteCyan);
+            b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            b.AddThemeFontSizeOverride("font_size", 10);
+            b.Pressed += () =>
+            {
+                if (OwnShip != null && IsInstanceValid(OwnShip))
+                {
+                    EmconController.For(OwnShip).SetState(st);
+                    Refresh();
+                }
+            };
+            _emconBtns[i] = b;
+            emRow.AddChild(b);
+        }
+        emconBox.AddChild(emRow);
+        _btnNulkaFire = S.MakeButton("LAUNCH NULKA (4/4)", S.Unknown);
+        _btnNulkaFire.AddThemeFontSizeOverride("font_size", 10);
+        _btnNulkaFire.Pressed += () =>
+        {
+            OwnShip?.GetNodeOrNull<Weapons.Nulka.NulkaLauncher>("NulkaLauncher")?.FireManual();
+            Refresh();
+        };
+        _btnNulkaFire.Visible = false;
+        emconBox.AddChild(_btnNulkaFire);
+        _emconBarBox = emconBox;
+        root.AddChild(emconBox);
+
+        // ---- Kill-Web Phase 6: Compact Fight-Hurt Ship Services & DC Strip
+        var fhBox = new VBoxContainer { Visible = false };
+        fhBox.AddThemeConstantOverride("separation", 3);
+        fhBox.AddChild(S.MakeDivider());
+        var fhHdr = new HBoxContainer();
+        fhHdr.AddThemeConstantOverride("separation", 4);
+        var fhTitle = S.MakeLabel("SHIP SERVICES · DC", 10, S.Friendly);
+        fhTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _magHeatBadge = S.MakeLabel("⚠ MAG HEAT", 10, S.Hostile);
+        _magHeatBadge.Visible = false;
+        _listLockBadge = S.MakeLabel("LIST LOCK", 10, S.Unknown);
+        _listLockBadge.Visible = false;
+        fhHdr.AddChild(fhTitle);
+        fhHdr.AddChild(_magHeatBadge);
+        fhHdr.AddChild(_listLockBadge);
+        fhBox.AddChild(fhHdr);
+
+        var gaugesRow = new HBoxContainer();
+        gaugesRow.AddThemeConstantOverride("separation", 6);
+        gaugesRow.AddChild(S.MakeLabel("PWR", 10, S.TextMuted));
+        _pwrBar = new ProgressBar { MinValue = 0, MaxValue = 100, Value = 100, ShowPercentage = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 8) };
+        _pwrVal = S.MakeLabel("100%", 10, S.HealthGood);
+        _pwrVal.CustomMinimumSize = new Vector2(34, 0);
+        gaugesRow.AddChild(_pwrBar);
+        gaugesRow.AddChild(_pwrVal);
+        gaugesRow.AddChild(S.MakeLabel("CW", 10, S.TextMuted));
+        _cwBar = new ProgressBar { MinValue = 0, MaxValue = 100, Value = 100, ShowPercentage = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 8) };
+        _cwVal = S.MakeLabel("100%", 10, S.RouteCyan);
+        _cwVal.CustomMinimumSize = new Vector2(34, 0);
+        gaugesRow.AddChild(_cwBar);
+        gaugesRow.AddChild(_cwVal);
+        fhBox.AddChild(gaugesRow);
+
+        _lockersLbl = S.MakeLabel("LOCKERS: 0/3 IDLE", 10, S.TextMuted);
+        fhBox.AddChild(_lockersLbl);
+
+        var polRow = new HBoxContainer();
+        polRow.AddThemeConstantOverride("separation", 4);
+        _dcPolicyOpt = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _dcPolicyOpt.AddThemeFontSizeOverride("font_size", 10);
+        _dcPolicyOpt.AddItem("DC: STANDARD", (int)DcPolicy.Standard);
+        _dcPolicyOpt.AddItem("DC: FIGHT THROUGH", (int)DcPolicy.FightThrough);
+        _dcPolicyOpt.AddItem("DC: SAVE SHIP", (int)DcPolicy.SaveTheShip);
+        _dcPolicyOpt.ItemSelected += idx =>
+        {
+            if (_syncingFightHurt || OwnShip?.Damage?.State == null) return;
+            OwnShip.Damage.State.DcPolicy = (DcPolicy)(int)_dcPolicyOpt.GetItemId((int)idx);
+        };
+        _loadShedOpt = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _loadShedOpt.AddThemeFontSizeOverride("font_size", 10);
+        _loadShedOpt.AddItem("SHED: COMBAT", (int)LoadShedPolicy.CombatFirst);
+        _loadShedOpt.AddItem("SHED: MOBILITY", (int)LoadShedPolicy.MobilityFirst);
+        _loadShedOpt.AddItem("SHED: BALANCED", (int)LoadShedPolicy.Balanced);
+        _loadShedOpt.ItemSelected += idx =>
+        {
+            if (_syncingFightHurt || OwnShip?.Damage?.State == null) return;
+            OwnShip.Damage.State.LoadShedPolicy = (LoadShedPolicy)(int)_loadShedOpt.GetItemId((int)idx);
+        };
+        polRow.AddChild(_dcPolicyOpt);
+        polRow.AddChild(_loadShedOpt);
+        fhBox.AddChild(polRow);
+
+        _fightHurtBox = fhBox;
+        root.AddChild(fhBox);
+
+        // ---- Dark Ocean: Compact Acoustic Strip (subs & ASW surface ships)
+        var acBox = new VBoxContainer { Visible = false };
+        acBox.AddThemeConstantOverride("separation", 3);
+        acBox.AddChild(S.MakeDivider());
+        var acHdr = new HBoxContainer();
+        var acTitle = S.MakeLabel("ACOUSTICS · SVP", 10, S.RouteCyan);
+        acTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _acousticLayerLbl = S.MakeLabel("ABOVE LAYER", 10, S.Friendly);
+        acHdr.AddChild(acTitle);
+        acHdr.AddChild(_acousticLayerLbl);
+        acBox.AddChild(acHdr);
+        acBox.AddChild(S.MakeKvRow("Cavitation Margin", out _acousticCavLbl));
+        var taRow = new HBoxContainer();
+        taRow.AddThemeConstantOverride("separation", 6);
+        taRow.AddChild(S.MakeLabel("Towed Array", 10, S.TextMuted));
+        _acousticTaBar = new ProgressBar { MinValue = 0, MaxValue = 100, ShowPercentage = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 8) };
+        _acousticTaLbl = S.MakeLabel("100%", 10, S.RouteCyan);
+        _acousticTaLbl.CustomMinimumSize = new Vector2(40, 0);
+        _acousticTaLbl.HorizontalAlignment = HorizontalAlignment.Right;
+        taRow.AddChild(_acousticTaBar);
+        taRow.AddChild(_acousticTaLbl);
+        acBox.AddChild(taRow);
+        _acousticStripBox = acBox;
+        root.AddChild(acBox);
+
+        // ---- Dark Ocean: Sonobuoy Drop Strip (MH-60R & P-8A)
+        var bBox = new VBoxContainer { Visible = false };
+        bBox.AddThemeConstantOverride("separation", 3);
+        bBox.AddChild(S.MakeDivider());
+        var bHdr = new HBoxContainer();
+        var bTitle = S.MakeLabel("SONOBUOY DISPENSER", 10, S.RouteCyan);
+        bTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _buoyCountLbl = S.MakeLabel("25 LEFT", 10, S.Friendly);
+        bHdr.AddChild(bTitle);
+        bHdr.AddChild(_buoyCountLbl);
+        bBox.AddChild(bHdr);
+
+        var bCfgRow = new HBoxContainer();
+        bCfgRow.AddThemeConstantOverride("separation", 4);
+        _btnBuoyType = S.MakeButton("TYPE: DIFAR", S.RouteCyan);
+        _btnBuoyType.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnBuoyType.AddThemeFontSizeOverride("font_size", 10);
+        _btnBuoyType.Pressed += () => { _selectedBuoyType = _selectedBuoyType == SonobuoyType.Difar ? SonobuoyType.Dicass : SonobuoyType.Difar; Refresh(); };
+        _btnBuoyDepth = S.MakeButton("DEPTH: DEEP", S.Friendly);
+        _btnBuoyDepth.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnBuoyDepth.AddThemeFontSizeOverride("font_size", 10);
+        _btnBuoyDepth.Pressed += () => { _selectedBuoyDeep = !_selectedBuoyDeep; Refresh(); };
+        bCfgRow.AddChild(_btnBuoyType);
+        bCfgRow.AddChild(_btnBuoyDepth);
+        bBox.AddChild(bCfgRow);
+
+        var bDropRow = new HBoxContainer();
+        bDropRow.AddThemeConstantOverride("separation", 3);
+        _btnBuoySingle = S.MakeButton("SINGLE", S.RouteCyan);
+        _btnBuoyBarrier = S.MakeButton("BARRIER (3)", S.RouteCyan);
+        _btnBuoyBox = S.MakeButton("BOX (4)", S.RouteCyan);
+        _btnBuoySingle.SizeFlagsHorizontal = _btnBuoyBarrier.SizeFlagsHorizontal = _btnBuoyBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnBuoySingle.AddThemeFontSizeOverride("font_size", 10);
+        _btnBuoyBarrier.AddThemeFontSizeOverride("font_size", 10);
+        _btnBuoyBox.AddThemeFontSizeOverride("font_size", 10);
+        _btnBuoySingle.Pressed += () => DropActiveAirSonobuoys(SonobuoyPattern.Single);
+        _btnBuoyBarrier.Pressed += () => DropActiveAirSonobuoys(SonobuoyPattern.BarrierLine);
+        _btnBuoyBox.Pressed += () => DropActiveAirSonobuoys(SonobuoyPattern.Box4);
+        bDropRow.AddChild(_btnBuoySingle);
+        bDropRow.AddChild(_btnBuoyBarrier);
+        bDropRow.AddChild(_btnBuoyBox);
+        bBox.AddChild(bDropRow);
+        _buoyStripBox = bBox;
+        root.AddChild(bBox);
 
         // ---- DDG-51 Aegis Mk 41 VLS SM-6 Controls (shown when ship has Sm6VlsLauncher)
         var sm6Box = new VBoxContainer();
@@ -561,6 +816,45 @@ public partial class OwnShipConsole : PanelContainer
         airRow.AddChild(_btnHeloShutdown);
         root.AddChild(airRow);
 
+        // ---- Air Wing & ATO Phase 5: Carrier / Airfield Deck Strip
+        var deckBox = new VBoxContainer { Visible = false };
+        deckBox.AddThemeConstantOverride("separation", 4);
+        deckBox.AddChild(S.MakeDivider());
+        var deckHdr = new HBoxContainer();
+        deckHdr.AddThemeConstantOverride("separation", 6);
+        var deckTitle = S.MakeLabel("FLIGHT DECK · AIRBASE OPS", 10, S.Friendly);
+        deckTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _deckStateBadge = S.MakeLabel("READY", 10, S.HealthGood);
+        deckHdr.AddChild(deckTitle);
+        deckHdr.AddChild(_deckStateBadge);
+        deckBox.AddChild(deckHdr);
+
+        var deckInfoRow = new HBoxContainer();
+        deckInfoRow.AddThemeConstantOverride("separation", 6);
+        _deckWodBadge = S.MakeLabel("WOD: 0.0 kn", 10, S.HealthGood);
+        _deckWodBadge.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _deckSlotsLbl = S.MakeLabel("SPOTTED: 0/0", 10, S.RouteCyan);
+        _deckSlotsLbl.HorizontalAlignment = HorizontalAlignment.Right;
+        deckInfoRow.AddChild(_deckWodBadge);
+        deckInfoRow.AddChild(_deckSlotsLbl);
+        deckBox.AddChild(deckInfoRow);
+
+        _deckTurnaroundLbl = S.MakeLabel("TURNAROUND: IDLE", 10, S.TextMuted);
+        _deckTurnaroundLbl.ClipText = true;
+        deckBox.AddChild(_deckTurnaroundLbl);
+
+        _btnScrambleAlert5 = S.MakeButton("SCRAMBLE ALERT-5", S.Hostile, primary: true);
+        _btnScrambleAlert5.AddThemeFontSizeOverride("font_size", 11);
+        _btnScrambleAlert5.Pressed += OnScrambleAlert5Pressed;
+        deckBox.AddChild(_btnScrambleAlert5);
+
+        _deckAlertLbl = S.MakeLabel("", 10, S.RouteCyan);
+        _deckAlertLbl.Visible = false;
+        deckBox.AddChild(_deckAlertLbl);
+
+        _airbaseDeckBox = deckBox;
+        root.AddChild(deckBox);
+
         var moveHint = S.MakeLabel("RMB sea: Move · Shift+RMB: Queue Waypoint", 10, S.TextDim);
         moveHint.HorizontalAlignment = HorizontalAlignment.Center;
         root.AddChild(moveHint);
@@ -571,16 +865,24 @@ public partial class OwnShipConsole : PanelContainer
     public void SetShip(Ship ship)
     {
         OwnShip = ship;
-        if (ship != null) { OwnAircraft = null; OwnHelo = null; OwnNmesis = null; OwnJltv = null; }
-        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis)) || (OwnJltv != null && IsInstanceValid(OwnJltv));
+        if (ship != null) { OwnAirbase = null; OwnAircraft = null; OwnHelo = null; OwnNmesis = null; OwnJltv = null; }
+        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAirbase != null && IsInstanceValid(OwnAirbase)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis)) || (OwnJltv != null && IsInstanceValid(OwnJltv));
+        if (Visible) Refresh();
+    }
+
+    public void SetAirbase(AirbaseController ab)
+    {
+        OwnAirbase = ab;
+        if (ab != null) { OwnShip = ab.HostShip; OwnAircraft = null; OwnHelo = null; OwnNmesis = null; OwnJltv = null; }
+        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAirbase != null && IsInstanceValid(OwnAirbase)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis)) || (OwnJltv != null && IsInstanceValid(OwnJltv));
         if (Visible) Refresh();
     }
 
     public void SetAircraft(Aircraft.Aircraft ac)
     {
         OwnAircraft = ac;
-        if (ac != null) { OwnShip = null; OwnHelo = null; OwnNmesis = null; OwnJltv = null; }
-        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis)) || (OwnJltv != null && IsInstanceValid(OwnJltv));
+        if (ac != null) { OwnShip = null; OwnAirbase = null; OwnHelo = null; OwnNmesis = null; OwnJltv = null; }
+        Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAirbase != null && IsInstanceValid(OwnAirbase)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis)) || (OwnJltv != null && IsInstanceValid(OwnJltv));
         if (Visible) Refresh();
     }
 
@@ -722,6 +1024,7 @@ public partial class OwnShipConsole : PanelContainer
             _hullSectionBox.Visible = false;
             _speedControlBox.Visible = false;
             _subControlBox.Visible = false;
+            if (_fuelEnduranceBox != null) _fuelEnduranceBox.Visible = false;
             _sm6ControlBox.Visible = false;
             _doctrineControlBox.Visible = false;
             _heloInfoBox.Visible = false;
@@ -785,6 +1088,7 @@ public partial class OwnShipConsole : PanelContainer
             _hullSectionBox.Visible = false;
             _speedControlBox.Visible = false;
             _subControlBox.Visible = false;
+            if (_fuelEnduranceBox != null) _fuelEnduranceBox.Visible = false;
             _sm6ControlBox.Visible = false;
             _doctrineControlBox.Visible = false;
             _heloInfoBox.Visible = false;
@@ -851,6 +1155,7 @@ public partial class OwnShipConsole : PanelContainer
             _hullSectionBox.Visible = false;
             _speedControlBox.Visible = false;
             _subControlBox.Visible = false;
+            if (_fuelEnduranceBox != null) _fuelEnduranceBox.Visible = false;
             _sm6ControlBox.Visible = false;
             _doctrineControlBox.Visible = false;
             _heloInfoBox.Visible = true;
@@ -917,6 +1222,11 @@ public partial class OwnShipConsole : PanelContainer
             _btnHeloFlir.AddThemeStyleboxOverride("normal", S.ButtonBox(S.Friendly, h.FlirEnabled));
             _btnHeloSonar.AddThemeStyleboxOverride("normal", S.ButtonBox(S.RouteCyan, h.DippingSonarDeployed));
             _btnHeloSonar.Disabled = h.State != Aircraft.HeloState.Airborne;
+            _emconBarBox.Visible = false;
+            if (_fightHurtBox != null) _fightHurtBox.Visible = false;
+            _acousticStripBox.Visible = false;
+            if (_airbaseDeckBox != null) _airbaseDeckBox.Visible = false;
+            RefreshBuoyStrip(h.SonobuoysRemaining, h.IsAirborne && !h.Crashed);
             _btnHeloMk54.Text = $"DROP MK 54 ({h.Mk54Ready})";
             _btnHeloMk54.Disabled = h.State != Aircraft.HeloState.Airborne || h.Mk54Ready <= 0;
             _btnHeloDoorGun.Text = h.DoorGunAutoEngage ? $"M240D ON ({h.DoorGunRounds})" : "M240D HOLD";
@@ -930,6 +1240,7 @@ public partial class OwnShipConsole : PanelContainer
             _hullSectionBox.Visible = false;
             _speedControlBox.Visible = false;
             _subControlBox.Visible = false;
+            if (_fuelEnduranceBox != null) _fuelEnduranceBox.Visible = false;
             _sm6ControlBox.Visible = false;
             _doctrineControlBox.Visible = false;
             _heloInfoBox.Visible = false;
@@ -954,6 +1265,39 @@ public partial class OwnShipConsole : PanelContainer
             int max = ac.Launcher?.MaxCells ?? 4;
             _weaponsVal.Text = $"AGM-84D: {ready} / {max} READY";
             _weaponsVal.AddThemeColorOverride("font_color", ready > 0 ? S.HealthGood : S.HealthWarn);
+            _emconBarBox.Visible = false;
+            if (_fightHurtBox != null) _fightHurtBox.Visible = false;
+            _acousticStripBox.Visible = false;
+            if (_airbaseDeckBox != null) _airbaseDeckBox.Visible = false;
+            if (ac.Fuel != null)
+            {
+                float maxKg = Mathf.Max(ac.Fuel.MaxInternalFuelKg + ac.Fuel.MaxExternalFuelKg, 1f);
+                float pct = Mathf.Clamp(ac.Fuel.TotalFuelKg / maxKg * 100f, 0f, 100f);
+                string tag = ac.Fuel.BingoReachedFlag ? " [BINGO]" : ac.Fuel.JokerReachedFlag ? " [JOKER]" : "";
+                _classLbl.Text = $"{ac.Loadout?.AircraftType ?? "AIRCRAFT"} · FUEL {pct:0}%{tag} · ALT {ac.GlobalPosition.Y:0} m";
+            }
+            RefreshBuoyStrip(ac.SonobuoysRemaining, true);
+            return;
+        }
+
+        if (OwnShip == null && OwnAirbase != null && IsInstanceValid(OwnAirbase))
+        {
+            _hullSectionBox.Visible = false;
+            _speedControlBox.Visible = false;
+            _subControlBox.Visible = false;
+            if (_fuelEnduranceBox != null) _fuelEnduranceBox.Visible = false;
+            _sm6ControlBox.Visible = false;
+            _doctrineControlBox.Visible = false;
+            _heloInfoBox.Visible = false;
+            _btnAircraft.Visible = false;
+            _btnHeloShutdown.Visible = false;
+            _emconBarBox.Visible = false;
+            if (_fightHurtBox != null) _fightHurtBox.Visible = false;
+            _acousticStripBox.Visible = false;
+            _buoyStripBox.Visible = false;
+            _nameLbl.Text = OwnAirbase.Name;
+            _classLbl.Text = $"{OwnAirbase.Settings.Kind.ToString().ToUpperInvariant()} · SIDE {OwnAirbase.Side}";
+            RefreshAirbaseDeckStrip(OwnAirbase);
             return;
         }
 
@@ -961,8 +1305,12 @@ public partial class OwnShipConsole : PanelContainer
         _speedControlBox.Visible = true;
         _heloInfoBox.Visible = false;
         _btnHeloShutdown.Visible = false;
+        _buoyStripBox.Visible = false;
         var sh = OwnShip;
         if (sh == null) return;
+        RefreshEmconAndAcoustics(sh);
+        RefreshFuelAndUnrep(sh);
+        RefreshAirbaseDeckStrip(FindAirbaseForShip(sh));
         bool isSub = sh is Submarine;
         _subControlBox.Visible = isSub;
         if (sh is Submarine sub)
@@ -985,6 +1333,7 @@ public partial class OwnShipConsole : PanelContainer
             int rdyT = sub.Torpedoes?.ReadyTubes ?? 0;
             _btnSubTorpedo.Text = $"MK 48 ({rem} · {rdyT}/{sub.SubSettings.TorpedoTubes})";
             _btnSubTorpedo.Disabled = rdyT <= 0;
+            RefreshSubWsmPanel(sub);
         }
         var sm6L = sh.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls");
         _sm6ControlBox.Visible = sm6L != null;
@@ -1127,5 +1476,346 @@ public partial class OwnShipConsole : PanelContainer
             _weaponsVal.Text = "NONE FITTED";
             _weaponsVal.AddThemeColorOverride("font_color", S.TextDim);
         }
+    }
+
+    private void RefreshEmconAndAcoustics(Ship sh)
+    {
+        _emconBarBox.Visible = true;
+        var em = EmconController.For(sh);
+        EmconState[] emStates = { EmconState.Alpha, EmconState.Bravo, EmconState.Charlie, EmconState.Delta };
+        for (int i = 0; i < 4; i++)
+        {
+            bool active = em.State == emStates[i];
+            Color c = emStates[i] == EmconState.Delta ? S.HealthGood : emStates[i] == EmconState.Charlie ? S.Unknown : S.RouteCyan;
+            _emconBtns[i].AddThemeStyleboxOverride("normal", S.ButtonBox(c, active));
+        }
+        if (em.State == EmconState.Charlie)
+        {
+            bool on = em.IsBlinkWindowOn;
+            _emconBlinkLbl.Text = on ? "● BLINK ON" : "○ BLINK OFF";
+            _emconBlinkLbl.AddThemeColorOverride("font_color", on ? S.Unknown : S.TextDim);
+        }
+        else
+        {
+            _emconBlinkLbl.Text = em.State.ToString().ToUpper();
+            _emconBlinkLbl.AddThemeColorOverride("font_color", em.State == EmconState.Delta ? S.HealthGood : S.RouteCyan);
+        }
+
+        var nulka = sh.GetNodeOrNull<Weapons.Nulka.NulkaLauncher>("NulkaLauncher");
+        _btnNulkaFire.Visible = nulka != null;
+        if (nulka != null)
+        {
+            _btnNulkaFire.Text = $"LAUNCH NULKA ({nulka.Ready}/{nulka.Tubes.Count})";
+            _btnNulkaFire.Disabled = nulka.Ready <= 0;
+        }
+
+        RefreshFightHurtStrip(sh);
+
+        var sonar = sh.GetNodeOrNull<SonarSensor>("SonarSensor");
+        _acousticStripBox.Visible = sonar != null;
+        if (sonar != null)
+        {
+            var rules = SonarRules.Load();
+            float depthM = sh is Submarine sub ? sub.CurrentDepthMeters : 5f;
+            bool below = depthM > rules.ThermoclineDepthMeters;
+            _acousticLayerLbl.Text = below ? $"BELOW LAYER ({rules.ThermoclineDepthMeters:0} m)" : $"ABOVE LAYER ({rules.ThermoclineDepthMeters:0} m)";
+            _acousticLayerLbl.AddThemeColorOverride("font_color", below ? S.RouteCyan : S.Friendly);
+
+            float spdKn = sh.Speed / 0.514444f;
+            float cavKn = SonarModel.CavitationSpeedKnots(depthM, sh is Submarine, rules);
+            bool cav = spdKn > cavKn;
+            _acousticCavLbl.Text = cav ? $"⚠ {spdKn:0} / {cavKn:0} kn (CAV)" : $"{spdKn:0} / {cavKn:0} kn";
+            _acousticCavLbl.AddThemeColorOverride("font_color", cav ? S.Hostile : S.HealthGood);
+
+            if (sonar.Settings.HasTowedArray)
+            {
+                float stabPct = sonar.TowedArrayStability01 * 100f;
+                _acousticTaBar.Value = stabPct;
+                _acousticTaLbl.Text = $"{stabPct:0}%";
+                _acousticTaLbl.AddThemeColorOverride("font_color", stabPct >= 75f ? S.HealthGood : stabPct >= 30f ? S.HealthWarn : S.Hostile);
+            }
+            else
+            {
+                _acousticTaBar.Value = 0;
+                _acousticTaLbl.Text = "N/A";
+                _acousticTaLbl.AddThemeColorOverride("font_color", S.TextDim);
+            }
+        }
+    }
+
+    private void RefreshBuoyStrip(int remaining, bool canDrop)
+    {
+        _buoyStripBox.Visible = true;
+        _buoyCountLbl.Text = $"{remaining} LEFT";
+        _buoyCountLbl.AddThemeColorOverride("font_color", remaining > 0 ? S.HealthGood : S.Hostile);
+        _btnBuoyType.Text = _selectedBuoyType == SonobuoyType.Difar ? "TYPE: DIFAR" : "TYPE: DICASS";
+        _btnBuoyType.AddThemeStyleboxOverride("normal", S.ButtonBox(_selectedBuoyType == SonobuoyType.Difar ? S.RouteCyan : S.Unknown, true));
+        _btnBuoyDepth.Text = _selectedBuoyDeep ? "DEPTH: DEEP" : "DEPTH: SHALLOW";
+        bool ok = canDrop && remaining > 0;
+        _btnBuoySingle.Disabled = !ok;
+        _btnBuoyBarrier.Disabled = !ok;
+        _btnBuoyBox.Disabled = !ok;
+    }
+
+    private void DropActiveAirSonobuoys(SonobuoyPattern pattern)
+    {
+        SonobuoyPlacementRequested?.Invoke(pattern, _selectedBuoyType, _selectedBuoyDeep);
+    }
+
+    private void RefreshFightHurtStrip(Ship sh)
+    {
+        var st = sh?.Damage?.State;
+        if (_fightHurtBox == null) return;
+        if (st == null)
+        {
+            _fightHurtBox.Visible = false;
+            return;
+        }
+        _fightHurtBox.Visible = true;
+        var fh = Weapons.Damage.Rules.FightHurtRules.Load();
+        float pwr = fh.Enabled ? st.Services.PowerCapacity01 : 1f;
+        float cw = fh.Enabled ? st.Services.ChilledWaterCapacity01 : 1f;
+
+        _pwrBar.Value = pwr * 100f;
+        _pwrVal.Text = $"{pwr * 100f:0}%";
+        _pwrVal.AddThemeColorOverride("font_color", pwr > 0.7f ? S.HealthGood : pwr > 0.35f ? S.Unknown : S.Hostile);
+
+        _cwBar.Value = cw * 100f;
+        _cwVal.Text = $"{cw * 100f:0}%";
+        _cwVal.AddThemeColorOverride("font_color", cw > 0.7f ? S.RouteCyan : cw > 0.35f ? S.Unknown : S.Hostile);
+
+        int totalLockers = DcAllocator.ResolveLockerCount(st, fh);
+        int busy = st.ActiveDcAssignments.Count;
+        if (busy == 0)
+        {
+            _lockersLbl.Text = $"LOCKERS: 0/{totalLockers} IDLE";
+            _lockersLbl.AddThemeColorOverride("font_color", S.TextMuted);
+        }
+        else
+        {
+            var tags = st.ActiveDcAssignments.Select(a => a.Task switch
+            {
+                DcTaskKind.BoundaryCoolMagazine => "MAG COOL",
+                DcTaskKind.Dewater => "DEWATER",
+                DcTaskKind.FightFire => "FIRE",
+                DcTaskKind.RepairCombatSystem => $"REP {a.TargetName}",
+                DcTaskKind.RepairPropulsion => "REP PROP",
+                _ => a.Task.ToString().ToUpper(),
+            }).Distinct().Take(3);
+            _lockersLbl.Text = $"{busy}/{totalLockers} BUSY: {string.Join(", ", tags)}";
+            _lockersLbl.AddThemeColorOverride("font_color", S.Unknown);
+        }
+
+        // Pulsing amber/red MAG HEAT alert when CookOffRisk01 > 0.25
+        float heat = sh.CookOffRisk01;
+        _magHeatBadge.Visible = heat > 0.25f;
+        if (_magHeatBadge.Visible)
+        {
+            bool pulse = ((Time.GetTicksMsec() / 300) % 2) == 0;
+            _magHeatBadge.Text = $"⚠ MAG {heat * 100f:0}%";
+            _magHeatBadge.AddThemeColorOverride("font_color", heat > 0.65f || pulse ? S.Hostile : S.Unknown);
+        }
+
+        _listLockBadge.Visible = sh.FlightDeckLockedByList;
+        if (_listLockBadge.Visible)
+            _listLockBadge.Text = $"LIST {Mathf.Abs(sh.ListDeg):0}° LOCK";
+
+        _syncingFightHurt = true;
+        int dcIdx = _dcPolicyOpt.GetItemIndex((int)st.DcPolicy);
+        if (dcIdx >= 0) _dcPolicyOpt.Select(dcIdx);
+        int shedIdx = _loadShedOpt.GetItemIndex((int)st.LoadShedPolicy);
+        if (shedIdx >= 0) _loadShedOpt.Select(shedIdx);
+        _syncingFightHurt = false;
+    }
+
+    private void RefreshFuelAndUnrep(Ship sh)
+    {
+        if (_fuelEnduranceBox == null) return;
+        var fuel = sh.Fuel;
+        _fuelEnduranceBox.Visible = fuel != null;
+        if (fuel == null) return;
+
+        if (fuel.IsNuclear)
+        {
+            _fuelEnduranceLbl.Text = "FUEL: NUCLEAR · UNLIMITED ENDURANCE";
+            _fuelEnduranceLbl.AddThemeColorOverride("font_color", S.HealthGood);
+        }
+        else
+        {
+            float pct = fuel.FuelFraction01 * 100f;
+            float rCruise = fuel.RangeRemainingNm(15f);
+            float rSprint = fuel.RangeRemainingNm(28f);
+            _fuelEnduranceLbl.Text = $"FUEL {pct:0}% · {rCruise:N0} nm @ 15 kn / {rSprint:N0} nm @ 28 kn";
+            _fuelEnduranceLbl.AddThemeColorOverride("font_color", pct < 20f ? S.Hostile : pct < 40f ? S.HealthWarn : S.RouteCyan);
+        }
+
+        var unrep = sh.Unrep;
+        if (unrep == null)
+        {
+            _unrepStatusLbl.Text = "UNREP: N/A";
+            _unrepStatusLbl.AddThemeColorOverride("font_color", S.TextDim);
+        }
+        else if (unrep.RigConnected)
+        {
+            _unrepStatusLbl.Text = $"UNREP: CONNECTED ({unrep.TargetClf?.Ship?.Name ?? "CLF"})";
+            _unrepStatusLbl.AddThemeColorOverride("font_color", S.HealthGood);
+        }
+        else if (unrep.IsStationKeeping)
+        {
+            _unrepStatusLbl.Text = $"UNREP: STATIONING ({unrep.TargetClf?.Ship?.Name ?? "CLF"})";
+            _unrepStatusLbl.AddThemeColorOverride("font_color", S.Unknown);
+        }
+        else if (unrep.DockedSite != null)
+        {
+            _unrepStatusLbl.Text = $"MOORED · {unrep.DockedSite.Name}";
+            _unrepStatusLbl.AddThemeColorOverride("font_color", S.Friendly);
+        }
+        else
+        {
+            _unrepStatusLbl.Text = "UNREP: STANDBY";
+            _unrepStatusLbl.AddThemeColorOverride("font_color", S.TextDim);
+        }
+    }
+
+    private void RefreshSubWsmPanel(Submarine sub)
+    {
+        if (_subWsmBadge == null) return;
+        var rules = Ships.Wsm.WsmRules.Load();
+        var comms = sub.Comms;
+        bool locked = rules.EnforceSubComms && sub.CurrentDepthMeters > rules.PeriscopeDepthMaxM;
+
+        if (!rules.EnforceSubComms)
+        {
+            _subWsmBadge.Text = "WSM: DIRECT (OFF)";
+            _subWsmBadge.AddThemeColorOverride("font_color", S.TextMuted);
+        }
+        else if (locked)
+        {
+            _subWsmBadge.Text = "DEEP (WSM LOCKED)";
+            _subWsmBadge.AddThemeColorOverride("font_color", S.Hostile);
+        }
+        else
+        {
+            _subWsmBadge.Text = "PERISCOPE · COMMS OPEN";
+            _subWsmBadge.AddThemeColorOverride("font_color", S.HealthGood);
+        }
+
+        if (comms != null)
+        {
+            int sec = Mathf.Max(0, Mathf.RoundToInt((float)comms.SecondsUntilNextWindow));
+            int buf = comms.PendingContactReports.Count;
+            _subWsmWindowLbl.Text = $"SYNC T+{sec / 60:D2}:{sec % 60:D2} · BUF {buf}";
+            _subWsmQueueLbl.Text = comms.PendingOrder != null ? $"QUEUE: {comms.PendingOrder.Label}" : "QUEUE: NONE";
+            _subWsmQueueLbl.AddThemeColorOverride("font_color", comms.PendingOrder != null ? S.Unknown : S.TextDim);
+            _btnSubVlf.Disabled = !locked;
+            _btnSubVlf.Text = comms.VlfBellRingerActive ? "VLF BELL-RINGER SENT" : "SEND VLF BELL-RINGER";
+        }
+        else
+        {
+            _subWsmWindowLbl.Text = "NO WSM ZONE";
+            _subWsmQueueLbl.Text = "QUEUE: NONE";
+            _btnSubVlf.Disabled = true;
+        }
+    }
+
+    private static AirbaseController FindAirbaseForShip(Ship ship)
+    {
+        if (ship == null || !IsInstanceValid(ship)) return null;
+        foreach (var ab in AirbaseController.All)
+            if (ab != null && IsInstanceValid(ab) && ab.HostShip == ship)
+                return ab;
+        return ship.GetNodeOrNull<AirbaseController>("AirbaseController");
+    }
+
+    private void RefreshAirbaseDeckStrip(AirbaseController ab)
+    {
+        if (_airbaseDeckBox == null) return;
+        if (ab == null || !IsInstanceValid(ab))
+        {
+            _airbaseDeckBox.Visible = false;
+            return;
+        }
+
+        _airbaseDeckBox.Visible = true;
+        var st = ab.DeckState;
+        string stateText = st switch
+        {
+            DeckState.Ready => "READY",
+            DeckState.Launching => "LAUNCHING",
+            DeckState.Recovering => "RECOVERING",
+            DeckState.FoulDeck => "FOUL",
+            DeckState.Damaged => "DAMAGED",
+            _ => st.ToString().ToUpperInvariant(),
+        };
+        Color stateCol = st switch
+        {
+            DeckState.Ready => S.HealthGood,
+            DeckState.Launching => S.RouteCyan,
+            DeckState.Recovering => S.Unknown,
+            _ => S.Hostile,
+        };
+        _deckStateBadge.Text = stateText;
+        _deckStateBadge.AddThemeColorOverride("font_color", stateCol);
+
+        if (ab.Settings.Kind == AirbaseKind.LandAirfield)
+        {
+            float op = ab.HostSite?.Operational01 ?? 1f;
+            _deckWodBadge.Text = $"RUNWAY OP: {op * 100f:0}%";
+            _deckWodBadge.AddThemeColorOverride("font_color", op >= 0.40f ? S.HealthGood : S.Hostile);
+        }
+        else
+        {
+            var wod = ab.EvaluateCarrierWod();
+            bool wodOk = wod.HeadwindKnots >= ab.Settings.MinWodKnots;
+            _deckWodBadge.Text = $"WOD: {wod.HeadwindKnots:0.0} / {ab.Settings.MinWodKnots:0} kn";
+            _deckWodBadge.AddThemeColorOverride("font_color", wodOk ? S.HealthGood : S.Unknown);
+        }
+
+        int spotted = ab.SpottedSlotsUsed;
+        int maxSpots = ab.Settings.SpottedSlots;
+        int airborne = ab.Roster.Count(e => e.State == AirframeState.Airborne);
+        _deckSlotsLbl.Text = $"SPOTTED: {spotted}/{maxSpots} · AIR: {airborne}";
+
+        var busy = ab.Roster
+            .Where(e => e.State is AirframeState.TurningAround or AirframeState.Elevating or AirframeState.Launching or AirframeState.Recovering)
+            .Take(2)
+            .Select(e => $"{e.Callsign} {(e.State == AirframeState.TurningAround ? "TA" : e.State.ToString()[..3].ToUpperInvariant())} {e.StateTimerSec:0}s")
+            .ToList();
+        _deckTurnaroundLbl.Text = busy.Count > 0 ? $"CYCLE: {string.Join(" · ", busy)}" : "TURNAROUND: CLEAR";
+        _deckTurnaroundLbl.AddThemeColorOverride("font_color", busy.Count > 0 ? S.Unknown : S.TextMuted);
+
+        int alertReady = ab.Roster.Count(e => e.State == AirframeState.SpottedReady
+            && (e.Alert5 || (e.RoleTag ?? "").Contains("CAP", StringComparison.OrdinalIgnoreCase)
+                || e.Loadout?.Role == Aircraft.Loadouts.AirMissionRole.Barcap));
+        _btnScrambleAlert5.Disabled = alertReady <= 0 || st is DeckState.FoulDeck or DeckState.Damaged;
+        _btnScrambleAlert5.Text = alertReady > 0 ? $"SCRAMBLE ALERT-5 ({alertReady})" : "SCRAMBLE ALERT-5 (NONE)";
+    }
+
+    private void OnScrambleAlert5Pressed()
+    {
+        AirbaseController ab = OwnAirbase ?? FindAirbaseForShip(OwnShip);
+        if (ab == null || !IsInstanceValid(ab)) return;
+
+        RadarTrack tgt = GetSelectedTrack?.Invoke();
+        Vector3 threatPos = tgt != null
+            ? TrackFiles.EstimateNow(tgt)
+            : ab.GlobalPosition + new Vector3(0f, 3500f, -35_000f);
+
+        var sched = AtoScheduler.Current;
+        if (sched == null)
+        {
+            _deckAlertLbl.Text = "No AtoScheduler active.";
+            _deckAlertLbl.AddThemeColorOverride("font_color", S.Unknown);
+            _deckAlertLbl.Visible = true;
+            return;
+        }
+
+        var launched = sched.ScrambleAlert(ab, threatPos, out string reason, maxAircraft: 2);
+        _deckAlertLbl.Text = launched.Count > 0
+            ? $"SCRAMBLED {launched.Count}× ALERT-5 CAP!"
+            : $"SCRAMBLE DENIED: {reason}";
+        _deckAlertLbl.AddThemeColorOverride("font_color", launched.Count > 0 ? S.HealthGood : S.Hostile);
+        _deckAlertLbl.Visible = true;
+        Refresh();
     }
 }

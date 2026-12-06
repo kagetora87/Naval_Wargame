@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EmconRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/emcon/EmconRules.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "EMCON · Emission control"
+Enabled = true
+DefaultState = 0
+DefaultBlinkOnSeconds = 6.0
+DefaultBlinkOffSeconds = 18.0
+AllowFireControlInCharlie = true
+AllowReactiveJammerInCharlie = true
+AllowActiveSonarInCharlie = false
+DefaultJammerPowerKw = 10.0
+DefaultJammerGainDb = 12.0
+DefaultSeekerPowerKw = 15.0
+DefaultSeekerGainDb = 22.0
+DefaultDatalinkPowerKw = 1.0
+DefaultDatalinkGainDb = 3.0

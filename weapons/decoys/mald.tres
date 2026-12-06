@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="DecoyDroneSettings" format=3]
+
+[ext_resource type="Script" path="res://weapons/decoys/DecoyDroneSettings.cs" id="1_p8pl0"]
+
+[resource]
+script = ExtResource("1_p8pl0")
+DisplayName = "MALD · Expendable RF Decoy"
+ShortName = "MALD"
+IsDecoy = true
+CruiseSpeedMps = 289.0
+CruiseAltitudeM = 120.0
+TerminalAltitudeM = 120.0
+MaxRangeKm = 460.0
+TurnRateDegPerSec = 24.0
+DiveStartDistanceM = 0.0
+ActualCrossSectionM2 = 0.15
+EmulatedCrossSectionM2 = 10.0
+DiscriminateRangeKm = 18.0
+EmulatorPowerKw = 2.5
+EmulatorGainDb = 12.0
+ExplosionUnits = 0.0
+BlastShare = 0.0
+FragmentShare = 0.0
+FireFactor = 0.0
+KineticDamage = 0.0
+ModelPath = "res://assets/weapons/mald/mald.gltf"

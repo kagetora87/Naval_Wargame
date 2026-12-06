@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SonobuoySettings" format=3]
+
+[ext_resource type="Script" path="res://sensors/sonar/SonobuoySettings.cs" id="1_sckm3"]
+
+[resource]
+script = ExtResource("1_sckm3")
+PassiveDiDb = 34.0
+PassiveDtDb = -8.0
+ActiveSourceLevelDb = 190.0
+ActiveDiDb = 10.0
+MaxActiveRangeKm = 1.0

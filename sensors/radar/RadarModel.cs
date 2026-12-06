@@ -96,7 +96,7 @@ public static class RadarModel
         Vector3 fwd = -echo.Body.GlobalBasis.Z;
         Vector2 f = new(fwd.X, fwd.Z);
         float off = f.LengthSquared() > 1e-6f && range > 1f ? Mathf.RadToDeg(f.Normalized().AngleTo(-d / range)) : 90f;
-        float cs = es.CrossSectionAt(off) * echo.Growth;
+        float cs = es.CrossSectionAt(off) * echo.Growth * Mathf.Max(echo.SignatureMultiplier, 0f);
         ret.CrossSection = cs;
         if (cs <= 0f) { ret.Blocked = "no echo"; return ret; }
 

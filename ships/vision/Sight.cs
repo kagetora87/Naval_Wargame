@@ -61,6 +61,7 @@ public static class Sight
         Ship o = observer.Ship, t = target.Ship;
         VisionSettings os = observer.Settings, ts = target.Settings;
         if (o == null || t == null || os == null || ts == null || o.Sunk) return SightBy.None;
+        if (IsDeepSubmerged(o) || IsDeepSubmerged(t)) return SightBy.None;
         var rules = VisionRules.Load();
         Vector3 op = o.GlobalPosition, tp = t.GlobalPosition;
         float d = new Vector2(tp.X - op.X, tp.Z - op.Z).Length();
@@ -100,17 +101,129 @@ public static class Sight
         return false;
     }
 
-    /// <summary>Does any ship of this side see that ship right now?</summary>
-    public static SightBy SideSees(int side, ShipVision target, out Ship from)
+    /// <summary>Does any ship, aircraft, helicopter, or coastal ground unit of this side see that ship right now?</summary>
+    public static SightBy SideSees(int side, ShipVision target, out Ship from) =>
+        SideSees(side, target, out from, out _);
+
+    /// <summary>Does any unit of <paramref name="side"/> see <paramref name="target"/> right now? Returns the spotting ship (if any) and reporter node.</summary>
+    public static SightBy SideSees(int side, ShipVision target, out Ship from, out Node3D reporter)
     {
         from = null;
-        if (target == null) return SightBy.None;
+        reporter = null;
+        if (target == null || target.Ship == null || !GodotObject.IsInstanceValid(target.Ship) || target.Ship.Sunk)
+            return SightBy.None;
+        if (IsDeepSubmerged(target.Ship))
+            return SightBy.None;
+
+        // 1. Friendly surface ships / periscope submarines
         foreach (var v in ShipVision.All)
         {
             if (!GodotObject.IsInstanceValid(v) || v.Ship == null || v.Ship.Side != side) continue;
             SightBy by = Sees(v, target);
-            if (by != SightBy.None) { from = v.Ship; return by; }
+            if (by != SightBy.None)
+            {
+                from = v.Ship;
+                reporter = v.Ship;
+                return by;
+            }
         }
+
+        var rules = VisionRules.Load();
+        var ts = target.Settings;
+        Vector3 tp = target.Ship.GlobalPosition;
+        float targetH = ts?.Height ?? 12f;
+
+        // 2. Airborne friendly helicopters (FLIR + visual lookout)
+        foreach (var h in Aircraft.Helicopter.All)
+        {
+            if (h == null || !GodotObject.IsInstanceValid(h) || h.Crashed || h.Side != side) continue;
+            if (h.State != Aircraft.HeloState.Airborne) continue;
+            float flirBase = h.FlirEnabled ? (h.Settings?.FlirRange ?? 16000f) : 0f;
+            SightBy by = EvaluateOpticalOrIr(rules, h.GlobalPosition, Mathf.Max(h.GlobalPosition.Y, 15f), tp, targetH, flirBase, 12000f, target.Ship);
+            if (by != SightBy.None)
+            {
+                reporter = h;
+                return by;
+            }
+        }
+
+        // 3. Airborne friendly fixed-wing aircraft (EO/IR turret + visual lookout)
+        foreach (var ac in Aircraft.Aircraft.All)
+        {
+            if (ac == null || !GodotObject.IsInstanceValid(ac) || ac.Side != side) continue;
+            SightBy by = EvaluateOpticalOrIr(rules, ac.GlobalPosition, Mathf.Max(ac.GlobalPosition.Y, 30f), tp, targetH, 22000f, 14000f, target.Ship);
+            if (by != SightBy.None)
+            {
+                reporter = ac;
+                return by;
+            }
+        }
+
+        // 4. Operational friendly coastal ground vehicles & fixed radar sites (coastal visual lookout)
+        foreach (var gv in Vehicles.GroundVehicleBase.All)
+        {
+            if (gv == null || !GodotObject.IsInstanceValid(gv) || gv.Destroyed || gv.Side != side) continue;
+            SightBy by = EvaluateOpticalOrIr(rules, gv.GlobalPosition, Mathf.Max(gv.GlobalPosition.Y + 4f, 4f), tp, targetH, 0f, 8000f, target.Ship);
+            if (by != SightBy.None)
+            {
+                reporter = gv;
+                return by;
+            }
+        }
+        foreach (var fr in World.Theater.FixedRadarSite.All)
+        {
+            if (fr == null || !GodotObject.IsInstanceValid(fr) || !fr.IsOperational || fr.Side != side) continue;
+            SightBy by = EvaluateOpticalOrIr(rules, fr.GlobalPosition, Mathf.Max(fr.GlobalPosition.Y + 12f, 12f), tp, targetH, 0f, 10000f, target.Ship);
+            if (by != SightBy.None)
+            {
+                reporter = fr;
+                return by;
+            }
+        }
+
         return SightBy.None;
     }
+
+    /// <summary>Evaluates whether an elevated/airborne observer sees a surface target via FLIR/EO or visual lookout.</summary>
+    public static SightBy EvaluateOpticalOrIr(
+        VisionRules rules,
+        Vector3 observerPos,
+        float observerHeightM,
+        Vector3 targetPos,
+        float targetHeightM,
+        float flirBaseRangeM,
+        float visualBaseRangeM,
+        Ship landContextShip = null)
+    {
+        float d = new Vector2(targetPos.X - observerPos.X, targetPos.Z - observerPos.Z).Length();
+
+        if (flirBaseRangeM > 0f)
+        {
+            float irRange = Mathf.Min(
+                flirBaseRangeM * Conditions.InfraredShare,
+                rules.Horizon(observerHeightM, targetHeightM, SightBy.Infrared));
+            if (d <= irRange)
+            {
+                if (!rules.LandBlocks || !LandBetween(rules, landContextShip, observerPos, observerHeightM, targetPos, targetHeightM))
+                    return SightBy.Infrared;
+            }
+        }
+
+        if (visualBaseRangeM > 0f)
+        {
+            float visRange = Mathf.Min(
+                Conditions.VisualRange(visualBaseRangeM, targetHeightM),
+                rules.Horizon(observerHeightM, targetHeightM, SightBy.Lookout));
+            if (d <= visRange)
+            {
+                if (!rules.LandBlocks || !LandBetween(rules, landContextShip, observerPos, observerHeightM, targetPos, targetHeightM))
+                    return SightBy.Lookout;
+            }
+        }
+
+        return SightBy.None;
+    }
+
+    public static bool IsDeepSubmerged(Ship s) =>
+        s is Submarine sub && !sub.AtPeriscopeOrSurface;
 }

@@ -1,4 +1,5 @@
 using Godot;
+using NavalWargame.Sensors.Emcon;
 using NavalWargame.Ships;
 using NavalWargame.Ships.Hulls;
 using NavalWargame.Ships.Vision;
@@ -20,6 +21,14 @@ public static class Link16
         if (!rules.Enabled) return (false, "NET OFF");
         if (unit == null || !GodotObject.IsInstanceValid(unit)) return (false, "NO UNIT");
 
+        var (up, reason) = HardwareStatusOf(unit, rules);
+        if (up && EmconController.Resolve(unit) is { } emcon && !emcon.AllowsLink16())
+            return (false, "EMCON");
+        return (up, reason);
+    }
+
+    private static (bool up, string reason) HardwareStatusOf(Node3D unit, Link16Rules rules)
+    {
         if (unit is Ship sh)
         {
             if (sh.Sunk) return (false, "SUNK");
@@ -49,16 +58,24 @@ public static class Link16
         }
 
         if (unit is Vehicles.NmesisVehicle nm)
-        {
-            if (!nm.Link16Enabled) return (false, "OFF");
-            return (true, "UP");
-        }
+            return nm.Link16Enabled ? (true, "UP") : (false, "OFF");
 
         if (unit is Vehicles.JltvVehicle jltv)
         {
             if (jltv.Destroyed) return (false, "LOST");
-            if (!jltv.Link16Enabled) return (false, "OFF");
-            return (true, "UP");
+            return jltv.Link16Enabled ? (true, "UP") : (false, "OFF");
+        }
+
+        if (unit is Vehicles.GatorVehicle gv)
+        {
+            if (gv.Destroyed) return (false, "LOST");
+            return gv.Link16Enabled ? (true, "UP") : (false, "OFF");
+        }
+
+        if (unit is World.Theater.FixedRadarSite frs)
+        {
+            if (!frs.IsOperational) return (false, "DAMAGED");
+            return frs.Link16Enabled ? (true, "UP") : (false, "OFF");
         }
 
         return (false, "NO LINK");
@@ -77,8 +94,14 @@ public static class Link16
 
         if (rules.RespectRadioHorizon)
         {
-            float ha = a is Aircraft.Aircraft or Aircraft.Helicopter ? Mathf.Max(a.GlobalPosition.Y, 30f) : Mathf.Max(a.GlobalPosition.Y + 25f, 25f);
-            float hb = b is Aircraft.Aircraft or Aircraft.Helicopter ? Mathf.Max(b.GlobalPosition.Y, 30f) : Mathf.Max(b.GlobalPosition.Y + 25f, 25f);
+            float ha = a is Aircraft.Aircraft or Aircraft.Helicopter ? Mathf.Max(a.GlobalPosition.Y, 30f)
+                : a is World.Theater.FixedRadarSite fa ? fa.AntennaElevationM
+                : a is Vehicles.GatorVehicle ga ? Mathf.Max(ga.AntennaElevationM, 6.4f)
+                : Mathf.Max(a.GlobalPosition.Y + 25f, 25f);
+            float hb = b is Aircraft.Aircraft or Aircraft.Helicopter ? Mathf.Max(b.GlobalPosition.Y, 30f)
+                : b is World.Theater.FixedRadarSite fb ? fb.AntennaElevationM
+                : b is Vehicles.GatorVehicle gb ? Mathf.Max(gb.AntennaElevationM, 6.4f)
+                : Mathf.Max(b.GlobalPosition.Y + 25f, 25f);
             if (dist > VisionRules.Load().Horizon(ha, hb, SightBy.Radar)) return false;
         }
         return true;

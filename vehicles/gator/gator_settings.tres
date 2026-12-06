@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="GatorSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://vehicles/gator/GatorSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "AN/TPS-80 G/ATOR · Mobile EABO Radar"
+StartDeployed = true
+DeployDurationSec = 25.0
+PackDurationSec = 20.0
+ArrayElevAngleDeg = 74.0
+TurntableSlewDegPerSec = 180.0
+AntennaHeightM = 6.4
+TrailerWheelRadiusM = 0.56
+RadarFile = "res://sensors/radar/sets/tps80_gator.tres"
+ModelPath = "res://assets/vehicles/gator/gator_system.gltf"
+RadarOnWhenDeployed = true
+Link16Equipped = true
+RadarCrossSectionM2 = 12.0

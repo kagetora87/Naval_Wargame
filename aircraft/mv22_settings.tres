@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="Mv22Settings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://aircraft/Mv22Settings.cs" id="1_mv22"]
+
+[resource]
+script = ExtResource("1_mv22")
+DisplayName = "MV-22B Osprey"
+CruiseSpeed = 139.0
+HoverSpeed = 18.0
+SpeedChangeRate = 18.0
+CruiseAltitude = 1200.0
+HoverAltitude = 45.0
+ClimbRate = 12.0
+TurnRate = 28.0
+MaxBank = 35.0
+BankPerHeadingError = 0.85
+RollRate = 48.0
+NacelleTiltDuration = 6.0
+ApproachTransitionDist = 900.0
+RotorHoverRate = 6.6
+RotorCruiseRate = 5.55
+MaxFuelCargo = 3.5
+MaxCanisterCargo = 4
+PadLoadDuration = 8.0
+PadArrivalRadius = 75.0
+TouchdownHeight = 2.0
+RadarFile = "res://sensors/radar/sets/aps153.tres"
+RadarOnAtStart = true
+ModelPath = "res://assets/aircraft/mv22/mv22.gltf"
+FarModelDistance = 4500.0

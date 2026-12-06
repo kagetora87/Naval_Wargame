@@ -24,6 +24,8 @@ public partial class SonarEcho : Node
     public bool IsSubmarine;
     /// <summary>Set true while this vessel's active sonar is pinging (enables passive counter-detection).</summary>
     public bool ActivePinging;
+    /// <summary>Extra broadband radiated noise (dB) from temporary machinery ops (e.g. UNREP pumps/winches).</summary>
+    public float ExtraNoiseDb;
 
     public float DepthMeters => Body is Submarine sub ? sub.CurrentDepthMeters : 4f;
     public float SpeedKnots => Body != null && IsInstanceValid(Body) ? Body.Speed / 0.514444f : 0f;
@@ -36,7 +38,7 @@ public partial class SonarEcho : Node
         float kn = SpeedKnots;
         float speedNoise = Mathf.Max(kn - QuietSpeedKnots, 0f) * NoisePerKnotDb;
         float cav = IsCavitating(rules) ? rules.CavitationPenaltyDb : 0f;
-        return BaseNoiseDb + speedNoise + cav;
+        return BaseNoiseDb + speedNoise + cav + ExtraNoiseDb;
     }
 
     public override void _EnterTree() { if (!All.Contains(this)) All.Add(this); }

@@ -42,6 +42,57 @@ public readonly struct FlightDeckWindReport
         : $"{-RelAngleOffBowDeg:0}° PORT";
 }
 
+/// <summary>
+/// Snapshot of relative wind-over-deck (WOD) for fixed-wing carrier launch and recovery envelopes.
+/// </summary>
+public readonly struct CarrierWodReport
+{
+    /// <summary>Direction true wind is blowing FROM (deg, 0 = North, clockwise).</summary>
+    public readonly float TrueFromDeg;
+    /// <summary>True wind speed (kn).</summary>
+    public readonly float TrueSpeedKn;
+    /// <summary>Direction relative wind is blowing FROM in world compass degrees (0 = North).</summary>
+    public readonly float RelFromWorldDeg;
+    /// <summary>Relative wind angle off the ship's bow (-180..+180 deg; 0 = dead on bow, + = starboard, - = port).</summary>
+    public readonly float RelAngleOffBowDeg;
+    /// <summary>Total relative wind speed across the flight deck (kn).</summary>
+    public readonly float RelSpeedKn;
+    /// <summary>Axial headwind component along the carrier bow (kn; negative means tailwind).</summary>
+    public readonly float HeadwindKnots;
+    /// <summary>Required minimum headwind WOD (kn).</summary>
+    public readonly float MinWodKnots;
+    /// <summary>Allowed ± off-bow angle envelope (deg).</summary>
+    public readonly float EnvelopeDeg;
+    /// <summary>Maximum safe relative wind speed (kn).</summary>
+    public readonly float MaxWodKnots;
+    /// <summary>True when carrier deck is not list-locked, WOD angle is within ±EnvelopeDeg, and headwind meets [MinWodKnots, MaxWodKnots].</summary>
+    public readonly bool InEnvelope;
+
+    public CarrierWodReport(
+        float trueFromDeg,
+        float trueSpeedKn,
+        float relFromWorldDeg,
+        float relAngleOffBowDeg,
+        float relSpeedKn,
+        float headwindKnots,
+        float minWodKnots,
+        float envelopeDeg,
+        float maxWodKnots,
+        bool inEnvelope)
+    {
+        TrueFromDeg = trueFromDeg;
+        TrueSpeedKn = trueSpeedKn;
+        RelFromWorldDeg = relFromWorldDeg;
+        RelAngleOffBowDeg = relAngleOffBowDeg;
+        RelSpeedKn = relSpeedKn;
+        HeadwindKnots = headwindKnots;
+        MinWodKnots = minWodKnots;
+        EnvelopeDeg = envelopeDeg;
+        MaxWodKnots = maxWodKnots;
+        InEnvelope = inEnvelope;
+    }
+}
+
 /// <summary>Computes True Wind and Relative Wind across a ship's flight deck from <see cref="Wind"/> and ship velocity.</summary>
 public static class FlightDeckWind
 {
@@ -50,33 +101,107 @@ public static class FlightDeckWind
     public static FlightDeckWindReport Evaluate(Ship hostShip, Mh60rSettings settings = null)
     {
         settings ??= Mh60rSettings.Load();
+        ComputeRelativeWind(hostShip, out float trueFromDeg, out float trueSpeedKn, out float relFromWorldDeg, out float relOffBow, out float relSpeedKn, out _, out bool listLocked);
+        bool inEnv = !listLocked && Mathf.Abs(relOffBow) <= settings.RecoveryWindMaxOffBowDeg && relSpeedKn <= settings.RecoveryMaxRelWindKn;
+        return new FlightDeckWindReport(trueFromDeg, trueSpeedKn, relFromWorldDeg, relOffBow, relSpeedKn, settings.RecoveryWindMaxOffBowDeg, inEnv);
+    }
+
+    public static CarrierWodReport EvaluateCarrier(Ship hostShip, float minWodKnots, float maxOffBowDeg, float maxWodKnots)
+    {
+        ComputeRelativeWind(hostShip, out float trueFromDeg, out float trueSpeedKn, out float relFromWorldDeg, out float relOffBow, out float relSpeedKn, out float headwindKn, out bool listLocked);
+        return BuildCarrierReport(trueFromDeg, trueSpeedKn, relFromWorldDeg, relOffBow, relSpeedKn, headwindKn, minWodKnots, maxOffBowDeg, maxWodKnots, listLocked);
+    }
+
+    public static CarrierWodReport EvaluateCarrier(float shipHeadingDeg, float shipSpeedKnots, bool listLocked, float minWodKnots, float maxOffBowDeg, float maxWodKnots)
+    {
+        float shipHdg = Mathf.PosMod(shipHeadingDeg, 360f);
+        Vector3 shipFwd = Aircraft.DirFromHeading(shipHdg);
+        Vector3 shipVel = shipFwd * (shipSpeedKnots / MpsToKnots);
+        ComputeRelativeWindFromVector(shipHdg, shipFwd, shipVel, out float trueFromDeg, out float trueSpeedKn, out float relFromWorldDeg, out float relOffBow, out float relSpeedKn, out float headwindKn);
+        return BuildCarrierReport(trueFromDeg, trueSpeedKn, relFromWorldDeg, relOffBow, relSpeedKn, headwindKn, minWodKnots, maxOffBowDeg, maxWodKnots, listLocked);
+    }
+
+    private static CarrierWodReport BuildCarrierReport(
+        float trueFromDeg,
+        float trueSpeedKn,
+        float relFromWorldDeg,
+        float relOffBow,
+        float relSpeedKn,
+        float headwindKn,
+        float minWodKnots,
+        float maxOffBowDeg,
+        float maxWodKnots,
+        bool listLocked)
+    {
+        bool inEnv = !listLocked
+            && Mathf.Abs(relOffBow) <= maxOffBowDeg
+            && headwindKn >= minWodKnots
+            && relSpeedKn <= maxWodKnots;
+        return new CarrierWodReport(trueFromDeg, trueSpeedKn, relFromWorldDeg, relOffBow, relSpeedKn, headwindKn, minWodKnots, maxOffBowDeg, maxWodKnots, inEnv);
+    }
+
+    private static void ComputeRelativeWind(
+        Ship hostShip,
+        out float trueFromDeg,
+        out float trueSpeedKn,
+        out float relFromWorldDeg,
+        out float relOffBowDeg,
+        out float relSpeedKn,
+        out float headwindKnots,
+        out bool listLocked)
+    {
+        Vector3 shipVel = Vector3.Zero;
+        Vector3 shipFwd = Vector3.Forward;
+        float shipHdg = 0f;
+        listLocked = false;
+        if (hostShip != null && GodotObject.IsInstanceValid(hostShip))
+        {
+            if (hostShip.IsInsideTree())
+            {
+                Vector3 fwd = hostShip.Forward with { Y = 0f };
+                shipFwd = fwd.LengthSquared() > 1e-6f ? fwd.Normalized() : Vector3.Forward;
+                shipHdg = hostShip.CurrentHeadingDeg;
+            }
+            else
+            {
+                shipHdg = hostShip.Rotation.LengthSquared() > 1e-6f ? hostShip.CurrentHeadingDeg : Mathf.PosMod(hostShip.HeadingDeg, 360f);
+                shipFwd = Aircraft.DirFromHeading(shipHdg);
+            }
+            shipVel = shipFwd * hostShip.Speed;
+            listLocked = hostShip.FlightDeckLockedByList;
+        }
+
+        ComputeRelativeWindFromVector(shipHdg, shipFwd, shipVel, out trueFromDeg, out trueSpeedKn, out relFromWorldDeg, out relOffBowDeg, out relSpeedKn, out headwindKnots);
+    }
+
+    private static void ComputeRelativeWindFromVector(
+        float shipHdg,
+        Vector3 shipFwd,
+        Vector3 shipVel,
+        out float trueFromDeg,
+        out float trueSpeedKn,
+        out float relFromWorldDeg,
+        out float relOffBowDeg,
+        out float relSpeedKn,
+        out float headwindKnots)
+    {
         Vector2 wDir = Wind.Direction.LengthSquared() > 1e-6f ? Wind.Direction.Normalized() : Vector2.Right;
         // Air mass velocity vector (blowing TOWARD wDir)
         Vector3 trueAirVel = new(wDir.X * Wind.Speed, 0f, wDir.Y * Wind.Speed);
-        float trueSpeedKn = Wind.Speed * MpsToKnots;
+        trueSpeedKn = Wind.Speed * MpsToKnots;
         Vector3 trueFromDir = -trueAirVel;
-        float trueFromDeg = trueFromDir.LengthSquared() > 1e-6f
+        trueFromDeg = trueFromDir.LengthSquared() > 1e-6f
             ? Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(trueFromDir.X, -trueFromDir.Z)), 360f)
             : 0f;
 
-        Vector3 shipVel = Vector3.Zero;
-        float shipHdg = 0f;
-        if (hostShip != null && GodotObject.IsInstanceValid(hostShip))
-        {
-            shipVel = (hostShip.Forward with { Y = 0f }).Normalized() * hostShip.Speed;
-            shipHdg = hostShip.CurrentHeadingDeg;
-        }
-
         // Relative airflow felt on deck = air velocity - ship velocity
         Vector3 relAirVel = trueAirVel - shipVel;
-        float relSpeedKn = relAirVel.Length() * MpsToKnots;
+        relSpeedKn = relAirVel.Length() * MpsToKnots;
         Vector3 relFromDir = -relAirVel;
-        float relFromWorldDeg = relFromDir.LengthSquared() > 1e-6f
+        relFromWorldDeg = relFromDir.LengthSquared() > 1e-6f
             ? Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(relFromDir.X, -relFromDir.Z)), 360f)
             : shipHdg;
-        float relOffBow = Mathf.PosMod(relFromWorldDeg - shipHdg + 180f, 360f) - 180f;
-
-        bool inEnv = Mathf.Abs(relOffBow) <= settings.RecoveryWindMaxOffBowDeg && relSpeedKn <= settings.RecoveryMaxRelWindKn;
-        return new FlightDeckWindReport(trueFromDeg, trueSpeedKn, relFromWorldDeg, relOffBow, relSpeedKn, settings.RecoveryWindMaxOffBowDeg, inEnv);
+        relOffBowDeg = Mathf.PosMod(relFromWorldDeg - shipHdg + 180f, 360f) - 180f;
+        headwindKnots = relFromDir.Dot(shipFwd) * MpsToKnots;
     }
 }

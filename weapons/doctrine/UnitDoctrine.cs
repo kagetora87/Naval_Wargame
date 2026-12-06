@@ -4,7 +4,10 @@ using System.Linq;
 using Godot;
 using NavalWargame.Ships;
 using NavalWargame.Weapons.Ciws;
+using NavalWargame.Weapons.Decoys;
 using NavalWargame.Weapons.Ew;
+using NavalWargame.Weapons.Gun;
+using NavalWargame.Weapons.Nulka;
 using NavalWargame.Weapons.Sm6;
 
 namespace NavalWargame.Weapons.Doctrine;
@@ -18,6 +21,7 @@ public enum WeaponSystemKind
     Chaff,
     Aecm,
     Nulka,
+    NavalGun,
 }
 
 /// <summary>Hard-kill salvo firing doctrine (Aegis / USN firing sequences).</summary>
@@ -156,17 +160,28 @@ public partial class ShipDoctrineController : Node
     public bool EmconSilencedNow { get; private set; }
     public ArhEmconPolicy ActiveEmconState { get; private set; } = ArhEmconPolicy.None;
     public string ActiveEmconThreatName { get; private set; } = "";
+    /// <summary>True while an active threat is within the doctrine timeline's AECM jammer trigger range.</summary>
+    public bool AecmTriggeredNow { get; private set; }
 
     public event Action DoctrineChanged;
 
     public DoctrinePreset ActivePreset =>
         Presets.Count > 0 ? Presets[Mathf.Clamp(ActivePresetIndex, 0, Presets.Count - 1)] : null;
 
+    /// <summary>Read-only lookup for an existing <see cref="ShipDoctrineController"/> on <paramref name="ship"/>.</summary>
+    public static ShipDoctrineController Find(Ship ship)
+    {
+        if (ship == null || !IsInstanceValid(ship)) return null;
+        int count = ship.GetChildCount();
+        for (int i = 0; i < count; i++)
+            if (ship.GetChild(i) is ShipDoctrineController dc) return dc;
+        return null;
+    }
+
     public static ShipDoctrineController For(Ship ship)
     {
         if (ship == null || !IsInstanceValid(ship)) return null;
-        foreach (Node c in ship.GetChildren())
-            if (c is ShipDoctrineController dc) return dc;
+        if (Find(ship) is { } existing) return existing;
         var created = new ShipDoctrineController { Ship = ship, Name = "UnitDoctrine" };
         ship.AddChild(created);
         return created;
@@ -196,6 +211,7 @@ public partial class ShipDoctrineController : Node
             EmconSilencedNow = false;
             ActiveEmconState = ArhEmconPolicy.None;
             ActiveEmconThreatName = "";
+            AecmTriggeredNow = false;
         }
         NotifyChanged();
     }
@@ -206,6 +222,8 @@ public partial class ShipDoctrineController : Node
     public bool HasCiws => FindSystemForShip<CiwsMount>(l => l.Ship == Ship) != null;
     public bool HasChaff => FindSystemForShip<ChaffLauncher>(l => l.Ship == Ship) != null;
     public bool HasAecm => FindJammerForShip() != null;
+    public bool HasNulka => FindSystemForShip<NulkaLauncher>(l => l.Ship == Ship) != null;
+    public bool HasNavalGun => FindSystemForShip<NavalGun>(g => g.Ship == Ship) != null;
 
     private T FindSystemForShip<T>(Func<T, bool> predicate) where T : Node
     {
@@ -244,8 +262,10 @@ public partial class ShipDoctrineController : Node
             list.Add(new FittedDefenceSystem(WeaponSystemKind.Chaff, "Mk 36 SRBOC Chaff", "CHAFF", 5.0f, true, new Color(0.95f, 0.84f, 0.35f)));
         if (HasAecm)
             list.Add(new FittedDefenceSystem(WeaponSystemKind.Aecm, "AN/SLQ-32 AECM Jammer", "AECM", 15.0f, true, new Color(0.76f, 0.48f, 1.0f)));
-        // Nulka included per spec (ready for when Nulka decoys are added later)
-        list.Add(new FittedDefenceSystem(WeaponSystemKind.Nulka, "Mk 53 Nulka (Future)", "NULKA", 6.0f, false, new Color(0.60f, 0.66f, 0.72f)));
+        if (HasNavalGun)
+            list.Add(new FittedDefenceSystem(WeaponSystemKind.NavalGun, "57mm / 5\" Naval Gun", "GUN", 7.0f, true, new Color(0.86f, 0.72f, 0.42f)));
+        if (HasNulka)
+            list.Add(new FittedDefenceSystem(WeaponSystemKind.Nulka, "Mk 53 Nulka Active Decoy", "NULKA", 6.5f, true, new Color(0.96f, 0.72f, 0.28f)));
         return list;
     }
 
@@ -256,7 +276,8 @@ public partial class ShipDoctrineController : Node
         WeaponSystemKind.Ciws => new Color(1.0f, 0.56f, 0.25f),
         WeaponSystemKind.Chaff => new Color(0.95f, 0.84f, 0.35f),
         WeaponSystemKind.Aecm => new Color(0.76f, 0.48f, 1.0f),
-        WeaponSystemKind.Nulka => new Color(0.60f, 0.66f, 0.72f),
+        WeaponSystemKind.Nulka => new Color(0.96f, 0.72f, 0.28f),
+        WeaponSystemKind.NavalGun => new Color(0.86f, 0.72f, 0.42f),
         _ => Colors.White,
     };
 
@@ -268,6 +289,7 @@ public partial class ShipDoctrineController : Node
         WeaponSystemKind.Chaff => "CHAFF",
         WeaponSystemKind.Aecm => "AECM",
         WeaponSystemKind.Nulka => "NULKA",
+        WeaponSystemKind.NavalGun => "GUN",
         _ => kind.ToString(),
     };
 
@@ -294,7 +316,7 @@ public partial class ShipDoctrineController : Node
     public void BuildDefaultPresets()
     {
         Presets.Clear();
-        bool sm6 = HasSm6, ram = HasSeaRam, ciws = HasCiws, chaff = HasChaff, aecm = HasAecm;
+        bool sm6 = HasSm6, ram = HasSeaRam, ciws = HasCiws, chaff = HasChaff, aecm = HasAecm, nulka = HasNulka, gun = HasNavalGun;
 
         // 1. Standard AAW Doctrine
         var std = new DoctrinePreset { Name = "Standard AAW" };
@@ -303,6 +325,7 @@ public partial class ShipDoctrineController : Node
             sub.Salvo = SalvoPolicy.ShootLookShootShoot;
             if (sm6) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Sm6, 45f));
             if (aecm) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Aecm, 12f));
+            if (nulka) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Nulka, 4.5f));
             if (chaff) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Chaff, 3.0f));
             if (ram) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.SeaRam, 2.5f));
             if (ciws) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Ciws, 1.0f));
@@ -312,6 +335,7 @@ public partial class ShipDoctrineController : Node
             sup.Salvo = SalvoPolicy.ShootShootLookShoot;
             if (sm6) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Sm6, 80f));
             if (aecm) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Aecm, 15f));
+            if (nulka) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Nulka, 6.5f));
             if (chaff) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Chaff, 5.0f));
             if (ram) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.SeaRam, 2.7f));
             if (ciws) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Ciws, 1.0f));
@@ -321,10 +345,19 @@ public partial class ShipDoctrineController : Node
             hi.Salvo = SalvoPolicy.ShootShootLookShootShoot;
             if (sm6) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Sm6, 110f));
             if (aecm) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Aecm, 15f));
+            if (nulka) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Nulka, 6.5f));
             if (chaff) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Chaff, 5.0f));
             if (ram) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.SeaRam, 2.7f));
             if (ciws) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Ciws, 1.0f));
             hi.SortTriggers();
+
+            // Threat-Cost WTA: route slow OWA drones / discriminated decoys to Gun, SeaRAM, CIWS (hold SM-6!)
+            var drone = std.GetCategoryRule(ThreatCategory.DroneOrDecoy);
+            drone.Salvo = SalvoPolicy.ShootLookShoot;
+            if (gun) drone.Triggers.Add(new TimelineTrigger(WeaponSystemKind.NavalGun, 5.0f));
+            if (ram) drone.Triggers.Add(new TimelineTrigger(WeaponSystemKind.SeaRam, 2.5f));
+            if (ciws) drone.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Ciws, 1.0f));
+            drone.SortTriggers();
         }
         Presets.Add(std);
 
@@ -335,6 +368,7 @@ public partial class ShipDoctrineController : Node
             sub.Salvo = SalvoPolicy.ShootShootLookShoot;
             if (sm6) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Sm6, 75f));
             if (aecm) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Aecm, 15f));
+            if (nulka) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Nulka, 5.0f));
             if (chaff) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Chaff, 4.0f));
             if (ram) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.SeaRam, 2.7f));
             if (ciws) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Ciws, 1.0f));
@@ -344,6 +378,7 @@ public partial class ShipDoctrineController : Node
             sup.Salvo = SalvoPolicy.ShootShootLookShootShoot;
             if (sm6) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Sm6, 110f));
             if (aecm) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Aecm, 15f));
+            if (nulka) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Nulka, 6.5f));
             if (chaff) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Chaff, 5.0f));
             if (ram) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.SeaRam, 2.7f));
             if (ciws) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Ciws, 1.0f));
@@ -353,10 +388,18 @@ public partial class ShipDoctrineController : Node
             hi.Salvo = SalvoPolicy.ShootShootShoot;
             if (sm6) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Sm6, 120f));
             if (aecm) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Aecm, 15f));
+            if (nulka) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Nulka, 6.5f));
             if (chaff) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Chaff, 5.0f));
             if (ram) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.SeaRam, 2.7f));
             if (ciws) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Ciws, 1.0f));
             hi.SortTriggers();
+
+            var drone = sat.GetCategoryRule(ThreatCategory.DroneOrDecoy);
+            drone.Salvo = SalvoPolicy.ShootLookShoot;
+            if (gun) drone.Triggers.Add(new TimelineTrigger(WeaponSystemKind.NavalGun, 5.5f));
+            if (ram) drone.Triggers.Add(new TimelineTrigger(WeaponSystemKind.SeaRam, 2.7f));
+            if (ciws) drone.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Ciws, 1.0f));
+            drone.SortTriggers();
         }
         Presets.Add(sat);
 
@@ -366,6 +409,7 @@ public partial class ShipDoctrineController : Node
             var sub = cons.GetCategoryRule(ThreatCategory.Subsonic);
             sub.Salvo = SalvoPolicy.ShootLookShoot;
             if (sm6) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Sm6, 25f));
+            if (nulka) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Nulka, 4.0f));
             if (chaff) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Chaff, 3.0f));
             if (ram) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.SeaRam, 2.2f));
             if (ciws) sub.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Ciws, 0.9f));
@@ -374,6 +418,7 @@ public partial class ShipDoctrineController : Node
             var sup = cons.GetCategoryRule(ThreatCategory.Supersonic);
             sup.Salvo = SalvoPolicy.ShootLookShootShoot;
             if (sm6) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Sm6, 55f));
+            if (nulka) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Nulka, 5.5f));
             if (chaff) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Chaff, 4.5f));
             if (ram) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.SeaRam, 2.5f));
             if (ciws) sup.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Ciws, 1.0f));
@@ -382,9 +427,17 @@ public partial class ShipDoctrineController : Node
             var hi = cons.GetCategoryRule(ThreatCategory.HighDiver);
             hi.Salvo = SalvoPolicy.ShootShootLookShoot;
             if (sm6) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Sm6, 90f));
+            if (nulka) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Nulka, 5.5f));
             if (chaff) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Chaff, 5.0f));
             if (ciws) hi.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Ciws, 1.0f));
             hi.SortTriggers();
+
+            var drone = cons.GetCategoryRule(ThreatCategory.DroneOrDecoy);
+            drone.Salvo = SalvoPolicy.ShootLookShoot;
+            if (gun) drone.Triggers.Add(new TimelineTrigger(WeaponSystemKind.NavalGun, 4.5f));
+            if (ram) drone.Triggers.Add(new TimelineTrigger(WeaponSystemKind.SeaRam, 2.0f));
+            if (ciws) drone.Triggers.Add(new TimelineTrigger(WeaponSystemKind.Ciws, 0.9f));
+            drone.SortTriggers();
         }
         Presets.Add(cons);
     }
@@ -397,6 +450,7 @@ public partial class ShipDoctrineController : Node
             EmconSilencedNow = false;
             ActiveEmconState = ArhEmconPolicy.None;
             ActiveEmconThreatName = "";
+            AecmTriggeredNow = false;
             return;
         }
         EvaluateEmconAndAecm();
@@ -412,7 +466,8 @@ public partial class ShipDoctrineController : Node
         if (profile != null && preset.CustomRules.TryGetValue(profile.Id, out var customRule))
             return customRule;
 
-        var cat = ThreatLibrary.ClassifyCategory(speedMps, altitudeM, vertVelMps);
+        bool discriminatedDecoy = threat is DecoyDrone dd && dd.IsDiscriminatedBy(Ship);
+        var cat = ThreatLibrary.ClassifyCategory(speedMps, altitudeM, vertVelMps, discriminatedDecoy);
         return preset.GetCategoryRule(cat);
     }
 
@@ -467,6 +522,32 @@ public partial class ShipDoctrineController : Node
         return rangeMeters <= triggerRangeMeters;
     }
 
+    /// <summary>
+    /// Hard-Kill / Soft-Kill deconfliction check: returns <c>true</c> when
+    /// <see cref="CountermeasureRules.EnforceHardSoftFratricide"/> is active and a friendly hard-kill
+    /// interceptor (SM-6 / SeaRAM) is currently in its terminal window against <paramref name="track"/>,
+    /// so well-configured doctrine timelines hold chaff launches during active terminal guidance.
+    /// </summary>
+    public bool SoftKillInhibitedByHardKill(Track track)
+    {
+        if (track == null || !track.Alive) return false;
+        var cm = CountermeasureRules.Load();
+        if (!cm.EnforceHardSoftFratricide) return false;
+        if (track.Committed <= 0) return false;
+        return track.TimeToGo <= cm.HardKillTerminalWindowSec;
+    }
+
+    /// <summary>Overload taking an <see cref="IThreat"/> directly (checks this ship's <see cref="ThreatPicture"/>).</summary>
+    public bool SoftKillInhibitedByHardKill(IThreat threat)
+    {
+        if (threat == null || Ship == null || !IsInstanceValid(Ship)) return false;
+        var pic = Ship.GetNodeOrNull<ThreatPicture>("ThreatPicture");
+        if (pic == null) return false;
+        foreach (Track tr in pic.Tracks)
+            if (tr.Threat == threat) return SoftKillInhibitedByHardKill(tr);
+        return false;
+    }
+
     public static int ComputeSalvoRounds(SalvoPolicy policy, int resolvedSoFar)
     {
         bool firstVolley = resolvedSoFar == 0;
@@ -484,9 +565,12 @@ public partial class ShipDoctrineController : Node
 
     private void EvaluateEmconAndAecm()
     {
+        var prevEmcon = ActiveEmconState;
+        bool prevAecm = AecmTriggeredNow;
         EmconSilencedNow = false;
         ActiveEmconState = ArhEmconPolicy.None;
         ActiveEmconThreatName = "";
+        AecmTriggeredNow = false;
 
         var preset = ActivePreset;
         if (preset == null) return;
@@ -540,6 +624,9 @@ public partial class ShipDoctrineController : Node
             }
         }
 
+        AecmTriggeredNow = wantAecm;
+        if (prevEmcon != ActiveEmconState || prevAecm != AecmTriggeredNow)
+            Sensors.Emcon.EmitterRegistry.Invalidate();
         // Toggle ship's fitted AECM jammer automatically if AECM is on the doctrine timeline
         var jammer = FindJammerForShip();
         if (jammer != null)

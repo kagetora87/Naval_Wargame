@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="OpforRules" format=3]
+
+[ext_resource type="Script" path="res://ai/opfor/OpforRules.cs" id="1_0vyj8"]
+
+[resource]
+script = ExtResource("1_0vyj8")
+DisplayName = "OpFor Doctrine · Cautious Bastion"
+StrikeMaxErrorM = 1500.0
+FirmMinTrackQuality = 0.55
+FirmMinTq = 10
+MinStrikeSalvoRatio = 1.2
+PreservationThreshold = 0.4
+LobInvestigateRangeKm = 24.0
+EstimatedBlueSamEnvelopeKm = 32.0
+ShadowRangeKm = 16.0
+MilitiaMaxSpeedKn = 14.0
+MilitiaRelayIntervalSec = 5.0
+RedLaunchEmconRangeKm = 60.0
+SaturationFactor = 1.15
+PrecursorWaveCount = 2
+StrikeReplanCooldownSec = 75.0
+CounterBatteryCooldownSec = 50.0
+BdaSunkConfirmSec = 35.0
+WinchesterAmmoShare = 0.3
+RetreatHullFraction = 0.6

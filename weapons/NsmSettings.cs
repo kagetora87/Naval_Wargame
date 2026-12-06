@@ -18,9 +18,22 @@ public partial class NsmSettings : Resource, IReadout
     /// <summary>Seeker physics family: PassiveIir (silent imaging IR with ATR) or ActiveRadar (emitting J-band radar
     /// seeker affected by RCS, radar jamming and chaff).</summary>
     [Export] public MissileSeekerKind SeekerKind = MissileSeekerKind.PassiveIir;
+    /// <summary>Unified countermeasure seeker contract (PassiveIir, ActiveRf, SemiActiveRf, DualRfIir, AntiRadiation).
+    /// When left at PassiveIir on an ActiveRadar weapon, <see cref="EffectiveSeekerType"/> automatically resolves ActiveRf.</summary>
+    [Export] public Ew.SeekerType SeekerProfile = Ew.SeekerType.PassiveIir;
+    /// <summary>Seeker electronic counter-countermeasures (ECCM) grade (0-1). Higher values reject static chaff via Doppler gating and resist RF AECM. Estimate.</summary>
+    [Export(PropertyHint.Range, "0,1,0.01")] public float EccmGrade = 0.25f;
     /// <summary>Seeker-type hook: free text. Decoys fool the missile only when this text is on their list
     /// (e.g. <see cref="ChaffSettings.AffectedSeekerTypes"/>). "IIR" for NSM, "ActiveRadar" for Harpoon.</summary>
     [Export] public string SeekerType = "IIR";
+
+    /// <summary>Resolves the effective <see cref="Ew.SeekerType"/> honoring explicit <see cref="SeekerProfile"/> and legacy <see cref="SeekerKind"/> / <see cref="SeekerType"/>.</summary>
+    public Ew.SeekerType EffectiveSeekerType()
+    {
+        if (SeekerProfile != Ew.SeekerType.PassiveIir) return SeekerProfile;
+        if (SeekerKind == MissileSeekerKind.ActiveRadar) return Ew.SeekerType.ActiveRf;
+        return Ew.CountermeasureRules.ParseSeekerType(SeekerType);
+    }
     /// <summary>Distance flown (m) after which the fuel is gone: a missile that has lost its target (decoyed, or
     /// target gone) noses over into the sea here. Published (> 185 km NSM, ~124 km RGM-84D Harpoon).</summary>
     [Export] public float MaxRange = 185000f;
@@ -101,6 +114,12 @@ public partial class NsmSettings : Resource, IReadout
     [Export(PropertyHint.Range, "0,5,0.1")] public float AimpointVerticalSpread = 1.2f;
 
     [ExportGroup("Flight modes (Harpoon / RBL / BOL)")]
+    /// <summary>Maximum lateral acceleration (g) during cruise and waypoint turns. Estimate.</summary>
+    [Export(PropertyHint.Range, "2,18,0.5")] public float CruiseMaxG = 8f;
+    /// <summary>Maximum lateral acceleration (g) during terminal seeker homing (RGM-84D ~12 g, NSM ~14 g). Estimate.</summary>
+    [Export(PropertyHint.Range, "4,20,0.5")] public float TerminalMaxG = 14f;
+    /// <summary>Perform an evasive terminal lateral weave (NSM = true, Harpoon = false).</summary>
+    [Export] public bool TerminalWeave = true;
     /// <summary>Whether this missile supports the terminal Pop-Up dive profile (selectable in Fire Mission Planner).</summary>
     [Export] public bool AllowPopUp;
     /// <summary>Default terminal flight profile (SeaSkim or PopUp).</summary>
@@ -161,6 +180,9 @@ public partial class NsmSettings : Resource, IReadout
             SeekerRange = 25000f,
             SeekerMatchSize = false,
             AllowPopUp = true,
+            CruiseMaxG = 8f,
+            TerminalMaxG = 12f,
+            TerminalWeave = false,
             AllowBol = true,
             AllowHomeOnJam = true,
             DefaultHomeOnJam = true,

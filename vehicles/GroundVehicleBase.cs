@@ -16,15 +16,38 @@ namespace NavalWargame.Vehicles;
 /// </summary>
 public abstract partial class GroundVehicleBase : Node3D
 {
+    public static readonly List<GroundVehicleBase> All = new();
+
     public const float WheelRadius = 0.59f;
     public const float MaxRoadSpeedMs = 16.5f;         // ~59 km/h on island roads
     public const float OffRoadSpeedMultiplier = 0.80f; // 20% slower off-road
     public const float RoadSnapRadiusM = 2.0f;         // clicks within 2 m of road snap onto road
 
+    public override void _EnterTree() { if (!All.Contains(this)) All.Add(this); }
+    public override void _ExitTree() { All.Remove(this); }
+
     public Node World;
     public int Side = 0;
     public bool Link16Enabled = true;
     public bool Destroyed { get; protected set; }
+    /// <summary>True while embarked aboard an inter-island <see cref="Ships.LandingCraft"/> shuttle.</summary>
+    public bool Embarked { get; private set; }
+
+    public void SetEmbarked(bool embarked)
+    {
+        Embarked = embarked;
+        if (embarked)
+        {
+            DriveRoute.Clear();
+            RouteIndex = 0;
+            Speed = 0f;
+            Visible = false;
+        }
+        else
+        {
+            Visible = true;
+        }
+    }
 
     public float HeadingDeg { get; protected set; }
     public float Speed { get; protected set; }
@@ -40,9 +63,12 @@ public abstract partial class GroundVehicleBase : Node3D
     public Vector3 Forward => new(Mathf.Sin(Mathf.DegToRad(HeadingDeg)), 0f, -Mathf.Cos(Mathf.DegToRad(HeadingDeg)));
 
     protected Node3D ModelRoot;
-    protected Node3D WheelFlSteer, WheelFrSteer, WheelFl, WheelFr, WheelRl, WheelRr;
+    protected Node3D WheelFlSteer, WheelFrSteer, WheelFl, WheelFr, WheelMl, WheelMr, WheelRl, WheelRr;
+    protected readonly List<(Node3D Node, float Radius)> ExtraSpinWheels = new();
     protected SpotLight3D SpotL, SpotR;
     protected float WheelSpinRad, SteerRad;
+    protected float WheelSpinSign = -1f;
+    protected virtual float EffectiveWheelRadius => WheelRadius;
 
     // Engine start -> driving loop crossfade audio
     private AudioStreamPlayer3D _engineStartSfx;
@@ -51,21 +77,63 @@ public abstract partial class GroundVehicleBase : Node3D
     private float _driveFade01;
     private float _startOverlapTimer;
 
-    protected virtual bool CanDriveNow => !Destroyed;
+    protected virtual bool CanDriveNow => !Destroyed && !Embarked;
 
     protected void BindChassisNodes(Node3D model)
     {
         ModelRoot = model;
+        ExtraSpinWheels.Clear();
         if (model == null) return;
-        WheelFlSteer = model.FindChild("Wheel_FL_Steer", true, false) as Node3D;
-        WheelFrSteer = model.FindChild("Wheel_FR_Steer", true, false) as Node3D;
-        WheelFl = model.FindChild("Wheel_FL", true, false) as Node3D;
-        WheelFr = model.FindChild("Wheel_FR", true, false) as Node3D;
-        WheelRl = model.FindChild("Wheel_RL", true, false) as Node3D;
-        WheelRr = model.FindChild("Wheel_RR", true, false) as Node3D;
+        WheelFlSteer = (model.FindChild("Wheel_FL_Steer", true, false) ?? model.FindChild("Wheel_FL_Train", true, false)) as Node3D;
+        WheelFrSteer = (model.FindChild("Wheel_FR_Steer", true, false) ?? model.FindChild("Wheel_FR_Train", true, false)) as Node3D;
+        WheelFl = (model.FindChild("Wheel_FL", true, false) ?? model.FindChild("Wheel_L1_Roll", true, false)) as Node3D;
+        WheelFr = (model.FindChild("Wheel_FR", true, false) ?? model.FindChild("Wheel_R1_Roll", true, false)) as Node3D;
+        WheelMl = (model.FindChild("Wheel_ML", true, false) ?? model.FindChild("Wheel_L2_Roll", true, false)) as Node3D;
+        WheelMr = (model.FindChild("Wheel_MR", true, false) ?? model.FindChild("Wheel_R2_Roll", true, false)) as Node3D;
+        WheelRl = (model.FindChild("Wheel_RL", true, false) ?? model.FindChild("Wheel_L3_Roll", true, false)) as Node3D;
+        WheelRr = (model.FindChild("Wheel_RR", true, false) ?? model.FindChild("Wheel_R3_Roll", true, false)) as Node3D;
 
+        // Models like gator_system.gltf nest Wheel_FL -> Wheel_FL_Mesh without a separate _Steer parent.
+        if (WheelFlSteer == null && WheelFl != null && WheelFl.GetChildCount() > 0 && WheelFl.GetChild(0) is Node3D flChild)
+        {
+            WheelFlSteer = WheelFl;
+            WheelFl = flChild;
+        }
+        if (WheelFrSteer == null && WheelFr != null && WheelFr.GetChildCount() > 0 && WheelFr.GetChild(0) is Node3D frChild)
+        {
+            WheelFrSteer = WheelFr;
+            WheelFr = frChild;
+        }
+
+        ConfigureVehicleLods(model);
         SetupHeadlights();
         SetupVehicleAudio();
+    }
+
+    private static void ConfigureVehicleLods(Node3D root, float farDistanceM = 1200f)
+    {
+        var meshes = root.FindChildren("*", "MeshInstance3D", true, false);
+        bool hasFar = false;
+        foreach (Node n in meshes)
+        {
+            if (n.Name.ToString().EndsWith("_Far", StringComparison.OrdinalIgnoreCase))
+            {
+                hasFar = true;
+                break;
+            }
+        }
+        if (!hasFar) return;
+
+        foreach (Node n in meshes)
+        {
+            if (n is not MeshInstance3D mi) continue;
+            bool isFar = mi.Name.ToString().EndsWith("_Far", StringComparison.OrdinalIgnoreCase);
+            mi.VisibilityRangeBegin = isFar ? farDistanceM : 0f;
+            mi.VisibilityRangeEnd = isFar ? 0f : farDistanceM;
+            mi.VisibilityRangeBeginMargin = mi.VisibilityRangeEndMargin = 50f;
+            mi.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
+            if (isFar) mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
     }
 
     private void SetupHeadlights()
@@ -211,6 +279,43 @@ public abstract partial class GroundVehicleBase : Node3D
     /// (<c>pts[i].Y + lift</c> from <see cref="Roads.BuildMesh"/>) when over a road so tires never clip
     /// into the carved asphalt, and falls back to terrain heightmap off-road.
     /// </summary>
+    private static List<Roads.Road> _cachedRoadsRef;
+    private static Rect2[] _cachedRoadBounds;
+
+    /// <summary>Clears cached road bounding boxes after dynamic road-network rebuilds.</summary>
+    public static void InvalidateRoadBoundsCache()
+    {
+        _cachedRoadsRef = null;
+        _cachedRoadBounds = null;
+    }
+
+    private static Rect2[] GetRoadBounds(List<Roads.Road> roads)
+    {
+        if (ReferenceEquals(_cachedRoadsRef, roads) && _cachedRoadBounds != null && _cachedRoadBounds.Length == roads.Count)
+            return _cachedRoadBounds;
+        _cachedRoadsRef = roads;
+        _cachedRoadBounds = new Rect2[roads.Count];
+        for (int rIdx = 0; rIdx < roads.Count; rIdx++)
+        {
+            var r = roads[rIdx];
+            var pts = r.Points;
+            if (pts == null || pts.Count == 0) { _cachedRoadBounds[rIdx] = new Rect2(); continue; }
+            float minX = float.PositiveInfinity, minZ = float.PositiveInfinity;
+            float maxX = float.NegativeInfinity, maxZ = float.NegativeInfinity;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float x = pts[i].X, z = pts[i].Z;
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (z < minZ) minZ = z;
+                if (z > maxZ) maxZ = z;
+            }
+            float pad = r.HalfWidth + 1.0f;
+            _cachedRoadBounds[rIdx] = new Rect2(minX - pad, minZ - pad, (maxX - minX) + pad * 2f, (maxZ - minZ) + pad * 2f);
+        }
+        return _cachedRoadBounds;
+    }
+
     public static float SampleDriveSurfaceHeight(Vector2 xz, out bool onRoad)
     {
         float groundH = TerrainWorld.SampleGroundHeight(xz);
@@ -218,9 +323,12 @@ public abstract partial class GroundVehicleBase : Node3D
         var roads = TerrainWorld.Current?.Roads?.List;
         if (roads == null || roads.Count == 0) return groundH;
 
+        var bounds = GetRoadBounds(roads);
         float bestRoadY = float.NegativeInfinity;
-        foreach (var r in roads)
+        for (int rIdx = 0; rIdx < roads.Count; rIdx++)
         {
+            if (!bounds[rIdx].HasPoint(xz)) continue;
+            var r = roads[rIdx];
             var pts = r.Points;
             if (pts == null || pts.Count < 2) continue;
             float maxDist = r.HalfWidth + 0.65f;
@@ -255,7 +363,7 @@ public abstract partial class GroundVehicleBase : Node3D
 
     public bool OrderDriveTo(Vector3 destWorld, float? finalHeadingDeg, bool forceRoadOnly = false)
     {
-        if (Destroyed) return false;
+        if (Destroyed || Embarked) return false;
         float destH = TerrainWorld.SampleGroundHeight(new Vector2(destWorld.X, destWorld.Z));
         if (destH <= 0.25f)
         {
@@ -286,7 +394,7 @@ public abstract partial class GroundVehicleBase : Node3D
     }
 
     /// <summary>Assigns an explicit pre-built road convoy path (keeps every vehicle strictly on the road in convoy order!).</summary>
-    public bool OrderFollowRoadPath(List<Vector3> path, float? finalHeadingDeg = null)
+    public virtual bool OrderFollowRoadPath(List<Vector3> path, float? finalHeadingDeg = null)
     {
         if (Destroyed || path == null || path.Count < 2) return false;
         FinalHeadingDeg = finalHeadingDeg;
@@ -353,6 +461,27 @@ public abstract partial class GroundVehicleBase : Node3D
     }
 
     protected void StepGroundDriving(float dt)
+    {
+        if (Embarked)
+        {
+            Speed = 0f;
+            UpdateDrivingAudio(dt, false);
+            return;
+        }
+        // Substep large frames (e.g. high TimeScale x15) so pure-pursuit stays locked on tight road curves
+        const float maxStep = 0.08f;
+        if (dt > maxStep)
+        {
+            int steps = Mathf.Clamp(Mathf.CeilToInt(dt / maxStep), 2, 16);
+            float subDt = dt / steps;
+            for (int i = 0; i < steps; i++)
+                StepGroundDrivingSingle(subDt);
+            return;
+        }
+        StepGroundDrivingSingle(dt);
+    }
+
+    private void StepGroundDrivingSingle(float dt)
     {
         bool hasRoute = DriveRoute.Count > RouteIndex && CanDriveNow;
         if (!hasRoute)
@@ -424,7 +553,10 @@ public abstract partial class GroundVehicleBase : Node3D
         float wantHdg = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(toT.X, -toT.Z)), 360f);
         float errDeg = Mathf.PosMod(wantHdg - HeadingDeg + 180f, 360f) - 180f;
 
-        float topSpd = OnRoadNow ? MaxRoadSpeedMs : MaxRoadSpeedMs * OffRoadSpeedMultiplier;
+        var eabo = Eabo.EaboRules.Load();
+        float roadMs = Mathf.Max(eabo.RoadSpeedKph / 3.6f, 2f);
+        float offRoadMs = Mathf.Max(eabo.OffRoadSpeedKph / 3.6f, 1.5f);
+        float topSpd = OnRoadNow ? roadMs : offRoadMs;
         float curveFactor = Mathf.Clamp(1f - Mathf.Abs(errDeg) / 85f, 0.22f, 1f);
         float approachSpd = Mathf.Clamp(endDist * 0.65f, 2.4f, topSpd);
         float wantSpeed = Mathf.Min(topSpd * curveFactor, approachSpd);
@@ -442,8 +574,28 @@ public abstract partial class GroundVehicleBase : Node3D
         Vector3 nextPos = GlobalPosition + Forward * moveDist;
         float sy = SampleDriveSurfaceHeight(new Vector2(nextPos.X, nextPos.Z), out bool onRoad);
         OnRoadNow = onRoad;
-        if (sy > 0.2f)
-            GlobalPosition = new Vector3(nextPos.X, sy, nextPos.Z);
+        if (sy > 0.2f || onRoad)
+        {
+            GlobalPosition = new Vector3(nextPos.X, Mathf.Max(sy, 0.22f), nextPos.Z);
+        }
+        else if (RouteIndex < DriveRoute.Count)
+        {
+            // Stay on the road polyline if pure-pursuit lookahead cut slightly inside a coastal bend
+            Vector3 wp = DriveRoute[RouteIndex];
+            Vector3 toWp = (wp - GlobalPosition) with { Y = 0f };
+            float dWp = toWp.Length();
+            if (dWp > 0.05f)
+            {
+                Vector3 dirWp = toWp / dWp;
+                HeadingDeg = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(dirWp.X, -dirWp.Z)), 360f);
+                Vector3 stepPos = GlobalPosition + dirWp * Mathf.Min(moveDist, dWp);
+                float wpSy = SampleDriveSurfaceHeight(new Vector2(stepPos.X, stepPos.Z), out bool wpOnRoad);
+                OnRoadNow = wpOnRoad;
+                GlobalPosition = new Vector3(stepPos.X, Mathf.Max(Mathf.Max(wpSy, wp.Y), 0.22f), stepPos.Z);
+                if (dWp <= moveDist + 1.5f && RouteIndex < DriveRoute.Count - 1)
+                    RouteIndex++;
+            }
+        }
         else
         {
             DriveRoute.Clear();
@@ -476,13 +628,24 @@ public abstract partial class GroundVehicleBase : Node3D
 
     protected void ApplyWheelTransforms(float distanceTraveled)
     {
-        WheelSpinRad = Mathf.Wrap(WheelSpinRad - distanceTraveled / WheelRadius, -Mathf.Tau, Mathf.Tau);
+        float rad = Mathf.Max(EffectiveWheelRadius, 0.1f);
+        WheelSpinRad = Mathf.Wrap(WheelSpinRad + WheelSpinSign * (distanceTraveled / rad), -Mathf.Tau, Mathf.Tau);
         if (WheelFlSteer != null) WheelFlSteer.Rotation = new Vector3(0f, SteerRad, 0f);
         if (WheelFrSteer != null) WheelFrSteer.Rotation = new Vector3(0f, SteerRad, 0f);
         if (WheelFl != null) WheelFl.Rotation = new Vector3(WheelSpinRad, 0f, 0f);
         if (WheelFr != null) WheelFr.Rotation = new Vector3(WheelSpinRad, 0f, 0f);
+        if (WheelMl != null) WheelMl.Rotation = new Vector3(WheelSpinRad, 0f, 0f);
+        if (WheelMr != null) WheelMr.Rotation = new Vector3(WheelSpinRad, 0f, 0f);
         if (WheelRl != null) WheelRl.Rotation = new Vector3(WheelSpinRad, 0f, 0f);
         if (WheelRr != null) WheelRr.Rotation = new Vector3(WheelSpinRad, 0f, 0f);
+        foreach (var (extraNode, extraRad) in ExtraSpinWheels)
+        {
+            if (extraNode != null && IsInstanceValid(extraNode))
+            {
+                float ratio = rad / Mathf.Max(extraRad, 0.1f);
+                extraNode.Rotation = new Vector3(WheelSpinRad * ratio, 0f, 0f);
+            }
+        }
     }
 
     protected void AlignToTerrain()
@@ -516,7 +679,7 @@ public abstract partial class GroundVehicleBase : Node3D
     }
 
     // ---- Road & Off-Road Pathfinding Helpers ----
-    private static bool TryFindNearestRoadPoint(Vector3 pos, out Vector3 nearest, out float dist)
+    public static bool TryFindNearestRoadPoint(Vector3 pos, out Vector3 nearest, out float dist)
     {
         nearest = pos;
         dist = float.PositiveInfinity;

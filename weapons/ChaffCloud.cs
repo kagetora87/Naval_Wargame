@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using Godot;
+using NavalWargame.Ships;
 using F = NavalWargame.Weapons.Fx.Fx;
 
 namespace NavalWargame.Weapons;
@@ -12,6 +14,8 @@ namespace NavalWargame.Weapons;
 /// </summary>
 public partial class ChaffCloud : Node3D, IDecoy
 {
+    public static readonly List<ChaffCloud> All = new();
+    public Ship OwnerShip;
     public ChaffSettings Settings = ChaffSettings.Default;
     /// <summary>Direction the cartridge was flying at the burst (the cloud is stretched a little along it).</summary>
     public Vector3 BurstDir = Vector3.Right;
@@ -30,6 +34,16 @@ public partial class ChaffCloud : Node3D, IDecoy
 
     public static Texture2D HazeTex => _hazeTex ??= GD.Load<Texture2D>("res://assets/effects/chaff_haze.png");
     public static Texture2D GlintTex => _glintTex ??= GD.Load<Texture2D>("res://assets/effects/chaff_glint.png");
+
+    public override void _EnterTree()
+    {
+        if (!All.Contains(this)) All.Add(this);
+    }
+
+    public override void _ExitTree()
+    {
+        All.Remove(this);
+    }
 
     public override void _Ready()
     {

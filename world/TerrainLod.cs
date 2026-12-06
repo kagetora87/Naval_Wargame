@@ -106,6 +106,56 @@ public partial class TerrainLod : Node3D
         return mesh;
     }
 
+    /// <summary>Recomputes per-node min/max culling bounds after heightmap pad edits.</summary>
+    public void RebuildMinMax() => BuildMinMax();
+
+    /// <summary>Incrementally updates CDLOD min/max bounds only for leaves intersecting texel rect [x0..x1, z0..z1].</summary>
+    public void RebuildMinMaxRegion(int x0, int z0, int x1, int z1)
+    {
+        if (_minH == null || _maxH == null || _nodesPerSide == null || Terrain?.Gen?.Heights == null)
+            return;
+
+        int res = Terrain.Resolution;
+        float[] h = Terrain.Gen.Heights;
+        int per = (int)(LeafSize / (Terrain.WorldSize / res));
+        int leaves = _nodesPerSide[0];
+
+        int nx0 = Math.Clamp((x0 - 1) / per, 0, leaves - 1);
+        int nx1 = Math.Clamp((x1 + 1) / per, 0, leaves - 1);
+        int nz0 = Math.Clamp((z0 - 1) / per, 0, leaves - 1);
+        int nz1 = Math.Clamp((z1 + 1) / per, 0, leaves - 1);
+
+        for (int nz = nz0; nz <= nz1; nz++)
+        for (int nx = nx0; nx <= nx1; nx++)
+        {
+            float mn = float.MaxValue, mx = float.MinValue;
+            for (int z = Math.Max(0, nz * per - 1); z <= Math.Min(res - 1, (nz + 1) * per + 1); z++)
+            for (int x = Math.Max(0, nx * per - 1); x <= Math.Min(res - 1, (nx + 1) * per + 1); x++)
+            {
+                float v = h[z * res + x];
+                if (v < mn) mn = v;
+                if (v > mx) mx = v;
+            }
+            _minH[0][nz * leaves + nx] = mn - 4f;
+            _maxH[0][nz * leaves + nx] = mx + 4f;
+        }
+
+        int lx0 = nx0, lx1 = nx1, lz0 = nz0, lz1 = nz1;
+        for (int l = 1; l < _levels; l++)
+        {
+            int s = _nodesPerSide[l];
+            int ps = _nodesPerSide[l - 1];
+            lx0 /= 2; lx1 /= 2; lz0 /= 2; lz1 /= 2;
+            for (int z = lz0; z <= lz1; z++)
+            for (int x = lx0; x <= lx1; x++)
+            {
+                int c = (z * 2) * ps + x * 2;
+                _minH[l][z * s + x] = MathF.Min(MathF.Min(_minH[l - 1][c], _minH[l - 1][c + 1]), MathF.Min(_minH[l - 1][c + ps], _minH[l - 1][c + ps + 1]));
+                _maxH[l][z * s + x] = MathF.Max(MathF.Max(_maxH[l - 1][c], _maxH[l - 1][c + 1]), MathF.Max(_maxH[l - 1][c + ps], _maxH[l - 1][c + ps + 1]));
+            }
+        }
+    }
+
     private void BuildMinMax()
     {
         int res = Terrain.Resolution;

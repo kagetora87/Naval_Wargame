@@ -23,6 +23,12 @@ public interface IThreat
     /// <summary>Free-text seeker type (the seeker-type hook). Decoys compare it with their list of types they fool,
     /// e.g. <see cref="ChaffSettings.AffectedSeekerTypes"/>. Entered by the designer in each weapon's settings.</summary>
     string SeekerType { get; }
+    /// <summary>Unified seeker family for <see cref="Ew.CountermeasureRules"/> (PassiveIir, ActiveRf, SemiActiveRf, DualRfIir, AntiRadiation).</summary>
+    Ew.SeekerType SeekerFamily => Ew.CountermeasureRules.ParseSeekerType(SeekerType);
+    /// <summary>Seeker electronic counter-countermeasures grade (0-1); degrades static chaff Doppler-gated seduction and AECM.</summary>
+    float EccmGrade => 0.25f;
+    /// <summary>True when an active RF seeker is configured to Home-On-Jam against shipboard AECM.</summary>
+    bool HomeOnJamEnabled => false;
     /// <summary>The seeker is switched on (searching). Before that the missile flies to its expected target point
     /// blind, and decoys cannot lure it.</summary>
     bool SeekerActive { get; }

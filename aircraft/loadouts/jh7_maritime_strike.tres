@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="AircraftLoadout" format=3]
+
+[ext_resource type="Script" path="res://aircraft/loadouts/AircraftLoadout.cs" id="1_4xrsx"]
+
+[resource]
+script = ExtResource("1_4xrsx")
+DisplayName = "Loadout · JH-7A Maritime Strike"
+Role = 1
+AircraftType = "JH-7A"
+ModelPath = "res://assets/aircraft/jh7/jh7.gltf"
+EmptyWeightKg = 14500.0
+InternalFuelKg = 6800.0
+ExternalFuelKg = 3300.0
+DropTankDryKg = 400.0
+DropTankDragFactor = 0.12
+OrdnanceKg = 3400.0
+CruiseBurnKgPerMin = 58.0
+TransitSpeedKn = 440.0
+DashSpeedKn = 760.0
+PylonWeaponName = "4x YJ-83 + 1400L Drop Tank"
+PylonWeaponModelPath = "res://assets/weapons/yj83/yj83.gltf"
+PylonWeaponCount = 4
+DropTankModelPath = "res://assets/weapons/jh7_tank/jh7_tank.gltf"
+AircraftSettingsPath = "res://aircraft/p8_settings.tres"
+OffloadFuelKg = 0.0
+AfterburnerMultiplier = 4.2
+ReserveFuelMargin = 0.15
+HasEwPod = false
+AewRadarOverridePath = ""

@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
+using NavalWargame.Sensors.Link;
 using NavalWargame.Ships;
+using NavalWargame.Ships.Vision;
 using NavalWargame.Weapons.Doctrine;
 using F = NavalWargame.Weapons.Fx.Fx;
 
@@ -118,6 +120,17 @@ public partial class PointDefenceLauncher : Node, IDefence
     public bool CanEngage(Track t)
     {
         if (_mount?.Train == null || Ready <= 0 || !Ships.Hulls.DamageSystem.IsUp(Ship, Mount)) return false;
+        if (CecRules.Load().EnforceHorizonAndChannels)
+        {
+            if (BlindArcs.IsMasked(Ship, Mount, t.Position, out _)) return false;
+            var vision = VisionRules.Load();
+            float mountHeight = Mathf.Max(MuzzlePos.Y, 6f);
+            float threatAlt = Mathf.Max(t.Position.Y, 0f);
+            float hDist = new Vector2(t.Position.X - Ship.GlobalPosition.X, t.Position.Z - Ship.GlobalPosition.Z).Length();
+            if (hDist > vision.Horizon(mountHeight, threatAlt, SightBy.Radar)) return false;
+            if (vision.LandBlocks && Sight.LandBetween(vision, Ship, Ship.GlobalPosition with { Y = 0f }, mountHeight, t.Position with { Y = 0f }, threatAlt))
+                return false;
+        }
         AimAngles(InterceptPoint(t), out float trainDeg, out float elevDeg);
         var l = _mount.L;
         return trainDeg >= l.TrainMin && trainDeg <= l.TrainMax && elevDeg >= l.ElevMin && elevDeg <= l.ElevMax;

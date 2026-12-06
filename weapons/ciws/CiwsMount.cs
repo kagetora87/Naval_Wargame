@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using Godot;
+using NavalWargame.Sensors.Link;
 using NavalWargame.Ships;
+using NavalWargame.Ships.Vision;
 using NavalWargame.Weapons.Doctrine;
 using F = NavalWargame.Weapons.Fx.Fx;
 
@@ -27,6 +29,14 @@ public partial class CiwsMount : Node
     public bool Enabled = true;
 
     public int AmmoRemaining { get; private set; }
+    public int MissingRounds => Mathf.Max(0, Settings.MagazineCapacity - AmmoRemaining);
+    public int ReloadRounds(int count)
+    {
+        if (count <= 0) return 0;
+        int add = Mathf.Min(count, MissingRounds);
+        AmmoRemaining += add;
+        return add;
+    }
     public bool IsFiring { get; private set; }
     public bool TrackingLocalTarget { get; private set; }
     public int Kills { get; private set; }
@@ -265,6 +275,8 @@ public partial class CiwsMount : Node
 
         float bestDist = Mathf.Max(s.LocalRadarRange, s.LocalFlirRange);
 
+        bool enforce = CecRules.Load().EnforceHorizonAndChannels;
+
         // Priority 1: Incoming hostile ASCM / air-to-surface missiles (Ku-band closed-loop radar)
         foreach (var th in ThreatPicture.InFlight)
         {
@@ -272,6 +284,7 @@ public partial class CiwsMount : Node
             if (th.ThreatLauncher == Ship) continue;
             bool friendly = (th.ThreatSide >= 0 && th.ThreatSide == Ship.Side) || (th.ThreatLauncher != null && th.ThreatLauncher.Side == Ship.Side);
             if (friendly) continue;
+            if (enforce && !CanEngageLocally(mountPos, th.ThreatPosition)) continue;
             float d = mountPos.DistanceTo(th.ThreatPosition);
             if (d > s.LocalRadarRange || d >= bestDist) continue;
             bestDist = d;
@@ -289,6 +302,7 @@ public partial class CiwsMount : Node
         foreach (var h in Aircraft.Helicopter.All)
         {
             if (h == null || !IsInstanceValid(h) || h.Crashed || !h.IsAirborne || h.Side == Ship.Side) continue;
+            if (enforce && !CanEngageLocally(mountPos, h.GlobalPosition)) continue;
             float d = mountPos.DistanceTo(h.GlobalPosition);
             if (d > s.LocalFlirRange || d >= bestDist) continue;
             bestDist = d;
@@ -302,6 +316,7 @@ public partial class CiwsMount : Node
         foreach (var ac in Aircraft.Aircraft.All)
         {
             if (ac == null || !IsInstanceValid(ac) || ac.Side == Ship.Side) continue;
+            if (enforce && !CanEngageLocally(mountPos, ac.GlobalPosition)) continue;
             float d = mountPos.DistanceTo(ac.GlobalPosition);
             if (d > s.LocalFlirRange || d >= bestDist) continue;
             bestDist = d;
@@ -313,6 +328,19 @@ public partial class CiwsMount : Node
             ActiveSensorTag = "FLIR-EO";
             found = true;
         }
+    }
+
+    private bool CanEngageLocally(Vector3 mountPos, Vector3 targetPos)
+    {
+        if (BlindArcs.IsMasked(Ship, MountNodeName, targetPos, out _)) return false;
+        var vision = VisionRules.Load();
+        float mountHeight = Mathf.Max(mountPos.Y, 6f);
+        float targetAlt = Mathf.Max(targetPos.Y, 0f);
+        float hDist = new Vector2(targetPos.X - mountPos.X, targetPos.Z - mountPos.Z).Length();
+        if (hDist > vision.Horizon(mountHeight, targetAlt, SightBy.Radar)) return false;
+        if (vision.LandBlocks && Sight.LandBetween(vision, Ship, mountPos with { Y = 0f }, mountHeight, targetPos with { Y = 0f }, targetAlt))
+            return false;
+        return true;
     }
 
     private void KillCurrentTarget(Vector3 at)

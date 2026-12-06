@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using NavalWargame.Sensors.Emcon;
 using NavalWargame.Ships;
 using NavalWargame.Ships.Hulls;
 using NavalWargame.Weapons.Doctrine;
@@ -31,29 +32,33 @@ public partial class ShipRadar : Node
     /// <summary>Scans done by each radar slot (tests).</summary>
     public int ScansOf(int slot) => _antennas.Find(a => a.Mount.Slot == slot)?.Scans ?? 0;
 
-    public override void _EnterTree() => All.Add(this);
-    public override void _ExitTree() => All.Remove(this);
+    internal int AntennaCount => _antennas.Count;
+    internal RadarFit.Mount AntennaMount(int index) => _antennas[index].Mount;
+
+    public override void _EnterTree() { All.Add(this); EmitterRegistry.Invalidate(); }
+    public override void _ExitTree() { All.Remove(this); EmitterRegistry.Invalidate(); }
 
     public override void _Ready()
     {
         RadarEcho.Hook(GetTree());
         foreach (var m in Fit.Mounts())
             _antennas.Add(new Antenna { Mount = m, Timer = RadarModel.Rng.RandfRange(0f, m.Set.ScanPeriod) });
+        EmitterRegistry.Invalidate();
     }
 
-    /// <summary>Is this radar working: ship afloat, its system not knocked out, and not silenced by ARH EMCON?</summary>
+    /// <summary>Is this radar working: ship afloat, mast above water, system not knocked out, and permitted by EMCON?</summary>
     public bool Working(RadarFit.Mount m)
     {
-        if (Ship == null || Ship.Sunk || (m.System != "" && !DamageSystem.IsUp(Ship, m.System))) return false;
-        var doc = Ship.GetNodeOrNull<ShipDoctrineController>("UnitDoctrine");
+        if (Ship == null || !IsInstanceValid(Ship) || Ship.Sunk || (m.System != "" && !DamageSystem.IsUp(Ship, m.System))) return false;
+        if (Ship is Submarine ownSub && ownSub.CurrentDepthMeters > 19f) return false;
+        var emcon = EmconController.Resolve(Ship);
+        if (emcon != null)
+            return emcon.AllowsRadar(m.Set);
+        var doc = ShipDoctrineController.Find(Ship);
         if (doc != null && doc.DoctrineActive && doc.EmconSilencedNow)
         {
             if (doc.ActiveEmconState == ArhEmconPolicy.FullRadarSilence) return false;
-            if (doc.ActiveEmconState == ArhEmconPolicy.SilenceSearchRadars)
-            {
-                string sn = (m.Set?.ShortName ?? "").ToLowerInvariant();
-                if (!sn.Contains("fc") && !sn.Contains("spg")) return false;
-            }
+            if (doc.ActiveEmconState == ArhEmconPolicy.SilenceSearchRadars && !EmconRules.IsFireControlRadar(m.Set)) return false;
         }
         return true;
     }
@@ -78,15 +83,25 @@ public partial class ShipRadar : Node
     private void Scan(RadarRules rules, Antenna a)
     {
         if (Ship is Submarine ownSub && ownSub.CurrentDepthMeters > 19f) return;
+        float pwrFactor = Ship.RadarPowerFactor;
+        if (pwrFactor <= 0.05f) return;
+        float pwrDbAdj = pwrFactor < 0.999f ? 40f * Mathf.Log(pwrFactor) / Mathf.Log(10f) : 0f;
+
+        var emcon = EmconController.Resolve(Ship);
+        float blankHalf = emcon?.EffectiveSectorBlankHalfWidthDeg ?? 0f;
+        if (blankHalf >= 180f) return;
+
         var set = a.Mount.Set;
         Vector3 at = Ship.GlobalPosition with { Y = a.Mount.Height };
         foreach (var e in RadarEcho.All.ToArray())
         {
             if (!e.Alive || e.RadarInvisible || e.Body == Ship || (e.Side >= 0 && e.Side == Ship.Side)) continue;
+            if (blankHalf > 0f && emcon.IsBearingBlanked(EmconRules.BearingDeg(Ship.GlobalPosition, e.Body.GlobalPosition))) continue;
             var ret = RadarModel.Compute(rules, set, at, a.Mount.Height, Ship, e);
             if (!ret.InCover) continue;
-            if (RadarModel.Rng.Randf() >= rules.Chance(ret.Db)) continue;
-            float err = RadarModel.MeasureError(set, ret.Range, ret.Db);
+            float effDb = ret.Db + pwrDbAdj;
+            if (RadarModel.Rng.Randf() >= rules.Chance(effDb)) continue;
+            float err = RadarModel.MeasureError(set, ret.Range, effDb);
             TrackFiles.Report(Ship.Side, e, ret, RadarModel.Measure(e.Body.GlobalPosition, err), err, set.ShortName, Ship);
         }
     }

@@ -185,6 +185,91 @@ public static class HarpoonSelfTest
             root.AddChild(planner);
             for (int i = 0; i < 12; i++) planner.AddWaypoint(new Vector3(i * 100f, 0, -1000f));
             Check(planner.Waypoints.Count == FireMissionPlanner.MaxWaypoints, $"FireMissionPlanner enforces max {FireMissionPlanner.MaxWaypoints} waypoints (got {planner.Waypoints.Count})");
+
+            // Short-range (4.4 km) ship-launched Mk 141 Harpoon RBL shot (exact OceanTest LCS_Harpoon -> NsmTarget geometry!)
+            var lcsH = new Ship
+            {
+                Name = "LCS_Harp4km", Side = 0, ModelPath = "res://assets/ships/lcs2/lcs2.gltf",
+                HullClassPath = "res://ships/hulls/lcs2/lcs2_hull.tres", Length = 127.4f, Beam = 22f, Speed = 11f,
+                Position = Off + new Vector3(0, 0, 0),
+            };
+            var tgt4k = new Ship
+            {
+                Name = "Target_4km", Side = 1, ModelPath = "res://assets/ships/lcs2/lcs2.gltf",
+                HullClassPath = "res://ships/hulls/lcs2/lcs2_hull.tres", Length = 127.4f, Beam = 22f, Speed = 5f,
+                HeadingDeg = 150f, Position = Off + new Vector3(-4400f, 0, -900f),
+            };
+            root.AddChild(lcsH);
+            root.AddChild(tgt4k);
+            await WaitGame(tree, 0.2f);
+            if (tgt4k.GetNodeOrNull<Weapons.Nulka.NulkaLauncher>("NulkaLauncher") is { } nl4) nl4.Enabled = false;
+            var ln4 = new NsmLauncher { Name = "HarpoonLauncher", Ship = lcsH, World = root, WeaponSettings = hp };
+            root.AddChild(ln4);
+            await WaitGame(tree, 0.2f);
+
+            var tr4 = new RadarTrack
+            {
+                Number = 44, Side = 0, State = TrackState.Firm, Category = TrackCategory.Surface,
+                Quality = 0.95f, Position = tgt4k.GlobalPosition, Velocity = tgt4k.Forward * tgt4k.Speed,
+                Error = 50f, LastUpdate = TrackFiles.Now,
+            };
+            var m4Task = ln4.Fire(ln4.NextCell(), tr4, Array.Empty<Vector3>(), seed: 0.23f,
+                mode: MissileGuidanceMode.FireAndForget, profile: MissileTerminalProfile.SeaSkim, homeOnJam: true, seekerOnDistance: 3000f);
+            Missile m4 = null;
+            float t4 = 0f;
+            float minAlt4 = 999f;
+            bool hit4 = false;
+            while (t4 < 35f)
+            {
+                if (m4 == null && m4Task.IsCompletedSuccessfully) m4 = m4Task.Result;
+                if (m4 != null)
+                {
+                    if (m4.StruckShip == tgt4k) { hit4 = true; break; }
+                    if (!GodotObject.IsInstanceValid(m4) || !m4.IsInsideTree()) break;
+                    minAlt4 = Mathf.Min(minAlt4, m4.GlobalPosition.Y);
+                    if (Mathf.FloorToInt(t4) != Mathf.FloorToInt(t4 - 0.2f))
+                        GD.Print($"  [4.4km Harp] t={m4.T:0.0} phase={m4.Phase} alt={m4.GlobalPosition.Y:0.0}m dist={m4.GlobalPosition.DistanceTo(tgt4k.GlobalPosition):0}m seeker={m4.SeekerActive} lock={m4.LockedShip?.Name ?? "none"} passed={m4.PassedExpected}");
+                }
+                await WaitGame(tree, 0.2f);
+                t4 += 0.2f;
+            }
+            Check(hit4 && minAlt4 < 12f, $"4.4 km Mk 141 Harpoon descended to sea-skim (minAlt={minAlt4:0.0} m) and HIT moving target (hit={hit4})");
+            tgt4k.QueueFree();
+            await WaitGame(tree, 0.2f);
+
+            // Also verify 4.4 km Mk 141 Harpoon in Pop-Up terminal profile hits moving target without overflying
+            var tgt4kPop = new Ship
+            {
+                Name = "Target_4kmPop", Side = 1, ModelPath = "res://assets/ships/lcs2/lcs2.gltf",
+                HullClassPath = "res://ships/hulls/lcs2/lcs2_hull.tres", Length = 127.4f, Beam = 22f, Speed = 5f,
+                HeadingDeg = 150f, Position = Off + new Vector3(-4400f, 0, -900f),
+            };
+            root.AddChild(tgt4kPop);
+            await WaitGame(tree, 0.2f);
+            if (tgt4kPop.GetNodeOrNull<Weapons.Nulka.NulkaLauncher>("NulkaLauncher") is { } nl4p) nl4p.Enabled = false;
+            var tr4p = new RadarTrack
+            {
+                Number = 45, Side = 0, State = TrackState.Firm, Category = TrackCategory.Surface,
+                Quality = 0.95f, Position = tgt4kPop.GlobalPosition, Velocity = tgt4kPop.Forward * tgt4kPop.Speed,
+                Error = 50f, LastUpdate = TrackFiles.Now,
+            };
+            var m4pTask = ln4.Fire(ln4.NextCell(), tr4p, Array.Empty<Vector3>(), seed: 0.46f,
+                mode: MissileGuidanceMode.FireAndForget, profile: MissileTerminalProfile.PopUp, homeOnJam: true, seekerOnDistance: 3000f);
+            Missile m4p = null;
+            float t4p = 0f;
+            bool hit4p = false;
+            while (t4p < 35f)
+            {
+                if (m4p == null && m4pTask.IsCompletedSuccessfully) m4p = m4pTask.Result;
+                if (m4p != null)
+                {
+                    if (m4p.StruckShip == tgt4kPop) { hit4p = true; break; }
+                    if (!GodotObject.IsInstanceValid(m4p) || !m4p.IsInsideTree()) break;
+                }
+                await WaitGame(tree, 0.2f);
+                t4p += 0.2f;
+            }
+            Check(hit4p, $"4.4 km Mk 141 Pop-Up Harpoon struck moving target without overflying (hit={hit4p})");
         }
         catch (Exception e) { GD.Print("  FAIL exception: " + e); _fails++; }
         finally

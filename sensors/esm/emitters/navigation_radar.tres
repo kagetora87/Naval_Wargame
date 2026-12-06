@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="EmitterLibrary" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/esm/EmitterLibrary.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Nav radar · Emitter"
+EmitterId = "Nav radar"
+Class = 3
+PlatformClass = "Surface Vessel"

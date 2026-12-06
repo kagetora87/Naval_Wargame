@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AirbaseSettings" format=3]
+
+[ext_resource type="Script" path="res://aircraft/airbase/AirbaseSettings.cs" id="1_vog1g"]
+
+[resource]
+script = ExtResource("1_vog1g")
+DisplayName = "Airbase · EMALS/CATOBAR Carrier (Fujian/CVN)"
+Kind = 2
+HangarCapacity = 48
+ParallelTaxiways = false
+MaxTakeoffWeightKg = 40000.0
+ElevatorSec = 40.0
+LaunchIntervalSec = 25.0
+RecoveryIntervalSec = 35.0
+FoulDeckClearSec = 12.0
+TurnaroundSec = 540.0
+MinWodKnots = 18.0
+MaxFlightOpsSeaState = 6
+InitialAviationFuelTons = 6000.0
+InitialAviationOrdnance = 160
+SpottedSlots = 12

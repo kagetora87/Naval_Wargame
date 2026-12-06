@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AirbaseSettings" format=3]
+
+[ext_resource type="Script" path="res://aircraft/airbase/AirbaseSettings.cs" id="1_cr3jc"]
+
+[resource]
+script = ExtResource("1_cr3jc")
+DisplayName = "Airbase · Land Airfield"
+Kind = 0
+SpottedSlots = 12
+HangarCapacity = 36
+ParallelTaxiways = true
+MaxTakeoffWeightKg = 95000.0
+ElevatorSec = 30.0
+LaunchIntervalSec = 20.0
+RecoveryIntervalSec = 25.0
+FoulDeckClearSec = 8.0
+TurnaroundSec = 480.0
+MinWodKnots = 0.0
+MaxFlightOpsSeaState = 9
+InitialAviationFuelTons = 4000.0
+InitialAviationOrdnance = 120

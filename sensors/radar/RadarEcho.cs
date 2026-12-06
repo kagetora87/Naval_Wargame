@@ -29,6 +29,8 @@ public partial class RadarEcho : Node
     public float Age { get; private set; }
     /// <summary>Share of the full echo (0-1): grows over the echo's grow time.</summary>
     public float Growth => Settings.GrowTime > 0.001f ? Mathf.Clamp(Age / Settings.GrowTime, 0f, 1f) : 1f;
+    /// <summary>Dynamic cross-section multiplier (1.0 default; boosted while connected in UNREP).</summary>
+    public float SignatureMultiplier = 1f;
     /// <summary>Height of the contact's top above the water (m): the echo's height, or the real one for flying contacts.</summary>
     public float TopHeight => Mathf.Max(Settings.Height, Body.GlobalPosition.Y);
     /// <summary>Name for readouts (kept, so it still reads after the contact is gone).</summary>

@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using NavalWargame.Sensors.Emcon;
 using NavalWargame.Ships;
+using NavalWargame.Ships.Hulls;
 using NavalWargame.Ships.Orders;
 using S = NavalWargame.Ui.Tactical.TacticalStyle;
 
@@ -26,6 +28,9 @@ public partial class MassOrdersPanel : PanelContainer
     private Label _titleLbl, _shipsLbl, _formStatusLbl, _courseVal, _speedVal;
     private OptionButton _formOpt;
     private HSlider _courseSlider, _speedSlider;
+    private readonly Button[] _emconBtns = new Button[4];
+    private OptionButton _fleetDcOpt, _fleetShedOpt;
+    private bool _syncingFleetDc;
     private bool _syncing, _draggingCourse, _draggingSpeed;
     private int _knownTemplateCount = -1;
 
@@ -142,6 +147,62 @@ public partial class MassOrdersPanel : PanelContainer
             telRow.AddChild(b);
         }
         root.AddChild(telRow);
+
+        // ---- Fleet-wide EMCON bar
+        var emHdr = S.MakeLabel("FLEET EMCON", 10, S.Unknown);
+        root.AddChild(emHdr);
+        var emRow = new HBoxContainer();
+        emRow.AddThemeConstantOverride("separation", 3);
+        EmconState[] emStates = { EmconState.Alpha, EmconState.Bravo, EmconState.Charlie, EmconState.Delta };
+        string[] emLabels = { "ALPHA", "BRAVO", "CHARLIE", "DELTA" };
+        for (int i = 0; i < 4; i++)
+        {
+            var st = emStates[i];
+            var b = S.MakeButton(emLabels[i], st == EmconState.Delta ? S.HealthGood : st == EmconState.Charlie ? S.Unknown : S.RouteCyan);
+            b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            b.AddThemeFontSizeOverride("font_size", 10);
+            b.Pressed += () =>
+            {
+                foreach (var s in SelectedShips)
+                    if (s != null && IsInstanceValid(s) && !s.Sunk)
+                        EmconController.For(s).SetState(st);
+                Refresh();
+            };
+            _emconBtns[i] = b;
+            emRow.AddChild(b);
+        }
+        root.AddChild(emRow);
+
+        // ---- Fleet-wide Fight-Hurt DC & Load-Shed Policies
+        var dcRow = new HBoxContainer();
+        dcRow.AddThemeConstantOverride("separation", 4);
+        _fleetDcOpt = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _fleetDcOpt.AddThemeFontSizeOverride("font_size", 10);
+        _fleetDcOpt.AddItem("FLEET DC: STANDARD", (int)DcPolicy.Standard);
+        _fleetDcOpt.AddItem("FLEET DC: FIGHT THROUGH", (int)DcPolicy.FightThrough);
+        _fleetDcOpt.AddItem("FLEET DC: SAVE SHIP", (int)DcPolicy.SaveTheShip);
+        _fleetDcOpt.ItemSelected += idx =>
+        {
+            if (_syncingFleetDc) return;
+            var pol = (DcPolicy)(int)_fleetDcOpt.GetItemId((int)idx);
+            foreach (var s in SelectedShips)
+                if (s?.Damage?.State != null && !s.Sunk) s.Damage.State.DcPolicy = pol;
+        };
+        _fleetShedOpt = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _fleetShedOpt.AddThemeFontSizeOverride("font_size", 10);
+        _fleetShedOpt.AddItem("SHED: COMBAT", (int)LoadShedPolicy.CombatFirst);
+        _fleetShedOpt.AddItem("SHED: MOBILITY", (int)LoadShedPolicy.MobilityFirst);
+        _fleetShedOpt.AddItem("SHED: BALANCED", (int)LoadShedPolicy.Balanced);
+        _fleetShedOpt.ItemSelected += idx =>
+        {
+            if (_syncingFleetDc) return;
+            var pol = (LoadShedPolicy)(int)_fleetShedOpt.GetItemId((int)idx);
+            foreach (var s in SelectedShips)
+                if (s?.Damage?.State != null && !s.Sunk) s.Damage.State.LoadShedPolicy = pol;
+        };
+        dcRow.AddChild(_fleetDcOpt);
+        dcRow.AddChild(_fleetShedOpt);
+        root.AddChild(dcRow);
 
         root.AddChild(S.MakeDivider());
 
@@ -298,6 +359,18 @@ public partial class MassOrdersPanel : PanelContainer
         _shipsLbl.Text = string.Join(" · ", SelectedShips.Select(s => s.Name));
         _formStatusLbl.Text = ActiveFormation != null ? ActiveFormation.Name.ToUpper() : "INDEPENDENT";
         _formStatusLbl.AddThemeColorOverride("font_color", ActiveFormation != null ? S.HealthGood : S.TextMuted);
+
+        if (SelectedShips.Count > 0)
+        {
+            var firstState = EmconController.For(SelectedShips[0]).State;
+            EmconState[] emStates = { EmconState.Alpha, EmconState.Bravo, EmconState.Charlie, EmconState.Delta };
+            for (int i = 0; i < 4; i++)
+            {
+                bool active = emStates[i] == firstState;
+                Color c = emStates[i] == EmconState.Delta ? S.HealthGood : emStates[i] == EmconState.Charlie ? S.Unknown : S.RouteCyan;
+                _emconBtns[i].AddThemeStyleboxOverride("normal", S.ButtonBox(c, active));
+            }
+        }
 
         float maxKn = GroupMaxSpeedKnots();
         _syncing = true;

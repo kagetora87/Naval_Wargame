@@ -1,0 +1,283 @@
+{
+  "SchemaVersion": 1,
+  "Meta": {
+    "Id": "03_eabo_strait_denial",
+    "Title": "03 · EABO & True WSM: Strait Denial Operations",
+    "Author": "Naval Wargame Curriculum",
+    "DifficultyTag": "OPERATIONAL",
+    "Description": "Expeditionary Advanced Base Operations (NMESIS + G/ATOR), True WSM submarine comms lockout, and CLF oiler protection against an AsymmetricGrayZone strait transit.",
+    "BriefingOpord": {
+      "Situation": "An adversary surface group screened by maritime militia shadowers is attempting to force the central island strait under low-visibility fog. Friendly EABO coastal units and a Virginia-class SSN in a Waterspace Management zone hold the chokepoint.",
+      "Mission": "Deny hostile warship transit through the strait while keeping our NMESIS firing battery and CLF replenishment oiler intact.",
+      "Execution": "Cue NMESIS-ALPHA from GATOR-RIDGE and shoot-and-scoot immediately after firing to evade counter-battery. SSN-774 VIRGINIA operates under True WSM comms lockout and only syncs during scheduled periscope broadcast windows.",
+      "IntelEstimate": "Uncertain: 2-3 hostile missile craft mixed with civilian-AIS fishing vessels probing the strait from the north. Neutral merchant traffic remains active.",
+      "EstimatedRedOob": [
+        "2x Fast Missile Craft attempting strait transit",
+        "2+x Maritime Militia shadowers spoofing civilian AIS"
+      ],
+      "RoeSummary": "WEAPONS TIGHT. Verify hostile military classification before releasing NSM or Mk 48 fires; avoid neutral shipping.",
+      "SvpWeatherSummary": "Dawn (0630L), Fog (1 km visual, 40% IR), Wind 9.0 m/s, Shallow Thermocline 55 m favoring deep submarine stealth."
+    }
+  },
+  "Environment": {
+    "MapSeed": 23,
+    "GenerateTerrain": true,
+    "WeatherFile": "res://world/conditions/weather/fog.tres",
+    "WindSpeedMs": 9.0,
+    "WindDirectionDeg": 115.0,
+    "StartHour": 6.5,
+    "HoursPerMinute": 0.0,
+    "ThermoclineDepthM": 55.0
+  },
+  "Ruleset": {
+    "CampaignMode": "CompressedOperational",
+    "EmconEnabled": true,
+    "PassiveSonarBearingOnly": true,
+    "EsmFeedsTrackFiles": true,
+    "RoeEnforced": true,
+    "BlueRoe": "WeaponsTight",
+    "RedRoe": "WeaponsFree",
+    "CecEnforceHorizonAndChannels": true,
+    "FightHurtEnabled": true,
+    "EnforceFuelAndAmmo": true,
+    "EaboAutoScoot": true,
+    "EnforceSubComms": true,
+    "SatvulEnabled": false,
+    "AirWingEnforceFuelAndDeckOps": false,
+    "OpforEnabled": true,
+    "OpforDoctrine": "AsymmetricGrayZone"
+  },
+  "Units": [
+    {
+      "Id": "blue_nmesis_1",
+      "Side": 0,
+      "ClassId": "nmesis",
+      "Callsign": "NMESIS-ALPHA",
+      "Position": { "X": -2500.0, "Y": 0.0, "Z": 4500.0 },
+      "HeadingDeg": 15.0,
+      "SpeedKn": 0.0,
+      "AmmoShare": 1.0
+    },
+    {
+      "Id": "blue_gator_1",
+      "Side": 0,
+      "ClassId": "gator",
+      "Callsign": "GATOR-RIDGE",
+      "Position": { "X": -1800.0, "Y": 45.0, "Z": 5200.0 },
+      "HeadingDeg": 0.0,
+      "SpeedKn": 0.0
+    },
+    {
+      "Id": "blue_ssn_virginia",
+      "Side": 0,
+      "ClassId": "ssn774",
+      "Callsign": "SSN-774 VIRGINIA",
+      "Position": { "X": -600.0, "Y": 0.0, "Z": -400.0 },
+      "HeadingDeg": 0.0,
+      "SpeedKn": 8.0,
+      "DepthM": 140.0,
+      "FuelShare": 1.0,
+      "AmmoShare": 1.0,
+      "StartingEmcon": "Alpha",
+      "AisMode": "Dark",
+      "WsmZone": {
+        "Name": "WSM-STRAIT-ALPHA",
+        "PatrolBounds": { "X": -1800.0, "Z": -1600.0, "Width": 2800.0, "Height": 2800.0 },
+        "MinDepthM": 60.0,
+        "MaxDepthM": 280.0,
+        "PatrolDepthM": 140.0,
+        "BroadcastIntervalSec": 1800.0,
+        "BroadcastWindowSec": 120.0,
+        "StandingOrder": {
+          "Kind": "AswProsecutionBox",
+          "Label": "WSM-ASW-BOX",
+          "Bounds": { "X": -1800.0, "Z": -1600.0, "Width": 2800.0, "Height": 2800.0 },
+          "SpeedKn": 8.0
+        }
+      }
+    },
+    {
+      "Id": "blue_clf_oiler",
+      "Side": 0,
+      "ClassId": "clfoiler",
+      "Callsign": "USNS HENRY J KAISER",
+      "Position": { "X": -400.0, "Y": 0.0, "Z": 18500.0 },
+      "HeadingDeg": 90.0,
+      "SpeedKn": 12.0,
+      "FuelShare": 0.95,
+      "AmmoShare": 1.0,
+      "StartingEmcon": "Alpha",
+      "AisMode": "Dark"
+    },
+    {
+      "Id": "blue_ddg_escort",
+      "Side": 0,
+      "ClassId": "ddg51",
+      "Callsign": "DDG-100 KIDD",
+      "Position": { "X": 500.0, "Y": 0.0, "Z": 17800.0 },
+      "HeadingDeg": 0.0,
+      "SpeedKn": 14.0,
+      "FuelShare": 0.8,
+      "AmmoShare": 1.0,
+      "StartingEmcon": "Bravo",
+      "AisMode": "Dark",
+      "OptaskOrder": {
+        "Kind": "EscortClf",
+        "Label": "CLF-SCREEN",
+        "ClfCallsign": "USNS HENRY J KAISER",
+        "ScreenRadiusM": 1100.0,
+        "ScreenBearingDeg": 35.0,
+        "SpeedKn": 14.0
+      }
+    },
+    {
+      "Id": "red_houbei_1",
+      "Side": 1,
+      "ClassId": "houbei",
+      "Callsign": "HOUBEI-2221",
+      "Position": { "X": -2200.0, "Y": 0.0, "Z": -20500.0 },
+      "HeadingDeg": 180.0,
+      "SpeedKn": 20.0,
+      "StartingEmcon": "Charlie",
+      "AisMode": "Dark",
+      "OptaskOrder": {
+        "Kind": "TransitAndStage",
+        "Label": "RED-STRAIT-FORCING-1",
+        "Destination": { "X": -400.0, "Y": 0.0, "Z": 0.0 },
+        "SpeedKn": 20.0
+      }
+    },
+    {
+      "Id": "red_houbei_2",
+      "Side": 1,
+      "ClassId": "houbei",
+      "Callsign": "HOUBEI-2225",
+      "Position": { "X": 1800.0, "Y": 0.0, "Z": -21200.0 },
+      "HeadingDeg": 180.0,
+      "SpeedKn": 20.0,
+      "StartingEmcon": "Charlie",
+      "AisMode": "Dark",
+      "OptaskOrder": {
+        "Kind": "TransitAndStage",
+        "Label": "RED-STRAIT-FORCING-2",
+        "Destination": { "X": 0.0, "Y": 0.0, "Z": 200.0 },
+        "SpeedKn": 20.0
+      }
+    },
+    {
+      "Id": "red_militia_1",
+      "Side": 1,
+      "ClassId": "cargo_ship",
+      "Callsign": "MILITIA-01",
+      "Position": { "X": -1000.0, "Y": 0.0, "Z": -18200.0 },
+      "HeadingDeg": 175.0,
+      "SpeedKn": 13.0,
+      "StartingEmcon": "Bravo",
+      "AisMode": "Spoofing",
+      "AisVesselType": "Fishing",
+      "AisVesselName": "FV MING SHENG 14",
+      "AisMmsi": "412801014",
+      "IsMilitiaShadower": true
+    },
+    {
+      "Id": "red_militia_2",
+      "Side": 1,
+      "ClassId": "cargo_ship",
+      "Callsign": "MILITIA-02",
+      "Position": { "X": 2600.0, "Y": 0.0, "Z": -18600.0 },
+      "HeadingDeg": 185.0,
+      "SpeedKn": 13.0,
+      "StartingEmcon": "Bravo",
+      "AisMode": "Spoofing",
+      "AisVesselType": "Fishing",
+      "AisVesselName": "FV MING SHENG 27",
+      "AisMmsi": "412801027",
+      "IsMilitiaShadower": true
+    },
+    {
+      "Id": "neutral_strait_1",
+      "Side": 2,
+      "ClassId": "cargo_ship",
+      "Callsign": "MV STRAIT RUNNER",
+      "Position": { "X": -14000.0, "Y": 0.0, "Z": -17400.0 },
+      "HeadingDeg": 90.0,
+      "SpeedKn": 11.0,
+      "AisMode": "Normal",
+      "AisVesselType": "Merchant",
+      "AisVesselName": "MV STRAIT RUNNER",
+      "AisMmsi": "563022101"
+    },
+    {
+      "Id": "neutral_strait_2",
+      "Side": 2,
+      "ClassId": "cargo_ship",
+      "Callsign": "MV ISLAND TRADER",
+      "Position": { "X": 14000.0, "Y": 0.0, "Z": -17900.0 },
+      "HeadingDeg": 270.0,
+      "SpeedKn": 12.0,
+      "AisMode": "Normal",
+      "AisVesselType": "Merchant",
+      "AisVesselName": "MV ISLAND TRADER",
+      "AisMmsi": "563022102"
+    }
+  ],
+  "Minefields": [
+    {
+      "Name": "Strait-North-Barrier",
+      "Side": 0,
+      "Kind": "Influence",
+      "Bounds": { "X": -1800.0, "Z": -18000.0, "Width": 3600.0, "Height": 1200.0 },
+      "MineCount": 10,
+      "Seed": 2301,
+      "ShipCountSetting": 0,
+      "MinShipDisplacementTons": 400.0
+    }
+  ],
+  "Airbases": [],
+  "AtoMissions": [],
+  "SiteOverrides": [],
+  "Objectives": [
+    {
+      "Id": "obj_deny_strait_sag",
+      "Description": "Deny strait transit — neutralize Red Houbei surface raiders",
+      "Kind": "DestroyUnitOrClass",
+      "TargetSide": 1,
+      "TargetUnitOrClass": "houbei",
+      "RequiredCount": 2,
+      "Required": true,
+      "Weight": 1.5
+    },
+    {
+      "Id": "obj_protect_clf",
+      "Description": "Keep CLF oiler USNS HENRY J KAISER intact",
+      "Kind": "ProtectHvu",
+      "TargetSide": 0,
+      "TargetUnitOrClass": "USNS HENRY J KAISER",
+      "RequiredCount": 1,
+      "Required": true,
+      "Weight": 1.5
+    },
+    {
+      "Id": "obj_survive_nmesis",
+      "Description": "Preserve Blue EABO battery NMESIS-ALPHA",
+      "Kind": "SurviveUnit",
+      "TargetSide": 0,
+      "TargetUnitOrClass": "NMESIS-ALPHA",
+      "RequiredCount": 1,
+      "Required": true,
+      "Weight": 1.0
+    },
+    {
+      "Id": "obj_hold_chokepoint",
+      "Description": "Optional: Hold central chokepoint sea lane for 5 minutes",
+      "Kind": "HoldZone",
+      "TargetSide": 0,
+      "ZoneCenter": { "X": -400.0, "Y": 0.0, "Z": 0.0 },
+      "ZoneRadiusM": 2500.0,
+      "DurationSec": 300.0,
+      "Required": false,
+      "Weight": 0.5
+    }
+  ],
+  "BatchDurationSec": 15.0
+}

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EsmSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/esm/EsmSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "AN/SLQ-32(V)6 · ESM"
+ShortName = "SLQ-32"
+AntennaGainDb = 2.0
+LossesDb = 2.0
+ScanPeriod = 2.0
+MaxRangeKm = 220.0
+AntennaHeightM = 25.0
+WeatherSensitivity = 1.0
+SystemName = ""
+BaseBearingErrorDeg = 2.5
+MinBearingErrorDeg = 0.5
+MaxBearingErrorDeg = 8.0

@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="CountermeasureRules" format=3]
+
+[ext_resource type="Script" path="res://weapons/ew/CountermeasureRules.cs" id="1_wiyjn"]
+
+[resource]
+script = ExtResource("1_wiyjn")

@@ -9,6 +9,13 @@ public partial class Missile : IThreat
     /// <summary>Seeker-type hook: a free-text type from the weapon's settings (<see cref="NsmSettings.SeekerType"/>).
     /// Decoys fool a missile only when its type is on their list.</summary>
     public string SeekerType { get; set; } = NsmSettings.Default.SeekerType;
+    /// <summary>Unified seeker family for <see cref="Ew.CountermeasureRules"/> (optional per-instance override; defaults to <see cref="Settings"/>).</summary>
+    public Ew.SeekerType? SeekerFamilyOverride { get; set; }
+    public Ew.SeekerType SeekerFamily => SeekerFamilyOverride ?? (Settings != null ? Settings.EffectiveSeekerType() : Ew.CountermeasureRules.ParseSeekerType(SeekerType));
+    /// <summary>Seeker ECCM grade (0-1) from <see cref="Settings"/> (or optional override).</summary>
+    public float? EccmGradeOverride { get; set; }
+    public float EccmGrade => EccmGradeOverride ?? Settings?.EccmGrade ?? 0.25f;
+    public bool HomeOnJamEnabled => HomeOnJam;
     /// <summary>See <see cref="NsmSettings.SeekerOnDistance"/>. Latches on once switched on.</summary>
     public bool SeekerActive => _seekerOn;
     public bool SeekerSees(Vector3 point)
@@ -27,7 +34,7 @@ public partial class Missile : IThreat
     public Ship ThreatTarget => Seduced ? null : (LockedShip ?? Target);
     public Ship ThreatLauncher => LauncherShip;
     public int ThreatSide => LaunchSide;
-    public bool ThreatAlive => IsInstanceValid(this) && !_done && IsInsideTree();
+    public bool ThreatAlive => IsInstanceValid(this) && !_done && IsInsideTree() && !IsQueuedForDeletion();
 
     public override void _EnterTree() => ThreatPicture.Register(this);
     public override void _ExitTree() => ThreatPicture.Unregister(this);

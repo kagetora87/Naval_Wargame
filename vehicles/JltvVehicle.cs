@@ -24,7 +24,7 @@ public enum JltvRoofMountConfig
 /// </summary>
 public partial class JltvVehicle : GroundVehicleBase
 {
-    public static readonly List<JltvVehicle> All = new();
+    public static new readonly List<JltvVehicle> All = new();
 
     public const string DefaultModelPath = "res://assets/vehicles/jltv/jltv.gltf";
     public const float CommandRangeMeters = 1000f; // 1 km NMESIS C2 control radius
@@ -61,8 +61,8 @@ public partial class JltvVehicle : GroundVehicleBase
         return n;
     }
 
-    public override void _EnterTree() { if (!All.Contains(this)) All.Add(this); }
-    public override void _ExitTree() { All.Remove(this); }
+    public override void _EnterTree() { base._EnterTree(); if (!All.Contains(this)) All.Add(this); }
+    public override void _ExitTree() { All.Remove(this); base._ExitTree(); }
 
     public override void _Ready()
     {

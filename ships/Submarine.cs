@@ -33,6 +33,7 @@ public partial class Submarine : Ship
     public SonarSensor Sonar { get; private set; }
     public SonarEcho AcousticEcho { get; private set; }
     public TorpedoLauncher Torpedoes { get; private set; }
+    public Wsm.SubmarineComms Comms { get; private set; }
 
     private Node3D _sailMasts, _pumpJetRotor;
     private MeshInstance3D _surfaceGhost;
@@ -133,6 +134,9 @@ public partial class Submarine : Ship
             TubeCount = s.TorpedoTubes,
         };
         AddChild(Torpedoes);
+
+        // Attach WSM submarine comms controller (enforced only when WsmRules.EnforceSubComms is true)
+        Comms = Wsm.SubmarineComms.For(this);
 
         // Translucent surface silhouette outline (visible from high RTS camera when submerged)
         BuildSurfaceSilhouette();

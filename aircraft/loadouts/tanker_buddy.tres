@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="AircraftLoadout" format=3]
+
+[ext_resource type="Script" path="res://aircraft/loadouts/AircraftLoadout.cs" id="1_o4kp8"]
+
+[resource]
+script = ExtResource("1_o4kp8")
+DisplayName = "Loadout · Carrier AAR Buddy Tanker"
+Role = 3
+AircraftType = "MQ-25 / Buddy"
+ModelPath = "res://assets/aircraft/mv22/mv22.gltf"
+EmptyWeightKg = 15000.0
+InternalFuelKg = 5500.0
+DropTankDragFactor = 0.0
+OrdnanceKg = 0.0
+OffloadFuelKg = 7000.0
+CruiseBurnKgPerMin = 32.0
+AfterburnerMultiplier = 1.5
+TransitSpeedKn = 340.0
+DashSpeedKn = 410.0
+PylonWeaponName = "Aerial Refueling Drogue Pod"
+PylonWeaponModelPath = ""
+PylonWeaponCount = 0
+AircraftSettingsPath = "res://aircraft/p8_settings.tres"
+ExternalFuelKg = 0.0
+DropTankDryKg = 0.0
+ReserveFuelMargin = 0.15
+DropTankModelPath = ""
+HasEwPod = false
+AewRadarOverridePath = ""

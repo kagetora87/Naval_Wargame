@@ -27,6 +27,7 @@ public partial class Sm6Missile : Node3D
     public float Pk = 0.90f;
     public Sm6VlsLauncher OwnerLauncher;
     public float Seed;
+    public bool SarhMode;
 
     public float T { get; private set; }
     public string Phase { get; private set; } = "tube";
@@ -52,7 +53,7 @@ public partial class Sm6Missile : Node3D
     public override void _EnterTree() { if (!All.Contains(this)) All.Add(this); }
     public override void _ExitTree() { All.Remove(this); }
 
-    public void Initialize(Vector3 cellPos, Ship launcher, Sm6Settings settings, Track threatTrack, RadarTrack airTrack, float pk, Sm6VlsLauncher owner, float seed)
+    public void Initialize(Vector3 cellPos, Ship launcher, Sm6Settings settings, Track threatTrack, RadarTrack airTrack, float pk, Sm6VlsLauncher owner, float seed, bool sarhMode = false)
     {
         Settings = settings ?? Sm6Settings.Load();
         LauncherShip = launcher;
@@ -63,6 +64,7 @@ public partial class Sm6Missile : Node3D
         Pk = pk;
         OwnerLauncher = owner;
         Seed = seed;
+        SarhMode = sarhMode;
         _launchPos = cellPos;
         Position = cellPos - Vector3.Up * 3.2f;
     }
@@ -225,8 +227,11 @@ public partial class Sm6Missile : Node3D
         }
 
         float dist = GlobalPosition.DistanceTo(tPos);
-        if (!ActiveSeekerOn && dist <= s.ActiveSeekerRange)
+        if (!SarhMode && !ActiveSeekerOn && dist <= s.ActiveSeekerRange)
+        {
             ActiveSeekerOn = true;
+            OwnerLauncher?.OnActiveSeekerAcquired(this);
+        }
 
         // Exact 3D quadratic lead-intercept solution (never extrapolates behind the launcher!)
         float projSpeed = Mathf.Max(Speed, Mathf.Min(s.MaxSpeed * 0.75f, 750f));
@@ -261,7 +266,9 @@ public partial class Sm6Missile : Node3D
         if (!_rolled && dist <= Mathf.Max(s.ProximityFuzeRadius * 8f, Speed * 0.35f))
         {
             _rolled = true;
-            _willHit = _rng.Randf() < Pk;
+            float penalty = Ew.CountermeasureRules.Load().EvaluateHardSoftPkPenaltyLive(OwnerLauncher?.Ship, GlobalPosition, tPos);
+            float effectivePk = Mathf.Clamp(Pk - penalty, 0.05f, 1f);
+            _willHit = _rng.Randf() < effectivePk;
         }
         if (dist <= Mathf.Max(s.ProximityFuzeRadius, Speed * dt * 1.4f))
         {

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="AamSettings" format=3]
+
+[ext_resource type="Script" path="res://weapons/aam/AamSettings.cs" id="1_pgbcn"]
+
+[resource]
+script = ExtResource("1_pgbcn")
+DisplayName = "AAM · PL-10 SRAAM (IIR)"
+ShortName = "PL-10"
+SeekerKind = 0
+RequiresMidcourseDatalink = false
+PitbullRangeM = 12000.0
+SeekerConeHalfDeg = 70.0
+EccmGrade = 0.85
+ModelPath = "res://assets/weapons/pl10/pl10.gltf"
+BoostDurationSec = 3.5
+BoostDeltaVMps = 850.0
+SustainDurationSec = 3.0
+SustainDeltaVMps = 150.0
+MaxSpeedMps = 1150.0
+BaseDragCoeff = 6.5e-05
+MaxG = 45.0
+TurnEnergyBleedPer10GSq = 9.0
+MinInterceptSpeedMps = 240.0
+MaxFlightTimeSec = 45.0
+KillRadiusM = 18.0
+RmaxRefKm = 20.0
+NezRefKm = 9.0

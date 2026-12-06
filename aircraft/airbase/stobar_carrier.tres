@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AirbaseSettings" format=3]
+
+[ext_resource type="Script" path="res://aircraft/airbase/AirbaseSettings.cs" id="1_d3ung"]
+
+[resource]
+script = ExtResource("1_d3ung")
+DisplayName = "Airbase · STOBAR Carrier (Liaoning/Shandong)"
+Kind = 1
+SpottedSlots = 8
+HangarCapacity = 24
+ParallelTaxiways = false
+MaxTakeoffWeightKg = 28000.0
+ElevatorSec = 55.0
+LaunchIntervalSec = 45.0
+RecoveryIntervalSec = 45.0
+FoulDeckClearSec = 18.0
+TurnaroundSec = 720.0
+MinWodKnots = 25.0
+MaxFlightOpsSeaState = 6
+InitialAviationFuelTons = 3500.0
+InitialAviationOrdnance = 96

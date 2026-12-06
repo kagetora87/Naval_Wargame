@@ -1,0 +1,372 @@
+{
+  "SchemaVersion": 1,
+  "Meta": {
+    "Id": "04_air_wing_bastion",
+    "Title": "04 · Air Wing & ATO: Carrier Deck Cycles & Bastion Strike",
+    "Author": "Naval Wargame Curriculum",
+    "DifficultyTag": "AWC",
+    "Description": "Air Warfare Commander scenario managing Blue/Red island airfields, EMALS carrier deck cycles, continuous AEW/CEC relief-on-station, J-11B BARCAP, JH-7A/H-6K strike packages, and standoff EW corridors.",
+    "BriefingOpord": {
+      "Situation": "Adversary air forces have established a fortified island bastion airfield protected by J-11B BARCAP flights, standoff EW jammers, and ready JH-7A / H-6K maritime strike squadrons. Our carrier strike group and forward island airfield must sustain continuous AEW/CEC coverage while suppressing the bastion.",
+      "Mission": "Protect the carrier deck host, sustain continuous AEW/CEC relief-on-station, and suppress Red bastion airfield B base below 35% operational readiness.",
+      "Execution": "Manage EMALS launch/recovery cycles to avoid foul-deck lockouts when AEW flights hit Joker fuel. Keep Alert-5 CAP ready for Red Alpha Strike packages and coordinate standoff EW with maritime strike.",
+      "IntelEstimate": "High confidence of active J-11B CAP patrols over the northern bastion and ready maritime strike aircraft on the ramp. Exact strike launch timing and EW escort axes unconfirmed.",
+      "EstimatedRedOob": [
+        "1x Fortified Bastion Airfield (B base) with J-11B, JH-7A, H-6K, and EW squadrons",
+        "2+x J-11B BARCAP airborne",
+        "1-2x JH-7A / H-6K strike & EW aircraft staging",
+        "1x Forward surface radar picket"
+      ],
+      "RoeSummary": "WEAPONS TIGHT on unidentified air tracks; WEAPONS FREE on confirmed hostile military aircraft and bastion airfield military facilities.",
+      "SvpWeatherSummary": "Morning (0900L), Clear (30 km visual), Wind 10.5 m/s (favorable axial WOD for carrier ops), Thermocline 90 m."
+    }
+  },
+  "Environment": {
+    "MapSeed": 31,
+    "GenerateTerrain": true,
+    "WeatherFile": "res://world/conditions/weather/clear.tres",
+    "WindSpeedMs": 10.5,
+    "WindDirectionDeg": 180.0,
+    "StartHour": 9.0,
+    "HoursPerMinute": 0.0,
+    "ThermoclineDepthM": 90.0
+  },
+  "Ruleset": {
+    "CampaignMode": "CompressedOperational",
+    "EmconEnabled": true,
+    "PassiveSonarBearingOnly": true,
+    "EsmFeedsTrackFiles": true,
+    "RoeEnforced": true,
+    "BlueRoe": "WeaponsTight",
+    "RedRoe": "WeaponsFree",
+    "CecEnforceHorizonAndChannels": true,
+    "FightHurtEnabled": true,
+    "EnforceFuelAndAmmo": true,
+    "EaboAutoScoot": false,
+    "EnforceSubComms": false,
+    "SatvulEnabled": false,
+    "AirWingEnforceFuelAndDeckOps": true,
+    "OpforEnabled": true,
+    "OpforDoctrine": "CautiousBastion"
+  },
+  "Units": [
+    {
+      "Id": "blue_cvn_host",
+      "Side": 0,
+      "ClassId": "ddg51",
+      "Callsign": "CVN-76 REAGAN ESCORT",
+      "Position": { "X": -600.0, "Y": 0.0, "Z": 19000.0 },
+      "HeadingDeg": 0.0,
+      "SpeedKn": 20.0,
+      "FuelShare": 0.95,
+      "AmmoShare": 1.0,
+      "StartingEmcon": "Charlie",
+      "AisMode": "Dark",
+      "DcPolicy": "FightThrough",
+      "LoadShedPolicy": "CombatFirst"
+    },
+    {
+      "Id": "blue_ddg_picket",
+      "Side": 0,
+      "ClassId": "ddg51",
+      "Callsign": "DDG-85 MCCAMPBELL",
+      "Position": { "X": 400.0, "Y": 0.0, "Z": 17200.0 },
+      "HeadingDeg": 0.0,
+      "SpeedKn": 18.0,
+      "FuelShare": 0.9,
+      "AmmoShare": 1.0,
+      "StartingEmcon": "Delta",
+      "AisMode": "Dark"
+    },
+    {
+      "Id": "blue_aew_1",
+      "Side": 0,
+      "ClassId": "mv22",
+      "Callsign": "HAWKEYE-01",
+      "Position": { "X": -2000.0, "Y": 7200.0, "Z": 6000.0 },
+      "HeadingDeg": 90.0,
+      "SpeedKn": 260.0,
+      "FuelShare": 0.8,
+      "AmmoShare": 1.0,
+      "LoadoutPath": "res://aircraft/loadouts/aew_cec_relay.tres"
+    },
+    {
+      "Id": "blue_tanker_1",
+      "Side": 0,
+      "ClassId": "p8",
+      "Callsign": "SHELL-01",
+      "Position": { "X": -5500.0, "Y": 6500.0, "Z": 12000.0 },
+      "HeadingDeg": 90.0,
+      "SpeedKn": 320.0,
+      "FuelShare": 0.95,
+      "AmmoShare": 1.0,
+      "LoadoutPath": "res://aircraft/loadouts/tanker_buddy.tres"
+    },
+    {
+      "Id": "red_j11_cap_1",
+      "Side": 1,
+      "ClassId": "j11",
+      "Callsign": "DRAGON-CAP-1",
+      "Position": { "X": -4000.0, "Y": 8200.0, "Z": -18000.0 },
+      "HeadingDeg": 180.0,
+      "SpeedKn": 440.0,
+      "FuelShare": 0.85,
+      "AmmoShare": 1.0,
+      "LoadoutPath": "res://aircraft/loadouts/j11_barcap.tres"
+    },
+    {
+      "Id": "red_j11_cap_2",
+      "Side": 1,
+      "ClassId": "j11",
+      "Callsign": "DRAGON-CAP-2",
+      "Position": { "X": 4000.0, "Y": 8200.0, "Z": -18000.0 },
+      "HeadingDeg": 180.0,
+      "SpeedKn": 440.0,
+      "FuelShare": 0.85,
+      "AmmoShare": 1.0,
+      "LoadoutPath": "res://aircraft/loadouts/j11_barcap.tres"
+    },
+    {
+      "Id": "red_jh7_strike_1",
+      "Side": 1,
+      "ClassId": "jh7",
+      "Callsign": "STRIKE-JH7-1",
+      "Position": { "X": -6500.0, "Y": 7400.0, "Z": -24000.0 },
+      "HeadingDeg": 175.0,
+      "SpeedKn": 430.0,
+      "FuelShare": 0.9,
+      "AmmoShare": 1.0,
+      "LoadoutPath": "res://aircraft/loadouts/jh7_maritime_strike.tres"
+    },
+    {
+      "Id": "red_h6_strike_1",
+      "Side": 1,
+      "ClassId": "h6",
+      "Callsign": "STRIKE-H6K-1",
+      "Position": { "X": 1500.0, "Y": 9200.0, "Z": -27000.0 },
+      "HeadingDeg": 180.0,
+      "SpeedKn": 410.0,
+      "FuelShare": 0.9,
+      "AmmoShare": 1.0,
+      "LoadoutPath": "res://aircraft/loadouts/h6k_yj12_strike.tres"
+    },
+    {
+      "Id": "red_ew_escort_1",
+      "Side": 1,
+      "ClassId": "jh7",
+      "Callsign": "EW-CORRIDOR-1",
+      "Position": { "X": 6500.0, "Y": 7800.0, "Z": -22000.0 },
+      "HeadingDeg": 185.0,
+      "SpeedKn": 420.0,
+      "FuelShare": 0.9,
+      "AmmoShare": 1.0,
+      "LoadoutPath": "res://aircraft/loadouts/sead_ew_escort.tres"
+    },
+    {
+      "Id": "red_picket_1",
+      "Side": 1,
+      "ClassId": "houbei",
+      "Callsign": "RED-PICKET-1",
+      "Position": { "X": 0.0, "Y": 0.0, "Z": -20000.0 },
+      "HeadingDeg": 180.0,
+      "SpeedKn": 18.0,
+      "StartingEmcon": "Delta",
+      "AisMode": "Dark"
+    }
+  ],
+  "Minefields": [],
+  "Airbases": [
+    {
+      "Id": "blue_land_af",
+      "Name": "Blue Forward Airfield",
+      "Side": 0,
+      "Kind": "LandAirfield",
+      "SiteName": "A base",
+      "Position": { "X": -9000.0, "Y": 15.0, "Z": 10000.0 },
+      "RunwayHeadingDeg": 0.0,
+      "AviationFuelTons": 450.0,
+      "AviationOrdnance": 96,
+      "Squadrons": [
+        {
+          "Callsign": "BLUE-AEW-RESERVE",
+          "SquadronName": "VAW-115",
+          "LoadoutPath": "res://aircraft/loadouts/aew_cec_relay.tres",
+          "Count": 2,
+          "SpottedReady": true,
+          "Alert5": false,
+          "WithExternalTanks": true,
+          "OrdnanceStockKind": "Sm6"
+        },
+        {
+          "Callsign": "BLUE-TANKER",
+          "SquadronName": "VQ-1",
+          "LoadoutPath": "res://aircraft/loadouts/tanker_buddy.tres",
+          "Count": 1,
+          "SpottedReady": true,
+          "Alert5": false,
+          "WithExternalTanks": true,
+          "OrdnanceStockKind": "Sm6"
+        }
+      ]
+    },
+    {
+      "Id": "blue_cvw_emals",
+      "Name": "CVW-5 EMALS Deck",
+      "Side": 0,
+      "Kind": "CatobarEmalsCarrier",
+      "HostUnitCallsign": "CVN-76 REAGAN ESCORT",
+      "RunwayHeadingDeg": 0.0,
+      "AviationFuelTons": 600.0,
+      "AviationOrdnance": 120,
+      "Squadrons": [
+        {
+          "Callsign": "BLUE-CAP",
+          "SquadronName": "VFA-102",
+          "LoadoutPath": "res://aircraft/loadouts/j11_barcap.tres",
+          "Count": 2,
+          "SpottedReady": true,
+          "Alert5": true,
+          "WithExternalTanks": true,
+          "OrdnanceStockKind": "Sm6"
+        },
+        {
+          "Callsign": "BLUE-AEW-CVW",
+          "SquadronName": "VAW-115 DET",
+          "LoadoutPath": "res://aircraft/loadouts/aew_cec_relay.tres",
+          "Count": 2,
+          "SpottedReady": true,
+          "Alert5": false,
+          "WithExternalTanks": false,
+          "OrdnanceStockKind": "Sm6"
+        },
+        {
+          "Callsign": "BLUE-EW",
+          "SquadronName": "VAQ-141",
+          "LoadoutPath": "res://aircraft/loadouts/sead_ew_escort.tres",
+          "Count": 1,
+          "SpottedReady": true,
+          "Alert5": false,
+          "WithExternalTanks": true,
+          "OrdnanceStockKind": "Nsm"
+        }
+      ]
+    },
+    {
+      "Id": "red_bastion_af",
+      "Name": "Red Bastion Airfield",
+      "Side": 1,
+      "Kind": "LandAirfield",
+      "SiteName": "B base",
+      "Position": { "X": 8500.0, "Y": 15.0, "Z": -10000.0 },
+      "RunwayHeadingDeg": 180.0,
+      "AviationFuelTons": 500.0,
+      "AviationOrdnance": 120,
+      "Squadrons": [
+        {
+          "Callsign": "RED-BARCAP",
+          "SquadronName": "9th Naval Air Regt",
+          "LoadoutPath": "res://aircraft/loadouts/j11_barcap.tres",
+          "Count": 2,
+          "SpottedReady": true,
+          "Alert5": true,
+          "WithExternalTanks": true,
+          "OrdnanceStockKind": "Sm6"
+        },
+        {
+          "Callsign": "RED-STRIKE-JH7",
+          "SquadronName": "4th Attack Regt",
+          "LoadoutPath": "res://aircraft/loadouts/jh7_maritime_strike.tres",
+          "Count": 2,
+          "SpottedReady": true,
+          "Alert5": false,
+          "WithExternalTanks": true,
+          "OrdnanceStockKind": "Nsm"
+        },
+        {
+          "Callsign": "RED-STRIKE-H6",
+          "SquadronName": "8th Bomber Regt",
+          "LoadoutPath": "res://aircraft/loadouts/h6k_yj12_strike.tres",
+          "Count": 1,
+          "SpottedReady": true,
+          "Alert5": false,
+          "WithExternalTanks": false,
+          "OrdnanceStockKind": "Nsm"
+        }
+      ]
+    }
+  ],
+  "AtoMissions": [
+    {
+      "Id": "ato_blue_aew",
+      "Name": "BLUE-AEW-ORBIT",
+      "Side": 0,
+      "Kind": "AewCecOrbit",
+      "OrbitCenter": { "X": 0.0, "Y": 0.0, "Z": 8000.0 },
+      "OrbitRadiusM": 8000.0,
+      "OrbitAltitudeM": 7200.0,
+      "FlightsOnStation": 1,
+      "AircraftPerFlight": 1,
+      "KeepContinuous": true,
+      "AssignedAirbaseNames": [ "CVW-5 EMALS Deck", "Blue Forward Airfield" ]
+    },
+    {
+      "Id": "ato_blue_cap",
+      "Name": "BLUE-BARCAP-NORTH",
+      "Side": 0,
+      "Kind": "BarcapStation",
+      "OrbitCenter": { "X": 0.0, "Y": 0.0, "Z": 1000.0 },
+      "OrbitRadiusM": 10000.0,
+      "OrbitAltitudeM": 8000.0,
+      "FlightsOnStation": 1,
+      "AircraftPerFlight": 1,
+      "KeepContinuous": true,
+      "AssignedAirbaseNames": [ "CVW-5 EMALS Deck" ]
+    },
+    {
+      "Id": "ato_red_cap",
+      "Name": "RED-BASTION-CAP",
+      "Side": 1,
+      "Kind": "BarcapStation",
+      "OrbitCenter": { "X": 0.0, "Y": 0.0, "Z": -12000.0 },
+      "OrbitRadiusM": 10000.0,
+      "OrbitAltitudeM": 8200.0,
+      "FlightsOnStation": 1,
+      "AircraftPerFlight": 1,
+      "KeepContinuous": true,
+      "AssignedAirbaseNames": [ "Red Bastion Airfield" ]
+    }
+  ],
+  "SiteOverrides": [],
+  "Objectives": [
+    {
+      "Id": "obj_protect_carrier",
+      "Description": "Protect carrier deck host CVN-76 REAGAN ESCORT",
+      "Kind": "ProtectHvu",
+      "TargetSide": 0,
+      "TargetUnitOrClass": "CVN-76 REAGAN ESCORT",
+      "RequiredCount": 1,
+      "Required": true,
+      "Weight": 1.5
+    },
+    {
+      "Id": "obj_suppress_bastion",
+      "Description": "Suppress Red Bastion Airfield (B base) below 35% readiness",
+      "Kind": "NeutralizeSite",
+      "TargetSide": 1,
+      "TargetUnitOrClass": "B base",
+      "Threshold01": 0.35,
+      "RequiredCount": 1,
+      "Required": true,
+      "Weight": 1.5
+    },
+    {
+      "Id": "obj_sustain_air_ops",
+      "Description": "Sustain continuous air-wing operations within 30 minutes",
+      "Kind": "TimeLimitSec",
+      "DurationSec": 1800.0,
+      "Required": true,
+      "Weight": 1.0
+    }
+  ],
+  "BatchDurationSec": 15.0
+}

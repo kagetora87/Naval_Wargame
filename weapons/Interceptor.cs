@@ -259,7 +259,9 @@ public partial class Interceptor : Node3D
             if (!_rolled && tgo < 0.5f)
             {
                 _rolled = true;
-                _willHit = _rng.Randf() < Pk;
+                float penalty = Ew.CountermeasureRules.Load().EvaluateHardSoftPkPenaltyLive(Owner?.Ship, pos, tp);
+                float effectivePk = Mathf.Clamp(Pk - penalty, 0.05f, 1f);
+                _willHit = _rng.Randf() < effectivePk;
                 if (!_willHit)
                 {
                     Vector3 side = rel.Cross(Vector3.Up).Normalized();
@@ -273,7 +275,12 @@ public partial class Interceptor : Node3D
             if (tca <= dt && range < 150f)
             {
                 Vector3 at = tp + tv * Mathf.Max(tca, 0f);
-                if (!_rolled) { _rolled = true; _willHit = _rng.Randf() < Pk; }
+                if (!_rolled)
+                {
+                    _rolled = true;
+                    float penalty = Ew.CountermeasureRules.Load().EvaluateHardSoftPkPenaltyLive(Owner?.Ship, pos, tp);
+                    _willHit = _rng.Randf() < Mathf.Clamp(Pk - penalty, 0.05f, 1f);
+                }
                 if (_willHit && Track.Threat.Destroy(at))
                 {
                     Resolve("hit");

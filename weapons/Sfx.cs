@@ -19,6 +19,8 @@ public static class Sfx
         /// <summary>When true (launches &amp; explosions), heard at least at half volume (-6 dB) and slightly muffled
         /// whenever within 3 nm (5,556 m) of the camera OR visible in the camera view.</summary>
         public bool DistantMuffled;
+        /// <summary>When true (underwater detonations, water-entry splashes), always route through the low-pass muffled bus.</summary>
+        public bool ForceMuffled;
     }
 
     public const float ThreeNmMeters = 5556f;
@@ -52,6 +54,16 @@ public static class Sfx
     public static readonly Def M240D = new() { Takes = new[] { "machine_gun_m240.mp3" }, Db = -2f, UnitSize = 95f, MaxDistance = 3800f, PitchRand = 0.04f, DistantMuffled = true };
     public static readonly Def JetEngine = new() { Takes = new[] { "res://assets/audio/aircraft/jet_airplane_flying.mp3" }, Db = -2f, UnitSize = 110f, MaxDistance = 3800f, PitchRand = 0.03f, Loop = true };
     public static readonly Def HeloFlight = new() { Takes = new[] { "res://assets/audio/aircraft/helicopter_flying.mp3" }, Db = -1f, UnitSize = 115f, MaxDistance = 4200f, PitchRand = 0.02f, Loop = true };
+    // Mk 53 Nulka hovering rocket decoy: sharp rocket ignition & steady hovering thruster roar
+    public static readonly Def NulkaLaunch = new() { Takes = Launch.Takes, Db = -4f, UnitSize = 100f, MaxDistance = 3600f, Pitch = 1.55f, PitchRand = 0.06f, DistantMuffled = true };
+    public static readonly Def NulkaHover = new() { Takes = Flight.Takes, Db = -6f, UnitSize = 48f, MaxDistance = 2200f, Loop = true, Pitch = 1.38f, PitchRand = 0.04f };
+    // Torpedo underwater detonation (deep muffled boom) & water-entry splash (muffled plunge)
+    public static readonly Def TorpedoDetonation = new() { Takes = Detonation.Takes, Db = 1f, UnitSize = 240f, MaxDistance = 8500f, Pitch = 0.58f, PitchRand = 0.05f, DistantMuffled = true, ForceMuffled = true };
+    public static readonly Def TorpedoSplash = new() { Takes = Detonation.Takes, Db = -9f, UnitSize = 110f, MaxDistance = 3200f, Pitch = 0.82f, PitchRand = 0.08f, DistantMuffled = true, ForceMuffled = true };
+    // ADM-160 MALD micro-turbojet decoy launch, flight, and water-impact splash
+    public static readonly Def MaldLaunch = new() { Takes = Launch.Takes, Db = -4f, UnitSize = 110f, MaxDistance = 4000f, Pitch = 1.22f, PitchRand = 0.06f, DistantMuffled = true };
+    public static readonly Def MaldFlight = new() { Takes = Flight.Takes, Db = -7f, UnitSize = 38f, MaxDistance = 2400f, Loop = true, Pitch = 1.32f, PitchRand = 0.04f };
+    public static readonly Def WaterSplash = new() { Takes = new[] { "gun57_splash_1.ogg", "gun57_splash_2.ogg", "gun57_splash_3.ogg" }, Db = -2f, UnitSize = 90f, MaxDistance = 3200f, Pitch = 0.92f, PitchRand = 0.08f, DistantMuffled = true };
 
     private static readonly RandomNumberGenerator Rng = new();
 
@@ -84,6 +96,7 @@ public static class Sfx
             }
         }
 
+        if (d.ForceMuffled) EnsureMuffledBus();
         var p = new AudioStreamPlayer3D
         {
             Stream = stream,
@@ -92,7 +105,7 @@ public static class Sfx
             AttenuationModel = useMuffledFloor
                 ? AudioStreamPlayer3D.AttenuationModelEnum.Disabled
                 : AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance,
-            Bus = useMuffledFloor ? MuffledBusName : "Master",
+            Bus = (useMuffledFloor || d.ForceMuffled) ? MuffledBusName : "Master",
             VolumeDb = fadeIn > 0f ? -60f : (useMuffledFloor ? muffledDb : d.Db),
             PitchScale = d.Pitch * (1f + Rng.RandfRange(-d.PitchRand, d.PitchRand)),
             AttenuationFilterCutoffHz = useMuffledFloor ? 20500f : 9000f,

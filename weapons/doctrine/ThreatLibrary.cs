@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Godot;
+using NavalWargame.Ships;
+using NavalWargame.Weapons.Decoys;
 
 namespace NavalWargame.Weapons.Doctrine;
 
@@ -11,6 +14,7 @@ public enum ThreatCategory
     Supersonic,
     HighDiver,
     Custom,
+    DroneOrDecoy,
 }
 
 public enum ThreatSilhouetteKind
@@ -50,6 +54,10 @@ public sealed class ThreatProfile
 public static class ThreatLibrary
 {
     public const float MetersPerNm = 1852f;
+    /// <summary>Maximum speed (m/s) for automatic low-and-slow OWA drone classification.</summary>
+    public const float DroneMaxSpeedMps = 95f;
+    /// <summary>Maximum altitude (m) for automatic low-and-slow OWA drone classification.</summary>
+    public const float DroneMaxAltitudeM = 500f;
 
     /// <summary>Standard assumed speed (m/s) for generic category TTG calculations.</summary>
     public static float StandardSpeedMps(ThreatCategory cat) => cat switch
@@ -57,6 +65,7 @@ public static class ThreatLibrary
         ThreatCategory.Subsonic => 0.88f * 340.3f,   // Mach 0.88 (~582 kn)
         ThreatCategory.Supersonic => 2.80f * 340.3f, // Mach 2.80 (~1,852 kn)
         ThreatCategory.HighDiver => 5.50f * 340.3f,  // Mach 5.50 (~3,638 kn)
+        ThreatCategory.DroneOrDecoy => 59.2f,        // ~115 kn OWA drone
         _ => 0.90f * 340.3f,
     };
 
@@ -66,7 +75,18 @@ public static class ThreatLibrary
         ThreatCategory.Supersonic => "Supersonic",
         ThreatCategory.HighDiver => "High-Divers",
         ThreatCategory.Custom => "Custom",
+        ThreatCategory.DroneOrDecoy => "Drone / Decoy",
         _ => cat.ToString(),
+    };
+
+    /// <summary>Relative lethality/severity weight for Threat-Cost WTA prioritization.</summary>
+    public static float ThreatSeverityWeight(ThreatCategory cat) => cat switch
+    {
+        ThreatCategory.HighDiver => 5.0f,
+        ThreatCategory.Supersonic => 3.0f,
+        ThreatCategory.Subsonic => 1.5f,
+        ThreatCategory.DroneOrDecoy => 0.25f,
+        _ => 1.0f,
     };
 
     public static readonly IReadOnlyList<ThreatProfile> All = new List<ThreatProfile>
@@ -189,16 +209,32 @@ public static class ThreatLibrary
             Id = "shahed136",
             Name = "Shahed-136 OWA-UAV",
             NatoCode = "Geran-2",
-            Category = ThreatCategory.Subsonic,
-            SpeedMach = 0.16f,
+            Category = ThreatCategory.DroneOrDecoy,
+            SpeedMach = 0.17f,
             MaxRangeNm = 1000f,
             SeekerType = "GNSS / EO-IR",
             IsArh = false,
             FlightProfile = "Low-Slow Loitering",
             WarheadKg = 40,
             Silhouette = ThreatSilhouetteKind.LoiteringDrone,
-            Description = "Low-cost, low-RCS delta-wing one-way attack drone; ideal for CIWS/gun conservation.",
-            MatchKeywords = new[] { "shahed", "drone", "uav", "geran" },
+            Description = "Low-cost, low-RCS delta-wing one-way attack drone; ideal for gun/SeaRAM/CIWS conservation.",
+            MatchKeywords = new[] { "shahed", "owa", "drone", "uav", "geran" },
+        },
+        new()
+        {
+            Id = "adm160_mald",
+            Name = "ADM-160 MALD RF Decoy",
+            NatoCode = "MALD",
+            Category = ThreatCategory.DroneOrDecoy,
+            SpeedMach = 0.85f,
+            MaxRangeNm = 250f,
+            SeekerType = "RF Signature Emulator",
+            IsArh = false,
+            FlightProfile = "Subsonic Waypoint Decoy",
+            WarheadKg = 0,
+            Silhouette = ThreatSilhouetteKind.LoiteringDrone,
+            Description = "Expendable subsonic RF decoy mimicking a fighter or heavy AShM until close-in discrimination.",
+            MatchKeywords = new[] { "mald", "adm-160", "decoy" },
         },
 
         // ---- Supersonic ASCMs
@@ -386,12 +422,38 @@ public static class ThreatLibrary
         return ById("nsm");
     }
 
-    public static ThreatCategory ClassifyCategory(float speedMps, float altitudeM, float verticalVelMps)
+    public static ThreatCategory ClassifyCategory(float speedMps, float altitudeM, float verticalVelMps, bool discriminatedDecoy = false)
     {
+        if (discriminatedDecoy)
+            return ThreatCategory.DroneOrDecoy;
         if (altitudeM > 1800f || speedMps > 850f || verticalVelMps < -180f)
             return ThreatCategory.HighDiver;
         if (speedMps >= ThreatPicture.FastSpeed)
             return ThreatCategory.Supersonic;
+        if (speedMps < DroneMaxSpeedMps && altitudeM < DroneMaxAltitudeM)
+            return ThreatCategory.DroneOrDecoy;
         return ThreatCategory.Subsonic;
+    }
+
+    /// <summary>Classifies a live <see cref="IThreat"/> relative to <paramref name="observer"/> (handling MALD discrimination).</summary>
+    public static ThreatCategory ClassifyThreat(IThreat threat, Ship observer = null)
+    {
+        if (threat == null) return ThreatCategory.Subsonic;
+        Vector3 vel = threat.ThreatVelocity;
+        bool discriminated = threat is DecoyDrone dd && dd.IsDiscriminatedBy(observer);
+        return ClassifyCategory(vel.Length(), threat.ThreatPosition.Y, vel.Y, discriminated);
+    }
+
+    /// <summary>
+    /// Threat-Cost WTA priority score: `(1 / TTI) * ThreatSeverityWeight`, ranking fast/high-value
+    /// supersonic AShMs and ASBMs ahead of slow OWA drones or discriminated decoys.
+    /// </summary>
+    public static float ThreatPriorityScore(IThreat threat, Ship ship)
+    {
+        if (threat == null || !threat.ThreatAlive || ship == null || !GodotObject.IsInstanceValid(ship))
+            return 0f;
+        float tti = Mathf.Max(FireControlChannels.EstimateThreatTti(ship, threat), 0.5f);
+        var cat = ClassifyThreat(threat, ship);
+        return (1f / tti) * ThreatSeverityWeight(cat);
     }
 }

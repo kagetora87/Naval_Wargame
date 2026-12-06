@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MineSettings" format=3]
+
+[ext_resource type="Script" path="res://weapons/mines/MineSettings.cs" id="1_xgt5r"]
+
+[resource]
+script = ExtResource("1_xgt5r")
+DisplayName = "CAPTOR Mine · Mk 60 Encapsulated Torpedo"
+Kind = 1
+MinShipDisplacementTons = 1200.0
+WarheadExplosionUnits = 1.2
+SweepCorridorWidthM = 240.0
+ShipCountSetting = 0
+InfluenceRadiusM = 65.0
+AcousticTriggerRangeM = 1200.0
+SweepMinSpeedKn = 6.0
+SweepMaxSpeedKn = 10.0
+SweepNeutralizeProb = 1.0

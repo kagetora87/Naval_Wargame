@@ -59,13 +59,66 @@ public partial class TuningScreen : CanvasLayer
         if (OS.GetCmdlineUserArgs().Contains("--vision-fill")) { Callable.From(() => Vision.VisionSelfTest.Fill(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--radar-selftest")) { Callable.From(() => Radar.RadarSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--link16-selftest")) { Callable.From(() => Radar.Link16SelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--cec-selftest")) { Callable.From(() => Cec.CecSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--cec-fill")) { Callable.From(() => Cec.CecSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--decoy-selftest")) { Callable.From(() => Decoys.DecoySelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--decoy-fill")) { Callable.From(() => Decoys.DecoySelfTest.Fill(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--radar-fill")) { Callable.From(() => Radar.RadarSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--emcon-selftest")) { Callable.From(() => Emcon.EmconSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--emcon-fill")) { Callable.From(() => Emcon.EmconSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--esm-selftest")) { Callable.From(() => Esm.EsmSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--esm-fill")) { Callable.From(() => Esm.EsmSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--sonar-selftest")) { Callable.From(() => Sonar.SonarSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--sonar-fill")) { Callable.From(() => Sonar.SonarSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--tma-selftest")) { Callable.From(() => Tma.TmaSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--tma-fill")) { Callable.From(() => Tma.TmaSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--roe-selftest")) { Callable.From(() => Roe.RoeSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--roe-fill")) { Callable.From(() => Roe.RoeSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--nulka-selftest")) { Callable.From(() => Nulka.NulkaSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--nulka-fill")) { Callable.From(() => Nulka.NulkaSelfTest.Fill(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--nsm-selftest")) { Callable.From(() => Nsm.NsmSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--harpoon-selftest")) { Callable.From(() => Nsm.HarpoonSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--p8-selftest")) { Callable.From(() => Nsm.P8SelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--nsm-fill")) { Callable.From(() => Nsm.NsmSelfTest.Fill(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--ui-selftest")) { Callable.From(() => Ui.TacticalUiSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mobility-fill")) { Callable.From(() => Mobility.MobilitySelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--cm-fill")) { Callable.From(() => Countermeasures.CmSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--cm-selftest")) { Callable.From(() => Countermeasures.CmSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--fighthurt-fill")) { Callable.From(() => Damage.FightHurtSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--fighthurt-selftest")) { Callable.From(() => Damage.FightHurtSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--tot-selftest")) { Callable.From(() => Strike.TotSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--logistics-selftest")) { Callable.From(() => Logistics.LogisticsSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--logistics-fill")) { Callable.From(() => Logistics.LogisticsSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--eabo-selftest")) { Callable.From(() => Eabo.EaboSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--eabo-fill")) { Callable.From(() => Eabo.EaboSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--wsm-selftest")) { Callable.From(() => Wsm.WsmSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--wsm-fill")) { Callable.From(() => Wsm.WsmSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--campaign-selftest")) { Callable.From(() => Campaign.CampaignSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--campaign-fill")) { Callable.From(() => Campaign.CampaignSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--miw-selftest")) { Callable.From(() => Miw.MiwAarSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--miw-fill")) { Callable.From(() => Miw.MiwAarSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--opfor-selftest")) { Callable.From(() => Opfor.OpforPictureSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--opfor-fill")) { Callable.From(() => Opfor.OpforPictureSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--opfor-isr-selftest")) { Callable.From(() => Opfor.OpforIsrSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--opfor-strike-selftest")) { Callable.From(() => Opfor.OpforStrikeSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--opfor-bda-selftest")) { Callable.From(() => Opfor.OpforBdaSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--opfor-presets-fill")) { Callable.From(() => Opfor.OpforDoctrineSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--opfor-doctrine-selftest")) { Callable.From(() => Opfor.OpforDoctrineSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--airwing-fill")) { Callable.From(() => Airwing.AirbaseSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--airbase-selftest")) { Callable.From(() => Airwing.AirbaseSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--airfuel-fill")) { Callable.From(() => Airwing.AirFuelSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--airfuel-selftest")) { Callable.From(() => Airwing.AirFuelSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--bvr-fill")) { Callable.From(() => Airwing.BvrSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--bvr-selftest")) { Callable.From(() => Airwing.BvrSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--ato-selftest")) { Callable.From(() => Airwing.AtoSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--scenario-selftest")) { Callable.From(() => Scenarios.ScenarioSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--curriculum-selftest")) { Callable.From(() => Scenarios.CurriculumSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--editor-selftest")) { Callable.From(() => Scenarios.EditorSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--mapeditor-p1-selftest")) { Callable.From(() => MapEditor.MapEditorPhase1SelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--mapeditor-p2-selftest")) { Callable.From(() => MapEditor.MapEditorPhase2SelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--mapeditor-p3-selftest")) { Callable.From(() => MapEditor.MapEditorPhase3SelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--asset-wiring-selftest")) { Callable.From(() => Assets.AssetWiringSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--coa-batch="))) { Callable.From(() => Analysis.CoaBatchRunner.RunFromCli(GetTree())).CallDeferred(); return; }
         _instance = this;
         Layer = 90;
         ProcessMode = ProcessModeEnum.Always;
@@ -192,6 +245,19 @@ public partial class TuningScreen : CanvasLayer
         _search = new LineEdit { PlaceholderText = "Search all settings  (Ctrl+F)", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClearButtonEnabled = true, CustomMinimumSize = new Vector2(0, 30) };
         _search.TextChanged += SetQuery;
         hb.AddChild(_search);
+        var docPick = new OptionButton { CustomMinimumSize = new Vector2(165, 30), TooltipText = "Apply OpFor Operational Doctrine preset live." };
+        foreach (var d in NavalWargame.Ai.Opfor.OpforPresets.AllDoctrines)
+            docPick.AddItem(NavalWargame.Ai.Opfor.OpforPresets.DisplayLabelFor(d), (int)d);
+        docPick.Selected = (int)NavalWargame.Ai.Opfor.OpforRules.Load().Doctrine;
+        docPick.ItemSelected += idx =>
+        {
+            var doc = (NavalWargame.Ai.Opfor.OpforDoctrine)docPick.GetItemId((int)idx);
+            NavalWargame.Ai.Opfor.OpforPresets.Apply(doc);
+            RefreshRows();
+            RefreshReadout();
+            if (_status != null) _status.Text = $"Applied OpFor doctrine: {NavalWargame.Ai.Opfor.OpforPresets.DisplayLabelFor(doc)}";
+        };
+        hb.AddChild(docPick);
         col.AddChild(header);
         var note = Margin(S.Label("Changes apply live, but are kept only when you Save.   F1 close · F2 keyboard to game", S.Text2, S.Small), 12, 0, 10, 4);
         col.AddChild(note);

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SonobuoySettings" format=3]
+
+[ext_resource type="Script" path="res://sensors/sonar/SonobuoySettings.cs" id="1_go8mh"]
+
+[resource]
+script = ExtResource("1_go8mh")
+DisplayName = "Sonobuoy · AN/SSQ-62E DICASS"
+ShortName = "DICASS"
+Type = 1
+LifeSeconds = 1200.0
+ScanPeriod = 2.5
+PassiveDiDb = 10.0
+PassiveDtDb = 7.0
+MaxPassiveRangeKm = 10.0
+BearingErrorFloorDeg = 3.0
+ModelPath = "res://assets/weapons/sonobuoy_dicass/sonobuoy_dicass.gltf"

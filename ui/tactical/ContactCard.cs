@@ -3,6 +3,7 @@ using Godot;
 using NavalWargame.Sensors.Radar;
 using NavalWargame.Ships;
 using NavalWargame.Weapons;
+using NavalWargame.Weapons.Doctrine;
 using S = NavalWargame.Ui.Tactical.TacticalStyle;
 
 namespace NavalWargame.Ui.Tactical;
@@ -32,7 +33,8 @@ public partial class ContactCard : PanelContainer
     private Label _stateVal, _qualityVal, _errorVal, _classVal, _courseVal, _speedVal;
     private Label _rangeVal, _bearingVal, _closingVal;
     private Label _returnVal, _sensorVal, _ageVal, _hitsVal, _gateVal;
-    private Button _btnHostile, _btnNeutral, _btnUnknown, _btnFire;
+    private Label _pidChipsVal, _roeVal;
+    private Button _btnHostile, _btnNeutral, _btnUnknown, _btnFire, _btnForcePid;
 
     private sealed partial class SilhouetteCanvas : Control
     {
@@ -121,6 +123,23 @@ public partial class ContactCard : PanelContainer
         body.AddChild(S.MakeKvRow("Detections", out _hitsVal));
         body.AddChild(S.MakeKvRow("NSM Launch Gate", out _gateVal));
 
+        body.AddChild(S.MakeDivider());
+        body.AddChild(S.MakeLabel("POSITIVE ID (PID) & ROE", 10, S.Unknown));
+        _pidChipsVal = S.MakeLabel("[RADAR]", 10, S.Friendly);
+        _pidChipsVal.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        body.AddChild(_pidChipsVal);
+        body.AddChild(S.MakeKvRow("ROE Clearance", out _roeVal));
+        _btnForcePid = S.MakeButton("FORCE PID OVERRIDE: OFF", S.Unknown);
+        _btnForcePid.AddThemeFontSizeOverride("font_size", 10);
+        _btnForcePid.Pressed += () =>
+        {
+            if (Track?.Echo?.Body == null) return;
+            var rec = PidLedger.GetOrCreate(Track.Side, Track.Echo.Body);
+            if (rec != null) PidLedger.SetForceAuthorize(Track.Side, Track.Echo.Body, !rec.ForceAuthorized);
+            Refresh();
+        };
+        body.AddChild(_btnForcePid);
+
         root.AddChild(S.MakeDivider());
 
         // ---- Bottom treatment buttons
@@ -156,7 +175,10 @@ public partial class ContactCard : PanelContainer
     private void SetDisposition(TrackDisposition d)
     {
         if (Track == null) return;
-        Track.Disposition = d;
+        if (Track.Echo?.Body != null)
+            PidLedger.SetManualDisposition(Track.Side, Track.Echo.Body, d, Track);
+        else
+            Track.Disposition = d;
         Refresh();
     }
 
@@ -264,6 +286,38 @@ public partial class ContactCard : PanelContainer
         _sensorVal.Text = $"R2: {r2Name} · {t.LastRadar}";
         _ageVal.Text = $"{TrackFiles.Now - t.LastHit:0.0} s / {TrackFiles.Now - t.Opened:0} s";
         _hitsVal.Text = t.Hits.ToString();
+
+        // Dark Ocean PID chips & ROE clearance
+        var pidRec = PidLedger.SyncFromSensors(t.Side, t);
+        var chips = new System.Text.StringBuilder("[RADAR]");
+        if (pidRec != null)
+        {
+            if ((pidRec.Sources & PidSource.EsmMilitaryEmitter) != 0) chips.Append(" [ESM]");
+            if ((pidRec.Sources & (PidSource.VisualOrFlirHostile | PidSource.VisualOrFlirNeutral)) != 0) chips.Append(" [VIS]");
+            if ((pidRec.Sources & PidSource.AcousticWarshipSignature) != 0) chips.Append(" [ACOUSTIC]");
+            if (pidRec.HasAisCivilian) chips.Append(" [AIS]");
+            if (pidRec.HasAisMismatch) chips.Append(" [AIS!]");
+            if (pidRec.HasHostileAct) chips.Append(" [HOSTILE ACT]");
+            if (pidRec.ForceAuthorized) chips.Append(" [TAO OVERRIDE]");
+        }
+        _pidChipsVal.Text = chips.ToString();
+        _pidChipsVal.AddThemeColorOverride("font_color", pidRec != null && pidRec.HasAisMismatch ? S.Hostile : S.Friendly);
+
+        if (ownShip != null && IsInstanceValid(ownShip))
+        {
+            bool cleared = RoeEvaluator.CanEngage(ownShip, t, out string roeReason);
+            _roeVal.Text = roeReason;
+            _roeVal.AddThemeColorOverride("font_color", cleared ? S.HealthGood : S.Hostile);
+        }
+        else
+        {
+            _roeVal.Text = RoeRules.Load().Enforced ? "SELECT OWN SHIP" : "ROE NOT ENFORCED";
+            _roeVal.AddThemeColorOverride("font_color", S.TextMuted);
+        }
+
+        bool forced = pidRec != null && pidRec.ForceAuthorized;
+        _btnForcePid.Text = forced ? "FORCE PID OVERRIDE: ON" : "FORCE PID OVERRIDE: OFF";
+        _btnForcePid.AddThemeStyleboxOverride("normal", S.ButtonBox(forced ? S.Hostile : S.Unknown, forced));
     }
 
     private static string ContactTypeName(TrackCategory cat, TrackSize size) => (cat, size) switch

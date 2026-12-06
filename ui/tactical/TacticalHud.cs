@@ -4,7 +4,10 @@ using System.Linq;
 using Godot;
 using NavalWargame.Aircraft;
 using NavalWargame.CameraRig;
+using NavalWargame.Aircraft.Airbase;
+using NavalWargame.Aircraft.Ato;
 using NavalWargame.Sensors.Radar;
+using NavalWargame.Sensors.Sonar;
 using NavalWargame.Ships;
 using NavalWargame.Ships.Vision;
 using NavalWargame.Weapons;
@@ -29,6 +32,7 @@ public partial class TacticalHud : CanvasLayer
     public Func<Ship, NsmLauncher> FindNsmLauncher;
 
     public NtdsOverlay Overlay { get; private set; }
+    public NtdsDisplayPanel DisplayPanel { get; private set; }
     public ContactCard ContactCard { get; private set; }
     public OwnShipConsole OwnShipConsole { get; private set; }
     public MassOrdersPanel MassOrders { get; private set; }
@@ -37,6 +41,19 @@ public partial class TacticalHud : CanvasLayer
     public DoctrineWindow DoctrineWindow { get; private set; }
     public ConvoyLeaderWindow ConvoyLeader { get; private set; }
     public FireMissionPlanner Planner { get; private set; }
+    public FireMissionQueueCard FireMissionQueue { get; private set; }
+    public Theater.MocDashboard MocDashboard { get; private set; }
+    public Theater.AarReplayBar AarReplayBar { get; private set; }
+    public Theater.AtoBoard AtoBoard { get; private set; }
+    public Scenarios.ScenarioBrowser ScenarioBrowser { get; private set; }
+    public Scenarios.OpordBriefingScreen OpordBriefing { get; private set; }
+    public Scenarios.AarDebriefScreen AarDebrief { get; private set; }
+    public Scenarios.ScenarioEditor ScenarioEditor { get; private set; }
+    public PanelContainer PreHHourBanner { get; private set; }
+    private Label _preHHourTitleLbl;
+
+    public event Action<string, World.Scenarios.ScenarioDefinition, World.Campaign.CampaignMode, bool> ScenarioLaunchRequested;
+    public event Action MainMenuRequested;
 
     public Ship SelectedOwnShip { get; private set; }
     public readonly List<Ship> SelectedOwnShips = new();
@@ -47,10 +64,20 @@ public partial class TacticalHud : CanvasLayer
     public readonly List<Vehicles.GroundVehicleBase> SelectedOwnVehicles = new();
     public RadarTrack SelectedTrack { get; private set; }
     public bool PatrolBoxMode { get; private set; }
+    private bool _buoyPlacementActive;
+    private bool _orbitPlacementActive;
+    private AtoMissionKind _orbitPlacementKind = AtoMissionKind.AewCecOrbit;
+    private Node3D _buoyPlaceUnit;
+    private bool _mk54TargetMode;
+    private Aircraft.Helicopter _mk54Helo;
+    private SonobuoyPattern _buoyPlacePattern = SonobuoyPattern.Single;
+    private SonobuoyType _buoyPlaceType = SonobuoyType.Difar;
+    private bool _buoyPlaceDeep = true;
 
     public override void _Ready()
     {
         Layer = 20;
+        ProcessMode = ProcessModeEnum.Always;
         FindNsmLauncher ??= DefaultFindLauncher;
 
         Overlay = new NtdsOverlay
@@ -68,12 +95,16 @@ public partial class TacticalHud : CanvasLayer
             GetSelectedTrack = () => SelectedTrack,
             IsWaypointMode = () => Planner.Visible && Planner.WaypointMode,
             IsPatrolBoxMode = () => PatrolBoxMode,
+            IsMk54TargetMode = () => _mk54TargetMode,
+            GetSonobuoyPlacementMode = () => (_buoyPlacementActive, _buoyPlacePattern, _buoyPlaceType, _buoyPlaceDeep),
+            GetOrbitPlacementMode = () => (_orbitPlacementActive, _orbitPlacementKind),
             GetWaypoints = () => Planner.Waypoints,
             GetMissionTrack = () => Planner.Visible && Planner.SelectedLaunchMode == MissileLaunchMode.Rbl ? Planner.TargetTrack : null,
             GetBolPreview = () => Planner.Visible && Planner.SelectedLaunchMode == MissileLaunchMode.Bol
                 ? (true, Planner.SelectedBolDirection, Planner.SelectedBolEnableDistance, Planner.SelectedBolDestructRange)
                 : (false, Vector3.Forward, 0f, 0f),
             GetRouteIssues = () => Planner.Visible ? Planner.RouteIssues : null,
+            GetAarReplayFrame = () => AarReplayBar != null && AarReplayBar.Visible ? (AarReplayBar.CurrentFrame, AarReplayBar.GodView) : (null, false),
         };
         Overlay.OwnShipClicked += SelectOwnShip;
         Overlay.OwnShipShiftClicked += ToggleShipInSelection;
@@ -89,10 +120,124 @@ public partial class TacticalHud : CanvasLayer
         Overlay.SeaMoveOrderClicked += OnMoveOrder;
         Overlay.GroundFormationOrdered += OnGroundFormationOrdered;
         Overlay.PatrolBoxDefined += OnPatrolBoxDefined;
+        Overlay.SonobuoyPatternDefined += OnSonobuoyPatternDefined;
+        Overlay.OrbitRacetrackDefined += OnOrbitRacetrackDefined;
         Overlay.WaypointDragged += (idx, pt) => Planner.MoveWaypoint(idx, pt);
         Overlay.WaypointRemoved += idx => Planner.RemoveWaypoint(idx);
         Overlay.RightClicked += OnRightClick;
         AddChild(Overlay);
+
+        DisplayPanel = new NtdsDisplayPanel { Name = "NtdsDisplayPanel" };
+        Overlay.Display = DisplayPanel.Settings;
+        AddChild(DisplayPanel);
+
+        var ntdsBtn = S.MakeButton("NTDS", S.Friendly);
+        ntdsBtn.Name = "NtdsFilterToggleBtn";
+        ntdsBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        ntdsBtn.Position = new Vector2(14f, 10f);
+        ntdsBtn.CustomMinimumSize = new Vector2(64f, 26f);
+        ntdsBtn.Pressed += () => DisplayPanel.Visible = !DisplayPanel.Visible;
+        AddChild(ntdsBtn);
+
+        MocDashboard = new Theater.MocDashboard { Name = "MocDashboard" };
+        AddChild(MocDashboard);
+
+        AarReplayBar = new Theater.AarReplayBar { Name = "AarReplayBar" };
+        AddChild(AarReplayBar);
+
+        AtoBoard = new Theater.AtoBoard
+        {
+            Name = "AtoBoard",
+            GetSelectedTrack = () => SelectedTrack,
+            Visible = false,
+        };
+        AtoBoard.OrbitPlacementRequested += kind =>
+        {
+            PatrolBoxMode = false;
+            _buoyPlacementActive = false;
+            _mk54TargetMode = false;
+            _orbitPlacementActive = true;
+            _orbitPlacementKind = kind;
+        };
+        AddChild(AtoBoard);
+
+        var mocBtn = S.MakeButton("MOC", S.RouteCyan);
+        mocBtn.Name = "MocToggleBtn";
+        mocBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        mocBtn.Position = new Vector2(84f, 10f);
+        mocBtn.CustomMinimumSize = new Vector2(54f, 26f);
+        mocBtn.Pressed += () => MocDashboard.Visible = !MocDashboard.Visible;
+        AddChild(mocBtn);
+
+        var aarBtn = S.MakeButton("AAR", S.Unknown);
+        aarBtn.Name = "AarToggleBtn";
+        aarBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        aarBtn.Position = new Vector2(144f, 10f);
+        aarBtn.CustomMinimumSize = new Vector2(54f, 26f);
+        aarBtn.Pressed += () =>
+        {
+            AarReplayBar.Visible = !AarReplayBar.Visible;
+            if (AarReplayBar.Visible && AarReplayBar.Replay == null)
+                AarReplayBar.LoadFromLiveRecorder();
+        };
+        AddChild(aarBtn);
+
+        var atoBtn = S.MakeButton("ATO", S.Friendly);
+        atoBtn.Name = "AtoToggleBtn";
+        atoBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        atoBtn.Position = new Vector2(204f, 10f);
+        atoBtn.CustomMinimumSize = new Vector2(54f, 26f);
+        atoBtn.Pressed += () =>
+        {
+            AtoBoard.Visible = !AtoBoard.Visible;
+            if (AtoBoard.Visible) AtoBoard.RefreshNow();
+        };
+        AddChild(atoBtn);
+
+        var scenBtn = S.MakeButton("SCENARIOS", S.Friendly);
+        scenBtn.Name = "ScenarioBrowserBtn";
+        scenBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        scenBtn.Position = new Vector2(264f, 10f);
+        scenBtn.CustomMinimumSize = new Vector2(88f, 26f);
+        scenBtn.Pressed += () =>
+        {
+            OpordBriefing.Visible = false;
+            AarDebrief.Visible = false;
+            ScenarioBrowser.Visible = !ScenarioBrowser.Visible;
+            if (ScenarioBrowser.Visible) ScenarioBrowser.RefreshCatalog();
+        };
+        AddChild(scenBtn);
+
+        var debriefBtn = S.MakeButton("DEBRIEF", S.Unknown);
+        debriefBtn.Name = "DebriefToggleBtn";
+        debriefBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        debriefBtn.Position = new Vector2(358f, 10f);
+        debriefBtn.CustomMinimumSize = new Vector2(74f, 26f);
+        debriefBtn.Pressed += OpenCurrentDebrief;
+        AddChild(debriefBtn);
+
+        var editorBtn = S.MakeButton("EDITOR", S.RouteCyan);
+        editorBtn.Name = "ScenarioEditorBtn";
+        editorBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        editorBtn.Position = new Vector2(438f, 10f);
+        editorBtn.CustomMinimumSize = new Vector2(72f, 26f);
+        editorBtn.Pressed += () =>
+        {
+            ScenarioBrowser.Visible = false;
+            OpordBriefing.Visible = false;
+            AarDebrief.Visible = false;
+            ScenarioEditor.Camera = CameraRig?.Camera;
+            ScenarioEditor.Visible = !ScenarioEditor.Visible;
+        };
+        AddChild(editorBtn);
+
+        var menuBtn = S.MakeButton("MENU", S.Unknown);
+        menuBtn.Name = "MainMenuReturnBtn";
+        menuBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        menuBtn.Position = new Vector2(516f, 10f);
+        menuBtn.CustomMinimumSize = new Vector2(64f, 26f);
+        menuBtn.Pressed += () => MainMenuRequested?.Invoke();
+        AddChild(menuBtn);
 
         ContactCard = new ContactCard
         {
@@ -117,8 +262,11 @@ public partial class TacticalHud : CanvasLayer
         OwnShipConsole.HeloFireMissionRequested += h => Planner.OpenHelicopter(h, SelectedTrack);
         OwnShipConsole.NmesisFireMissionRequested += nm => Planner.OpenNmesis(nm, SelectedTrack);
         OwnShipConsole.PatrolBoxRequested += TogglePatrolBoxMode;
+        OwnShipConsole.SonobuoyPlacementRequested += (pat, typ, deep) =>
+            StartSonobuoyPlacement((Node3D)OwnShipConsole.OwnAircraft ?? OwnShipConsole.OwnHelo, pat, typ, deep);
         OwnShipConsole.AircraftControlRequested += sh => AircraftControl.OpenForShip(sh);
         OwnShipConsole.HeloControlRequested += h => { if (h?.HostShip != null) AircraftControl.OpenForShip(h.HostShip, h); };
+        OwnShipConsole.HeloMk54Requested += OnHeloMk54Requested;
         OwnShipConsole.FireTorpedoRequested += sub => { if (SelectedTrack != null) sub.Torpedoes?.FireAt(SelectedTrack); };
         OwnShipConsole.FireSm6Requested += sh => { if (SelectedTrack != null) sh.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls")?.FireAtAirTrack(SelectedTrack); };
         OwnShipConsole.DoctrineRequested += sh => DoctrineWindow.OpenForShip(sh);
@@ -138,7 +286,8 @@ public partial class TacticalHud : CanvasLayer
             GetSelectedTrack = () => SelectedTrack,
         };
         AircraftControl.SelectHeloRequested += SelectOwnHelo;
-        AircraftControl.FireMissionRequested += h => Planner.OpenHelicopter(h, SelectedTrack);
+        AircraftControl.SonobuoyPlacementRequested += (pat, typ, deep) =>
+            StartSonobuoyPlacement(AircraftControl.ActiveHelo, pat, typ, deep);
         AddChild(AircraftControl);
 
         MassOrders = new MassOrdersPanel { Name = "MassOrdersPanel" };
@@ -156,6 +305,152 @@ public partial class TacticalHud : CanvasLayer
             FindNsmLauncher = FindNsmLauncher,
         };
         AddChild(Planner);
+
+        FireMissionQueue = new FireMissionQueueCard { Name = "FireMissionQueueCard" };
+        AddChild(FireMissionQueue);
+        Planner.OrderStaged += pkg => FireMissionQueue.SelectMission(pkg.MissionNumber);
+
+        // Pre-H-Hour Planning Banner (top-center, shown when launched paused at T-00:00)
+        PreHHourBanner = new PanelContainer
+        {
+            Name = "PreHHourBanner",
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            ProcessMode = ProcessModeEnum.Always,
+        };
+        PreHHourBanner.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        PreHHourBanner.GrowHorizontal = Control.GrowDirection.Both;
+        PreHHourBanner.OffsetTop = 10f;
+        PreHHourBanner.AddThemeStyleboxOverride("panel", S.PanelBox(S.Unknown, S.PanelBgDeep, 5, 8));
+        var preRow = new HBoxContainer();
+        preRow.AddThemeConstantOverride("separation", 12);
+        _preHHourTitleLbl = S.MakeLabel("PRE-H-HOUR PLANNING · T-00:00 (PAUSED)", 12, S.Unknown);
+        var btnCommence = S.MakeButton("COMMENCE OPS ▶", S.HealthGood, primary: true);
+        btnCommence.CustomMinimumSize = new Vector2(142, 28);
+        btnCommence.Pressed += CommenceOpsFromPreHHour;
+        preRow.AddChild(_preHHourTitleLbl);
+        preRow.AddChild(btnCommence);
+        PreHHourBanner.AddChild(preRow);
+        AddChild(PreHHourBanner);
+
+        // Phase 3 Scenario Browser, OPORD Briefing Room & Post-Mission AAR Debrief
+        ScenarioBrowser = new Scenarios.ScenarioBrowser { Name = "ScenarioBrowser", Visible = false };
+        ScenarioBrowser.BriefingRequested += (path, def, mode) =>
+        {
+            ScenarioBrowser.Visible = false;
+            OpordBriefing.SetScenario(path, def, mode);
+            OpordBriefing.SelectTab(0);
+            OpordBriefing.Visible = true;
+        };
+        AddChild(ScenarioBrowser);
+
+        OpordBriefing = new Scenarios.OpordBriefingScreen { Name = "OpordBriefingScreen", Visible = false };
+        OpordBriefing.BackRequested += () =>
+        {
+            OpordBriefing.Visible = false;
+            ScenarioBrowser.Visible = true;
+        };
+        OpordBriefing.LaunchRequested += (path, def, mode, preHHourPause) =>
+        {
+            OpordBriefing.Visible = false;
+            ScenarioBrowser.Visible = false;
+            AarDebrief.Visible = false;
+            ScenarioLaunchRequested?.Invoke(path, def, mode, preHHourPause);
+            if (preHHourPause)
+                EnterPreHHourPlanning(def?.Meta?.Title ?? def?.Meta?.Id ?? "OPERATION");
+        };
+        AddChild(OpordBriefing);
+
+        AarDebrief = new Scenarios.AarDebriefScreen
+        {
+            Name = "AarDebriefScreen",
+            Visible = false,
+            TargetAarReplayBar = AarReplayBar,
+        };
+        AarDebrief.ReturnToBrowserRequested += () =>
+        {
+            AarDebrief.Visible = false;
+            ScenarioBrowser.Visible = true;
+            ScenarioBrowser.RefreshCatalog();
+        };
+        AddChild(AarDebrief);
+
+        ScenarioEditor = new Scenarios.ScenarioEditor
+        {
+            Name = "ScenarioEditor",
+            Visible = false,
+            Camera = CameraRig?.Camera,
+        };
+        ScenarioEditor.PlayScenarioRequested += (savedPath, def) =>
+        {
+            ScenarioEditor.Visible = false;
+            OpordBriefing.SetScenario(savedPath, def, def.Ruleset?.CampaignMode ?? World.Campaign.CampaignMode.CompressedOperational);
+            OpordBriefing.SelectTab(0);
+            OpordBriefing.Visible = true;
+        };
+        AddChild(ScenarioEditor);
+    }
+
+    public void EnterPreHHourPlanning(string title)
+    {
+        if (_preHHourTitleLbl != null)
+            _preHHourTitleLbl.Text = $"PRE-H-HOUR PLANNING · T-00:00 (PAUSED) — {title}";
+        if (PreHHourBanner != null)
+            PreHHourBanner.Visible = true;
+        if (GetTree() != null)
+            GetTree().Paused = true;
+    }
+
+    public void CommenceOpsFromPreHHour()
+    {
+        if (PreHHourBanner != null)
+            PreHHourBanner.Visible = false;
+        if (GetTree() != null)
+            GetTree().Paused = false;
+    }
+
+    public void ShowDebrief(
+        World.Scenarios.ScenarioDefinition def,
+        World.Scenarios.ObjectiveEvaluator eval,
+        World.Scenarios.DoctrineGradeReport report,
+        double elapsedSec = 0)
+    {
+        ScenarioBrowser.Visible = false;
+        OpordBriefing.Visible = false;
+        AarDebrief.TargetAarReplayBar = AarReplayBar;
+        AarDebrief.SetDebrief(def, eval, report, elapsedSec);
+        AarDebrief.Visible = true;
+    }
+
+    private void OpenCurrentDebrief()
+    {
+        if (AarDebrief.Visible)
+        {
+            AarDebrief.Visible = false;
+            return;
+        }
+        var rt = World.Scenarios.ScenarioRuntime.Current;
+        if (rt != null)
+        {
+            var rep = rt.Grader?.EvaluateLive() ?? new World.Scenarios.DoctrineGradeReport();
+            ShowDebrief(rt.Definition, rt.Objectives, rep, rt.Objectives?.ElapsedSec ?? 0);
+        }
+        else
+        {
+            var rep = World.Scenarios.DoctrineGrader.Evaluate(new World.Scenarios.DoctrineMetrics
+            {
+                MissionResult = World.Scenarios.MissionResult.Pending,
+                ObjectivesTotal = 1,
+                BlueUnitsInitial = Math.Max(1, Ship.All.Count(s => IsInstanceValid(s) && s.Side == 0)),
+            });
+            ShowDebrief(null, null, rep, 0);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (GetTree()?.Paused == true) return;
+        Weapons.Strike.TotScheduler.Shared.Tick((float)delta, GetTree()?.CurrentScene);
     }
 
     public void SelectOwnShip(Ship ship)
@@ -231,6 +526,7 @@ public partial class TacticalHud : CanvasLayer
             MassOrders.Visible = false;
             ScreenCommander.Visible = false;
         }
+        if (ac != null) SelectedOwnHelo = null;
         PatrolBoxMode = false;
         OwnShipConsole.SetAircraft(ac);
         if (Planner.Visible && ac != null)
@@ -304,6 +600,20 @@ public partial class TacticalHud : CanvasLayer
         {
             if (valid[0] is Vehicles.JltvVehicle j) SelectOwnJltv(j);
             else if (valid[0] is Vehicles.NmesisVehicle n) SelectOwnNmesis(n);
+            else
+            {
+                SelectedOwnShip = null;
+                SelectedOwnShips.Clear();
+                SelectedOwnAircraft = null;
+                SelectedOwnHelo = null;
+                SelectedOwnNmesis = null;
+                SelectedOwnJltv = null;
+                MassOrders.Visible = false;
+                ScreenCommander.Visible = false;
+                PatrolBoxMode = false;
+                SelectedOwnVehicles.Clear();
+                SelectedOwnVehicles.Add(valid[0]);
+            }
             return;
         }
         SelectedOwnShip = null;
@@ -408,6 +718,10 @@ public partial class TacticalHud : CanvasLayer
         {
             ordered = SelectedOwnJltv.OrderDriveTo(seaPt);
         }
+        else if (SelectedOwnVehicles.Count == 1 && IsInstanceValid(SelectedOwnVehicles[0]))
+        {
+            ordered = SelectedOwnVehicles[0].OrderDriveTo(seaPt);
+        }
         if (!ordered) return;
         if (append) UiSfx.PlayWaypoint(this);
         else UiSfx.PlayMoveConfirm(this);
@@ -417,8 +731,7 @@ public partial class TacticalHud : CanvasLayer
     {
         var list = SelectedOwnVehicles.Count >= 2
             ? SelectedOwnVehicles
-            : Vehicles.JltvVehicle.All.Cast<Vehicles.GroundVehicleBase>()
-                .Concat(Vehicles.NmesisVehicle.All.Cast<Vehicles.GroundVehicleBase>())
+            : Vehicles.GroundVehicleBase.All
                 .Where(v => v != null && IsInstanceValid(v) && !v.Destroyed && v.Side == 0)
                 .ToList();
         if (list.Count == 0) return;
@@ -457,8 +770,44 @@ public partial class TacticalHud : CanvasLayer
         }
     }
 
+    private void StartSonobuoyPlacement(Node3D unit, SonobuoyPattern pattern, SonobuoyType type, bool deep)
+    {
+        PatrolBoxMode = false;
+        _buoyPlacementActive = true;
+        _buoyPlaceUnit = unit;
+        _buoyPlacePattern = pattern;
+        _buoyPlaceType = type;
+        _buoyPlaceDeep = deep;
+    }
+
+    private void OnSonobuoyPatternDefined(List<Vector3> pts)
+    {
+        _buoyPlacementActive = false;
+        Node3D targetUnit = _buoyPlaceUnit;
+        _buoyPlaceUnit = null;
+        if (pts == null || pts.Count == 0) return;
+
+        if (targetUnit is Aircraft.Aircraft ac && IsInstanceValid(ac))
+        {
+            ac.OrderSonobuoyDrop(pts, _buoyPlaceType, _buoyPlaceDeep);
+            UiSfx.PlayMoveConfirm(this);
+        }
+        else if (targetUnit is Aircraft.Helicopter helo && IsInstanceValid(helo) && helo.IsAirborne)
+        {
+            helo.OrderSonobuoyDrop(pts, _buoyPlaceType, _buoyPlaceDeep);
+            UiSfx.PlayMoveConfirm(this);
+        }
+    }
+
     public void SelectTrack(RadarTrack track)
     {
+        if (_mk54TargetMode && track != null && _mk54Helo != null && IsInstanceValid(_mk54Helo))
+        {
+            _mk54TargetMode = false;
+            _mk54Helo.OrderMk54Attack(track);
+            _mk54Helo = null;
+            UiSfx.PlayMoveConfirm(this);
+        }
         SelectedTrack = track;
         ContactCard.SetTrack(track);
     }
@@ -493,9 +842,76 @@ public partial class TacticalHud : CanvasLayer
         Planner.Open(SelectedOwnShip, track);
     }
 
+    private void OnHeloMk54Requested(Aircraft.Helicopter helo)
+    {
+        if (helo == null || !IsInstanceValid(helo) || !helo.IsAirborne || helo.Mk54Ready <= 0) return;
+        if (SelectedTrack != null)
+        {
+            helo.OrderMk54Attack(SelectedTrack);
+            UiSfx.PlayMoveConfirm(this);
+        }
+        else
+        {
+            PatrolBoxMode = false;
+            _buoyPlacementActive = false;
+            _mk54TargetMode = true;
+            _mk54Helo = helo;
+        }
+    }
+
+    private void OnOrbitRacetrackDefined(AtoMissionKind kind, Vector3 start, Vector3 end)
+    {
+        _orbitPlacementActive = false;
+        var sched = AtoScheduler.Current;
+        if (sched == null)
+        {
+            AtoBoard?.SetStatusMessage("No AtoScheduler in scene.", S.Hostile);
+            return;
+        }
+        int side = VisionRules.Load().PlayerSide;
+        float alt = kind switch
+        {
+            AtoMissionKind.AewCecOrbit => 3500f,
+            AtoMissionKind.BarcapStation => 6000f,
+            AtoMissionKind.TankerTrack => 4500f,
+            _ => 1800f,
+        };
+        var mission = new AtoMission
+        {
+            Name = $"{kind.ToString().ToUpperInvariant()} #{sched.Missions.Count + 1}",
+            Side = side,
+            Kind = kind,
+            OrbitAnchorA = start with { Y = alt },
+            OrbitAnchorB = end with { Y = alt },
+            OrbitAltitudeM = alt,
+            FlightsOnStation = 1,
+            KeepContinuous = true,
+        };
+        foreach (var ab in AirbaseController.All)
+            if (ab != null && IsInstanceValid(ab) && ab.Side == side)
+                mission.AssignedAirbases.Add(ab);
+        sched.AddMission(mission);
+        UiSfx.PlayMoveConfirm(this);
+        AtoBoard?.SetStatusMessage($"Created {mission.Id} ({mission.Name}).", S.HealthGood);
+        AtoBoard?.RefreshNow();
+    }
+
     private void OnRightClick()
     {
-        if (PatrolBoxMode)
+        if (_orbitPlacementActive)
+        {
+            _orbitPlacementActive = false;
+            AtoBoard?.SetStatusMessage("Orbit placement cancelled.", S.TextMuted);
+            return;
+        }
+        if (_mk54TargetMode)
+        {
+            _mk54TargetMode = false;
+            _mk54Helo = null;
+        }
+        else if (_buoyPlacementActive)
+            _buoyPlacementActive = false;
+        else if (PatrolBoxMode)
             PatrolBoxMode = false;
         else if (Planner.Visible && Planner.WaypointMode)
             Planner.ExitWaypointMode();
@@ -520,6 +936,8 @@ public partial class TacticalHud : CanvasLayer
                 else if (ConvoyLeader.Visible) ConvoyLeader.Visible = false;
                 else if (AircraftControl.Visible) AircraftControl.Close();
                 else if (ScreenCommander.Visible) ScreenCommander.Close();
+                else if (_mk54TargetMode) { _mk54TargetMode = false; _mk54Helo = null; }
+                else if (_buoyPlacementActive) _buoyPlacementActive = false;
                 else if (PatrolBoxMode) PatrolBoxMode = false;
                 else if (Planner.Visible && Planner.WaypointMode) Planner.ExitWaypointMode();
                 else if (Planner.Visible) Planner.Close();

@@ -1,0 +1,196 @@
+{
+  "SchemaVersion": 1,
+  "Meta": {
+    "Id": "02_saturation_fight_hurt",
+    "Title": "02 · Kill-Web & Fight-Hurt: Saturation Raid Defense",
+    "Author": "Naval Wargame Curriculum",
+    "DifficultyTag": "CWC",
+    "Description": "Composite Warfare Commander air-defense battle against an AggressiveSaturation multi-axis raid with CEC relays and Fight-Hurt damage control.",
+    "BriefingOpord": {
+      "Situation": "Hostile coastal batteries and long-range strike aircraft are staging a coordinated multi-axis saturation raid against our forward surface action group. Expect precursor OWA drones and RF decoys ahead of supersonic ASCMs.",
+      "Mission": "Preserve DDG-92 MOMSEN and LCS-2 INDEPENDENCE through two coordinated saturation waves while managing SM-6 magazine depth, CEC engage-on-remote relays, and Fight-Hurt damage control.",
+      "Execution": "Position P-8A TRIDENT-01 to extend CEC over-the-horizon fire control. Prioritize lethal ASCMs over cheap precursor drones/decoys and assign FightThrough / CombatFirst load-shedding if hit.",
+      "IntelEstimate": "High confidence of mixed subsonic/supersonic raid from northern coastal launchers and heavy bombers. Exact salvo timing and decoy ratios unconfirmed.",
+      "EstimatedRedOob": [
+        "1-2x Coastal OWA Drone / Decoy batteries",
+        "1x Coastal ASCM TEL battery (suspected YJ-83)",
+        "1-2x Maritime Strike / EW aircraft (suspected H-6K / JH-7A)",
+        "1x Forward surface radar picket"
+      ],
+      "RoeSummary": "WEAPONS TIGHT on surface contacts; WEAPONS FREE against inbound sea-skimming missiles and confirmed hostile air tracks.",
+      "SvpWeatherSummary": "Afternoon (1400L), Rain (5 km visual, 85% radar range), Wind 11.5 m/s, Thermocline 80 m."
+    }
+  },
+  "Environment": {
+    "MapSeed": 17,
+    "GenerateTerrain": true,
+    "WeatherFile": "res://world/conditions/weather/rain.tres",
+    "WindSpeedMs": 11.5,
+    "WindDirectionDeg": 40.0,
+    "StartHour": 14.0,
+    "HoursPerMinute": 0.0,
+    "ThermoclineDepthM": 80.0
+  },
+  "Ruleset": {
+    "CampaignMode": "CompressedOperational",
+    "EmconEnabled": true,
+    "PassiveSonarBearingOnly": true,
+    "EsmFeedsTrackFiles": true,
+    "RoeEnforced": true,
+    "BlueRoe": "WeaponsTight",
+    "RedRoe": "WeaponsFree",
+    "CecEnforceHorizonAndChannels": true,
+    "FightHurtEnabled": true,
+    "EnforceFuelAndAmmo": false,
+    "EaboAutoScoot": false,
+    "EnforceSubComms": false,
+    "SatvulEnabled": false,
+    "AirWingEnforceFuelAndDeckOps": false,
+    "OpforEnabled": true,
+    "OpforDoctrine": "AggressiveSaturation"
+  },
+  "Units": [
+    {
+      "Id": "blue_ddg_momsen",
+      "Side": 0,
+      "ClassId": "ddg51",
+      "Callsign": "DDG-92 MOMSEN",
+      "Position": { "X": -600.0, "Y": 0.0, "Z": 300.0 },
+      "HeadingDeg": 0.0,
+      "SpeedKn": 18.0,
+      "FuelShare": 0.9,
+      "AmmoShare": 1.0,
+      "StartingEmcon": "Delta",
+      "AisMode": "Dark",
+      "DcPolicy": "FightThrough",
+      "LoadShedPolicy": "CombatFirst"
+    },
+    {
+      "Id": "blue_lcs_indep",
+      "Side": 0,
+      "ClassId": "lcs2",
+      "Callsign": "LCS-2 INDEPENDENCE",
+      "Position": { "X": 450.0, "Y": 0.0, "Z": 700.0 },
+      "HeadingDeg": 5.0,
+      "SpeedKn": 20.0,
+      "FuelShare": 0.9,
+      "AmmoShare": 1.0,
+      "StartingEmcon": "Charlie",
+      "AisMode": "Dark",
+      "DcPolicy": "Standard",
+      "LoadShedPolicy": "CombatFirst"
+    },
+    {
+      "Id": "blue_p8_cec",
+      "Side": 0,
+      "ClassId": "p8",
+      "Callsign": "TRIDENT-01",
+      "Position": { "X": -400.0, "Y": 7500.0, "Z": -3500.0 },
+      "HeadingDeg": 90.0,
+      "SpeedKn": 360.0,
+      "FuelShare": 0.85,
+      "AmmoShare": 1.0,
+      "LoadoutPath": "res://aircraft/loadouts/p8_asw_maritime.tres"
+    },
+    {
+      "Id": "red_shahed_1",
+      "Side": 1,
+      "ClassId": "shahed_launcher",
+      "Callsign": "SHAHED-BTRY-1",
+      "Position": { "X": -3200.0, "Y": 0.0, "Z": -11500.0 },
+      "HeadingDeg": 170.0,
+      "SpeedKn": 0.0,
+      "AmmoShare": 1.0
+    },
+    {
+      "Id": "red_tel_1",
+      "Side": 1,
+      "ClassId": "yj83_tel",
+      "Callsign": "YJ83-TEL-1",
+      "Position": { "X": 2800.0, "Y": 0.0, "Z": -12000.0 },
+      "HeadingDeg": 190.0,
+      "SpeedKn": 0.0,
+      "AmmoShare": 1.0
+    },
+    {
+      "Id": "red_h6_1",
+      "Side": 1,
+      "ClassId": "h6",
+      "Callsign": "DRAGON-01",
+      "Position": { "X": 0.0, "Y": 8500.0, "Z": -28000.0 },
+      "HeadingDeg": 180.0,
+      "SpeedKn": 420.0,
+      "FuelShare": 0.9,
+      "AmmoShare": 1.0,
+      "LoadoutPath": "res://aircraft/loadouts/h6k_yj12_strike.tres"
+    },
+    {
+      "Id": "red_jh7_ew",
+      "Side": 1,
+      "ClassId": "jh7",
+      "Callsign": "VIPER-01",
+      "Position": { "X": -5000.0, "Y": 7000.0, "Z": -25000.0 },
+      "HeadingDeg": 170.0,
+      "SpeedKn": 440.0,
+      "FuelShare": 0.9,
+      "AmmoShare": 1.0,
+      "LoadoutPath": "res://aircraft/loadouts/sead_ew_escort.tres"
+    },
+    {
+      "Id": "red_houbei_picket",
+      "Side": 1,
+      "ClassId": "houbei",
+      "Callsign": "HOUBEI-2214",
+      "Position": { "X": 4500.0, "Y": 0.0, "Z": -21000.0 },
+      "HeadingDeg": 185.0,
+      "SpeedKn": 20.0,
+      "StartingEmcon": "Delta",
+      "AisMode": "Dark"
+    }
+  ],
+  "Minefields": [],
+  "Airbases": [],
+  "AtoMissions": [],
+  "SiteOverrides": [],
+  "Objectives": [
+    {
+      "Id": "obj_preserve_ddg",
+      "Description": "Preserve DDG-92 MOMSEN through the saturation raid",
+      "Kind": "SurviveUnit",
+      "TargetSide": 0,
+      "TargetUnitOrClass": "DDG-92 MOMSEN",
+      "RequiredCount": 1,
+      "Required": true,
+      "Weight": 1.5
+    },
+    {
+      "Id": "obj_preserve_lcs",
+      "Description": "Preserve LCS-2 INDEPENDENCE through the saturation raid",
+      "Kind": "SurviveUnit",
+      "TargetSide": 0,
+      "TargetUnitOrClass": "LCS-2 INDEPENDENCE",
+      "RequiredCount": 1,
+      "Required": true,
+      "Weight": 1.0
+    },
+    {
+      "Id": "obj_survive_waves",
+      "Description": "Survive 2 coordinated saturation waves (20 min)",
+      "Kind": "TimeLimitSec",
+      "DurationSec": 1200.0,
+      "Required": true,
+      "Weight": 1.0
+    },
+    {
+      "Id": "obj_destroy_tel_bonus",
+      "Description": "Optional: Neutralize Red coastal YJ-83 TEL battery",
+      "Kind": "DestroyUnitOrClass",
+      "TargetSide": 1,
+      "TargetUnitOrClass": "yj83_tel",
+      "RequiredCount": 1,
+      "Required": false,
+      "Weight": 0.5
+    }
+  ],
+  "BatchDurationSec": 15.0
+}

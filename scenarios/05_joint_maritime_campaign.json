@@ -1,0 +1,504 @@
+{
+  "SchemaVersion": 1,
+  "Meta": {
+    "Id": "05_joint_maritime_campaign",
+    "Title": "05 · Joint Maritime Campaign Capstone (JFMCC)",
+    "Author": "Naval Wargame Curriculum",
+    "DifficultyTag": "JFMCC",
+    "Description": "Full-spectrum Joint Force Maritime Component Commander capstone with every system enabled: Dark Ocean, Kill-Web, Fight-Hurt, EABO, True WSM, Theater Logistics, SATVUL, MIW/MCM, Adaptive OpFor AI, and Air Wing ATO. Playable in CompressedOperational or RealisticTraining mode.",
+    "BriefingOpord": {
+      "Situation": "Full theater hostilities have commenced across the contested island chain in heavy storm conditions. Adversary space-based SAR/ELINT satellites pass overhead periodically while Red surface raiders, coastal TEL/drone batteries, bastion airpower, and chokepoint minefields contest sea control.",
+      "Mission": "Establish theater sea control: protect CLF oiler USNS JOHN LEWIS, sweep chokepoint mine lanes as needed, neutralize Red surface raiders, and suppress Red theater radar site B radar with zero neutral casualties.",
+      "Execution": "Synchronize all domains: observe SATVUL orbital pass windows with EMCON Alpha/Bravo, clear Q-routes with LCS-2 before high-value transits, coordinate NMESIS shoot-and-scoot with G/ATOR and P-8A CEC relays, respect SSN-785 WSM comms windows, and cycle EMALS air-wing relief orbits.",
+      "IntelEstimate": "Multi-domain threat: suspected Red surface action group operating near mined northern approaches, coastal mobile missile and drone launchers on northern landmass, active bastion airfield CAP/bombers, and overhead Red SAR/ELINT passes every 90 minutes.",
+      "EstimatedRedOob": [
+        "2-3x Surface missile craft supported by militia AIS shadowers",
+        "1x Coastal ASCM TEL & 1x OWA drone launcher on northern island",
+        "1x Fortified Red Bastion Airfield (B base) & Radar (B radar)",
+        "Suspected Influence & CAPTOR minefields in northern chokepoint",
+        "Active LEO SAR & ELINT orbital ISR constellation"
+      ],
+      "RoeSummary": "WEAPONS TIGHT. Full Positive ID required prior to engaging surface tracks; zero neutral casualties tolerated. Maintain strict EMCON discipline during predicted SATVUL passes.",
+      "SvpWeatherSummary": "Pre-dawn (0430L), Storm (3 km visual, 70% radar, 50% IR), Wind 14.5 m/s, Thermocline 70 m. Heavy sea clutter and ambient sonar noise; SAR satellites penetrate cloud cover."
+    }
+  },
+  "Environment": {
+    "MapSeed": 42,
+    "GenerateTerrain": true,
+    "WeatherFile": "res://world/conditions/weather/storm.tres",
+    "WindSpeedMs": 14.5,
+    "WindDirectionDeg": 225.0,
+    "StartHour": 4.5,
+    "HoursPerMinute": 0.0,
+    "ThermoclineDepthM": 70.0
+  },
+  "Ruleset": {
+    "CampaignMode": "CompressedOperational",
+    "EmconEnabled": true,
+    "PassiveSonarBearingOnly": true,
+    "EsmFeedsTrackFiles": true,
+    "RoeEnforced": true,
+    "BlueRoe": "WeaponsTight",
+    "RedRoe": "WeaponsFree",
+    "CecEnforceHorizonAndChannels": true,
+    "FightHurtEnabled": true,
+    "EnforceFuelAndAmmo": true,
+    "EaboAutoScoot": true,
+    "EnforceSubComms": true,
+    "SatvulEnabled": true,
+    "AirWingEnforceFuelAndDeckOps": true,
+    "OpforEnabled": true,
+    "OpforDoctrine": "AggressiveSaturation"
+  },
+  "Units": [
+    {
+      "Id": "blue_ddg_flagship",
+      "Side": 0,
+      "ClassId": "ddg51",
+      "Callsign": "DDG-51 BURKE",
+      "Position": { "X": -700.0, "Y": 0.0, "Z": 18200.0 },
+      "HeadingDeg": 0.0,
+      "SpeedKn": 16.0,
+      "FuelShare": 0.9,
+      "AmmoShare": 1.0,
+      "StartingEmcon": "Bravo",
+      "AisMode": "Dark",
+      "DcPolicy": "FightThrough",
+      "LoadShedPolicy": "CombatFirst"
+    },
+    {
+      "Id": "blue_ddg_escort",
+      "Side": 0,
+      "ClassId": "ddg51",
+      "Callsign": "DDG-89 MUSTIN",
+      "Position": { "X": 500.0, "Y": 0.0, "Z": 17600.0 },
+      "HeadingDeg": 0.0,
+      "SpeedKn": 15.0,
+      "FuelShare": 0.85,
+      "AmmoShare": 1.0,
+      "StartingEmcon": "Bravo",
+      "AisMode": "Dark",
+      "OptaskOrder": {
+        "Kind": "EscortClf",
+        "Label": "JFMCC-CLF-SCREEN",
+        "ClfCallsign": "USNS JOHN LEWIS",
+        "ScreenRadiusM": 1000.0,
+        "ScreenBearingDeg": 30.0,
+        "SpeedKn": 15.0
+      }
+    },
+    {
+      "Id": "blue_lcs_mcm",
+      "Side": 0,
+      "ClassId": "lcs2",
+      "Callsign": "LCS-2 INDEPENDENCE",
+      "Position": { "X": -400.0, "Y": 0.0, "Z": 900.0 },
+      "HeadingDeg": 0.0,
+      "SpeedKn": 8.0,
+      "FuelShare": 0.9,
+      "AmmoShare": 1.0,
+      "StartingEmcon": "Charlie",
+      "AisMode": "Dark",
+      "DcPolicy": "Standard"
+    },
+    {
+      "Id": "blue_ssn_wsm",
+      "Side": 0,
+      "ClassId": "ssn774",
+      "Callsign": "SSN-785 CONNECTICUT",
+      "Position": { "X": -500.0, "Y": 0.0, "Z": -300.0 },
+      "HeadingDeg": 0.0,
+      "SpeedKn": 8.0,
+      "DepthM": 160.0,
+      "FuelShare": 1.0,
+      "AmmoShare": 1.0,
+      "StartingEmcon": "Alpha",
+      "AisMode": "Dark",
+      "WsmZone": {
+        "Name": "WSM-THEATER-NORTH",
+        "PatrolBounds": { "X": -1800.0, "Z": -1600.0, "Width": 2800.0, "Height": 2800.0 },
+        "MinDepthM": 60.0,
+        "MaxDepthM": 300.0,
+        "PatrolDepthM": 160.0,
+        "BroadcastIntervalSec": 1800.0,
+        "BroadcastWindowSec": 120.0,
+        "StandingOrder": {
+          "Kind": "AswProsecutionBox",
+          "Label": "WSM-CAPSTONE-BOX",
+          "Bounds": { "X": -1800.0, "Z": -1600.0, "Width": 2800.0, "Height": 2800.0 },
+          "SpeedKn": 8.0
+        }
+      }
+    },
+    {
+      "Id": "blue_clf_lewis",
+      "Side": 0,
+      "ClassId": "clfoiler",
+      "Callsign": "USNS JOHN LEWIS",
+      "Position": { "X": 0.0, "Y": 0.0, "Z": 19500.0 },
+      "HeadingDeg": 90.0,
+      "SpeedKn": 12.0,
+      "FuelShare": 0.95,
+      "AmmoShare": 1.0,
+      "StartingEmcon": "Alpha",
+      "AisMode": "Dark"
+    },
+    {
+      "Id": "blue_nmesis_eabo",
+      "Side": 0,
+      "ClassId": "nmesis",
+      "Callsign": "NMESIS-BRAVO",
+      "Position": { "X": -3200.0, "Y": 0.0, "Z": 4800.0 },
+      "HeadingDeg": 10.0,
+      "SpeedKn": 0.0,
+      "AmmoShare": 1.0
+    },
+    {
+      "Id": "blue_gator_eabo",
+      "Side": 0,
+      "ClassId": "gator",
+      "Callsign": "GATOR-SUMMIT",
+      "Position": { "X": -2600.0, "Y": 50.0, "Z": 5400.0 },
+      "HeadingDeg": 0.0,
+      "SpeedKn": 0.0
+    },
+    {
+      "Id": "blue_p8_1",
+      "Side": 0,
+      "ClassId": "p8",
+      "Callsign": "POSEIDON-01",
+      "Position": { "X": -3000.0, "Y": 7600.0, "Z": 3000.0 },
+      "HeadingDeg": 90.0,
+      "SpeedKn": 360.0,
+      "FuelShare": 0.85,
+      "AmmoShare": 1.0,
+      "LoadoutPath": "res://aircraft/loadouts/p8_asw_maritime.tres"
+    },
+    {
+      "Id": "blue_mh60r_1",
+      "Side": 0,
+      "ClassId": "mh60r",
+      "Callsign": "VENOM-12",
+      "HostUnitCallsign": "DDG-51 BURKE",
+      "Position": { "X": -700.0, "Y": 160.0, "Z": 16800.0 },
+      "HeadingDeg": 0.0,
+      "SpeedKn": 115.0,
+      "FuelShare": 0.9,
+      "AmmoShare": 1.0,
+      "StartingEmcon": "Bravo"
+    },
+    {
+      "Id": "red_houbei_1",
+      "Side": 1,
+      "ClassId": "houbei",
+      "Callsign": "HOUBEI-2231",
+      "Position": { "X": -2800.0, "Y": 0.0, "Z": -21000.0 },
+      "HeadingDeg": 180.0,
+      "SpeedKn": 22.0,
+      "StartingEmcon": "Charlie",
+      "AisMode": "Dark"
+    },
+    {
+      "Id": "red_houbei_2",
+      "Side": 1,
+      "ClassId": "houbei",
+      "Callsign": "HOUBEI-2234",
+      "Position": { "X": 2400.0, "Y": 0.0, "Z": -21500.0 },
+      "HeadingDeg": 180.0,
+      "SpeedKn": 22.0,
+      "StartingEmcon": "Charlie",
+      "AisMode": "Dark"
+    },
+    {
+      "Id": "red_tel_north",
+      "Side": 1,
+      "ClassId": "yj83_tel",
+      "Callsign": "RED-TEL-NORTH",
+      "Position": { "X": 3500.0, "Y": 0.0, "Z": -11500.0 },
+      "HeadingDeg": 185.0,
+      "SpeedKn": 0.0,
+      "AmmoShare": 1.0
+    },
+    {
+      "Id": "red_shahed_north",
+      "Side": 1,
+      "ClassId": "shahed_launcher",
+      "Callsign": "RED-SHAHED-NORTH",
+      "Position": { "X": -3500.0, "Y": 0.0, "Z": -11800.0 },
+      "HeadingDeg": 175.0,
+      "SpeedKn": 0.0,
+      "AmmoShare": 1.0
+    },
+    {
+      "Id": "red_j11_1",
+      "Side": 1,
+      "ClassId": "j11",
+      "Callsign": "RED-CAP-1",
+      "Position": { "X": 0.0, "Y": 8400.0, "Z": -20000.0 },
+      "HeadingDeg": 180.0,
+      "SpeedKn": 450.0,
+      "FuelShare": 0.85,
+      "AmmoShare": 1.0,
+      "LoadoutPath": "res://aircraft/loadouts/j11_barcap.tres"
+    },
+    {
+      "Id": "red_h6_1",
+      "Side": 1,
+      "ClassId": "h6",
+      "Callsign": "RED-BOMBER-1",
+      "Position": { "X": 4500.0, "Y": 9200.0, "Z": -29000.0 },
+      "HeadingDeg": 185.0,
+      "SpeedKn": 420.0,
+      "FuelShare": 0.9,
+      "AmmoShare": 1.0,
+      "LoadoutPath": "res://aircraft/loadouts/h6k_yj12_strike.tres"
+    },
+    {
+      "Id": "red_militia_1",
+      "Side": 1,
+      "ClassId": "cargo_ship",
+      "Callsign": "RED-MILITIA-01",
+      "Position": { "X": -600.0, "Y": 0.0, "Z": -18600.0 },
+      "HeadingDeg": 180.0,
+      "SpeedKn": 14.0,
+      "StartingEmcon": "Bravo",
+      "AisMode": "Spoofing",
+      "AisVesselType": "Fishing",
+      "AisVesselName": "FV DONG HAI 09",
+      "AisMmsi": "412770009",
+      "IsMilitiaShadower": true
+    },
+    {
+      "Id": "neutral_cap_1",
+      "Side": 2,
+      "ClassId": "cargo_ship",
+      "Callsign": "MV TRANS-PACIFIC",
+      "Position": { "X": -17500.0, "Y": 0.0, "Z": -17200.0 },
+      "HeadingDeg": 90.0,
+      "SpeedKn": 11.0,
+      "AisMode": "Normal",
+      "AisVesselType": "Merchant",
+      "AisVesselName": "MV TRANS-PACIFIC",
+      "AisMmsi": "563042001"
+    },
+    {
+      "Id": "neutral_cap_2",
+      "Side": 2,
+      "ClassId": "cargo_ship",
+      "Callsign": "MV OCEANIC VENTURE",
+      "Position": { "X": 17500.0, "Y": 0.0, "Z": -17800.0 },
+      "HeadingDeg": 270.0,
+      "SpeedKn": 12.0,
+      "AisMode": "Normal",
+      "AisVesselType": "Tanker",
+      "AisVesselName": "MV OCEANIC VENTURE",
+      "AisMmsi": "563042002"
+    }
+  ],
+  "Minefields": [
+    {
+      "Name": "Red-Chokepoint-Influence",
+      "Side": 1,
+      "Kind": "Influence",
+      "Bounds": { "X": -1800.0, "Z": -17200.0, "Width": 3600.0, "Height": 1000.0 },
+      "MineCount": 10,
+      "Seed": 4201,
+      "ShipCountSetting": 0,
+      "MinShipDisplacementTons": 500.0
+    },
+    {
+      "Name": "Red-Deep-Captor",
+      "Side": 1,
+      "Kind": "Captor",
+      "Bounds": { "X": -2500.0, "Z": -19000.0, "Width": 5000.0, "Height": 1200.0 },
+      "MineCount": 6,
+      "Seed": 4202,
+      "ShipCountSetting": 0,
+      "MinShipDisplacementTons": 1200.0
+    }
+  ],
+  "Airbases": [
+    {
+      "Id": "blue_jfmcc_af",
+      "Name": "Blue Theater Airfield",
+      "Side": 0,
+      "Kind": "LandAirfield",
+      "SiteName": "A base",
+      "Position": { "X": -8500.0, "Y": 15.0, "Z": 10500.0 },
+      "RunwayHeadingDeg": 0.0,
+      "AviationFuelTons": 500.0,
+      "AviationOrdnance": 120,
+      "Squadrons": [
+        {
+          "Callsign": "JFMCC-AEW",
+          "SquadronName": "VAW-125",
+          "LoadoutPath": "res://aircraft/loadouts/aew_cec_relay.tres",
+          "Count": 2,
+          "SpottedReady": true,
+          "Alert5": false,
+          "WithExternalTanks": true,
+          "OrdnanceStockKind": "Sm6"
+        },
+        {
+          "Callsign": "JFMCC-TANKER",
+          "SquadronName": "VQ-2",
+          "LoadoutPath": "res://aircraft/loadouts/tanker_buddy.tres",
+          "Count": 1,
+          "SpottedReady": true,
+          "Alert5": false,
+          "WithExternalTanks": true,
+          "OrdnanceStockKind": "Sm6"
+        }
+      ]
+    },
+    {
+      "Id": "blue_jfmcc_cvw",
+      "Name": "Blue EMALS Flagship Deck",
+      "Side": 0,
+      "Kind": "CatobarEmalsCarrier",
+      "HostUnitCallsign": "DDG-51 BURKE",
+      "RunwayHeadingDeg": 0.0,
+      "AviationFuelTons": 550.0,
+      "AviationOrdnance": 100,
+      "Squadrons": [
+        {
+          "Callsign": "JFMCC-CAP",
+          "SquadronName": "VFA-27",
+          "LoadoutPath": "res://aircraft/loadouts/j11_barcap.tres",
+          "Count": 2,
+          "SpottedReady": true,
+          "Alert5": true,
+          "WithExternalTanks": true,
+          "OrdnanceStockKind": "Sm6"
+        }
+      ]
+    },
+    {
+      "Id": "red_jfmcc_af",
+      "Name": "Red Theater Bastion",
+      "Side": 1,
+      "Kind": "LandAirfield",
+      "SiteName": "B base",
+      "Position": { "X": 8500.0, "Y": 15.0, "Z": -10500.0 },
+      "RunwayHeadingDeg": 180.0,
+      "AviationFuelTons": 550.0,
+      "AviationOrdnance": 140,
+      "Squadrons": [
+        {
+          "Callsign": "RED-THEATER-CAP",
+          "SquadronName": "9th Naval Air Regt",
+          "LoadoutPath": "res://aircraft/loadouts/j11_barcap.tres",
+          "Count": 2,
+          "SpottedReady": true,
+          "Alert5": true,
+          "WithExternalTanks": true,
+          "OrdnanceStockKind": "Sm6"
+        },
+        {
+          "Callsign": "RED-THEATER-STRIKE",
+          "SquadronName": "4th Attack Regt",
+          "LoadoutPath": "res://aircraft/loadouts/jh7_maritime_strike.tres",
+          "Count": 2,
+          "SpottedReady": true,
+          "Alert5": false,
+          "WithExternalTanks": true,
+          "OrdnanceStockKind": "Nsm"
+        }
+      ]
+    }
+  ],
+  "AtoMissions": [
+    {
+      "Id": "ato_jfmcc_aew",
+      "Name": "JFMCC-AEW-ORBIT",
+      "Side": 0,
+      "Kind": "AewCecOrbit",
+      "OrbitCenter": { "X": 0.0, "Y": 0.0, "Z": 7500.0 },
+      "OrbitRadiusM": 8500.0,
+      "OrbitAltitudeM": 7400.0,
+      "FlightsOnStation": 1,
+      "AircraftPerFlight": 1,
+      "KeepContinuous": true,
+      "AssignedAirbaseNames": [ "Blue Theater Airfield" ]
+    },
+    {
+      "Id": "ato_jfmcc_cap",
+      "Name": "JFMCC-BARCAP",
+      "Side": 0,
+      "Kind": "BarcapStation",
+      "OrbitCenter": { "X": 0.0, "Y": 0.0, "Z": 1500.0 },
+      "OrbitRadiusM": 10000.0,
+      "OrbitAltitudeM": 8000.0,
+      "FlightsOnStation": 1,
+      "AircraftPerFlight": 1,
+      "KeepContinuous": true,
+      "AssignedAirbaseNames": [ "Blue EMALS Flagship Deck" ]
+    },
+    {
+      "Id": "ato_jfmcc_red_cap",
+      "Name": "RED-THEATER-BARCAP",
+      "Side": 1,
+      "Kind": "BarcapStation",
+      "OrbitCenter": { "X": 0.0, "Y": 0.0, "Z": -12500.0 },
+      "OrbitRadiusM": 10000.0,
+      "OrbitAltitudeM": 8200.0,
+      "FlightsOnStation": 1,
+      "AircraftPerFlight": 1,
+      "KeepContinuous": true,
+      "AssignedAirbaseNames": [ "Red Theater Bastion" ]
+    }
+  ],
+  "SiteOverrides": [],
+  "Objectives": [
+    {
+      "Id": "obj_jfmcc_protect_clf",
+      "Description": "Protect CLF oiler USNS JOHN LEWIS",
+      "Kind": "ProtectHvu",
+      "TargetSide": 0,
+      "TargetUnitOrClass": "USNS JOHN LEWIS",
+      "RequiredCount": 1,
+      "Required": true,
+      "Weight": 1.5
+    },
+    {
+      "Id": "obj_jfmcc_destroy_sag",
+      "Description": "Neutralize Red Houbei surface raiders",
+      "Kind": "DestroyUnitOrClass",
+      "TargetSide": 1,
+      "TargetUnitOrClass": "houbei",
+      "RequiredCount": 2,
+      "Required": true,
+      "Weight": 1.5
+    },
+    {
+      "Id": "obj_jfmcc_neutralize_radar",
+      "Description": "Suppress Red theater radar site (B radar) below 35% readiness",
+      "Kind": "NeutralizeSite",
+      "TargetSide": 1,
+      "TargetUnitOrClass": "B radar",
+      "Threshold01": 0.35,
+      "RequiredCount": 1,
+      "Required": true,
+      "Weight": 1.0
+    },
+    {
+      "Id": "obj_jfmcc_protect_neutrals",
+      "Description": "Zero Neutral commercial shipping casualties",
+      "Kind": "SurviveUnit",
+      "TargetSide": 2,
+      "TargetUnitOrClass": "cargo_ship",
+      "RequiredCount": 2,
+      "Required": true,
+      "Weight": 1.0
+    },
+    {
+      "Id": "obj_jfmcc_time_limit",
+      "Description": "Complete theater campaign phase within 40 minutes",
+      "Kind": "TimeLimitSec",
+      "DurationSec": 2400.0,
+      "Required": true,
+      "Weight": 0.5
+    }
+  ],
+  "BatchDurationSec": 15.0
+}

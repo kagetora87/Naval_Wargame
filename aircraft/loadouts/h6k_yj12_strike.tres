@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="AircraftLoadout" format=3]
+
+[ext_resource type="Script" path="res://aircraft/loadouts/AircraftLoadout.cs" id="1_2i3um"]
+
+[resource]
+script = ExtResource("1_2i3um")
+DisplayName = "Loadout · H-6K YJ-12 Heavy Strike"
+Role = 1
+AircraftType = "H-6K"
+ModelPath = "res://assets/aircraft/h6/h6.gltf"
+EmptyWeightKg = 37200.0
+InternalFuelKg = 34000.0
+DropTankDragFactor = 0.0
+OrdnanceKg = 7800.0
+CruiseBurnKgPerMin = 125.0
+AfterburnerMultiplier = 2.0
+TransitSpeedKn = 420.0
+DashSpeedKn = 510.0
+PylonWeaponName = "6x YJ-12 Supersonic AShM"
+PylonWeaponModelPath = "res://assets/weapons/yj12/yj12.gltf"
+AircraftSettingsPath = "res://aircraft/p8_settings.tres"
+ExternalFuelKg = 0.0
+DropTankDryKg = 0.0
+OffloadFuelKg = 0.0
+ReserveFuelMargin = 0.15
+PylonWeaponCount = 6
+DropTankModelPath = ""
+HasEwPod = false
+AewRadarOverridePath = ""

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EsmSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/esm/EsmSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "AN/ALR-67 · Helo ESM"
+ShortName = "ALR-67"
+AntennaGainDb = 0.0
+LossesDb = 3.0
+ScanPeriod = 2.5
+MaxRangeKm = 250.0
+AntennaHeightM = 0.0
+WeatherSensitivity = 1.0
+SystemName = ""
+BaseBearingErrorDeg = 3.5
+MinBearingErrorDeg = 0.8
+MaxBearingErrorDeg = 10.0

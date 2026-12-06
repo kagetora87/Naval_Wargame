@@ -54,6 +54,8 @@ public partial class DoctrineWindow : Control
     private OptionButton _emconDropdown;
     private HSlider _emconRangeSlider;
     private Label _emconHintLbl;
+    private readonly Button[] _roeBtns = new Button[3];
+    private Label _roeStatusLbl;
 
     // Threat Library view
     private VBoxContainer _libraryView;
@@ -131,6 +133,35 @@ public partial class DoctrineWindow : Control
         _doctrineView.AddThemeConstantOverride("separation", 8);
         root.AddChild(_doctrineView);
 
+        // Standing ROE bar (HOLD / TIGHT / FREE)
+        var roeBar = new HBoxContainer();
+        roeBar.AddThemeConstantOverride("separation", 6);
+        roeBar.AddChild(S.MakeLabel("STANDING ROE:", 11, S.Unknown));
+        RoeState[] roeStates = { RoeState.WeaponsHold, RoeState.WeaponsTight, RoeState.WeaponsFree };
+        string[] roeLabels = { "HOLD", "TIGHT", "FREE" };
+        for (int i = 0; i < 3; i++)
+        {
+            var rs = roeStates[i];
+            var b = S.MakeButton(roeLabels[i], rs == RoeState.WeaponsFree ? S.Hostile : rs == RoeState.WeaponsTight ? S.Unknown : S.RouteCyan);
+            b.CustomMinimumSize = new Vector2(68, 24);
+            b.AddThemeFontSizeOverride("font_size", 10);
+            b.Pressed += () =>
+            {
+                if (Controller?.Ship != null && IsInstanceValid(Controller.Ship))
+                    RoeEvaluator.SetUnitRoe(Controller.Ship, rs);
+                else
+                    RoeEvaluator.SetSideRoe(0, rs);
+                RefreshRoeBar();
+            };
+            _roeBtns[i] = b;
+            roeBar.AddChild(b);
+        }
+        _roeStatusLbl = S.MakeLabel("", 10, S.TextMuted);
+        _roeStatusLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _roeStatusLbl.HorizontalAlignment = HorizontalAlignment.Right;
+        roeBar.AddChild(_roeStatusLbl);
+        _doctrineView.AddChild(roeBar);
+
         // Top threat selector bar
         var topBar = new HBoxContainer();
         topBar.AddThemeConstantOverride("separation", 8);
@@ -140,6 +171,7 @@ public partial class DoctrineWindow : Control
         _threatDropdown.AddItem("Subsonic", (int)ThreatCategory.Subsonic);
         _threatDropdown.AddItem("Supersonic", (int)ThreatCategory.Supersonic);
         _threatDropdown.AddItem("High-Divers", (int)ThreatCategory.HighDiver);
+        _threatDropdown.AddItem("Drone / Decoy", (int)ThreatCategory.DroneOrDecoy);
         _threatDropdown.AddItem("Custom", (int)ThreatCategory.Custom);
         _threatDropdown.ItemSelected += idx =>
         {
@@ -404,6 +436,22 @@ public partial class DoctrineWindow : Control
         _libraryView.AddChild(libBot);
     }
 
+    private void RefreshRoeBar()
+    {
+        var sh = Controller?.Ship;
+        var cur = sh != null && IsInstanceValid(sh) ? RoeEvaluator.GetRoe(sh) : RoeEvaluator.GetSideRoe(0);
+        RoeState[] roeStates = { RoeState.WeaponsHold, RoeState.WeaponsTight, RoeState.WeaponsFree };
+        for (int i = 0; i < 3; i++)
+        {
+            bool active = cur == roeStates[i];
+            Color c = roeStates[i] == RoeState.WeaponsFree ? S.Hostile : roeStates[i] == RoeState.WeaponsTight ? S.Unknown : S.RouteCyan;
+            _roeBtns[i].AddThemeStyleboxOverride("normal", S.ButtonBox(c, active));
+        }
+        bool enforced = RoeRules.Load().Enforced;
+        _roeStatusLbl.Text = enforced ? $"ENFORCED · {cur.ToString().ToUpper()}" : "NOT ENFORCED (F1 -> ROE)";
+        _roeStatusLbl.AddThemeColorOverride("font_color", enforced ? S.HealthGood : S.TextDim);
+    }
+
     private void BuildCustomInfoCard()
     {
         _customInfoCard = new PanelContainer
@@ -535,6 +583,7 @@ public partial class DoctrineWindow : Control
 
     private void RefreshDoctrineView()
     {
+        RefreshRoeBar();
         if (Controller == null || Controller.ActivePreset == null) return;
         _syncingUi = true;
 

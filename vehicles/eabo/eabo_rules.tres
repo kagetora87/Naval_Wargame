@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="EaboRules" format=3]
+
+[ext_resource type="Script" path="res://vehicles/eabo/EaboRules.cs" id="1_he082"]
+
+[resource]
+script = ExtResource("1_he082")
+DisplayName = "EABO · Shoot-and-Scoot, Roads & Shuttle"
+RoadSpeedKph = 60.0
+OffRoadSpeedKph = 45.0
+SiteArrivalRadiusM = 120.0
+AutoScootAfterSalvo = false
+PackTimeSec = 90.0
+ScootSafeDistanceM = 800.0
+CanisterReloadSec = 180.0
+ExposureDecayPerSec = 0.001
+LcuTransitSpeedKn = 12.0
+LcacTransitSpeedKn = 35.0
+MaxLandingSeaState = 4
+EmbarkRadiusM = 650.0
+MaxVehiclesPerCraft = 2
+FixedRadarMinOperational = 0.35
+FixedRadarTowerHeightM = 25.0
+FixedRadarPowerMultiplier = 25.0
+FixedRadarSettingsPath = "res://sensors/radar/sets/search_radar.tres"

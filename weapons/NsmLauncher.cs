@@ -45,7 +45,8 @@ public partial class NsmLauncher : Node
 
     public override void _Ready()
     {
-        Node model = Ship.Rig.Model;
+        Node model = Ship?.Rig?.Model;
+        if (model == null) return;
         string extLauncher = WeaponSettings?.LauncherModelPath ?? "";
         if (!string.IsNullOrEmpty(extLauncher) && ResourceLoader.Exists(extLauncher) && GD.Load<PackedScene>(extLauncher) is PackedScene lps)
         {
@@ -108,11 +109,69 @@ public partial class NsmLauncher : Node
         GD.Print($"NsmLauncher: {Cells.Count} cells on {Ship.Name}");
     }
 
+    public bool IsVls => Cells.Count > 0 && Cells[0].Launcher.StartsWith("VLS");
+    public bool IsTomahawk => (WeaponSettings?.ShortName ?? "").Contains("Tomahawk", System.StringComparison.OrdinalIgnoreCase) || IsVls;
+    public int ReadyCount
+    {
+        get
+        {
+            int n = 0;
+            foreach (var c in Cells) if (!c.Fired) n++;
+            return n;
+        }
+    }
+    public int ExpendedCount => Cells.Count - ReadyCount;
+
     public Cell NextCell(string launcher = null)
     {
         foreach (var c in Cells)
             if (!c.Fired && (launcher == null || c.Launcher == launcher) && Ships.Hulls.DamageSystem.IsUp(Ship, c.Launcher)) return c;
         return null;
+    }
+
+    /// <summary>Reloads one expended canister or VLS tube cell (moored at Pier/Shipyard). Returns true if reloaded.</summary>
+    public bool ReloadOneCell()
+    {
+        foreach (var c in Cells)
+        {
+            if (!c.Fired) continue;
+            c.Fired = false;
+            if (c.Round != null && IsInstanceValid(c.Round)) c.Round.Visible = true;
+            if (c.Cover != null && IsInstanceValid(c.Cover))
+            {
+                c.Cover.Visible = true;
+                c.Cover.Basis = c.CoverRest;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Reloads up to <paramref name="count"/> expended cells.</summary>
+    public int ReloadCells(int count)
+    {
+        int n = 0;
+        for (int i = 0; i < count; i++)
+        {
+            if (!ReloadOneCell()) break;
+            n++;
+        }
+        return n;
+    }
+
+    /// <summary>Marks up to <paramref name="count"/> ready cells as expended (for logistics tests/scenarios).</summary>
+    public int ExpendCells(int count)
+    {
+        int n = 0;
+        foreach (var c in Cells)
+        {
+            if (n >= count) break;
+            if (c.Fired) continue;
+            c.Fired = true;
+            if (c.Round != null && IsInstanceValid(c.Round)) c.Round.Visible = false;
+            n++;
+        }
+        return n;
     }
 
     /// <summary>Firing axis (world) of a cell: vertical up for VLS tubes, else from round base toward mouth.</summary>
@@ -123,11 +182,13 @@ public partial class NsmLauncher : Node
         return a.Normalized();
     }
 
-    /// <summary>Can this launcher fire an RBL missile at <paramref name="track"/> under the current track-cueing rules?</summary>
+    /// <summary>Can this launcher fire an RBL missile at <paramref name="track"/> under the current track-cueing and ROE rules?</summary>
     public LaunchCheck CanFire(RadarTrack track)
     {
         if (Ship == null || Ship.Sunk) return LaunchCheck.Deny("launcher ship sunk");
         if (NextCell() == null) return LaunchCheck.Deny("no ready cells");
+        if (!Doctrine.RoeEvaluator.CanEngage(Ship, track, out string roeReason))
+            return LaunchCheck.Deny(roeReason);
         return NsmGuidance.CanFireOn(WeaponSettings ?? NsmSettings.Default, track, Ship.GlobalPosition);
     }
 
@@ -143,6 +204,11 @@ public partial class NsmLauncher : Node
         float? seekerOnDistance = null)
     {
         if (c == null || c.Fired) return null;
+        if (!Doctrine.RoeEvaluator.CanEngage(Ship, track, out string roeReason))
+        {
+            GD.Print($"NsmLauncher: launch on {track?.Name ?? "null"} denied ({roeReason})");
+            return null;
+        }
         var ws = WeaponSettings ?? NsmSettings.Default;
         var check = NsmGuidance.CanFireOn(ws, track, Ship.GlobalPosition);
         if (!check.Allowed)
@@ -263,6 +329,7 @@ public partial class NsmLauncher : Node
         m.ApplySettings(ws);
         m.TubeLength = 4.08f + 0.2f;
         m.TubeFrame = c.Mouth;
+        if (waypoints != null) m.Waypoints.AddRange(waypoints);
         if (bolDir is Vector3 bd)
             m.CueBol(bd, bolEnable, bolDestruct, Ship, ws);
         else if (track != null)
@@ -278,7 +345,6 @@ public partial class NsmLauncher : Node
         if (seekerOnDistance is float sod) m.SeekerOnDistance = sod;
         m.CarrierVelocity = shipVel;
         m.Seed = seed;
-        if (waypoints != null) m.Waypoints.AddRange(waypoints);
         World.AddChild(m);
         var warhead = ws.Warhead;
         m.Impact = (ms, at, d, hit) => Explosion.At(World, at, d, hit ? (ms.StruckShip ?? ms.LockedShip ?? target) : null, warhead: warhead, onLand: ms.HitLand);
