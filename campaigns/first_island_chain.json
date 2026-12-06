@@ -1,0 +1,46 @@
+{
+  "SchemaVersion": 1,
+  "Id": "first_island_chain",
+  "Title": "First Island Chain — Contested Littoral Campaign",
+  "Description": "Three-sortie branching operational campaign linking Slice 6 theater scenarios with persistent VLS magazines, fuel, hull damage, shipyard repair timers, and theater site health.",
+  "DefaultMode": "CompressedOperational",
+  "StartNodeId": "sortie_1_dark_ocean",
+  "Nodes": [
+    {
+      "NodeId": "sortie_1_dark_ocean",
+      "Title": "Sortie 1 · Dark Ocean Interdiction",
+      "ScenarioPath": "res://scenarios/01_dark_ocean_pid.json",
+      "InterSortieHours": 0.0,
+      "NextOnVictoryNodeId": "sortie_2a_strait_denial",
+      "NextOnPartialNodeId": "sortie_2b_saturation_defense",
+      "NextOnDefeatNodeId": "sortie_2b_saturation_defense"
+    },
+    {
+      "NodeId": "sortie_2a_strait_denial",
+      "Title": "Sortie 2A · EABO Strait Denial",
+      "ScenarioPath": "res://scenarios/03_eabo_strait_denial.json",
+      "InterSortieHours": 12.0,
+      "NextOnVictoryNodeId": "sortie_3_joint_capstone",
+      "NextOnPartialNodeId": "sortie_3_joint_capstone",
+      "NextOnDefeatNodeId": null
+    },
+    {
+      "NodeId": "sortie_2b_saturation_defense",
+      "Title": "Sortie 2B · Kill-Web Saturation Defense",
+      "ScenarioPath": "res://scenarios/02_saturation_fight_hurt.json",
+      "InterSortieHours": 12.0,
+      "NextOnVictoryNodeId": "sortie_3_joint_capstone",
+      "NextOnPartialNodeId": "sortie_3_joint_capstone",
+      "NextOnDefeatNodeId": null
+    },
+    {
+      "NodeId": "sortie_3_joint_capstone",
+      "Title": "Sortie 3 · Joint Maritime Campaign Capstone",
+      "ScenarioPath": "res://scenarios/05_joint_maritime_campaign.json",
+      "InterSortieHours": 18.0,
+      "NextOnVictoryNodeId": null,
+      "NextOnPartialNodeId": null,
+      "NextOnDefeatNodeId": null
+    }
+  ]
+}

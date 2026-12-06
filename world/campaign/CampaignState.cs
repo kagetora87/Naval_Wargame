@@ -320,7 +320,7 @@ public sealed class CampaignState
             }
         }
 
-        var unitByName = new Dictionary<string, UnitSnapshot>(StringComparer.Ordinal);
+        var unitByName = new Dictionary<string, UnitSnapshot>(StringComparer.OrdinalIgnoreCase);
         foreach (var u in Units)
             unitByName[u.Name] = u;
 
@@ -328,6 +328,14 @@ public sealed class CampaignState
         {
             if (ship == null || !GodotObject.IsInstanceValid(ship)) continue;
             if (!unitByName.TryGetValue(ship.Name, out var u)) continue;
+
+            if (u.Sunk)
+            {
+                ship.Sunk = true;
+                ship.Visible = false;
+                restored++;
+                continue;
+            }
 
             if (ship.Fuel != null && u.MaxFuelTons > 0f)
                 ship.Fuel.FuelTons = Mathf.Clamp(u.FuelTons, 0f, ship.Fuel.MaxFuelTons);

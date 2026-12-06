@@ -115,6 +115,7 @@ public partial class TuningScreen : CanvasLayer
         if (OS.GetCmdlineUserArgs().Contains("--curriculum-selftest")) { Callable.From(() => Scenarios.CurriculumSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--editor-selftest")) { Callable.From(() => Scenarios.EditorSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mission-director-selftest")) { Callable.From(() => Missions.MissionDirectorSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--campaign-chain-selftest")) { Callable.From(() => Missions.CampaignChainSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mapeditor-p1-selftest")) { Callable.From(() => MapEditor.MapEditorPhase1SelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mapeditor-p2-selftest")) { Callable.From(() => MapEditor.MapEditorPhase2SelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mapeditor-p3-selftest")) { Callable.From(() => MapEditor.MapEditorPhase3SelfTest.Run(GetTree())).CallDeferred(); return; }

@@ -57,6 +57,8 @@ public sealed class ScenarioLoadOptions
     public bool? OpforEnabledOverride;
     public CampaignMode? CampaignModeOverride;
     public ulong? RngSeedOverride;
+    /// <summary>Optional persistent <see cref="CampaignState"/> carried over from a prior campaign sortie.</summary>
+    public CampaignState CarryoverCampaignState;
 }
 
 /// <summary>
@@ -360,6 +362,10 @@ public static class ScenarioLoader
                 ato.AddMission(mission);
             }
         }
+
+        // Apply carried-over campaign state (VLS magazines, fuel, hull damage, site health) before DoctrineGrader captures baselines
+        if (options?.CarryoverCampaignState != null)
+            options.CarryoverCampaignState.Apply(world.GetTree());
 
         // 7. AAR Recorder, ObjectiveEvaluator & DoctrineGrader
         var aar = new AarRecorder
