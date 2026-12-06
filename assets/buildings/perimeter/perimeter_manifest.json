@@ -1,0 +1,49 @@
+{
+  "pack": "perimeter",
+  "assets": {
+    "revetment_u_vehicle": {
+      "path": "assets/buildings/perimeter/revetment_u_vehicle.gltf",
+      "inner_width_m": 14.0,
+      "inner_depth_m": 18.0,
+      "wall_height_m": 3.5,
+      "hooks": {
+        "vehicle_bay": "Vehicle_Bay"
+      }
+    },
+    "checkpoint_gate": {
+      "path": "assets/buildings/perimeter/checkpoint_gate.gltf",
+      "road_slot_length_m": 20.0,
+      "road_width_m": 9.0,
+      "hooks": {
+        "gate_arm_pivot": "Gate_Arm_Elev",
+        "gate_arm_closed_deg": 0.0,
+        "gate_arm_open_deg": 82.0,
+        "gate_arm_axis": "Y"
+      }
+    },
+    "guard_tower": {
+      "path": "assets/buildings/perimeter/guard_tower.gltf",
+      "height_m": 9.4,
+      "hooks": {
+        "searchlight_yaw": "Searchlight_Rot",
+        "searchlight_axis": "Y_in_Godot"
+      }
+    },
+    "fence_straight_20m": {
+      "path": "assets/buildings/perimeter/fence_straight_20m.gltf",
+      "length_m": 20.0,
+      "hooks": {
+        "snap_start": "Snap_Start",
+        "snap_end": "Snap_End"
+      }
+    },
+    "fence_corner_90": {
+      "path": "assets/buildings/perimeter/fence_corner_90.gltf",
+      "arm_length_m": 5.0,
+      "hooks": {
+        "snap_start": "Snap_Start",
+        "snap_end": "Snap_End"
+      }
+    }
+  }
+}
