@@ -90,7 +90,7 @@ def stack(name, y0, y1, z_emerge, z_crank, z_top, fwd_exh):
     da = math.tan(math.radians(25)); do = math.tan(math.radians(12))
     rings = []
     for z, wid, sh_y, sh_x in ((z_emerge, 4.5, 0, 0), (z_crank, 4.5, 0, 0), (z_top, 6.0, -(z_top - z_crank) * da, (z_top - z_crank) * do)):
-        x1 = 18.0 + sh_x; x0 = x1 - wid
+        x1 = 18.05 + sh_x; x0 = x1 - wid      # 5 cm proud of the island side (no coplanar faces)
         ya = y0 + sh_y; yb = y1 + sh_y - (z - z_emerge) * 0.12        # sloped forward face
         rings.append([(x0, ya, z), (x1, ya, z), (x1, yb, z), (x0, yb, z)])
     p.rings(rings, "M_Super")
@@ -118,16 +118,17 @@ def stack(name, y0, y1, z_emerge, z_crank, z_top, fwd_exh):
     p.build(parent=ROOT)
     # louvre panels on the outboard face: a lower grid and an upper row
     lv = Part(name + "_Louvres")
-    x_out = 18.0
-    for zr in (z_emerge + 1.0, z_emerge + 2.6):
+    x_out = 18.05
+    for zr in (z_emerge + 1.3, z_emerge + 2.9):          # on the outboard face, which leans out 12 deg above the crank
+        zs = max(0.0, zr - z_crank)
         for k in range(3):
-            y = y0 + 1.6 + k * (L - 3.2) / 2
-            lv.box((x_out + 0.02, y, zr), (0.06, 1.0, 1.4), "M_Louvre")
+            y = y0 - zs * da + 1.6 + k * (L - 3.2 - zs * 0.12) / 2
+            lv.box((x_out + zs * do + 0.02, y, zr), (0.06, 1.0, 1.4), "M_Louvre", roll=12)
     zz = z_top - 1.2
     sh_y = -(zz - z_crank) * da; sh_x = (zz - z_crank) * do
     for k in range(4):
         y = y0 + sh_y + 1.4 + k * (L - 2.8) / 3
-        lv.box((18.0 + sh_x + 0.05, y, zz), (0.06, 1.0, 1.0), "M_Louvre", roll=-12)
+        lv.box((18.05 + sh_x + 0.02, y, zz), (0.06, 1.0, 1.0), "M_Louvre", roll=12)
     lv.build(parent=ROOT)
 
 

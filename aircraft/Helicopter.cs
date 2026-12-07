@@ -219,6 +219,15 @@ public partial class Helicopter : Node3D
             _spotLocal = new Vector3(0f, 3.70f, 63.0f);
             _doorName = HangarBay == 0 ? "Hangar_Door_P" : "Hangar_Door_S";
         }
+        else if (mp.Contains("/lha/", StringComparison.OrdinalIgnoreCase))
+        {
+            // LHA (America class): no elevator/hangar logic yet, so the helo parks folded on flight deck spot 6
+            // (Blender -7.5, -10, deck Z 20) and lifts off from there. The model's Spot_*, Park_*, Lane_* and
+            // Elevator_*_Attach empties are the hooks for real deck handling later.
+            _hangarLocal = new Vector3(-7.5f, 20.0f, 10.0f);
+            _spotLocal = _hangarLocal;
+            _doorName = "";
+        }
         else if (mp.Contains("type054b", StringComparison.OrdinalIgnoreCase))
         {
             // Type 054B: one centreline hangar (floor Z 5.16, Y -47..-31) and the flight deck circle at Y -61

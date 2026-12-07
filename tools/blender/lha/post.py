@@ -41,7 +41,7 @@ RECESS = [(13.6, 17.5, -67.0, -59.5, 10.5, 16.0), (13.6, 17.5, -40.0, -31.0, 10.
 for i, r in enumerate(RECESS):
     box_cut(hull, "recess%d" % i, *r)
 # stern recess above the fantail (galleries under the flight deck overhang)
-box_cut(hull, "stern", -15.55, 15.55, Y_STERN - 1.0, -121.0, 11.5, 19.5)
+box_cut(hull, "stern", -15.55, 15.55, Y_STERN - 1.0, -121.0, 11.45, 19.5)    # floor just under the fantail top
 
 
 def assign(ob, rule):

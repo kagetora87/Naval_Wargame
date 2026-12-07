@@ -33,7 +33,7 @@ def ram(name, base):
     t = Part(name + "_Train")
     t.lathe([(0.8, 0.0), (0.8, 0.35), (0.62, 0.45), (0.55, 1.0), (0.0, 1.0)], base, "M_Fit", seg=24)
     for s in (-1, 1):
-        t.box((bx + s * 0.95, by, bz + 1.55), (0.22, 0.9, 1.3), "M_Fit", bevel=0.06)
+        t.box((bx + s * 0.88, by, bz + 1.3), (0.22, 0.9, 1.8), "M_Fit", bevel=0.06)      # trunnion cheeks seated on the base shoulder
     t.box((bx, by - 0.75, bz + 1.0), (1.2, 0.5, 0.6), "M_FitDark", bevel=0.06)            # cable drum / electronics
     tob = t.build(parent=bpy.data.objects[name], pivot=base)
     e = Part(name + "_Elev")
@@ -155,7 +155,7 @@ ciws("CIWS_Fwd", (10.6, 5.2, 33.75))
 essm("ESSM_Aft", (-1.0, -123.8, 15.5), ph=1.6)
 ram("RAM_Aft", (-19.8, -121.5, 15.0))
 ciws("CIWS_Aft", (11.6, -125.9, 11.5))
-mk38("Mk38_Aft_C", (0.0, -128.6, 11.5))
+mk38("Mk38_Aft_C", (0.0, -128.6, 11.51))
 mk38("Mk38_Aft_S", (6.6, -127.0, 11.5))
 # port bow Mk 38 on a widened catwalk platform
 pp = Part("Mk38_Fwd_Platform")
@@ -216,16 +216,16 @@ def sps49(base):
     for j in range(nz):
         for i in range(nx):
             q = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]
-            r.face(q, "M_Mesh"); r.face(list(reversed(q)), "M_Mesh")
+            r.face(q, "M_Mesh")     # one face: alpha materials export double-sided
     # truss back frame and feed horn boom
     for i in (0, nx // 3, 2 * nx // 3, nx):
-        r.cyl(rows[0][i] - Vector((0, 0.05, 0)), rows[nz][i] - Vector((0, 0.05, 0)), 0.05, "M_Fit", seg=6)
+        r.cyl(rows[0][i] - Vector((0, 0.09, 0)), rows[nz][i] - Vector((0, 0.09, 0)), 0.05, "M_Fit", seg=6)
     for j in (0, nz // 2, nz):
         for i in range(nx):
-            r.cyl(rows[j][i] - Vector((0, 0.05, 0)), rows[j][i + 1] - Vector((0, 0.05, 0)), 0.045, "M_Fit", seg=5)
+            r.cyl(rows[j][i] - Vector((0, 0.09, 0)), rows[j][i + 1] - Vector((0, 0.09, 0)), 0.045, "M_Fit", seg=5)
     hub = Vector((bx, by - 0.5, bz + 2.9))
     for c in (rows[0][0], rows[0][nx], rows[nz][0], rows[nz][nx], rows[nz // 2][0], rows[nz // 2][nx]):
-        r.cyl(hub, c - Vector((0, 0.05, 0)), 0.05, "M_Fit", seg=5)
+        r.cyl(hub, c - Vector((0, 0.09, 0)), 0.05, "M_Fit", seg=5)
     r.cyl((bx, by, bz + 0.7), hub, 0.18, "M_Fit", seg=10)
     r.cyl((bx, by + 0.5, bz + 1.0), (bx, by + 2.6, bz + 1.6), 0.08, "M_Fit", seg=8)            # feed boom
     r.box((bx, by + 2.7, bz + 1.75), (0.45, 0.4, 0.35), "M_Fit", bevel=0.05)
@@ -263,7 +263,7 @@ def spn43(base):
     for j in range(4):
         for i in range(8):
             q = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]
-            r.face(q, "M_Mesh"); r.face(list(reversed(q)), "M_Mesh")
+            r.face(q, "M_Mesh")     # one face: alpha materials export double-sided
     r.cyl((bx, by, bz + 0.5), (bx, by, bz + 1.5), 0.08, "M_Fit", seg=8)
     r.cyl((bx, by, bz + 0.6), (bx, by + 1.4, bz + 1.2), 0.05, "M_Fit", seg=6)
     r.box((bx, by + 1.45, bz + 1.25), (0.3, 0.25, 0.25), "M_Fit")
@@ -331,7 +331,7 @@ for s in (-1, 1):
     y, z = 110.0, 11.5
     x = hull_hb(y, z)
     an.cyl((s * (x - 0.4), y, z), (s * (x + 1.2), y + 0.4, z - 0.2), 0.9, "M_Hull", seg=20)
-    c = Vector((s * (x + 1.4), y + 0.45, z - 1.2))
+    c = Vector((s * (x + 1.2), y + 0.42, z - 1.1))      # shank seated in the hawse pipe mouth
     an.box(c + Vector((0, 0, 0.6)), (0.35, 0.4, 2.2), "M_Black", bevel=0.08)
     an.rings([[c + Vector((-1.2, -0.25, -1.4)), c + Vector((1.2, -0.25, -1.4)), c + Vector((0.7, -0.25, -0.6)), c + Vector((-0.7, -0.25, -0.6))],
               [c + Vector((-1.2, 0.25, -1.4)), c + Vector((1.2, 0.25, -1.4)), c + Vector((0.7, 0.25, -0.6)), c + Vector((-0.7, 0.25, -0.6))]], "M_Black")
@@ -380,7 +380,7 @@ for yy in (-64.0, -60.6):
 rhib(bt, -14.8, 20.0, 14.2, L=7.0, B=2.5)                # port boat platform recess (Y +16..+24)
 for yy in (18.2, 21.8):
     bt.box((-14.8, yy, 13.5), (1.6, 0.25, 0.5), "M_FitDark")
-bt.box((-14.8, 20.0, 16.2), (0.3, 7.6, 0.3), "M_Fit")      # fixed gantry beam
+bt.box((-14.8, 20.0, 16.4), (0.3, 7.6, 0.7), "M_Fit")      # fixed gantry beam, welded to the recess overhead
 fine(bt.build(parent=ROOT))
 DV = (14.2, -66.2, 10.5)
 mount("Davit_S", DV)

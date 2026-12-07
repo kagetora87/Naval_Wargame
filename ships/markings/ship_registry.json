@@ -10,6 +10,8 @@
     { "Id": "lcs-2", "ClassId": "lcs2", "Navy": "usn", "Prefix": "USS", "Name": "Independence", "LocalName": "", "Designation": "LCS", "HullNumber": "2" },
     { "Id": "lcs-4", "ClassId": "lcs2", "Navy": "usn", "Prefix": "USS", "Name": "Coronado", "LocalName": "", "Designation": "LCS", "HullNumber": "4" },
     { "Id": "lcs-6", "ClassId": "lcs2", "Navy": "usn", "Prefix": "USS", "Name": "Jackson", "LocalName": "", "Designation": "LCS", "HullNumber": "6" },
+    { "Id": "lha-6", "ClassId": "lha", "Navy": "usn", "Prefix": "USS", "Name": "America", "LocalName": "", "Designation": "LHA", "HullNumber": "6" },
+    { "Id": "lha-7", "ClassId": "lha", "Navy": "usn", "Prefix": "USS", "Name": "Tripoli", "LocalName": "", "Designation": "LHA", "HullNumber": "7" },
     { "Id": "plan-545", "ClassId": "type054b", "Navy": "plan", "Prefix": "", "Name": "Luohe", "LocalName": "漯河", "Designation": "FFG", "HullNumber": "545" }
   ]
 }

@@ -170,7 +170,7 @@ st.rings([[(x, -128.45 + 0.0, 11.1) for x in (-15.6, 15.6)] + [(15.6, YT + 0.1, 
           [(x, -128.45 + 0.0, 11.12) for x in (-15.6, 15.6)] + [(15.6, YT + 0.1, 9.82), (-15.6, YT + 0.1, 9.82)]], "M_Hull")
 # centre balcony bulging aft
 bal = [(x, y) for x, y in round_rect(-3.0, 3.0, -130.0, -127.5, 1.2)]
-st.rings([[(x, y, 11.1) for x, y in bal], [(x, y, 11.5) for x, y in bal]], "M_Hull")
+st.rings([[(x, y, 11.1) for x, y in bal], [(x, y, 11.49) for x, y in bal]], "M_Hull")   # 1 cm under the fantail top: no z-fight in the overlap
 # bulwark 1.2 m around the fantail edge (aft side and corners)
 edge = [p for p in fan if p[1] < -124.0]
 edge = sorted(edge, key=lambda p: p[0])

@@ -90,7 +90,6 @@ for s in (-1, 1):
             pa = (s * 18.02, ya + 0.1, 19.85); pb = (s * 19.45, ya + 0.1, 20.37)
             pc = (s * 19.45, yb - 0.1, 20.37); pd = (s * 18.02, yb - 0.1, 19.85)
             nets.face([pa, pb, pc, pd] if s > 0 else [pd, pc, pb, pa], "M_Net")
-            nets.face([pd, pc, pb, pa] if s > 0 else [pa, pb, pc, pd], "M_Net")
             nets.cyl(pb, pc, 0.03, "M_Fit", seg=4, cap0=False, cap1=False)
             nets.cyl(pa, pb, 0.03, "M_Fit", seg=4, cap0=False, cap1=False)
 fine(cr.build(parent=ROOT))

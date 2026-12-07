@@ -38,7 +38,7 @@ for x in (-3.0, 3.0):
         zt = top_at((ya + yb) / 2)
         ov.cyl((x, ya, zt - 1.1), (x, yb, zt - 1.1), 0.1, "M_Red", seg=8, cap0=False, cap1=False)
 # step bulkhead between the normal bay and the high bay (white face), fire-curtain track below it
-ov.box((0, HIGHBAY_Y, (HANGAR_TOP + HIGHBAY_TOP) / 2), (X1 - X0 - 0.02, 0.3, HIGHBAY_TOP - HANGAR_TOP), "M_HangarWhite")
+ov.box((0, HIGHBAY_Y, (HANGAR_TOP - 0.05 + HIGHBAY_TOP) / 2), (X1 - X0 - 0.02, 0.3, HIGHBAY_TOP - HANGAR_TOP + 0.05), "M_HangarWhite")
 ov.box((0, HIGHBAY_Y + 0.4, HANGAR_TOP - 0.25), (X1 - X0 - 0.02, 0.35, 0.5), "M_FitDark")
 ov.build(parent=ROOT)
 
@@ -48,6 +48,8 @@ for y in np.arange(Y0 + 4.0, Y1 - 1.0, 4.0):
     zt = top_at(y)
     for x in (-9.5, -3.5, 3.5, 9.5):
         lt.box((x, y, zt - 0.95), (1.2, 0.4, 0.12), "M_Light")
+        for dx in (-0.45, 0.45):                         # hanger rods up to the deck overhead
+            lt.cyl((x + dx, y, zt - 0.9), (x + dx, y, zt + 0.02), 0.012, "M_FitDark", seg=4, cap0=False, cap1=False)
 fine(lt.build(parent=ROOT))
 
 # ---- wall stiffeners, fire stations, ladders on the inboard walls
@@ -143,12 +145,13 @@ def elevator(side, yc):
     # deep welded truss under the plate: six athwartships trusses 3.2 m deep at the hull side, 1.0 m outboard
     for k in range(6):
         y = yc - ELEV_HL + 0.5 + k * (2 * ELEV_HL - 1.0) / 5
-        pl.rings([[(xin, y - 0.2, Z_FD - 0.4), (xout - s * 0.2, y - 0.2, Z_FD - 0.4), (xout - s * 0.2, y - 0.2, Z_FD - 1.4), (xin, y - 0.2, Z_FD - 3.6)],
-                  [(xin, y + 0.2, Z_FD - 0.4), (xout - s * 0.2, y + 0.2, Z_FD - 0.4), (xout - s * 0.2, y + 0.2, Z_FD - 1.4), (xin, y + 0.2, Z_FD - 3.6)]][::s], "M_Fit")
-    for t in (0.0, 0.45, 1.0):                      # fore-aft bottom chords
+        xt = xin + s * 0.3                              # trusses butt into the carriage beam (no shared face)
+        pl.rings([[(xt, y - 0.2, Z_FD - 0.4), (xout - s * 0.2, y - 0.2, Z_FD - 0.4), (xout - s * 0.2, y - 0.2, Z_FD - 1.4), (xt, y - 0.2, Z_FD - 3.6)],
+                  [(xt, y + 0.2, Z_FD - 0.4), (xout - s * 0.2, y + 0.2, Z_FD - 0.4), (xout - s * 0.2, y + 0.2, Z_FD - 1.4), (xt, y + 0.2, Z_FD - 3.6)]][::s], "M_Fit")
+    for t in (0.06, 0.45, 1.0):                     # fore-aft bottom chords, butted between the end trusses
         x = xin + (xout - s * 0.3 - xin) * t
         zb = Z_FD - 3.6 + (2.2) * t
-        pl.box((x, yc, zb + 0.2), (0.35, 2 * ELEV_HL - 0.6, 0.4), "M_Fit")
+        pl.box((x, yc, zb + 0.2), (0.35, 2 * ELEV_HL - 1.2, 0.4), "M_Fit")
     # inboard carriage beam with four roller carriages riding the guide rails
     pl.box((xin + s * 0.25, yc, Z_FD - 2.0), (0.5, 2 * ELEV_HL + 0.2, 3.2), "M_Fit")
     for dy in (-1, 1):
@@ -164,7 +167,7 @@ def elevator(side, yc):
         o = Vector((nx * 1.8 * math.cos(math.radians(30)), ny * 1.8 * math.cos(math.radians(30)), 1.8 * math.sin(math.radians(30))))
         pa = Vector((a[0], a[1], Z_FD - 0.3)); pb = Vector((b[0], b[1], Z_FD - 0.3))
         q = [pa, pb, pb + o, pa + o]
-        nt.face(q, "M_Net"); nt.face(list(reversed(q)), "M_Net")
+        nt.face(q, "M_Net")     # one face: alpha materials export double-sided
         nt.cyl(pa + o, pb + o, 0.04, "M_Fit", seg=5)
         for t in (0.0, 0.5, 1.0):
             p = pa.lerp(pb, t)

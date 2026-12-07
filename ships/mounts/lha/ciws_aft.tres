@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "LHA · Aft Phalanx CIWS"
+MountName = "CIWS_Aft"
+TrainMin = -65.0
+TrainMax = 65.0
+StowYaw = 135.0
+TrainSpeed = 100.0
+ElevMin = -20.0
+ElevMax = 80.0
+ElevSpeed = 90.0
