@@ -5,7 +5,7 @@ import math
 import numpy as np
 import bpy
 from mathutils import Vector
-from lhalib import Part, empty, fine, rail, plate, round_rect, Z_FD
+from lhalib import Part, empty, fine, rail, plate, round_rect, Z_FD, EMB_X, EMB_Y0, EMB_Y1, EMB_Z0, EMB_Z1
 
 ROOT = bpy.data.objects["LHA"]
 
@@ -247,15 +247,7 @@ dm.build(parent=ROOT)
 # ---- island face detail (critic r1: blank slabs): port gallery at Z 24, flag-bridge window band, watertight
 # doors at each level, lockers, vertical cable/pipe runs, roller-door recess on the forward house
 dt = Part("Island_Details")
-dt.box((7.75, -16.0, 23.85), (1.5, 48.0, 0.3), "M_Super")                     # port gallery deck, Y -40..+8
-for y in np.arange(-39.0, 8.5, 4.0):                                          # raking brackets under it
-    dt.rings([[(7.0, y - 0.06, 23.7), (8.5, y - 0.06, 23.7), (8.5, y - 0.06, 22.6)],
-              [(7.0, y + 0.06, 23.7), (8.5, y + 0.06, 23.7), (8.5, y + 0.06, 22.6)]], "M_Super")
-for y in np.arange(-31.0, 7.0, 1.7):                                          # flag bridge / CIC window band
-    if abs(y + 12.0) < 1.2:
-        continue
-    dt.box((8.47, y, 26.6), (0.06, 1.1, 0.75), "M_Glass")
-    dt.box((8.46, y, 27.05), (0.1, 1.3, 0.08), "M_Super")                      # eyebrow
+# (no window band: Takeru 2026-12-06, the real port face is plain except the number, emblem, doors and pipe runs)
 def door(x, y, z, side):
     """Watertight door on a fore-aft wall (side -1 = port face, +1 = starboard face): frame, leaf, dogs."""
     dt.box((x + side * 0.03, y, z + 1.0), (0.06, 1.05, 2.0), "M_Fit")
@@ -264,8 +256,6 @@ def door(x, y, z, side):
         dt.box((x + side * 0.1, y + 0.33, z + dz), (0.04, 0.12, 0.05), "M_Metal")
 for y in (-36.0, -21.0, -6.0, 8.0):
     door(8.5, y, Z_FD, -1)                                                    # flight-deck level, port face
-for y in (-26.0, -2.0):
-    door(8.5, y, 24.0, -1)                                                    # gallery level
 for y in (-34.0, -14.0, 2.0):
     door(17.5, y, 24.0, 1)                                                    # starboard platforms
 door(9.5, 16.0, Z_FD, -1); door(10.0, -44.0, Z_FD, -1)
@@ -279,9 +269,16 @@ dt.box((9.48, 20.0, 21.6), (0.06, 4.2, 3.2), "M_FitDark")                     # 
 for k in range(12):
     dt.box((9.45, 20.0, 20.15 + k * 0.26), (0.04, 4.0, 0.05), "M_Fit")
 fine(dt.build(parent=ROOT))
-rd = Part("Island_GalleryRail")
-rail(rd, [(7.05, -40.0, 24.0), (7.05, 8.0, 24.0)])
-fine(rd.build(parent=ROOT))
+# horizontal pipe runs on hangers along the port face, above the emblem and above the doors (ref10)
+pr = Part("Island_PortPipes")
+for z in (28.15, 22.55):
+    pr.cyl((8.33, -40.0, z), (8.33, 9.0, z), 0.07, "M_Super", seg=8)
+    for y in np.arange(-39.0, 9.0, 2.5):
+        pr.box((8.42, y, z), (0.18, 0.08, 0.06), "M_Super")
+fine(pr.build(parent=ROOT))
+em = Part("Island_Emblem")
+em.face([(EMB_X, EMB_Y1, EMB_Z0), (EMB_X, EMB_Y0, EMB_Z0), (EMB_X, EMB_Y0, EMB_Z1), (EMB_X, EMB_Y1, EMB_Z1)], "M_Emblem")
+em.build(parent=ROOT)
 
 # ---- island rails (house roofs, bridge wings, starboard platforms) and ladders
 ir = Part("Island_Rails")
@@ -295,10 +292,5 @@ for z, y0, y1 in ((24.0, -40.0, 8.0), (28.0, -36.0, 6.0)):
 rail(ir, [(7.5, -40.0, 28.45), (7.5, 4.0, 28.45)])
 rail(ir, [(9.55, -39.9, 30.5), (9.55, -4.1, 30.5)])
 rail(ir, [(9.1, -3.5, 33.75), (17.4, -3.5, 33.75), (17.4, 8.4, 33.75)])
-for y in (-30.0, -12.0, 4.0):     # inclined ladders on the port face
-    for dx in (-0.35, 0.35):
-        ir.cyl((8.0 + dx, y, 20.0), (8.0 + dx, y + 3.0, 24.0), 0.04, "M_Fit", seg=4)
-    for k in range(10):
-        t = (k + 0.5) / 10
-        ir.box((8.0, y + 3.0 * t, 20.0 + 4.0 * t), (0.7, 0.25, 0.04), "M_Fit")
+# (no inclined ladders on the port face: ref10 shows it plain)
 fine(ir.build(parent=ROOT))

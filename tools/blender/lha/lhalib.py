@@ -397,3 +397,10 @@ ISL_Y0, ISL_Y1 = -47.0, 24.0           # island footprint (aft end, forward end 
 HANGAR = (-13.0, 13.0, -104.0, 0.0)    # hangar plan x0, x1, y0, y1
 HANGAR_Z, HANGAR_TOP, HIGHBAY_TOP, HIGHBAY_Y = 10.5, 16.9, 18.6, -70.0
 OPEN_HW, OPEN_TOP = 5.75, 16.9         # side opening half width, head height
+
+
+# island port-face emblem panel (ref10, Takeru's photo): winged crossed anchors + "BEWARE OF JET BLAST AND ROTORS",
+# forward of the island hull number (numeral centred at Y -5.5). Texture tools/blender/lha/emblem_src.png.
+EMB_X = 8.47
+EMB_Y0, EMB_Y1 = -2.9, 4.8
+EMB_Z0, EMB_Z1 = 23.05, 27.9

@@ -13,7 +13,7 @@ AO_SAMPLES = int(args[2]) if len(args) > 2 else 48
 TEX = os.path.join(HERE, "tex")
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 sys.path.insert(0, HERE)
-from lhalib import ELEV_S_Y, ELEV_P_Y, ELEV_HL, ELEV_X0, ELEV_X1, HANGAR_Z
+from lhalib import ELEV_S_Y, ELEV_P_Y, ELEV_HL, ELEV_X0, ELEV_X1, HANGAR_Z, EMB_Y0, EMB_Y1, EMB_Z0, EMB_Z1
 YS, YB, L, ZT, ZB = -128.5, 128.5, 257.0, 20.0, -8.0
 
 for o in [o for o in bpy.data.objects if o.type in ('CAMERA', 'LIGHT')]:
@@ -62,6 +62,7 @@ MATS = {
     "M_Louvre": ("louvre", "louvre", "box", 0.6, False),
     "M_Net": ("net", None, "box", 1.5, True),
     "M_Mesh": ("mesh", None, "plane", 0.8, True),
+    "M_Emblem": ("emblem", None, "emblem", 1.0, True),
     "M_Exhaust": ("exhaust", "paintfit", "box", 2.4, False),
     "M_Rubber": ("rubber", "paintfit", "box", 2.4, False),
     "M_Antifoul": ("antifoul", "paintfit", "box", 2.4, False),
@@ -179,6 +180,8 @@ for ob in meshes:
                 u, v = (p.y if abs(n.x) > abs(n.y) else p.x) / tile, (p.z - HANGAR_Z) / 8.2
             elif mode == "transom":
                 u, v = (16.0 - p.x) / 32.0, (p.z + 2.0) / 14.0
+            elif mode == "emblem":
+                u, v = (EMB_Y1 - p.y) / (EMB_Y1 - EMB_Y0), (p.z - EMB_Z0) / (EMB_Z1 - EMB_Z0)
             elif mode == "glass":
                 u, v = 0.5, 0.5
             elif mode == "plane":
@@ -250,7 +253,11 @@ print("AO baked")
 FAR_SRC = ["Hull", "Hull_Bulb", "Soffit", "Stern_Galleries", "FlightDeck", "Island", "Stack_Fwd", "Stack_Aft", "Cones", "Mast_Fwd", "Mast_Aft",
            "Island_Domes", "Hull_Domes", "Sponsons", "SPS48_Rot", "SPS49_Rot", "Bridge_Glass", "LifeRafts"]
 copies = []
+# the flight deck slab joins after decimation: collapsing it lost the whole deck top, so from RTS height past
+# FarDistance the ship looked half gone (Takeru 2026-12-06; measured 307 m2 of up-facing deck left of ~9000)
 for n in FAR_SRC:
+    if n == "FlightDeck":
+        continue
     o = bpy.data.objects.get(n)
     if not o:
         continue
@@ -269,6 +276,17 @@ bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 tris = sum(len(p.vertices) - 2 for p in far.data.polygons)
 dec = far.modifiers.new("dec", 'DECIMATE'); dec.ratio = min(1.0, 6000.0 / max(1, tris))
 bpy.ops.object.modifier_apply(modifier="dec")
+fdk = bpy.data.objects["FlightDeck"].copy(); fdk.data = bpy.data.objects["FlightDeck"].data.copy(); fdk.parent = None
+fdk.matrix_world = bpy.data.objects["FlightDeck"].matrix_world.copy()
+bpy.context.scene.collection.objects.link(fdk)
+bpy.ops.object.select_all(action='DESELECT')
+fdk.select_set(True); bpy.context.view_layer.objects.active = fdk
+bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+far.select_set(True); bpy.context.view_layer.objects.active = far
+bpy.ops.object.join()
+far = bpy.context.view_layer.objects.active
+up = sum(p.area for p in far.data.polygons if p.normal.z > 0.9 and p.center.z > 19.5)
+print("far deck-top area", round(up), "m2")
 far.parent = bpy.data.objects["LHA"]
 far.matrix_parent_inverse = bpy.data.objects["LHA"].matrix_world.inverted()
 print("far tris", sum(len(p.vertices) - 2 for p in far.data.polygons), "from", tris)

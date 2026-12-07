@@ -444,4 +444,7 @@ grid = np.clip(np.maximum(line_mask(uu, 0.125, 2.5, N), line_mask(vv, 0.125, 2.5
 save("net_albedo", np.ones((N, N, 3)) * srgb((120, 122, 120)), alpha=grid)
 grid = np.clip(np.maximum(line_mask(uu, 0.0625, 3.0, N), line_mask(vv, 0.0625, 3.0, N)), 0, 1)
 save("mesh_albedo", np.ones((N, N, 3)) * srgb((120, 124, 126)), alpha=np.maximum(grid, 0.0))
+# island emblem (ref10): keyed from Takeru's photo into emblem_src.png (RGBA), copied as the albedo with alpha
+import shutil
+shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "emblem_src.png"), os.path.join(OUT, "emblem_albedo.png"))
 print("TEXGEN DONE")
