@@ -81,3 +81,20 @@ The CIWS already had a gameplay controller (`weapons/ciws/CiwsMount.cs`) that sp
   normal maps, then import again (BC7).
 - The game's `RtsCamera` eases `Focus.Y` back to 0; capture modes set `_rig.HoldFocusY = true` for close-ups of raised
   parts, and stop the ship (`Speed`, `TargetSpeed`, `Handling.Speed/OrderedSpeed` = 0) so close-ups don't drift.
+- **Strictly coplanar stealth armor facets (H/PJ-38, 2026-12-07):** Never let a quad on a stealth cupola or chined missile
+  span slightly twisted vertices—Blender triangulation creates an obvious diagonal shading crease across what should be a flat
+  armor plate. Keep vertical cheek/side edges strictly coplanar (or triangulate intentionally along real stealth crease lines)
+  and split edges selectively along true hard chines only (`split_edges_list` + higher smooth threshold for curved crowns).
+- **Real hardware over primitive stand-ins:** Model flush watertight hatches as true rounded-corner stadium contours with fine
+  recessed gasket seams, paired hinges, and dogging handles (never proud rectangular boxes); sweep climbing rungs, U-stirrups,
+  and hydraulic transfer pipes as smooth multi-segment rounded polylines with base weld flanges/clamps (never 90° wire staples).
+- **Wall-to-wall breech sealing on elevating mounts:** On open-slot deck guns (`H/PJ-38`), span the cylindrical dust-seal drum
+  tightly wall-to-wall inside the slot, parent a contoured cylindrical breech mantlet boot to `MOUNT_Elev`, and add internal
+  cradle ribs in the lower slot so neither 0° nor +65° elevation opens a pitch-black void or clips the roof cutout.
+- **Material separation & specular readability:** Keep painted cupola haze-grey pale and clean (no muddy Perlin blotches or
+  arbitrary tile grids), contrast it against clean circumferentially brushed satin ordnance steel on barrels/recuperators, and
+  keep dark gunmetal muzzle brakes lifted (`albedo ~0.11–0.14`, `roughness ~0.28`) so slotted baffle edges catch specular
+  highlights instead of crushing to pure black.
+- **Uncropped same-angle verification renders:** Always frame every reference-comparison render (side, front-3/4, close-up, and
+  full-length `+65°` elevation sweep) with generous margin so muzzle tips, rear bustles, and mast heads are never clipped
+  before running the two zero-context AAA Visual Critic passes.
