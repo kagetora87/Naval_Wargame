@@ -54,18 +54,20 @@ def upright(s):
         t.rings([g, g2], "M_Paint")
     # access doors on the outer face (bolt border + gasket in the door map), D-handles
     for zc, h in ((0.62, 0.42), (1.10, 0.42), (1.55, 0.36)):
-        plate_uv(t, (s * (xo + 0.018), 0.0, zc), (0, s, 0), (0, 0, 1), 0.40, h, 0.036, "M_Door")
+        plate_uv(dr, (s * (xo + 0.018), 0.0, zc), (0, s, 0), (0, 0, 1), 0.40, h, 0.036, "M_Door")
     # trunnion flange and cap on the outer face
     t.lathe([(0.0, 0.0), (0.23, 0.0), (0.23, 0.03), (0.215, 0.04), (0.165, 0.04), (0.165, 0.075), (0.15, 0.085), (0.0, 0.085)],
             (s * xo, 0, TZ), "M_Paint", seg=40, yaw=90 * s, axis='Y')
     bolt_ring(t, (s * (xo + 0.04), 0, TZ), (s, 0, 0), 0.195, 10, 0.015, 0.018)
     bolt_ring(t, (s * (xo + 0.085), 0, TZ), (s, 0, 0), 0.115, 6, 0.013, 0.015, phase=0.0)
 
+dr = Part("MOUNT_Doors")           # explicit winding: recalculating normals with the upright flipped the top door inward
 for s in (-1, 1):
     upright(s)
 # saddle: dark sloped wedge between the uprights, under the box sweep (top below Z 0.45)
 t.box((0, 0.05, 0.37), (1.40, 0.95, 0.14), "M_PaintDark", bevel=0.03, taper=(1.0, 0.7))
 tob = t.build(parent=R, pivot=(0, 0, 0))
+dr.build(parent=tob, pivot=(0, 0, 0), recalc=False)
 
 tf = Part("MOUNT_TrainFittings")
 for s in (-1, 1):
@@ -82,8 +84,8 @@ for s in (-1, 1):
     tf.tube([(s * 1.11, -0.25, 0.20), (s * 1.24, -0.25, 0.20), (s * 1.24, 0.25, 0.20), (s * 1.11, 0.25, 0.20)], 0.012, "M_Paint", seg=6)  # step rail
 # placards: yellow CAUTION low on the port upright's front face, red/white warning on the starboard one
 pl = Part("MOUNT_Placards")
-plate_uv(pl, (-0.91, 0.535, 0.62), (-1, 0, 0), (0, 0, 1), 0.22, 0.28, 0.006, "M_Caution")
-plate_uv(pl, (0.91, 0.535, 0.62), (-1, 0, 0), (0, 0, 1), 0.18, 0.12, 0.006, "M_Warning")
+plate_uv(pl, (-0.91, 0.371, 1.15), (-1, 0, 0), (0, 0, 1), 0.30, 0.36, 0.006, "M_Caution")      # on the upright face above the gusset
+plate_uv(pl, (0.91, 0.367, 1.20), (-1, 0, 0), (0, 0, 1), 0.18, 0.12, 0.006, "M_Warning")
 fine(tf.build(parent=tob, pivot=(0, 0, 0)))
 fine(pl.build(parent=tob, pivot=(0, 0, 0)))
 
@@ -99,13 +101,13 @@ sect_loft(e, waist, Y_G0, Y_G1, "M_Paint", cz=TZ)
 sect_loft(e, full, Y_G1, Y_FRONT, "M_Paint", cz=TZ)
 # rib grids (egg-crate pockets) on both sides of the waist, 4 columns x 6 rows
 for s in (-1, 1):
-    x0, x1 = s * (BOX_W / 2 - 0.14), s * (BOX_W / 2 - 0.035)       # ribs stay inside the box skin: a recessed egg-crate
+    x0, x1 = s * (BOX_W / 2 - 0.14), s * (BOX_W / 2 - 0.05)       # ribs stay inside the box skin: a recessed egg-crate
     xc = (x0 + x1) / 2
     for k in range(5):
         y = Y_G0 + (Y_G1 - Y_G0) * k / 4
-        e.box((xc, y, TZ), (abs(x1 - x0), 0.028, 1.08), "M_Paint")
-    for k in range(7):
-        z = TZ - 0.52 + 1.04 * k / 6
+        e.box((xc, y, TZ - 0.07), (abs(x1 - x0), 0.028, 0.92), "M_Paint")   # ribs stop under the top chamfer
+    for k in range(6):
+        z = TZ - 0.52 + 0.90 * k / 5
         e.box((xc, (Y_G0 + Y_G1) / 2, z), (abs(x1 - x0), Y_G1 - Y_G0, 0.026), "M_Paint")
     # diagonal brace bar across the grid and the stow-lock cylinder at its front edge
     e.cyl((s * 0.50, Y_G0 + 0.05, TZ - 0.42), (s * 0.50, Y_G1 + 0.20, TZ + 0.30), 0.022, "M_Paint", seg=8)
@@ -114,15 +116,16 @@ for s in (-1, 1):
     e.cyl((s * (BOX_W / 2 - 0.02), 0, TZ), (s * 0.72, 0, TZ), 0.11, "M_PaintDark", seg=20)
 # under-tray with stepped front lip
 ZB = TZ - BOX_H / 2 + 0.06
-cradle = fillet([(0.47, 0.0), (0.47, -0.30), (0.40, -0.42), (-0.40, -0.42), (-0.47, -0.30), (-0.47, 0.0)], 0.04, seg=2)
+cradle = [(0.47, 0.0), (0.47, -0.22), (0.42, -0.22), (0.42, -0.42), (-0.42, -0.42), (-0.42, -0.22), (-0.47, -0.22), (-0.47, 0.0)]   # stepped tray
 rings = []
 for y, k in ((-0.05, 1.0), (1.05, 1.0), (1.62, 0.62), (1.70, 0.50)):    # deep at the uprights, tapering to the nose
     rings.append([(x, y, ZB + z * k if z < 0 else ZB) for x, z in cradle])
 e.rings([r[::-1] for r in rings], "M_Paint")
 for y in (0.25, 0.65, 1.05):                                              # stiffener ribs on the cradle sides
     for s in (-1, 1):
-        e.box((s * 0.48, y, ZB - 0.20), (0.03, 0.05, 0.36), "M_Paint")
-e.box((0, 1.25, ZB - 0.36), (0.74, 0.70, 0.05), "M_PaintDark", bevel=0.01)  # under-tray access cover
+        e.box((s * 0.43, y, ZB - 0.32), (0.03, 0.05, 0.20), "M_Paint")
+        e.box((s * 0.48, y, ZB - 0.11), (0.03, 0.05, 0.20), "M_Paint")
+e.box((0, 0.50, ZB - 0.43), (0.74, 0.70, 0.02), "M_PaintDark")  # under-tray access cover
 # front face plate: narrower at the top (follows the 3-4-3-4-3-4 cells), bolt border in the face map
 FW, FH = 1.10, 1.44
 face = fillet(chamfer_rect(FW, FH, 0.34), [0.24, 0.06, 0.06, 0.06, 0.06, 0.24], seg=4)

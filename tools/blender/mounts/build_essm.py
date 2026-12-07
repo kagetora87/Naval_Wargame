@@ -50,6 +50,15 @@ for s in (-1, 1):                                                               
 for s in (-1, 1):                                                               # bearing caps outboard of the cheeks
     t.cyl((s * 0.50, 0, TZ), (s * 0.535, 0, TZ), 0.34, "M_Paint", seg=40)
     bolt_ring(t, (s * 0.535, 0, TZ), (s, 0, 0), 0.29, 12, 0.02, 0.02)
+t.lathe([(0.54, 0.72), (0.558, 0.73), (0.558, 0.79), (0.54, 0.80)], (0, 0, 0), "M_Paint", seg=48)      # mid-height collar
+for y in (-1, 1):                                                               # foot gussets fore and aft (clear of the box sweep)
+    for dx in (-0.12, 0.12):
+        t.rings([[(dx - 0.02, y * 0.54, 0.10), (dx - 0.02, y * 0.78, 0.10), (dx - 0.02, y * 0.54, 0.42)],
+                 [(dx + 0.02, y * 0.54, 0.10), (dx + 0.02, y * 0.78, 0.10), (dx + 0.02, y * 0.54, 0.42)]], "M_Paint")
+plate_uv(t, (0, 0.552, 0.50), (-1, 0, 0), (0, 0, 1), 0.30, 0.36, 0.025, "M_Door")          # access door on the pedestal front
+t.cyl((-0.20, -0.56, 0.10), (-0.20, -0.56, 1.20), 0.035, "M_Paint", seg=10)             # cable conduit up the back
+for z in (0.35, 0.95):
+    t.box((-0.20, -0.53, z), (0.10, 0.05, 0.04), "M_Paint")
 # hydraulic power unit box at the back of the pedestal
 t.box((0, -0.62, 0.62), (0.42, 0.18, 0.50), "M_Paint", bevel=0.03)
 tob = t.build(parent=R, pivot=(0, 0, 0))
@@ -118,10 +127,12 @@ def box(s):
     for y in (-1.3, -0.45, 0.6, 1.45):
         e.box((xc, y, z0 - 0.03), (BX1 - BX0 - 0.06, 0.06, 0.06), "M_Paint", bevel=0.012)
     e.box((xc, (YR + YF) / 2, z0 - 0.02), (0.08, L - 0.3, 0.04), "M_Paint")
+    for y in (YR + 0.98, YR + 2.0, YR + 3.02):
+        e.box((xo + s * 0.022, y, TZ), (0.044, 0.07, 2 * BH - 0.04), "M_Paint", bevel=0.012)
     # placard on the outer side
-    plate_uv(e, (xo + s * 0.004, 0.2, TZ + 0.1), (0, s, 0), (0, 0, 1), 0.26, 0.18, 0.006, "M_Warning")
+    plate_uv(e, (xo + s * 0.004, 1.66, TZ + 0.1), (0, s, 0), (0, 0, 1), 0.26, 0.18, 0.006, "M_Warning")
     # small access panels on the outer side
-    for py in (-0.9, 0.9):
+    for py in (-0.36, 0.66):
         plate_uv(e, (xo + s * 0.012, py, TZ - 0.10), (0, s, 0), (0, 0, 1), 0.36, 0.40, 0.024, "M_Door")
 
 for s in (-1, 1):
@@ -154,16 +165,16 @@ for s in (-1, 1):                                # cylinders from the drum top t
     # latch dogs (T-handles) on the outer front edge and hinges on the top edge of each cover row
     xo = s * BX1
     for z in (TZ - 0.33, TZ + 0.33):
-        f.cyl((xo + s * 0.02, YF + 0.02, z), (xo + s * 0.07, YF + 0.02, z), 0.016, "M_PaintDark", seg=6)
-        f.cyl((xo + s * 0.07, YF + 0.02, z - 0.05), (xo + s * 0.07, YF + 0.02, z + 0.05), 0.012, "M_PaintDark", seg=6)
+        f.cyl((xo + s * 0.02, YF + 0.02, z), (xo + s * 0.07, YF + 0.02, z), 0.016, "M_Paint", seg=6)
+        f.cyl((xo + s * 0.07, YF + 0.02, z - 0.05), (xo + s * 0.07, YF + 0.02, z + 0.05), 0.012, "M_Paint", seg=6)
     xc = s * (BX0 + BX1) / 2
     for cx in (xc - 0.33, xc + 0.33):
         for z in (TZ + 0.60, TZ - 0.06):
             f.cyl((cx - 0.20, YF + 0.10, z), (cx + 0.20, YF + 0.10, z), 0.022, "M_Paint", seg=10)          # hinge pin
             for hx in (-0.15, 0.0, 0.15):
-                f.box((cx + hx, YF + 0.09, z - 0.025), (0.05, 0.04, 0.07), "M_Paint", bevel=0.01)         # hinge knuckles
+                f.box((cx + hx, YF + 0.09, z - 0.02), (0.035, 0.03, 0.05), "M_Paint", bevel=0.008)        # hinge knuckles
         for z in (TZ - 0.60, TZ + 0.06):
-            f.box((cx, YF + 0.10, z), (0.08, 0.05, 0.05), "M_PaintDark", bevel=0.01)                      # bottom latch
+            f.box((cx, YF + 0.095, z), (0.055, 0.035, 0.035), "M_Paint", bevel=0.008)                     # bottom latch
 fine(f.build(parent=eob, pivot=(0, 0, TZ)))
 
 k = 0

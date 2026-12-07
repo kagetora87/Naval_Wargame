@@ -276,6 +276,20 @@ def fillet(pts, r, seg=3, skip=()):
     return out
 
 
+def smooth_path(pts, sub=6):
+    """Catmull-Rom path through pts with sub segments per span (cables, hoses): smooth bends, both ends kept."""
+    P = [Vector(p) for p in pts]
+    P = [P[0] * 2 - P[1]] + P + [P[-1] * 2 - P[-2]]
+    out = []
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        for k in range(sub):
+            t = k / sub
+            out.append(tuple(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3)))
+    out.append(tuple(P[-2]))
+    return out
+
+
 def bolt_ring(part, c, axis, rad, n, r_bolt, h, m="M_Paint", phase=0.5, seg=6):
     """n hex bolt heads of radius r_bolt and height h on a circle of radius rad around c, standing along axis."""
     c = Vector(c); ax = Vector(axis).normalized()

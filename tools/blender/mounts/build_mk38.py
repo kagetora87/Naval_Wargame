@@ -4,7 +4,7 @@
 import math
 import bpy
 from mathutils import Vector
-from mountlib import Part, empty, fine, root, plate_uv, face_uv, bolt_ring, fillet
+from mountlib import Part, empty, fine, root, plate_uv, face_uv, bolt_ring, fillet, smooth_path
 
 R = root()
 TY, TZ = 0.10, 1.30
@@ -89,9 +89,14 @@ h.build(parent=tob, pivot=(0, 0, 0))
 
 # instruction plates on the port cheek, perforated catch basket at the front (fine)
 fp = Part("MOUNT_Plates")
-plate_uv(fp, (-0.405, 0.05, 0.87), (0, -1, 0), (0, 0, 1), 0.16, 0.22, 0.004, "M_Instr")
-plate_uv(fp, (-0.405, -0.15, 0.87), (0, -1, 0), (0, 0, 1), 0.14, 0.22, 0.004, "M_Instr")
-plate_uv(fp, (-0.475, -0.12, 0.88), (0, -1, 0), (0, 0, 1), 0.12, 0.18, 0.004, "M_Instr")
+# white instruction placards (ref1's most recognisable detail): port cheek side, port box, both sloped front facets
+plate_uv(fp, (-0.452, 0.26, 0.87), (0, -1, 0), (0, 0, 1), 0.16, 0.22, 0.004, "M_Instr")
+plate_uv(fp, (-0.452, 0.08, 0.87), (0, -1, 0), (0, 0, 1), 0.14, 0.22, 0.004, "M_Instr")
+plate_uv(fp, (-0.522, -0.12, 0.88), (0, -1, 0), (0, 0, 1), 0.12, 0.18, 0.004, "M_Instr")
+plate_uv(fp, (0.532, -0.25, 0.86), (0, 1, 0), (0, 0, 1), 0.14, 0.16, 0.004, "M_Instr")
+for sx in (-1, 1):
+    plate_uv(fp, (sx * 0.32, 0.5165, 0.8401), (-1, 0, 0), (0, -0.42, 0.907), 0.14, 0.18, 0.004, "M_Instr")    # lower facet
+    plate_uv(fp, (sx * 0.27, 0.3773, 1.1017), (-1, 0, 0), (0, -0.53, 0.848), 0.13, 0.17, 0.004, "M_Instr")    # upper facet
 fine(fp.build(parent=tob, pivot=(0, 0, 0)))
 bk = Part("MOUNT_BasketNet")
 for p0, p1, p2, p3 in (
@@ -101,7 +106,7 @@ for p0, p1, p2, p3 in (
         ((-0.37, 0.62, 0.12), (0.37, 0.62, 0.12), (0.37, 1.02, 0.18), (-0.37, 1.02, 0.18)),    # floor
         ((0.37, 1.02, 0.42), (-0.37, 1.02, 0.42), (-0.37, 1.02, 0.18), (0.37, 1.02, 0.18))):   # front
     w = (Vector(p1) - Vector(p0)).length; hh = (Vector(p2) - Vector(p1)).length
-    face_uv(bk, [p0, p1, p2, p3], [(0, hh / 0.18), (w / 0.18, hh / 0.18), (w / 0.18, 0), (0, 0)], "M_Net")
+    face_uv(bk, [p0, p1, p2, p3], [(0, hh / 0.10), (w / 0.10, hh / 0.10), (w / 0.10, 0), (0, 0)], "M_Net")
 bko = bk.build(parent=tob, pivot=(0, 0, 0), recalc=False)
 fine(bko)
 bf = Part("MOUNT_BasketFrame")
@@ -158,11 +163,20 @@ ef.cyl((0.06, TY - 0.05, TZ + 0.24), (0.06, TY + 0.35, TZ + 0.24), 0.025, "M_Pai
 ef.tube([(0.12, TY - 0.55, TZ - 0.05), (0.22, TY - 0.60, TZ - 0.25), (0.28, TY - 0.50, TZ - 0.50)], 0.018, "M_Rubber", seg=6)
 fine(ef.build(parent=eob, pivot=(0, TY, TZ)))
 cb = Part("MOUNT_Cables")
-cb.tube([(0.52, -0.45, 1.80), (0.60, -0.40, 1.68), (0.61, -0.30, 1.50), (0.55, -0.24, 1.30), (0.52, -0.22, 1.10), (0.52, -0.20, 0.99)], 0.016, "M_Rubber", seg=8)
-cb.tube([(0.49, -0.58, 1.40), (0.57, -0.62, 1.22), (0.55, -0.55, 1.05), (0.54, -0.40, 0.98)], 0.013, "M_Rubber", seg=8)
+cb.tube(smooth_path([(0.52, -0.46, 1.74), (0.585, -0.40, 1.64), (0.57, -0.30, 1.46), (0.52, -0.24, 1.26), (0.49, -0.21, 1.08), (0.49, -0.20, 0.985)]), 0.009, "M_Rubber", seg=8)
+cb.tube(smooth_path([(0.35, -0.545, 1.42), (0.40, -0.60, 1.28), (0.47, -0.52, 1.12), (0.50, -0.36, 1.02), (0.50, -0.33, 0.985)]), 0.008, "M_Rubber", seg=8)
 for z in (1.32, 1.10):
     cb.box((0.435, -0.45, z), (0.03, 0.06, 0.03), "M_Paint")             # cable clamps on the arm
 fine(cb.build(parent=tob, pivot=(0, 0, 0)))
+bx = Part("MOUNT_BoxFittings")
+for (x, y, z, sy, sz, s_) in ((-0.48, -0.12, 0.88, 0.32, 0.30, -1), (0.49, -0.25, 0.86, 0.28, 0.24, 1)):
+    xo = x + s_ * 0.04
+    bx.box((xo + s_ * 0.004, y, z + sz / 2 - 0.035), (0.008, sy - 0.02, 0.008), "M_PaintDark")        # lid seam
+    for dy in (-sy / 3, sy / 3):
+        bx.cyl((x, y + dy - 0.03, z + sz / 2 + 0.008), (x, y + dy + 0.03, z + sz / 2 + 0.008), 0.009, "M_Paint", seg=8)   # hinges
+    bx.box((xo + s_ * 0.012, y, z - 0.02), (0.016, 0.05, 0.04), "M_Paint", bevel=0.005)                  # latch
+    bx.cyl((xo, y + sy / 2 - 0.06, z - sz / 2 + 0.06), (xo + s_ * 0.03, y + sy / 2 - 0.06, z - sz / 2 + 0.06), 0.02, "M_PaintDark", seg=10)   # connector
+fine(bx.build(parent=tob, pivot=(0, 0, 0)))
 empty("MOUNT_Muzzle_01", (0, TY + 2.10, TZ - 0.02), eob)
 
 R["limits"] = "[-165, 165, -20, 40]"

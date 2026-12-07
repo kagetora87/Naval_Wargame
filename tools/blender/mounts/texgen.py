@@ -24,7 +24,7 @@ def weather(N, tile, streak=1.0):
     blot = fbm((N, N), (3, 3), 5)
     st = blur(rng.random((N, N)) ** 6, 1, axis=1)
     st = blur(st, max(4, int(N / tile * 0.4)), axis=0) * fbm((N, N), (2, 6), 3)
-    h = (blot - 0.5) * 0.3 + fbm((N, N), (64, 64), 2) * 0.25
+    h = (blot - 0.5) * 0.05 + fbm((N, N), (min(160, N // 2), min(160, N // 2)), 2) * 0.08            # fine orange peel (critic 2: coarse lumps read as rubber)
     return blot, np.clip(st * 8 * streak, 0, 0.14), h
 
 
@@ -49,25 +49,25 @@ def paint_set(name, rgb, N=1024, tile=2.4, rough0=0.55, metal=0.0, streak=1.0, n
     alb = np.ones((N, N, 3)) * srgb(rgb)
     runs = blur(rng.random((N, N)) ** 14, 1, axis=1)                    # thin vertical weather runs (image y = down)
     runs = np.clip(blur(runs, max(6, int(N / tile * 0.25)), axis=0) * 30, 0, 1) * fbm((N, N), (3, 8), 3)
-    lum = (1 + (blot - 0.5) * 0.26 * wear + (fine_ - 0.5) * 0.06 * wear + touchups(N, tile, 0.06 * wear)
-           - grime * 0.06 * wear - runs * 0.10 * wear)
+    lum = (1 + (blot - 0.5) * 0.36 * wear + (fine_ - 0.5) * 0.08 * wear + touchups(N, tile, 0.09 * wear)
+           - grime * 0.10 * wear - runs * 0.16 * wear)
     alb *= lum[..., None]
     alb *= (1 - st * 1.6)[..., None]
     rust = np.clip(st * 1.6 - 0.10 + runs * 0.08, 0, 0.3) * wear                         # pinkish-brown run-down under the salt streaks
     alb = alb * (1 - rust[..., None]) + np.array(srgb((128, 96, 84)))[None, None, :] * rust[..., None]
     rough = rough0 + (blot - 0.5) * 0.16 + st * 0.8 + grime * 0.15
-    alb *= (np.array(srgb(rgb)) / alb.reshape(-1, 3).mean(0))[None, None, :] * 0.87    # same average tone as the pcm1 paint (mean ~110 for HAZE)
+    alb *= (np.array(srgb(rgb)) / alb.reshape(-1, 3).mean(0))[None, None, :] * 0.80    # mean ~102 for HAZE (critic 2: pcm2 paint read pale in sun)
     save(name + "_albedo", np.clip(alb, 0, 1))
-    save(name + "_normal", normal_from_height(h + (fine_ - 0.5) * 0.15, nstr), srgb=False)
+    save(name + "_normal", normal_from_height(h + (fine_ - 0.5) * 0.03, nstr), srgb=False)
     save(name + "_orm", orm(np.clip(rough, 0.05, 1), metal), srgb=False)
 
 
 paint_set("mpaint", HAZE)
 paint_set("mpaintdark", (88, 89, 88), N=512)
 paint_set("mpainteo", (104, 109, 116), N=512, rough0=0.45)
-paint_set("mcover", (138, 139, 138), N=512, rough0=0.40, streak=0.6)
+paint_set("mcover", (128, 129, 128), N=512, rough0=0.40, streak=0.6)
 paint_set("mfrangible", (172, 184, 190), N=256, tile=0.6, rough0=0.88, streak=0.2, nstr=1.0, wear=0.4)   # matte frosted cell covers (critic 1: read as headlights)
-paint_set("mrim", (160, 166, 170), N=256, tile=0.6, rough0=0.5, streak=0.3)
+paint_set("mrim", (128, 134, 140), N=256, tile=0.6, rough0=0.78, streak=0.3, nstr=0.6)
 paint_set("mbarrel", (44, 45, 47), N=256, tile=0.8, rough0=0.45, metal=0.6, streak=0.3)
 paint_set("mbrake", (30, 29, 28), N=256, tile=0.8, rough0=0.6, metal=0.4, streak=0.0)
 paint_set("mrod", (196, 196, 194), N=128, tile=0.5, rough0=0.18, metal=1.0, streak=0.0, wear=0.2)
@@ -103,7 +103,7 @@ for k in range(9):
     t = 18 + k * (N - 36) / 8
     pts += [(t, 14), (t, N - 14), (14, t), (N - 14, t)]
 bolts(h, alb, pts, 4.5, rust=0.35)
-save("mdoor_albedo", alb); save("mdoor_normal", normal_from_height(h, 2.5), srgb=False)
+save("mdoor_albedo", alb * 0.86)          # matches the mpaint average (critic 2); save("mdoor_normal", normal_from_height(h, 1.5), srgb=False)      # softer outline (critic 2)
 save("mdoor_orm", orm(np.clip(0.55 + (blot - 0.5) * 0.1, 0, 1)), srgb=False)
 
 # ------------------------------------------------------------------ riveted launcher box skin (ESSM): u = along the box (4 m), v = up (1.36 m)
@@ -130,7 +130,7 @@ bolts(hgt, alb, rp, 3.2, rust=0.0)
 for uu in (0.98, 2.0, 3.02):                          # rust weeps at the station feet
     k = np.clip(1 - np.abs(u - uu) * ppu / 6, 0, 1) * np.clip(1 - v / 0.5, 0, 1) * 0.25
     alb = alb * (1 - k[..., None]) + np.array(srgb((118, 84, 60)))[None, None, :] * k[..., None]
-save("mriveted_albedo", alb); save("mriveted_normal", normal_from_height(hgt, 2.0), srgb=False)
+save("mriveted_albedo", alb * 0.865); save("mriveted_normal", normal_from_height(hgt, 2.0), srgb=False)
 save("mriveted_orm", orm(np.clip(0.6 + (blot - 0.5) * 0.1 + st, 0, 1)), srgb=False)
 
 
@@ -171,9 +171,9 @@ placard("minstr", 224, 320, (236, 236, 230), (236, 236, 230), "", (40, 40, 40), 
 N = 256
 yy, xx = np.mgrid[0:N, 0:N] / N
 d = np.abs(((xx * 6) % 1) - 0.5) + np.abs(((yy * 4) % 1) - 0.5)
-holes = d < 0.33
+holes = d < 0.27
 alpha = np.where(holes, 0.0, 1.0)
-alb = np.ones((N, N, 3)) * srgb((150, 152, 150)) * (0.9 + 0.1 * fbm((N, N), (4, 4), 3))[..., None]
+alb = np.ones((N, N, 3)) * srgb((112, 113, 112)) * (0.9 + 0.1 * fbm((N, N), (4, 4), 3))[..., None]   # paint grey (critic 2: read near-white)
 save("mnet_albedo", alb, alpha=alpha)
 save("mnet_orm", orm(np.full((N, N), 0.5), 0.4), srgb=False)
 print("DONE textures", OUT)
