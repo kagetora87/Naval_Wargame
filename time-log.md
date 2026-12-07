@@ -211,3 +211,9 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-06 | Model LHA America class | PC capture r4 | 8 |
 | 2026-12-06 | Model LHA America class | Takeru r4: numeral + emblem covered by SLQ-32/door/pipe (measured), moved aft, fixtures cleared, rebuild, PC r5 | 30 |
 | 2026-12-06 | Model LHA America class | Takeru r5: stencil unreadable -> 12 m panel with redrawn white stencil (make_emblem.py), rebuild, PC r6; bolder white letters (texture only), PC r7. Numeral height measured, already matched photo | 40 |
+| 2026-12-06 | Model LHA America class | Takeru r7: emblem level + symmetric (homography from the stencil line in make_emblem.py) | 20 |
+| 2026-12-07 | Model LHA America class | Takeru r8 ghost: AO bake had recorded the old emblem alpha; emblem out of the bake + occlusion | 10 |
+| 2026-12-07 | Model LHA America class | Stern redesign: Fable spec (lha_stern_spec.md) + build (gallery, CIWS step, RAM sponson, trimmed deck), sweep/geom clean, review renders | 30 |
+| 2026-12-07 | Model LHA America class | Island barrier + doors (v1), then forward house v2 (measured ~33 m in ref7/ref9, half-decks, dome, roll-up doors, windows) and v3 (Takeru trims) | 35 |
+| 2026-12-07 | Model LHA America class | RAM_Aft moved for mounts-module swing; full bake (texgen + AO + LOD) | 33 |
+| 2026-12-07 | Model LHA America class | PC capture r9 (b,c,f,k,n,o) + report update | 15 |
