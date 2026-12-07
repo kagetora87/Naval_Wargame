@@ -168,7 +168,7 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
 def nonskid(H, W, ppu, base=(62, 64, 66), lanes=True):
     yy, xx = np.mgrid[0:H, 0:W] / ppu
     grit = fbm((H, W), (max(8, int(H / 4)), max(8, int(W / 4))), 2)
-    blot = fbm((H, W), (4, 4), 5)
+    blot = fbm((H, W), (4 * max(1, H // W), 4 * max(1, W // H)), 5)       # isotropic cells on long maps
     alb = np.ones((H, W, 3)) * srgb(base)
     alb *= (1 + (blot - 0.5) * 0.12 + (grit - 0.5) * 0.14)[..., None]
     if lanes:   # roller lanes about 0.9 m wide running fore-aft (ref3), very faint
@@ -263,7 +263,7 @@ save("liftdeck_albedo", alb); save("liftdeck_normal", normal_from_height(h, 3.0)
 # u = x (-18..+18), v = y (stern -128.5 at the bottom .. bow +128.5 at the top), 1024 x 8192 (28 x 32 px/m)
 W, H = 1024, 8192
 ppx = W / (2 * FD_HW); ppy = H / (Y_FD1 - Y_FD0)
-alb, h, rough, _, _ = nonskid(H, W, ppx, base=(70, 73, 76), lanes=True)
+alb, h, rough, _, _ = nonskid(H, W, ppx, base=(70, 73, 76), lanes=False)   # critic r2: lengthwise streaks
 vv, uu = np.mgrid[0:H, 0:W]
 X = uu / ppx - FD_HW
 Y = Y_FD1 - vv / ppy
@@ -286,17 +286,25 @@ def seg_mask(p0, p1, w):
 # heat-resistant pads (darker, smoother) under the aft port spots (ref2)
 pad = np.maximum.reduce([rect(-17.0, -1.0, -115.0, -81.0), rect(-17.0, -1.0, -81.0, -47.0) * 0.0, rect(-15.5, -1.0, 16.0, 32.0)])
 pad = np.maximum(pad, rect(-17.0, -1.0, -81.0, -70.0))
-pad = blur(blur(pad, 24, axis=0), 24, axis=1) * (0.7 + 0.3 * fbm((H, W), (8, 64), 3))   # soft-edged
+pad = blur(blur(pad, 24, axis=0), 24, axis=1) * (0.7 + 0.3 * fbm((H, W), (64, 8), 3))   # soft-edged
 alb = alb * (1 - pad[..., None]) + pad[..., None] * srgb((56, 59, 63)) * (1 + (fbm((H, W), (8, 64), 3) - 0.5) * 0.06)[..., None]
 rough = rough * (1 - pad) + pad * 0.75
 # jet-blast streaks and tyre scuffs along the tram line, faint
 streak = np.clip(blur((rng.random((H, W)) > 0.9994).astype(float), 30, axis=0) * 30, 0, 1) * np.exp(-((X + 9.5) / 6.0) ** 2) * 0.25
 alb *= (1 - streak[..., None])
 # mottled repaint zones and exhaust/tyre staining (critic r1: deck too clean)
-mott = fbm((H, W), (6, 48), 5)
+mott = fbm((H, W), (48, 6), 5)
 alb *= (1 + (mott - 0.5) * 0.16)[..., None]
-stain = np.clip((fbm((H, W), (12, 96), 4) - 0.62) * 4, 0, 1) * 0.18
+stain = np.clip((fbm((H, W), (96, 12), 4) - 0.6) * 4, 0, 1) * 0.22
 alb *= (1 - stain[..., None])
+# darker re-coated non-skid squares at every landing spot and along the tram line (ref1, ref2, ref7)
+SP = [(7.0, 96.0), (-7.5, 92.0), (7.0, 58.0), (-7.5, 58.0), (-7.5, 24.0), (-7.5, -10.0), (-7.5, -64.0), (6.0, -62.0), (-7.5, -98.0)]
+pt = np.zeros((H, W))
+for sx, sy in SP:
+    pt = np.maximum(pt, rect(sx - 8.0, sx + 8.0, sy - 8.0, sy + 8.0))
+pt = np.maximum(pt, rect(-12.5, -6.5, -118.0, 120.0) * 0.6)
+pt = blur(blur(pt, 10, axis=0), 10, axis=1) * (0.75 + 0.25 * fbm((H, W), (64, 8), 3))
+alb *= (1 - pt[..., None] * 0.2)
 # tie-down cups (2 m grid)
 td = np.hypot(((X + 1.0) % 2.0) - 1.0, ((Y + 1.0) % 2.0) - 1.0)
 cup = np.clip((0.08 - td) * ppx, 0, 1)
@@ -337,7 +345,7 @@ for n, (sx, sy) in enumerate(SPOTS):
 for y in np.arange(-110.0, 120.0, 25.0):
     red = np.maximum(red, rect(-17.6, -16.9, y, y + 0.7))
     red = np.maximum(red, rect(16.9, 17.6, y + 8, y + 8.7))
-wear = fbm((H, W), (16, 128), 3)
+wear = fbm((H, W), (128, 16), 3)
 for mk, rgb in ((yellow, (214, 170, 48)), (white, (226, 226, 222)), (red, (170, 40, 36))):
     mk = mk * np.clip(0.7 + (wear - 0.5) * 1.0, 0, 1)                     # worn, fainter
     paint_marks(alb, rough, mk, rgb)
@@ -383,10 +391,10 @@ def side(starboard):
         for zz_ in np.arange(0.5, 8.0, 0.6):
             m = (np.abs(y - yd) < 0.2) & (np.abs(z - zz_) < 0.12)
             alb[m] = srgb((230, 230, 225))
-    boot = ((z > -0.3) & (z <= 0.6)).astype(float)
-    alb = alb * (1 - boot[..., None]) + boot[..., None] * srgb((22, 22, 24))
-    under = (z <= -0.3).astype(float)
-    alb = alb * (1 - under[..., None]) + under[..., None] * srgb((120, 38, 36)) * (1 + (blot - 0.5) * 0.1)[..., None]
+    boot = ((z > -1.4) & (z <= 0.5)).astype(float)                    # deep dark boot top, red only well below (critic r2)
+    alb = alb * (1 - boot[..., None]) + boot[..., None] * srgb((34, 35, 37))
+    under = (z <= -1.4).astype(float)
+    alb = alb * (1 - under[..., None]) + under[..., None] * srgb((92, 44, 40)) * (1 + (blot - 0.5) * 0.1)[..., None]
     rough = 0.55 + (blot - 0.5) * 0.1 - boot * 0.1 + under * 0.15
     return alb, h, rough
 
@@ -410,10 +418,10 @@ for xs in (-12.5, 12.5):
 for xs in (-13.0, 13.0):                                  # draft-mark symbols low on the transom
     m = (np.abs(X - xs) < 0.6) & (np.abs(Z - 1.6) < 0.08) | (np.abs(X - xs) < 0.08) & (np.abs(Z - 1.9) < 0.35)
     alb[m] = srgb((230, 230, 225))
-boot = ((Z > -0.3) & (Z <= 0.6)).astype(float)
-alb = alb * (1 - boot[..., None]) + boot[..., None] * srgb((22, 22, 24))
-under = (Z <= -0.3).astype(float)
-alb = alb * (1 - under[..., None]) + under[..., None] * srgb((120, 38, 36))
+boot = ((Z > -1.4) & (Z <= 0.5)).astype(float)
+alb = alb * (1 - boot[..., None]) + boot[..., None] * srgb((34, 35, 37))
+under = (Z <= -1.4).astype(float)
+alb = alb * (1 - under[..., None]) + under[..., None] * srgb((92, 44, 40))
 save("transom_albedo", alb); save("transom_normal", normal_from_height(h, 3.0), srgb=False); save("transom_orm", orm(0.55 + (blot - 0.5) * 0.1), srgb=False)
 
 # ------------------------------------------------------------------ glass, louvres, nets, antenna mesh

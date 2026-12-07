@@ -332,9 +332,9 @@ for s in (-1, 1):
     x = hull_hb(y, z)
     an.cyl((s * (x - 0.4), y, z), (s * (x + 1.2), y + 0.4, z - 0.2), 0.9, "M_Hull", seg=20)
     c = Vector((s * (x + 1.2), y + 0.42, z - 1.1))      # shank seated in the hawse pipe mouth
-    an.box(c + Vector((0, 0, 0.6)), (0.35, 0.4, 2.2), "M_Black", bevel=0.08)
+    an.box(c + Vector((0, 0, 0.6)), (0.35, 0.4, 2.2), "M_FitDark", bevel=0.08)
     an.rings([[c + Vector((-1.2, -0.25, -1.4)), c + Vector((1.2, -0.25, -1.4)), c + Vector((0.7, -0.25, -0.6)), c + Vector((-0.7, -0.25, -0.6))],
-              [c + Vector((-1.2, 0.25, -1.4)), c + Vector((1.2, 0.25, -1.4)), c + Vector((0.7, 0.25, -0.6)), c + Vector((-0.7, 0.25, -0.6))]], "M_Black")
+              [c + Vector((-1.2, 0.25, -1.4)), c + Vector((1.2, 0.25, -1.4)), c + Vector((0.7, 0.25, -0.6)), c + Vector((-0.7, 0.25, -0.6))]], "M_FitDark")
 an.lathe([(0.0, -0.9), (0.7, -0.6), (0.8, 0.0), (0.7, 0.6), (0.0, 0.9)], (0.0, 124.7, 15.0), "M_Hull", seg=16, axis='Y')
 an.build(parent=ROOT)
 mo = Part("Mooring")

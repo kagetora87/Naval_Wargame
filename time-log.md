@@ -204,3 +204,5 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-06 | Model LHA America class | AO bake/far LOD/export (bake ~35 min), ModelRig lift/fwd/window slides, mount files, island numeral in markings, --lha capture/FPS modes | 40 |
 | 2026-12-06 | Model LHA America class | PC capture r1 via Remote Control (22 shots) | 12 |
 | 2026-12-06 | Model LHA America class | Critic pass 1 (Fable; 12 findings, 11 kept: hull ports/louvres, paint tone, island detail, elevator border, deck grime, truss, rafts, hangar colours, reversed capture cameras) + fixes | 30 |
+| 2026-12-06 | Model LHA America class | PC capture r2 via Remote Control (22 shots) | 10 |
+| 2026-12-06 | Model LHA America class | Critic pass 2 (Fable: passes at RTS with polish; 10 findings, kept 1-4 + stern blocks, transom name, anchor, numeral) + fixes, rebuild | 20 |

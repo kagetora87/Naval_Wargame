@@ -82,10 +82,13 @@ def hull_rule(f, cur):
         return "M_Transom"
     if c.y > Y_STERN - 1.1 and c.y < -120.9 and c.z > 11.45 and c.z < 19.0 and abs(c.x) < 15.6:
         return "M_Super"                                                  # gallery back walls
+    if c.y < -120.9 and c.z > 11.45 and n.y < -0.7:
+        return "M_Super"          # aft-facing faces outboard of the recess (critic r2: read as red blocks)
     return "M_Hull"
 
 
 assign(hull, hull_rule)
+assign(bpy.data.objects["FlightDeck"], lambda f, cur: cur if abs(f.normal.z) > 0.5 else "M_Super")
 
 
 def harden(ob, deg):

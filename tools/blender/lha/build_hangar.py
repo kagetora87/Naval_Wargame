@@ -141,7 +141,8 @@ def elevator(side, yc):
     pl = Part("Elevator_%s_Platform" % side)
     poly = [(min(xin, xout), yc - ELEV_HL), (max(xin, xout), yc - ELEV_HL), (max(xin, xout), yc + ELEV_HL), (min(xin, xout), yc + ELEV_HL)]
     poly = [(x, y) for x, y in poly]
-    pl.rings([[(x, y, Z_FD - 0.4) for x, y in poly], [(x, y, Z_FD) for x, y in poly]], "M_LiftDeck")
+    pl.rings([[(x, y, Z_FD - 0.4) for x, y in poly], [(x, y, Z_FD) for x, y in poly]], "M_Fit", cap1=False)   # grey edges (critic r2)
+    pl.face([(x, y, Z_FD) for x, y in poly], "M_LiftDeck")
     # deep welded truss under the plate: six athwartships trusses 3.2 m deep at the hull side, 1.0 m outboard
     for k in range(6):
         y = yc - ELEV_HL + 0.5 + k * (2 * ELEV_HL - 1.0) / 5

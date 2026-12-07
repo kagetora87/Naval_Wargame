@@ -98,7 +98,7 @@ def stack(name, y0, y1, z_emerge, z_crank, z_top, fwd_exh):
     cx = sum(v[0] for v in top) / 4; cy = sum(v[1] for v in top) / 4
     # coaming and black grating well, two black exhaust elbows (rise 1.5 m, bend toward aft-outboard)
     p.prism(chamf(top[0][0] + 0.15, top[1][0] - 0.15, top[0][1] + 0.15, top[2][1] - 0.15), z_top - 0.05, z_top + 0.35, "M_Super")
-    p.prism(chamf(top[0][0] + 0.4, top[1][0] - 0.4, top[0][1] + 0.4, top[2][1] - 0.4), z_top + 0.3, z_top + 0.4, "M_Exhaust")
+    p.prism(chamf(top[0][0] + 0.4, top[1][0] - 0.4, top[0][1] + 0.4, top[2][1] - 0.4), z_top + 0.3, z_top + 0.4, "M_Deck")      # grey grating (critic r2: black hole from above)
     for dy in (-1.6, 1.6):
         c = Vector((cx, cy + dy, z_top + 0.3))
         p.cyl(c, c + Vector((0, 0, 1.3)), 0.45, "M_Exhaust", seg=16, cap0=False, cap1=False)
