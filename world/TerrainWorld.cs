@@ -153,6 +153,22 @@ public partial class TerrainWorld : Node3D
         Lod?.RebuildMinMax();
     }
 
+    /// <summary>
+    /// Converts the map into a clean open-ocean canvas (<paramref name="seaFloorDepthM"/>) so the player can
+    /// sculpt custom islands and atolls from scratch using the Terrain Raise brush.
+    /// </summary>
+    public void ApplyBlankOcean(float seaFloorDepthM = -38f)
+    {
+        if (Gen?.Heights == null) return;
+        EnsureBaseHeightBackup();
+        Array.Fill(Gen.Heights, seaFloorDepthM);
+        if (Gen.Flat != null) Array.Fill(Gen.Flat, 0f);
+        if (Roads?.Mask != null) Array.Fill(Roads.Mask, 0f);
+        Forest?.ClearTreesInCircle(Vector2.Zero, WorldSize);
+        ResetPaintLayers();
+        RefreshAfterHeightEdit();
+    }
+
     /// <summary>Hides forest trees overlapping a placed road segment.</summary>
     public void ClearTreesAlongSegment(Vector2 a, Vector2 b, float halfWidth) =>
         Forest?.ClearTreesAlongSegment(a, b, halfWidth);

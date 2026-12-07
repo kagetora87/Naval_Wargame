@@ -29,6 +29,7 @@ uniform vec2 morph_ranges[16];
 uniform float grid_n = 32.0;
 uniform vec3 lod_camera;
 uniform int debug_view = 0;
+uniform int editor_overlay = 0; // 0 = off, 1 = elevation contours + vehicle slope passability
 
 // Real-world tile size (m) of each layer, and a colour grade measured from each texture's mean
 // toward the reference palette (docs/terrain-spec.md): TINT keeps the scan's own colour variation,
@@ -419,6 +420,24 @@ void fragment() {
 	// 3: no normal detail (geometry normal only); 4: grey albedo (lighting only); 5: colour only (unlit).
 	if (debug_view == 3) Nw = N;
 	if (debug_view == 4) col = vec3(0.25);
+
+	// Editor Topographic Contour & Vehicle Slope Passability Overlay (editor_overlay == 1)
+	if (editor_overlay == 1 && h > 0.0) {
+		float slope_deg = degrees(acos(clamp(N.y, 0.0, 1.0)));
+		vec3 pass_col = slope_deg < 18.0
+			? vec3(0.14, 0.72, 0.28)
+			: (slope_deg < 32.0 ? vec3(0.88, 0.68, 0.14) : vec3(0.85, 0.18, 0.16));
+		col = mix(col, pass_col, 0.34);
+
+		// Anti-aliased 20 m minor contours and 100 m major index contours
+		float fw = max(fwidth(h), 0.15);
+		float c20 = abs(fract(h / 20.0 + 0.5) - 0.5) * 20.0;
+		float c100 = abs(fract(h / 100.0 + 0.5) - 0.5) * 100.0;
+		float minor_line = 1.0 - smoothstep(fw * 0.7, fw * 1.8, c20);
+		float major_line = 1.0 - smoothstep(fw * 1.1, fw * 2.6, c100);
+		col = mix(col, vec3(0.95, 0.98, 0.92), minor_line * 0.42);
+		col = mix(col, vec3(1.0, 0.85, 0.28), major_line * 0.85);
+	}
 
 	ALBEDO = col;
 	if (debug_view == 5) { ALBEDO = vec3(0.0); EMISSION = col * 0.9; }

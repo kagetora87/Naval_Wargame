@@ -45,6 +45,7 @@ group_uniforms;
 
 // Debug view: 0 = normal, 1 = raw wake texture (R foam, G churn), 2 = final foam mask.
 uniform int debug_view = 0;
+uniform int bathymetry_overlay = 0; // 0 = off, 1 = naval draft/depth hydrographic bands
 
 uniform vec3 sun_direction = vec3(0.4, 0.6, 0.3); // towards the sun
 uniform vec3 sun_color : source_color = vec3(1.0, 0.95, 0.85);
@@ -247,4 +248,22 @@ void fragment() {
 	ALPHA = clamp(thickness / 0.35, 0.0, 1.0);
 	if (debug_view == 1) { ALBEDO = vec3(0.0); EMISSION = vec3(wake.r, wake.g, 0.08); ROUGHNESS = 1.0; SPECULAR = 0.0; }
 	if (debug_view == 2) { ALBEDO = vec3(0.0); EMISSION = vec3(foam); ROUGHNESS = 1.0; SPECULAR = 0.0; }
+
+	// Editor Bathymetry / Naval Draft Depth Overlay (shoals < 5m, amphib 5-12m, DDG 12-25m, sub/deep > 25m)
+	if (bathymetry_overlay == 1) {
+		float d = max(depth_here, 0.0);
+		vec3 band = d < 5.0
+			? vec3(0.90, 0.24, 0.18)
+			: (d < 12.0 ? vec3(0.92, 0.72, 0.18)
+			: (d < 25.0 ? vec3(0.14, 0.78, 0.88) : vec3(0.08, 0.28, 0.62)));
+		float fw = max(fwidth(d), 0.12);
+		float l5 = 1.0 - smoothstep(fw * 0.8, fw * 2.0, abs(d - 5.0));
+		float l12 = 1.0 - smoothstep(fw * 0.8, fw * 2.0, abs(d - 12.0));
+		float l25 = 1.0 - smoothstep(fw * 0.8, fw * 2.0, abs(d - 25.0));
+		float l50 = 1.0 - smoothstep(fw * 0.8, fw * 2.0, abs(d - 50.0));
+		float line = clamp(max(max(l5, l12), max(l25, l50)), 0.0, 1.0);
+		vec3 bathy = mix(band, vec3(1.0, 1.0, 1.0), line * 0.85);
+		ALBEDO = mix(ALBEDO, bathy, 0.55);
+		EMISSION = mix(EMISSION, bathy * 0.45, 0.55);
+	}
 }
