@@ -127,13 +127,15 @@ public static class MarkingsSelfTest
                 Check(yv.Dot(p with { Y = 0f, Z = d.Name.ToString().Contains("Transom") ? 1f : 0f }) > -0.01f || d.Name.ToString().Contains("Deck"),
                       $"   {d.Name} projects into the hull");
                 Check(Mathf.Abs(x.Y) < 0.05f, $"   {d.Name} text is level (right axis y {x.Y:0.000})");
+                if (!d.Name.ToString().Contains("Deck"))
+                    Check(Mathf.Abs(d.Basis.Z.Normalized().Dot(Vector3.Down)) > 0.999f, $"   {d.Name} text is upright, not sheared (down axis {d.Basis.Z.Normalized()})");
             }
             // Nothing else on the model may cover a mark (a fitting in front hides the paint, as the LCS transom louvre did).
             var mdl = ship.Rig.Model;
             foreach (var d in mk.Decals)
             {
                 Vector3 outward = d.Basis.Y, right = d.Basis.X, down = d.Basis.Z;
-                int hidden = 0, n = 0;
+                int hidden = 0, n = 0, clipped = 0;
                 foreach (var (u, v) in new[] { (0f, 0f), (-0.35f, -0.3f), (0.35f, -0.3f), (-0.35f, 0.3f), (0.35f, 0.3f) })
                 {
                     Vector3 p = d.Position + right * (u * d.Size.X) + down * (v * d.Size.Z);
@@ -141,8 +143,11 @@ public static class MarkingsSelfTest
                     float tgt = HitDist(mdl, from, -outward, true, layout), any = HitDist(mdl, from, -outward, false, layout);
                     n++;
                     if (any < tgt - 0.15f) hidden++;
+                    float off = 30f - tgt;   // how far the plating at this sample sits from the decal's centre plane
+                    if (Mathf.Abs(off) > d.Size.Y * 0.5f * 0.9f) clipped++;
                 }
                 Check(hidden == 0, $"   {d.Name} not covered by fittings ({hidden} of {n} samples covered)");
+                Check(clipped == 0, $"   {d.Name} plating stays inside the projection box ({clipped} of {n} samples outside)");
             }
             ship.QueueFree();
             await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);

@@ -123,9 +123,11 @@ public partial class ShipMarkings : Node3D
         float boxH = charH * res.HeightOverChar;
         float boxW = boxH * res.Aspect;
         // Decal frame: local -Y projects into the hull, +X is the reader's right, +Z the text's down.
-        // Side and transom marks project straight athwartships / fore-and-aft, as a painter's stencil is held:
-        // projecting along a tilted hull normal shears the text (italic look) where the hull flares and tapers.
-        Vector3 y = face == Face.Deck ? nrm.Normalized() : -dir;
+        // Side and transom marks project along the hull normal seen from above (follows the bow taper, so the
+        // box stays on the plating) but never tilt up or down: a tilted normal shears the text where the hull
+        // flares (italic look), and a fixed athwartships box clips the text on a tapering bow.
+        Vector3 flat = nrm with { Y = 0f };
+        Vector3 y = face == Face.Deck ? nrm.Normalized() : flat.LengthSquared() > 0.05f ? flat.Normalized() : -dir;
         // Text stays level: its right axis is horizontal and across the projection direction.
         Vector3 x = face == Face.Deck ? (readRight - y * readRight.Dot(y)).Normalized() : Vector3.Up.Cross(y).Normalized();
         if (x.Dot(readRight) < 0f) x = -x;
