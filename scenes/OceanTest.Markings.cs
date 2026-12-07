@@ -43,6 +43,9 @@ public partial class OceanTest
         if (Want("e")) await Mark($"{tag}_e_lcs_bow", lcs, "Mark_Bow_Starboard", 22f, -25f);
         if (Want("f")) await Mark($"{tag}_f_lcs_transom", lcs, "Mark_Transom", 18f, 20f, -10f);
         if (Want("g")) await Mark($"{tag}_g_054b_bow", ffg, "Mark_Bow_Starboard", 24f, -25f);
+        // Bow spray often covers the number at sea level: a higher view of each side as well.
+        if (Want("g")) await Mark($"{tag}_g2_054b_bow_high_stbd", ffg, "Mark_Bow_Starboard", 30f, -15f, -24f);
+        if (Want("g")) await Mark($"{tag}_g3_054b_bow_high_port", ffg, "Mark_Bow_Port", 30f, 15f, -24f);
         if (Want("h") && ddg != null)
         {
             Vector3 f = ddg.Forward, r = f.Cross(Vector3.Up).Normalized();
