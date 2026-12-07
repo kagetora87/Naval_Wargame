@@ -10,7 +10,7 @@ namespace NavalWargame.Scenes;
 /// docs/workflows/mount-modules.md) on a real ship. The DDG's two Mk 38s are its own sockets; a RAM and an ESSM are
 /// fitted for the shots on two extra sockets on its flight deck (runtime ModelRig.SwapMount, the same call a game
 /// refit would use). The ship is stopped so close-ups frame the mounts. SHOTS=abc picks shots; the last argument is
-/// the tag. Shots mirror Takeru's reference photos in docs/reference/mounts/.
+/// the tag. Shots mirror Takeru's reference photos in docs/reference/mounts/ (o-q: the CIWS module on the DDG).
 /// </summary>
 public partial class OceanTest
 {
@@ -76,6 +76,12 @@ public partial class OceanTest
             await Shot($"{tag}_n_nulka_stbd", nk + up * 1f, From(r * 0.8f - f * 0.6f), 9f, -22f);
             await Shot($"{tag}_n2_boats_stbd", rig.Model.ToGlobal(new Vector3(7.6f, 6.6f, 19f)), From(r + f * 0.2f), 22f, -25f);
         }
+        // CIWS module (weapons/ciws/CiwsMount.cs loads assets/mounts/ciws): ref1 (low front-port quarter, looking up),
+        // ref2 (starboard side from aft, slightly above), and the aft mount from the flight deck at RTS-ish height
+        Vector3 Ciws(string n, float h) => (rig.Model.FindChild(n, true, false) as Node3D).GlobalPosition + up * h;
+        if (Want("o")) await Shot($"{tag}_o_ciws_ref1", Ciws("CIWS_Fwd", 2.6f), From(f * 0.8f - r * 0.6f), 6.5f, 14f);
+        if (Want("p")) await Shot($"{tag}_p_ciws_ref2", Ciws("CIWS_Aft", 2.4f), From(-f * 0.5f + r * 0.9f), 8f, -8f);
+        if (Want("q")) await Shot($"{tag}_q_ciws_fwd_above", Ciws("CIWS_Fwd", 2.0f), From(f * 0.6f + r * 0.8f), 12f, -28f);
         GameQuit.Request(GetTree());
     }
 }
