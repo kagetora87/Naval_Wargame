@@ -128,7 +128,14 @@ public static class MarkingsSelfTest
                       $"   {d.Name} projects into the hull");
                 Check(Mathf.Abs(x.Y) < 0.05f, $"   {d.Name} text is level (right axis y {x.Y:0.000})");
                 if (!d.Name.ToString().Contains("Deck"))
-                    Check(Mathf.Abs(d.Basis.Z.Normalized().Dot(Vector3.Down)) > 0.999f, $"   {d.Name} text is upright, not sheared (down axis {d.Basis.Z.Normalized()})");
+                {
+                    // Upright text needs a vertical down axis AND a projection straight across (sides) or along (transom)
+                    // the ship: a projection with a fore-and-aft part shears the text where the hull flares.
+                    Vector3 pj = d.Basis.Y.Normalized();
+                    bool straight = d.Name.ToString().Contains("Transom") ? Mathf.Abs(pj.X) < 0.01f : Mathf.Abs(pj.Z) < 0.01f;
+                    Check(Mathf.Abs(d.Basis.Z.Normalized().Dot(Vector3.Down)) > 0.999f && straight && Mathf.Abs(pj.Y) < 0.01f,
+                          $"   {d.Name} text is upright, not sheared (down {d.Basis.Z.Normalized()}, projection {pj})");
+                }
             }
             // Nothing else on the model may cover a mark (a fitting in front hides the paint, as the LCS transom louvre did).
             var mdl = ship.Rig.Model;

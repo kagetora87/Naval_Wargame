@@ -198,7 +198,7 @@ public static class MarkingText
             default: text_ = NavyMarkingStyle.Hex(st.NameDarkText, Colors.Black); break;
         }
         // Dull toward a mid hull grey.
-        text_ = text_.Lerp(new Color(0.5f, 0.5f, 0.49f), st.Dull);
+        if (text_.Luminance > 0.5f) text_ = text_.Lerp(new Color(0.5f, 0.5f, 0.49f), st.Dull);   // dark names stay dark
 
         int sOff = Mathf.RoundToInt(off * mh);
         int pad = 2;

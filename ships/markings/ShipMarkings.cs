@@ -123,23 +123,36 @@ public partial class ShipMarkings : Node3D
         float boxH = charH * res.HeightOverChar;
         float boxW = boxH * res.Aspect;
         // Decal frame: local -Y projects into the hull, +X is the reader's right, +Z the text's down.
-        // Side and transom marks project along the hull normal seen from above (follows the bow taper, so the
-        // box stays on the plating) but never tilt up or down: a tilted normal shears the text where the hull
-        // flares (italic look), and a fixed athwartships box clips the text on a tapering bow.
-        Vector3 flat = nrm with { Y = 0f };
-        Vector3 y = face == Face.Deck ? nrm.Normalized() : flat.LengthSquared() > 0.05f ? flat.Normalized() : -dir;
-        // Text stays level: its right axis is horizontal and across the projection direction.
+        // Side and transom marks project straight athwartships / fore-and-aft, as a stencil is held. Along any
+        // other direction the flare shifts the top of the text sideways (italic look). The box is made deep
+        // enough to hold the plating across the whole mark where the bow tapers (measured below).
+        Vector3 y = face == Face.Deck ? nrm.Normalized() : -dir;
         Vector3 x = face == Face.Deck ? (readRight - y * readRight.Dot(y)).Normalized() : Vector3.Up.Cross(y).Normalized();
         if (x.Dot(readRight) < 0f) x = -x;
         Vector3 z = x.Cross(y).Normalized();
         // The image includes the shadow to the lower right: shift the box so the characters sit on the spot.
         float shift = (boxH - charH) * 0.5f;
         Vector3 centre = hit + x * shift + z * shift;
+        // How far the plating sits along the projection across the mark (taper, flare): centre the box on that
+        // range and make it deep enough, plus the layout's margin either side.
+        float lo = 0f, hi = 0f;
+        for (int iu = -2; iu <= 2; iu++)
+            for (int iv = -1; iv <= 1; iv++)
+            {
+                Vector3 p = centre + x * (iu * 0.25f * boxW) + z * (iv * 0.5f * boxH);
+                if (Raycast(p + y * 20f, -y, 40f, out Vector3 h, out _))
+                {
+                    float o = (h - p).Dot(y);
+                    lo = Mathf.Min(lo, o); hi = Mathf.Max(hi, o);
+                }
+            }
+        centre += y * ((lo + hi) * 0.5f);
+        float depth = (hi - lo) + Layout.ProjectionDepth * 2f;
         var d = new Decal
         {
             Name = $"Mark_{spot}_{face}_{kind}",
             TextureAlbedo = res.Texture,
-            Size = new Vector3(boxW, Layout.ProjectionDepth * 2f, boxH),
+            Size = new Vector3(boxW, depth, boxH),
             Transform = new Transform3D(new Basis(x, y, z), centre),
             CullMask = 1u << (HullLayer - 1),
             NormalFade = 0.35f,
