@@ -259,6 +259,7 @@ public sealed class IslandLayoutDefinition
     public string LayoutId = "custom_island_layout";
     public string Name = "Custom Island Layout";
     public int BaseMapSeed = 11;
+    public bool BlankOceanStart = false;
     public bool ReplaceAllProceduralSites = true;
     public List<int> OverriddenLandmasses = new();
     public List<PadGrade> PadGrades = new();
@@ -371,6 +372,7 @@ public sealed class IslandLayoutDefinition
             LayoutId = LayoutId,
             Name = Name,
             BaseMapSeed = BaseMapSeed,
+            BlankOceanStart = BlankOceanStart,
             ReplaceAllProceduralSites = ReplaceAllProceduralSites,
             OverriddenLandmasses = new List<int>(OverriddenLandmasses),
             _nextIdSeq = _nextIdSeq,

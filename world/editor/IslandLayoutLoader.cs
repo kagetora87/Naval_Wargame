@@ -94,11 +94,23 @@ public static class IslandLayoutLoader
                 }
             }
 
-            TerrainGrader.ApplyToTerrainWorld(
-                terrain,
-                effectivePads,
-                rebuildTextures: needTextures,
-                roadSegments: compiledNetworks?.RoadSegments);
+            if (layout.BlankOceanStart)
+            {
+                terrain.ApplyBlankOcean();
+                if (effectivePads.Count > 0)
+                {
+                    foreach (var p in effectivePads)
+                        TerrainGrader.ApplyPadToTerrainWorldIncremental(terrain, p);
+                }
+            }
+            else
+            {
+                TerrainGrader.ApplyToTerrainWorld(
+                    terrain,
+                    effectivePads,
+                    rebuildTextures: needTextures,
+                    roadSegments: compiledNetworks?.RoadSegments);
+            }
 
             terrain.ResetPaintLayers();
             if (layout.TerrainStrokes != null && layout.TerrainStrokes.Count > 0)

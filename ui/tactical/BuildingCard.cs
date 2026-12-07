@@ -28,6 +28,7 @@ public partial class BuildingCard : PanelContainer
     public event Action<Vector3, bool> ConnectPowerRequested;
     public event Action<Vector3> DisconnectPowerRequested;
     public event Action<PlacedBuildingSpec, float> RotateBuildingRequested;
+    public event Action<PlacedBuildingSpec> MoveBuildingRequested;
     public event Action<PlacedBuildingSpec> CycleFactionRequested;
     public event Action<PlacedBuildingSpec> DeleteBuildingRequested;
     public event Action Closed;
@@ -340,27 +341,38 @@ public partial class BuildingCard : PanelContainer
         _editActionsRow = new HBoxContainer { Visible = false };
         _editActionsRow.AddThemeConstantOverride("separation", 4);
 
-        var btnRot = S.MakeButton("ROT +15°", S.TextPrimary);
+        var btnMove = S.MakeButton("MOVE", S.HealthGood);
+        btnMove.CustomMinimumSize = new Vector2(54, 26);
+        btnMove.AddThemeFontSizeOverride("font_size", 10);
+        btnMove.TooltipText = "Pick up and reposition this building on the map (shortcut: M).";
+        btnMove.Pressed += () => { if (SelectedBuilding != null) MoveBuildingRequested?.Invoke(SelectedBuilding); };
+
+        var btnRot = S.MakeButton("ROT", S.TextPrimary);
         btnRot.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         btnRot.CustomMinimumSize = new Vector2(0, 26);
         btnRot.AddThemeFontSizeOverride("font_size", 10);
+        btnRot.TooltipText = "Rotate building +15°.";
         btnRot.Pressed += () => { if (SelectedBuilding != null) RotateBuildingRequested?.Invoke(SelectedBuilding, 15f); };
 
         var btnFlip = S.MakeButton("FLIP", S.Unknown);
-        btnFlip.CustomMinimumSize = new Vector2(54, 26);
+        btnFlip.CustomMinimumSize = new Vector2(46, 26);
         btnFlip.AddThemeFontSizeOverride("font_size", 10);
+        btnFlip.TooltipText = "Flip building 180°.";
         btnFlip.Pressed += () => { if (SelectedBuilding != null) RotateBuildingRequested?.Invoke(SelectedBuilding, 180f); };
 
-        var btnFac = S.MakeButton("FACTION", S.Friendly);
-        btnFac.CustomMinimumSize = new Vector2(68, 26);
+        var btnFac = S.MakeButton("SIDE", S.Friendly);
+        btnFac.CustomMinimumSize = new Vector2(50, 26);
         btnFac.AddThemeFontSizeOverride("font_size", 10);
+        btnFac.TooltipText = "Cycle faction ownership (Blue / Red / Neutral).";
         btnFac.Pressed += () => { if (SelectedBuilding != null) CycleFactionRequested?.Invoke(SelectedBuilding); };
 
-        var btnDel = S.MakeButton("DELETE", S.Hostile);
-        btnDel.CustomMinimumSize = new Vector2(62, 26);
+        var btnDel = S.MakeButton("DEL", S.Hostile);
+        btnDel.CustomMinimumSize = new Vector2(46, 26);
         btnDel.AddThemeFontSizeOverride("font_size", 10);
+        btnDel.TooltipText = "Delete this building.";
         btnDel.Pressed += () => { if (SelectedBuilding != null) DeleteBuildingRequested?.Invoke(SelectedBuilding); };
 
+        _editActionsRow.AddChild(btnMove);
         _editActionsRow.AddChild(btnRot);
         _editActionsRow.AddChild(btnFlip);
         _editActionsRow.AddChild(btnFac);

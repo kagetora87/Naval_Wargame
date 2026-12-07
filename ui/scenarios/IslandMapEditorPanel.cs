@@ -52,6 +52,10 @@ public partial class IslandMapEditorPanel : Control
         SurfacePad = 5,
         TerrainBrush = 6,
         StampSelect = 7,
+        MoveBuilding = 8,
+        Eyedropper = 9,
+        Ruler = 10,
+        LosPreview = 11,
     }
 
     public sealed class PaletteItem
@@ -131,7 +135,7 @@ public partial class IslandMapEditorPanel : Control
     private PanelContainer _tooltipPanel;
     private Label _tooltipLbl;
 
-    private Button _btnSnap, _btnCurb, _btnAngle, _btnCurveMode, _btnFlip, _btnFlatten, _btnBulldoze, _btnUndo, _btnRedo;
+    private Button _btnSnap, _btnCurb, _btnAngle, _btnCurveMode, _btnFlip, _btnFlatten, _btnBulldoze, _btnRuler, _btnUndo, _btnRedo;
     private bool _freeRotateActive;
 
     private enum NetworkChainState { Idle, HasStart, HasControl }
@@ -177,6 +181,25 @@ public partial class IslandMapEditorPanel : Control
     private PanelContainer _saveStampPopup;
     private Label _saveStampCountLbl;
     private LineEdit _saveStampNameEdit;
+
+    // Move Building & Distance/Bearing Ruler state
+    private PlacedBuildingSpec _movingBuilding;
+    private bool _rulerHasStart;
+    private Vector3 _rulerStartWorld;
+    private bool _rulerPinned;
+
+    // Phase 2 Tactical & Hydrographic Overlays state
+    public bool BathymetryOverlayEnabled { get; private set; }
+    public bool ContourOverlayEnabled { get; private set; }
+    private Button _btnOverlayDepth, _btnOverlayContour, _btnOverlayLos;
+    private Button _btnEnvPreview, _btnBlankOcean, _btnValidateMap;
+    private PanelContainer _envPreviewPopup;
+    private HSlider _sliderTimeOfDay, _sliderFogDensity, _sliderSeaWind;
+    private Label _lblTimeOfDay, _lblFogDensity, _lblSeaWind;
+    private PanelContainer _validatePopup;
+    private VBoxContainer _validateListBox;
+    private Label _overlayLegendLbl;
+    private Node3D _losOverlayNode;
 
     // 3D Ghost & network drag preview nodes
     private Node3D _ghostRoot;
@@ -254,6 +277,7 @@ public partial class IslandMapEditorPanel : Control
     public override void _ExitTree()
     {
         UndoStack.Changed -= RefreshToolbarState;
+        ClearAllOverlays();
         if (_ghostRoot != null && GodotObject.IsInstanceValid(_ghostRoot) && !_ghostRoot.IsQueuedForDeletion())
             _ghostRoot.QueueFree();
         _ghostRoot = null;
@@ -398,6 +422,8 @@ public partial class IslandMapEditorPanel : Control
         _stampSelectedBuildings.Clear();
         _stampSelectedNetworks.Clear();
         if (_saveStampPopup != null) _saveStampPopup.Visible = false;
+        if (item?.Kind != ToolKind.MoveBuilding) _movingBuilding = null;
+        if (item?.Kind != ToolKind.Ruler) { _rulerHasStart = false; _rulerPinned = false; }
         _activeTerrainStroke = null;
         HighlightSelectedCard();
         RefreshToolbarState();
@@ -935,6 +961,681 @@ public partial class IslandMapEditorPanel : Control
         SelectTab(PaletteTab.Military);
     }
 
+    // =========================================================================
+    // Phase 1 QoL: Move Existing Building, Eyedropper (Alt+Click / I), Ruler (U)
+    // =========================================================================
+
+    private void BeginMoveBuilding(PlacedBuildingSpec b)
+    {
+        if (b == null) return;
+        var entry = IslandAssetCatalog.Resolve(b.AssetPath);
+        _movingBuilding = b;
+        GhostYawDeg = b.YawDeg;
+        BuildingCard?.HideCard();
+        SelectTool(new PaletteItem
+        {
+            Id = "move_building",
+            Label = $"Move {entry.DisplayName}",
+            Kind = ToolKind.MoveBuilding,
+            AssetPath = b.AssetPath,
+            AccentColor = S.HealthGood,
+        });
+        EmitStatus($"MOVING {entry.DisplayName}: Click new position (R / Shift+Wheel to rotate, Right-click to cancel).");
+    }
+
+    private void CommitMoveBuildingAt(Vector3 hit)
+    {
+        if (_movingBuilding == null) { DropTool(); return; }
+        SetGhostPreviewAt(hit);
+        if (!_lastGhostValid)
+        {
+            EmitStatus($"Blocked: {_lastGhostReason}");
+            return;
+        }
+
+        var b = _movingBuilding;
+        var entry = IslandAssetCatalog.Resolve(b.AssetPath);
+        Func<Vector2, float> heightAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
+        Vector3 newPos = _lastCursorWorld;
+        float newYaw = GhostYawDeg;
+
+        PadGrade oldPad = null, newPad = null;
+        if (!string.IsNullOrWhiteSpace(b.PadGradeId))
+            oldPad = Layout.PadGrades.FirstOrDefault(p => p != null && string.Equals(p.Id, b.PadGradeId, StringComparison.OrdinalIgnoreCase));
+
+        if (AutoFlattenEnabled && entry.AutoFlattenPad && entry.Domain == PlacementDomain.Land)
+        {
+            float targetY = TerrainGrader.ComputeAutoTargetHeight(entry, new Vector2(newPos.X, newPos.Z), newYaw, heightAt);
+            newPos.Y = targetY;
+            string padId = oldPad?.Id ?? Layout.NextPadId();
+            newPad = TerrainGrader.CreatePadForBuilding(entry, new Vector2(newPos.X, newPos.Z), newYaw, targetY, padMarginM: 14f, id: padId);
+        }
+
+        UndoStack.Execute(new MoveOrRotateBuildingCommand(b.Id, b.Position, b.YawDeg, newPos, newYaw, oldPad, newPad), Layout);
+        if (Terrain != null && GodotObject.IsInstanceValid(Terrain))
+        {
+            if (newPad != null)
+                TerrainGrader.ApplyPadToTerrainWorldIncremental(Terrain, newPad);
+            ApplyLayoutLive(skipTerrainRegrade: oldPad == null);
+        }
+
+        _movingBuilding = null;
+        DropTool();
+        ShowBuildingCardFor(b);
+        EmitStatus($"Moved {entry.DisplayName} to ({newPos.X:0}, {newPos.Z:0}) · Yaw {newYaw:000}°.");
+    }
+
+    private bool SampleEyedropperAt(Vector3 worldPos)
+    {
+        Vector2 p2 = new(worldPos.X, worldPos.Z);
+
+        // 1. Check placed buildings first
+        PlacedBuildingSpec bestBld = null;
+        float bestDist = float.MaxValue;
+        foreach (var b in Layout.Buildings)
+        {
+            if (b == null) continue;
+            var entry = IslandAssetCatalog.Resolve(b.AssetPath);
+            float pickR = MathF.Max(MathF.Max(entry.FootprintSize.X, entry.FootprintSize.Y) * 0.65f + 8f, 22f);
+            float d = new Vector2(b.Position.X, b.Position.Z).DistanceTo(p2);
+            if (d <= pickR && d < bestDist) { bestDist = d; bestBld = b; }
+        }
+        if (bestBld != null)
+        {
+            var match = _items.FirstOrDefault(i => i.Kind == ToolKind.Asset && string.Equals(i.AssetPath, bestBld.AssetPath, StringComparison.OrdinalIgnoreCase));
+            if (match != null)
+            {
+                SelectFaction(bestBld.Side == 0 ? FactionFilter.Blue : (bestBld.Side == 1 ? FactionFilter.Red : FactionFilter.Neutral));
+                SelectTab(match.Tab);
+                GhostYawDeg = bestBld.YawDeg;
+                SelectTool(match);
+                EmitStatus($"Eyedropper sampled '{match.Label}' (Yaw {GhostYawDeg:000}°).");
+                return true;
+            }
+        }
+
+        // 2. Check surface pads
+        for (int i = Layout.SurfacePads.Count - 1; i >= 0; i--)
+        {
+            var sp = Layout.SurfacePads[i];
+            if (sp != null && SurfacePadMeshBuilder.IsPointCoveredBySurfacePad(p2, new[] { sp }))
+            {
+                var match = _items.FirstOrDefault(it => it.Kind == ToolKind.SurfacePad && it.SurfaceKind == sp.Kind);
+                if (match != null)
+                {
+                    SelectTab(PaletteTab.Surfaces);
+                    GhostYawDeg = sp.YawDeg;
+                    SelectTool(match);
+                    EmitStatus($"Eyedropper sampled '{match.Label}' (Yaw {GhostYawDeg:000}°).");
+                    return true;
+                }
+            }
+        }
+
+        // 3. Check networks (roads, fences, power lines, etc.)
+        NetworkPolylineSpec bestNet = null;
+        float bestNetDist = 20f;
+        foreach (var n in Layout.Networks)
+        {
+            if (n?.Points == null || n.Points.Count < 2) continue;
+            for (int i = 0; i < n.Points.Count - 1; i++)
+            {
+                Vector2 a = new(n.Points[i].X, n.Points[i].Z);
+                Vector2 b = new(n.Points[i + 1].X, n.Points[i + 1].Z);
+                Vector2 ab = b - a;
+                float lenSq = ab.LengthSquared();
+                float t = lenSq > 1e-4f ? Mathf.Clamp((p2 - a).Dot(ab) / lenSq, 0f, 1f) : 0f;
+                float d = p2.DistanceTo(a + ab * t);
+                if (d < bestNetDist) { bestNetDist = d; bestNet = n; }
+            }
+        }
+        if (bestNet != null)
+        {
+            var match = _items.FirstOrDefault(it => it.Kind == ToolKind.Network && it.NetworkKind == bestNet.Kind
+                && it.NetworkUseHv == bestNet.UseHvTowers && it.NetworkIsQuay == bestNet.IsQuay);
+            if (match != null)
+            {
+                SelectTab(PaletteTab.Infrastructure);
+                SelectTool(match);
+                EmitStatus($"Eyedropper sampled '{match.Label}'.");
+                return true;
+            }
+        }
+
+        EmitStatus("Eyedropper: nothing found under cursor to sample.");
+        return false;
+    }
+
+    private void ToggleRulerTool()
+    {
+        if (ActiveTool?.Kind == ToolKind.Ruler)
+        {
+            DropTool();
+            return;
+        }
+        _rulerHasStart = false;
+        _rulerPinned = false;
+        SelectTool(new PaletteItem
+        {
+            Id = "ruler",
+            Label = "Distance & Bearing Ruler",
+            Kind = ToolKind.Ruler,
+            AccentColor = S.RouteCyan,
+        });
+        EmitStatus("RULER: Click point A, then move mouse to measure distance (m / nm), bearing, and elevation delta.");
+    }
+
+    private void HandleRulerClick(Vector3 hit, Vector2 screenPos)
+    {
+        if (!_rulerHasStart || _rulerPinned)
+        {
+            _rulerStartWorld = hit;
+            _rulerHasStart = true;
+            _rulerPinned = false;
+            UpdateRulerPreview(hit, screenPos);
+            EmitStatus("Ruler origin set · Move mouse and Left-click to pin measurement (Right-click to exit).");
+        }
+        else
+        {
+            _rulerPinned = true;
+            UpdateRulerPreview(hit, screenPos);
+            Vector2 d2 = new(hit.X - _rulerStartWorld.X, hit.Z - _rulerStartWorld.Z);
+            float distM = d2.Length();
+            float brg = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(d2.X, -d2.Y)), 360f);
+            float dAlt = hit.Y - _rulerStartWorld.Y;
+            EmitStatus($"Measured: {distM:0} m ({distM / 1852f:0.00} nm) · BRG {brg:000}° · ΔALT {(dAlt >= 0 ? "+" : "")}{dAlt:0.#} m");
+        }
+    }
+
+    private void UpdateRulerPreview(Vector3 endWorld, Vector2 screenPos)
+    {
+        if (!_rulerHasStart)
+        {
+            ClearGhostChildren();
+            ShowTooltip("RULER · CLICK START POINT", S.RouteCyan);
+            PositionTooltipNear(screenPos);
+            return;
+        }
+
+        EnsureGhostRoot();
+        if (_ghostRoot == null) return;
+        ClearGhostChildren();
+        _ghostLoadedAsset = "";
+
+        Func<Vector2, float> heightAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
+        Vector2 a = new(_rulerStartWorld.X, _rulerStartWorld.Z);
+        Vector2 b = new(endWorld.X, endWorld.Z);
+        float distM = a.DistanceTo(b);
+        float brg = distM > 0.5f ? Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(b.X - a.X, -(b.Y - a.Y))), 360f) : 0f;
+        float dAlt = endWorld.Y - _rulerStartWorld.Y;
+
+        if (distM >= 1f)
+        {
+            var st = new SurfaceTool();
+            st.Begin(Mesh.PrimitiveType.Triangles);
+            int segs = Math.Clamp((int)MathF.Ceiling(distM / 10f), 1, 64);
+            Vector2 dir = (b - a) / distM;
+            Vector2 right = new Vector2(-dir.Y, dir.X) * Mathf.Clamp(distM * 0.004f, 0.55f, 2.2f);
+            for (int i = 0; i < segs; i++)
+            {
+                Vector2 p0 = a.Lerp(b, i / (float)segs);
+                Vector2 p1 = a.Lerp(b, (i + 1) / (float)segs);
+                Vector3 v0L = new(p0.X - right.X, MathF.Max(heightAt(p0 - right), 0f) + 0.55f, p0.Y - right.Y);
+                Vector3 v0R = new(p0.X + right.X, MathF.Max(heightAt(p0 + right), 0f) + 0.55f, p0.Y + right.Y);
+                Vector3 v1L = new(p1.X - right.X, MathF.Max(heightAt(p1 - right), 0f) + 0.55f, p1.Y - right.Y);
+                Vector3 v1R = new(p1.X + right.X, MathF.Max(heightAt(p1 + right), 0f) + 0.55f, p1.Y + right.Y);
+                st.AddVertex(v0L); st.AddVertex(v0R); st.AddVertex(v1R);
+                st.AddVertex(v0L); st.AddVertex(v1R); st.AddVertex(v1L);
+            }
+            var mat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.20f, 0.95f, 1.0f, 0.95f),
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                NoDepthTest = true,
+                RenderPriority = 14,
+            };
+            _ghostRoot.AddChild(new MeshInstance3D { Name = "RulerLine", Mesh = st.Commit(), MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
+
+        var rStart = TerrainBrushEngine.BuildBrushCursor(a, 3.5f, 0.9f, heightAt, S.HealthGood);
+        var rEnd = TerrainBrushEngine.BuildBrushCursor(b, 3.5f, 0.9f, heightAt, S.RouteCyan);
+        if (rStart != null) _ghostRoot.AddChild(rStart);
+        if (rEnd != null) _ghostRoot.AddChild(rEnd);
+
+        string pinTag = _rulerPinned ? " · PINNED (CLICK FOR NEW)" : "";
+        ShowTooltip($"{distM:0} m ({distM / 1852f:0.00} nm) · BRG {brg:000}° · ΔALT {(dAlt >= 0 ? "+" : "")}{dAlt:0.#} m{pinTag}", S.RouteCyan);
+        PositionTooltipNear(screenPos);
+    }
+
+    // =========================================================================
+    // Phase 2 Tactical & Hydrographic Overlays (Bathymetry, Contours, Radar LOS)
+    // =========================================================================
+
+    private NavalWargame.Water.Ocean FindOceanNode()
+    {
+        Node parent = Terrain?.GetParent() ?? GetTree()?.CurrentScene;
+        if (parent == null) return null;
+        foreach (Node ch in parent.GetChildren())
+            if (ch is NavalWargame.Water.Ocean oc) return oc;
+        return null;
+    }
+
+    private void ToggleBathymetryOverlay()
+    {
+        BathymetryOverlayEnabled = !BathymetryOverlayEnabled;
+        var oc = FindOceanNode();
+        oc?.Material?.SetShaderParameter("bathymetry_overlay", BathymetryOverlayEnabled ? 1 : 0);
+        RefreshOverlayLegend();
+        RefreshToolbarState();
+        EmitStatus(BathymetryOverlayEnabled
+            ? "Bathymetry Depth Overlay ON: Red <5m shoals · Amber 5-12m amphib · Cyan 12-25m DDG · Navy >25m deep."
+            : "Bathymetry Depth Overlay OFF.");
+    }
+
+    private void ToggleContourOverlay()
+    {
+        ContourOverlayEnabled = !ContourOverlayEnabled;
+        Terrain?.Material?.SetShaderParameter("editor_overlay", ContourOverlayEnabled ? 1 : 0);
+        RefreshOverlayLegend();
+        RefreshToolbarState();
+        EmitStatus(ContourOverlayEnabled
+            ? "Topographic Contour & Slope Overlay ON: 20m/100m contours · Green <18° · Amber 18-32° · Red >32°."
+            : "Topographic Contour & Slope Overlay OFF.");
+    }
+
+    private void ToggleLosPreviewTool()
+    {
+        if (ActiveTool?.Kind == ToolKind.LosPreview)
+        {
+            ClearLosOverlay();
+            DropTool();
+            RefreshOverlayLegend();
+            return;
+        }
+        SelectTool(new PaletteItem
+        {
+            Id = "los_preview",
+            Label = "Radar LOS Preview",
+            Kind = ToolKind.LosPreview,
+            AccentColor = S.HealthGood,
+        });
+        EmitStatus("RADAR LOS: Click any radar site, SAM battery, or mountain peak to project 360° terrain-masked coverage.");
+    }
+
+    private void ProjectRadarLosAt(Vector3 hit)
+    {
+        ClearLosOverlay();
+        Node world = Terrain?.GetParent() ?? GetTree()?.CurrentScene;
+        if (world == null) return;
+
+        Func<Vector2, float> heightAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
+        Vector2 origin2 = new(hit.X, hit.Z);
+        float mastH = 18f;
+        float rangeM = 4500f;
+
+        // If clicking near a placed radar/tower building, match its realistic mast height!
+        foreach (var b in Layout.Buildings)
+        {
+            if (b == null) continue;
+            if (new Vector2(b.Position.X, b.Position.Z).DistanceTo(origin2) <= 28f)
+            {
+                string id = IslandAssetCatalog.Resolve(b.AssetPath).Id;
+                if (id.Contains("radome_tower_tall", StringComparison.OrdinalIgnoreCase)) { mastH = 34f; rangeM = 6000f; origin2 = new(b.Position.X, b.Position.Z); break; }
+                if (id.Contains("radome", StringComparison.OrdinalIgnoreCase) || id.Contains("atc", StringComparison.OrdinalIgnoreCase)) { mastH = 24f; rangeM = 5500f; origin2 = new(b.Position.X, b.Position.Z); break; }
+            }
+        }
+
+        _losOverlayNode = TacticalOverlayBuilder.BuildRadarLosFan(origin2, mastH, rangeM, heightAt);
+        world.AddChild(_losOverlayNode);
+        RefreshOverlayLegend();
+        RefreshToolbarState();
+        EmitStatus($"Projected {rangeM / 1000f:0.#} km Radar LOS from ({origin2.X:0}, {origin2.Y:0}) · Mast +{mastH:0} m (Green=Clear, Red=Terrain Shadow).");
+    }
+
+    private void ClearLosOverlay()
+    {
+        if (_losOverlayNode != null && GodotObject.IsInstanceValid(_losOverlayNode))
+        {
+            _losOverlayNode.GetParent()?.RemoveChild(_losOverlayNode);
+            _losOverlayNode.QueueFree();
+        }
+        _losOverlayNode = null;
+    }
+
+    private void ClearAllOverlays()
+    {
+        if (BathymetryOverlayEnabled)
+        {
+            BathymetryOverlayEnabled = false;
+            FindOceanNode()?.Material?.SetShaderParameter("bathymetry_overlay", 0);
+        }
+        if (ContourOverlayEnabled)
+        {
+            ContourOverlayEnabled = false;
+            Terrain?.Material?.SetShaderParameter("editor_overlay", 0);
+        }
+        ClearLosOverlay();
+    }
+
+    private void RefreshOverlayLegend()
+    {
+        if (_overlayLegendLbl == null) return;
+        var parts = new List<string>();
+        if (BathymetryOverlayEnabled) parts.Add("DEPTH: <5m Red | 5-12m Amb | 12-25m Cyn | >25m Deep");
+        if (ContourOverlayEnabled) parts.Add("SLOPE: <18° Grn | 18-32° Amb | >32° Red (20m/100m)");
+        if (_losOverlayNode != null && GodotObject.IsInstanceValid(_losOverlayNode)) parts.Add("LOS: Grn=Clear | Red=Shadow");
+        _overlayLegendLbl.Text = string.Join("  ·  ", parts);
+        _overlayLegendLbl.Visible = parts.Count > 0;
+    }
+
+    // =========================================================================
+    // Phase 3: Blank Ocean Start, Time-of-Day/Weather Preview & Map Validator
+    // =========================================================================
+
+    private void RequestBlankOceanStart()
+    {
+        ConfirmDestructiveAction(
+            "START FROM BLANK OCEAN",
+            "Clear all islands, trees, and buildings to open deep ocean so you can sculpt custom islands from scratch?",
+            () =>
+            {
+                if (Terrain == null || !GodotObject.IsInstanceValid(Terrain)) return;
+                ResetLayout(Terrain.Gen?.Seed ?? 11, "custom_archipelago");
+                Layout.BlankOceanStart = true;
+                Layout.ReplaceAllProceduralSites = true;
+                Terrain.ApplyBlankOcean(-38f);
+                ApplyLayoutLive(skipTerrainRegrade: true);
+                SelectTab(PaletteTab.Terrain);
+                SelectToolById("ter_raise");
+                SetBrushRadius(110f);
+                EmitStatus("Blank Ocean Canvas ready! Hold Shift+LMB with RAISE to sculpt your first island.");
+            });
+    }
+
+    private void ToggleEnvPreviewPopup()
+    {
+        if (_envPreviewPopup == null)
+        {
+            _envPreviewPopup = new PanelContainer
+            {
+                Name = "EnvPreviewPopup",
+                MouseFilter = MouseFilterEnum.Stop,
+                ZIndex = 75,
+            };
+            _envPreviewPopup.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
+            _envPreviewPopup.OffsetLeft = -320;
+            _envPreviewPopup.OffsetRight = -12;
+            _envPreviewPopup.OffsetTop = 112;
+            _envPreviewPopup.OffsetBottom = 310;
+            _envPreviewPopup.AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBgDeep, 6, 12));
+
+            var col = new VBoxContainer();
+            col.AddThemeConstantOverride("separation", 6);
+            _envPreviewPopup.AddChild(col);
+
+            var hdr = new HBoxContainer();
+            var title = S.MakeLabel("SKY & WEATHER PREVIEW", 12, S.Friendly);
+            title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            hdr.AddChild(title);
+            var closeBtn = S.MakeButton("×", S.TextMuted);
+            closeBtn.CustomMinimumSize = new Vector2(24, 22);
+            closeBtn.Pressed += () => _envPreviewPopup.Visible = false;
+            hdr.AddChild(closeBtn);
+            col.AddChild(hdr);
+
+            // Quick Time-of-Day presets
+            var preRow = new HBoxContainer();
+            preRow.AddThemeConstantOverride("separation", 4);
+            foreach (var (lbl, hr) in new[] { ("DAWN", 6.2f), ("NOON", 12.5f), ("DUSK", 18.4f), ("NIGHT", 22.5f) })
+            {
+                float hVal = hr;
+                var b = S.MakeButton(lbl, S.RouteCyan);
+                b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                b.CustomMinimumSize = new Vector2(0, 22);
+                b.AddThemeFontSizeOverride("font_size", 10);
+                b.Pressed += () => { _sliderTimeOfDay.Value = hVal; };
+                preRow.AddChild(b);
+            }
+            col.AddChild(preRow);
+
+            _lblTimeOfDay = S.MakeLabel("TIME OF DAY: 12:30 (NOON)", 10, S.TextPrimary);
+            col.AddChild(_lblTimeOfDay);
+            _sliderTimeOfDay = new HSlider { MinValue = 0, MaxValue = 24, Step = 0.25, Value = 12.5, CustomMinimumSize = new Vector2(0, 14) };
+            _sliderTimeOfDay.ValueChanged += v => ApplyEnvTimeOfDay((float)v);
+            col.AddChild(_sliderTimeOfDay);
+
+            _lblFogDensity = S.MakeLabel("FOG DENSITY: CLEAR (15%)", 10, S.TextPrimary);
+            col.AddChild(_lblFogDensity);
+            _sliderFogDensity = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.05, Value = 0.15, CustomMinimumSize = new Vector2(0, 14) };
+            _sliderFogDensity.ValueChanged += v => ApplyEnvFog((float)v);
+            col.AddChild(_sliderFogDensity);
+
+            _lblSeaWind = S.MakeLabel("WIND / SEA STATE: 8 m/s", 10, S.TextPrimary);
+            col.AddChild(_lblSeaWind);
+            _sliderSeaWind = new HSlider { MinValue = 2, MaxValue = 22, Step = 1, Value = Wind.Speed, CustomMinimumSize = new Vector2(0, 14) };
+            _sliderSeaWind.ValueChanged += v => ApplyEnvWind((float)v);
+            col.AddChild(_sliderSeaWind);
+
+            AddChild(_envPreviewPopup);
+            _envPreviewPopup.Visible = true;
+            return;
+        }
+        _envPreviewPopup.Visible = !_envPreviewPopup.Visible;
+    }
+
+    private void ApplyEnvTimeOfDay(float hour)
+    {
+        int hInt = (int)MathF.Floor(hour) % 24;
+        int mInt = (int)MathF.Round((hour - MathF.Floor(hour)) * 60f) % 60;
+        string tag = hour is >= 5.5f and < 8f ? "DAWN" : (hour is >= 8f and < 17f ? "DAY" : (hour is >= 17f and < 20f ? "DUSK" : "NIGHT"));
+        if (_lblTimeOfDay != null) _lblTimeOfDay.Text = $"TIME OF DAY: {hInt:00}:{mInt:00} ({tag})";
+
+        Node scene = Terrain?.GetParent() ?? GetTree()?.CurrentScene;
+        if (scene == null) return;
+        DirectionalLight3D sun = null;
+        WorldEnvironment we = null;
+        foreach (Node ch in scene.GetChildren())
+        {
+            if (ch is DirectionalLight3D dl) sun = dl;
+            else if (ch is WorldEnvironment w) we = w;
+        }
+
+        // Map hour [0..24] to sun elevation angle (-12° at midnight -> +58° at noon)
+        float phase = (hour - 6f) / 12f * MathF.PI;
+        float elevDeg = MathF.Sin(phase) * 58f;
+        float azimDeg = Mathf.Lerp(-75f, 75f, Mathf.Clamp((hour - 6f) / 12f, 0f, 1f));
+        float dayK = Mathf.Clamp((elevDeg + 4f) / 28f, 0f, 1f);
+        float goldenK = 1f - Mathf.Clamp(MathF.Abs(elevDeg - 6f) / 16f, 0f, 1f);
+
+        if (sun != null)
+        {
+            sun.RotationDegrees = new Vector3(-MathF.Max(elevDeg, 4f), azimDeg, 0f);
+            sun.LightEnergy = Mathf.Lerp(0.14f, 1.55f, dayK);
+            Color noonCol = new(1.0f, 0.97f, 0.92f);
+            Color goldCol = new(1.0f, 0.62f, 0.34f);
+            Color nightCol = new(0.28f, 0.38f, 0.62f);
+            sun.LightColor = dayK < 0.15f ? nightCol : noonCol.Lerp(goldCol, goldenK * 0.85f);
+        }
+        if (we?.Environment != null)
+        {
+            we.Environment.AmbientLightEnergy = Mathf.Lerp(0.18f, 0.72f, dayK);
+            we.Environment.FogLightColor = new Color(0.12f, 0.16f, 0.24f).Lerp(new Color(0.62f, 0.74f, 0.86f), dayK).Lerp(new Color(0.82f, 0.56f, 0.38f), goldenK * 0.45f);
+        }
+    }
+
+    private void ApplyEnvFog(float density01)
+    {
+        string tag = density01 < 0.25f ? "CLEAR" : (density01 < 0.6f ? "HAZY" : "HEAVY SEA FOG");
+        if (_lblFogDensity != null) _lblFogDensity.Text = $"FOG DENSITY: {tag} ({density01 * 100f:0}%)";
+        Node scene = Terrain?.GetParent() ?? GetTree()?.CurrentScene;
+        if (scene == null) return;
+        foreach (Node ch in scene.GetChildren())
+        {
+            if (ch is WorldEnvironment we && we.Environment != null)
+            {
+                we.Environment.FogEnabled = density01 > 0.01f;
+                we.Environment.FogDensity = Mathf.Lerp(0.000005f, 0.00038f, density01 * density01);
+                break;
+            }
+        }
+    }
+
+    private void ApplyEnvWind(float windMs)
+    {
+        if (_lblSeaWind != null) _lblSeaWind.Text = $"WIND / SEA STATE: {windMs:0} m/s";
+        Wind.Speed = windMs;
+        Terrain?.Forest?.ApplyWind();
+        var oc = FindOceanNode();
+        if (oc != null)
+            oc.Fft.WindSpeed = windMs;
+    }
+
+    private void OpenMapReadinessCheck()
+    {
+        if (_validatePopup == null)
+        {
+            _validatePopup = new PanelContainer
+            {
+                Name = "MapReadinessPopup",
+                MouseFilter = MouseFilterEnum.Stop,
+                ZIndex = 88,
+            };
+            _validatePopup.SetAnchorsAndOffsetsPreset(LayoutPreset.Center);
+            _validatePopup.CustomMinimumSize = new Vector2(480, 340);
+            _validatePopup.AddThemeStyleboxOverride("panel", S.PanelBox(S.HealthGood, S.PanelBgDeep, 6, 14));
+
+            var col = new VBoxContainer();
+            col.AddThemeConstantOverride("separation", 8);
+            _validatePopup.AddChild(col);
+
+            var hdr = new HBoxContainer();
+            var t = S.MakeLabel("MAP READINESS VALIDATOR", 13, S.HealthGood);
+            t.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            hdr.AddChild(t);
+            var close = S.MakeButton("CLOSE", S.TextMuted);
+            close.Pressed += () => _validatePopup.Visible = false;
+            hdr.AddChild(close);
+            col.AddChild(hdr);
+            col.AddChild(S.MakeDivider());
+
+            var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+            _validateListBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            _validateListBox.AddThemeConstantOverride("separation", 6);
+            scroll.AddChild(_validateListBox);
+            col.AddChild(scroll);
+            AddChild(_validatePopup);
+        }
+
+        for (int i = _validateListBox.GetChildCount() - 1; i >= 0; i--)
+            _validateListBox.GetChild(i).QueueFree();
+
+        Func<Vector2, float> heightAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
+        var issues = new List<(string Severity, string Message, Vector3? FocusPos)>();
+
+        // 1. Check land buildings for submersion or severe slope
+        int submerged = 0, steep = 0;
+        foreach (var b in Layout.Buildings)
+        {
+            if (b == null) continue;
+            var entry = IslandAssetCatalog.Resolve(b.AssetPath);
+            if (entry.Domain != PlacementDomain.Land) continue;
+            Vector2 p2 = new(b.Position.X, b.Position.Z);
+            float gh = heightAt(p2);
+            if (gh < 0.4f)
+            {
+                submerged++;
+                issues.Add(("FAIL", $"Submerged building: {entry.DisplayName} at ({p2.X:0}, {p2.Y:0}) is underwater ({gh:0.#} m).", new Vector3(p2.X, 0f, p2.Y)));
+                continue;
+            }
+            float h1 = heightAt(p2 + new Vector2(entry.HalfExtents.X, 0));
+            float h2 = heightAt(p2 - new Vector2(entry.HalfExtents.X, 0));
+            if (MathF.Abs(h1 - h2) > MathF.Max(5.5f, entry.FootprintSize.X * 0.30f))
+            {
+                steep++;
+                issues.Add(("WARN", $"Steep foundation: {entry.DisplayName} sits on a steep grade (Δ{MathF.Abs(h1 - h2):0.#} m).", new Vector3(p2.X, gh, p2.Y)));
+            }
+        }
+
+        // 2. Check Pier / Quay depth for naval ship draft (>= 7 m recommended for frigates/DDGs)
+        foreach (var net in Layout.Networks)
+        {
+            if (net == null || net.Points == null || net.Points.Count < 2) continue;
+            if (net.Kind == NetworkKind.PierQuay)
+            {
+                Vector3 tip = net.Points[^1];
+                float depth = -heightAt(new Vector2(tip.X, tip.Z));
+                if (depth < 7.0f)
+                    issues.Add(("WARN", $"Shallow pier tip ({depth:0.#} m): Frigates/DDGs need ≥ 7 m draft. Lower seabed with LOWER brush.", new Vector3(tip.X, 0f, tip.Z)));
+            }
+            else if (net.Kind == NetworkKind.Runway)
+            {
+                float len = 0f;
+                for (int i = 0; i < net.Points.Count - 1; i++)
+                    len += new Vector2(net.Points[i].X, net.Points[i].Z).DistanceTo(new Vector2(net.Points[i + 1].X, net.Points[i + 1].Z));
+                if (len < 420f)
+                {
+                    Vector3 mid = net.Points[0];
+                    issues.Add(("WARN", $"Short runway ({len:0} m): Jet fighters require ≥ 450 m runway length.", mid));
+                }
+            }
+        }
+
+        // 3. Check unlinked power substations / pylons if power infrastructure exists
+        int isolatedPower = 0;
+        foreach (var b in Layout.Buildings)
+        {
+            if (b == null) continue;
+            string id = IslandAssetCatalog.Resolve(b.AssetPath).Id;
+            if (BuildingCard.IsPowerAssetId(id) && CountPowerLinksAt(b.Position) == 0)
+            {
+                isolatedPower++;
+                if (isolatedPower <= 4)
+                    issues.Add(("INFO", $"Disconnected power node: {IslandAssetCatalog.Resolve(b.AssetPath).DisplayName} has 0 overhead wires.", b.Position));
+            }
+        }
+
+        if (issues.Count == 0)
+        {
+            var okLbl = S.MakeLabel("ALL CHECKS PASSED · Map is clean and gameplay-ready!", 12, S.HealthGood);
+            _validateListBox.AddChild(okLbl);
+        }
+        else
+        {
+            foreach (var (sev, msg, pos) in issues)
+            {
+                var row = new HBoxContainer();
+                row.AddThemeConstantOverride("separation", 8);
+                Color c = sev == "FAIL" ? S.Hostile : (sev == "WARN" ? S.Unknown : S.RouteCyan);
+                var badge = S.MakeLabel($"[{sev}]", 10, c);
+                badge.CustomMinimumSize = new Vector2(46, 0);
+                var lbl = S.MakeLabel(msg, 10, S.TextPrimary);
+                lbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                lbl.AutowrapMode = TextServer.AutowrapMode.Word;
+                row.AddChild(badge);
+                row.AddChild(lbl);
+                if (pos.HasValue)
+                {
+                    Vector3 target = pos.Value;
+                    var jump = S.MakeButton("JUMP", S.RouteCyan);
+                    jump.CustomMinimumSize = new Vector2(54, 24);
+                    jump.AddThemeFontSizeOverride("font_size", 10);
+                    jump.Pressed += () =>
+                    {
+                        if (Camera?.GetParent() is NavalWargame.CameraRig.RtsCamera rts)
+                            rts.SetView(target, Mathf.RadToDeg(rts.Yaw), 320f);
+                        _validatePopup.Visible = false;
+                    };
+                    row.AddChild(jump);
+                }
+                _validateListBox.AddChild(row);
+            }
+        }
+
+        _validatePopup.Visible = true;
+    }
+
     /// <summary>Positions the live 3D green/red ghost preview at <paramref name="worldPos"/> (for cursor &amp; capture look checks).</summary>
     public void SetGhostPreviewAt(Vector3 worldPos, float? yawDegOverride = null)
     {
@@ -948,9 +1649,14 @@ public partial class IslandMapEditorPanel : Control
             GhostYawDeg = SnapEngine.NormalizeYawDeg(yawDegOverride.Value);
 
         Func<Vector2, float> heightAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
-        string assetPath = ResolvePreviewAssetPath(ActiveTool);
+        string assetPath = ActiveTool.Kind == ToolKind.MoveBuilding && _movingBuilding != null
+            ? _movingBuilding.AssetPath
+            : ResolvePreviewAssetPath(ActiveTool);
         var entry = IslandAssetCatalog.Resolve(assetPath);
-        var check = SnapEngine.ValidatePlacement(entry, worldPos, GhostYawDeg, heightAt, Layout.Buildings, BuildSnapOptions());
+        IReadOnlyList<PlacedBuildingSpec> others = ActiveTool.Kind == ToolKind.MoveBuilding && _movingBuilding != null
+            ? Layout.Buildings.Where(x => x != null && x.Id != _movingBuilding.Id).ToList()
+            : Layout.Buildings;
+        var check = SnapEngine.ValidatePlacement(entry, worldPos, GhostYawDeg, heightAt, others, BuildSnapOptions());
 
         _lastGhostValid = check.valid;
         _lastGhostReason = check.reason;
@@ -1123,7 +1829,7 @@ public partial class IslandMapEditorPanel : Control
             return;
         }
 
-        if (ActiveTool.Kind is not (ToolKind.Asset or ToolKind.Stamp or ToolKind.SurfacePad)) return;
+        if (ActiveTool.Kind is not (ToolKind.Asset or ToolKind.Stamp or ToolKind.SurfacePad or ToolKind.MoveBuilding)) return;
 
         // Shift + Mouse Wheel Up/Down: smooth CCW / CW rotation without zooming the camera
         if (@event is InputEventMouseButton mb && mb.Pressed && mb.ShiftPressed
@@ -1186,6 +1892,25 @@ public partial class IslandMapEditorPanel : Control
                 GetViewport().SetInputAsHandled();
                 return;
             }
+            if (key.Keycode == Key.U && !key.CtrlPressed && !key.AltPressed)
+            {
+                ToggleRulerTool();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (key.Keycode == Key.I && !key.CtrlPressed && !key.AltPressed)
+            {
+                SelectTool(new PaletteItem { Id = "eyedropper", Label = "Eyedropper", Kind = ToolKind.Eyedropper, AccentColor = S.RouteCyan });
+                EmitStatus("EYEDROPPER: Click any building, surface pad, or road to copy its tool & rotation (or Alt+Click anytime).");
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (key.Keycode == Key.M && !key.CtrlPressed && !key.AltPressed && BuildingCard?.Visible == true && BuildingCard.SelectedBuilding != null)
+            {
+                BeginMoveBuilding(BuildingCard.SelectedBuilding);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
         }
 
         if (Camera == null || !GodotObject.IsInstanceValid(Camera)) return;
@@ -1229,6 +1954,26 @@ public partial class IslandMapEditorPanel : Control
                     if (_saveStampPopup == null || !_saveStampPopup.Visible)
                         UpdateStampSelectPreview(hit, mm.Position);
                 }
+                else if (ActiveTool.Kind == ToolKind.MoveBuilding)
+                {
+                    SetGhostPreviewAt(hit);
+                    PositionTooltipNear(mm.Position);
+                }
+                else if (ActiveTool.Kind == ToolKind.Eyedropper)
+                {
+                    ShowTooltip("EYEDROPPER · CLICK ANY BUILDING, PAD, OR ROAD TO SAMPLE", S.RouteCyan);
+                    PositionTooltipNear(mm.Position);
+                }
+                else if (ActiveTool.Kind == ToolKind.Ruler)
+                {
+                    if (!_rulerPinned)
+                        UpdateRulerPreview(hit, mm.Position);
+                }
+                else if (ActiveTool.Kind == ToolKind.LosPreview)
+                {
+                    ShowTooltip("RADAR LOS · CLICK ANY PEAK, RADAR, OR SAM SITE TO PROJECT 360° COVERAGE", S.HealthGood);
+                    PositionTooltipNear(mm.Position);
+                }
                 else if (ActiveTool.Kind is ToolKind.Asset or ToolKind.Stamp)
                 {
                     SetGhostPreviewAt(hit);
@@ -1271,6 +2016,14 @@ public partial class IslandMapEditorPanel : Control
             if (mb.ButtonIndex == MouseButton.Left && mb.Pressed)
             {
                 if (!TryRaycastTerrain(mb.Position, out Vector3 hit)) return;
+
+                // Alt + Left-Click anywhere acts as instant Eyedropper
+                if (mb.AltPressed || ActiveTool?.Kind == ToolKind.Eyedropper)
+                {
+                    if (SampleEyedropperAt(hit))
+                        GetViewport().SetInputAsHandled();
+                    return;
+                }
 
                 if (ActiveTool == null || ActiveTool.Kind == ToolKind.None)
                 {
@@ -1317,6 +2070,21 @@ public partial class IslandMapEditorPanel : Control
                 else if (ActiveTool.Kind == ToolKind.StampSelect)
                 {
                     HandleStampSelectClick(hit, mb.Position);
+                    GetViewport().SetInputAsHandled();
+                }
+                else if (ActiveTool.Kind == ToolKind.MoveBuilding)
+                {
+                    CommitMoveBuildingAt(hit);
+                    GetViewport().SetInputAsHandled();
+                }
+                else if (ActiveTool.Kind == ToolKind.Ruler)
+                {
+                    HandleRulerClick(hit, mb.Position);
+                    GetViewport().SetInputAsHandled();
+                }
+                else if (ActiveTool.Kind == ToolKind.LosPreview)
+                {
+                    ProjectRadarLosAt(hit);
                     GetViewport().SetInputAsHandled();
                 }
             }
@@ -2549,6 +3317,72 @@ public partial class IslandMapEditorPanel : Control
         scroll.AddChild(_cardGrid);
         rootCol.AddChild(scroll);
 
+        // 1b. Floating Top-Center Tactical Overlays & Map Authoring Bar
+        var ovPanel = new PanelContainer
+        {
+            Name = "IslandEditorOverlayBar",
+            MouseFilter = MouseFilterEnum.Stop,
+        };
+        ovPanel.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
+        ovPanel.OffsetLeft = -370;
+        ovPanel.OffsetRight = 370;
+        ovPanel.OffsetTop = 68;
+        ovPanel.OffsetBottom = 104;
+        ovPanel.AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 5, 5));
+        AddChild(ovPanel);
+
+        var ovCol = new VBoxContainer();
+        ovCol.AddThemeConstantOverride("separation", 3);
+        ovPanel.AddChild(ovCol);
+
+        var ovRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        ovRow.AddThemeConstantOverride("separation", 5);
+        ovRow.AddChild(S.MakeLabel("OVERLAYS:", 10, S.TextMuted));
+
+        _btnOverlayDepth = MakeStripButton("DEPTH", S.RouteCyan, ToggleBathymetryOverlay);
+        _btnOverlayDepth.CustomMinimumSize = new Vector2(64, 24);
+        _btnOverlayDepth.AddThemeFontSizeOverride("font_size", 10);
+        _btnOverlayDepth.TooltipText = "Bathymetry / Draft Depth: Red <5m shoals, Amber 5-12m amphib, Cyan 12-25m DDG, Navy >25m deep.";
+
+        _btnOverlayContour = MakeStripButton("CONTOUR", S.Unknown, ToggleContourOverlay);
+        _btnOverlayContour.CustomMinimumSize = new Vector2(72, 24);
+        _btnOverlayContour.AddThemeFontSizeOverride("font_size", 10);
+        _btnOverlayContour.TooltipText = "Topographic 20m/100m contour lines + vehicle slope passability (Green driveable, Amber steep, Red cliff).";
+
+        _btnOverlayLos = MakeStripButton("RADAR LOS", S.HealthGood, ToggleLosPreviewTool);
+        _btnOverlayLos.CustomMinimumSize = new Vector2(78, 24);
+        _btnOverlayLos.AddThemeFontSizeOverride("font_size", 10);
+        _btnOverlayLos.TooltipText = "Click any radar site, SAM battery, or mountain peak to project a 360° terrain-masked coverage fan.";
+
+        _btnEnvPreview = MakeStripButton("SKY / FX", S.Friendly, ToggleEnvPreviewPopup);
+        _btnEnvPreview.CustomMinimumSize = new Vector2(68, 24);
+        _btnEnvPreview.AddThemeFontSizeOverride("font_size", 10);
+        _btnEnvPreview.TooltipText = "Preview Time-of-Day (Dawn / Noon / Dusk / Night), Fog Density, and Wind / Sea State live.";
+
+        _btnBlankOcean = MakeStripButton("BLANK SEA", S.RouteCyan, RequestBlankOceanStart);
+        _btnBlankOcean.CustomMinimumSize = new Vector2(78, 24);
+        _btnBlankOcean.AddThemeFontSizeOverride("font_size", 10);
+        _btnBlankOcean.TooltipText = "Clear the map to open deep ocean so you can sculpt custom islands & atolls from scratch.";
+
+        _btnValidateMap = MakeStripButton("VALIDATE", S.HealthGood, OpenMapReadinessCheck);
+        _btnValidateMap.CustomMinimumSize = new Vector2(72, 24);
+        _btnValidateMap.AddThemeFontSizeOverride("font_size", 10);
+        _btnValidateMap.TooltipText = "Run a one-click gameplay readiness check (pier drafts, runway clearance, slopes & power).";
+
+        ovRow.AddChild(_btnOverlayDepth);
+        ovRow.AddChild(_btnOverlayContour);
+        ovRow.AddChild(_btnOverlayLos);
+        ovRow.AddChild(new VSeparator());
+        ovRow.AddChild(_btnEnvPreview);
+        ovRow.AddChild(_btnBlankOcean);
+        ovRow.AddChild(_btnValidateMap);
+        ovCol.AddChild(ovRow);
+
+        _overlayLegendLbl = S.MakeLabel("", 9, S.TextPrimary);
+        _overlayLegendLbl.HorizontalAlignment = HorizontalAlignment.Center;
+        _overlayLegendLbl.Visible = false;
+        ovCol.AddChild(_overlayLegendLbl);
+
         // 2. Compact Bottom Icon Strip (Toggles & Actions Only)
         var strip = new PanelContainer
         {
@@ -2581,6 +3415,8 @@ public partial class IslandMapEditorPanel : Control
         _btnFlatten.TooltipText = "Automatically grade a smooth flat pad under newly placed buildings and surface foundations.";
         _btnBulldoze = MakeStripButton("DELETE", S.Hostile, ToggleBulldoze);
         _btnBulldoze.TooltipText = "Click to delete buildings, roads, fences, pads or trees; hold LMB to sweep-delete in a radius.";
+        _btnRuler = MakeStripButton("RULER (U)", S.RouteCyan, ToggleRulerTool);
+        _btnRuler.TooltipText = "Measure distance (m & nm), true bearing, and elevation change between two points (shortcut: U).";
         _btnUndo = MakeStripButton("UNDO (Ctrl+Z)", S.TextPrimary, PerformUndo);
         _btnUndo.TooltipText = "Undo the last placement, deletion, or terrain brush stroke (Ctrl+Z).";
         _btnRedo = MakeStripButton("REDO (Ctrl+Y)", S.TextPrimary, PerformRedo);
@@ -2590,7 +3426,7 @@ public partial class IslandMapEditorPanel : Control
         var btnSaveLayout = MakeStripButton("SAVE LAYOUT", S.HealthGood, () => SaveLayout(), primary: true);
         btnSaveLayout.TooltipText = "Save this entire island layout (buildings, roads, surfaces & terrain edits) to JSON.";
 
-        foreach (var b in new[] { _btnSnap, _btnCurb, _btnAngle, _btnCurveMode, _btnFlip, _btnFlatten, _btnBulldoze, _btnUndo, _btnRedo, btnSaveStamp, btnSaveLayout })
+        foreach (var b in new[] { _btnSnap, _btnCurb, _btnAngle, _btnCurveMode, _btnFlip, _btnFlatten, _btnBulldoze, _btnRuler, _btnUndo, _btnRedo, btnSaveStamp, btnSaveLayout })
             stripRow.AddChild(b);
 
         // 3. Floating Cursor Tooltip (blocked reason / drag readout)
@@ -2623,6 +3459,7 @@ public partial class IslandMapEditorPanel : Control
             ShowBuildingCardFor(b);
             EmitStatus($"Rotated {IslandAssetCatalog.Resolve(b.AssetPath).DisplayName} to {newYaw:000}°.");
         };
+        BuildingCard.MoveBuildingRequested += BeginMoveBuilding;
         BuildingCard.CycleFactionRequested += b =>
         {
             if (b == null) return;
@@ -3046,6 +3883,10 @@ public partial class IslandMapEditorPanel : Control
         }
         StyleToggle(_btnFlatten, AutoFlattenEnabled, S.HealthGood);
         StyleToggle(_btnBulldoze, BulldozeMode, S.Hostile);
+        StyleToggle(_btnRuler, ActiveTool?.Kind == ToolKind.Ruler, S.RouteCyan);
+        StyleToggle(_btnOverlayDepth, BathymetryOverlayEnabled, S.RouteCyan);
+        StyleToggle(_btnOverlayContour, ContourOverlayEnabled, S.Unknown);
+        StyleToggle(_btnOverlayLos, ActiveTool?.Kind == ToolKind.LosPreview || (_losOverlayNode != null && GodotObject.IsInstanceValid(_losOverlayNode)), S.HealthGood);
 
         if (_btnUndo != null) _btnUndo.Disabled = !UndoStack.CanUndo;
         if (_btnRedo != null) _btnRedo.Disabled = !UndoStack.CanRedo;
