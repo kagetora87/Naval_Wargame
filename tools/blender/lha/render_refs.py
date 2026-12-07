@@ -58,6 +58,7 @@ SHOTS = {
     "w_ram_aft": ((-32.0, -142.0, 25.0), (-14.5, -126.0, 18.0), 45),
     "w_ciws_aft": ((30.0, -143.0, 21.0), (11.8, -127.2, 16.0), 45),
     "w_fwd_roof": ((-6.0, 36.0, 31.0), (12.5, 17.5, 25.5), 35),
+    "wh_doors": ((-22.0, 26.0, 27.0), (10.5, 15.5, 22.5), 35),
     "w_ciws_fwd": ((-22.0, 26.0, 46.0), (10.6, 5.2, 35.0), 45),
 }
 # mounts at their stowed heading (StowYaw in ships/mounts/lha/*.tres), as the game shows them

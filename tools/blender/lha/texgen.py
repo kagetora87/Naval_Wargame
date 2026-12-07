@@ -188,7 +188,7 @@ def paint_marks(alb, rough, mk, rgb):
 
 import sys as _s
 _s.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lhalib import (ELEV_S_Y, ELEV_P_Y, ELEV_HL, ELEV_X0, ELEV_X1, FD_HW, Y_FD0, Y_FD1, OPEN_HW, HANGAR_Z, OPEN_TOP)
+from lhalib import (ELEV_S_Y, ELEV_P_Y, ELEV_HL, ELEV_X0, ELEV_X1, FD_HW, Y_FD0, Y_FD1, Y_FD_AFT, OPEN_HW, HANGAR_Z, OPEN_TOP)
 
 # ------------------------------------------------------------------ paint sets (spec 5): mid neutral haze grey
 HULL = (128, 131, 133)                      # mid haze grey, neutral (critic r1: was too pale and blue)
@@ -302,7 +302,7 @@ SP = [(7.0, 96.0), (-7.5, 92.0), (7.0, 58.0), (-7.5, 58.0), (-7.5, 24.0), (-7.5,
 pt = np.zeros((H, W))
 for sx, sy in SP:
     pt = np.maximum(pt, rect(sx - 8.0, sx + 8.0, sy - 8.0, sy + 8.0))
-pt = np.maximum(pt, rect(-12.5, -6.5, -118.0, 120.0) * 0.6)
+pt = np.maximum(pt, rect(-12.5, -6.5, -117.0, 120.0) * 0.6)
 pt = blur(blur(pt, 10, axis=0), 10, axis=1) * (0.75 + 0.25 * fbm((H, W), (64, 8), 3))
 alb *= (1 - pt[..., None] * 0.2)
 # tie-down cups (2 m grid)
@@ -311,12 +311,12 @@ cup = np.clip((0.08 - td) * ppx, 0, 1)
 alb = alb * (1 - cup[..., None] * 0.5) + cup[..., None] * 0.5 * srgb((36, 38, 42)); h -= cup * 1.5
 
 white = np.zeros((H, W)); yellow = np.zeros((H, W)); red = np.zeros((H, W))
-yellow = np.maximum(yellow, rect(-9.95, -9.05, -124.0, 127.0))                       # tram line
+yellow = np.maximum(yellow, rect(-9.95, -9.05, -121.5, 127.0))                       # tram line (deck ends at Y_FD_AFT)
 yellow = np.maximum(yellow, rect(-17.5, -1.0, 126.2, 127.4))                         # bow bar
-white = np.maximum(white, rect(-1.15, -0.85, -124.0, 127.0) * (((Y + 124.0) % 6.0) < 3.0))   # foul line, dashed
+white = np.maximum(white, rect(-1.15, -0.85, -121.5, 127.0) * (((Y + 121.5) % 6.0) < 3.0))   # foul line, dashed
 # deck edge line
-de = 1 - rect(-FD_HW + 0.5, FD_HW - 0.5, Y_FD0 + 0.5, Y_FD1 - 0.5)
-white = np.maximum(white, (1 - rect(-FD_HW + 0.7, FD_HW - 0.7, Y_FD0 + 0.7, Y_FD1 - 0.7)) * (1 - de) * 0.9)
+de = 1 - rect(-FD_HW + 0.5, FD_HW - 0.5, Y_FD_AFT + 0.5, Y_FD1 - 0.5)
+white = np.maximum(white, (1 - rect(-FD_HW + 0.7, FD_HW - 0.7, Y_FD_AFT + 0.7, Y_FD1 - 0.7)) * (1 - de) * 0.9)
 # island foul box (2 m off the island's port face) and elevator cut-out outlines
 yellow = np.maximum(yellow, rect(6.35, 6.65, -47.0, 24.0))
 yellow = np.maximum(yellow, rect(6.35, 8.5, -47.15, -46.85)); yellow = np.maximum(yellow, rect(6.35, 9.5, 23.85, 24.15))

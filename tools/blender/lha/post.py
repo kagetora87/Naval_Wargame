@@ -3,6 +3,7 @@
 # boot top); smooth shading with hard edges by angle; small parts renamed Fine_*.
 import bpy, bmesh, math, json
 from mathutils import Vector
+Z_FD_ = 20.0
 from lhalib import (mat, HANGAR, HANGAR_Z, HANGAR_TOP, HIGHBAY_TOP, HIGHBAY_Y, OPEN_HW, OPEN_TOP, ELEV_S_Y, ELEV_P_Y, Y_STERN, Z_FAN, Z_GAL, Y_BHD)
 
 
@@ -96,6 +97,13 @@ def hull_rule(f, cur):
     return "M_Hull"
 
 
+# forward weapons house door openings into the interior (build_island WH_DOORS)
+isl = bpy.data.objects["Island"]
+WH = [(17.6, 1.3), (13.3, 1.3)]
+for i, (yc, hw) in enumerate(WH):
+    box_cut(isl, "wh_door_%d" % i, 9.0, 11.6, yc - hw, yc + hw, Z_FD_ - 0.1, 22.4)
+assign(isl, lambda f, cur: "M_Interior" if any(abs(f.calc_center_median().y - yc) < hw + 0.02 and 9.55 < f.calc_center_median().x < 11.65
+                                               and f.calc_center_median().z < 22.45 for yc, hw in WH) else cur)
 assign(hull, hull_rule)
 for nm in ("Stern_Galleries", "Sponson_Quarter_S"):
     assign(bpy.data.objects[nm], lambda f, cur: "M_Deck" if f.normal.z > 0.7 and cur == "M_Hull" else cur)

@@ -258,17 +258,44 @@ for y in (-36.0, -28.0, -6.0, 8.0):     # none under the numeral (Y -24.5..-18.5
     door(8.5, y, Z_FD, -1)                                                    # flight-deck level, port face
 for y in (-34.0, -14.0, 2.0):
     door(17.5, y, 24.0, 1)                                                    # starboard platforms
-door(9.5, 16.0, Z_FD, -1); door(10.0, -44.0, Z_FD, -1)
+door(10.0, -44.0, Z_FD, -1)            # (the forward house has sliding doors now)
 for y in (-31.0, -8.0, 1.0):                                                   # lockers / fire stations on the port face
     dt.box((8.3, y, Z_FD + 0.75), (0.4, 1.4, 1.5), "M_Super", bevel=0.05)
     dt.box((8.09, y, Z_FD + 1.2), (0.03, 0.5, 0.35), "M_Red")
 for y in (-38.2, -4.6, 7.6):                                                  # vertical cable / pipe runs
     for dy in (0.0, 0.25):
         dt.cyl((8.45, y + dy, Z_FD), (8.45, y + dy, 28.45), 0.06, "M_Super", seg=6, cap0=False, cap1=False)
-dt.box((9.48, 20.0, 21.6), (0.06, 4.2, 3.2), "M_FitDark")                     # roller-door recess, forward house
-for k in range(12):
-    dt.box((9.45, 20.0, 20.15 + k * 0.26), (0.04, 4.0, 0.05), "M_Fit")
 fine(dt.build(parent=ROOT))
+# ---- forward weapons house (ref9, Takeru 2026-12-07): a blast barrier across the roof between the RAM (forward)
+# and the ESSM, and two sliding doors on the port face into the house (openings cut in post.py). Doors are the
+# deploy group "WpnHouseDoor" (ModelRig X_Slide_*, fwd_m): the forward leaf slides forward, the aft leaf aft.
+WH_DOORS = ((17.6, 2.7), (13.3, -2.7))           # opening centre Y, slide (m, + = forward); openings 2.6 x 2.4 m
+bb = Part("WpnHouse_Barrier")
+yb0 = 18.05                                      # barrier face (ESSM swing reaches Y 17.81, RAM's 18.67)
+bb.box((13.5, yb0 + 0.05, 24.0 + 1.45), (7.0, 0.1, 2.9), "M_Super")
+for x in (10.4, 12.0, 13.5, 15.0, 16.6):                                       # stiffeners on the RAM side
+    bb.box((x, yb0 + 0.235, 25.45), (0.12, 0.29, 2.86), "M_Super")
+bb.box((13.5, yb0 + 0.12, 26.96), (7.1, 0.3, 0.08), "M_Super")                 # top flange
+for x in (10.4, 16.6):                                                         # raking back stays to the roof
+    bb.cyl((x, yb0 + 0.2, 26.2), (x, yb0 + 1.1, 24.02), 0.08, "M_Super", seg=8)
+bb.build(parent=ROOT)
+for k, (yc, slide) in enumerate(WH_DOORS, 1):
+    dr = Part("WpnHouse_Door_%d_Track" % k)
+    y0, y1 = (yc - 1.4, yc + 1.4 + slide) if slide > 0 else (yc - 1.4 + slide, yc + 1.4)
+    dr.cyl((9.36, y0, 22.62), (9.36, y1, 22.62), 0.05, "M_Fit", seg=8)          # top track
+    dr.box((9.45, yc, 22.55), (0.1, 3.0, 0.12), "M_Fit")                          # head frame
+    for dy in (-1.38, 1.38):
+        dr.box((9.45, yc + dy, 21.25), (0.1, 0.12, 2.6), "M_Fit")
+    fine(dr.build(parent=ROOT))
+    e = empty("WpnHouseDoor_Slide_%d" % k, (9.38, yc, 21.2), ROOT)
+    e["fwd_m"] = float(slide)
+    lf = Part("WpnHouseDoor_Leaf_%d" % k)
+    lf.box((9.38, yc, 21.2), (0.08, 2.75, 2.45), "M_Super")
+    lf.box((9.33, yc, 20.15), (0.03, 2.75, 0.32), "M_Yellow")                    # kick band
+    for dz in (-0.4, 0.4):
+        lf.box((9.33, yc, 21.2 + dz), (0.03, 2.6, 0.05), "M_Super")             # stiffener ribs
+    lf.box((9.31, yc - slide / abs(slide) * 1.15, 21.2), (0.05, 0.08, 0.5), "M_Metal")   # pull handle
+    lf.build(parent=e, pivot=(9.38, yc, 21.2))
 # horizontal pipe runs on hangers along the port face, above the emblem and above the doors (ref10)
 pr = Part("Island_PortPipes")
 NUM_GAP = (-25.0, -18.0)        # lower run breaks around the hull numeral (IslandStation -21.5 in lha_markings.tres)
