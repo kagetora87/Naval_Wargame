@@ -198,3 +198,9 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-06 | Editable hull numbers and names | Critic pass 1 (Fable) + fixes, PC capture pc2-pc3 | 6 |
 | 2026-12-06 | Editable hull numbers and names | Critic pass 2 (Fable) + fixes, PC capture pc4-pc5 | 6 |
 | 2026-12-06 | Editable hull numbers and names | Starboard lean: probe render, measured decal frames, marks laid on the plating, self-test lean/mirror checks, PC pc6-pc7 | 13 |
+| 2026-12-06 | Model LHA America class | Refs via Remote Control, Fable design spec | 18 |
+| 2026-12-06 | Model LHA America class | Blender build: hull, flight deck, island, hangar with working elevators/doors/cranes, weapons, radars, aircraft spot/lane empties; layout re-derived from broadside photos | 48 |
+| 2026-12-06 | Model LHA America class | Sweep check (46 clashes -> 0), new geom_check (coplanar, floating, underwater) + fixes | 24 |
+| 2026-12-06 | Model LHA America class | AO bake/far LOD/export (bake ~35 min), ModelRig lift/fwd/window slides, mount files, island numeral in markings, --lha capture/FPS modes | 40 |
+| 2026-12-06 | Model LHA America class | PC capture r1 via Remote Control (22 shots) | 12 |
+| 2026-12-06 | Model LHA America class | Critic pass 1 (Fable; 12 findings, 11 kept: hull ports/louvres, paint tone, island detail, elevator border, deck grime, truss, rafts, hangar colours, reversed capture cameras) + fixes | 30 |

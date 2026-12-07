@@ -145,9 +145,19 @@ def elevator(side, yc):
     # deep welded truss under the plate: six athwartships trusses 3.2 m deep at the hull side, 1.0 m outboard
     for k in range(6):
         y = yc - ELEV_HL + 0.5 + k * (2 * ELEV_HL - 1.0) / 5
-        xt = xin + s * 0.3                              # trusses butt into the carriage beam (no shared face)
-        pl.rings([[(xt, y - 0.2, Z_FD - 0.4), (xout - s * 0.2, y - 0.2, Z_FD - 0.4), (xout - s * 0.2, y - 0.2, Z_FD - 1.4), (xt, y - 0.2, Z_FD - 3.6)],
-                  [(xt, y + 0.2, Z_FD - 0.4), (xout - s * 0.2, y + 0.2, Z_FD - 0.4), (xout - s * 0.2, y + 0.2, Z_FD - 1.4), (xt, y + 0.2, Z_FD - 3.6)]][::s], "M_Fit")
+        # open welded truss (critic r1: read as a solid wedge): top chord, sloping bottom chord, posts and diagonals
+        xt = xin + s * 0.3
+        xo = xout - s * 0.2
+        pl.box(((xt + xo) / 2, y, Z_FD - 0.55), (abs(xo - xt), 0.35, 0.3), "M_Fit")
+        zb = lambda x: Z_FD - 3.6 + 2.2 * (x - xt) / (xo - xt)
+        pl.cyl((xt, y, zb(xt)), (xo, y, zb(xo)), 0.14, "M_Fit", seg=6)
+        n = 5
+        for i in range(n + 1):
+            x = xt + (xo - xt) * i / n
+            pl.cyl((x, y, zb(x)), (x, y, Z_FD - 0.6), 0.09, "M_Fit", seg=6)
+            if i < n:
+                x2 = xt + (xo - xt) * (i + 1) / n
+                pl.cyl((x, y, zb(x)), (x2, y, Z_FD - 0.6), 0.07, "M_Fit", seg=6)
     for t in (0.06, 0.45, 1.0):                     # fore-aft bottom chords, butted between the end trusses
         x = xin + (xout - s * 0.3 - xin) * t
         zb = Z_FD - 3.6 + (2.2) * t

@@ -35,11 +35,11 @@ def tinted(name, rgb, rough, metal=0.0):
     o.filepath_raw = os.path.join(TEX, name + "_orm.png"); o.file_format = 'PNG'; o.save()
     bpy.data.images.remove(o)
 
-for nm, rgb, r, m in (("black", (26, 26, 26), 0.8, 0.0), ("metal", (95, 95, 95), 0.4, 0.9), ("white", (215, 215, 210), 0.5, 0.0),
+for nm, rgb, r, m in (("black", (26, 26, 26), 0.8, 0.0), ("metal", (95, 95, 95), 0.4, 0.9), ("white", (200, 200, 195), 0.5, 0.0),
                       ("red", (175, 40, 35), 0.6, 0.0), ("fitdark", (60, 63, 66), 0.6, 0.0), ("interior", (90, 95, 98), 0.8, 0.0),
                       ("bronze", (150, 115, 60), 0.35, 1.0), ("vls", (92, 99, 110), 0.5, 0.1), ("exhaust", (28, 27, 26), 0.75, 0.3),
-                      ("rubber", (30, 30, 32), 0.8, 0.0), ("antifoul", (120, 38, 36), 0.7, 0.0), ("gunblack", (30, 30, 32), 0.4, 0.8), ("yellow", (205, 160, 40), 0.6, 0.0),
-                      ("raft", (220, 220, 214), 0.5, 0.0), ("light", (255, 240, 210), 0.5, 0.0)):
+                      ("rubber", (30, 30, 32), 0.8, 0.0), ("antifoul", (120, 38, 36), 0.7, 0.0), ("gunblack", (30, 30, 32), 0.4, 0.8), ("yellow", (176, 150, 60), 0.7, 0.0),
+                      ("raft", (196, 198, 194), 0.6, 0.0), ("light", (255, 240, 210), 0.5, 0.0)):
     tinted(nm, rgb, r, m)
 
 # material -> (texture set, normal set, uv mode, tile metres, alpha)

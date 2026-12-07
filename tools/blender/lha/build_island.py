@@ -244,6 +244,45 @@ for dy in (-1.3, 1.3):
 dome_on_drum((20.6, -45.0, 22.5), 1.5, drum_h=0.5)
 dm.build(parent=ROOT)
 
+# ---- island face detail (critic r1: blank slabs): port gallery at Z 24, flag-bridge window band, watertight
+# doors at each level, lockers, vertical cable/pipe runs, roller-door recess on the forward house
+dt = Part("Island_Details")
+dt.box((7.75, -16.0, 23.85), (1.5, 48.0, 0.3), "M_Super")                     # port gallery deck, Y -40..+8
+for y in np.arange(-39.0, 8.5, 4.0):                                          # raking brackets under it
+    dt.rings([[(7.0, y - 0.06, 23.7), (8.5, y - 0.06, 23.7), (8.5, y - 0.06, 22.6)],
+              [(7.0, y + 0.06, 23.7), (8.5, y + 0.06, 23.7), (8.5, y + 0.06, 22.6)]], "M_Super")
+for y in np.arange(-31.0, 7.0, 1.7):                                          # flag bridge / CIC window band
+    if abs(y + 12.0) < 1.2:
+        continue
+    dt.box((8.47, y, 26.6), (0.06, 1.1, 0.75), "M_Glass")
+    dt.box((8.46, y, 27.05), (0.1, 1.3, 0.08), "M_Super")                      # eyebrow
+def door(x, y, z, side):
+    """Watertight door on a fore-aft wall (side -1 = port face, +1 = starboard face): frame, leaf, dogs."""
+    dt.box((x + side * 0.03, y, z + 1.0), (0.06, 1.05, 2.0), "M_Fit")
+    dt.box((x + side * 0.07, y, z + 0.98), (0.04, 0.82, 1.75), "M_FitDark")
+    for dz in (0.5, 1.45):
+        dt.box((x + side * 0.1, y + 0.33, z + dz), (0.04, 0.12, 0.05), "M_Metal")
+for y in (-36.0, -21.0, -6.0, 8.0):
+    door(8.5, y, Z_FD, -1)                                                    # flight-deck level, port face
+for y in (-26.0, -2.0):
+    door(8.5, y, 24.0, -1)                                                    # gallery level
+for y in (-34.0, -14.0, 2.0):
+    door(17.5, y, 24.0, 1)                                                    # starboard platforms
+door(9.5, 16.0, Z_FD, -1); door(10.0, -44.0, Z_FD, -1)
+for y in (-24.0, -9.0, 1.0):                                                  # lockers / fire stations on the port face
+    dt.box((8.3, y, Z_FD + 0.75), (0.4, 1.4, 1.5), "M_Super", bevel=0.05)
+    dt.box((8.09, y, Z_FD + 1.2), (0.03, 0.5, 0.35), "M_Red")
+for y in (-38.2, -12.1, 7.6):                                                 # vertical cable / pipe runs
+    for dy in (0.0, 0.25):
+        dt.cyl((8.45, y + dy, Z_FD), (8.45, y + dy, 28.45), 0.06, "M_Super", seg=6, cap0=False, cap1=False)
+dt.box((9.48, 20.0, 21.6), (0.06, 4.2, 3.2), "M_FitDark")                     # roller-door recess, forward house
+for k in range(12):
+    dt.box((9.45, 20.0, 20.15 + k * 0.26), (0.04, 4.0, 0.05), "M_Fit")
+fine(dt.build(parent=ROOT))
+rd = Part("Island_GalleryRail")
+rail(rd, [(7.05, -40.0, 24.0), (7.05, 8.0, 24.0)])
+fine(rd.build(parent=ROOT))
+
 # ---- island rails (house roofs, bridge wings, starboard platforms) and ladders
 ir = Part("Island_Rails")
 rail(ir, [(9.6, 9.1, 24.0), (9.6, 22.0, 24.0), (11.5, 23.9, 24.0), (15.5, 23.9, 24.0), (17.4, 22.0, 24.0), (17.4, 9.1, 24.0)])

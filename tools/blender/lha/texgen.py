@@ -191,16 +191,16 @@ _s.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lhalib import (ELEV_S_Y, ELEV_P_Y, ELEV_HL, ELEV_X0, ELEV_X1, FD_HW, Y_FD0, Y_FD1, OPEN_HW, HANGAR_Z, OPEN_TOP)
 
 # ------------------------------------------------------------------ paint sets (spec 5): mid neutral haze grey
-HULL = (150, 156, 160)
-paint_set("paint", (152, 158, 162))
-paint_set("paintfit", (150, 156, 160), N=512, tile=2.4, seams=False)
-paint_set("radome", (214, 216, 212), N=512, tile=4.0, seams=False, rough0=0.4)
+HULL = (128, 131, 133)                      # mid haze grey, neutral (critic r1: was too pale and blue)
+paint_set("paint", (130, 133, 135))
+paint_set("paintfit", (128, 131, 133), N=512, tile=2.4, seams=False)
+paint_set("radome", (196, 196, 190), N=512, tile=4.0, seams=False, rough0=0.5)
 paint_set("array", (140, 146, 150), N=512, tile=1.6, seams=False, rough0=0.45)
 N = 512; ppu = N / 1.6
 yy, xx = np.mgrid[0:N, 0:N] / ppu
 lat = np.maximum(line_mask(yy, 0.1, 1.2, ppu), line_mask(xx, 0.8, 1.0, ppu) * 0.5)
 save("array_normal", normal_from_height(lat * 0.5 + fbm((N, N), (32, 32), 2) * 0.15, 2.0), srgb=False)
-paint_set("hangarwhite", (205, 208, 205), N=512, tile=4.0, seams=True, rough0=0.7)
+paint_set("hangarwhite", (186, 186, 180), N=512, tile=4.0, seams=True, rough0=0.7)
 paint_set("hangarover", (120, 125, 128), N=512, tile=4.0, seams=True, rough0=0.75)
 
 # island and gallery roofs: grey non-skid
@@ -210,10 +210,10 @@ save("deck_albedo", alb); save("deck_normal", normal_from_height(h, 3.0), srgb=F
 
 # hangar deck: dark grey non-skid with a tie-down cup grid (2 m), tile 8 m
 N = 1024; ppu = N / 8.0
-alb, h, rough, xx, yy = nonskid(N, N, ppu, base=(70, 74, 78), lanes=False)
+alb, h, rough, xx, yy = nonskid(N, N, ppu, base=(92, 94, 95), lanes=False)   # grey non-skid (critic r1: was navy)
 td = np.hypot(((xx + 1.0) % 2.0) - 1.0, ((yy + 1.0) % 2.0) - 1.0)
 cup = np.clip((0.09 - td) * ppu, 0, 1)
-alb = alb * (1 - cup[..., None] * 0.5) + cup[..., None] * 0.5 * srgb((214, 170, 48)); h -= cup * 1.5
+alb = alb * (1 - cup[..., None] * 0.5) + cup[..., None] * 0.5 * srgb((60, 62, 64)); h -= cup * 1.5
 scuff = np.clip(blur((rng.random((N, N)) > 0.9993).astype(float), 18, axis=0) * 25, 0, 1) * 0.2
 alb *= (1 - scuff[..., None])
 save("hangardeck_albedo", alb); save("hangardeck_normal", normal_from_height(h, 3.0), srgb=False); save("hangardeck_orm", orm(rough), srgb=False)
@@ -224,7 +224,7 @@ ppu_u = W / 8.0; ppu_v = H / 8.2
 vv, uu = np.mgrid[0:H, 0:W]
 zz = (H - 1 - vv) / ppu_v; ux = uu / ppu_u
 blot = fbm((H, W), (3, 3), 4)
-alb = np.ones((H, W, 3)) * srgb((205, 208, 205))
+alb = np.ones((H, W, 3)) * srgb((186, 186, 180))
 dado = (zz < 1.5).astype(float)
 alb = alb * (1 - dado[..., None]) + dado[..., None] * srgb((120, 125, 128))
 alb *= (1 + (blot - 0.5) * 0.05)[..., None]
@@ -248,9 +248,11 @@ alb, h, rough, _, _ = nonskid(H, W, ppx, base=(66, 70, 76), lanes=False)
 vv, uu = np.mgrid[0:H, 0:W]
 x = uu / ppx; y = (H - 1 - vv) / ppy
 d_edge = np.minimum.reduce([x, LX - x, y, LY - y])
-band = (d_edge < 0.6)
+band = (d_edge < 0.3)                        # thin, worn hazard border (critic r1: too thick and saturated)
 diag = (((x + y) / 0.6) % 2.0) < 1.0
-alb[band & diag] = srgb((170, 40, 36)); alb[band & ~diag] = srgb((214, 170, 48))
+fade = (0.55 + 0.25 * fbm((H, W), (16, 16), 3))[..., None]
+alb[band & diag] = (alb * (1 - fade) + fade * srgb((150, 60, 52)))[band & diag]
+alb[band & ~diag] = (alb * (1 - fade) + fade * srgb((180, 150, 70)))[band & ~diag]
 td = np.hypot(((x + 1.0) % 2.0) - 1.0, ((y + 1.0) % 2.0) - 1.0)
 cup = np.clip((0.08 - td) * ppx, 0, 1) * (~band)
 alb = alb * (1 - cup[..., None] * 0.6) + cup[..., None] * 0.6 * srgb((38, 40, 44)); h -= cup * 1.5
@@ -261,7 +263,7 @@ save("liftdeck_albedo", alb); save("liftdeck_normal", normal_from_height(h, 3.0)
 # u = x (-18..+18), v = y (stern -128.5 at the bottom .. bow +128.5 at the top), 1024 x 8192 (28 x 32 px/m)
 W, H = 1024, 8192
 ppx = W / (2 * FD_HW); ppy = H / (Y_FD1 - Y_FD0)
-alb, h, rough, _, _ = nonskid(H, W, ppx, base=(62, 66, 72), lanes=True)
+alb, h, rough, _, _ = nonskid(H, W, ppx, base=(70, 73, 76), lanes=True)
 vv, uu = np.mgrid[0:H, 0:W]
 X = uu / ppx - FD_HW
 Y = Y_FD1 - vv / ppy
@@ -284,11 +286,17 @@ def seg_mask(p0, p1, w):
 # heat-resistant pads (darker, smoother) under the aft port spots (ref2)
 pad = np.maximum.reduce([rect(-17.0, -1.0, -115.0, -81.0), rect(-17.0, -1.0, -81.0, -47.0) * 0.0, rect(-15.5, -1.0, 16.0, 32.0)])
 pad = np.maximum(pad, rect(-17.0, -1.0, -81.0, -70.0))
-alb = alb * (1 - pad[..., None]) + pad[..., None] * srgb((48, 52, 60)) * (1 + (fbm((H, W), (8, 64), 3) - 0.5) * 0.06)[..., None]
+pad = blur(blur(pad, 24, axis=0), 24, axis=1) * (0.7 + 0.3 * fbm((H, W), (8, 64), 3))   # soft-edged
+alb = alb * (1 - pad[..., None]) + pad[..., None] * srgb((56, 59, 63)) * (1 + (fbm((H, W), (8, 64), 3) - 0.5) * 0.06)[..., None]
 rough = rough * (1 - pad) + pad * 0.75
 # jet-blast streaks and tyre scuffs along the tram line, faint
 streak = np.clip(blur((rng.random((H, W)) > 0.9994).astype(float), 30, axis=0) * 30, 0, 1) * np.exp(-((X + 9.5) / 6.0) ** 2) * 0.25
 alb *= (1 - streak[..., None])
+# mottled repaint zones and exhaust/tyre staining (critic r1: deck too clean)
+mott = fbm((H, W), (6, 48), 5)
+alb *= (1 + (mott - 0.5) * 0.16)[..., None]
+stain = np.clip((fbm((H, W), (12, 96), 4) - 0.62) * 4, 0, 1) * 0.18
+alb *= (1 - stain[..., None])
 # tie-down cups (2 m grid)
 td = np.hypot(((X + 1.0) % 2.0) - 1.0, ((Y + 1.0) % 2.0) - 1.0)
 cup = np.clip((0.08 - td) * ppx, 0, 1)
@@ -314,12 +322,12 @@ SPOTS = [(7.0, 96.0), (-7.5, 92.0), (7.0, 58.0), (-7.5, 58.0), (-7.5, 24.0), (-7
 for n, (sx, sy) in enumerate(SPOTS):
     out = -1 if sx < 0 else 1
     half = 8.0 if out < 0 else 6.0
-    white = np.maximum(white, seg_mask((sx - half, sy), (sx + half, sy), 0.5) * ((X > -FD_HW + 1.0) & (X < 6.0 if out < 0 else X < FD_HW - 1.0)))
+    white = np.maximum(white, seg_mask((sx - half, sy), (sx + half, sy), 0.3) * ((X > -FD_HW + 1.0) & (X < 6.0 if out < 0 else X < FD_HW - 1.0)))
     a = math.radians(30)
     dx, dy = 7.0 * math.cos(a), 7.0 * math.sin(a)
-    white = np.maximum(white, seg_mask((sx + out * dx, sy - dy), (sx - out * dx, sy + dy), 0.4))
+    white = np.maximum(white, seg_mask((sx + out * dx, sy - dy), (sx - out * dx, sy + dy), 0.25))
     for k in (-1, 1):
-        white = np.maximum(white, rect(sx + out * 3.0 + k * 1.2 - 0.25, sx + out * 3.0 + k * 1.2 + 0.25, sy - 2.0, sy + 2.0))
+        white = np.maximum(white, rect(sx + out * 3.0 + k * 1.2 - 0.15, sx + out * 3.0 + k * 1.2 + 0.15, sy - 2.0, sy + 2.0))
     # spot numeral 2 m high beside the outboard end, top toward the bow
     m = text_mask(str(n + 1), 256)
     cy_px = (Y_FD1 - (sy + 3.2)) * ppy; cx_px = (sx + out * (half - 1.2) + FD_HW) * ppx
@@ -331,9 +339,9 @@ for y in np.arange(-110.0, 120.0, 25.0):
     red = np.maximum(red, rect(16.9, 17.6, y + 8, y + 8.7))
 wear = fbm((H, W), (16, 128), 3)
 for mk, rgb in ((yellow, (214, 170, 48)), (white, (226, 226, 222)), (red, (170, 40, 36))):
-    mk = mk * np.clip(0.82 + (wear - 0.5) * 0.9, 0, 1)
+    mk = mk * np.clip(0.7 + (wear - 0.5) * 1.0, 0, 1)                     # worn, fainter
     paint_marks(alb, rough, mk, rgb)
-save("flightdeck_albedo", alb); save("flightdeck_normal", normal_from_height(h, 3.0), srgb=False); save("flightdeck_orm", orm(rough), srgb=False)
+save("flightdeck_albedo", alb); save("flightdeck_normal", normal_from_height(h, 1.4), srgb=False); save("flightdeck_orm", orm(rough), srgb=False)
 del alb, h, rough, X, Y, white, yellow, red, wear, streak, td, cup
 
 # ------------------------------------------------------------------ hull sides: two rows (top = port, bow at left;
@@ -353,15 +361,14 @@ def side(starboard):
     alb = np.ones((Hh, W, 3)) * srgb(HULL) * (1 + (blot - 0.5) * 0.05)[..., None]
     h = (blot - 0.5) * 0.1
     # plate seams: strakes every 2.4 m, butts every 6 m; faint oil-canning between frames
-    sm = np.maximum(line_mask(z, 2.4, 2.0, ppu_v), line_mask(y, 6.0, 2.0, ppu_u))
-    h += sm * 0.3 + (np.cos(y / 0.6 * math.pi) * 0.5 + 0.5) * 0.05
+    # long horizontal strake seams every 2.4 m, butts only every 12 m and faint (critic r1: square tile grid)
+    sm = np.maximum(line_mask(z, 2.4, 2.0, ppu_v), line_mask(y, 12.0, 1.5, ppu_u) * 0.4)
+    h += sm * 0.3 + (np.cos(y / 0.6 * math.pi) * 0.5 + 0.5) * 0.03
     alb *= (1 - sm * 0.02)[..., None]
-    # small dark ports in rows (Z 10..16), scattered
     prng = np.random.default_rng(11 if starboard else 12)
-    for _ in range(70):
-        yc = prng.uniform(-110, 100); zc = prng.choice([11.2, 13.4, 15.0])
-        m = (np.abs(y - yc) < 0.5) & (np.abs(z - zc) < 0.75)
-        alb[m] = srgb((44, 48, 52)); h[m] -= 0.6
+    # shadow and run-off band under the flight-deck overhang and gallery (Z 15.5..18.8), soft-edged
+    sh = np.clip((z - 15.5) / 3.3, 0, 1) ** 1.5 * (0.75 + 0.25 * fbm((Hh, W), (2, 48), 3))
+    alb *= (1 - sh * 0.35)[..., None]
     # door outlines
     for _ in range(14):
         yc = prng.uniform(-110, 100); zc = prng.uniform(4, 9)
@@ -418,7 +425,10 @@ N = 256
 vv, uu = np.mgrid[0:N, 0:N] / N
 sl = (vv * 6) % 1.0
 h = np.where(sl < 0.75, sl / 0.75, (1 - sl) / 0.25)
-alb = np.ones((N, N, 3)) * srgb((40, 42, 46)) * (0.6 + 0.6 * h)[..., None]
+frame = np.maximum.reduce([uu < 0.06, uu > 0.94, vv < 0.06, vv > 0.94]).astype(float)
+alb = np.ones((N, N, 3)) * srgb((96, 99, 101)) * (0.75 + 0.35 * h)[..., None]
+alb = alb * (1 - frame[..., None]) + frame[..., None] * srgb((128, 131, 133))
+h = h * (1 - frame) + frame * 1.2
 save("louvre_albedo", alb); save("louvre_normal", normal_from_height(h, 6.0), srgb=False); save("louvre_orm", orm(np.full((N, N), 0.6), 0.2), srgb=False)
 N = 256
 vv, uu = np.mgrid[0:N, 0:N] / N

@@ -99,11 +99,11 @@ fine(nets.build(parent=ROOT, recalc=False))
 lr = Part("LifeRafts")
 for s in (-1, 1):
     for y0, y1 in runs(s, -118.0, 100.0):
-        for yg in np.arange(y0 + 3.0, y1 - 6.0, 13.0):
-            lr.box((s * 19.75, yg + 3.1, 18.25), (0.12, 6.6, 0.12), "M_Fit")
-            for k in range(4):
-                c = Vector((s * 19.95, yg + 0.8 + 1.6 * k, 18.6))
-                lr.lathe([(0.0, -0.72), (0.2, -0.68), (0.29, -0.55), (0.3, -0.3), (0.3, 0.3), (0.29, 0.55), (0.2, 0.68), (0.0, 0.72)],
+        for yg in np.arange(y0 + 2.0, y1 - 8.5, 9.0):          # near-continuous rows of 6 (ref8, ref9)
+            lr.box((s * 19.75, yg + 4.1, 18.3), (0.12, 8.6, 0.12), "M_Fit")
+            for k in range(6):
+                c = Vector((s * 19.93, yg + 0.75 + 1.35 * k, 18.6))
+                lr.lathe([(0.0, -0.6), (0.17, -0.57), (0.25, -0.46), (0.26, -0.25), (0.26, 0.25), (0.25, 0.46), (0.17, 0.57), (0.0, 0.6)],
                          c, "M_Raft", seg=10, axis='Y')
 lr.build(parent=ROOT)
 
