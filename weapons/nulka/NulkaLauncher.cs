@@ -17,6 +17,7 @@ namespace NavalWargame.Weapons.Nulka;
 /// </summary>
 public partial class NulkaLauncher : Node, IDefence
 {
+    public static readonly List<NulkaLauncher> All = new();
     public Ship Ship { get; set; }
     public Node World;
     public NulkaSettings Settings => _settings ??= NulkaSettings.Load();
@@ -56,6 +57,7 @@ public partial class NulkaLauncher : Node, IDefence
 
     public override void _Ready()
     {
+        if (!All.Contains(this)) All.Add(this);
         _rng.Randomize();
         Ship ??= GetParent() as Ship;
         World ??= Ship?.GetParent() ?? GetTree()?.CurrentScene;
@@ -156,14 +158,21 @@ public partial class NulkaLauncher : Node, IDefence
         : 0f;
     public bool CanEngage(Track t) => Ready > 0 && Susceptible(t.Threat);
 
+    public override void _ExitTree()
+    {
+        All.Remove(this);
+    }
+
     public override void _Process(double delta)
     {
         float dt = (float)delta;
         if (dt <= 0f || Ship == null || !IsInstanceValid(Ship) || Ship.Sunk) return;
         Now += dt;
 
-        // 1. Automatic threat response via ThreatPicture (respecting UnitDoctrine if active)
-        if (Enabled && Ready > 0 && Picture != null)
+        // 1. Automatic threat response via ThreatPicture (respecting {X}Q IWC NFU designation & UnitDoctrine)
+        var cwc = WarfareCommanderState.ForSide(Ship.Side);
+        bool nfuCleared = (cwc.NfuPrimary == null && cwc.NfuSecondary == null) || cwc.ResolveActiveNfu() == Ship;
+        if (Enabled && nfuCleared && Ready > 0 && Picture != null)
         {
             var s = Settings;
             var doc = Ship?.GetNodeOrNull<ShipDoctrineController>("UnitDoctrine");

@@ -318,6 +318,35 @@ public partial class TacticalHud : CanvasLayer
             _scarBoxMode = true;
             GD.Print("_Z SCC: Left-click and drag on the map to define the SCAR Mission Zone.");
         };
+        WarfareCommander.OpenAtoBoardRequested += () =>
+        {
+            if (AtoBoard != null)
+            {
+                AtoBoard.Visible = true;
+                AtoBoard.RefreshNow();
+            }
+        };
+        WarfareCommander.OpenFirePlannerRequested += () =>
+        {
+            if (SelectedOwnAircraft != null && IsInstanceValid(SelectedOwnAircraft))
+            {
+                Planner?.OpenAircraft(SelectedOwnAircraft, SelectedTrack);
+                return;
+            }
+            int side = VisionRules.Load().PlayerSide;
+            var cwc = Weapons.Doctrine.WarfareCommanderState.ForSide(side);
+            Ship shooter = SelectedOwnShip != null && IsInstanceValid(SelectedOwnShip) && !SelectedOwnShip.Sunk
+                ? SelectedOwnShip
+                : cwc.GetTlamShooters().FirstOrDefault(x => x.Ready > 0).Ship
+                  ?? cwc.ResolveActiveAsuwShooter()
+                  ?? cwc.Flagship
+                  ?? cwc.GetFriendlyShips().FirstOrDefault();
+            if (shooter != null)
+            {
+                SelectOwnShip(shooter);
+                Planner?.Open(shooter, SelectedTrack);
+            }
+        };
         WarfareCommander.StatusMessage += msg =>
         {
             if (!string.IsNullOrEmpty(msg)) GD.Print(msg);
@@ -326,17 +355,40 @@ public partial class TacticalHud : CanvasLayer
 
         var cwcBtn = S.MakeButton("CWC", S.RouteCyan);
         cwcBtn.Name = "CwcToggleBtn";
-        cwcBtn.TooltipText = "Warfare Commander Menu (_B / _W / _Z) [F5]";
+        cwcBtn.TooltipText = "Warfare Commander Menu (CWC / AMDC / SCC / IWC / STWC) [F5]";
         cwcBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
         cwcBtn.Position = new Vector2(586f, 10f);
         cwcBtn.CustomMinimumSize = new Vector2(58f, 26f);
         cwcBtn.Pressed += () => WarfareCommander.ToggleMenu();
         AddChild(cwcBtn);
 
+        var act054Btn = S.MakeButton("054B: PASSIVE", S.TextMuted);
+        act054Btn.Name = "Activate054bDebugBtn";
+        act054Btn.TooltipText = "Debug: Toggle hostile Type 054B (Jiangkai III) offensive anti-ship attack authorization";
+        act054Btn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        act054Btn.Position = new Vector2(650f, 10f);
+        act054Btn.CustomMinimumSize = new Vector2(112f, 26f);
+        act054Btn.Pressed += () =>
+        {
+            var redCwc = Weapons.Doctrine.WarfareCommanderState.ForSide(1);
+            bool nowActive = redCwc.AsuwWeaponsPolicy == Weapons.Doctrine.RoeState.WeaponsHold;
+            redCwc.AsuwWeaponsPolicy = nowActive ? Weapons.Doctrine.RoeState.WeaponsFree : Weapons.Doctrine.RoeState.WeaponsHold;
+            redCwc.StrikePolicy = Weapons.Doctrine.StrikeReleasePolicy.StrikeHold; // Strictly anti-ship only, never land-attack
+            act054Btn.Text = nowActive ? "054B: ACTIVE!" : "054B: PASSIVE";
+            act054Btn.AddThemeStyleboxOverride("normal", S.ButtonBox(nowActive ? S.Hostile : S.TextMuted, nowActive));
+            FlashTrafficBanner?.PushMessage(
+                "DEBUG · HOSTILE TYPE 054B JIANGKAI III",
+                nowActive
+                    ? "PLAN Luohe (FFG-545) ACTIVATED — authorized to launch YJ-83J anti-ship attacks if it detects your task force."
+                    : "PLAN Luohe (FFG-545) set back to PASSIVE (ASuW Weapons Hold).",
+                nowActive ? World.Missions.FlashSeverity.Warning : World.Missions.FlashSeverity.Info);
+        };
+        AddChild(act054Btn);
+
         _instructorToggleBtn = S.MakeButton("INSTRUCTOR", S.Unknown);
         _instructorToggleBtn.Name = "InstructorToggleBtn";
         _instructorToggleBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        _instructorToggleBtn.Position = new Vector2(650f, 10f);
+        _instructorToggleBtn.Position = new Vector2(768f, 10f);
         _instructorToggleBtn.CustomMinimumSize = new Vector2(96f, 26f);
         _instructorToggleBtn.Visible = World.Campaign.CampaignRules.Load().Mode == World.Campaign.CampaignMode.RealisticTraining;
         _instructorToggleBtn.Pressed += () =>

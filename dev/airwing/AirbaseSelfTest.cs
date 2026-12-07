@@ -773,6 +773,17 @@ public static class AirbaseSelfTest
         int emconUpdated = cwc.ApplyFleetEmcon(Sensors.Emcon.EmconState.Alpha);
         Check(emconUpdated >= 3 && Sensors.Emcon.EmconController.Find(ddg1)?.State == Sensors.Emcon.EmconState.Alpha,
             $"{cwc.Callsign('Q')} IWC: Fleet EMCON Alpha applied to {emconUpdated} friendly units");
+
+        // 12. Verify {X}P (STWC) hardness salvo table & Master Target List strike authorization gate
+        var testAirfield = new World.Theater.TheaterSite { Name = "Red Airfield North", Kind = World.TerrainGenerator.SiteKind.Base, Side = 1, Hp = 100f, MaxHp = 100f };
+        Check(Weapons.Doctrine.WarfareCommanderState.RecommendedStrikeSalvoSize(World.TerrainGenerator.SiteKind.Base) == 4
+              && Weapons.Doctrine.WarfareCommanderState.RecommendedStrikeSalvoSize(World.TerrainGenerator.SiteKind.Radar) == 2,
+            $"{cwc.Callsign('P')} STWC: Hardness salvo table scales by target kind (Base/Airfield=4, Radar=2)");
+        cwc.StrikePolicy = Weapons.Doctrine.StrikeReleasePolicy.AuthorizedOnly;
+        string deniedMsg = cwc.ExecuteTlamStrike(testAirfield);
+        Check(deniedMsg.Contains("not authorized", StringComparison.OrdinalIgnoreCase),
+            $"{cwc.Callsign('P')} STWC: AuthorizedOnly blocks unapproved target ({deniedMsg})");
+
         Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "P";
         Weapons.Doctrine.BdaTracker.ClearAll();
         Weapons.Doctrine.WarfareCommanderState.ClearAll();

@@ -132,7 +132,8 @@ public partial class ChaffLauncher : Node, IDefence
     public override void _Process(double delta)
     {
         Now += (float)delta;
-        if (Enabled && !_busy && Doctrine != null)
+        bool chaffAllowed = Ship == null || Weapons.Doctrine.WarfareCommanderState.ForSide(Ship.Side).FleetChaffPolicy == Weapons.Doctrine.ChaffPolicy.SelfDefense;
+        if (Enabled && chaffAllowed && !_busy && Doctrine != null)
         {
             var doc = Ship?.GetNodeOrNull<ShipDoctrineController>("UnitDoctrine");
             foreach (Track t in Picture.Tracks)

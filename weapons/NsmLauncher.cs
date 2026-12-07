@@ -187,6 +187,34 @@ public partial class NsmLauncher : Node
         }
     }
 
+    /// <summary>Launches a staggered TLAM / land-attack salvo along safe waypoints onto a fixed shore coordinate.</summary>
+    public void FireFixedSalvo(Vector3 targetPos, List<Vector3> doglegWaypoints, int count)
+    {
+        _ = FireFixedSalvoAsync(targetPos, doglegWaypoints, count);
+    }
+
+    private async Task FireFixedSalvoAsync(Vector3 targetPos, List<Vector3> doglegWaypoints, int count)
+    {
+        var route = new List<Vector3>();
+        if (doglegWaypoints != null) route.AddRange(doglegWaypoints);
+        route.Add(targetPos with { Y = 0f });
+
+        Vector3 start = Ship != null ? (Ship.GlobalPosition with { Y = 0f }) : Vector3.Zero;
+        Vector3 dir = ((targetPos with { Y = 0f }) - start).Normalized();
+        if (dir.LengthSquared() < 1e-4f) dir = Vector3.Forward;
+        float totalDist = start.DistanceTo(targetPos with { Y = 0f }) + 12000f;
+
+        for (int i = 0; i < count; i++)
+        {
+            if (!IsInstanceValid(this) || Ship == null || !IsInstanceValid(Ship) || Ship.Sunk) break;
+            var cell = NextCell();
+            if (cell == null) break;
+            _ = FireBol(cell, dir, Mathf.Max(totalDist - 15000f, 3000f), totalDist, route, seed: i * 19.7f);
+            if (i + 1 < count)
+                await ToSignal(GetTree().CreateTimer(1.6), SceneTreeTimer.SignalName.Timeout);
+        }
+    }
+
     public bool IsVls => Cells.Count > 0 && Cells[0].Launcher.StartsWith("VLS");
     public bool IsTomahawk => (WeaponSettings?.ShortName ?? "").Contains("Tomahawk", System.StringComparison.OrdinalIgnoreCase) || IsVls;
     public int ReadyCount

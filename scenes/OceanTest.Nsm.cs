@@ -25,67 +25,59 @@ public partial class OceanTest
         if (shooter.Rig == null) return;
         _nsm = new NsmLauncher { Ship = shooter, World = this, Name = "NsmLauncher" };
         AddChild(_nsm);
-        // Target: a second LCS 2, 5.5 km off the shooter's port beam, on a bearing with open water all the way.
-        Vector3 f = shooter.Forward, port = -f.Cross(Vector3.Up).Normalized();
-        Vector3 best = shooter.GlobalPosition + port * 5500f;
+        Ship flagship = _ships[0];
+        Vector3 f = flagship.Forward, port = -f.Cross(Vector3.Up).Normalized();
+        // Hostile PLAN Type 054B (Jiangkai III) frigate ~20 NM (~37 km) south of the Blue task force in open water.
+        // Starts passive (Side 1 ASuW = WeaponsHold) until activated via the "054B: PASSIVE/ACTIVE" debug button.
+        Vector3 best = flagship.GlobalPosition + new Vector3(0f, 0f, 37040f);
         float bestScore = float.MaxValue;
         for (int i = -6; i <= 6; i++)
         {
-            Vector3 d = port.Rotated(Vector3.Up, Mathf.DegToRad(i * 10f));
-            float worst = -999f;
-            for (float r = 200f; r <= 6000f; r += 100f)
-            {
-                Vector3 q = shooter.GlobalPosition + d * r;
-                worst = Mathf.Max(worst, _islands.HeightAt(new Vector2(q.X, q.Z)));
-            }
-            float score = (worst > -8f ? 1000f : 0f) + Mathf.Abs(i);
-            if (score < bestScore) { bestScore = score; best = shooter.GlobalPosition + d * 5500f; }
+            float ang = Mathf.DegToRad(i * 8f);
+            Vector3 d = new Vector3(Mathf.Sin(ang), 0f, Mathf.Cos(ang)); // Due south (+Z) ± 48 deg
+            Vector3 cand = flagship.GlobalPosition + d * 37040f;
+            float h = _islands.HeightAt(new Vector2(cand.X, cand.Z));
+            float score = (h > -8f ? 1000f : 0f) + Mathf.Abs(i);
+            if (score < bestScore) { bestScore = score; best = cand; }
         }
+        int enemySide = System.Environment.GetEnvironmentVariable("FOG_SIDES") == "0"
+            || (System.Environment.GetEnvironmentVariable("FOG_SIDES") != "1"
+                && OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--capture") || a.StartsWith("--fps") || a == "--flythrough")) ? 0 : 1;
         _nsmTarget = new Ship
         {
-            Name = "NsmTarget", Position = best, HeadingDeg = shooter.HeadingDeg + 150f, Length = 127.4f, Beam = 22f, Draft = 4.5f, Speed = 5f,
-            ModelPath = "res://assets/ships/lcs2/lcs2.gltf", Ocean = _ocean, Islands = _islands,
-            HullClassPath = "res://ships/hulls/lcs2/lcs2_hull.tres",
-            VisionPath = "res://ships/vision/classes/lcs2_vision.tres",
-            RadarPath = "res://sensors/radar/classes/lcs2_radar.tres",
-            Side = System.Environment.GetEnvironmentVariable("FOG_SIDES") == "0"
-                || (System.Environment.GetEnvironmentVariable("FOG_SIDES") != "1"
-                    && OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--capture") || a.StartsWith("--fps") || a == "--flythrough")) ? 0 : 1,
-            Metal = System.Environment.GetEnvironmentVariable("HOLE_METAL") == "steel" ? Weapons.Damage.HullMetal.Steel : Weapons.Damage.HullMetal.Aluminium,
+            Name = "PLAN Luohe (FFG-545 · Type 054B)",
+            Position = best,
+            HeadingDeg = 0f, // Steaming north toward the task force
+            Length = 147f,
+            Beam = 17.4f,
+            Draft = 5.3f,
+            Speed = 7.5f,
+            ModelPath = "res://assets/ships/type054b/type054b.gltf",
+            Ocean = _ocean,
+            Islands = _islands,
+            HullClassPath = "res://ships/hulls/placeholder_warship/placeholder_warship_hull.tres",
+            MobilityPath = "res://ships/mobility/ddg51_mobility.tres",
+            VisionPath = "res://ships/vision/classes/placeholder_warship_vision.tres",
+            RadarPath = "res://sensors/radar/classes/placeholder_warship_radar.tres",
+            Side = enemySide,
+            Metal = Weapons.Damage.HullMetal.Steel,
         };
         AddChild(_nsmTarget);
         _nsmTarget.Prewarm(20f);
         _wakes.AddShip(_nsmTarget);
-        GD.Print($"NSM target at {best} (path clear: {bestScore < 1000f})");
+        // Wire full Type 054B Jiangkai III combat suite (100mm gun, 32x HHQ-16B, Type 1130 CIWS, 24x HHQ-10, 8x YJ-83J, 48x chaff, 6x Yu-7)
+        Type054bWeaponSuite.Attach(_nsmTarget, this);
+        // Ensure Jiangkai III never executes land-attack strikes and starts passive until debug-activated
+        var redCwc = Weapons.Doctrine.WarfareCommanderState.ForSide(1);
+        redCwc.StrikePolicy = Weapons.Doctrine.StrikeReleasePolicy.StrikeHold;
+        redCwc.AsuwWeaponsPolicy = Weapons.Doctrine.RoeState.WeaponsHold;
+        GD.Print($"Threat Type 054B Jiangkai III spawned ~20 NM south at {best} (clear water: {bestScore < 1000f})");
 
-        // Secondary friendly test ship: LCS_Harpoon, offset ~1.4 km away from the main fleet on clear water,
-        // fitted with Harpoon active-radar missiles (reusing NSM rack/body visuals for now).
         bool interactive = !OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--capture") || a.StartsWith("--fps") || a == "--flythrough" || a == "--tree-clip");
         if (interactive)
         {
-            Vector3 stbd = f.Cross(Vector3.Up).Normalized();
-            Vector3 hPos = shooter.GlobalPosition + (-f * 900f + port * 1200f);
-            if (_islands.HeightAt(new Vector2(hPos.X, hPos.Z)) > -8f)
-                hPos = shooter.GlobalPosition + (-f * 900f + stbd * 1200f);
-            _harpoonShip = new Ship
-            {
-                Name = "LCS_Harpoon", Position = hPos, HeadingDeg = shooter.HeadingDeg, Length = 127.4f, Beam = 22f, Draft = 4.5f, Speed = 11f,
-                ModelPath = "res://assets/ships/lcs2/lcs2.gltf", Ocean = _ocean, Islands = _islands,
-                HullClassPath = "res://ships/hulls/lcs2/lcs2_hull.tres",
-                MobilityPath = "res://ships/mobility/lcs2_mobility.tres",
-                VisionPath = "res://ships/vision/classes/lcs2_vision.tres",
-                RadarPath = "res://sensors/radar/classes/lcs2_radar.tres",
-                Side = 0, Metal = Weapons.Damage.HullMetal.Aluminium,
-            };
-            AddChild(_harpoonShip);
-            _harpoonShip.Prewarm(20f);
-            _wakes.AddShip(_harpoonShip);
-            _harpoon = new NsmLauncher { Ship = _harpoonShip, World = this, WeaponSettings = NsmSettings.Harpoon, Name = "HarpoonLauncher" };
-            AddChild(_harpoon);
-            GD.Print($"LCS_Harpoon spawned at {hPos} with {NsmSettings.Harpoon.DisplayName}");
-
             // Friendly Boeing P-8A Poseidon MPA starting in a surface patrol box with 4 underwing AGM-84D Harpoons
-            Vector3 p8Center = shooter.GlobalPosition + f * 3500f + port * 2500f;
+            Vector3 p8Center = flagship.GlobalPosition + f * 3500f + port * 2500f;
             _p8 = new Aircraft.Aircraft
             {
                 Name = "P8_Poseidon",

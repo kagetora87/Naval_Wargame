@@ -155,10 +155,8 @@ public partial class OceanTest : Node3D
                 Name = "TacticalHud",
                 CameraRig = _rig,
                 FindNsmLauncher = sh => sh == null || !IsInstanceValid(sh) ? null
-                    : (Lcs2Index < _ships.Count && sh == _ships[Lcs2Index] && IsInstanceValid(_nsm)) ? _nsm
-                    : (sh == _harpoonShip && IsInstanceValid(_harpoon)) ? _harpoon
-                    : (sh == _virginiaSub && IsInstanceValid(_virginiaVls)) ? _virginiaVls
-                    : sh.GetNodeOrNull<Weapons.NsmLauncher>("NsmLauncher")
+                    : Weapons.NsmLauncher.All.FirstOrDefault(l => l != null && IsInstanceValid(l) && l.Ship == sh)
+                      ?? sh.GetNodeOrNull<Weapons.NsmLauncher>("NsmLauncher")
                       ?? sh.GetNodeOrNull<Weapons.NsmLauncher>("TomahawkVls")
                       ?? sh.GetChildren().OfType<Weapons.NsmLauncher>().FirstOrDefault(),
             };
@@ -167,8 +165,8 @@ public partial class OceanTest : Node3D
             _tacticalHud.MainMenuRequested += OpenPauseMenu;
             AddChild(_tacticalHud);
             _tacticalHud.ScenarioEditor.RegenerateMapRequested += RegenerateIslands;
-            if (_ships.Count > Lcs2Index)
-                _tacticalHud.SelectOwnShip(_ships[Lcs2Index]);
+            if (_ships.Count > 0)
+                _tacticalHud.SelectOwnShip(_ships[0]);
 
             BuildMainMenuAndStandaloneEditors();
 
@@ -1886,8 +1884,8 @@ public partial class OceanTest : Node3D
         if (_tacticalHud != null)
         {
             _tacticalHud.Visible = true;
-            if (_ships.Count > Lcs2Index)
-                _tacticalHud.SelectOwnShip(_ships[Lcs2Index]);
+            if (_ships.Count > 0)
+                _tacticalHud.SelectOwnShip(_ships[0]);
         }
         _rig?.SetView(new Vector3(-250, 0, 0), 205f, 900f);
         _music?.ResetScenarioState();

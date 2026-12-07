@@ -9,9 +9,39 @@ using NavalWargame.Sensors.Sonar;
 using NavalWargame.Ships;
 using NavalWargame.Ships.Ais;
 using NavalWargame.Ships.Orders;
+using NavalWargame.Weapons.Nulka;
 using NavalWargame.Weapons.Sm6;
+using NavalWargame.World.Theater;
+using NavalWargame.World;
 
 namespace NavalWargame.Weapons.Doctrine;
+
+/// <summary>Chaff countermeasure emission policy managed by {X}Q (IWC).</summary>
+public enum ChaffPolicy
+{
+    /// <summary>Ships hold all automatic chaff bursts.</summary>
+    Hold,
+    /// <summary>Ships automatically deploy chaff in self-defense per unit doctrine.</summary>
+    SelfDefense,
+}
+
+/// <summary>Strike release policy managed by {X}P (STWC).</summary>
+public enum StrikeReleasePolicy
+{
+    /// <summary>No automatic or batch strikes released.</summary>
+    StrikeHold,
+    /// <summary>Only targets explicitly authorized on the Master Target List (JIPTL) may be struck.</summary>
+    AuthorizedOnly,
+    /// <summary>Strike units may engage any hostile military shore target in range.</summary>
+    StrikeFree,
+}
+
+/// <summary>Collateral damage / no-strike constraint managed by {X}P (STWC).</summary>
+public enum CollateralPolicy
+{
+    StrictNoCivilians,
+    Relaxed,
+}
 
 /// <summary>Electronic Attack (EA / Jamming) policy managed by {X}Q (IWC).</summary>
 public enum ElectronicAttackPolicy
@@ -172,6 +202,21 @@ public sealed class WarfareCommanderState
     public EmconState FleetEmconState { get; set; } = EmconState.Delta;
     public ElectronicAttackPolicy EaPolicy { get; set; } = ElectronicAttackPolicy.SelfDefenseOnly;
     public AisMode FriendlyAisPolicy { get; set; } = AisMode.Dark;
+    /// <summary>Primary Nulka Firing Unit (NFU): fires Nulka decoys per doctrine until Winchester/lost.</summary>
+    public Ship NfuPrimary { get; set; }
+    /// <summary>Secondary Nulka Firing Unit (NFU): takes over if NfuPrimary is Winchester or lost.</summary>
+    public Ship NfuSecondary { get; set; }
+    /// <summary>Chaff policy: Hold (no auto chaff) or SelfDefense (auto chaff per doctrine).</summary>
+    public ChaffPolicy FleetChaffPolicy { get; set; } = ChaffPolicy.SelfDefense;
+
+    // ── {X}P (Papa — Strike Warfare Commander / STWC) ──
+    public Ship StwcPrimary { get; set; }
+    public Ship StwcAlternate { get; set; }
+    public StrikeReleasePolicy StrikePolicy { get; set; } = StrikeReleasePolicy.AuthorizedOnly;
+    public CollateralPolicy StrikeCollateral { get; set; } = CollateralPolicy.StrictNoCivilians;
+    public bool SynchronizedTotEnabled { get; set; } = false;
+    /// <summary>Authorized Master Target List (JIPTL) site keys (site.Name).</summary>
+    public readonly HashSet<string> AuthorizedStrikeSites = new(StringComparer.OrdinalIgnoreCase);
 
     // ── Winchester / Loss Alert State ──
     /// <summary>True when both designated Primary and Secondary AAD ships are Winchester or sunk and player action is needed.</summary>
@@ -179,7 +224,12 @@ public sealed class WarfareCommanderState
     private bool _aadAlertAcknowledged;
     private bool _defaultsSeeded;
 
-    public WarfareCommanderState(int side) => Side = side;
+    public WarfareCommanderState(int side)
+    {
+        Side = side;
+        // OpFor (Side 1) starts with ASuW Weapons Hold in sandbox until activated via debug or scenario script
+        if (side != 0) AsuwWeaponsPolicy = RoeState.WeaponsHold;
+    }
 
     public static bool IsAliveShip(Ship s) => s != null && GodotObject.IsInstanceValid(s) && !s.Sunk;
 
@@ -251,6 +301,17 @@ public sealed class WarfareCommanderState
             IwcPrimary = Flagship ?? ships[0];
         if (!IsAliveShip(IwcAlternate) && ships.Count > 1)
             IwcAlternate = ships.FirstOrDefault(s => s != IwcPrimary) ?? ships[0];
+
+        var nulkaShips = GetNulkaCapableShips();
+        if (!IsAliveShip(NfuPrimary) && nulkaShips.Count > 0)
+            NfuPrimary = nulkaShips[0];
+        if (!IsAliveShip(NfuSecondary) && nulkaShips.Count > 1)
+            NfuSecondary = nulkaShips[1];
+
+        if (!IsAliveShip(StwcPrimary))
+            StwcPrimary = Flagship ?? ships[0];
+        if (!IsAliveShip(StwcAlternate) && ships.Count > 1)
+            StwcAlternate = ships.FirstOrDefault(s => s != StwcPrimary) ?? ships[0];
 
         _defaultsSeeded = true;
     }
@@ -832,6 +893,46 @@ public sealed class WarfareCommanderState
         return null;
     }
 
+    public static NulkaLauncher FindNulkaLauncher(Ship s)
+    {
+        if (!IsAliveShip(s)) return null;
+        foreach (var l in NulkaLauncher.All)
+            if (l != null && GodotObject.IsInstanceValid(l) && l.Ship == s)
+                return l;
+        return null;
+    }
+
+    public static int GetNulkaReadyCount(Ship s) => FindNulkaLauncher(s)?.Ready ?? 0;
+
+    public List<Ship> GetNulkaCapableShips()
+    {
+        return GetFriendlyShips()
+            .Where(s => FindNulkaLauncher(s) != null)
+            .OrderByDescending(GetNulkaReadyCount)
+            .ToList();
+    }
+
+    /// <summary>Resolves the active Nulka Firing Unit (NFU): Primary while alive &amp; armed, else Secondary.</summary>
+    public Ship ResolveActiveNfu()
+    {
+        EnsureDefaults();
+        if (IsAliveShip(NfuPrimary) && GetNulkaReadyCount(NfuPrimary) > 0) return NfuPrimary;
+        if (IsAliveShip(NfuSecondary) && GetNulkaReadyCount(NfuSecondary) > 0) return NfuSecondary;
+        return null;
+    }
+
+    public void SetNfuPrimary(Ship s)
+    {
+        NfuPrimary = s;
+        if (NfuSecondary == s) NfuSecondary = null;
+    }
+
+    public void SetNfuSecondary(Ship s)
+    {
+        NfuSecondary = s;
+        if (NfuPrimary == s) NfuPrimary = null;
+    }
+
     /// <summary>Applies the {X}Q fleet-wide EMCON posture to all living friendly ships and aircraft.</summary>
     public int ApplyFleetEmcon(EmconState state)
     {
@@ -889,5 +990,122 @@ public sealed class WarfareCommanderState
             return a.Item4.CompareTo(b.Item4);
         });
         return list;
+    }
+
+    // ── {X}P (STWC) Helpers: Master Target List, Hardness Salvo Table & TLAM Execution ──
+
+    public Ship ResolveActiveStwc()
+    {
+        EnsureDefaults();
+        if (IsAliveShip(StwcPrimary)) return StwcPrimary;
+        if (IsAliveShip(StwcAlternate)) return StwcAlternate;
+        return null;
+    }
+
+    /// <summary>Returns all living friendly ships/submarines with an armed TLAM / Tomahawk VLS launcher.</summary>
+    public List<(Ship Ship, NsmLauncher Launcher, int Ready)> GetTlamShooters()
+    {
+        var list = new List<(Ship, NsmLauncher, int)>();
+        foreach (var l in NsmLauncher.All)
+        {
+            if (l == null || !GodotObject.IsInstanceValid(l) || !l.IsTomahawk) continue;
+            if (l.Ship == null || !IsAliveShip(l.Ship) || l.Ship.Side != Side) continue;
+            list.Add((l.Ship, l, l.ReadyCount));
+        }
+        list.Sort((a, b) => b.Item3.CompareTo(a.Item3));
+        return list;
+    }
+
+    /// <summary>Hardness-based TLAM salvo table for fixed shore targets.</summary>
+    public static int RecommendedStrikeSalvoSize(TerrainGenerator.SiteKind kind) => kind switch
+    {
+        TerrainGenerator.SiteKind.Base => 4,
+        TerrainGenerator.SiteKind.Shipyard => 3,
+        TerrainGenerator.SiteKind.Radar => 2,
+        TerrainGenerator.SiteKind.Missile => 2,
+        TerrainGenerator.SiteKind.Depot => 2,
+        TerrainGenerator.SiteKind.Pier => 2,
+        _ => 2,
+    };
+
+    public static string SiteBdaLabel(TheaterSite site)
+    {
+        if (site == null) return "UNKNOWN";
+        if (site.Operational01 <= 0.05f) return "DESTROYED";
+        if (site.Kind == TerrainGenerator.SiteKind.Base && site.Operational01 < 0.40f) return "CRATERED";
+        if (site.Operational01 < 0.65f) return $"DEGRADED {site.Operational01 * 100f:0}%";
+        return $"INTACT {site.Operational01 * 100f:0}%";
+    }
+
+    public static int SiteStrikePriority(TerrainGenerator.SiteKind kind) => kind switch
+    {
+        TerrainGenerator.SiteKind.Base => 0,
+        TerrainGenerator.SiteKind.Radar => 1,
+        TerrainGenerator.SiteKind.Missile => 2,
+        TerrainGenerator.SiteKind.Depot => 3,
+        TerrainGenerator.SiteKind.Shipyard => 4,
+        _ => 5,
+    };
+
+    /// <summary>Returns enemy shore sites from TheaterSiteRegistry sorted by strike priority then range from HVU.</summary>
+    public List<(TheaterSite Site, float RangeNm, bool Authorized, string Bda)> GetEnemyShoreTargets()
+    {
+        var list = new List<(TheaterSite, float, bool, string)>();
+        var reg = TheaterSiteRegistry.Current;
+        if (reg == null) return list;
+        Vector3 anchor = GetDefenseAnchor() ?? Vector3.Zero;
+
+        foreach (var s in reg.Sites)
+        {
+            if (s == null || s.Side == Side || s.Side < 0) continue;
+            float rngNm = (s.WorldPos with { Y = 0f }).DistanceTo(anchor) / NmToMeters;
+            list.Add((s, rngNm, AuthorizedStrikeSites.Contains(s.Name), SiteBdaLabel(s)));
+        }
+
+        list.Sort((a, b) =>
+        {
+            // Intact targets before destroyed targets, then strategic priority, then range
+            bool aDead = a.Item1.Operational01 <= 0.05f;
+            bool bDead = b.Item1.Operational01 <= 0.05f;
+            if (aDead != bDead) return aDead.CompareTo(bDead);
+            int pa = SiteStrikePriority(a.Item1.Kind);
+            int pb = SiteStrikePriority(b.Item1.Kind);
+            if (pa != pb) return pa.CompareTo(pb);
+            return a.Item2.CompareTo(b.Item2);
+        });
+        return list;
+    }
+
+    /// <summary>Launches a TLAM salvo from the best armed friendly shooter against a fixed shore target.</summary>
+    public string ExecuteTlamStrike(TheaterSite site, int salvoOverride = 0)
+    {
+        if (site == null) return "No target site selected.";
+        if (StrikePolicy == StrikeReleasePolicy.StrikeHold)
+            return $"{Callsign('P')} STWC: Strike Hold active — release denied.";
+        if (StrikePolicy == StrikeReleasePolicy.AuthorizedOnly && !AuthorizedStrikeSites.Contains(site.Name))
+            return $"{Callsign('P')} STWC: {site.Name} not authorized on Master Target List.";
+        if (site.Operational01 <= 0.05f)
+            return $"{Callsign('P')} STWC: {site.Name} already assessed DESTROYED.";
+
+        var shooters = GetTlamShooters();
+        foreach (var (ship, launcher, ready) in shooters)
+        {
+            if (ready <= 0) continue;
+            if (ship is Submarine sub && sub.CurrentDepthMeters > 60f)
+                continue; // Sub must be at shallow/periscope depth (<= 60 m) to launch VLS TLAM
+
+            float maxR = (launcher.WeaponSettings ?? NsmSettings.Default).MaxRange;
+            float dist = (ship.GlobalPosition with { Y = 0f }).DistanceTo(site.WorldPos with { Y = 0f });
+            if (dist > maxR) continue;
+
+            int count = Mathf.Min(salvoOverride > 0 ? salvoOverride : RecommendedStrikeSalvoSize(site.Kind), ready);
+            var wps = PlanSafeAntiShipWaypoints(ship, site.WorldPos);
+            launcher.FireFixedSalvo(site.WorldPos, wps, count);
+            return $"{Callsign('P')} STWC: {ship.Name} launching {count}x TLAM at {site.Name} ({dist / NmToMeters:0.1} NM).";
+        }
+
+        if (shooters.Any(x => x.Ship is Submarine sub && sub.CurrentDepthMeters > 60f && x.Ready > 0))
+            return $"{Callsign('P')} STWC: TLAM submarine too deep (> 60 m) — rise to shallow/periscope depth to launch.";
+        return $"{Callsign('P')} STWC: No armed TLAM shooter in range of {site.Name}.";
     }
 }
