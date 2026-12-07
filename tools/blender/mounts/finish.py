@@ -40,6 +40,7 @@ MATS = {
     "M_RivetCyl": ("mrivetcyl", "mrivetcyl", "explicit", None, False),
     "M_Radome": ("mradome", "mradome", "box", 2.4, False),
     "M_Flir": ("mflir", "mflir", "box", 1.0, False),
+    "M_Brass": ("mbrass", None, "box", 0.5, False),
 }
 
 
