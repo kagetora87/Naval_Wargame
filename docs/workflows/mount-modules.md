@@ -48,7 +48,10 @@ socketed mount's file: the socket's yaw already carries the stowed heading and l
 5. Godot: import twice, then `godot --headless --path . -- --mount-modules-selftest` (load, rename, kind limits,
    train 0.25 = starboard, elevation, live swap).
 6. Fit ships: replace the built-in mount with `socket(...)`, set the mount file's `StowYaw` to 0, rebuild the ship.
-7. PC capture: `-- --capture-mounts <tag>` (DDG in slot 0, ship stopped; a RAM and an ESSM are fitted on two extra
+7. PC capture (rule 14: in D:\Naval Wargame-deepseek, pictures stay on the PC and are pulled with read-only folder
+   access; after a checkout run `dotnet build` and import twice, since a command-line run does not rebuild C# and a
+   stale DLL loads the plain sandbox; the game writes to captures/, move them to captures/mounts/<tag>/):
+   `-- --capture-mounts <tag>` (DDG in slot 0, ship stopped; a RAM and an ESSM are fitted on two extra
    flight-deck sockets with `SwapMount`; shots a-c RAM like ref1/ref2, d-f ESSM, g-i Mk 38 like ref1/ref2/raised,
    j-l RTS, m live swap, n Nulka launchers). SHOTS picks shots.
 8. Up to 2 Fable critic passes on the PC pictures with the photos and spec; act as director.
