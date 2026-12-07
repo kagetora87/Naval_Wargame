@@ -196,9 +196,7 @@ mk = np.maximum(mk, band(np.abs(r - 0.5) < lw / 2))
 bx = np.abs(X + 6); bz = np.abs(Zm - 38)
 for xo in (-4.0, 4.0):
     mk = np.maximum(mk, band((np.abs(Zm - 35.0) < 0.5) & (np.abs(X - xo) < 1.5)))
-two = text_mask("2", 256)
-num = stamp(np.zeros((H, W)), two, (15.8 + 6.0) * ppu, (59.0 - 32) * ppu, int(4.4 * ppu), int(5.0 * ppu))
-mk = np.maximum(mk, num)
+# no deck number: the reference photos show none (docs/specs/hull_markings_design_spec.md); hull numbers are game decals
 mk = blur(mk, 1)
 chip = fbm((H, W), (128, 128), 3)
 mkv = mk * np.clip(0.85 + (chip - 0.5) * 0.8, 0, 1)
@@ -286,11 +284,7 @@ def side(starboard):
     rough = 0.55 + (blot - 0.5) * 0.1 + salt * 0.15 + st * 0.05 + wet * 0.1 + rust * 0.15 - rub * 0.1
     rough = rough * (1 - boot) + boot * 0.5
     rough = rough * (1 - under) + under * 0.65
-    cx = ((63.7 + 53.0) if starboard else (63.7 - 53.0)) * ppu_u
-    m = stamp(np.zeros((H, W)), two, cx, (9.5 - 5.9) * ppu_v, int(3.6 * ppu_u), int(4.2 * ppu_v))
-    shadow = np.roll(np.roll(m, 2, 0), 2, 1)
-    alb = alb * (1 - shadow[..., None] * 0.6) + shadow[..., None] * srgb((15, 15, 15)) * 0.6
-    alb = alb * (1 - m[..., None]) + m[..., None] * srgb((88, 90, 92))
+    # hull numbers are painted in game as decals from the ship registry (ships/markings/), not baked here
     for zc in (-60.5, 62.5):
         for k in range(5):
             tick = ((np.abs(zz - zc) < 0.15) & (np.abs(y - (-0.2 - k * 0.6)) < 0.08)).astype(float)

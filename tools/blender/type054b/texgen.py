@@ -295,14 +295,7 @@ def side(starboard):
     rough = 0.55 + (blot - 0.5) * 0.08 + salt * 0.12 + wet * 0.08
     rough = rough * (1 - boot) + boot * 0.45
     rough = rough * (1 - under) + under * 0.7
-    # "545": white block numerals 2.6 m high, 5.4 m wide, tops 1.0 m below the deck edge at Y 58,
-    # black drop shadow to the reader's lower right on both sides (+u and down in this map on both rows)
-    cu = ((58.0 - YS) if starboard else (YB - 58.0)) * ppu_u
-    zc = 7.42 - 1.0 - 1.3
-    m = stamp(np.zeros((H, W)), num, cu, (ZT - zc) * ppu_v, int(5.4 * ppu_u), int(2.6 * ppu_v))
-    shadow = np.clip(np.roll(np.roll(m, 5, 0), 5, 1) - m, 0, 1)
-    alb = alb * (1 - shadow[..., None] * 0.9) + shadow[..., None] * srgb((25, 25, 28)) * 0.9
-    alb = alb * (1 - m[..., None]) + m[..., None] * srgb((228, 228, 224))
+    # hull numbers are painted in game as decals from the ship registry (ships/markings/), not baked here
     for yc in (67.0, -71.5):                                               # draft marks
         for k in range(6):
             tick = ((np.abs(y - yc) < 0.15) & (np.abs(z - (-0.1 - k * 0.6)) < 0.08)).astype(float)

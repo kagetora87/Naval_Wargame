@@ -38,6 +38,9 @@ public partial class RtsCamera : Node3D
         Apply();
     }
 
+    /// <summary>Keeps the focus height set by SetView (close-up captures of things above the water).</summary>
+    public bool HoldFocusY;
+
     public void SetView(Vector3 focus, float yawDeg, float distance, float pitchDeg = float.NaN)
     {
         Focus = focus;
@@ -120,7 +123,7 @@ public partial class RtsCamera : Node3D
                 desiredFocusY = -UnderwaterFocusSub.CurrentDepthMeters * blend;
             }
         }
-        Focus.Y = Mathf.Lerp(Focus.Y, desiredFocusY, 1f - Mathf.Exp(-dt * 5f));
+        if (!HoldFocusY) Focus.Y = Mathf.Lerp(Focus.Y, desiredFocusY, 1f - Mathf.Exp(-dt * 5f));
         Apply();
     }
 

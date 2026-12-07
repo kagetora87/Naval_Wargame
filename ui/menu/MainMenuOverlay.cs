@@ -131,6 +131,11 @@ public partial class MainMenuOverlay : CanvasLayer
             HideMenu();
             OpenScenarioEditorRequested?.Invoke();
         });
+        AddMenuButton(col, "SHIP REGISTRY", S.Friendly, primary: false, () =>
+        {
+            GetNodeOrNull<Tactical.ShipRegistryPanel>("ShipRegistryPanel")?.QueueFree();
+            AddChild(new Tactical.ShipRegistryPanel());
+        });
 
         col.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
         col.AddChild(S.MakeDivider());

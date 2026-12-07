@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="NavyMarkingStyle" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/markings/NavyMarkingStyle.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Hull markings · US Navy style"
+NumberFont = "res://assets/fonts/markings/Saira-Variable.ttf"
+NumberWeight = 650.0
+NumberWidth = 112.0
+NumberGap = 0.16
+NameFont = "res://assets/fonts/markings/Archivo-Variable.ttf"
+NameWeight = 700.0
+NameWidth = 110.0
+NameGap = 0.15
+MainText = "E8EAE8"
+MainShadow = "1C1E21"
+MainShadowOffset = 0.06
+LowVisDarkText = "585C60"
+LowVisDarkEdge = "1E2023"
+LowVisDarkEdgeOffset = 0.03
+LowVisLightText = "B2B6B8"
+NameDarkText = "0E1012"
+Dull = 0.08
+Chipping = 0.05
+GritShow = 0.15
+LowVisPatchiness = 0.25
+PaintRoughness = 0.7

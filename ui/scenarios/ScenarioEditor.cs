@@ -1142,6 +1142,21 @@ public partial class ScenarioEditor : Control
             csEdit.TextChanged += txt => { u.Callsign = txt; SyncPlacedList(); };
             _unitFieldsBox.AddChild(LabeledRow("Callsign", csEdit));
 
+            var shipRecs = System.Linq.Enumerable.ToList(Ships.Markings.ShipRegistry.ForClass(ScenarioDefinition.NormalizeClassId(u.ClassId)));
+            if (shipRecs.Count > 0)
+            {
+                // Which ship from the registry (name and hull number painted on the hull).
+                var shipOpt = new OptionButton();
+                shipOpt.AddItem("Next free ship", 0);
+                for (int k = 0; k < shipRecs.Count; k++)
+                {
+                    shipOpt.AddItem(shipRecs[k].DisplayName, k + 1);
+                    if (string.Equals(shipRecs[k].Id, u.RegistryId, StringComparison.OrdinalIgnoreCase)) shipOpt.Select(k + 1);
+                }
+                shipOpt.ItemSelected += i => u.RegistryId = i == 0 ? "" : shipRecs[(int)i - 1].Id;
+                _unitFieldsBox.AddChild(LabeledRow("Ship", shipOpt));
+            }
+
             var hdgSpin = new SpinBox { MinValue = 0, MaxValue = 359, Step = 5, Value = u.HeadingDeg };
             hdgSpin.ValueChanged += v => u.HeadingDeg = (float)v;
             _unitFieldsBox.AddChild(LabeledRow("Heading (°)", hdgSpin));

@@ -49,6 +49,13 @@ public partial class Ship : Node3D
     /// <summary>Hull plating: steel edges glow when holed, aluminium (LCS 2) slumps and beads.</summary>
     [Export] public Weapons.Damage.HullMetal Metal = Weapons.Damage.HullMetal.Steel;
     public ModelRig Rig { get; private set; }
+    /// <summary>Ship database record to wear (res://ships/markings/ship_registry.json); empty = next free record of the class.</summary>
+    [Export] public string RegistryId = "";
+    /// <summary>Name and hull number from the ship database (null for ships without markings).</summary>
+    public Markings.ShipRecord Record { get; private set; }
+    public Markings.ShipMarkings Markings { get; private set; }
+    /// <summary>"USS MUSTIN (DDG-89)", or the node name when the ship has no record.</summary>
+    public string DisplayName => Record?.DisplayName ?? Name;
     /// <summary>Hull class file for the damage rules (res://ships/hulls/&lt;class&gt;/&lt;class&gt;_hull.tres); empty = visual damage only.</summary>
     [Export] public string HullClassPath = "";
     /// <summary>Damage state under the damage rules (null without a hull class).</summary>
@@ -317,6 +324,9 @@ public partial class Ship : Node3D
             AddChild(Rig);
             if (ModelPath.Contains("cargo_ship", System.StringComparison.OrdinalIgnoreCase))
                 CargoContainerStack.Attach(this, model);
+            string cls = ModelPath.GetBaseDir().GetFile();
+            Markings = Ships.Markings.ShipMarkings.Attach(this, model, cls);
+            if (Markings != null) ApplyRegistryRecord(Ships.Markings.ShipRegistry.Claim(this, cls));
         }
         else
             BuildVisual();
@@ -445,6 +455,14 @@ public partial class Ship : Node3D
     }
 
     public Vector3 Forward => -GlobalTransform.Basis.Z;
+
+    /// <summary>Wears a ship database record (repaints hull number and name). Use ShipRegistry.Assign to switch records.</summary>
+    public void ApplyRegistryRecord(Markings.ShipRecord rec)
+    {
+        Record = rec;
+        if (rec != null) RegistryId = rec.Id;
+        Markings?.SetRecord(rec);
+    }
 
     private string ResolveMountsDir()
     {

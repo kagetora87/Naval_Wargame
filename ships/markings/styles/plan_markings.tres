@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="NavyMarkingStyle" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/markings/NavyMarkingStyle.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Hull markings · PLA Navy style"
+NumberFont = "res://assets/fonts/markings/Saira-Variable.ttf"
+NumberWeight = 700.0
+NumberWidth = 85.0
+NumberGap = 0.12
+NameFont = "res://assets/fonts/markings/Saira-Variable.ttf"
+NameWeight = 700.0
+NameWidth = 100.0
+NameGap = 0.1
+MainText = "E6EAEC"
+MainShadow = "1C1F22"
+MainShadowOffset = 0.045
+LowVisDarkText = "585C60"
+LowVisDarkEdge = "1E2023"
+LowVisDarkEdgeOffset = 0.03
+LowVisLightText = "B2B6B8"
+NameDarkText = "1A1C1F"
+Dull = 0.02
+Chipping = 0.0
+GritShow = 0.0
+LowVisPatchiness = 0.1
+PaintRoughness = 0.7
