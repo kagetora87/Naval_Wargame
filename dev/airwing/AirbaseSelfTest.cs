@@ -789,6 +789,35 @@ public static class AirbaseSelfTest
         Check(deniedMsg.Contains("not authorized", StringComparison.OrdinalIgnoreCase),
             $"{cwc.Callsign('P')} STWC: AuthorizedOnly blocks unapproved target ({deniedMsg})");
 
+        // 13. Verify Maritime Strike Tomahawk (MST) vertical VLS launch pitches over cleanly and cruises at ~40 m without ocean impact
+        var tlamSet = ResourceLoader.Load<Weapons.NsmSettings>("res://weapons/tomahawk_settings.tres");
+        var mst = Weapons.Missile.Create(new Transform3D(Basis.LookingAt(Vector3.Up, Vector3.Forward), new Vector3(0f, 3f, 0f)));
+        mst.Name = "MST_SelfTest";
+        mst.Settings = tlamSet;
+        mst.LauncherShip = ddg1;
+        mst.LaunchSide = 0;
+        mst.BolDirection = Vector3.Forward;
+        mst.BolEnableDistance = 12000f;
+        mst.Waypoints.Add(new Vector3(0f, 0f, -45000f));
+        world.AddChild(mst);
+        float mstMinPostBoostY = float.MaxValue;
+        float mstPeakY = 0f;
+        for (int f = 0; f < 30; f++)
+        {
+            await WaitGame(tree, 0.5);
+            if (!GodotObject.IsInstanceValid(mst) || mst.IsQueuedForDeletion()) break;
+            if (mst.Phase != "tube")
+            {
+                mstPeakY = Mathf.Max(mstPeakY, mst.GlobalPosition.Y);
+                if (f >= 5) mstMinPostBoostY = Mathf.Min(mstMinPostBoostY, mst.GlobalPosition.Y);
+            }
+        }
+        bool mstAlive = GodotObject.IsInstanceValid(mst) && !mst.IsQueuedForDeletion();
+        float mstFinalY = mstAlive ? mst.GlobalPosition.Y : -1f;
+        Check(mstAlive && mstMinPostBoostY >= 28f && mstFinalY >= 32f && mstFinalY <= 52f,
+            $"MST vertical VLS launch survives pitch-over & settles cleanly to ~40 m cruise (peak={mstPeakY:0} m, post-boost min={mstMinPostBoostY:0} m, cruise={mstFinalY:0} m)");
+        if (GodotObject.IsInstanceValid(mst)) mst.QueueFree();
+
         Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "P";
         Weapons.Doctrine.BdaTracker.ClearAll();
         Weapons.Doctrine.WarfareCommanderState.ClearAll();
