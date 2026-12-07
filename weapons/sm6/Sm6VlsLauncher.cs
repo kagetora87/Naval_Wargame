@@ -17,9 +17,14 @@ namespace NavalWargame.Weapons.Sm6;
 /// </summary>
 public partial class Sm6VlsLauncher : Node, IDefence
 {
+    public static readonly List<Sm6VlsLauncher> All = new();
     public Ship Ship { get; set; }
     public Node World;
     public int CellCount = 24;
+    /// <summary>VLS cell empty prefix on the ship model (e.g. "VLS_Fwd_Cell_" on DDG-51, "VLS_Cell_" on Type 054B).</summary>
+    public string CellPrefix = "VLS_Fwd_Cell_";
+    /// <summary>Optional VLS lid prefix for rigged hinged lids (e.g. "VLS_Lid_" on Type 054B).</summary>
+    public string LidPrefix = "";
     public string SettingsPath = Sm6Settings.DefaultPath;
     public Sm6TargetMode TargetMode = Sm6TargetMode.AutoAllAir;
     /// <summary>When true, uses semi-active radar homing (SPG-62 terminal illuminators) instead of autonomous ARH.</summary>
@@ -51,6 +56,8 @@ public partial class Sm6VlsLauncher : Node, IDefence
     {
         public int Index;
         public Node3D Mouth;
+        public Node3D Lid;
+        public string CoverName;
         public bool Fired;
     }
 
@@ -72,6 +79,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
     private Sm6Settings _settings;
     private string _loadedPath;
     private float _cooldown;
+    private float _autoAirCheckTimer;
     private readonly RandomNumberGenerator _rng = new();
 
     public Sm6Settings Settings
@@ -94,14 +102,21 @@ public partial class Sm6VlsLauncher : Node, IDefence
 
     public override void _Ready()
     {
+        if (!All.Contains(this)) All.Add(this);
         _rng.Randomize();
         var model = Ship?.Rig?.Model;
         if (model != null)
         {
             for (int k = 1; k <= CellCount; k++)
             {
-                if (model.FindChild($"VLS_Fwd_Cell_{k:00}", true, false) is Node3D mouth)
-                    _cells.Add(new VlsCell { Index = k, Mouth = mouth });
+                if (model.FindChild($"{CellPrefix}{k:00}", true, false) is Node3D mouth)
+                {
+                    string coverName = !string.IsNullOrEmpty(LidPrefix) ? $"{LidPrefix}{k:00}" : "";
+                    var lid = !string.IsNullOrEmpty(coverName)
+                        ? model.FindChild(coverName, true, false) as Node3D
+                        : null;
+                    _cells.Add(new VlsCell { Index = k, Mouth = mouth, Lid = lid, CoverName = coverName });
+                }
             }
         }
         // Fallback if model has no named VLS empties
@@ -136,6 +151,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
 
     public override void _ExitTree()
     {
+        All.Remove(this);
         if (Ship != null)
         {
             RemoveShipRecords(_committedByShip, Ship);
@@ -160,9 +176,88 @@ public partial class Sm6VlsLauncher : Node, IDefence
         if (CecRules.Load().EnforceHorizonAndChannels)
         {
             StepEnforced(dt);
-            return;
         }
-        StepLegacy(dt);
+        else
+        {
+            StepLegacy(dt);
+        }
+        StepAutoAawAircraft(dt);
+    }
+
+    /// <summary>
+    /// Automatic AAW response governed by the side's _W (AMDC) Warfare Commander policy:
+    ///   - Weapons Hold / Tight / Free + allowed track dispositions (Hostile / Suspect / Unknown / Neutral)
+    ///   - Primary Area Air Defense ship fires exclusively until Winchester or lost -> automatic handoff to Secondary
+    ///   - Vital Area (VA) immediate self-defense override; CIEA area defense gating
+    /// </summary>
+    private void StepAutoAawAircraft(float dt)
+    {
+        var cwc = Doctrine.WarfareCommanderState.ForSide(Ship.Side);
+        cwc.ResolveActiveAadShooter(out _); // Keep Winchester/loss failover & alert state up to date
+
+        if (TargetMode == Sm6TargetMode.HoldFire || Ready <= 0 || _cooldown > 0f || Ship.VlsCadenceFactor <= 0.01f)
+            return;
+        _autoAirCheckTimer -= dt;
+        if (_autoAirCheckTimer > 0f) return;
+        _autoAirCheckTimer = 0.85f;
+
+        Vector3 anchor = cwc.GetDefenseAnchor() ?? Ship.GlobalPosition;
+
+        foreach (var t in TrackFiles.Of(Ship.Side))
+        {
+            if (t == null || t.Category != TrackCategory.Air) continue;
+            if (t.Echo?.Body is not Aircraft.Aircraft hostAc || !IsInstanceValid(hostAc)) continue;
+            if (hostAc.IsDestroyed || hostAc.IsOnGround || hostAc.Side == Ship.Side) continue;
+
+            if (!cwc.CanAutoEngageAirTrack(Ship, t, hostAc, out bool isVaSelfDefense)) continue;
+
+            float rangeFromMe = Ship.GlobalPosition.DistanceTo(hostAc.GlobalPosition);
+            if (rangeFromMe < MinRange || rangeFromMe > MaxRange) continue;
+
+            // Cap automatic missiles in flight per air track to 2
+            int inFlight = 0;
+            foreach (var m in Sm6Missile.All)
+                if (IsInstanceValid(m) && m.LaunchSide == Ship.Side && m.DirectTarget == hostAc) inFlight++;
+            if (inFlight >= 2) continue;
+
+            bool threatToProtected = isVaSelfDefense
+                ? IsAircraftHeadingToward(hostAc, Ship.GlobalPosition) || IsAircraftHeadingToward(hostAc, anchor)
+                : IsAircraftHeadingToward(hostAc, anchor) || IsAircraftHeadingToward(hostAc, Ship.GlobalPosition);
+
+            if (!threatToProtected && Ship.Formation != null)
+            {
+                foreach (var member in Ship.Formation.Stations.Keys)
+                {
+                    if (member != null && IsInstanceValid(member) && !member.Sunk && IsAircraftHeadingToward(hostAc, member.GlobalPosition))
+                    {
+                        threatToProtected = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!threatToProtected) continue;
+
+            var fired = FireAtAirTrack(t);
+            if (fired != null)
+            {
+                _cooldown = Settings.SalvoInterval / Mathf.Clamp(Ship.VlsCadenceFactor, 0.25f, 1f);
+                return;
+            }
+        }
+    }
+
+    private static bool IsAircraftHeadingToward(Aircraft.Aircraft ac, Vector3 shipPos)
+    {
+        Vector3 toShip = (shipPos - ac.GlobalPosition) with { Y = 0f };
+        float dist = toShip.Length();
+        if (dist <= 18000f) return true; // Inside close threat bubble
+        if (dist > 140000f) return false;
+        Vector3 dirToShip = toShip / dist;
+        Vector3 acVel = ac.Forward * ac.Speed;
+        float closing = acVel.Dot(dirToShip);
+        float cosAngle = ac.Forward.Dot(dirToShip);
+        return closing >= 25f && cosAngle >= 0.55f; // Heading within ~56 deg & closing
     }
 
     private void StepLegacy(float dt)
@@ -565,6 +660,11 @@ public partial class Sm6VlsLauncher : Node, IDefence
         cell.Fired = true;
         Ready--;
         Fired++;
+        if (!string.IsNullOrEmpty(cell.CoverName) && (Ship?.Rig == null || !Ship.Rig.SetCover(cell.CoverName, 1f)))
+        {
+            if (cell.Lid != null && IsInstanceValid(cell.Lid))
+                cell.Lid.RotateX(Mathf.DegToRad(90f));
+        }
 
         Vector3 mouthPos = cell.Mouth != null && IsInstanceValid(cell.Mouth)
             ? cell.Mouth.GlobalPosition
@@ -572,7 +672,8 @@ public partial class Sm6VlsLauncher : Node, IDefence
 
         SpawnMk41VlsLaunchFx(mouthPos);
 
-        var m = new Sm6Missile { Name = $"SM6_{Ship.Name}_{cell.Index:00}" };
+        string tag = (Settings.ShortName ?? "SM6").Replace(" ", "_");
+        var m = new Sm6Missile { Name = $"{tag}_{Ship.Name}_{cell.Index:00}" };
         float pk = threatTrack != null ? Pk(threatTrack) : Settings.PkAscm;
         // Initialize BEFORE AddChild so _Ready() has the real cell position, ThreatTrack, Settings & azimuth!
         m.Initialize(mouthPos, Ship, Settings, threatTrack, airTrack, pk, this, _rng.Randf(), SarhMode);

@@ -21,6 +21,7 @@ namespace NavalWargame.Weapons;
 /// </summary>
 public partial class NsmLauncher : Node
 {
+    public static readonly List<NsmLauncher> All = new();
     public Ship Ship;
     public Node World;
     /// <summary>Weapon settings for missiles fired from this launcher (NSM by default, or Harpoon).</summary>
@@ -45,6 +46,7 @@ public partial class NsmLauncher : Node
 
     public override void _Ready()
     {
+        if (!All.Contains(this)) All.Add(this);
         Node model = Ship?.Rig?.Model;
         if (model == null) return;
         string extLauncher = WeaponSettings?.LauncherModelPath ?? "";
@@ -98,6 +100,21 @@ public partial class NsmLauncher : Node
             return;
         }
 
+        // Type 054B / PLAN fixed quad box anti-ship missile launchers (YJ83_P_Muzzle_1..4, YJ83_S_Muzzle_1..4)
+        if (model.FindChild("YJ83_P_Muzzle_1", true, false) != null || model.FindChild("YJ83_S_Muzzle_1", true, false) != null)
+        {
+            foreach (string side in new[] { "YJ83_S", "YJ83_P" })
+                for (int k = 1; k <= 8; k++)
+                {
+                    if (model.FindChild($"{side}_Muzzle_{k}", true, false) is not Node3D mouth) break;
+                    var round = model.FindChild($"{side}_Round_{k}", true, false) as Node3D;
+                    var cover = model.FindChild($"{side}_Cover_{k}", true, false) as Node3D;
+                    Cells.Add(new Cell { Launcher = side, Index = k, Mouth = mouth, Round = round, Cover = cover, CoverRest = cover?.Basis ?? Basis.Identity });
+                }
+            GD.Print($"NsmLauncher ({WeaponSettings?.ShortName ?? "YJ-83J"} quad-box): {Cells.Count} cells on {Ship.Name}");
+            return;
+        }
+
         foreach (string side in new[] { "NSM_S", "NSM_P" })
             for (int k = 1; k <= 8; k++)
             {
@@ -107,6 +124,95 @@ public partial class NsmLauncher : Node
                 Cells.Add(new Cell { Launcher = side, Index = k, Mouth = mouth, Round = round, Cover = cover, CoverRest = cover?.Basis ?? Basis.Identity });
             }
         GD.Print($"NsmLauncher: {Cells.Count} cells on {Ship.Name}");
+    }
+
+    public override void _ExitTree()
+    {
+        All.Remove(this);
+    }
+
+    private float _autoAsuwTimer = 1.2f;
+    private readonly Dictionary<RadarTrack, double> _autoSalvoTimestamps = new();
+
+    public override void _Process(double delta)
+    {
+        if (Ship == null || !IsInstanceValid(Ship) || Ship.Sunk || Ship is Submarine || IsTomahawk || ReadyCount <= 0)
+            return;
+
+        _autoAsuwTimer -= (float)delta;
+        if (_autoAsuwTimer > 0f) return;
+        _autoAsuwTimer = 1.5f;
+
+        var cwc = Doctrine.WarfareCommanderState.ForSide(Ship.Side);
+        if (cwc.AsuwWeaponsPolicy == Doctrine.RoeState.WeaponsHold) return;
+
+        // Primary/Secondary ASuW firing unit exclusivity: only the active ASuW shooter fires automatically!
+        Ship activeAsuw = cwc.ResolveActiveAsuwShooter();
+        if (activeAsuw != null && activeAsuw != Ship) return;
+
+        float maxR = (WeaponSettings ?? NsmSettings.Default).MaxRange;
+        float minR = 4500f;
+
+        foreach (var t in TrackFiles.Of(Ship.Side))
+        {
+            if (!cwc.CanAutoEngageSurfaceTrack(t)) continue;
+            if (_autoSalvoTimestamps.TryGetValue(t, out double lastFire) && TrackFiles.Now - lastFire < 45.0)
+                continue;
+
+            Vector3 est = TrackFiles.EstimateNow(t) with { Y = 0f };
+            float dist = (Ship.GlobalPosition with { Y = 0f }).DistanceTo(est);
+            if (dist < minR || dist > maxR) continue;
+            if (!CanFire(t).Allowed) continue;
+
+            int wantSalvo = Mathf.Min(Doctrine.WarfareCommanderState.RecommendedAsuwSalvoSize(t), ReadyCount);
+            if (wantSalvo <= 0) continue;
+
+            var safeWps = cwc.PlanSafeAntiShipWaypoints(Ship, est);
+            _autoSalvoTimestamps[t] = TrackFiles.Now;
+            _ = FireAutoSalvoAsync(t, safeWps, wantSalvo);
+            return;
+        }
+    }
+
+    private async Task FireAutoSalvoAsync(RadarTrack track, List<Vector3> waypoints, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            if (!IsInstanceValid(this) || Ship == null || !IsInstanceValid(Ship) || Ship.Sunk) break;
+            var cell = NextCell();
+            if (cell == null) break;
+            _ = Fire(cell, track, waypoints, seed: i * 17.3f);
+            if (i + 1 < count)
+                await ToSignal(GetTree().CreateTimer(1.4), SceneTreeTimer.SignalName.Timeout);
+        }
+    }
+
+    /// <summary>Launches a staggered TLAM / land-attack salvo along safe waypoints onto a fixed shore coordinate.</summary>
+    public void FireFixedSalvo(Vector3 targetPos, List<Vector3> doglegWaypoints, int count)
+    {
+        _ = FireFixedSalvoAsync(targetPos, doglegWaypoints, count);
+    }
+
+    private async Task FireFixedSalvoAsync(Vector3 targetPos, List<Vector3> doglegWaypoints, int count)
+    {
+        var route = new List<Vector3>();
+        if (doglegWaypoints != null) route.AddRange(doglegWaypoints);
+        route.Add(targetPos with { Y = 0f });
+
+        Vector3 start = Ship != null ? (Ship.GlobalPosition with { Y = 0f }) : Vector3.Zero;
+        Vector3 dir = ((targetPos with { Y = 0f }) - start).Normalized();
+        if (dir.LengthSquared() < 1e-4f) dir = Vector3.Forward;
+        float totalDist = start.DistanceTo(targetPos with { Y = 0f }) + 12000f;
+
+        for (int i = 0; i < count; i++)
+        {
+            if (!IsInstanceValid(this) || Ship == null || !IsInstanceValid(Ship) || Ship.Sunk) break;
+            var cell = NextCell();
+            if (cell == null) break;
+            _ = FireBol(cell, dir, Mathf.Max(totalDist - 15000f, 3000f), totalDist, route, seed: i * 19.7f);
+            if (i + 1 < count)
+                await ToSignal(GetTree().CreateTimer(1.6), SceneTreeTimer.SignalName.Timeout);
+        }
     }
 
     public bool IsVls => Cells.Count > 0 && Cells[0].Launcher.StartsWith("VLS");
@@ -174,10 +280,19 @@ public partial class NsmLauncher : Node
         return n;
     }
 
-    /// <summary>Firing axis (world) of a cell: vertical up for VLS tubes, else from round base toward mouth.</summary>
+    /// <summary>Firing axis (world) of a cell: vertical up for VLS tubes, +15 deg outboard for YJ-83 fixed quad boxes, else round -> mouth.</summary>
     public static Vector3 Axis(Cell c)
     {
         if (c.Launcher.StartsWith("VLS")) return Vector3.Up;
+        if (c.Launcher.StartsWith("YJ83"))
+        {
+            // Type 054B crossed athwartships quad boxes: YJ83_P fires port (-X) at +15 deg, YJ83_S fires starboard (+X) at +15 deg
+            Basis b = c.Mouth.GlobalBasis.Orthonormalized();
+            float sign = c.Launcher.EndsWith("_P") ? -1f : 1f;
+            float elev = Mathf.DegToRad(15f);
+            Vector3 localDir = new Vector3(sign * Mathf.Cos(elev), Mathf.Sin(elev), 0f);
+            return (b * localDir).Normalized();
+        }
         Vector3 a = c.Round != null ? c.Mouth.GlobalPosition - c.Round.GlobalPosition : -c.Mouth.GlobalBasis.Z;
         return a.Normalized();
     }

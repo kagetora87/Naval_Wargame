@@ -438,8 +438,13 @@ mp38 = Part("Mk38_Pedestals")
 for bx, by in ((-8.2, -3.2), (8.2, -6.5)):
     mp38.lathe([(1.05, 0.0), (1.05, 0.55), (0.0, 0.55)], (bx, by, 6.25), "M_Super", seg=20)
 mp38.build(parent=ROOT)
-mk38("Mk38_P", (-8.2, -3.2, 6.8))
-mk38("Mk38_S", (8.2, -6.5, 6.8))
+# Mk 38 Mod 2 guns are swappable mount modules (tools/blender/mounts, kind mk38) fitted in game at these sockets,
+# stowed facing outboard; the old built-in mk38() above is kept only for reference.
+import sys as _sys, os as _os
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "mounts"))
+from mountlib import socket as _socket
+_socket("Mk38_P", (-8.2, -3.2, 6.8), "mk38", yaw=-90, parent=ROOT)
+_socket("Mk38_S", (8.2, -6.5, 6.8), "mk38", yaw=90, parent=ROOT)
 
 # ================================================================== forecastle gear: anchors, windlasses, chain, bollards, chocks
 fc = Part("Forecastle")

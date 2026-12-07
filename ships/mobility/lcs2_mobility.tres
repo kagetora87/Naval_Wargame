@@ -6,11 +6,11 @@
 script = ExtResource("1")
 DisplayName = "LCS 2 · Handling"
 TopSpeed = 44.0
-Acceleration = 0.486
-Deceleration = 0.486
-TurnCircle = 800.0
-RudderTime = 8.0
-TurnSpeedLoss = 0.3
+Acceleration = 0.75
+Deceleration = 0.85
+TurnCircle = 450.0
+RudderTime = 3.5
+TurnSpeedLoss = 0.25
 SeaStatePenaltyFrom = 7
 SpeedLossPerSeaState = 0.1
 TurnCircleGrowthPerSeaState = 0.1

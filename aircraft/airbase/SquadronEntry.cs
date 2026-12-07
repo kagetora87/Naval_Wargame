@@ -51,6 +51,15 @@ public sealed class SquadronEntry
     /// <summary>Locked Decision #2 takeoff weight sum (kg).</summary>
     public float TotalTakeoffWeightKg => Mathf.Max(0f, EmptyWeightKg + InternalFuelKg + DropTanksKg + OrdnanceKg);
 
+    /// <summary>Minimum land runway length required for takeoff and recovery (m).</summary>
+    public float MinRunwayLengthM { get; set; } = 700f;
+    /// <summary>True when this airframe parks outdoors on the tarmac in orderly rows instead of inside fighter hangars (e.g., H-6 bombers).</summary>
+    public bool ParksOnOutdoorTarmac { get; set; } = false;
+    /// <summary>True for heavy bomber / maritime patrol airframes using standard wide traffic patterns instead of fighter overhead breaks.</summary>
+    public bool IsHeavyAirframe => ParksOnOutdoorTarmac
+        || AircraftType.Contains("H-6", System.StringComparison.OrdinalIgnoreCase)
+        || AircraftType.Contains("P-8", System.StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Aviation fuel drawn from host airbase/carrier during post-flight turnaround (t). Negative uses <see cref="AirWingRules.TurnaroundFuelTonsPerSortie"/>.</summary>
     public float SortieFuelTons { get; set; } = -1f;
     /// <summary>Ordnance stock units drawn from host <c>TheaterSite.VlsStocks</c> or carrier magazine during turnaround. Negative uses <see cref="AirWingRules.TurnaroundOrdnancePerSortie"/>.</summary>
@@ -97,6 +106,27 @@ public sealed class SquadronEntry
             : loadout.InternalFuelKg;
         DropTanksKg = withExternalTanks ? (loadout.ExternalFuelKg + loadout.DropTankDryKg) : 0f;
         OrdnanceKg = loadout.OrdnanceKg + loadout.OffloadFuelKg;
+        MinRunwayLengthM = loadout.MinRunwayLengthM > 0f ? loadout.MinRunwayLengthM : InferDefaultMinRunwayM(loadout.AircraftType);
+        ParksOnOutdoorTarmac = loadout.ParksOnOutdoorTarmac || InferOutdoorTarmac(loadout.AircraftType);
+    }
+
+    public static float InferDefaultMinRunwayM(string aircraftType)
+    {
+        if (string.IsNullOrWhiteSpace(aircraftType)) return 700f;
+        if (aircraftType.Contains("H-6", System.StringComparison.OrdinalIgnoreCase) || aircraftType.Contains("P-8", System.StringComparison.OrdinalIgnoreCase))
+            return 900f;
+        if (aircraftType.Contains("JH-7", System.StringComparison.OrdinalIgnoreCase))
+            return 750f;
+        if (aircraftType.Contains("J-11", System.StringComparison.OrdinalIgnoreCase) || aircraftType.Contains("J-15", System.StringComparison.OrdinalIgnoreCase) || aircraftType.Contains("J-16", System.StringComparison.OrdinalIgnoreCase))
+            return 700f;
+        return 600f;
+    }
+
+    public static bool InferOutdoorTarmac(string aircraftType)
+    {
+        if (string.IsNullOrWhiteSpace(aircraftType)) return false;
+        return aircraftType.Contains("H-6", System.StringComparison.OrdinalIgnoreCase)
+            || aircraftType.Contains("P-8", System.StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Creates a <see cref="SquadronEntry"/> configured from a modular <see cref="Loadouts.AircraftLoadout"/> preset.</summary>

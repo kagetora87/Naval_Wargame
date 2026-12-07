@@ -48,6 +48,8 @@ public partial class Sm6Settings : Resource
     [Export(PropertyHint.File, "*.tres")] public string WarheadFile = "res://weapons/warheads/sm6_warhead.tres";
 
     [ExportGroup("Mk 72 Booster & Pitch-Over")]
+    /// <summary>True for single-stage VLS SAMs (e.g. HHQ-16B) that do not drop a separate booster stage.</summary>
+    [Export] public bool SingleStage = false;
     /// <summary>Mk 72 solid rocket booster burn duration (s). Real-world ~6.0 s.</summary>
     [Export(PropertyHint.Range, "2,12,0.2")] public float BoosterBurnTime = 6.0f;
     /// <summary>Time after VLS exit before Mk 72 tumbles away after burnout (s).</summary>

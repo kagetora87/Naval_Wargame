@@ -32,6 +32,10 @@ public partial class CrewFigure : Node3D
     public float GunElev01 = 0.3f;
     /// <summary>Set by ShipCrew: the machine gun this figure mans (null for deck crew).</summary>
     public Weapons.Mg.MachineGun Gun;
+    /// <summary>When true, raises and waves both arms in an airfield marshaling/signalman pose.</summary>
+    public bool IsSignaling;
+    /// <summary>Optional walk speed multiplier (e.g., briskly clearing an active runway).</summary>
+    public float WalkSpeedScale = 1f;
     public bool AtStation => Mode == State.Gunner;
     public bool OnDeck => Mode is State.Idle or State.Walk or State.Gunner;
     public event Action<CrewFigure> Lost;
@@ -45,7 +49,7 @@ public partial class CrewFigure : Node3D
     private const float LegLength = 0.62f, StrideAngle = 25f;
     private static readonly float StrideCycle = 4f * LegLength * Mathf.Sin(Mathf.DegToRad(StrideAngle));
     private float _walkDist;
-    private float _t, _phase, _recoil, _duck, _duckLeft, _floatT, _walkBlend, _gunBlend;
+    private float _t, _phase, _recoil, _duck, _duckLeft, _floatT, _walkBlend, _gunBlend, _signalBlend;
     private Vector3 _vel, _spinAxis;
     private float _spinRate;
     private Vector3 _walkFrom, _walkTo;        // ship-model space
@@ -172,6 +176,7 @@ void fragment() {
         }
         _walkBlend = Mathf.MoveToward(_walkBlend, Mode == State.Walk ? 1f : 0f, dt * 4f);
         _gunBlend = Mathf.MoveToward(_gunBlend, Mode == State.Gunner ? 1f : 0f, dt * 3f);
+        _signalBlend = Mathf.MoveToward(_signalBlend, (OnDeck && IsSignaling) ? 1f : 0f, dt * 4f);
         Pose();
     }
 
@@ -179,7 +184,7 @@ void fragment() {
     {
         Vector3 d = _walkTo - Position;
         d.Y = 0f;
-        float step = Settings.WalkSpeed * dt;
+        float step = Settings.WalkSpeed * Mathf.Clamp(WalkSpeedScale, 0.4f, 2.5f) * dt;
         if (d.Length() <= step)
         {
             Position = _walkTo;
@@ -323,6 +328,18 @@ void fragment() {
             lLout = Mathf.Lerp(lLout, -6f, k); lRout = Mathf.Lerp(lRout, 6f, k);
             lL = Mathf.Lerp(lL, 8f, k); lR = Mathf.Lerp(lR, -10f, k);
             if (_recoil > 0f) spineX += 1.5f * _recoil * Mathf.Sin(_t * 50f);
+        }
+        if (_signalBlend > 0f)
+        {
+            float k = _signalBlend;
+            float wave = Mathf.Sin(t * Mathf.Tau / 1.15f);
+            aL = Mathf.Lerp(aL, 128f + 16f * wave, k);
+            aR = Mathf.Lerp(aR, 128f - 16f * wave, k);
+            aLout = Mathf.Lerp(aLout, -32f + 14f * wave, k);
+            aRout = Mathf.Lerp(aRout, 32f + 14f * wave, k);
+            fL = Mathf.Lerp(fL, 38f + 12f * wave, k);
+            fR = Mathf.Lerp(fR, 38f - 12f * wave, k);
+            headY *= 1f - k * 0.85f;
         }
         if (_duck > 0f)
         {

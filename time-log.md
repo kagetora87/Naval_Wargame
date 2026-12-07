@@ -217,3 +217,18 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-07 | Model LHA America class | Island barrier + doors (v1), then forward house v2 (measured ~33 m in ref7/ref9, half-decks, dome, roll-up doors, windows) and v3 (Takeru trims) | 35 |
 | 2026-12-07 | Model LHA America class | RAM_Aft moved for mounts-module swing; full bake (texgen + AO + LOD) | 33 |
 | 2026-12-07 | Model LHA America class | PC capture r9 (b,c,f,k,n,o) + report update | 15 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Socket system (Socket_<Name> + mount kind, ModelRig.SwapMount, kind limits) | 79 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Reference photos in, Fable design spec | 7 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Built RAM, ESSM, Mk 38 modules (shared textures, AO, far LOD), self-test | 22 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | In-module sweep fixes, capture mode, DDG Nulka launchers moved, workflow write-up | 9 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | DDG rebuilt with Mk 38 sockets (AO 4096) | 18 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | PC capture pcm1 via Remote Control | 16 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Critic pass 1 (Fable) + fixes (white Mk 38 = flat paint, RAM black door = inward face) | 37 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | PC capture pcm2: elapsed 193, almost all waiting for the folder-access route (rule 14 set-up); work about 15 | 193 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Critic pass 2 (Fable) + fixes | 11 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | CIWS: Fable spec, module build, sweep, wired into the Phalanx controller, capture shots (spec/build partly during the pcm2 wait) | 21 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | PC capture pcm3 + pull (folder route via Remote Control copy) | 11 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | CIWS critic pass 1 (Fable, not yet) + fixes | 6 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | PC capture pcm4 + pull | 9 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | CIWS critic pass 2 (Fable, close) + fixes | 3 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Final PC captures pcm5 + DDG FPS (on/off within noise), FLIR hood fix + pcm6, workflow doc, report page | 20 |

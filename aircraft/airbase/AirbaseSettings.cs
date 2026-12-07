@@ -40,6 +40,8 @@ public partial class AirbaseSettings : Resource, IReadout
     [Export] public bool ParallelTaxiways = true;
     /// <summary>Maximum aircraft takeoff weight permitted by this runway, ski-jump, or catapult (kg). Estimate.</summary>
     [Export(PropertyHint.Range, "10000,120000,500")] public float MaxTakeoffWeightKg = 95000f;
+    /// <summary>Maximum taxi distance allowed between a hangar/parking slot and its bound land runway (m). Estimate (~450 m / 1,500 ft).</summary>
+    [Export(PropertyHint.Range, "100,1500,25")] public float MaxHangarToRunwayDistanceM = 450f;
 
     [ExportGroup("Deck Cycle & Turnaround Timers")]
     /// <summary>Base time to move one airframe from hangar to a spotted launch position before LogisticsTimeScale (s). Estimate.</summary>

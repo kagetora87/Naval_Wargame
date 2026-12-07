@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="NsmSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/NsmSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "YJ-83J · Quad-Box ASCM"
+SeekerKind = 1
+SeekerType = "ActiveRadar"
+MaxRange = 180000.0
+SeekerOnDistance = 20000.0
+SeekerConeWidth = 90.0
+SeekerRange = 25000.0
+SeekerReferenceRcs = 1000.0
+SeekerJamResistance = 0.35
+SeekerWeatherSensitivity = 1.0
+RequireFirmTrack = true
+AllowCoastingTrack = true
+MinTrackQuality = 0.3
+MaxTrackError = 4000.0
+RejectAirTracks = true
+GuidanceMode = 0
+DatalinkRange = 0.0
+DatalinkInterval = 2.0
+DatalinkJamResistance = 0.0
+DatalinkMinQuality = 0.2
+UseNetworkTracks = false
+SeekerUsesWeather = true
+SeekerUsesHorizon = true
+SeekerMatchSize = false
+SizeMismatchPenalty = 0.0
+IgnoreOwnSide = false
+LockConfirmTime = 0.4
+ReacquireOnLoss = true
+AimpointSpread = 20.0
+AimpointVerticalSpread = 1.5
+AllowPopUp = true
+CruiseMaxG = 8.0
+TerminalMaxG = 12.0
+TerminalWeave = false
+DefaultTerminalProfile = 0
+PopUpStartDistance = 1800.0
+PopUpApexHeight = 90.0
+AllowBol = true
+BolEnableDistance = 12000.0
+AllowHomeOnJam = true
+DefaultHomeOnJam = true
+AirDropTime = 0.9
+AirDropMinSpeed = 180.0
+AirDescentMaxDive = 18.0
+AirDescentAbove = 60.0
+ModelPath = "res://assets/weapons/yj83/yj83.gltf"
+LauncherModelPath = ""
+FrangibleCover = true
+WarheadFile = "res://weapons/warheads/yj83_warhead.tres"

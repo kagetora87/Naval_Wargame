@@ -1,5 +1,7 @@
 using System;
+using System.Linq;
 using Godot;
+using NavalWargame.Sensors.Esm;
 using NavalWargame.Sensors.Radar;
 using NavalWargame.Ships;
 using NavalWargame.Weapons;
@@ -18,6 +20,11 @@ public partial class ContactCard : PanelContainer
 {
     public const float CardWidth = 340f;
     public const float CardHeight = 490f;
+    /// <summary>Minimum clearance above screen bottom (~2 inches at 96 DPI) before scroll bar engages.</summary>
+    public const float BottomMarginPx = 192f;
+
+    private ScrollContainer _scroll;
+    private VBoxContainer _body;
 
     public Func<Ship> GetOwnShip;
     public Func<Node3D> GetOwnUnit;
@@ -33,6 +40,7 @@ public partial class ContactCard : PanelContainer
     private Label _stateVal, _qualityVal, _errorVal, _classVal, _courseVal, _speedVal;
     private Label _rangeVal, _bearingVal, _closingVal;
     private Label _returnVal, _sensorVal, _ageVal, _hitsVal, _gateVal;
+    private Label _esmHitsVal, _bdaVal;
     private Label _pidChipsVal, _roeVal;
     private Button _btnHostile, _btnNeutral, _btnUnknown, _btnFire, _btnForcePid;
 
@@ -88,16 +96,17 @@ public partial class ContactCard : PanelContainer
         root.AddChild(S.MakeDivider());
 
         // ---- Scrollable vital targeting data
-        var scroll = new ScrollContainer
+        _scroll = new ScrollContainer
         {
             SizeFlagsVertical = SizeFlags.ExpandFill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
-        root.AddChild(scroll);
+        root.AddChild(_scroll);
 
-        var body = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        body.AddThemeConstantOverride("separation", 4);
-        scroll.AddChild(body);
+        _body = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _body.AddThemeConstantOverride("separation", 4);
+        _scroll.AddChild(_body);
+        var body = _body;
 
         body.AddChild(S.MakeLabel("TRACK SOLUTION", 10, S.Friendly));
         body.AddChild(S.MakeKvRow("State", out _stateVal));
@@ -122,6 +131,13 @@ public partial class ContactCard : PanelContainer
         body.AddChild(S.MakeKvRow("Last Update / Age", out _ageVal));
         body.AddChild(S.MakeKvRow("Detections", out _hitsVal));
         body.AddChild(S.MakeKvRow("NSM Launch Gate", out _gateVal));
+
+        body.AddChild(S.MakeDivider());
+        body.AddChild(S.MakeLabel("ESM INTERCEPTS", 10, S.RouteCyan));
+        _esmHitsVal = S.MakeLabel("No ESM intercepts received.", 10, S.TextMuted);
+        _esmHitsVal.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        body.AddChild(_esmHitsVal);
+        body.AddChild(S.MakeKvRow("Battle Damage (BDA)", out _bdaVal));
 
         body.AddChild(S.MakeDivider());
         body.AddChild(S.MakeLabel("POSITIVE ID (PID) & ROE", 10, S.Unknown));
@@ -287,6 +303,51 @@ public partial class ContactCard : PanelContainer
         _ageVal.Text = $"{TrackFiles.Now - t.LastHit:0.0} s / {TrackFiles.Now - t.Opened:0} s";
         _hitsVal.Text = t.Hits.ToString();
 
+        // ESM intercepts associated with this contact (emitter list + time last received)
+        var bt = t.Echo?.Body != null ? BearingTrackFiles.Find(t.Side, t.Echo.Body) : null;
+        if (bt != null && bt.EmitterHits.Count > 0)
+        {
+            var sbEsm = new System.Text.StringBuilder();
+            bool hasFc = false;
+            foreach (var eh in bt.EmitterHits.Values.OrderByDescending(h => h.LastReceivedTime))
+            {
+                if (eh.EmitterClass == EmitterClass.FireControl) hasFc = true;
+                double ageSec = Math.Max(0.0, BearingTrackFiles.Now - eh.LastReceivedTime);
+                string ageStr = ageSec < 60.0 ? $"{ageSec:0}s ago" : $"{(int)(ageSec / 60):00}:{(int)(ageSec % 60):00} ago";
+                string clsTag = eh.EmitterClass != EmitterClass.Unknown ? $" [{eh.EmitterClass}]" : $" [{eh.Band}]";
+                if (sbEsm.Length > 0) sbEsm.Append('\n');
+                sbEsm.Append($"• {eh.EmitterId}{clsTag} · {eh.Hits}x · last {ageStr}");
+            }
+            _esmHitsVal.Text = sbEsm.ToString();
+            _esmHitsVal.AddThemeColorOverride("font_color", hasFc ? S.Hostile : S.RouteCyan);
+        }
+        else if (bt != null && bt.Hits > 0 && bt.LatestSource != LobSource.Sonobuoy)
+        {
+            double ageSec = Math.Max(0.0, BearingTrackFiles.Now - bt.LastCut);
+            string ageStr = ageSec < 60.0 ? $"{ageSec:0}s ago" : $"{(int)(ageSec / 60):00}:{(int)(ageSec % 60):00} ago";
+            string id = !string.IsNullOrEmpty(bt.EmitterId) ? bt.EmitterId : "Unclassified Emitter";
+            _esmHitsVal.Text = $"• {id} · {bt.Hits}x · last {ageStr}";
+            _esmHitsVal.AddThemeColorOverride("font_color", S.RouteCyan);
+        }
+        else
+        {
+            _esmHitsVal.Text = "No ESM intercepts received.";
+            _esmHitsVal.AddThemeColorOverride("font_color", S.TextMuted);
+        }
+
+        // Battle Damage Assessment (BDA) from visual / EO-IR / Satellite ISR
+        var bda = BdaTracker.Evaluate(t.Side, t);
+        _bdaVal.Text = bda.Detail;
+        Color bdaCol = bda.Status switch
+        {
+            BdaStatus.MissionKillDisabled or BdaStatus.SinkingFoundering or BdaStatus.SunkConfirmed => S.Hostile,
+            BdaStatus.MobilityKill or BdaStatus.ModerateDamageBurning => S.Unknown,
+            BdaStatus.LightDamage => S.RouteCyan,
+            BdaStatus.Undamaged => S.HealthGood,
+            _ => S.TextMuted,
+        };
+        _bdaVal.AddThemeColorOverride("font_color", bdaCol);
+
         // Dark Ocean PID chips & ROE clearance
         var pidRec = PidLedger.SyncFromSensors(t.Side, t);
         var chips = new System.Text.StringBuilder("[RADAR]");
@@ -318,6 +379,30 @@ public partial class ContactCard : PanelContainer
         bool forced = pidRec != null && pidRec.ForceAuthorized;
         _btnForcePid.Text = forced ? "FORCE PID OVERRIDE: ON" : "FORCE PID OVERRIDE: OFF";
         _btnForcePid.AddThemeStyleboxOverride("normal", S.ButtonBox(forced ? S.Hostile : S.Unknown, forced));
+
+        UpdateDynamicHeight();
+    }
+
+    private void UpdateDynamicHeight()
+    {
+        if (_scroll == null || _body == null) return;
+        float viewportH = GetViewportRect().Size.Y;
+        if (viewportH <= 0f) return;
+
+        float chromeH = _scroll.Size.Y > 10f ? Mathf.Max(Size.Y - _scroll.Size.Y, 220f) : 252f;
+        float contentH = _body.GetCombinedMinimumSize().Y + 12f;
+        float neededH = chromeH + contentH;
+        float maxH = Mathf.Max(360f, viewportH - Position.Y - BottomMarginPx);
+        float targetH = Mathf.Clamp(neededH, 360f, maxH);
+
+        if (Mathf.Abs(Size.Y - targetH) > 2f)
+        {
+            CustomMinimumSize = new Vector2(CardWidth, targetH);
+            Size = new Vector2(CardWidth, targetH);
+        }
+        _scroll.VerticalScrollMode = neededH > maxH + 2f
+            ? ScrollContainer.ScrollMode.Auto
+            : ScrollContainer.ScrollMode.ShowNever;
     }
 
     private static string ContactTypeName(TrackCategory cat, TrackSize size) => (cat, size) switch

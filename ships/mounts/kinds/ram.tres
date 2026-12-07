@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Module default · RAM Mk 49 launcher (21 cells)"
+MountName = ""
+TrainMin = -180.0
+TrainMax = 180.0
+StowYaw = 0.0
+TrainSpeed = 90.0
+ElevMin = -25.0
+ElevMax = 80.0
+ElevSpeed = 80.0

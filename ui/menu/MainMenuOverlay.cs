@@ -111,7 +111,50 @@ public partial class MainMenuOverlay : CanvasLayer
         col.AddChild(subLbl);
         col.AddChild(S.MakeDivider());
 
-        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
+
+        // Task Force Callsign Prefix selector (e.g. P -> PB, PW, PZ, PQ)
+        col.AddChild(S.MakeLabel("FORCE CALLSIGN PREFIX", 10, S.TextMuted));
+        var pfxRow = new HBoxContainer();
+        pfxRow.AddThemeConstantOverride("separation", 6);
+        var pfxEdit = new LineEdit
+        {
+            Text = Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix,
+            MaxLength = 1,
+            Alignment = HorizontalAlignment.Center,
+            CustomMinimumSize = new Vector2(40f, 28f),
+        };
+        pfxEdit.AddThemeFontSizeOverride("font_size", 14);
+        var pfxPreview = S.MakeLabel("", 11, S.RouteCyan);
+        pfxPreview.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        void RefreshPfxPreview()
+        {
+            string p = Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix;
+            pfxPreview.Text = $"{p}B · {p}W · {p}Z · {p}Q";
+        }
+        RefreshPfxPreview();
+        pfxEdit.TextChanged += txt =>
+        {
+            if (string.IsNullOrWhiteSpace(txt)) return;
+            string clean = Weapons.Doctrine.WarfareCommanderState.SanitizePrefix(txt);
+            Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = clean;
+            if (pfxEdit.Text != clean) { pfxEdit.Text = clean; pfxEdit.CaretColumn = clean.Length; }
+            RefreshPfxPreview();
+        };
+        var btnRandPfx = S.MakeButton("RANDOM", S.Unknown);
+        btnRandPfx.CustomMinimumSize = new Vector2(74f, 28f);
+        btnRandPfx.Pressed += () =>
+        {
+            string r = Weapons.Doctrine.WarfareCommanderState.RandomPrefix();
+            pfxEdit.Text = r;
+            RefreshPfxPreview();
+        };
+        pfxRow.AddChild(pfxEdit);
+        pfxRow.AddChild(pfxPreview);
+        pfxRow.AddChild(btnRandPfx);
+        col.AddChild(pfxRow);
+
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
 
         // Primary Menu Buttons
         AddMenuButton(col, "NEW GAME", S.HealthGood, primary: true, OpenNewGamePanel);

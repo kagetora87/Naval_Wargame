@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="TorpedoSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/torpedo/TorpedoSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Yu-7 · 324 mm ASW Torpedo"
+ModelPath = "res://assets/weapons/mk54/mk54.gltf"
+WarheadFile = "res://weapons/warheads/yu7_warhead.tres"
+CruiseSpeedKnots = 32.0
+AttackSpeedKnots = 43.0
+MaxRangeMeters = 10000.0
+TurnRateDegPerSec = 24.0
+DepthRateMetersPerSec = 10.0
+SeekerRangeMeters = 1500.0
+SeekerConeDeg = 75.0
+TubeReloadSeconds = 40.0

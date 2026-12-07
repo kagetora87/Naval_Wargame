@@ -12,8 +12,8 @@ LIMITS = {   # name: (train_min, train_max, elev_min, elev_max, stow_yaw)
     "SPG62_Fwd": (-165, 165, -5, 85, 0),
     "SPG62_Aft_P": (-150, 150, -5, 85, 180),
     "SPG62_Aft_S": (-150, 150, -5, 85, 180),
-    "Mk38_P": (-120, 120, -5, 40, -90),
-    "Mk38_S": (-120, 120, -5, 40, 90),
+    "Mk38_P": (-120, 120, -5, 40, 0),       # module at a socket turned outboard
+    "Mk38_S": (-120, 120, -5, 40, 0),
     "Torpedo_P": (-45, 0, 0, 0, 0),
     "Torpedo_S": (0, 45, 0, 0, 0),
     "Davit_S": (0, 180, 0, 0, 0),

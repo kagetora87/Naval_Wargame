@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ChaffSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/ChaffSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 726-4 · 122 mm Decoy Chaff"
+AffectedSeekerTypes = PackedStringArray("ActiveRadar")
+SeductionChance = 0.85
+EffectiveTime = 12.0
+FadeOutTime = 24.0
+FireRangeSubsonic = 5556.0
+FireRangeSupersonic = 9260.0
+FireAtAllThreats = true
+RoundsPerResponse = 2
+RoundInterval = 0.20
+MuzzleSpeed = 38.0
+BurstHeight = 32.0
+BloomTime = 2.0
+HangTime = 32.0
+CloudWidth = 44.0
+SinkRate = 0.38
+FarBoost = 1.6
+HazeGlowFloor = 0.3
+HazeSunScatter = 1.5

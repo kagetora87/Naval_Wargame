@@ -564,6 +564,87 @@ public partial class NtdsOverlay : Control
         return screen.X >= -60f && screen.X <= vp.Size.X + 60f && screen.Y >= -60f && screen.Y <= vp.Size.Y + 60f;
     }
 
+    private void DrawCwcDefenseZones(Font font, int playerSide)
+    {
+        var cwc = Weapons.Doctrine.WarfareCommanderState.ForSide(playerSide);
+        Vector3? anchorOpt = cwc.GetDefenseAnchor();
+
+        if (cwc.ShowDefenseZonesOnMap && anchorOpt is Vector3 anchor)
+        {
+            DrawDefenseRing(anchor, cwc.VitalAreaNm * Weapons.Doctrine.WarfareCommanderState.NmToMeters,
+                new Color(S.Hostile.R, S.Hostile.G, S.Hostile.B, 0.55f), $"VA {cwc.VitalAreaNm:0} NM", font);
+            DrawDefenseRing(anchor, cwc.CieaNm * Weapons.Doctrine.WarfareCommanderState.NmToMeters,
+                new Color(S.Unknown.R, S.Unknown.G, S.Unknown.B, 0.45f), $"CIEA {cwc.CieaNm:0} NM", font);
+            DrawDefenseRing(anchor, cwc.SurveillanceAreaNm * Weapons.Doctrine.WarfareCommanderState.NmToMeters,
+                new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.35f), $"SA {cwc.SurveillanceAreaNm:0} NM", font);
+        }
+
+        if (cwc.ShowSeaZonesOnMap && anchorOpt is Vector3 seaAnchor)
+        {
+            DrawDefenseRing(seaAnchor, cwc.AswScreenNm * Weapons.Doctrine.WarfareCommanderState.NmToMeters,
+                new Color(S.Neutral.R, S.Neutral.G, S.Neutral.B, 0.50f), $"ASW SCREEN {cwc.AswScreenNm:0} NM", font);
+            DrawDefenseRing(seaAnchor, cwc.SurfaceExclusionNm * Weapons.Doctrine.WarfareCommanderState.NmToMeters,
+                new Color(1.0f, 0.55f, 0.18f, 0.45f), $"SEZ {cwc.SurfaceExclusionNm:0} NM", font);
+        }
+
+        if (cwc.ScarZone is Rect2 scar)
+            DrawScarZoneBox(scar, cwc.ScarAssignedAircraft.Count, font);
+    }
+
+    private void DrawScarZoneBox(Rect2 rect, int assignedCount, Font font)
+    {
+        if (Camera == null || !IsInstanceValid(Camera)) return;
+        Vector3[] corners =
+        {
+            new(rect.Position.X, 4f, rect.Position.Y),
+            new(rect.End.X, 4f, rect.Position.Y),
+            new(rect.End.X, 4f, rect.End.Y),
+            new(rect.Position.X, 4f, rect.End.Y),
+        };
+        Color border = new(S.Hostile.R, S.Hostile.G, S.Hostile.B, 0.80f);
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 a = corners[i];
+            Vector3 b = corners[(i + 1) % 4];
+            if (!Camera.IsPositionBehind(a) && !Camera.IsPositionBehind(b))
+                DrawLine(Camera.UnprojectPosition(a), Camera.UnprojectPosition(b), border, 2.0f, true);
+        }
+        Vector3 center = new((rect.Position.X + rect.End.X) * 0.5f, 4f, rect.Position.Y);
+        if (Project(center, out Vector2 lblPt))
+        {
+            string lbl = assignedCount > 0 ? $"SCAR ZONE ({assignedCount} AC)" : "SCAR ZONE";
+            DrawString(font, lblPt + new Vector2(-36f, -6f), lbl, HorizontalAlignment.Left, -1, 11, border);
+        }
+    }
+
+    private void DrawDefenseRing(Vector3 center, float radiusM, Color color, string label, Font font)
+    {
+        if (radiusM <= 100f || Camera == null || !IsInstanceValid(Camera)) return;
+        const int segs = 72;
+        bool hasPrev = false;
+        Vector2 prev = Vector2.Zero;
+        for (int i = 0; i <= segs; i++)
+        {
+            float ang = (i / (float)segs) * Mathf.Tau;
+            Vector3 wp = new(center.X + Mathf.Sin(ang) * radiusM, 2f, center.Z - Mathf.Cos(ang) * radiusM);
+            if (!Camera.IsPositionBehind(wp))
+            {
+                Vector2 sp = Camera.UnprojectPosition(wp);
+                if (hasPrev && i % 2 == 1)
+                    DrawLine(prev, sp, color, 1.4f, true);
+                prev = sp;
+                hasPrev = true;
+            }
+            else
+            {
+                hasPrev = false;
+            }
+        }
+        Vector3 northPt = new(center.X, 2f, center.Z - radiusM);
+        if (Project(northPt, out Vector2 lblPt))
+            DrawString(font, lblPt + new Vector2(-24f, -4f), label, HorizontalAlignment.Left, -1, 10, color);
+    }
+
     public override void _Draw()
     {
         _shipHits.Clear();
@@ -597,6 +678,9 @@ public partial class NtdsOverlay : Control
 
         // Air Wing & ATO Phase 5: Standing orbit racetracks, StandoffEwPod jamming corridors & BVR Pitbull AAM vectors
         DrawAirWingAtoLayer(font, playerSide);
+
+        // CWC _W (AMDC) Defense Zones: Vital Area (VA), CIEA & Surveillance Area (SA) rings around HVU
+        DrawCwcDefenseZones(font, playerSide);
 
         // AAR Replay overlay (CIC View vs God View) when replay bar has a frame loaded
         if (GetAarReplayFrame != null)
@@ -949,11 +1033,19 @@ public partial class NtdsOverlay : Control
             {
                 Vector3 est = TrackFiles.EstimateNow(t);
                 if (t != selTrack && est.DistanceTo(camFlat) > maxDispM) continue;
-                if (!Project(est + Vector3.Up * 6f, out Vector2 pt)) continue;
+                bool isAirTrack = t.Category == TrackCategory.Air && t.AltitudeM > 15f;
+                Vector3 worldPt = isAirTrack ? (est with { Y = t.AltitudeM }) : (est + Vector3.Up * 6f);
+                if (!Project(worldPt, out Vector2 pt)) continue;
+                if (isAirTrack && Project(est with { Y = 0f }, out Vector2 seaPt))
+                {
+                    Color tc = S.ColorFor(t.Disposition);
+                    DrawDashedLine(pt, seaPt, new Color(tc.R, tc.G, tc.B, 0.30f), 1.0f, 5f);
+                    DrawCircle(seaPt, 2.2f, new Color(tc.R, tc.G, tc.B, 0.40f));
+                }
                 _trackHits.Add((t, pt));
                 bool selected = t == selTrack;
                 bool unitCanSee = TrackFiles.CanUnitSeeTrack(activeShooter, t, out string linkSource);
-                DrawTrackSymbol(t, est, pt, selected, unitCanSee, linkSource, font);
+                DrawTrackSymbol(t, isAirTrack ? worldPt : est, pt, selected, unitCanSee, linkSource, font);
             }
         }
 

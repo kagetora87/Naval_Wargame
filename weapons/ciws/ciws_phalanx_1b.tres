@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 DisplayName = "Mk 15 Phalanx CIWS Block 1B"
-ModelPath = "res://assets/weapons/ciws/phalanx_block1b.gltf"
+ModelPath = "res://assets/mounts/ciws/ciws.gltf"
 FireSoundPath = "res://assets/audio/weapons/ciws_fire.mp3"
 RoundsPerMinute = 4500.0
 MagazineCapacity = 1550

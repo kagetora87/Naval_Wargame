@@ -25,5 +25,7 @@ AircraftSettingsPath = "res://aircraft/p8_settings.tres"
 OffloadFuelKg = 0.0
 AfterburnerMultiplier = 4.2
 ReserveFuelMargin = 0.15
+MinRunwayLengthM = 750.0
+ParksOnOutdoorTarmac = false
 HasEwPod = false
 AewRadarOverridePath = ""

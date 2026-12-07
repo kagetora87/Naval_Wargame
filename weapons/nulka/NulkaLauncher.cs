@@ -17,6 +17,7 @@ namespace NavalWargame.Weapons.Nulka;
 /// </summary>
 public partial class NulkaLauncher : Node, IDefence
 {
+    public static readonly List<NulkaLauncher> All = new();
     public Ship Ship { get; set; }
     public Node World;
     public NulkaSettings Settings => _settings ??= NulkaSettings.Load();
@@ -56,6 +57,7 @@ public partial class NulkaLauncher : Node, IDefence
 
     public override void _Ready()
     {
+        if (!All.Contains(this)) All.Add(this);
         _rng.Randomize();
         Ship ??= GetParent() as Ship;
         World ??= Ship?.GetParent() ?? GetTree()?.CurrentScene;
@@ -82,11 +84,13 @@ public partial class NulkaLauncher : Node, IDefence
         string mp = Ship.ModelPath ?? "";
         if (mp.Contains("ddg51", StringComparison.OrdinalIgnoreCase))
         {
-            // DDG-51: Port & Starboard mid-aft deck sponsons outboard of aft funnel
+            // DDG-51: on the 01 level beside the forward deckhouse, just aft of the Mk 36 SRBOC launchers (Blender
+            // (+-7.95, 4.6, 9.1)); the old spot (+-8.4, 6.4, 16) put the starboard launcher inside the forward RHIB
+            // (Takeru 2026-12-07). Clearance checked against the model with the launcher's mesh: no contacts.
             mounts = new[]
             {
-                ("Mk53_Port", new Vector3(-8.4f, 6.4f, 16.0f), 70f, false),
-                ("Mk53_Stbd", new Vector3(8.4f, 6.4f, 16.0f), -70f, true),
+                ("Mk53_Port", new Vector3(-7.95f, 9.1f, -4.6f), 70f, false),
+                ("Mk53_Stbd", new Vector3(7.95f, 9.1f, -4.6f), -70f, true),
             };
         }
         else if (mp.Contains("lcs2", StringComparison.OrdinalIgnoreCase))
@@ -156,14 +160,21 @@ public partial class NulkaLauncher : Node, IDefence
         : 0f;
     public bool CanEngage(Track t) => Ready > 0 && Susceptible(t.Threat);
 
+    public override void _ExitTree()
+    {
+        All.Remove(this);
+    }
+
     public override void _Process(double delta)
     {
         float dt = (float)delta;
         if (dt <= 0f || Ship == null || !IsInstanceValid(Ship) || Ship.Sunk) return;
         Now += dt;
 
-        // 1. Automatic threat response via ThreatPicture (respecting UnitDoctrine if active)
-        if (Enabled && Ready > 0 && Picture != null)
+        // 1. Automatic threat response via ThreatPicture (respecting {X}Q IWC NFU designation & UnitDoctrine)
+        var cwc = WarfareCommanderState.ForSide(Ship.Side);
+        bool nfuCleared = (cwc.NfuPrimary == null && cwc.NfuSecondary == null) || cwc.ResolveActiveNfu() == Ship;
+        if (Enabled && nfuCleared && Ready > 0 && Picture != null)
         {
             var s = Settings;
             var doc = Ship?.GetNodeOrNull<ShipDoctrineController>("UnitDoctrine");

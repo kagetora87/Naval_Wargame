@@ -3491,6 +3491,38 @@ public partial class IslandMapEditorPanel : Control
         if (BuildingCard == null) return false;
         Vector2 p2 = new(worldPos.X, worldPos.Z);
 
+        // 0. Check placed Runway networks (select entire runway as one card showing its length parameter)
+        if (Layout?.Networks != null)
+        {
+            foreach (var net in Layout.Networks)
+            {
+                if (net == null || net.Kind != NetworkKind.Runway || net.Points == null || net.Points.Count < 2) continue;
+                Vector3 rStart = net.Points[0];
+                Vector3 rEnd = net.Points[^1];
+                float deckY = MathF.Max(rStart.Y, rEnd.Y);
+                var g = Aircraft.Airbase.AirfieldGeometry.CreateFromRunway(
+                    $"editor_rwy_{net.SiteName}",
+                    string.IsNullOrWhiteSpace(net.SiteName) ? "Runway Strip" : net.SiteName,
+                    net.Side < 0 ? 0 : net.Side,
+                    rStart,
+                    rEnd,
+                    deckY);
+                if (g.IsOnRunwayXZ(p2, 16f))
+                {
+                    var rwyEntry = IslandAssetCatalog.Resolve("runway_threshold");
+                    BuildingCard.ShowForRunway(g, GetCachedThumbnail(rwyEntry.AssetPath, S.Friendly));
+                    return true;
+                }
+            }
+        }
+        var existingRwy = Aircraft.Airbase.AirfieldGeometry.FindContainingRunway(p2, 16f);
+        if (existingRwy != null)
+        {
+            var rwyEntry = IslandAssetCatalog.Resolve("runway_threshold");
+            BuildingCard.ShowForRunway(existingRwy, GetCachedThumbnail(rwyEntry.AssetPath, S.Friendly));
+            return true;
+        }
+
         PlacedBuildingSpec bestBld = null;
         float bestBldDist = float.MaxValue;
         foreach (var b in Layout.Buildings)

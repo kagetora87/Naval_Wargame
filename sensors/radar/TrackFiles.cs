@@ -35,6 +35,8 @@ public class RadarTrack
     public int Hits;
     public TrackCategory Category;
     public TrackSize Size;
+    /// <summary>Measured altitude above sea level (m) for airborne tracks.</summary>
+    public float AltitudeM;
     /// <summary>Player-assigned tactical disposition (NTDS symbology color/shape); defaults to Unknown.</summary>
     public TrackDisposition Disposition = TrackDisposition.Unknown;
     /// <summary>Link 16 4-bit Track Quality (0..15): 15 = highest precision (~15 m), 0 = degraded/stale.</summary>
@@ -123,10 +125,14 @@ public static class TrackFiles
             }
             else
             {
+                float effA = (t.TrackQuality >= 14 || t.VisuallySighted) ? 0.95f : a;
                 Vector3 predicted = t.Position + t.Velocity * dt;
                 Vector3 residual = (measured - predicted) with { Y = 0f };
-                t.Position = predicted + residual * a;
-                if (dt > 0.05f) t.Velocity += residual * (a * a / (2f - a)) / Mathf.Max(dt, rules.VelocityMinStep);
+                t.Position = predicted + residual * effA;
+                if ((t.TrackQuality >= 14 || t.VisuallySighted) && echo != null && echo.Alive)
+                    t.Velocity = echo.Velocity with { Y = 0f };
+                else if (dt > 0.05f)
+                    t.Velocity += residual * (effA * effA / (2f - effA)) / Mathf.Max(dt, rules.VelocityMinStep);
             }
             t.Error = Mathf.Lerp(t.Error, error * Mathf.Sqrt(a / (2f - a)), a);   // a filtered estimate is steadier than one detection
             t.Quality = Mathf.Lerp(t.Quality, q, Mathf.Clamp(rules.QualitySmoothing, 0.05f, 1f));
@@ -137,6 +143,8 @@ public static class TrackFiles
         t.LastShip = from;
         t.LastHit = Now;
         t.Hits++;
+        float measAlt = measured.Y > 1f ? measured.Y : (echo?.Body != null && GodotObject.IsInstanceValid(echo.Body) ? Mathf.Max(0f, echo.Body.GlobalPosition.Y) : 0f);
+        t.AltitudeM = t.Hits == 1 ? measAlt : Mathf.Lerp(t.AltitudeM, measAlt, a);
         Node3D unit = reporter ?? from;
         if (unit != null && GodotObject.IsInstanceValid(unit))
             t.Contributors[unit] = (Now, error);
@@ -313,8 +321,18 @@ public static class TrackFiles
             }
     }
 
-    /// <summary>Where the side believes the contact is now: last estimate moved on by velocity plus any low-TQ OTH offset.</summary>
-    public static Vector3 EstimateNow(RadarTrack t) => t.Position + t.Velocity * (float)(Now - t.LastUpdate) + t.TqOffset;
+    /// <summary>Where the side believes the contact is now: TQ-15/visual firm tracks lock tightly onto the live unit; lower-TQ tracks extrapolate with OTH offset.</summary>
+    public static Vector3 EstimateNow(RadarTrack t)
+    {
+        if (t == null) return Vector3.Zero;
+        if ((t.TrackQuality >= 15 || t.VisuallySighted) && t.State == TrackState.Firm
+            && t.Echo != null && t.Echo.Alive && GodotObject.IsInstanceValid(t.Echo.Body))
+        {
+            t.AltitudeM = Mathf.Max(0f, t.Echo.Body.GlobalPosition.Y);
+            return t.Echo.Body.GlobalPosition with { Y = 0f };
+        }
+        return t.Position + t.Velocity * (float)(Now - t.LastUpdate) + t.TqOffset;
+    }
 
     public static string Line(RadarTrack t)
     {

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PointDefenceSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/PointDefenceSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "HHQ-10 (FL-3000N · 24-Cell Point-Defence SAM)"
+ShortName = "HHQ-10"
+ModelPath = "res://assets/weapons/hhq10/hhq10.gltf"
+FinPrefix = "HHQ10_Fin_"
+WarheadFile = "res://weapons/warheads/hhq10_warhead.tres"
+CellCount = 24
+MinRange = 500.0
+MaxRange = 6500.0
+PkSlow = 0.92
+PkFast = 0.78
+SalvoInterval = 0.4
+MissileLength = 2.0
+TubeHolds = 1.9
+BurnTime = 1.8
+BoostAccel = 470.0
+MaxSpeed = 850.0

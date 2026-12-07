@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using Godot;
 using NavalWargame.Aircraft;
 using NavalWargame.Aircraft.Airbase;
+using NavalWargame.Aircraft.Loadouts;
+using NavalWargame.Crew;
 using NavalWargame.Ships;
 using NavalWargame.Ships.Logistics;
 using NavalWargame.Ships.Mobility;
@@ -101,6 +103,7 @@ public static class AirbaseSelfTest
         {
             PartA(defaultRules, landSettings, stobarSettings, emalsSettings, cond);
             await PartB(tree, cond);
+            await PartC_PhysicalAirfieldOps(tree, landSettings);
 
             GD.Print("\n--- Readouts ---");
             GD.Print($"\n[{defaultRules.DisplayName}]\n{defaultRules.Readout()}");
@@ -469,6 +472,325 @@ public static class AirbaseSelfTest
             $"Live blast cratered A base (Op={aBaseSite.Operational01:0.00}) -> DeckState={landAirbase.DeckState}, launch halted");
 
         Engine.TimeScale = 1.0;
+        world.QueueFree();
+        await Frames(tree, 2);
+    }
+
+    private static async Task PartC_PhysicalAirfieldOps(SceneTree tree, AirbaseSettings landSettings)
+    {
+        GD.Print("\n--- Part C: Physical Red Airfield (Runway Length, Hangar/Tarmac, Takeoff/Climb, Overhead Break & Crew) ---");
+
+        // 1. Runway length rules per aircraft class
+        var j11 = SquadronEntry.FromLoadout(AircraftLoadout.J11BarcapPath, "Red J-11 #1");
+        var jh7 = SquadronEntry.FromLoadout(AircraftLoadout.Jh7MaritimeStrikePath, "Red JH-7 #1");
+        var h6 = SquadronEntry.FromLoadout(AircraftLoadout.H6kYj12StrikePath, "Red H-6K #1");
+        j11.State = jh7.State = h6.State = AirframeState.SpottedReady;
+
+        Check(!AirbaseController.EvaluateLaunch(landSettings, DeckState.Ready, j11, null, null, runwayLengthM: 480f).Allowed,
+            $"480 m runway denies J-11B (requires {j11.MinRunwayLengthM:0} m)");
+        Check(AirbaseController.EvaluateLaunch(landSettings, DeckState.Ready, j11, null, null, runwayLengthM: 720f).Allowed,
+            $"720 m runway clears J-11B ({j11.MinRunwayLengthM:0} m)");
+        Check(!AirbaseController.EvaluateLaunch(landSettings, DeckState.Ready, jh7, null, null, runwayLengthM: 720f).Allowed,
+            $"720 m runway denies JH-7A (requires {jh7.MinRunwayLengthM:0} m)");
+        Check(!AirbaseController.EvaluateLaunch(landSettings, DeckState.Ready, h6, null, null, runwayLengthM: 780f).Allowed,
+            $"780 m runway denies H-6K (requires {h6.MinRunwayLengthM:0} m)");
+        Check(AirbaseController.EvaluateLaunch(landSettings, DeckState.Ready, h6, null, null, runwayLengthM: 960f).Allowed,
+            $"960 m runway clears H-6K ({h6.MinRunwayLengthM:0} m)");
+
+        // 2. Physical Red Airfield (960 m) with J-11B & JH-7A in hangars, H-6K on outdoor bomber tarmac, and AirfieldCrew
+        var world = new Node3D { Name = "PhysicalAirfieldTestWorld" };
+        tree.Root.AddChild(world);
+
+        var redSite = new TheaterSite
+        {
+            Name = "Red_Main_Airfield",
+            Kind = TerrainGenerator.SiteKind.Base,
+            Side = 1,
+            Pos = new Vector2(0f, 0f),
+            HeightY = 12f,
+            MaxHp = 100f,
+            Hp = 100f,
+            MaxFuelTons = 4000f,
+            FuelTons = 4000f,
+        };
+        var geom = AirfieldGeometry.CreateFromRunway(
+            id: "test_red_rwy_960",
+            name: "Red Main Airfield",
+            side: 1,
+            runwayStart: new Vector3(-480f, 12f, 0f),
+            runwayEnd: new Vector3(480f, 12f, 0f),
+            deckY: 12f,
+            apronSideHint: new Vector3(0f, 0f, 1f));
+        geom.HostSite = redSite;
+
+        var ab = AirbaseController.CreateLandAirfield(world, redSite, sideOverride: 1, runwayHeadingDeg: geom.RunwayHeadingDeg);
+        ab.World = world;
+        ab.AttachGeometry(geom);
+
+        var eJ11 = ab.AddAircraft(SquadronEntry.FromLoadout(AircraftLoadout.J11BarcapPath, "Red J-11 #1"), spotImmediately: false);
+        var eJh7 = ab.AddAircraft(SquadronEntry.FromLoadout(AircraftLoadout.Jh7MaritimeStrikePath, "Red JH-7 #1"), spotImmediately: false);
+        var eH6 = ab.AddAircraft(SquadronEntry.FromLoadout(AircraftLoadout.H6kYj12StrikePath, "Red H-6K #1"), spotImmediately: false);
+
+        var crew = new AirfieldCrew { Airbase = ab, Geometry = geom, CrewCount = 8, AllowHeadlessSpawn = true };
+        world.AddChild(crew);
+        await Frames(tree, 2);
+
+        Check(eJ11.LiveAircraft?.AirfieldOps?.Phase == AirfieldFlightPhase.StowedInHangar
+              && eJh7.LiveAircraft?.AirfieldOps?.Phase == AirfieldFlightPhase.StowedInHangar,
+            "J-11B and JH-7A start physically stowed in hangars");
+        Check(eH6.LiveAircraft?.AirfieldOps?.Phase == AirfieldFlightPhase.ParkedOnTarmac,
+            "H-6K bomber starts parked outdoors on bomber tarmac row");
+        Check(crew.Figures.Count == 8, $"AirfieldCrew spawned {crew.Figures.Count} ground crew figures");
+
+        // 3. Step physical takeoff, climb, overhead break landing & crew safety for J-11B
+        ab.SpotAircraft(eJ11, immediate: false);
+        var seenPhases = new HashSet<AirfieldFlightPhase>();
+        bool sawSignalman = false;
+        bool crewRunOver = false;
+        bool orderedLaunch = false;
+        bool orderedRecover = false;
+        float maxClimbAlt = 0f;
+
+        const float simDt = 0.05f;
+        for (int step = 0; step < 8000; step++)
+        {
+            var ac = eJ11.LiveAircraft;
+            var ops = ac.AirfieldOps;
+            seenPhases.Add(ops.Phase);
+            maxClimbAlt = Mathf.Max(maxClimbAlt, ac.GlobalPosition.Y);
+
+            ab._Process(simDt);
+            ac._Process(simDt);
+            crew._Process(simDt);
+            seenPhases.Add(ops.Phase);
+
+            foreach (var f in crew.Figures)
+            {
+                if (f.IsSignaling) sawSignalman = true;
+                if (ops.IsOnGround && ac.Speed > 1f)
+                {
+                    Vector3 rel = (f.GlobalPosition - ac.GlobalPosition) with { Y = 0f };
+                    float along = MathF.Abs(rel.Dot(ac.Forward));
+                    float across = MathF.Abs(rel.Dot(new Vector3(-ac.Forward.Z, 0f, ac.Forward.X)));
+                    if (along < ops.HalfLengthM * 0.8f && across < ops.HalfWingspanM * 0.8f)
+                        crewRunOver = true;
+                }
+            }
+
+            if (!orderedLaunch && eJ11.State == AirframeState.SpottedReady)
+            {
+                orderedLaunch = ab.Launch(eJ11, out _);
+            }
+            if (!orderedRecover && ops.Phase == AirfieldFlightPhase.Airborne)
+            {
+                orderedRecover = ab.OrderRecover(eJ11);
+            }
+            if (orderedRecover && ops.Phase == AirfieldFlightPhase.StowedInHangar && eJ11.State == AirframeState.InHangar)
+                break;
+        }
+
+        Check(seenPhases.Contains(AirfieldFlightPhase.TaxiToReady) && seenPhases.Contains(AirfieldFlightPhase.ReadyHoldShort),
+            "J-11B physically rolled out of hangar and taxied to ready hold-short");
+        Check(seenPhases.Contains(AirfieldFlightPhase.SpoolUp) && seenPhases.Contains(AirfieldFlightPhase.TakeoffRoll)
+              && seenPhases.Contains(AirfieldFlightPhase.RotationAndLiftoff) && seenPhases.Contains(AirfieldFlightPhase.InitialClimb),
+            $"J-11B completed spool-up, takeoff roll, rotation/liftoff, and gradual climb (peak alt {maxClimbAlt:0} m)");
+        Check(seenPhases.Contains(AirfieldFlightPhase.ApproachInitial) && seenPhases.Contains(AirfieldFlightPhase.OverheadBreak)
+              && seenPhases.Contains(AirfieldFlightPhase.PatternDownwind) && seenPhases.Contains(AirfieldFlightPhase.FinalApproach)
+              && seenPhases.Contains(AirfieldFlightPhase.FlareAndTouchdown) && seenPhases.Contains(AirfieldFlightPhase.LandingRollout)
+              && eJ11.LiveAircraft.AirfieldOps.Phase == AirfieldFlightPhase.StowedInHangar,
+            $"J-11B flew overhead break -> downwind -> base/final -> flare/touchdown -> rollout -> taxied back to hangar (final={eJ11.LiveAircraft.AirfieldOps.Phase})");
+        Check(sawSignalman, "Airfield ground crew marshaled moving aircraft as signalmen");
+        Check(!crewRunOver, "No ground crew figure was run over by moving aircraft");
+
+        // 4. Verify H-6K bomber takeoff + standard wide traffic pattern landing back to tarmac row
+        ab.SpotAircraft(eH6, immediate: true);
+        bool h6Launched = ab.Launch(eH6, out _);
+        var h6Phases = new HashSet<AirfieldFlightPhase>();
+        bool h6Recovered = false;
+        for (int step = 0; step < 6000; step++)
+        {
+            var ac = eH6.LiveAircraft;
+            var ops = ac.AirfieldOps;
+            h6Phases.Add(ops.Phase);
+            ab._Process(simDt);
+            ac._Process(simDt);
+            if (!h6Recovered && ops.Phase == AirfieldFlightPhase.Airborne)
+                h6Recovered = ab.OrderRecover(eH6);
+            if (h6Recovered && ops.Phase == AirfieldFlightPhase.ParkedOnTarmac && eH6.State == AirframeState.InHangar)
+                break;
+        }
+        Check(h6Launched && h6Phases.Contains(AirfieldFlightPhase.TakeoffRoll) && h6Phases.Contains(AirfieldFlightPhase.PatternDownwind)
+              && h6Phases.Contains(AirfieldFlightPhase.FinalApproach) && h6Phases.Contains(AirfieldFlightPhase.FlareAndTouchdown)
+              && !h6Phases.Contains(AirfieldFlightPhase.OverheadBreak)
+              && eH6.LiveAircraft.AirfieldOps.Phase == AirfieldFlightPhase.ParkedOnTarmac,
+            "H-6K launched from 960 m runway, flew wide standard traffic pattern (no fighter break), landed, and returned to tarmac row");
+
+        // 5. Lifecycle guard: simulate Main Menu -> ClearSandboxForScenario(false) wiping AirbaseController + Aircraft,
+        //    then verify re-registering/re-attaching AirfieldGeometry restores clickable runway + live parked aircraft
+        ab.QueueFree();
+        foreach (var ac in Aircraft.Aircraft.All.ToArray())
+            if (ac != null && GodotObject.IsInstanceValid(ac) && ac.HomeAirbase == ab) ac.QueueFree();
+        await Frames(tree, 2);
+        Check(AirfieldGeometry.FindContainingRunway(new Vector2(0f, 0f)) == null,
+            "Lifecycle check: freeing AirbaseController unregisters stale AirfieldGeometry");
+
+        var abRestored = AirbaseController.CreateLandAirfield(world, redSite, sideOverride: 1, runwayHeadingDeg: geom.RunwayHeadingDeg);
+        abRestored.World = world;
+        abRestored.AttachGeometry(geom);
+        var eRestoredH6 = abRestored.AddAircraft(SquadronEntry.FromLoadout(AircraftLoadout.H6kYj12StrikePath, "Red H-6K Restored"), spotImmediately: false);
+        await Frames(tree, 1);
+        Check(AirfieldGeometry.FindContainingRunway(new Vector2(0f, 0f)) == geom
+              && eRestoredH6.LiveAircraft != null && GodotObject.IsInstanceValid(eRestoredH6.LiveAircraft)
+              && eRestoredH6.LiveAircraft.AirfieldOps?.Phase == AirfieldFlightPhase.ParkedOnTarmac,
+            "Lifecycle restore: re-attaching AirfieldGeometry after sandbox clear restores clickable runway & parked H-6K");
+
+        // 6. Max hangar-to-runway taxi distance & hangar runway rebinding
+        var geomB = AirfieldGeometry.CreateFromRunway("test_rwy_b", "Runway Bravo", 1, new Vector3(-480f, 12f, 260f), new Vector3(480f, 12f, 260f), 12f);
+        var abB = AirbaseController.CreateLandAirfield(world, null, sideOverride: 1, runwayHeadingDeg: geomB.RunwayHeadingDeg);
+        abB.World = world;
+        abB.AttachGeometry(geomB);
+
+        var geomFar = AirfieldGeometry.CreateFromRunway("test_rwy_far", "Runway Far", 1, new Vector3(-480f, 12f, 950f), new Vector3(480f, 12f, 950f), 12f);
+        AirfieldGeometry.Register(geomFar);
+
+        var rebindSlot = new AirfieldParkingSlot
+        {
+            Index = geom.HangarSlots.Count,
+            IsOutdoorTarmac = false,
+            Label = "Hangar Rebind Test",
+            ParkedPos = new Vector3(0f, 12f, 120f),
+            ApronExitPos = new Vector3(0f, 12f, 95f),
+            FacingHeadingDeg = 0f,
+            HangarBuildingId = "hangar_test_1",
+        };
+        geom.HangarSlots.Add(rebindSlot);
+
+        bool farBlocked = !AirfieldGeometry.RebindHangarToRunway("hangar_test_1", rebindSlot.ParkedPos, geomFar, 450f, out string farMsg);
+        Check(farBlocked && farMsg.Contains("too far", StringComparison.OrdinalIgnoreCase),
+            $"Max taxi distance blocks rebinding hangar to 830 m away runway ({farMsg})");
+
+        bool rebindOk = AirfieldGeometry.RebindHangarToRunway("hangar_test_1", rebindSlot.ParkedPos, geomB, 450f, out string rebindMsg);
+        Check(rebindOk && AirfieldGeometry.FindBoundRunwayForHangar("hangar_test_1", rebindSlot.ParkedPos) == geomB,
+            $"Hangar dynamically rebound from Runway A to Runway Bravo within 450 m ({rebindMsg})");
+
+        // Verify SpotAircraft denies a slot placed beyond MaxHangarToRunwayDistanceM
+        var farSlot = new AirfieldParkingSlot
+        {
+            Index = geomB.HangarSlots.Count,
+            IsOutdoorTarmac = false,
+            Label = "Too Far Bay",
+            ParkedPos = new Vector3(0f, 12f, 920f),
+            ApronExitPos = new Vector3(0f, 12f, 890f),
+            FacingHeadingDeg = 0f,
+            AssignedEntryId = "far_jet",
+        };
+        geomB.HangarSlots.Add(farSlot);
+        var eFar = abB.AddAircraft(SquadronEntry.FromLoadout(AircraftLoadout.J11BarcapPath, "Far Jet", id: "far_jet"), spotImmediately: false);
+        Check(!abB.CanSpot(eFar, out string spotFarReason) && spotFarReason.Contains("too far", StringComparison.OrdinalIgnoreCase),
+            $"CanSpot enforces MaxHangarToRunwayDistanceM ({spotFarReason})");
+
+        // 7. Verify Aircraft.ShootDown triggers midair destruction, falling state, and marks entry Lost on home airbase
+        var shootEntry = abRestored.AddAircraft(SquadronEntry.FromLoadout(AircraftLoadout.J11BarcapPath, "Red J-11 Target"), spotImmediately: true);
+        var shootAc = shootEntry.LiveAircraft;
+        shootAc.GlobalPosition = new Vector3(0f, 350f, 0f);
+        shootAc.ShootDown(shootAc.GlobalPosition);
+        Check(shootAc.IsDestroyed && shootAc.IsFalling && shootEntry.State == AirframeState.Lost,
+            "Aircraft.ShootDown triggers midair destruction, burning dive, and marks SquadronEntry Lost");
+
+        // 8. Verify CWC _W (AMDC) Area Air Defense Winchester failover & exhaustion alert + auto-assign
+        Weapons.Doctrine.WarfareCommanderState.ClearAll();
+        var ddg1 = new Ships.Ship { Name = "DDG-1", Side = 0 };
+        var ddg2 = new Ships.Ship { Name = "DDG-2", Side = 0 };
+        var ddg3 = new Ships.Ship { Name = "DDG-3", Side = 0 };
+        world.AddChild(ddg1); world.AddChild(ddg2); world.AddChild(ddg3);
+        var vls1 = new Weapons.Sm6.Sm6VlsLauncher { Ship = ddg1, World = world, CellCount = 8 };
+        var vls2 = new Weapons.Sm6.Sm6VlsLauncher { Ship = ddg2, World = world, CellCount = 8 };
+        var vls3 = new Weapons.Sm6.Sm6VlsLauncher { Ship = ddg3, World = world, CellCount = 16 };
+        ddg1.AddChild(vls1); ddg2.AddChild(vls2); ddg3.AddChild(vls3);
+        await Frames(tree, 2);
+
+        var cwc = Weapons.Doctrine.WarfareCommanderState.ForSide(0);
+        cwc.SetAadPrimary(ddg1);
+        cwc.SetAadSecondary(ddg2);
+        Check(cwc.ResolveActiveAadShooter(out bool ex0) == ddg1 && !ex0 && !cwc.AadExhaustedAlertActive,
+            "_W AMDC: Primary AAD ship holds exclusive firing authority while armed");
+        vls1.DestroyAllCells();
+        Check(cwc.ResolveActiveAadShooter(out bool ex1) == ddg2 && !ex1 && !cwc.AadExhaustedAlertActive,
+            "_W AMDC: Secondary AAD automatically takes over when Primary goes Winchester");
+        vls2.DestroyAllCells();
+        Check(cwc.ResolveActiveAadShooter(out bool ex2) == null && ex2 && cwc.AadExhaustedAlertActive,
+            "_W AMDC: Exhausting both Primary & Secondary triggers AMDC Winchester warning alert");
+        string autoMsg = cwc.AutoAssignBestAadShips();
+        Check(cwc.AadPrimary == ddg3 && !cwc.AadExhaustedAlertActive && autoMsg.Contains("DDG-3"),
+            $"_W AMDC: Auto-assign selects best armed ship ({autoMsg})");
+
+        // 9. Verify _Z (SCC) SAG designation & SCAR mission zone assignment
+        var sag = cwc.DesignateSag(new[] { ddg1, ddg2 }, "SAG Alpha");
+        Check(sag != null && cwc.SagGroup == sag && sag.Stations.Count == 2,
+            "_Z SCC: DesignateSag forms named SAG with selected surface ships");
+        cwc.SetScarZone(new Vector3(5000f, 0f, -5000f), new Vector3(15000f, 0f, 5000f));
+        Check(cwc.ScarZone.HasValue && cwc.IsPointInScarZone(new Vector3(10000f, 0f, 0f)) && !cwc.IsPointInScarZone(new Vector3(0f, 0f, 0f)),
+            "_Z SCC: SCAR mission zone bounds & containment check");
+        Check(Weapons.Doctrine.WarfareCommanderState.RecommendedAsuwSalvoSize(new Sensors.Radar.RadarTrack { Size = Sensors.Radar.TrackSize.Small }) == 1
+              && Weapons.Doctrine.WarfareCommanderState.RecommendedAsuwSalvoSize(new Sensors.Radar.RadarTrack { Size = Sensors.Radar.TrackSize.Medium }) == 2
+              && Weapons.Doctrine.WarfareCommanderState.RecommendedAsuwSalvoSize(new Sensors.Radar.RadarTrack { Size = Sensors.Radar.TrackSize.Large }) == 4,
+            "_Z SCC: ASuW salvo table scales by target size (Small=1, Medium=2, Large=4)");
+        ddg1.GlobalPosition = Vector3.Zero;
+        ddg2.GlobalPosition = new Vector3(0f, 0f, -10000f); // Friendly directly between shooter and target
+        var dogleg = cwc.PlanSafeAntiShipWaypoints(ddg1, new Vector3(0f, 0f, -25000f));
+        Check(dogleg.Count == 1 && Mathf.Abs(dogleg[0].X) >= 3500f,
+            $"_Z SCC: Auto-ASuW programs safe dogleg waypoint around friendly ship ({dogleg.Count} wp, offset={Mathf.Abs(dogleg.Count > 0 ? dogleg[0].X : 0f):0} m)");
+        float min850 = Aircraft.Aircraft.ComputeMinAirLaunchRangeM(850f, 190f, Weapons.NsmSettings.Default);
+        float min3000 = Aircraft.Aircraft.ComputeMinAirLaunchRangeM(3000f, 190f, Weapons.NsmSettings.Default);
+        Check(min850 > 3704f && min3000 > min850 + 3000f,
+            $"SCAR air-launch min-range physics rejects 2 NM shot (850m->{min850 / 1852f:0.0} NM, 3000m->{min3000 / 1852f:0.0} NM)");
+
+        // 10. Verify radar-horizon SAM danger radius, BDA auto-fire hold, and CWC ALR override
+        var redLcs = new Ships.Ship { Name = "Red LCS", Side = 1 };
+        world.AddChild(redLcs);
+        var redEcho = new Sensors.Radar.RadarEcho { Body = redLcs, Side = 1 };
+        var redTr = new Sensors.Radar.RadarTrack
+        {
+            Side = 0, Number = 99, Echo = redEcho, State = Sensors.Radar.TrackState.Firm,
+            Category = Sensors.Radar.TrackCategory.Surface, Size = Sensors.Radar.TrackSize.Large,
+            Disposition = Sensors.Radar.TrackDisposition.Hostile, VisuallySighted = true,
+        };
+        float samLow = cwc.EstimateWarshipSamDangerRadiusM(redTr, 30f);
+        float samHigh = cwc.EstimateWarshipSamDangerRadiusM(redTr, 5000f);
+        Check(samLow > 10000f && samHigh > samLow + 50000f,
+            $"SAM danger radius scales with radar horizon (30m->{samLow / 1852f:0.0} NM, 5000m->{samHigh / 1852f:0.0} NM)");
+        cwc.AsuwWeaponsPolicy = Weapons.Doctrine.RoeState.WeaponsFree;
+        Check(cwc.CanAutoEngageSurfaceTrack(redTr), "BDA: Undamaged visually-sighted hostile warship remains engageable");
+        redLcs.Sunk = true;
+        var bdaAfter = Weapons.Doctrine.BdaTracker.Evaluate(0, redTr);
+        Check(!bdaAfter.IsStillThreat && !cwc.CanAutoEngageSurfaceTrack(redTr) && cwc.EstimateWarshipSamDangerRadiusM(redTr, 850f) == 0f,
+            $"BDA: Confirmed {bdaAfter.Detail} halts auto-ASuW fire & clears SAM danger ring");
+
+        // 11. Verify custom Task Force Callsign Prefix & {X}Q (IWC) fleet EMCON command
+        Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "R";
+        Check(cwc.Callsign('B') == "RB" && cwc.Callsign('W') == "RW" && cwc.Callsign('Z') == "RZ" && cwc.Callsign('Q') == "RQ",
+            "CWC Callsign Prefix dynamically formats RB / RW / RZ / RQ");
+        int emconUpdated = cwc.ApplyFleetEmcon(Sensors.Emcon.EmconState.Alpha);
+        Check(emconUpdated >= 3 && Sensors.Emcon.EmconController.Find(ddg1)?.State == Sensors.Emcon.EmconState.Alpha,
+            $"{cwc.Callsign('Q')} IWC: Fleet EMCON Alpha applied to {emconUpdated} friendly units");
+
+        // 12. Verify {X}P (STWC) hardness salvo table & Master Target List strike authorization gate
+        var testAirfield = new World.Theater.TheaterSite { Name = "Red Airfield North", Kind = World.TerrainGenerator.SiteKind.Base, Side = 1, Hp = 100f, MaxHp = 100f };
+        Check(Weapons.Doctrine.WarfareCommanderState.RecommendedStrikeSalvoSize(World.TerrainGenerator.SiteKind.Base) == 4
+              && Weapons.Doctrine.WarfareCommanderState.RecommendedStrikeSalvoSize(World.TerrainGenerator.SiteKind.Radar) == 2,
+            $"{cwc.Callsign('P')} STWC: Hardness salvo table scales by target kind (Base/Airfield=4, Radar=2)");
+        cwc.StrikePolicy = Weapons.Doctrine.StrikeReleasePolicy.AuthorizedOnly;
+        string deniedMsg = cwc.ExecuteTlamStrike(testAirfield);
+        Check(deniedMsg.Contains("not authorized", StringComparison.OrdinalIgnoreCase),
+            $"{cwc.Callsign('P')} STWC: AuthorizedOnly blocks unapproved target ({deniedMsg})");
+
+        Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "P";
+        Weapons.Doctrine.BdaTracker.ClearAll();
+        Weapons.Doctrine.WarfareCommanderState.ClearAll();
+
+        AirfieldGeometry.Unregister(geomFar);
+        AirfieldGeometry.Unregister(geomB);
+        AirfieldGeometry.Unregister(geom);
         world.QueueFree();
         await Frames(tree, 2);
     }

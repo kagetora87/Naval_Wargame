@@ -47,6 +47,8 @@ public partial class ChaffLauncher : Node, IDefence
     public Node World;
     public ChaffSettings Settings = ChaffSettings.Default;
     public string[] Launchers = { "Chaff_S", "Chaff_P" };
+    /// <summary>Tubes per mount when a decoy launcher uses a single muzzle empty (e.g. Type 054B 24-tube Type 726-4).</summary>
+    public int TubesPerSingleMuzzle = 24;
     public string DefenceName => "Chaff";
     public bool Enabled = true;
     public DoctrineHook Doctrine = ChaffDoctrine.Default;
@@ -91,11 +93,20 @@ public partial class ChaffLauncher : Node, IDefence
         Picture = ThreatPicture.For(Ship);
         Node model = Ship.Rig.Model;
         foreach (string l in Launchers)
-            for (int k = 1; k <= 16; k++)
+        {
+            int found = 0;
+            for (int k = 1; k <= 24; k++)
             {
                 if (model.FindChild($"{l}_Muzzle_{k}", true, false) is not Node3D mz) break;
                 Tubes.Add(new Tube { Launcher = l, Index = k, Muzzle = mz, Round = model.FindChild($"{l}_Round_{k}", true, false) as Node3D });
+                found++;
             }
+            if (found == 0 && model.FindChild($"{l}_Muzzle", true, false) is Node3D singleMz)
+            {
+                for (int k = 1; k <= TubesPerSingleMuzzle; k++)
+                    Tubes.Add(new Tube { Launcher = l, Index = k, Muzzle = singleMz, Round = null });
+            }
+        }
         Ready = Tubes.Count;
         GD.Print($"ChaffLauncher: {Tubes.Count} tubes on {Ship.Name}");
     }
@@ -121,7 +132,8 @@ public partial class ChaffLauncher : Node, IDefence
     public override void _Process(double delta)
     {
         Now += (float)delta;
-        if (Enabled && !_busy && Doctrine != null)
+        bool chaffAllowed = Ship == null || Weapons.Doctrine.WarfareCommanderState.ForSide(Ship.Side).FleetChaffPolicy == Weapons.Doctrine.ChaffPolicy.SelfDefense;
+        if (Enabled && chaffAllowed && !_busy && Doctrine != null)
         {
             var doc = Ship?.GetNodeOrNull<ShipDoctrineController>("UnitDoctrine");
             foreach (Track t in Picture.Tracks)

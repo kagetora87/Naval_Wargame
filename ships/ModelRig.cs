@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using Mounts_ = NavalWargame.Ships.Mounts;
 
 namespace NavalWargame.Ships;
 
@@ -91,12 +92,15 @@ public partial class ModelRig : Node
     /// <summary>Roller doors (X_Roll): origin on the top edge, roll up by shrinking toward it.</summary>
     private readonly List<(Node3D node, string group)> _rolls = new();
     private readonly Dictionary<string, (float cur, float target)> _groups = new();
+    private readonly Dictionary<string, (float cur, float target)> _coverOverrides = new();
     private readonly List<GpuParticles3D> _smoke = new();
     private float _deploy, _deployTarget;
 
     public override void _Ready()
     {
         LoadClassFiles();
+        foreach (var socket in Mounts_.MountModules.FindSockets(Model))
+            FitSocket(socket, Mounts_.MountModules.KindOf(socket));
         Scan(Model);
         foreach (var m in Mounts.Values) Apply(m);
         SetupMaterials(Model);
@@ -179,6 +183,12 @@ public partial class ModelRig : Node
                 m.L = new MountLimits();
                 file.CopyTo(m.L);
             }
+            else if (_kinds.TryGetValue(name, out var kind) && Mounts_.MountModules.KindDefaults(kind) is { } kd)
+            {
+                m.Settings = kd;                 // the module kind's default file (live on the Tuning screen)
+                m.L = new MountLimits();
+                kd.CopyTo(m.L);
+            }
             else
                 m.L = Limits.TryGetValue(name, out var l) ? l : new MountLimits();
             Mounts[name] = m;
@@ -196,6 +206,48 @@ public partial class ModelRig : Node
             if (n is Node3D n3 && pred(n3)) yield return n3;
             foreach (Node c in n.GetChildren()) stack.Push(c);
         }
+    }
+
+    // ---------------------------------------------------------------- swappable mount modules
+    /// <summary>Kind of the module fitted at each socket, by mount name (see <see cref="Mounts_.MountModules"/>).</summary>
+    private readonly Dictionary<string, string> _kinds = new();
+    public IReadOnlyDictionary<string, string> MountKinds => _kinds;
+
+    private void FitSocket(Node3D socket, string kind)
+    {
+        string name = socket.Name.ToString()[Mounts_.MountModules.SocketPrefix.Length..];
+        if (Mounts_.MountModules.Fit(socket, kind) != null) _kinds[name] = kind;
+        else _kinds.Remove(name);
+    }
+
+    /// <summary>Swaps the module at socket `Socket_&lt;mountName&gt;` for another kind at runtime ("" removes it).
+    /// Keeps the mount's commanded train/elevation. Returns false when the model has no such socket.</summary>
+    public bool SwapMount(string mountName, string kind)
+    {
+        if (Model.FindChild(Mounts_.MountModules.SocketPrefix + mountName, true, false) is not Node3D socket) return false;
+        Mounts.TryGetValue(mountName, out var old);
+        // forget everything the old module brought in
+        foreach (var key in new List<string>(Mounts.Keys))
+            if (Mounts[key].Train is { } t && socket.IsAncestorOf(t) || Mounts[key].Elev is { } e && socket.IsAncestorOf(e))
+                Mounts.Remove(key);
+        _spinners.RemoveAll(x => socket.IsAncestorOf(x.node));
+        _covers.RemoveAll(x => socket.IsAncestorOf(x.node));
+        _slides.RemoveAll(x => socket.IsAncestorOf(x.node));
+        _rolls.RemoveAll(x => socket.IsAncestorOf(x.node));
+        _doors.RemoveAll(x => socket.IsAncestorOf(x.node));
+        _smoke.RemoveAll(x => socket.IsAncestorOf(x));
+        FitSocket(socket, kind);
+        Scan(socket);
+        SetupMaterials(socket);
+        SetupLods(socket);
+        if (Mounts.TryGetValue(mountName, out var m))
+        {
+            if (old != null) { m.Train01 = old.Train01; m.Elev01 = old.Elev01; }
+            m.TrainDeg = TrainDegFor(m);
+            m.ElevDeg = ElevDegFor(m);
+            Apply(m);
+        }
+        return true;
     }
 
     // ---------------------------------------------------------------- controls
@@ -236,10 +288,28 @@ public partial class ModelRig : Node
         if (Model.FindChild($"{launcher}_Round_{n}", true, false) is Node3D r) r.Visible = loaded;
     }
 
+    /// <summary>Opens (1) or closes (0) a single named hinged cover (e.g. "VLS_Cover_01") independently of its group.</summary>
+    public bool SetCover(string coverName, float open01, bool instant = false)
+    {
+        if (string.IsNullOrEmpty(coverName)) return false;
+        bool found = false;
+        foreach (var (n, _, g, _) in _covers)
+            if (n.Name == coverName) { found = true; break; }
+        if (!found) return false;
+        float t = Mathf.Clamp(open01, 0f, 1f);
+        float cur = _coverOverrides.TryGetValue(coverName, out var st) ? st.cur : 0f;
+        _coverOverrides[coverName] = (instant ? t : cur, t);
+        if (instant) ApplyGroups();
+        return true;
+    }
+
     private void ApplyGroups()
     {
         foreach (var (n, rest, g, deg) in _covers)
-            n.Basis = rest * new Basis(Vector3.Right, Mathf.DegToRad(deg * _groups[g].cur));
+        {
+            float v = _coverOverrides.TryGetValue(n.Name, out var ov) ? ov.cur : _groups[g].cur;
+            n.Basis = rest * new Basis(Vector3.Right, Mathf.DegToRad(deg * v));
+        }
         foreach (var (n, rest, g, travel, w0, w1) in _slides)
             n.Position = rest + travel * Mathf.Clamp((_groups[g].cur - w0) / (w1 - w0), 0f, 1f);
         foreach (var (n, g) in _rolls)
@@ -299,6 +369,13 @@ public partial class ModelRig : Node
             // deck-edge elevators ~14 s per trip, roller doors and hangar cranes ~8 s, cell covers pop open fast
             float rate = g.StartsWith("Elevator") ? 0.07f : g.StartsWith("Hangar") ? 0.12f : 1.5f;
             _groups[g] = (Mathf.MoveToward(cur, target, rate * dt), target);
+            moved = true;
+        }
+        foreach (var k in new List<string>(_coverOverrides.Keys))
+        {
+            var (cur, target) = _coverOverrides[k];
+            if (cur == target) continue;
+            _coverOverrides[k] = (Mathf.MoveToward(cur, target, 1.5f * dt), target);
             moved = true;
         }
         if (moved) ApplyGroups();

@@ -37,6 +37,7 @@ public partial class TacticalHud : CanvasLayer
     public BuildingCard BuildingCard { get; private set; }
     public OwnShipConsole OwnShipConsole { get; private set; }
     public MassOrdersPanel MassOrders { get; private set; }
+    public WarfareCommanderWindow WarfareCommander { get; private set; }
     public ScreenCommanderWindow ScreenCommander { get; private set; }
     public AircraftControlWindow AircraftControl { get; private set; }
     public DoctrineWindow DoctrineWindow { get; private set; }
@@ -68,6 +69,7 @@ public partial class TacticalHud : CanvasLayer
     public readonly List<Vehicles.GroundVehicleBase> SelectedOwnVehicles = new();
     public RadarTrack SelectedTrack { get; private set; }
     public bool PatrolBoxMode { get; private set; }
+    private bool _scarBoxMode;
     private bool _buoyPlacementActive;
     private bool _orbitPlacementActive;
     private AtoMissionKind _orbitPlacementKind = AtoMissionKind.AewCecOrbit;
@@ -98,7 +100,7 @@ public partial class TacticalHud : CanvasLayer
             GetGroundFormationPreview = (anchor, hdg) => ConvoyLeader?.ComputeWorldFormationSlots(anchor, hdg, SelectedOwnVehicles),
             GetSelectedTrack = () => SelectedTrack,
             IsWaypointMode = () => Planner.Visible && Planner.WaypointMode,
-            IsPatrolBoxMode = () => PatrolBoxMode,
+            IsPatrolBoxMode = () => PatrolBoxMode || _scarBoxMode,
             IsMk54TargetMode = () => _mk54TargetMode,
             GetSonobuoyPlacementMode = () => (_buoyPlacementActive, _buoyPlacePattern, _buoyPlaceType, _buoyPlaceDeep),
             GetOrbitPlacementMode = () => (_orbitPlacementActive, _orbitPlacementKind),
@@ -244,10 +246,149 @@ public partial class TacticalHud : CanvasLayer
         menuBtn.Pressed += () => MainMenuRequested?.Invoke();
         AddChild(menuBtn);
 
+        WarfareCommander = new WarfareCommanderWindow { Name = "WarfareCommanderWindow" };
+        WarfareCommander.AirTrackSelected += tr =>
+        {
+            if (tr == null) return;
+            SelectTrack(tr);
+            if (CameraRig != null)
+            {
+                Vector3 est = TrackFiles.EstimateNow(tr);
+                CameraRig.Focus = est with { Y = 0f };
+            }
+        };
+        WarfareCommander.FriendlyAircraftSelected += ac =>
+        {
+            if (ac == null || !IsInstanceValid(ac)) return;
+            SelectOwnAircraft(ac);
+            if (CameraRig != null)
+                CameraRig.Focus = ac.GlobalPosition with { Y = 0f };
+        };
+        WarfareCommander.FriendlyShipSelected += sh =>
+        {
+            if (sh == null || !IsInstanceValid(sh) || sh.Sunk) return;
+            SelectOwnShip(sh);
+            if (CameraRig != null)
+                CameraRig.Focus = sh.GlobalPosition with { Y = 0f };
+        };
+        WarfareCommander.FriendlyHeloSelected += h =>
+        {
+            if (h == null || !IsInstanceValid(h) || h.Crashed) return;
+            SelectOwnHelo(h);
+            if (CameraRig != null)
+                CameraRig.Focus = h.GlobalPosition with { Y = 0f };
+        };
+        WarfareCommander.WorldFocusRequested += pt =>
+        {
+            if (CameraRig != null) CameraRig.Focus = pt with { Y = 0f };
+        };
+        WarfareCommander.DesignateSagRequested += () =>
+        {
+            int side = VisionRules.Load().PlayerSide;
+            var cwc = Weapons.Doctrine.WarfareCommanderState.ForSide(side);
+            var candidates = SelectedOwnShips.Where(s => s != null && IsInstanceValid(s) && !s.Sunk && s.Side == side && s is not Submarine).ToList();
+            if (candidates.Count == 0)
+                candidates = cwc.GetFriendlyShips().Where(s => s is not Submarine).Take(2).ToList();
+            var sag = cwc.DesignateSag(candidates, "SAG Alpha");
+            if (sag != null)
+            {
+                UiSfx.PlayMoveConfirm(this);
+                GD.Print($"_Z SCC: Designated {sag.Name} with {sag.Stations.Count} surface ship(s).");
+                WarfareCommander.RefreshAll();
+            }
+        };
+        WarfareCommander.SelectSagRequested += () =>
+        {
+            int side = VisionRules.Load().PlayerSide;
+            var sag = Weapons.Doctrine.WarfareCommanderState.ForSide(side).SagGroup;
+            if (sag == null) return;
+            var alive = sag.Stations.Keys.Where(Weapons.Doctrine.WarfareCommanderState.IsAliveShip).ToList();
+            if (alive.Count > 0)
+            {
+                SelectOwnShips(alive);
+                if (CameraRig != null) CameraRig.Focus = alive[0].GlobalPosition with { Y = 0f };
+            }
+        };
+        WarfareCommander.ScarZoneDrawRequested += () =>
+        {
+            PatrolBoxMode = false;
+            _buoyPlacementActive = false;
+            _mk54TargetMode = false;
+            _orbitPlacementActive = false;
+            _scarBoxMode = true;
+            GD.Print("_Z SCC: Left-click and drag on the map to define the SCAR Mission Zone.");
+        };
+        WarfareCommander.OpenAtoBoardRequested += () =>
+        {
+            if (AtoBoard != null)
+            {
+                AtoBoard.Visible = true;
+                AtoBoard.RefreshNow();
+            }
+        };
+        WarfareCommander.OpenFirePlannerRequested += () =>
+        {
+            if (SelectedOwnAircraft != null && IsInstanceValid(SelectedOwnAircraft))
+            {
+                Planner?.OpenAircraft(SelectedOwnAircraft, SelectedTrack);
+                return;
+            }
+            int side = VisionRules.Load().PlayerSide;
+            var cwc = Weapons.Doctrine.WarfareCommanderState.ForSide(side);
+            Ship shooter = SelectedOwnShip != null && IsInstanceValid(SelectedOwnShip) && !SelectedOwnShip.Sunk
+                ? SelectedOwnShip
+                : cwc.GetTlamShooters().FirstOrDefault(x => x.Ready > 0).Ship
+                  ?? cwc.ResolveActiveAsuwShooter()
+                  ?? cwc.Flagship
+                  ?? cwc.GetFriendlyShips().FirstOrDefault();
+            if (shooter != null)
+            {
+                SelectOwnShip(shooter);
+                Planner?.Open(shooter, SelectedTrack);
+            }
+        };
+        WarfareCommander.StatusMessage += msg =>
+        {
+            if (!string.IsNullOrEmpty(msg)) GD.Print(msg);
+        };
+        AddChild(WarfareCommander);
+
+        var cwcBtn = S.MakeButton("CWC", S.RouteCyan);
+        cwcBtn.Name = "CwcToggleBtn";
+        cwcBtn.TooltipText = "Warfare Commander Menu (CWC / AMDC / SCC / IWC / STWC) [F5]";
+        cwcBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        cwcBtn.Position = new Vector2(586f, 10f);
+        cwcBtn.CustomMinimumSize = new Vector2(58f, 26f);
+        cwcBtn.Pressed += () => WarfareCommander.ToggleMenu();
+        AddChild(cwcBtn);
+
+        var act054Btn = S.MakeButton("054B: PASSIVE", S.TextMuted);
+        act054Btn.Name = "Activate054bDebugBtn";
+        act054Btn.TooltipText = "Debug: Toggle hostile Type 054B (Jiangkai III) offensive anti-ship attack authorization";
+        act054Btn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        act054Btn.Position = new Vector2(650f, 10f);
+        act054Btn.CustomMinimumSize = new Vector2(112f, 26f);
+        act054Btn.Pressed += () =>
+        {
+            var redCwc = Weapons.Doctrine.WarfareCommanderState.ForSide(1);
+            bool nowActive = redCwc.AsuwWeaponsPolicy == Weapons.Doctrine.RoeState.WeaponsHold;
+            redCwc.AsuwWeaponsPolicy = nowActive ? Weapons.Doctrine.RoeState.WeaponsFree : Weapons.Doctrine.RoeState.WeaponsHold;
+            redCwc.StrikePolicy = Weapons.Doctrine.StrikeReleasePolicy.StrikeHold; // Strictly anti-ship only, never land-attack
+            act054Btn.Text = nowActive ? "054B: ACTIVE!" : "054B: PASSIVE";
+            act054Btn.AddThemeStyleboxOverride("normal", S.ButtonBox(nowActive ? S.Hostile : S.TextMuted, nowActive));
+            FlashTrafficBanner?.PushMessage(
+                "DEBUG · HOSTILE TYPE 054B JIANGKAI III",
+                nowActive
+                    ? "PLAN Luohe (FFG-545) ACTIVATED — authorized to launch YJ-83J anti-ship attacks if it detects your task force."
+                    : "PLAN Luohe (FFG-545) set back to PASSIVE (ASuW Weapons Hold).",
+                nowActive ? World.Missions.FlashSeverity.Warning : World.Missions.FlashSeverity.Info);
+        };
+        AddChild(act054Btn);
+
         _instructorToggleBtn = S.MakeButton("INSTRUCTOR", S.Unknown);
         _instructorToggleBtn.Name = "InstructorToggleBtn";
         _instructorToggleBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        _instructorToggleBtn.Position = new Vector2(586f, 10f);
+        _instructorToggleBtn.Position = new Vector2(768f, 10f);
         _instructorToggleBtn.CustomMinimumSize = new Vector2(96f, 26f);
         _instructorToggleBtn.Visible = World.Campaign.CampaignRules.Load().Mode == World.Campaign.CampaignMode.RealisticTraining;
         _instructorToggleBtn.Pressed += () =>
@@ -275,6 +416,11 @@ public partial class TacticalHud : CanvasLayer
             Name = "TacticalBuildingCard",
             EditorMode = false,
         };
+        BuildingCard.InspectAircraftRequested += ac =>
+        {
+            if (ac != null && IsInstanceValid(ac))
+                SelectOwnAircraft(ac);
+        };
         AddChild(BuildingCard);
 
         OwnShipConsole = new OwnShipConsole
@@ -285,7 +431,10 @@ public partial class TacticalHud : CanvasLayer
         };
         OwnShipConsole.Closed += () => { SelectedOwnShip = null; SelectedOwnShips.Clear(); SelectedOwnAircraft = null; SelectedOwnHelo = null; SelectedOwnNmesis = null; SelectedOwnJltv = null; SelectedOwnVehicles.Clear(); PatrolBoxMode = false; };
         OwnShipConsole.FireMissionRequested += sh => Planner.Open(sh, SelectedTrack);
+        OwnShipConsole.AaEngageShipRequested += OnShipAaEngage;
+        OwnShipConsole.DesignateAawDefenderRequested += OnDesignateAawDefender;
         OwnShipConsole.AircraftFireMissionRequested += ac => Planner.OpenAircraft(ac, SelectedTrack);
+        OwnShipConsole.AaEngageAircraftRequested += OnAircraftAaEngage;
         OwnShipConsole.HeloFireMissionRequested += h => Planner.OpenHelicopter(h, SelectedTrack);
         OwnShipConsole.NmesisFireMissionRequested += nm => Planner.OpenNmesis(nm, SelectedTrack);
         OwnShipConsole.PatrolBoxRequested += TogglePatrolBoxMode;
@@ -419,6 +568,7 @@ public partial class TacticalHud : CanvasLayer
 
         FlashTrafficBanner = new Missions.FlashTrafficBanner { Name = "FlashTrafficBanner" };
         AddChild(FlashTrafficBanner);
+        Aircraft.Aircraft.SamAvoidanceDeviation += OnAircraftSamAvoidanceDeviation;
 
         InstructorDrawer = new Missions.InstructorInjectDrawer
         {
@@ -791,6 +941,16 @@ public partial class TacticalHud : CanvasLayer
 
     private void OnPatrolBoxDefined(Vector3 cornerA, Vector3 cornerB)
     {
+        if (_scarBoxMode)
+        {
+            _scarBoxMode = false;
+            int side = VisionRules.Load().PlayerSide;
+            var cwc = Weapons.Doctrine.WarfareCommanderState.ForSide(side);
+            cwc.SetScarZone(cornerA, cornerB);
+            UiSfx.PlayMoveConfirm(this);
+            WarfareCommander?.RefreshAll();
+            return;
+        }
         PatrolBoxMode = false;
         if (SelectedOwnShip != null && IsInstanceValid(SelectedOwnShip) && !SelectedOwnShip.Sunk)
         {
@@ -958,11 +1118,31 @@ public partial class TacticalHud : CanvasLayer
             SelectTrack(null);
     }
 
+    public override void _ExitTree()
+    {
+        Aircraft.Aircraft.SamAvoidanceDeviation -= OnAircraftSamAvoidanceDeviation;
+    }
+
+    private void OnAircraftSamAvoidanceDeviation(Aircraft.Aircraft ac, string ownerCmd, RadarTrack threatTrack, float dangerNm)
+    {
+        if (ac == null || !IsInstanceValid(ac) || ac.Side != VisionRules.Load().PlayerSide) return;
+        string csB = Weapons.Doctrine.WarfareCommanderState.ForSide(ac.Side).Callsign('B');
+        string headline = $"{ownerCmd} · SAM AVOIDANCE DEVIATION";
+        string body = $"{ac.Callsign} deviating from patrol to stay clear of {threatTrack?.Name ?? "hostile warship"} SAM envelope ({dangerNm:0.0} NM). Toggle ALR Override in {csB} (CWC) to force press.";
+        FlashTrafficBanner?.PushMessage(headline, body, World.Missions.FlashSeverity.Warning);
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
         if (!Visible || Dev.Tuning.TuningScreen.HasKeys) return;
         if (@event is InputEventKey ke && ke.Pressed && !ke.Echo)
         {
+            if (ke.Keycode == Key.F5 && WarfareCommander != null)
+            {
+                WarfareCommander.ToggleMenu();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (ke.Keycode == Key.P && (SelectedOwnShip != null || SelectedOwnAircraft != null))
             {
                 TogglePatrolBoxMode();
@@ -971,7 +1151,8 @@ public partial class TacticalHud : CanvasLayer
             }
             if (ke.Keycode == Key.Escape)
             {
-                if (BuildingCard != null && BuildingCard.Visible) BuildingCard.HideCard();
+                if (WarfareCommander != null && WarfareCommander.IsMenuOpen) WarfareCommander.CloseMenu();
+                else if (BuildingCard != null && BuildingCard.Visible) BuildingCard.HideCard();
                 else if (DoctrineWindow.Visible) DoctrineWindow.Visible = false;
                 else if (ConvoyLeader.Visible) ConvoyLeader.Visible = false;
                 else if (AircraftControl.Visible) AircraftControl.Close();
@@ -988,6 +1169,7 @@ public partial class TacticalHud : CanvasLayer
                 else if (SelectedOwnJltv != null) SelectOwnJltv(null);
                 else if (SelectedOwnShips.Count > 1) SelectOwnShip(null);
                 else if (SelectedOwnShip != null) SelectOwnShip(null);
+                else MainMenuRequested?.Invoke();
                 GetViewport().SetInputAsHandled();
             }
         }
@@ -1000,9 +1182,24 @@ public partial class TacticalHud : CanvasLayer
 
         var cam = CameraRig.Camera;
 
+        // 0. Unified Runway Selection: clicking anywhere along a placed runway opens ONE Runway Card with length & airfield ops
+        var hitRunway = AirfieldGeometry.PickAtScreenPos(cam, screenPos);
+        if (hitRunway != null)
+        {
+            var rwyEntry = World.Editor.IslandAssetCatalog.Resolve("runway_threshold");
+            var thumb = Scenarios.IslandMapEditorPanel.GetCachedThumbnail(rwyEntry.AssetPath, S.Friendly);
+            BuildingCard.ShowForRunway(hitRunway, thumb);
+            return;
+        }
+
         // 1. Check custom placed buildings in the active IslandLayout, or original procedural map buildings
+        //    Test camera click ray against each building's full oriented 3D footprint (so clicking anywhere on
+        //    a hangar roof, wall, or door selects it cleanly) with a 2D center fallback when zoomed far out.
         World.Editor.PlacedBuildingSpec bestBld = null;
+        float bestBldDist = float.MaxValue;
         float bestBldPx = 36f;
+        Vector3 rayOrigin = cam.ProjectRayOrigin(screenPos);
+        Vector3 rayDir = cam.ProjectRayNormal(screenPos);
         var layout = World.TerrainWorld.Current?.ActiveLayout;
         System.Collections.Generic.IReadOnlyList<World.Editor.PlacedBuildingSpec> bldList =
             (layout?.Buildings != null && layout.Buildings.Count > 0)
@@ -1015,17 +1212,50 @@ public partial class TacticalHud : CanvasLayer
                 if (b == null) continue;
                 Vector3 wp = b.Position;
                 if (cam.IsPositionBehind(wp)) continue;
-                float d = cam.UnprojectPosition(wp).DistanceTo(screenPos);
-                if (d < bestBldPx)
+
+                var catEntry = World.Editor.IslandAssetCatalog.Resolve(b.AssetPath);
+                float hx = Mathf.Max(catEntry.FootprintSize.X * 0.5f, 6f) + 2.5f;
+                float hz = Mathf.Max(catEntry.FootprintSize.Y * 0.5f, 6f) + 2.5f;
+                float estH = Mathf.Clamp(Mathf.Max(hx, hz) * 0.45f, 6f, 22f);
+
+                // Transform ray into building-local space (YawDeg around +Y) and test against local AABB
+                Basis invRot = new Basis(Vector3.Up, -Mathf.DegToRad(b.YawDeg));
+                Vector3 lo = invRot * (rayOrigin - wp);
+                Vector3 ld = invRot * rayDir;
+                if (RayIntersectsAabb(lo, ld, new Vector3(-hx, -2f, -hz), new Vector3(hx, estH, hz), out float tHit))
                 {
-                    bestBldPx = d;
-                    bestBld = b;
+                    if (tHit < bestBldDist)
+                    {
+                        bestBldDist = tHit;
+                        bestBld = b;
+                    }
+                    continue;
+                }
+
+                if (bestBldDist == float.MaxValue)
+                {
+                    float d = cam.UnprojectPosition(wp).DistanceTo(screenPos);
+                    if (d < bestBldPx)
+                    {
+                        bestBldPx = d;
+                        bestBld = b;
+                    }
                 }
             }
         }
 
         if (bestBld != null)
         {
+            if (bestBld.AssetPath != null && bestBld.AssetPath.Contains("runway", StringComparison.OrdinalIgnoreCase))
+            {
+                var rwyGeom = AirfieldGeometry.FindContainingRunway(new Vector2(bestBld.Position.X, bestBld.Position.Z), 45f);
+                if (rwyGeom != null)
+                {
+                    var rwyThumb = Scenarios.IslandMapEditorPanel.GetCachedThumbnail(bestBld.AssetPath, S.Friendly);
+                    BuildingCard.ShowForRunway(rwyGeom, rwyThumb);
+                    return;
+                }
+            }
             World.Theater.TheaterSite site = null;
             if (World.Theater.TheaterSiteRegistry.Current != null)
             {
@@ -1080,6 +1310,123 @@ public partial class TacticalHud : CanvasLayer
         }
 
         BuildingCard.HideCard();
+    }
+
+    private static bool RayIntersectsAabb(Vector3 ro, Vector3 rd, Vector3 bMin, Vector3 bMax, out float tNear)
+    {
+        tNear = 0f;
+        float tMin = float.NegativeInfinity;
+        float tMax = float.PositiveInfinity;
+        for (int axis = 0; axis < 3; axis++)
+        {
+            float o = ro[axis], d = rd[axis], mn = bMin[axis], mx = bMax[axis];
+            if (Mathf.Abs(d) < 1e-6f)
+            {
+                if (o < mn || o > mx) return false;
+            }
+            else
+            {
+                float inv = 1f / d;
+                float t1 = (mn - o) * inv;
+                float t2 = (mx - o) * inv;
+                if (t1 > t2) (t1, t2) = (t2, t1);
+                if (t1 > tMin) tMin = t1;
+                if (t2 < tMax) tMax = t2;
+                if (tMin > tMax || tMax < 0f) return false;
+            }
+        }
+        tNear = tMin >= 0f ? tMin : tMax;
+        return tNear >= 0f;
+    }
+
+    private void OnShipAaEngage(Ship ship)
+    {
+        if (ship == null || !IsInstanceValid(ship) || ship.Sunk) return;
+        var sm6 = ship.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls");
+        if (sm6 == null || sm6.Ready <= 0) return;
+
+        RadarTrack target = ResolveAirTargetTrack(ship.Side, ship.GlobalPosition, sm6.MaxRange);
+        if (target == null)
+        {
+            GD.Print($"AA ENGAGE: no hostile air track within {sm6.MaxRange / 1000f:0} km of {ship.Name}");
+            return;
+        }
+        var m = sm6.FireAtAirTrack(target);
+        if (m != null)
+        {
+            UiSfx.PlayMoveConfirm(this);
+            SelectedTrack = target;
+        }
+    }
+
+    private void OnAircraftAaEngage(Aircraft.Aircraft ac)
+    {
+        if (ac == null || !IsInstanceValid(ac) || ac.IsDestroyed || ac.IsOnGround) return;
+        RadarTrack target = ResolveAirTargetTrack(ac.Side, ac.GlobalPosition, 120000f);
+        if (target == null) return;
+
+        Vector3 est = TrackFiles.EstimateNow(target);
+        ac.OrderMoveTo(est);
+        // Immediate AAM intercept shot with no waypoints
+        Node world = ac.World ?? ac.GetParent();
+        if (world != null && IsInstanceValid(world))
+        {
+            var aam = new Weapons.Sm6.Sm6Missile { Name = $"AAM_{ac.Name}" };
+            var settings = Weapons.Sm6.Sm6Settings.Load();
+            aam.Initialize(ac.GlobalPosition + ac.Forward * 12f, null, settings, null, target, 0.85f, null, (float)GD.Randf());
+            aam.LaunchSide = ac.Side;
+            world.AddChild(aam);
+            UiSfx.PlayMoveConfirm(this);
+            SelectedTrack = target;
+        }
+    }
+
+    private void OnDesignateAawDefender(Ship ship)
+    {
+        if (ship == null || !IsInstanceValid(ship) || ship.Sunk) return;
+        Weapons.Doctrine.WarfareCommanderState.ForSide(ship.Side).SetAadPrimary(ship);
+        if (ship.Formation != null)
+        {
+            ship.Formation.DesignateAawDefender(ship);
+        }
+        else
+        {
+            var friends = new List<Ship>();
+            foreach (var s in Ship.All)
+                if (s != null && IsInstanceValid(s) && !s.Sunk && s.Side == ship.Side && s is not Submarine)
+                    friends.Add(s);
+            if (friends.Count > 0)
+            {
+                var tf = Ships.Orders.FormationGroup.CreateFromShips(friends, "Task Force Alpha");
+                tf?.DesignateAawDefender(ship);
+            }
+        }
+        UiSfx.PlayClick(this);
+        OwnShipConsole?.RefreshNow();
+    }
+
+    private RadarTrack ResolveAirTargetTrack(int side, Vector3 fromPos, float maxRangeM)
+    {
+        if (SelectedTrack != null && SelectedTrack.Category == TrackCategory.Air
+            && SelectedTrack.Echo?.Body is Aircraft.Aircraft selAc && IsInstanceValid(selAc) && !selAc.IsDestroyed && selAc.Side != side)
+            return SelectedTrack;
+
+        RadarTrack best = null;
+        float bestDist = maxRangeM;
+        foreach (var t in TrackFiles.Of(side))
+        {
+            if (t == null || t.Category != TrackCategory.Air) continue;
+            if (t.Echo?.Body is Aircraft.Aircraft ac && IsInstanceValid(ac) && !ac.IsDestroyed && !ac.IsOnGround && ac.Side != side)
+            {
+                float d = fromPos.DistanceTo(ac.GlobalPosition);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = t;
+                }
+            }
+        }
+        return best;
     }
 
     private NsmLauncher DefaultFindLauncher(Ship ship)

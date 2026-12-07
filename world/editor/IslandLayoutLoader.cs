@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using NavalWargame.Aircraft.Airbase;
+using NavalWargame.Crew;
 using NavalWargame.Ships.Logistics;
 using NavalWargame.World.Theater;
 
@@ -254,6 +255,7 @@ public static class IslandLayoutLoader
                     {
                         ab.World = parent;
                         result.SpawnedAirbases.Add(ab);
+                        BindRunwayGeometryFromLayout(layout, ab, site, ctrlRoot, heightAt);
                     }
                 }
             }
@@ -272,6 +274,7 @@ public static class IslandLayoutLoader
                     {
                         ab.World = parent;
                         result.SpawnedAirbases.Add(ab);
+                        BindRunwayGeometryFromLayout(layout, ab, site, ctrlRoot, heightAt);
                     }
                 }
             }
@@ -413,6 +416,33 @@ public static class IslandLayoutLoader
                 float radiusM = MathF.Max(MathF.Max(entry.FootprintSize.X, entry.FootprintSize.Y) * 0.6f, 18f);
                 int lm = b.Landmass >= 0 ? b.Landmass : InferLandmass(terrain, new Vector2(worldPos.X, worldPos.Z));
                 SiteAssetHooks.RegisterNeutralCivilian(node, nodeName, lm, radiusM);
+            }
+
+            // Dynamically bind placed hangars (small/medium/large) to their explicit or nearest runway within max taxi range
+            if (entry.Id.Contains("hangar", StringComparison.OrdinalIgnoreCase))
+            {
+                float maxTaxiM = AirbaseSettings.Load(AirbaseSettings.LandAirfieldPath).MaxHangarToRunwayDistanceM;
+                AirfieldGeometry targetRwy = null;
+                if (!string.IsNullOrWhiteSpace(b.BoundRunwayId))
+                {
+                    foreach (var g in AirfieldGeometry.All)
+                    {
+                        if (g != null && g.Id == b.BoundRunwayId && g.DistanceToRunwayM(worldPos) <= maxTaxiM)
+                        {
+                            targetRwy = g;
+                            break;
+                        }
+                    }
+                }
+                if (targetRwy == null)
+                {
+                    var eligible = AirfieldGeometry.FindEligibleRunways(worldPos, maxTaxiM);
+                    if (eligible.Count > 0) targetRwy = eligible[0].Runway;
+                }
+                if (targetRwy != null)
+                {
+                    targetRwy.RegisterHangarFromNode(node, b.Id, targetRwy.DeckElevationY, entry.DisplayName);
+                }
             }
         }
 
@@ -810,6 +840,59 @@ public static class IslandLayoutLoader
         {
             parent.RemoveChild(prev);
             prev.QueueFree();
+        }
+    }
+
+    private static void BindRunwayGeometryFromLayout(
+        IslandLayoutDefinition layout,
+        AirbaseController ab,
+        TheaterSite site,
+        Node ctrlRoot,
+        Func<Vector2, float> heightAt)
+    {
+        if (layout?.Networks == null || ab == null || site == null) return;
+        NetworkPolylineSpec bestNet = null;
+        float bestDist = 420f;
+        foreach (var net in layout.Networks)
+        {
+            if (net == null || net.Kind != NetworkKind.Runway || net.Points == null || net.Points.Count < 2) continue;
+            Vector3 p0 = net.Points[0];
+            Vector3 p1 = net.Points[^1];
+            Vector2 mid = new((p0.X + p1.X) * 0.5f, (p0.Z + p1.Z) * 0.5f);
+            float d = mid.DistanceTo(site.Pos);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                bestNet = net;
+            }
+        }
+        if (bestNet == null) return;
+
+        Vector3 start = bestNet.Points[0];
+        Vector3 end = bestNet.Points[^1];
+        float deckY = MathF.Max(
+            heightAt(new Vector2(start.X, start.Z)),
+            heightAt(new Vector2(end.X, end.Z))) + 0.14f;
+        var geom = AirfieldGeometry.CreateFromRunway(
+            id: $"layout_rwy_{site.Name}",
+            name: site.Name,
+            side: site.Side,
+            runwayStart: start,
+            runwayEnd: end,
+            deckY: deckY);
+        geom.HostSite = site;
+        ab.AttachGeometry(geom);
+
+        if (ctrlRoot != null && GodotObject.IsInstanceValid(ctrlRoot))
+        {
+            var crew = new AirfieldCrew
+            {
+                Name = $"AirfieldCrew_{SanitizeNodeName(site.Name)}",
+                Airbase = ab,
+                Geometry = geom,
+                CrewCount = 10,
+            };
+            ctrlRoot.AddChild(crew);
         }
     }
 

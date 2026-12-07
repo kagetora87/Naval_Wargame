@@ -133,6 +133,8 @@ public sealed class FormationGroup
     public float SpeedMs;
     public readonly List<Vector3> Waypoints = new();
     public readonly Dictionary<Ship, Vector2> Stations = new();
+    /// <summary>Designated Task Force AAW Defender ship responsible for engaging incoming hostile aircraft for the group.</summary>
+    public Ship AawDefender { get; set; }
 
     private ulong _lastStepFrame = ulong.MaxValue;
 
@@ -180,9 +182,34 @@ public sealed class FormationGroup
             grp.Stations[sh] = new Vector2(rel.Dot(right), rel.Dot(fwd));
             sh.Formation = grp;
             sh.ClearIndividualMoveOrders();
+            if (grp.AawDefender == null && sh.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls") != null)
+                grp.AawDefender = sh;
         }
         All.Add(grp);
         return grp;
+    }
+
+    public void DesignateAawDefender(Ship s)
+    {
+        if (s != null && Stations.ContainsKey(s))
+            AawDefender = s;
+    }
+
+    /// <summary>Returns the active Task Force AAW Defender (falling back to any SAM-armed member if unavailable/Winchester).</summary>
+    public Ship ResolveAawDefender()
+    {
+        if (AawDefender != null && GodotObject.IsInstanceValid(AawDefender) && !AawDefender.Sunk && Stations.ContainsKey(AawDefender))
+        {
+            var sm6 = AawDefender.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls");
+            if (sm6 != null && sm6.Ready > 0) return AawDefender;
+        }
+        foreach (var sh in Stations.Keys)
+        {
+            if (sh == null || !GodotObject.IsInstanceValid(sh) || sh.Sunk) continue;
+            var sm6 = sh.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls");
+            if (sm6 != null && sm6.Ready > 0) return sh;
+        }
+        return AawDefender;
     }
 
     public Vector3 WorldStationFor(Ship s)

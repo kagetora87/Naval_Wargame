@@ -51,7 +51,9 @@ public partial class PointDefenceLauncher : Node, IDefence
     public Ship Ship { get; set; }
     public Node World;
     public string Mount = "SeaRAM";
-    public string DefenceName => Mount;
+    /// <summary>Optional tuning resource (e.g. HHQ-10 `res://weapons/hhq10_settings.tres`). Null uses SeaRAM defaults.</summary>
+    public PointDefenceSettings Settings;
+    public string DefenceName => Settings?.ShortName ?? Mount;
 
     // ---- game tuning
     /// <summary>Single-round hit chance against slow (subsonic) and fast (supersonic) projectiles.</summary>
@@ -96,6 +98,14 @@ public partial class PointDefenceLauncher : Node, IDefence
     public override void _Ready()
     {
         _rng.Randomize();
+        if (Settings != null)
+        {
+            MinRange = Settings.MinRange;
+            MaxRange = Settings.MaxRange;
+            PkSlow = Settings.PkSlow;
+            PkFast = Settings.PkFast;
+            SalvoInterval = Settings.SalvoInterval;
+        }
         Picture = ThreatPicture.For(Ship);
         Node model = Ship.Rig.Model;
         Ship.Rig.Mounts.TryGetValue(Mount, out _mount);
@@ -107,8 +117,14 @@ public partial class PointDefenceLauncher : Node, IDefence
             var cover = Find(model, $"{Mount}_Cover_", k);
             Cells.Add(new Cell { Index = k, Mouth = mouth, Round = round, Cover = cover, CoverRest = cover?.Basis ?? Basis.Identity });
         }
+        // Single-muzzle multi-cell fallback (e.g. Type 054B 24-cell HHQ-10 box with HHQ10_Muzzle)
+        if (Cells.Count == 0 && _muzzle != null && Settings != null && Settings.CellCount > 0)
+        {
+            for (int k = 1; k <= Settings.CellCount; k++)
+                Cells.Add(new Cell { Index = k, Mouth = _muzzle, CoverRest = Basis.Identity });
+        }
         Ready = Cells.Count;
-        GD.Print($"PointDefenceLauncher {Mount}: {Cells.Count} cells on {Ship.Name}, mount {(_mount != null ? "found" : "MISSING")}");
+        GD.Print($"PointDefenceLauncher {DefenceName}: {Cells.Count} cells on {Ship.Name}, mount {(_mount != null ? "found" : "MISSING")}");
     }
 
     private static Node3D Find(Node model, string prefix, int k) =>
@@ -148,7 +164,7 @@ public partial class PointDefenceLauncher : Node, IDefence
         for (int i = 0; i < 5; i++)
         {
             p = t.Position + t.Velocity * tt;
-            tt = Interceptor.TimeToFly((p - from).Length());
+            tt = Interceptor.TimeToFly((p - from).Length(), Settings);
         }
         if (p.Y < 4f) p.Y = 4f;
         return p;
@@ -312,7 +328,7 @@ public partial class PointDefenceLauncher : Node, IDefence
 
         var m = new Interceptor
         {
-            Name = "Interceptor", Track = t, Pk = RollOverride ?? Pk(t), Owner = this, TubeFrame = c.Mouth, TubeDir = dir, CarrierVelocity = shipVel,
+            Name = DefenceName, Settings = Settings, Track = t, Pk = RollOverride ?? Pk(t), Owner = this, TubeFrame = c.Mouth, TubeDir = dir, CarrierVelocity = shipVel,
             Seed = _rng.Randf(),
         };
         World.AddChild(m);

@@ -77,11 +77,11 @@ public partial class Sm6Missile : Node3D
         {
             _model = ps.Instantiate<Node3D>();
             AddChild(_model);
-            _booster = _model.FindChild("SM6_Booster", true, false) as Node3D;
-            _exB = _model.FindChild("Exhaust_Booster", true, false) as Node3D;
-            _exS = _model.FindChild("Exhaust_Sustainer", true, false) as Node3D;
-            if (_exB == null) { _exB = new Node3D { Name = "Exhaust_Booster", Position = new Vector3(0f, 0f, 3.28f) }; _model.AddChild(_exB); }
+            _booster = Settings.SingleStage ? null : _model.FindChild("SM6_Booster", true, false) as Node3D;
+            _exS = (_model.FindChild("Exhaust_Sustainer", true, false) ?? _model.FindChild("Nozzle", true, false)) as Node3D;
+            _exB = Settings.SingleStage ? _exS : _model.FindChild("Exhaust_Booster", true, false) as Node3D;
             if (_exS == null) { _exS = new Node3D { Name = "Exhaust_Sustainer", Position = new Vector3(0f, 0f, 1.60f) }; _model.AddChild(_exS); }
+            if (_exB == null) { _exB = Settings.SingleStage ? _exS : new Node3D { Name = "Exhaust_Booster", Position = new Vector3(0f, 0f, 3.28f) }; if (_exB.GetParent() == null) _model.AddChild(_exB); }
 
             // Mk 72 booster bright plume + dense white smoke trail + sparks
             _flameOuter = F.Flame(6f, new Color(1f, 0.92f, 0.72f), new Color(1f, 0.74f, 0.34f), new Color(1f, 0.45f, 0.14f), 0f);
@@ -205,8 +205,8 @@ public partial class Sm6Missile : Node3D
             return;
         }
 
-        // ---- 2. Propulsion (Mk 72 Booster -> Separation -> Mk 104 DTRM Mach 3.5)
-        if (!BoosterSeparated && T >= s.BoosterSepTime)
+        // ---- 2. Propulsion (Mk 72 Booster -> Separation -> Mk 104 DTRM, or SingleStage TVC for HHQ-16B)
+        if (!Settings.SingleStage && !BoosterSeparated && T >= s.BoosterSepTime)
             SeparateMk72Booster();
 
         float accel = T < s.BoosterBurnTime ? s.BoosterAccel : (T < 22f ? s.SustainerAccel : -12f);
@@ -276,6 +276,8 @@ public partial class Sm6Missile : Node3D
             {
                 Airburst(tPos);
                 ThreatTrack?.Threat?.Destroy(tPos);
+                if (DirectTarget is Aircraft.Aircraft hitAc && IsInstanceValid(hitAc) && !hitAc.IsDestroyed)
+                    hitAc.ShootDown(tPos);
                 Resolve("hit");
             }
             else
@@ -299,6 +301,13 @@ public partial class Sm6Missile : Node3D
         }
         if (DirectTarget != null && IsInstanceValid(DirectTarget) && DirectTarget.IsInsideTree())
         {
+            if (DirectTarget is Aircraft.Aircraft targetAc)
+            {
+                if (targetAc.IsDestroyed) { pos = Vector3.Zero; vel = Vector3.Zero; return false; }
+                pos = targetAc.GlobalPosition;
+                vel = targetAc.Forward * targetAc.Speed;
+                return true;
+            }
             pos = DirectTarget.GlobalPosition;
             vel = AirTrack?.Velocity ?? Vector3.Zero;
             return true;

@@ -14,6 +14,10 @@ TEX = os.path.join(HERE, "tex")
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 YS, YB, L, ZT, ZB = -77.65, 77.65, 155.3, 10.2, -7.0
 
+# mount-module previews (tools/blender/mounts/mountlib.socket) are for the sweep check and renders only: the game
+# fits the real modules at the Socket_* empties, which are exported
+for o in [o for o in bpy.data.objects if o.get("module_preview")]:
+    bpy.data.objects.remove(o, do_unlink=True)
 for o in [o for o in bpy.data.objects if o.type in ('CAMERA', 'LIGHT')]:
     bpy.data.objects.remove(o)
 
