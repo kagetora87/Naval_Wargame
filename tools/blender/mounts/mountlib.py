@@ -261,3 +261,61 @@ def root():
         o = bpy.data.objects.new("MOUNT", None)
         coll().objects.link(o)
     return o
+
+
+# ------------------------------------------------------------------ for ship builders: sockets and module previews
+MOUNTS_DIR = __import__("os").path.dirname(__import__("os").path.abspath(__file__))
+
+
+def socket(name, base, kind, yaw=0.0, parent=None, preview=True):
+    """Socket empty `Socket_<name>` for a ship model: origin = module base centre on the deck, turned `yaw` degrees
+    clockwise from the bow (the mount's stowed heading). Its custom property `mount` names the module kind; the game
+    fits the module there (ships/mounts/MountModules.cs). With preview, the module's built objects are appended under
+    the socket with the game's names (`<name>_Train`...) and tagged `module_preview`, so the ship's sweep check and
+    renders see the real mount; the ship's finish step deletes them before export (see remove_previews)."""
+    s = bpy.data.objects.new("Socket_" + name, None)
+    s.empty_display_size = 0.6
+    (parent.users_collection[0] if parent is not None else bpy.context.scene.collection).objects.link(s)
+    s["mount"] = kind
+    if parent is not None:
+        s.parent = parent
+    s.location = Vector(base) - (parent.matrix_world.translation if parent is not None else Vector())
+    s.rotation_mode = 'XYZ'
+    s.rotation_euler = (0, 0, -math.radians(yaw))
+    bpy.context.view_layer.update()
+    if preview:
+        fit_preview(s, kind, name)
+    return s
+
+
+def fit_preview(sock, kind, name):
+    import os
+    path = os.path.join(MOUNTS_DIR, "out", kind, kind + ".blend")
+    if not os.path.exists(path):
+        print("socket preview: no built module at", path, "(run tools/blender/mounts/build.sh first)")
+        return
+    with bpy.data.libraries.load(path, link=False) as (src, dst):
+        dst.objects = list(src.objects)
+    objs = [o for o in dst.objects if o is not None]
+    new = {}
+    for o in objs:
+        o.name = o.name.replace("MOUNT", name)
+        if o.data is not None:
+            o.data = o.data.copy(); o.data.name = o.name
+        o["module_preview"] = True
+        sock.users_collection[0].objects.link(o)
+        new[o.name] = o
+    top = [o for o in objs if o.parent is None]
+    for o in top:                      # the module root becomes the socket itself
+        for c in list(o.children):
+            mw = c.matrix_local.copy()
+            c.parent = sock
+            c.matrix_parent_inverse.identity()
+            c.matrix_local = mw
+        bpy.data.objects.remove(o, do_unlink=True)
+    bpy.context.view_layer.update()
+
+
+def remove_previews():
+    for o in [o for o in bpy.data.objects if o.get("module_preview")]:
+        bpy.data.objects.remove(o, do_unlink=True)

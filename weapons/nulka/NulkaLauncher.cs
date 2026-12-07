@@ -84,11 +84,13 @@ public partial class NulkaLauncher : Node, IDefence
         string mp = Ship.ModelPath ?? "";
         if (mp.Contains("ddg51", StringComparison.OrdinalIgnoreCase))
         {
-            // DDG-51: Port & Starboard mid-aft deck sponsons outboard of aft funnel
+            // DDG-51: on the 01 level beside the forward deckhouse, just aft of the Mk 36 SRBOC launchers (Blender
+            // (+-7.95, 4.6, 9.1)); the old spot (+-8.4, 6.4, 16) put the starboard launcher inside the forward RHIB
+            // (Takeru 2026-12-07). Clearance checked against the model with the launcher's mesh: no contacts.
             mounts = new[]
             {
-                ("Mk53_Port", new Vector3(-8.4f, 6.4f, 16.0f), 70f, false),
-                ("Mk53_Stbd", new Vector3(8.4f, 6.4f, 16.0f), -70f, true),
+                ("Mk53_Port", new Vector3(-7.95f, 9.1f, -4.6f), 70f, false),
+                ("Mk53_Stbd", new Vector3(7.95f, 9.1f, -4.6f), -70f, true),
             };
         }
         else if (mp.Contains("lcs2", StringComparison.OrdinalIgnoreCase))

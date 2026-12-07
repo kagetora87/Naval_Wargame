@@ -123,7 +123,7 @@ public partial class OceanTest : Node3D
         AddChild(_wakes);
 
         string[] args = OS.GetCmdlineUserArgs();
-        _ddg51 = args.Any(a => a == "--ddg51" || a == "--capture-ddg51" || a == "--fps-ddg51");
+        _ddg51 = args.Any(a => a == "--ddg51" || a == "--capture-ddg51" || a == "--fps-ddg51" || a == "--capture-mounts");
         _type054b = args.Any(a => a == "--type054b" || a == "--capture-type054b" || a == "--fps-type054b");
         bool captureTheaterUi = args.Contains("--capture") && args.Contains("theater_moc_ui");
         bool captureAirWingUi = args.Contains("--capture") && args.Contains("air_wing_ato_ui");
@@ -262,6 +262,11 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunDdg51Capture(); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-mounts"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunMountsCapture(); }).CallDeferred();
         }
         else if (args.Contains("--capture-markings"))
         {

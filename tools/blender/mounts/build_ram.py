@@ -142,7 +142,7 @@ for s in (-1, 1):                         # face plate hinge lugs (port) and lat
             ef.box((FW / 2 + 0.015, Y_FRONT + 0.01, TZ + z), (0.04, 0.12, 0.14), "M_Paint", bevel=0.01)
             ef.box((FW / 2 + 0.035, Y_FRONT - 0.05, TZ + z), (0.02, 0.10, 0.06), "M_PaintDark")
 # rear-face umbilical cables (black loops, ref2)
-for x0, z0, x1, z1 in ((-0.30, -0.30, -0.42, -0.90), (0.25, -0.45, 0.30, -0.95)):
+for x0, z0, x1, z1 in ((-0.30, -0.30, -0.42, -0.62), (0.25, -0.40, 0.30, -0.64)):
     ef.tube([(x0, Y_REAR - 0.08, TZ + z0), (x0 * 1.1, Y_REAR - 0.18, TZ + z0 - 0.15), (x1, Y_REAR - 0.12, TZ + z1)], 0.022, "M_Rubber", seg=6)
 # drain pipes under the tray
 for x in (-0.3, 0.3):

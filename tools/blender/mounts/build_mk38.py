@@ -20,9 +20,9 @@ for k in range(12):                                   # triangular gusset fins u
     n = Vector((-s, c, 0)) * 0.006
     b.rings([[tuple(Vector(p) - n) for p in tri0], [tuple(Vector(p) + n) for p in tri0]], "M_Paint")
 # junction box with two round connectors (front-port) and a rectangular box (starboard)
-b.box((-0.30, 0.38, 0.30), (0.24, 0.16, 0.30), "M_Paint", yaw=-38, bevel=0.02)
+b.box((-0.30, 0.39, 0.30), (0.24, 0.10, 0.30), "M_Paint", yaw=-38, bevel=0.02)
 for dz in (0.24, 0.36):
-    b.cyl((-0.36, 0.45, dz), (-0.40, 0.50, dz), 0.035, "M_PaintDark", seg=12)
+    b.cyl((-0.32, 0.43, dz), (-0.34, 0.46, dz), 0.035, "M_PaintDark", seg=12)
 b.box((0.50, -0.05, 0.42), (0.10, 0.34, 0.20), "M_Paint", bevel=0.02)
 b.build(parent=R)
 

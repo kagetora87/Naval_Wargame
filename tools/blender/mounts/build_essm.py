@@ -25,7 +25,7 @@ fine(bb.build(parent=R))
 
 # ------------------------------------------------------------------ train: waisted pedestal and the saddle cupping the drum
 t = Part("MOUNT_Train")
-t.lathe([(0.66, 0.10), (0.66, 0.16), (0.60, 0.20), (0.50, 0.40), (0.44, 0.75), (0.43, 1.05), (0.47, 1.30), (0.53, 1.45), (0.0, 1.45)],
+t.lathe([(0.54, 0.10), (0.54, 0.16), (0.51, 0.20), (0.48, 0.40), (0.44, 0.75), (0.43, 1.05), (0.47, 1.30), (0.53, 1.45), (0.0, 1.45)],
         (0, 0, 0), "M_Paint", seg=48)
 # saddle: two cheeks cupping the drum's lower half (open on top), inside x +/-0.50
 saddle = []
