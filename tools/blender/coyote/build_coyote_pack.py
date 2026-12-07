@@ -152,52 +152,135 @@ def generate_coyote_textures():
     save_np_png(nrm, paths["b2_nrm"], False)
     save_np_png(orm, paths["b2_orm"], False)
 
-    # 2. Coyote Block 3: Tan matte nose radome + machined dark transition collar + dark charcoal composite body
-    alb3 = np.ones((H, W, 3), dtype=np.float32) * np.array([0.085, 0.092, 0.102], dtype=np.float32)
-    alb3 += (nc[:, :, None] - 0.5) * 0.018 + (nf[:, :, None] - 0.5) * 0.009
-    h3 = np.ones((H, W), dtype=np.float32) * 0.5 + (nf - 0.5) * 0.016
-    ao3 = np.ones((H, W), dtype=np.float32) * 0.97
-    r3 = np.ones((H, W), dtype=np.float32) * 0.36 + (nc - 0.5) * 0.06
-    m3 = np.ones((H, W), dtype=np.float32) * 0.20
+    # 2. Coyote Block 3: Multi-section mechanical fuselage (tan radome + gold RF collar + satin avionics bay + dark carbon aft)
+    alb3 = np.ones((H, W, 3), dtype=np.float32) * np.array([0.095, 0.102, 0.112], dtype=np.float32)
+    alb3 += (nc[:, :, None] - 0.5) * 0.024 + (nf[:, :, None] - 0.5) * 0.012
+    h3 = np.ones((H, W), dtype=np.float32) * 0.5 + (nf - 0.5) * 0.020
+    ao3 = np.ones((H, W), dtype=np.float32) * 0.96
+    r3 = np.ones((H, W), dtype=np.float32) * 0.38 + (nc - 0.5) * 0.08
+    m3 = np.ones((H, W), dtype=np.float32) * 0.28
 
-    u_nose = y2u(1.12, 1.48)
-    alb3[:, u_nose:, :] = np.array([0.62, 0.55, 0.42], dtype=np.float32) + (nf[:, u_nose:, None] - 0.5) * 0.018
-    r3[:, u_nose:] = 0.52
+    # Forward satin anodized-grey avionics bay (Y = 0.62..1.10 m, matching ref5_coyote_b3_closeup.jpg!)
+    u_av0, u_av1 = y2u(0.62, 1.48), y2u(1.10, 1.48)
+    alb3[:, u_av0:u_av1, :] = np.array([0.32, 0.34, 0.36], dtype=np.float32) + (nc[:, u_av0:u_av1, None] - 0.5) * 0.032 + (nf[:, u_av0:u_av1, None] - 0.5) * 0.016
+    r3[:, u_av0:u_av1] = 0.34 + (nc[:, u_av0:u_av1] - 0.5) * 0.08
+    m3[:, u_av0:u_av1] = 0.58
+
+    # Subtle woven carbon-fiber micro-pattern on aft propulsion section (Y = 0.14..0.62 m)
+    u_aft0, u_aft1 = y2u(0.14, 1.48), u_av0
+    yy_a, xx_a = np.mgrid[0:H, 0:(u_aft1 - u_aft0)]
+    weave_a = (((xx_a // 3 + yy_a // 3) % 2).astype(np.float32) - 0.5) * 0.025
+    alb3[:, u_aft0:u_aft1, :] = np.array([0.11, 0.115, 0.122], dtype=np.float32) + weave_a[:, :, None] + (nc[:, u_aft0:u_aft1, None] - 0.5) * 0.025
+    h3[:, u_aft0:u_aft1] += weave_a * 1.4
+    r3[:, u_aft0:u_aft1] = 0.36 + weave_a * 2.2
+    m3[:, u_aft0:u_aft1] = 0.22
+
+    # Gold/amber Kapton/brass RF interface collar behind nose radome (Y = 1.10..1.128 m, visible in ref5!)
+    u_gold0, u_gold1 = y2u(1.10, 1.48), y2u(1.128, 1.48)
+    alb3[:, u_gold0:u_gold1, :] = np.array([0.74, 0.54, 0.14], dtype=np.float32)
+    r3[:, u_gold0:u_gold1] = 0.28
+    m3[:, u_gold0:u_gold1] = 0.82
+    h3[:, u_gold0 - 3:u_gold0 + 3] -= 0.24
+    h3[:, u_gold1 - 3:u_gold1 + 3] -= 0.24
+
+    # Matte tan-beige dielectric fiberglass RF nose radome (Y = 1.128..1.48 m)
+    u_nose = u_gold1
+    alb3[:, u_nose:, :] = np.array([0.60, 0.53, 0.41], dtype=np.float32) + (nc[:, u_nose:, None] - 0.5) * 0.030 + (nf[:, u_nose:, None] - 0.5) * 0.018
+    r3[:, u_nose:] = 0.56 + (nc[:, u_nose:] - 0.5) * 0.08
     m3[:, u_nose:] = 0.04
-    # Recessed metallic collar seam + latches at Y=1.12 m
-    h3[:, u_nose - 5:u_nose + 5] -= 0.28
-    ao3[:, u_nose - 5:u_nose + 5] *= 0.55
-    alb3[:, u_nose - 5:u_nose + 5, :] = np.array([0.22, 0.23, 0.25], dtype=np.float32)
-    m3[:, u_nose - 5:u_nose + 5] = 0.72
-    for k in range(16):
-        draw_circle_rivet(h3, ao3, alb3, int((k + 0.5) / 16.0 * H), u_nose - 14, r_px=2.6)
 
-    for y_s in (0.28, 0.62, 0.96):
+    # Recessed rectangular avionics access hatches + fasteners on forward bay (Y = 0.68..0.98 m)
+    for vc_frac in (0.22, 0.78):
+        vc = int(vc_frac * H)
+        uh0, uh1 = y2u(0.68, 1.48), y2u(0.96, 1.48)
+        v0, v1 = vc - 56, vc + 56
+        alb3[v0:v1, uh0:uh1, :] *= 0.92
+        # Crisp recessed hatch perimeter groove
+        for dv in (v0, v1):
+            h3[dv - 2:dv + 2, uh0:uh1] -= 0.26
+            ao3[dv - 2:dv + 2, uh0:uh1] *= 0.58
+        for du in (uh0, uh1):
+            h3[v0:v1, du - 2:du + 2] -= 0.26
+            ao3[v0:v1, du - 2:du + 2] *= 0.58
+        for ku in range(6):
+            ux = int(uh0 + (ku + 0.5) / 6.0 * (uh1 - uh0))
+            draw_circle_rivet(h3, ao3, alb3, v0 + 10, ux, r_px=2.5)
+            draw_circle_rivet(h3, ao3, alb3, v1 - 10, ux, r_px=2.5)
+
+    # Major bulkhead seams & circumferential rivet rings
+    for y_s in (0.14, 0.36, 0.62, 1.08):
         us = y2u(y_s, 1.48)
-        h3[:, max(0, us - 2):min(W, us + 2)] -= 0.18
-        ao3[:, max(0, us - 2):min(W, us + 2)] *= 0.72
-        for k in range(20):
-            draw_circle_rivet(h3, ao3, alb3, int((k + 0.5) / 20.0 * H), min(W - 4, us + 12), r_px=2.2)
+        h3[:, max(0, us - 3):min(W, us + 3)] -= 0.22
+        ao3[:, max(0, us - 3):min(W, us + 3)] *= 0.64
+        for k in range(24):
+            draw_circle_rivet(h3, ao3, alb3, int((k + 0.5) / 24.0 * H), min(W - 4, us + 14), r_px=2.4)
 
-    # Ventral bright metallic umbilical/sensor ports (ref4_coyote_b3_launch.jpg)
-    for y_p in (0.50, 0.66):
+    # Ventral bright metallic optical/umbilical sensor ports (ref4 & ref5)
+    for y_p in (0.48, 0.68):
         up = y2u(y_p, 1.48)
         vy = int(0.50 * H)
-        draw_circle_rivet(h3, ao3, alb3, vy, up, r_px=12.0)
+        draw_circle_rivet(h3, ao3, alb3, vy, up, r_px=13.0)
         yy, xx = np.ogrid[vy - 10:vy + 10, up - 10:up + 10]
         mask = (yy - vy) ** 2 + (xx - up) ** 2 <= 49
-        alb3[vy - 10:vy + 10, up - 10:up + 10, :][mask] = 0.80
-        m3[vy - 10:vy + 10, up - 10:up + 10][mask] = 0.88
-        r3[vy - 10:vy + 10, up - 10:up + 10][mask] = 0.24
+        alb3[vy - 10:vy + 10, up - 10:up + 10, :][mask] = 0.84
+        m3[vy - 10:vy + 10, up - 10:up + 10][mask] = 0.90
+        r3[vy - 10:vy + 10, up - 10:up + 10][mask] = 0.20
 
     orm3 = np.stack([np.clip(ao3, 0, 1), np.clip(r3, 0.05, 0.98), np.clip(m3, 0, 1)], axis=-1)
-    nrm3 = height_to_normal(h3, 2.6)
+    nrm3 = height_to_normal(h3, 2.8)
     paths["b3_alb"] = os.path.join(TEX_DIR, "coyote_b3_albedo.png")
     paths["b3_nrm"] = os.path.join(TEX_DIR, "coyote_b3_normal.png")
     paths["b3_orm"] = os.path.join(TEX_DIR, "coyote_b3_orm.png")
     save_np_png(alb3, paths["b3_alb"], True)
     save_np_png(nrm3, paths["b3_nrm"], False)
     save_np_png(orm3, paths["b3_orm"], False)
+
+    # 2b. Dedicated Woven Carbon-Fiber Wing & Tail PBR Atlas (1024x1024, U=span 0..1, V=chord 0=LE..1=TE)
+    SW = 1024
+    wnc = value_noise_2d(SW, SW, 64, seed=151)
+    wnf = value_noise_2d(SW, SW, 8, seed=152)
+    yy_w, xx_w = np.mgrid[0:SW, 0:SW]
+    # Crisp 2x2 diagonal twill carbon-fiber weave!
+    twill = ((((xx_w // 2) + (yy_w // 2)) % 4) < 2).astype(np.float32) - 0.5
+    walb = np.ones((SW, SW, 3), dtype=np.float32) * np.array([0.075, 0.080, 0.088], dtype=np.float32)
+    walb += twill[:, :, None] * 0.022 + (wnc[:, :, None] - 0.5) * 0.020 + (wnf[:, :, None] - 0.5) * 0.008
+    wh = np.ones((SW, SW), dtype=np.float32) * 0.5 + twill * 0.065 + (wnf - 0.5) * 0.015
+    wao = np.ones((SW, SW), dtype=np.float32) * 0.96
+    wr = np.ones((SW, SW), dtype=np.float32) * 0.30 + twill * 0.12 + (wnc - 0.5) * 0.06
+    wm = np.ones((SW, SW), dtype=np.float32) * 0.24
+
+    # Matte dark-grey leading-edge erosion tape (V = 0.0..0.11)
+    v_le = int(0.11 * SW)
+    walb[:v_le, :, :] = np.array([0.14, 0.148, 0.158], dtype=np.float32) + (wnf[:v_le, :, None] - 0.5) * 0.012
+    wr[:v_le, :] = 0.52
+    wh[v_le - 2:v_le + 2, :] -= 0.18
+    wao[v_le - 2:v_le + 2, :] *= 0.72
+
+    # Structural wing spar line (V = 0.36) & flap/aileron hinge line (V = 0.72) + rib seams
+    for v_frac, depth in ((0.36, 0.16), (0.72, 0.30)):
+        vs = int(v_frac * SW)
+        wh[vs - 3:vs + 3, :] -= depth
+        wao[vs - 3:vs + 3, :] *= 0.62
+        walb[vs - 2:vs + 2, :, :] *= 0.55
+        for k in range(28):
+            draw_circle_rivet(wh, wao, walb, max(4, vs - 10), int((k + 0.5) / 28.0 * SW), r_px=2.2)
+
+    for u_frac in (0.20, 0.45, 0.70, 0.90):
+        us = int(u_frac * SW)
+        wh[:, us - 2:us + 2] -= 0.14
+        wao[:, us - 2:us + 2] *= 0.78
+
+    # Subtle matte tactical-grey tip accent strip
+    walb[:, int(0.95 * SW):, :] *= 1.35
+
+    worm = np.stack([np.clip(wao, 0, 1), np.clip(wr, 0.06, 0.96), np.clip(wm, 0, 1)], axis=-1)
+    wnrm = height_to_normal(wh, 3.0)
+    paths["b3_wing_alb"] = os.path.join(TEX_DIR, "coyote_b3_wing_albedo.png")
+    paths["b3_wing_nrm"] = os.path.join(TEX_DIR, "coyote_b3_wing_normal.png")
+    paths["b3_wing_orm"] = os.path.join(TEX_DIR, "coyote_b3_wing_orm.png")
+    save_np_png(walb, paths["b3_wing_alb"], True)
+    save_np_png(wnrm, paths["b3_wing_nrm"], False)
+    save_np_png(worm, paths["b3_wing_orm"], False)
 
     # 3. Clean CARC Desert Tan (FED-STD 33446) Painted Armor Metal (ZERO Dalmatian spots or fake grids!)
     S = 1024
@@ -569,24 +652,25 @@ def build_coyote_block2(tex):
 
 
 # ==============================================================================
-# 2. COYOTE BLOCK 3 WINGED VARIANT — PASS 2 (coyote_b3.gltf)
+# 2. COYOTE BLOCK 3 WINGED VARIANT — PASS 3 AAA (coyote_b3.gltf)
 # ==============================================================================
 def build_coyote_block3(tex):
     reset_scene()
-    m_body = make_tex_mat("Mat_CoyoteB3_Body", tex["b3_alb"], tex["b3_nrm"], tex["b3_orm"], nrm_strength=0.9)
-    m_wing = make_solid_mat("Mat_CoyoteB3_Wing", (0.062, 0.066, 0.074), rough=0.38, metal=0.16)
-    m_nozzle = make_solid_mat("Mat_CoyoteB3_Nozzle", (0.58, 0.60, 0.62), rough=0.25, metal=0.88)  # Machined bare metal collar!
+    m_body = make_tex_mat("Mat_CoyoteB3_Body", tex["b3_alb"], tex["b3_nrm"], tex["b3_orm"], nrm_strength=1.0)
+    m_wing = make_tex_mat("Mat_CoyoteB3_CarbonWing", tex["b3_wing_alb"], tex["b3_wing_nrm"], tex["b3_wing_orm"], nrm_strength=1.0)
+    m_metal = make_solid_mat("Mat_CoyoteB3_MachinedAl", (0.64, 0.67, 0.70), rough=0.24, metal=0.88)
     m_cavity = make_solid_mat("Mat_CoyoteB3_Cavity", (0.015, 0.016, 0.018), rough=0.90, metal=0.15)
+    m_dark_hw = make_solid_mat("Mat_CoyoteB3_Hardware", (0.10, 0.108, 0.118), rough=0.38, metal=0.68)
 
     root = make_empty("Coyote_B3", size=0.22)
     L, R = 1.480, 0.066
 
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
-    segs = 32
+    segs = 36
     prof = [
-        (0.000, 0.048), (0.048, 0.058), (0.095, R),
-        (0.360, R), (0.780, R), (1.120, R), (1.320, R),
+        (0.000, 0.048), (0.048, 0.058), (0.105, R),
+        (0.360, R), (0.620, R), (0.960, R), (1.128, R), (1.320, R),
         (1.375, 0.061), (1.420, 0.050), (1.452, 0.032), (1.472, 0.015), (1.480, 0.003)
     ]
     rings = [[bm.verts.new(Vector((r * math.cos(2 * math.pi * i / segs), y, r * math.sin(2 * math.pi * i / segs))))
@@ -603,58 +687,141 @@ def build_coyote_block3(tex):
                 loop[uv].uv = uv_co
     bm.faces.new(rings[-1]).material_index = 0
 
-    # Open hollowed bare-metal exhaust nozzle at Y=0.00 (ref4_coyote_b3_launch.jpg!)
+    # Open hollowed machined-aluminum exhaust nozzle at Y=0.00
     r_rim = [bm.verts.new(Vector((0.038 * math.cos(2 * math.pi * i / segs), 0.00, 0.038 * math.sin(2 * math.pi * i / segs)))) for i in range(segs)]
-    r_deep = [bm.verts.new(Vector((0.025 * math.cos(2 * math.pi * i / segs), 0.12, 0.025 * math.sin(2 * math.pi * i / segs)))) for i in range(segs)]
+    r_deep = [bm.verts.new(Vector((0.025 * math.cos(2 * math.pi * i / segs), 0.13, 0.025 * math.sin(2 * math.pi * i / segs)))) for i in range(segs)]
     for i in range(segs):
         inext = (i + 1) % segs
         bm.faces.new((rings[0][inext], r_rim[inext], r_rim[i], rings[0][i])).material_index = 2
         bm.faces.new((r_rim[inext], r_deep[inext], r_deep[i], r_rim[i])).material_index = 3
     bm.faces.new(list(reversed(r_deep))).material_index = 3
 
-    # Dark matte-black canted twin tail fins + lower ventral fin (crisp split normals, zero ballooning!)
+    # Flush machined wing-pivot scissor slot & longitudinal stowage channel (ref5_coyote_b3_closeup.jpg — NO bulky cylinder!)
+    add_beveled_box(bm, (0.0, 0.80, 0.062), (0.044, 0.42, 0.014), bevel=0.003, mat_idx=4)   # dark recessed stowage slot
+    add_beveled_box(bm, (0.0, 0.94, 0.066), (0.072, 0.11, 0.016), bevel=0.004, mat_idx=2)   # machined aluminum scissor hub
+    add_cylinder(bm, (0.0, 0.94, 0.062), (0.0, 0.94, 0.078), 0.016, 0.016, segs=14, mat_idx=4)  # central pivot pin
+    # Ventral stowage rail + sensor bosses (ref5)
+    add_beveled_box(bm, (0.0, 0.78, -0.065), (0.030, 0.36, 0.010), bevel=0.002, mat_idx=4)
+    for y_boss in (0.48, 0.68):
+        add_cylinder(bm, (0.0, y_boss, -0.062), (0.0, y_boss, -0.070), 0.012, 0.011, segs=12, mat_idx=2)
+
+    # Canted V-tail fins with physically separated Ruddervator flaps + machined root folding-hinge clevis brackets!
     for side in (-1.0, 1.0):
-        add_beveled_box(bm, (side * 0.165, 0.14, 0.062), (0.27, 0.095, 0.010),
-                        bevel=0.002, mat_idx=1, rot_euler=(0.0, side * math.radians(-26), side * math.radians(-10)))
-    add_beveled_box(bm, (0.0, 0.12, -0.072), (0.010, 0.11, 0.075), bevel=0.002, mat_idx=1)
+        rot_v = (0.0, side * math.radians(-26), side * math.radians(-8))
+        # Machined aluminum tail-fin folding clevis bracket at root
+        add_beveled_box(bm, (side * 0.062, 0.135, 0.028), (0.036, 0.088, 0.022), bevel=0.003, mat_idx=2, rot_euler=rot_v)
+        # Main forward V-tail airfoil section (70% chord)
+        add_beveled_box(bm, (side * 0.175, 0.155, 0.072), (0.255, 0.064, 0.010), bevel=0.002, mat_idx=1, rot_euler=rot_v)
+        # Physically separated trailing-edge Ruddervator control surface (30% chord, 2mm hinge gap!)
+        add_beveled_box(bm, (side * 0.185, 0.106, 0.074), (0.215, 0.028, 0.007), bevel=0.0015, mat_idx=1, rot_euler=rot_v)
+        # Two tiny hinge knuckles bridging fin to ruddervator (exact plane of canted V-tail!)
+        for frac in (0.12, 0.23):
+            dz = (frac - 0.175) * math.tan(math.radians(26.0))
+            dy = -(frac - 0.175) * math.tan(math.radians(8.0))
+            add_beveled_box(bm, (side * frac, 0.123 + dy, 0.073 + dz), (0.014, 0.012, 0.008), bevel=0.001, mat_idx=2, rot_euler=rot_v)
 
-    # Sleek flush contoured dorsal wing-pivot fairing (narrower than fuselage — NO overhanging slab!)
-    add_cylinder(bm, (0.0, 0.72, 0.056), (0.0, 0.96, 0.056), 0.048, 0.048, segs=18, mat_idx=1)
+    # Compact folding ventral stabilizer + machined hinge bracket
+    add_beveled_box(bm, (0.0, 0.115, -0.064), (0.022, 0.075, 0.018), bevel=0.002, mat_idx=2)
+    add_beveled_box(bm, (0.0, 0.110, -0.098), (0.009, 0.105, 0.062), bevel=0.002, mat_idx=1)
 
-    finalize_obj(bm, "Coyote_B3_Body", [m_body, m_wing, m_nozzle, m_cavity], parent=root, split_sharp_angle=32.0)
+    finalize_obj(bm, "Coyote_B3_Body", [m_body, m_wing, m_metal, m_cavity, m_dark_hw], parent=root, split_sharp_angle=32.0)
 
-    # Broad-chord matte-black deployable wings (Wing_L, Wing_R — chord 0.165 m, crisp split LE/TE!)
+    # Broad-chord Woven Carbon-Fiber Deployable Wings WITH Modeled Trailing-Edge Flaps/Ailerons & Actuator Horns!
     for side, wname in ((-1.0, "Wing_L"), (1.0, "Wing_R")):
         bm_w = bmesh.new()
-        u_pts = [0.0, 0.14, 0.36, 0.68, 1.0]
-        zu_pts = [0.0, 0.42, 0.56, 0.34, 0.0]
-        zl_pts = [0.0, -0.18, -0.24, -0.14, 0.0]
-        for z_prof, flip in ((zu_pts, False), (zl_pts, True)):
-            rows = []
-            for s_i in range(5):
-                t = s_i / 4.0
-                x = side * (0.64 * t)
-                le_y = -0.065 * t
-                ch = 0.168 * (1 - 0.08 * t)
-                th = 0.018 * (1 - 0.30 * t)
-                rows.append([bm_w.verts.new(Vector((x, le_y - u * ch, pz * th))) for u, pz in zip(u_pts, z_prof)])
-            for s_i in range(4):
-                r0, r1 = rows[s_i], rows[s_i + 1]
-                for j in range(len(u_pts) - 1):
-                    verts = (r0[j], r1[j], r1[j + 1], r0[j + 1]) if not flip else (r0[j + 1], r1[j + 1], r1[j], r0[j])
-                    f = bm_w.faces.new(verts)
-                    f.material_index = 0
-                    f.smooth = True
-        tip_loop = [bm_w.verts.new(Vector((side * 0.64, -0.065 - u * 0.155, pz * 0.0126))) for u, pz in zip(u_pts, zu_pts)]
-        tip_loop += [bm_w.verts.new(Vector((side * 0.64, -0.065 - u * 0.155, pz * 0.0126))) for u, pz in zip(reversed(u_pts[1:-1]), reversed(zl_pts[1:-1]))]
-        bm_w.faces.new(tip_loop).material_index = 0
-        finalize_obj(bm_w, wname, [m_wing], parent=root, loc=(side * 0.042, 0.92, 0.056), split_sharp_angle=35.0)
+        uv_w = bm_w.loops.layers.uv.new("UVMap")
+
+        def add_wing_panel(t0, t1, c0, c1, n_s=4, deflect_deg=0.0):
+            u_pts = [0.0, 0.16, 0.42, 0.72, 1.0]
+            # Airfoil thickness envelope across chord fraction u_c in [c0, c1]
+            def z_env(u_c, upper=True):
+                if upper:
+                    return 0.56 * math.sin(math.pi * (u_c ** 0.75))
+                return -0.22 * math.sin(math.pi * (u_c ** 0.80))
+
+            for is_up, flip in ((True, False), (False, True)):
+                rows = []
+                for s_i in range(n_s + 1):
+                    t = t0 + (t1 - t0) * (s_i / n_s)
+                    x = side * (0.64 * t)
+                    le_y = -0.055 * t
+                    ch = 0.165 * (1.0 - 0.07 * t)
+                    th = 0.019 * (1.0 - 0.28 * t)
+                    hinge_y = le_y - c0 * ch
+                    rad_d = math.radians(deflect_deg)
+                    row = []
+                    for u_loc in u_pts:
+                        u_c = c0 + (c1 - c0) * u_loc
+                        py = le_y - u_c * ch
+                        pz = z_env(u_c, is_up) * th
+                        if abs(deflect_deg) > 1e-3:
+                            dy = py - hinge_y
+                            py = hinge_y + dy * math.cos(rad_d)
+                            pz = pz + dy * math.sin(rad_d)
+                        row.append((bm_w.verts.new(Vector((x, py, pz))), t, u_c))
+                    rows.append(row)
+                for s_i in range(n_s):
+                    r0, r1 = rows[s_i], rows[s_i + 1]
+                    for j in range(len(u_pts) - 1):
+                        quad = (r0[j], r1[j], r1[j + 1], r0[j + 1]) if not flip else (r0[j + 1], r1[j + 1], r1[j], r0[j])
+                        f = bm_w.faces.new([q[0] for q in quad])
+                        f.material_index = 0
+                        f.smooth = True
+                        for loop, q in zip(f.loops, quad):
+                            loop[uv_w].uv = (q[1], q[2])
+            # Cap inboard (t0) & outboard (t1) ends cleanly
+            for t_end, rev in ((t0, True), (t1, False)):
+                x = side * (0.64 * t_end)
+                le_y = -0.055 * t_end
+                ch = 0.165 * (1.0 - 0.07 * t_end)
+                th = 0.019 * (1.0 - 0.28 * t_end)
+                hinge_y = le_y - c0 * ch
+                rad_d = math.radians(deflect_deg)
+                loop_v = []
+                for u_loc in u_pts:
+                    u_c = c0 + (c1 - c0) * u_loc
+                    py, pz = le_y - u_c * ch, z_env(u_c, True) * th
+                    if abs(deflect_deg) > 1e-3:
+                        dy = py - hinge_y
+                        py, pz = hinge_y + dy * math.cos(rad_d), pz + dy * math.sin(rad_d)
+                    loop_v.append(bm_w.verts.new(Vector((x, py, pz))))
+                for u_loc in reversed(u_pts[1:-1]):
+                    u_c = c0 + (c1 - c0) * u_loc
+                    py, pz = le_y - u_c * ch, z_env(u_c, False) * th
+                    if abs(deflect_deg) > 1e-3:
+                        dy = py - hinge_y
+                        py, pz = hinge_y + dy * math.cos(rad_d), pz + dy * math.sin(rad_d)
+                    loop_v.append(bm_w.verts.new(Vector((x, py, pz))))
+                fc = bm_w.faces.new(list(reversed(loop_v)) if rev else loop_v)
+                fc.material_index = 0
+
+        # 1) Main forward wing box (0..100% span, 0..70% chord)
+        add_wing_panel(0.00, 1.00, 0.00, 0.70, n_s=6, deflect_deg=0.0)
+        # 2) Fixed inboard trailing edge (0..22% span, 70..100% chord)
+        add_wing_panel(0.00, 0.22, 0.70, 1.00, n_s=2, deflect_deg=0.0)
+        # 3) Fixed outboard wingtip trailing edge (88..100% span, 70..100% chord)
+        add_wing_panel(0.88, 1.00, 0.70, 1.00, n_s=2, deflect_deg=0.0)
+        # 4) Physically separated Trailing-Edge Flap / Aileron (23..87% span, 72..100% chord, slight 4-deg trim deflection!)
+        add_wing_panel(0.23, 0.87, 0.72, 1.00, n_s=4, deflect_deg=-4.5)
+
+        # 5) Machined Flap Hinge Brackets & Ventral Servo Actuator Horn Fairing!
+        for t_h in (0.30, 0.56, 0.80):
+            xh = side * (0.64 * t_h)
+            yh = -0.055 * t_h - 0.71 * (0.165 * (1.0 - 0.07 * t_h))
+            add_beveled_box(bm_w, (xh, yh, -0.005), (0.014, 0.022, 0.009), bevel=0.0015, mat_idx=1)
+        # Sculpted ventral actuator horn & pushrod fairing at mid-flap (t=0.52)
+        xa = side * (0.64 * 0.52)
+        ya = -0.055 * 0.52 - 0.68 * (0.165 * (1.0 - 0.07 * 0.52))
+        add_beveled_box(bm_w, (xa, ya, -0.011), (0.012, 0.052, 0.014), bevel=0.003, mat_idx=2)
+
+        finalize_obj(bm_w, wname, [m_wing, m_metal, m_dark_hw], parent=root,
+                     loc=(side * 0.028, 0.96, 0.060), split_sharp_angle=35.0)
 
     # Far LOD
     bm_far = bmesh.new()
     add_cylinder(bm_far, (0, 0, 0), (0, 1.34, 0), R, R, segs=8, mat_idx=0)
     add_cylinder(bm_far, (0, 1.34, 0), (0, L, 0), R, 0.008, segs=8, mat_idx=0)
-    add_beveled_box(bm_far, (0, 0.80, 0.055), (1.36, 0.16, 0.02), bevel=0.0, mat_idx=0)
+    add_beveled_box(bm_far, (0, 0.84, 0.058), (1.34, 0.16, 0.02), bevel=0.0, mat_idx=0)
     add_beveled_box(bm_far, (0, 0.14, 0.05), (0.50, 0.09, 0.02), bevel=0.0, mat_idx=0)
     far = finalize_obj(bm_far, "Coyote_B3_Far", [m_wing], parent=root, split_sharp_angle=None)
 
@@ -666,12 +833,15 @@ def build_coyote_block3(tex):
     lod0_tris = sum(sum(max(1, len(p.vertices) - 2) for p in o.data.polygons)
                     for o in bpy.data.objects if o.type == 'MESH' and o.name != "Coyote_B3_Far")
     far_tris = sum(max(1, len(p.vertices) - 2) for p in far.data.polygons)
-    print(f"[Coyote B3 Pass 2] LOD0={lod0_tris} tris, Far={far_tris} tris")
+    print(f"[Coyote B3 Pass 3 AAA] LOD0={lod0_tris} tris, Far={far_tris} tris")
     export_gltf(os.path.join(OUT_DIR, "coyote_b3.gltf"))
 
     far.hide_render = True
-    scene, cam = setup_studio_render(samples=40)
-    shoot_cam(scene, cam, (1.72, 2.35, 0.82), (0.0, 0.72, 0.02), "coyote_2_b3_hero.png")
+    scene, cam = setup_studio_render(samples=48)
+    # 1. Top-3/4 hero (shows woven carbon wings, trailing-edge flaps, gold collar, flush scissor pivot, ruddervators!)
+    shoot_cam(scene, cam, (1.58, 2.15, 0.82), (0.0, 0.74, 0.02), "coyote_2_b3_hero.png")
+    # 2. Close-up aft/ventral 3/4 (shows flaps, actuator horns, hatches, ventral sensor ports, open nozzle!)
+    shoot_cam(scene, cam, (-1.18, -0.35, -0.58), (0.0, 0.72, 0.02), "coyote_2b_b3_detail.png")
 
 
 # ==============================================================================
