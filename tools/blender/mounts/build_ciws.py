@@ -172,11 +172,10 @@ e.box((-0.68, 0.02, 2.55), (0.20, 0.06, 0.05), "M_Paint", pitch=0, roll=-35)    
 e.box((-0.86, 0.00, 2.60), (0.26, 0.30, 0.16), "M_Flir", bevel=0.04)                                     # electronics box
 up = FC + Vector((0, 0, 0.13))
 e.lathe([(0.0, -0.24), (0.10, -0.24), (0.15, -0.20), (0.17, -0.14), (0.17, 0.12), (0.185, 0.14), (0.185, 0.20), (0.17, 0.205),
-         (0.0, 0.205)], up, "M_Flir", seg=32, axis='Y')                                                   # upper sensor: domed back, hood
-e.lathe([(0.0, 0.0), (0.155, 0.0), (0.145, 0.03), (0.0, 0.03)], up + Vector((0, 0.175, 0)), "M_PaintDark", seg=32, axis='Y')   # bezel
+         (0.15, 0.205), (0.15, 0.15), (0.0, 0.15)], up, "M_Flir", seg=32, axis='Y')   # upper sensor: domed back, open hood (the old front cap hid the lens)
 e.cyl(up + Vector((0, 0.17, 0)), up + Vector((0, 0.19, 0)), 0.135, "M_Glass", seg=32, smooth=False)                        # lens
 lo = FC + Vector((0.03, 0.10, -0.15))
-e.lathe([(0.0, -0.20), (0.07, -0.20), (0.10, -0.16), (0.105, 0.10), (0.115, 0.12), (0.115, 0.17), (0.0, 0.17)], lo, "M_Flir", seg=28, axis='Y')
+e.lathe([(0.0, -0.20), (0.07, -0.20), (0.10, -0.16), (0.105, 0.10), (0.115, 0.12), (0.115, 0.17), (0.10, 0.17), (0.10, 0.13), (0.0, 0.13)], lo, "M_Flir", seg=28, axis='Y')
 e.cyl(lo + Vector((0, 0.15, 0)), lo + Vector((0, 0.165, 0)), 0.09, "M_Glass", seg=28, smooth=False)
 e.box(FC + Vector((0.17, 0.02, -0.01)), (0.06, 0.30, 0.42), "M_Flir", bevel=0.025)                       # gimbal side plate (inboard)
 e.box(FC + Vector((-0.17, 0.02, -0.01)), (0.05, 0.26, 0.34), "M_Flir", bevel=0.02)                      # outboard plate

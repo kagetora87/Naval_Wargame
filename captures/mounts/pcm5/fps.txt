@@ -1,0 +1,4 @@
+﻿ddg51-fps close: on 13.58 ms (cpu 26.26), off 12.67 ms (cpu 20.85), on 12.64 ms (cpu 20.71)
+ddg51-fps rts: on 12.91 ms (cpu 16.52), off 12.73 ms (cpu 17.43), on 12.97 ms (cpu 17.03)
+ddg51-fps far: on 11.98 ms (cpu 15.73), off 12.16 ms (cpu 18.86), on 12.58 ms (cpu 17.60)
+adapter: NVIDIA GeForce RTX 4060 Laptop GPU
