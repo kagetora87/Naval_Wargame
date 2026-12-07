@@ -212,3 +212,4 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | CIWS critic pass 1 (Fable, not yet) + fixes | 6 |
 | 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | PC capture pcm4 + pull | 9 |
 | 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | CIWS critic pass 2 (Fable, close) + fixes | 3 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Final PC captures pcm5 + DDG FPS (on/off within noise), FLIR hood fix + pcm6, workflow doc, report page | 20 |
