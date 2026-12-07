@@ -19,7 +19,7 @@ panel = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 # stencil: one line across the whole width at the bottom, letters ~0.8 m (photo: ~0.9 m on a 12 m line)
 font_path = os.path.join(HERE, "fonts", "AllertaStencil-Regular.ttf")
 text = "BEWARE OF JET BLAST AND ROTORS"
-CAP_M = 0.62                              # letter height on the ship (photo: ~0.6-0.7 m, condensed stencil face)
+CAP_M = 0.60                              # letter height on the ship (photo: ~0.6-0.7 m, condensed stencil face)
 cap_px = int(round(CAP_M / (EMB_Z1 - EMB_Z0) * H))
 f = ImageFont.truetype(font_path, 400)
 gap = int(400 * 0.10)
@@ -33,17 +33,18 @@ for c in text:
     x += f.getlength(c) + gap
 line = line.crop(line.getbbox())          # ink box of the whole line
 line = line.resize((int(W * 0.985), cap_px), Image.LANCZOS)   # condense to the panel width (ship's narrow stencil)
+line = line.filter(ImageFilter.MaxFilter(7))   # r6: strokes too thin once condensed and mip-mapped (read as grey)
 txt = Image.new("L", (W, H), 0)
-y = H - cap_px - int(H * 0.02)
+y = H - cap_px - int(H * 0.015)
 txt.paste(line, ((W - line.width) // 2, y))
 # paint wear: soft grain eats into the alpha a little
 rng = np.random.default_rng(6)
 g = Image.fromarray((rng.random((H // 8, W // 8)) * 255).astype(np.uint8)).resize((W, H), Image.BILINEAR)
-ta = np.array(txt, dtype=np.float32) / 255.0 * (0.86 + 0.14 * np.array(g, dtype=np.float32) / 255.0)
-white = np.zeros((H, W, 4), np.uint8); white[..., 0:3] = (214, 214, 206); white[..., 3] = (ta * 255).astype(np.uint8)
+ta = np.array(txt, dtype=np.float32) / 255.0 * (0.94 + 0.06 * np.array(g, dtype=np.float32) / 255.0)
+white = np.zeros((H, W, 4), np.uint8); white[..., 0:3] = (238, 238, 232); white[..., 3] = (ta * 255).astype(np.uint8)
 stencil_top = y
 # art: right-aligned over the stencil end like the photo, as tall as the room above the letters allows
-room = stencil_top - int(H * 0.05)
+room = stencil_top - int(H * 0.015)
 s = min(room / art.height, W * 0.97 / art.width)
 art = art.resize((int(art.width * s), int(art.height * s)), Image.LANCZOS)
 panel.alpha_composite(art, (W - art.width - int(W * 0.01), 0))
