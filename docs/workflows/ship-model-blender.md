@@ -140,3 +140,31 @@ Game: `-- --type054b`, `-- --capture-type054b <tag>` (SHOTS=a..m; m = gun cradle
 - **Capture camera.** `RtsCamera` eases `Focus.Y` back to 0 within a few frames, so close-ups of raised
   parts must be framed from above (pitch -30 or steeper), not level with the part.
 - **Pale paint.** Sunlit greys above about 165 sRGB clip in game; 158,162,164 reads as the pale 054B grey.
+
+## Fourth ship: LHA America class (tools/blender/lha)
+
+Same pipeline; `lhalib.py` is the 054B library with a station table for a big-deck hull (flight deck slab on a
+soffit, stern galleries). Run: `BLENDER="python3 ../bpy_cli.py" ./build.sh` (texgen ~1.5 min; AO 4096 bake is
+the long step on this many parts). Checks: `sweep_check.py`, `geom_check.py` (coplanar, floating pieces, and
+parts other than the hull dipping under the waterline). Game: `-- --lha` puts it in the big-deck slot (4),
+`-- --capture-lha <tag>` (SHOTS a..p; l = elevators down, m = mid-travel, n = doors closed + mounts trained,
+p = hull numbers), `-- --fps-lha`. Mount files in `ships/mounts/lha/`.
+
+- **Layout from oblique photos.** A spec writer working from photos can place things inside each other (here the
+  forward mast inside a stack). Re-derive the island, mast and elevator stations from the broadside photos
+  (ref4, ref8) before building, and list what stays uncertain for the report.
+- **Working elevators and other machinery: sequenced slides.** `X_Slide_*` extras now take `lift_m` (local up),
+  `fwd_m` (local forward) and `slide_m` (local X), plus `win0`/`win1`: the part of the group's 0-1 value over
+  which this part moves. One group then runs a sequence: `Elevator_S` = guard rails rise (0-0.08), platform
+  travels 9.5 m (0-1), sill plate drops (0.92-1). Groups starting `Elevator` move at 0.07/s (~14 s a trip).
+  Weather doors (`HangarDoor_S`) and hangar cranes (`Hangar_Crane_n`) are separate groups.
+- **Openings cut, not painted.** `post.py` boolean-cuts the hangar volume, both side openings, the boat bays
+  and the stern recess out of the hull, then assigns hangar materials by face position, so the hangar is real
+  and visible through the openings when an elevator is down.
+- **Aircraft hooks without logic.** Empties for `Spot_n`, `Park_*`, `Hangar_Spot_*`, `Hangar_Park_n`,
+  `Lane_*` (polyline empties, +Y = heading) and `Elevator_X_Attach` (rides the platform) are where deck
+  handling code will attach aircraft later.
+- **Double-sided nets.** Build nets and radar mesh as one face: alpha materials export double-sided, and a
+  reversed twin face becomes a same-facing duplicate after `recalc_face_normals` (z-fighting).
+- **Island numeral.** `ClassMarkingLayout` gained an Island group (port face, by station and height); list
+  the island mesh in `TargetMeshes`.

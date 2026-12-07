@@ -42,6 +42,9 @@ public partial class OceanTest : Node3D
     private bool _ddg51;
     /// <summary>--type054b / --capture-type054b / --fps-type054b: ship 0 becomes the Type 054B (Jiangkai III) model.</summary>
     private bool _type054b;
+    /// <summary>--lha / --capture-lha / --fps-lha: the big-deck slot becomes the LHA (America class) model.</summary>
+    private bool _lha;
+    private const int LhaIndex = 4;
 
     private enum AppMode
     {
@@ -125,6 +128,7 @@ public partial class OceanTest : Node3D
         string[] args = OS.GetCmdlineUserArgs();
         _ddg51 = args.Any(a => a == "--ddg51" || a == "--capture-ddg51" || a == "--fps-ddg51" || a == "--capture-mounts");
         _type054b = args.Any(a => a == "--type054b" || a == "--capture-type054b" || a == "--fps-type054b");
+        _lha = args.Any(a => a == "--lha" || a == "--capture-lha" || a == "--fps-lha");
         bool captureTheaterUi = args.Contains("--capture") && args.Contains("theater_moc_ui");
         bool captureAirWingUi = args.Contains("--capture") && args.Contains("air_wing_ato_ui");
         bool captureOpordUi = args.Contains("--capture") && args.Contains("opord_briefing_ui");
@@ -207,6 +211,16 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunLcs2Fps(); }).CallDeferred();
+        }
+        else if (args.Contains("--fps-lha"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunLcs2Fps(LhaIndex, "lha"); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-lha"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunLhaCapture(); }).CallDeferred();
         }
         else if (args.Contains("--fps-type054b"))
         {
@@ -1660,6 +1674,11 @@ public partial class OceanTest : Node3D
             {
                 s.ModelPath = "res://assets/ships/type054b/type054b.gltf";
                 s.Length = 147f; s.Beam = 17.4f; s.Draft = 5.3f;
+            }
+            if (_lha && si == LhaIndex)
+            {
+                s.ModelPath = "res://assets/ships/lha/lha.gltf";
+                s.Length = 257.3f; s.Beam = 32.3f; s.Draft = 7.9f;
             }
             if (si == Lcs2Index)
             {

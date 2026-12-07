@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "LHA · Machine gun 2"
+MountName = "MG_2"
+TrainMin = -80.0
+TrainMax = 80.0
+StowYaw = 90.0
+TrainSpeed = 90.0
+ElevMin = -5.0
+ElevMax = 50.0
+ElevSpeed = 90.0

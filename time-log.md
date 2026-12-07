@@ -198,6 +198,25 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-06 | Editable hull numbers and names | Critic pass 1 (Fable) + fixes, PC capture pc2-pc3 | 6 |
 | 2026-12-06 | Editable hull numbers and names | Critic pass 2 (Fable) + fixes, PC capture pc4-pc5 | 6 |
 | 2026-12-06 | Editable hull numbers and names | Starboard lean: probe render, measured decal frames, marks laid on the plating, self-test lean/mirror checks, PC pc6-pc7 | 13 |
+| 2026-12-06 | Model LHA America class | Refs via Remote Control, Fable design spec | 18 |
+| 2026-12-06 | Model LHA America class | Blender build: hull, flight deck, island, hangar with working elevators/doors/cranes, weapons, radars, aircraft spot/lane empties; layout re-derived from broadside photos | 48 |
+| 2026-12-06 | Model LHA America class | Sweep check (46 clashes -> 0), new geom_check (coplanar, floating, underwater) + fixes | 24 |
+| 2026-12-06 | Model LHA America class | AO bake/far LOD/export (bake ~35 min), ModelRig lift/fwd/window slides, mount files, island numeral in markings, --lha capture/FPS modes | 40 |
+| 2026-12-06 | Model LHA America class | PC capture r1 via Remote Control (22 shots) | 12 |
+| 2026-12-06 | Model LHA America class | Critic pass 1 (Fable; 12 findings, 11 kept: hull ports/louvres, paint tone, island detail, elevator border, deck grime, truss, rafts, hangar colours, reversed capture cameras) + fixes | 30 |
+| 2026-12-06 | Model LHA America class | PC capture r2 via Remote Control (22 shots) | 10 |
+| 2026-12-06 | Model LHA America class | Critic pass 2 (Fable: passes at RTS with polish; 10 findings, kept 1-4 + stern blocks, transom name, anchor, numeral) + fixes, rebuild | 20 |
+| 2026-12-06 | Model LHA America class | PC capture r3 + FPS (--fps-lha, editor build: +1.4/+1.2/+0.6 ms close/RTS/far) | 12 |
+| 2026-12-06 | Model LHA America class | Takeru notes: far LOD lost deck top in decimation (measured, deck joined after), island port face per his photo (no windows/gallery/ladders, pipe runs, emblem + stencil keyed from photo, taller numeral), rebuild | 30 |
+| 2026-12-06 | Model LHA America class | PC capture r4 | 8 |
+| 2026-12-06 | Model LHA America class | Takeru r4: numeral + emblem covered by SLQ-32/door/pipe (measured), moved aft, fixtures cleared, rebuild, PC r5 | 30 |
+| 2026-12-06 | Model LHA America class | Takeru r5: stencil unreadable -> 12 m panel with redrawn white stencil (make_emblem.py), rebuild, PC r6; bolder white letters (texture only), PC r7. Numeral height measured, already matched photo | 40 |
+| 2026-12-06 | Model LHA America class | Takeru r7: emblem level + symmetric (homography from the stencil line in make_emblem.py) | 20 |
+| 2026-12-07 | Model LHA America class | Takeru r8 ghost: AO bake had recorded the old emblem alpha; emblem out of the bake + occlusion | 10 |
+| 2026-12-07 | Model LHA America class | Stern redesign: Fable spec (lha_stern_spec.md) + build (gallery, CIWS step, RAM sponson, trimmed deck), sweep/geom clean, review renders | 30 |
+| 2026-12-07 | Model LHA America class | Island barrier + doors (v1), then forward house v2 (measured ~33 m in ref7/ref9, half-decks, dome, roll-up doors, windows) and v3 (Takeru trims) | 35 |
+| 2026-12-07 | Model LHA America class | RAM_Aft moved for mounts-module swing; full bake (texgen + AO + LOD) | 33 |
+| 2026-12-07 | Model LHA America class | PC capture r9 (b,c,f,k,n,o) + report update | 15 |
 | 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Socket system (Socket_<Name> + mount kind, ModelRig.SwapMount, kind limits) | 79 |
 | 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Reference photos in, Fable design spec | 7 |
 | 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Built RAM, ESSM, Mk 38 modules (shared textures, AO, far LOD), self-test | 22 |
@@ -213,3 +232,5 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | PC capture pcm4 + pull | 9 |
 | 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | CIWS critic pass 2 (Fable, close) + fixes | 3 |
 | 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Final PC captures pcm5 + DDG FPS (on/off within noise), FLIR hood fix + pcm6, workflow doc, report page | 20 |
+| 2026-12-07 | Model LHA America class | Swap to mount modules: merge apqaq1 (ModelRig conflict), sockets for 9 mounts, clearances for real-size modules (aft ESSM bump, RAM/Mk38 nudges, CIWS elev), sweep/geom clean, bake, capture shots q/r | 75 |
+| 2026-12-07 | Model LHA America class | PC capture r10 + report update | 10 |
