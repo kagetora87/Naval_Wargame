@@ -12,7 +12,7 @@ public partial class CiwsSettings : Resource
     public const string DefaultPath = "res://weapons/ciws/ciws_phalanx_1b.tres";
 
     [Export] public string DisplayName = "Mk 15 Phalanx CIWS Block 1B";
-    [Export(PropertyHint.File, "*.gltf,*.glb")] public string ModelPath = "res://assets/weapons/ciws/phalanx_block1b.gltf";
+    [Export(PropertyHint.File, "*.gltf,*.glb")] public string ModelPath = "res://assets/mounts/ciws/ciws.gltf";
     [Export(PropertyHint.File, "*.mp3,*.ogg,*.wav")] public string FireSoundPath = "res://assets/audio/weapons/ciws_fire.mp3";
 
     [ExportGroup("Rotary Cannon")]

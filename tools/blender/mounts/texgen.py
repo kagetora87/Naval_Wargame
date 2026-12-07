@@ -73,6 +73,8 @@ paint_set("mbrake", (30, 29, 28), N=256, tile=0.8, rough0=0.6, metal=0.4, streak
 paint_set("mrod", (196, 196, 194), N=128, tile=0.5, rough0=0.18, metal=1.0, streak=0.0, wear=0.2)
 paint_set("mrubber", (30, 30, 32), N=128, tile=0.5, rough0=0.85, streak=0.0)
 paint_set("mglass", (18, 24, 26), N=128, tile=0.5, rough0=0.08, metal=0.3, streak=0.0, wear=0.1)
+paint_set("mradome", (166, 174, 177), N=512, rough0=0.45, streak=0.5, wear=0.5, nstr=0.5)   # satin fibreglass dome (ref2 grey)
+paint_set("mflir", (196, 196, 190), N=256, tile=1.0, rough0=0.5, streak=0.3, wear=0.5)
 paint_set("mstrap", (92, 96, 58), N=128, tile=0.5, rough0=0.8, streak=0.2)
 
 
@@ -176,4 +178,25 @@ alpha = np.where(holes, 0.0, 1.0)
 alb = np.ones((N, N, 3)) * srgb((112, 113, 112)) * (0.9 + 0.1 * fbm((N, N), (4, 4), 3))[..., None]   # paint grey (critic 2: read near-white)
 save("mnet_albedo", alb, alpha=alpha)
 save("mnet_orm", orm(np.full((N, N), 0.5), 0.4), srgb=False)
+# ------------------------------------------------------------------ riveted CIWS radome barrel: u = half the circumference (1.65 m), v = height (1.25 m)
+W, H = 1024, 768
+ppu = W / 1.65
+blot = fbm((H, W), (3, 4), 4)
+yy, xx = np.mgrid[0:H, 0:W]
+u = xx / ppu; v = (H - 1 - yy) / ppu
+alb = np.ones((H, W, 3)) * srgb(HAZE) * 0.80 * (1 + (blot - 0.5) * 0.10)[..., None]
+hgt = fbm((H, W), (24, 32), 2) * 0.08
+st = blur(rng.random((H, W)) ** 6, 1, axis=1); st = np.clip(blur(st, 24, axis=0) * 8, 0, 0.12)
+alb *= (1 - st)[..., None]
+rp = []
+for uu in np.arange(0.0, 1.65, 0.275):                 # vertical seams with rivet rows
+    hgt -= np.clip(1 - np.abs(u - uu) * ppu / 1.5, 0, 1) * 0.5
+    for vv in np.arange(0.04, 1.22, 0.045):
+        rp.append(((uu + 0.018) * ppu, H - 1 - vv * ppu))
+for vv in (0.03, 0.62, 1.22):                          # ring rows
+    for uu in np.arange(0.01, 1.65, 0.045):
+        rp.append((uu * ppu, H - 1 - vv * ppu))
+bolts(hgt, alb, rp, 2.8, rust=0.12)
+save("mrivetcyl_albedo", alb); save("mrivetcyl_normal", normal_from_height(hgt, 1.6), srgb=False)
+save("mrivetcyl_orm", orm(np.clip(0.55 + (blot - 0.5) * 0.1 + st * 0.8, 0, 1)), srgb=False)
 print("DONE textures", OUT)

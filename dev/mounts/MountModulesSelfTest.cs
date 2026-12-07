@@ -12,7 +12,7 @@ namespace NavalWargame.Dev.Mounts;
 /// </summary>
 public static class MountModulesSelfTest
 {
-    private static readonly string[] Kinds = { "ram", "essm", "mk38" };
+    private static readonly string[] Kinds = { "ram", "essm", "mk38", "ciws" };
 
     public static void Run(SceneTree tree)
     {
@@ -34,6 +34,12 @@ public static class MountModulesSelfTest
             Check(scene.FindChild("MOUNT_Muzzle_01", true, false) is Node3D, $"{k}: MOUNT_Muzzle_01");
             Check(scene.FindChild("MOUNT_ElevLod_Far", true, false) is MeshInstance3D, $"{k}: far LOD on the elevating group");
             Check(MountModules.KindDefaults(k) != null, $"{k}: default limits file");
+            if (k == "ciws")
+            {
+                var bc = scene.FindChild("MOUNT_Barrels", true, false) as Node3D;
+                Check(bc != null && scene.FindChild("MOUNT_Elev", true, false) is Node3D el && el.IsAncestorOf(bc), "ciws: MOUNT_Barrels spins under the elevating group");
+                Check(ResourceLoader.Load<NavalWargame.Weapons.Ciws.CiwsSettings>(NavalWargame.Weapons.Ciws.CiwsSettings.DefaultPath)?.ModelPath == MountModules.ScenePath("ciws"), "ciws: the Phalanx controller loads the module");
+            }
             scene.Free();
         }
 

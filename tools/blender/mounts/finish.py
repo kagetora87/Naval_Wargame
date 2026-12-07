@@ -37,6 +37,9 @@ MATS = {
     "M_Warning": ("mwarning", "mwarning", "explicit", None, False),
     "M_Instr": ("minstr", "minstr", "explicit", None, False),
     "M_Net": ("mnet", None, "explicit", None, True),
+    "M_RivetCyl": ("mrivetcyl", "mrivetcyl", "explicit", None, False),
+    "M_Radome": ("mradome", "mradome", "box", 2.4, False),
+    "M_Flir": ("mflir", "mflir", "box", 1.0, False),
 }
 
 

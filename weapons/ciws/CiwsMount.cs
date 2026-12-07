@@ -81,10 +81,12 @@ public partial class CiwsMount : Node
             _model = ps.Instantiate<Node3D>();
             _model.Name = $"{MountNodeName}_Phalanx1B";
             _mountAnchor.AddChild(_model);
-            _trainNode = _model.FindChild("CIWS_Train", true, false) as Node3D;
-            _elevNode = _model.FindChild("CIWS_Elev", true, false) as Node3D;
-            _barrelsNode = _model.FindChild("CIWS_Barrels", true, false) as Node3D;
-            _muzzleNode = _model.FindChild("CIWS_Muzzle", true, false) as Node3D;
+            // node names: mount-module convention (assets/mounts/ciws, MOUNT_*) or the older standalone asset (CIWS_*)
+            _trainNode = (_model.FindChild("MOUNT_Train", true, false) ?? _model.FindChild("CIWS_Train", true, false)) as Node3D;
+            _elevNode = (_model.FindChild("MOUNT_Elev", true, false) ?? _model.FindChild("CIWS_Elev", true, false)) as Node3D;
+            _barrelsNode = (_model.FindChild("MOUNT_Barrels", true, false) ?? _model.FindChild("CIWS_Barrels", true, false)) as Node3D;
+            _muzzleNode = (_model.FindChild("MOUNT_Muzzle_01", true, false) ?? _model.FindChild("CIWS_Muzzle", true, false)) as Node3D;
+            SetupModuleLods(_model);
         }
         else if (_mountAnchor != null)
         {
@@ -439,5 +441,31 @@ public partial class CiwsMount : Node
     {
         float err = WrapDeg(target - cur);
         return cur + Mathf.Clamp(err, -maxStep, maxStep);
+    }
+
+    /// <summary>Mount-module far LODs (`*_Far`) take over beyond 1,400 m, `Fine_*` parts drop out at 450 m and AO reads UV2, as ModelRig does.</summary>
+    private static void SetupModuleLods(Node root)
+    {
+        foreach (Node n in root.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            var mi = (MeshInstance3D)n;
+            string nm = mi.Name;
+            if (nm.EndsWith("_Far")) { mi.VisibilityRangeBegin = 1400f; mi.VisibilityRangeBeginMargin = 60f; }
+            else
+            {
+                bool fine = nm.StartsWith("Fine_");
+                mi.VisibilityRangeEnd = fine ? 450f : 1400f;
+                mi.VisibilityRangeEndMargin = fine ? 40f : 60f;
+                if (fine) mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+            mi.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
+            if (mi.Mesh == null) continue;
+            for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+                if (mi.Mesh.SurfaceGetMaterial(i) is StandardMaterial3D m && m.AOEnabled)
+                {
+                    m.AOOnUV2 = true;          // the module AO atlas is baked on UV2
+                    m.AOLightAffect = 0.45f;
+                }
+        }
     }
 }
