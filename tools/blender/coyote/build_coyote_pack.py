@@ -111,40 +111,75 @@ def generate_coyote_textures():
     def y2u(y, L=1.45):
         return int(np.clip(y / L, 0.0, 1.0) * (W - 1))
 
-    # 1. Coyote Block 2: Sleek satin-black tactical composite + razor-crisp yellow band + metallic nose collar
-    alb = np.ones((H, W, 3), dtype=np.float32) * np.array([0.055, 0.060, 0.068], dtype=np.float32)
-    alb += (nc[:, :, None] - 0.5) * 0.016 + (nf[:, :, None] - 0.5) * 0.008
-    height = np.ones((H, W), dtype=np.float32) * 0.5 + (nf - 0.5) * 0.015
-    ao = np.ones((H, W), dtype=np.float32) * 0.97
-    rough = np.ones((H, W), dtype=np.float32) * 0.30 + (nc - 0.5) * 0.06
-    metal = np.ones((H, W), dtype=np.float32) * 0.22
+    # 1. Coyote Block 2 Pass 3 AAA: Matte RF radome + yellow HE band + woven carbon-composite body + gunmetal aft
+    yy_b, xx_b = np.mgrid[0:H, 0:W]
+    weave_b = ((((xx_b // 2) + (yy_b // 2)) % 4) < 2).astype(np.float32) - 0.5
+    alb = np.ones((H, W, 3), dtype=np.float32) * np.array([0.068, 0.074, 0.082], dtype=np.float32)
+    alb += weave_b[:, :, None] * 0.016 + (nc[:, :, None] - 0.5) * 0.024 + (nf[:, :, None] - 0.5) * 0.010
+    height = np.ones((H, W), dtype=np.float32) * 0.5 + weave_b * 0.045 + (nf - 0.5) * 0.018
+    ao = np.ones((H, W), dtype=np.float32) * (0.96 + (nc - 0.5) * 0.04)
+    rough = np.ones((H, W), dtype=np.float32) * 0.32 + weave_b * 0.09 + (nc - 0.5) * 0.08
+    metal = np.ones((H, W), dtype=np.float32) * 0.24
 
-    # Crisp yellow warhead band (Y = 1.21..1.28 m)
+    # Matte dielectric dark-charcoal RF seeker radome (Y = 1.29..1.45 m, no carbon weave)
+    u_rad = y2u(1.29)
+    alb[:, u_rad:, :] = np.array([0.085, 0.088, 0.094], dtype=np.float32) + (nf[:, u_rad:, None] - 0.5) * 0.014
+    height[:, u_rad:] = 0.5 + (nf[:, u_rad:] - 0.5) * 0.015
+    rough[:, u_rad:] = 0.52 + (nc[:, u_rad:] - 0.5) * 0.06
+    metal[:, u_rad:] = 0.06
+
+    # Machined titanium nose seeker sensor ring (Y = 1.355..1.380 m)
+    un0, un1 = y2u(1.355), y2u(1.380)
+    alb[:, un0:un1, :] = np.array([0.44, 0.46, 0.49], dtype=np.float32)
+    rough[:, un0:un1] = 0.24
+    metal[:, un0:un1] = 0.88
+    height[:, un0 - 2:un0 + 2] -= 0.20
+    height[:, un1 - 2:un1 + 2] -= 0.20
+
+    # High-visibility live yellow HE warhead band (Y = 1.21..1.28 m)
     u0, u1 = y2u(1.21), y2u(1.28)
-    alb[:, u0:u1, :] = np.array([0.88, 0.78, 0.08], dtype=np.float32)
-    rough[:, u0:u1] = 0.28
+    alb[:, u0:u1, :] = np.array([0.88, 0.77, 0.09], dtype=np.float32) * (0.94 + 0.10 * nf[:, u0:u1, None])
+    rough[:, u0:u1] = 0.30
     metal[:, u0:u1] = 0.05
-    # Crisp dark hairline borders around yellow band
     for ue in (u0, u1):
-        alb[:, max(0, ue - 2):min(W, ue + 2), :] = 0.03
-        height[:, max(0, ue - 2):min(W, ue + 2)] -= 0.16
+        alb[:, max(0, ue - 3):min(W, ue + 3), :] = 0.03
+        height[:, max(0, ue - 3):min(W, ue + 3)] -= 0.22
+        ao[:, max(0, ue - 3):min(W, ue + 3)] *= 0.60
 
-    # Metallic nose tip sensor collar ring (Y = 1.36..1.385 m, ref1)
-    un0, un1 = y2u(1.36), y2u(1.385)
-    alb[:, un0:un1, :] = np.array([0.38, 0.40, 0.42], dtype=np.float32)
-    rough[:, un0:un1] = 0.26
-    metal[:, un0:un1] = 0.85
+    # Gunmetal-anodized aft actuator & booster section (Y = 0.08..0.28 m)
+    u_aft0, u_aft1 = y2u(0.08), y2u(0.28)
+    alb[:, u_aft0:u_aft1, :] = np.array([0.14, 0.148, 0.160], dtype=np.float32) + (nc[:, u_aft0:u_aft1, None] - 0.5) * 0.020
+    rough[:, u_aft0:u_aft1] = 0.34
+    metal[:, u_aft0:u_aft1] = 0.65
 
-    # Panel seams & circular fasteners
-    for y_s in (0.28, 0.68, 1.06):
+    # Recessed ESAD safe/arming access port & umbilical panel (Y = 1.07..1.18 m)
+    up0, up1 = y2u(1.09), y2u(1.17)
+    vc_p = int(0.18 * H)
+    alb[vc_p - 26:vc_p + 26, up0:up1, :] = np.array([0.18, 0.19, 0.21], dtype=np.float32)
+    metal[vc_p - 26:vc_p + 26, up0:up1] = 0.70
+    for dv in (vc_p - 26, vc_p + 26):
+        height[dv - 2:dv + 2, up0:up1] -= 0.22
+    for du in (up0, up1):
+        height[vc_p - 26:vc_p + 26, du - 2:du + 2] -= 0.22
+    # Small red/amber ESAD arming indicator dot
+    alb[vc_p - 6:vc_p + 6, up0 + 18:up0 + 30, :] = np.array([0.82, 0.16, 0.10], dtype=np.float32)
+
+    # Low-vis tactical stencil ticks on mid-body (away from strakes at 45/135/225/315 deg -> place at 0/180 deg!)
+    us0, us1 = y2u(0.76), y2u(0.94)
+    for vc in (int(0.01 * H) + 18, int(0.50 * H)):
+        alb[vc - 5:vc - 1, us0:us1:5, :] = 0.64
+        alb[vc + 3:vc + 7, us0:us0 + 90:5, :] = 0.64
+
+    # Major structural bulkhead seams & bright countersunk circular fasteners
+    for y_s in (0.28, 0.68, 1.06, 1.20):
         us = y2u(y_s)
-        height[:, max(0, us - 2):min(W, us + 2)] -= 0.18
-        ao[:, max(0, us - 2):min(W, us + 2)] *= 0.72
+        height[:, max(0, us - 2):min(W, us + 2)] -= 0.22
+        ao[:, max(0, us - 2):min(W, us + 2)] *= 0.66
         for k in range(24):
-            draw_circle_rivet(height, ao, alb, int((k + 0.5) / 24.0 * H), min(W - 4, us + 14), r_px=2.2)
+            draw_circle_rivet(height, ao, alb, int((k + 0.5) / 24.0 * H), min(W - 4, us + 14), r_px=2.4)
 
     orm = np.stack([np.clip(ao, 0, 1), np.clip(rough, 0.05, 0.98), np.clip(metal, 0, 1)], axis=-1)
-    nrm = height_to_normal(height, 2.5)
+    nrm = height_to_normal(height, 2.8)
     paths["b2_alb"] = os.path.join(TEX_DIR, "coyote_b2_albedo.png")
     paths["b2_nrm"] = os.path.join(TEX_DIR, "coyote_b2_normal.png")
     paths["b2_orm"] = os.path.join(TEX_DIR, "coyote_b2_orm.png")
@@ -540,25 +575,25 @@ def shoot_cam(scene, cam, cam_pos, target, out_name):
 
 
 # ==============================================================================
-# 1. COYOTE BLOCK 2 KINETIC INTERCEPTOR — PASS 2 (coyote.gltf)
+# 1. COYOTE BLOCK 2 KINETIC INTERCEPTOR — PASS 3 AAA (coyote.gltf)
 # ==============================================================================
 def build_coyote_block2(tex):
     reset_scene()
-    m_body = make_tex_mat("Mat_CoyoteB2_Body", tex["b2_alb"], tex["b2_nrm"], tex["b2_orm"], nrm_strength=0.9)
-    m_fin = make_solid_mat("Mat_CoyoteB2_Fin", (0.058, 0.062, 0.070), rough=0.30, metal=0.22)
-    m_nozzle = make_solid_mat("Mat_CoyoteB2_Nozzle", (0.20, 0.21, 0.23), rough=0.32, metal=0.84)
+    m_body = make_tex_mat("Mat_CoyoteB2_Body", tex["b2_alb"], tex["b2_nrm"], tex["b2_orm"], nrm_strength=1.0)
+    m_fin = make_tex_mat("Mat_CoyoteB2_CarbonFin", tex["b3_wing_alb"], tex["b3_wing_nrm"], tex["b3_wing_orm"], nrm_strength=0.95)
+    m_nozzle = make_solid_mat("Mat_CoyoteB2_Nozzle", (0.42, 0.44, 0.47), rough=0.28, metal=0.86)
     m_cavity = make_solid_mat("Mat_CoyoteB2_Cavity", (0.015, 0.016, 0.018), rough=0.90, metal=0.15)
-    m_latch = make_solid_mat("Mat_CoyoteB2_Latch", (0.68, 0.70, 0.72), rough=0.30, metal=0.80)
+    m_latch = make_solid_mat("Mat_CoyoteB2_MachinedAl", (0.66, 0.69, 0.72), rough=0.25, metal=0.86)
 
     root = make_empty("Coyote", size=0.22)
     L, R = 1.450, 0.065
 
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
-    segs = 32
+    segs = 36
     prof = [
-        (0.000, 0.050), (0.040, 0.059), (0.080, R),
-        (0.320, R), (0.700, R), (1.060, R), (1.205, R), (1.285, R),
+        (0.000, 0.050), (0.042, 0.059), (0.082, R),
+        (0.280, R), (0.680, R), (1.060, R), (1.205, R), (1.285, R),
         (1.340, 0.062), (1.385, 0.051), (1.418, 0.036), (1.440, 0.018), (1.450, 0.003)
     ]
     rings = [[bm.verts.new(Vector((r * math.cos(2 * math.pi * i / segs), y, r * math.sin(2 * math.pi * i / segs))))
@@ -584,45 +619,97 @@ def build_coyote_block2(tex):
         bm.faces.new((r_rim[inext], r_deep[inext], r_deep[i], r_rim[i])).material_index = 3
     bm.faces.new(list(reversed(r_deep))).material_index = 3
 
-    # 4 sleek cruciform body strakes with clean gap ahead of tail fins (Y = 0.36..1.04 m, ref2/ref3)
+    # 4 sleek cruciform body strakes with stepped root mounting rails & carbon-fiber UVs (Y = 0.36..1.04 m)
     for k in range(4):
         ang = math.radians(45.0 + 90.0 * k)
         ca, sa = math.cos(ang), math.sin(ang)
         tx, tz = -sa, ca
+        # Low-profile stepped root fillet rail
+        add_beveled_box(bm, ((R + 0.002) * ca, 0.70, (R + 0.002) * sa), (0.012, 0.70, 0.022),
+                        bevel=0.002, mat_idx=1, rot_euler=(0, -ang, 0))
+        # Tapered airfoil-beveled strake blade
         s_pts = [
-            (0.36, R - 0.003, 0.009), (0.41, R + 0.036, 0.0035),
-            (0.98, R + 0.036, 0.0035), (1.05, R - 0.003, 0.009)
+            (0.36, R + 0.002, 0.008), (0.41, R + 0.038, 0.003),
+            (0.98, R + 0.038, 0.003), (1.05, R + 0.002, 0.008)
         ]
         vp = [bm.verts.new(Vector((r * ca + hw * tx, y, r * sa + hw * tz))) for (y, r, hw) in s_pts]
         vm = [bm.verts.new(Vector((r * ca - hw * tx, y, r * sa - hw * tz))) for (y, r, hw) in s_pts]
-        bm.faces.new((vp[0], vp[1], vp[2], vp[3])).material_index = 1
-        bm.faces.new((vm[3], vm[2], vm[1], vm[0])).material_index = 1
+        for face_v in ((vp[0], vp[1], vp[2], vp[3]), (vm[3], vm[2], vm[1], vm[0])):
+            f = bm.faces.new(face_v)
+            f.material_index = 1
+            for loop, uv_co in zip(f.loops, [(0.0, 0.0), (0.0, 0.9), (1.0, 0.9), (1.0, 0.0)]):
+                loop[uv].uv = uv_co
         for i in range(4):
             inext = (i + 1) % 4
-            bm.faces.new((vp[i], vm[i], vm[inext], vp[inext])).material_index = 1
+            f = bm.faces.new((vp[i], vm[i], vm[inext], vp[inext]))
+            f.material_index = 1
+            for loop in f.loops:
+                loop[uv].uv = (0.5, 0.5)
 
-    # 4 metallic booster-latch fairing blocks between the tail fins (ref2/ref3!)
+    # 2 Semi-Submerged JP-10 Sustainer Turbine Air Intake Scoops (dorsal +Z & ventral -Z at Y = 0.44..0.72 m!)
+    for z_sgn in (1.0, -1.0):
+        scoop_y = [0.44, 0.56, 0.68, 0.74]
+        s_rings = []
+        for idx, sy in enumerate(scoop_y):
+            t = idx / (len(scoop_y) - 1)
+            sw = 0.022 * (0.45 + 0.55 * math.sin(t * math.pi * 0.65 + 0.25))
+            sh = 0.018 * (0.20 + 0.80 * (t ** 0.7))
+            rz = z_sgn * (R - 0.004)
+            s_rings.append([
+                bm.verts.new(Vector((-sw, sy, rz))),
+                bm.verts.new(Vector((-sw * 0.75, sy, rz + z_sgn * sh))),
+                bm.verts.new(Vector((sw * 0.75, sy, rz + z_sgn * sh))),
+                bm.verts.new(Vector((sw, sy, rz))),
+            ])
+        for i in range(len(s_rings) - 1):
+            r0, r1 = s_rings[i], s_rings[i + 1]
+            for j in range(3):
+                quad = (r0[j], r1[j], r1[j + 1], r0[j + 1]) if z_sgn > 0 else (r0[j + 1], r1[j + 1], r1[j], r0[j])
+                f = bm.faces.new(quad)
+                f.material_index = 1
+                f.smooth = True
+        # Dark recessed forward-facing turbine air inlet mouth at Y = 0.74 m!
+        mouth = s_rings[-1] if z_sgn < 0 else list(reversed(s_rings[-1]))
+        bm.faces.new(mouth).material_index = 3
+
+    # 4 Machined aluminum booster-latch housings between the tail fins + 4 fin-root folding hinge clevises!
     for k in range(4):
         ang = math.radians(90.0 * k)
         ca, sa = math.cos(ang), math.sin(ang)
-        add_beveled_box(bm, ((R + 0.006) * ca, 0.21, (R + 0.006) * sa), (0.018, 0.055, 0.018),
-                        bevel=0.003, mat_idx=4, rot_euler=(0, -ang, 0))
+        add_beveled_box(bm, ((R + 0.005) * ca, 0.21, (R + 0.005) * sa), (0.016, 0.056, 0.018),
+                        bevel=0.0025, mat_idx=4, rot_euler=(0, -ang, 0))
+    for k in range(4):
+        ang = math.radians(45.0 + 90.0 * k)
+        ca, sa = math.cos(ang), math.sin(ang)
+        add_beveled_box(bm, ((R + 0.004) * ca, 0.165, (R + 0.004) * sa), (0.016, 0.048, 0.018),
+                        bevel=0.002, mat_idx=4, rot_euler=(0, -ang, 0))
 
     finalize_obj(bm, "Coyote_Body", [m_body, m_fin, m_nozzle, m_cavity, m_latch], parent=root, split_sharp_angle=35.0)
 
-    # 4 Broader, taller clipped-rectangular tail fins (Coyote_Fin_1..4, sharp split normals!)
+    # 4 Broader clipped-rectangular woven carbon-fiber tail fins (Coyote_Fin_1..4, UV-mapped!)
     for k in range(4):
         ang = math.radians(45.0 + 90.0 * k)
         ca, sa = math.cos(ang), math.sin(ang)
         bm_f = bmesh.new()
+        uv_f = bm_f.loops.layers.uv.new("UVMap")
         pts_out = [(0.0, 0.19, 0.006), (0.148, 0.145, 0.0025), (0.148, 0.005, 0.0025), (0.0, -0.025, 0.006)]
+        uv_pts = [(0.0, 0.0), (1.0, 0.15), (1.0, 0.95), (0.0, 1.0)]
         vp = [bm_f.verts.new(Vector((x, y, th))) for (x, y, th) in pts_out]
         vm = [bm_f.verts.new(Vector((x, y, -th))) for (x, y, th) in pts_out]
-        bm_f.faces.new((vp[0], vp[1], vp[2], vp[3])).material_index = 0
-        bm_f.faces.new((vm[3], vm[2], vm[1], vm[0])).material_index = 0
+        f1 = bm_f.faces.new((vp[0], vp[1], vp[2], vp[3]))
+        f1.material_index = 0
+        for loop, uv_co in zip(f1.loops, uv_pts):
+            loop[uv_f].uv = uv_co
+        f2 = bm_f.faces.new((vm[3], vm[2], vm[1], vm[0]))
+        f2.material_index = 0
+        for loop, uv_co in zip(f2.loops, reversed(uv_pts)):
+            loop[uv_f].uv = uv_co
         for i in range(4):
             inext = (i + 1) % 4
-            bm_f.faces.new((vp[i], vm[i], vm[inext], vp[inext])).material_index = 0
+            fe = bm_f.faces.new((vp[i], vm[i], vm[inext], vp[inext]))
+            fe.material_index = 0
+            for loop in fe.loops:
+                loop[uv_f].uv = (0.5, 0.5)
         finalize_obj(bm_f, f"Coyote_Fin_{k + 1}", [m_fin], parent=root,
                      loc=(R * ca, 0.085, R * sa), rot=(0.0, -ang, 0.0), split_sharp_angle=25.0)
 
@@ -642,13 +729,15 @@ def build_coyote_block2(tex):
     lod0_tris = sum(sum(max(1, len(p.vertices) - 2) for p in o.data.polygons)
                     for o in bpy.data.objects if o.type == 'MESH' and o.name != "Coyote_Far")
     far_tris = sum(max(1, len(p.vertices) - 2) for p in far.data.polygons)
-    print(f"[Coyote B2 Pass 2] LOD0={lod0_tris} tris, Far={far_tris} tris")
+    print(f"[Coyote B2 Pass 3 AAA] LOD0={lod0_tris} tris, Far={far_tris} tris")
     export_gltf(os.path.join(OUT_DIR, "coyote.gltf"))
 
     far.hide_render = True
-    scene, cam = setup_studio_render(samples=40)
-    # Full uncropped hero shot showing nose tip through open rear nozzle!
-    shoot_cam(scene, cam, (1.55, 2.15, 0.68), (0.0, 0.72, 0.0), "coyote_1_b2_hero.png")
+    scene, cam = setup_studio_render(samples=48)
+    # 1. Full uncropped hero shot
+    shoot_cam(scene, cam, (1.48, 2.08, 0.65), (0.0, 0.72, 0.0), "coyote_1_b2_hero.png")
+    # 2. Close-up aft/intake detail (shows open nozzle, fin hinges, booster latches, turbine air scoops & carbon weave!)
+    shoot_cam(scene, cam, (-0.98, -0.52, 0.48), (0.0, 0.54, 0.0), "coyote_1b_b2_detail.png")
 
 
 # ==============================================================================
