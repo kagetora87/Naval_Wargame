@@ -198,3 +198,17 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-06 | Editable hull numbers and names | Critic pass 1 (Fable) + fixes, PC capture pc2-pc3 | 6 |
 | 2026-12-06 | Editable hull numbers and names | Critic pass 2 (Fable) + fixes, PC capture pc4-pc5 | 6 |
 | 2026-12-06 | Editable hull numbers and names | Starboard lean: probe render, measured decal frames, marks laid on the plating, self-test lean/mirror checks, PC pc6-pc7 | 13 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Socket system (Socket_<Name> + mount kind, ModelRig.SwapMount, kind limits) | 79 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Reference photos in, Fable design spec | 7 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Built RAM, ESSM, Mk 38 modules (shared textures, AO, far LOD), self-test | 22 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | In-module sweep fixes, capture mode, DDG Nulka launchers moved, workflow write-up | 9 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | DDG rebuilt with Mk 38 sockets (AO 4096) | 18 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | PC capture pcm1 via Remote Control | 16 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Critic pass 1 (Fable) + fixes (white Mk 38 = flat paint, RAM black door = inward face) | 37 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | PC capture pcm2: elapsed 193, almost all waiting for the folder-access route (rule 14 set-up); work about 15 | 193 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Critic pass 2 (Fable) + fixes | 11 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | CIWS: Fable spec, module build, sweep, wired into the Phalanx controller, capture shots (spec/build partly during the pcm2 wait) | 21 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | PC capture pcm3 + pull (folder route via Remote Control copy) | 11 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | CIWS critic pass 1 (Fable, not yet) + fixes | 6 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | PC capture pcm4 + pull | 9 |
+| 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | CIWS critic pass 2 (Fable, close) + fixes | 3 |

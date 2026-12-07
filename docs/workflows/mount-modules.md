@@ -2,7 +2,7 @@
 
 Use for any weapon or sensor mount that should drop onto more than one ship class: build it once as its own model,
 and give ships only a socket. First used for the RAM Mk 49, ESSM Mk 29 and Mk 38 Mod 2 (2026-12-07), fitted to the
-DDG-51 (Mk 38s) and the LHA.
+DDG-51 (Mk 38s) and the LHA; the Phalanx CIWS (Mk 15 Block 1B) followed the same day.
 
 ## How it works
 
@@ -53,8 +53,18 @@ socketed mount's file: the socket's yaw already carries the stowed heading and l
    stale DLL loads the plain sandbox; the game writes to captures/, move them to captures/mounts/<tag>/):
    `-- --capture-mounts <tag>` (DDG in slot 0, ship stopped; a RAM and an ESSM are fitted on two extra
    flight-deck sockets with `SwapMount`; shots a-c RAM like ref1/ref2, d-f ESSM, g-i Mk 38 like ref1/ref2/raised,
-   j-l RTS, m live swap, n Nulka launchers). SHOTS picks shots.
+   j-l RTS, m live swap, n Nulka launchers, o-q CIWS like ref1/ref2/from above). SHOTS picks shots. The scene is
+   `res://scenes/ocean_test.tscn`. Starting Remote Control turns this thread's folder tools off; after stopping it
+   the tools come back on the next turn, so schedule a 1-minute wake-up before staging the pictures.
 8. Up to 2 Fable critic passes on the PC pictures with the photos and spec; act as director.
+
+## Mounts with their own controller (CIWS)
+
+The CIWS already had a gameplay controller (`weapons/ciws/CiwsMount.cs`) that spawns its own model. It now loads
+`res://assets/mounts/ciws/ciws.gltf` (setting `ModelPath`) and finds `MOUNT_Train`/`MOUNT_Elev`/`MOUNT_Barrels`/
+`MOUNT_Muzzle_01` with fallbacks to the old `CIWS_*` names; `SetupModuleLods` applies the module LOD ranges and
+`Fine_` rules. `MOUNT_Barrels` (pivot on the barrel axis) spins about its local Y. Default limits are in
+`ships/mounts/kinds/ciws.tres`.
 
 ## Lessons
 
@@ -64,6 +74,9 @@ socketed mount's file: the socket's yaw already carries the stowed heading and l
   `recalc=False`: normal recalculation flips loose faces at random.
 - glTF export with `export_texture_dir='../textures'` lets every kind share one texture folder; only the AO map is
   per kind (`<kind>_ao.png`, plus the exporter's combined `<kind>_ao-mpaint_orm.png`).
+- Faces built one at a time with `face_uv` do not share vertices: a curved skin then shades as flat facets (vertical
+  stripes in game). Build such parts with `weld=0.0005` and smooth faces.
+- Adding a texture set in `texgen.py` shifts the random sequence of every later set; append new sets at the end.
 - New texture `.import` files default to lossless: set `compress/mode=2`, `high_quality=true`, and `normal_map=1` on
   normal maps, then import again (BC7).
 - The game's `RtsCamera` eases `Focus.Y` back to 0; capture modes set `_rig.HoldFocusY = true` for close-ups of raised
