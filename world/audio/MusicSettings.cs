@@ -56,6 +56,8 @@ public partial class MusicSettings : Resource, IReadout
         "res://assets/audio/music/calm_bridge_routine.mp3",
         "res://assets/audio/music/calm_blue_water_transit.mp3",
         "res://assets/audio/music/calm_flight_deck_ops.mp3",
+        "res://assets/audio/music/calm_convoy_escort.mp3",
+        "res://assets/audio/music/calm_horizon_patrol.mp3",
     };
 
     [Export] public string[] PatrolTenseTracks =
@@ -64,6 +66,8 @@ public partial class MusicSettings : Resource, IReadout
         "res://assets/audio/music/patrol_cic_radar_watch.mp3",
         "res://assets/audio/music/patrol_night_watch.mp3",
         "res://assets/audio/music/patrol_silent_running.mp3",
+        "res://assets/audio/music/patrol_contested_strait.mp3",
+        "res://assets/audio/music/patrol_ghost_echo.mp3",
     };
 
     [Export] public string[] ContactSkirmishTracks =
@@ -80,6 +84,8 @@ public partial class MusicSettings : Resource, IReadout
         "res://assets/audio/music/battle_missile_salvo.mp3",
         "res://assets/audio/music/battle_iron_storm.mp3",
         "res://assets/audio/music/battle_all_hands.mp3",
+        "res://assets/audio/music/battle_vanguard_clash.mp3",
+        "res://assets/audio/music/battle_breaking_the_line.mp3",
     };
 
     [ExportGroup("Outcome cues (one-shot)")]
