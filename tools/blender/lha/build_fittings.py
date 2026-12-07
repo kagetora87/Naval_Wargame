@@ -155,7 +155,7 @@ ciws("CIWS_Fwd", (10.6, 5.2, 33.75))
 # ---- stern (lha_stern_spec 2): ESSM on the gallery balcony plinth, RAM on the port-quarter sponson, CIWS at the
 # starboard bulwark notch of the open fantail, Mk 38s on the fantail
 essm("ESSM_Aft", (0.0, -125.8, 17.4), ph=1.9)       # 0.3 m clear of the deck edge when trained abeam
-ram("RAM_Aft", (-14.5, -126.0, 17.1))
+ram("RAM_Aft", (-14.5, -125.55, 17.1))   # 2.27 m from the aft bulwark: RAM module swing 2.14 m
 ciws("CIWS_Aft", (11.8, -127.2, 14.0))
 mk38("Mk38_Aft_C", (0.0, -127.6, 14.0))
 mk38("Mk38_Aft_S", (6.0, -127.6, 14.0))
