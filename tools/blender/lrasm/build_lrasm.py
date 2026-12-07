@@ -1,15 +1,15 @@
 r"""
-AAA AGM-158C LRASM (Long Range Anti-Ship Missile) Parametric Builder — PASS 2
+AAA AGM-158C LRASM (Long Range Anti-Ship Missile) Parametric Builder — PASS 3 AAA
 Target: D:\Naval Wargame\assets\weapons\lrasm\lrasm.gltf
 
-Pass 2 AAA Fixes:
-  - True crisp chined stealth cross-section (flat crown, sharp lateral chines with split normals,
-    sloped trapezoidal lower cheeks, chisel wedge nose, recessed hexagonal chin IIR seeker window)
-  - Broader swept high-aspect wings emerging from flush lower-chine root pockets (sharp LE/TE normals)
-  - Sleek semi-flush crescent ventral S-duct intake aft of wings (ref3_lrasm_underside.jpg)
-  - Removed protruding dorsal lugs; wider swept vertical tail fin & canted horizontal tailplanes
-  - Unified dark gunmetal-grey RAM coating across fuselage, wings & tail; crisp non-jagged yellow/black bands
-  - Uncropped studio hero & underside renders with full margin
+Pass 3 AAA Upgrades:
+  - Butter-smooth 44-point organic stealth cross-section: continuous satin-curved upper crown & lower belly
+    meeting at ONE razor-crisp lateral stealth chine on each side (zero harsh polygon creases!)
+  - Rich 2048x1024 RAM stealth PBR atlas: multi-scale composite mottling, handling streaks, dielectric seam tape,
+    sawtooth stealth access hatches, recessed aft cooling louvers, crisp yellow warhead band, and stencil blocks
+  - Dedicated 1024x1024 Wing & Tail PBR atlas (RAM composite grain, leading-edge erosion tape, control-surface seams)
+  - Properly proportioned ventral S-duct turbofan air intake (~0.32 m wide, 0.055 m deep M-shaped stealth crescent lip
+    smoothly blended into the lower belly with a deep recessed dark-duct throat, matching ref3_lrasm_underside.jpg!)
 """
 
 import os
@@ -70,7 +70,7 @@ def value_noise_2d(h, w, cell, seed=0):
     return (v00 * (1 - xf) + v10 * xf) * (1 - yf) + (v01 * (1 - xf) + v11 * xf) * yf
 
 
-def height_to_normal(height, strength=2.4):
+def height_to_normal(height, strength=2.6):
     gx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 0.5 * strength
     gy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 0.5 * strength
     nz = np.ones_like(height)
@@ -96,81 +96,117 @@ def draw_circle_rivet(height, ao, alb, cy, cx, r_px=2.2):
 
 
 def generate_lrasm_textures():
+    """Generates rich AAA stealth RAM PBR atlases for both the fuselage and wings/tail."""
     W, H = 2048, 1024
-    nc = value_noise_2d(H, W, 96, seed=11)
-    nm = value_noise_2d(H, W, 28, seed=23)
+    nc = value_noise_2d(H, W, 112, seed=11)
+    nm = value_noise_2d(H, W, 36, seed=23)
     nf = value_noise_2d(H, W, 8, seed=37)
+    # Subtle axial airflow/handling streaks (long along U, fine along V)
+    n_streak = value_noise_2d(H, W, 16, seed=51)
+    n_streak = 0.65 * n_streak + 0.35 * np.roll(n_streak, 18, axis=1)
 
-    # Unified dark gunmetal-grey RAM composite (matching ref1_lrasm_hero.png)
-    base_col = np.array([0.215, 0.238, 0.268], dtype=np.float32)
+    # Rich Have-Glass / stealth RAM dark gunmetal-blue-grey composite (matching ref1_lrasm_hero.png!)
+    base_col = np.array([0.205, 0.228, 0.262], dtype=np.float32)
     alb = np.ones((H, W, 3), dtype=np.float32) * base_col
-    alb += (nc[:, :, None] - 0.5) * 0.026 + (nm[:, :, None] - 0.5) * 0.014 + (nf[:, :, None] - 0.5) * 0.008
+    alb += (nc[:, :, None] - 0.5) * np.array([0.045, 0.048, 0.052], dtype=np.float32)
+    alb += (nm[:, :, None] - 0.5) * 0.022
+    alb += (nf[:, :, None] - 0.5) * 0.010
+    alb += (n_streak[:, :, None] - 0.5) * 0.016
 
-    height = np.ones((H, W), dtype=np.float32) * 0.5 + (nm - 0.5) * 0.020 + (nf - 0.5) * 0.012
-    ao = np.ones((H, W), dtype=np.float32) * 0.97
-    rough = np.ones((H, W), dtype=np.float32) * 0.36 + (nc - 0.5) * 0.07 + (nf - 0.5) * 0.03
-    metal = np.ones((H, W), dtype=np.float32) * 0.18
+    height = np.ones((H, W), dtype=np.float32) * 0.5 + (nm - 0.5) * 0.024 + (nf - 0.5) * 0.014
+    ao = np.ones((H, W), dtype=np.float32) * (0.96 + (nc - 0.5) * 0.05)
+    # Satin-matte RAM roughness variation (creates realistic specular breakup across curved body!)
+    rough = np.ones((H, W), dtype=np.float32) * 0.30 + (nc - 0.5) * 0.14 + (n_streak - 0.5) * 0.08 + (nf - 0.5) * 0.04
+    metal = np.ones((H, W), dtype=np.float32) * 0.24 + (nc - 0.5) * 0.08
 
     def y_to_u(y_m):
         return int(np.clip(y_m / L_TOTAL, 0.0, 1.0) * (W - 1))
 
-    # Subtle section tonal variation
-    sec_u = [0, y_to_u(0.66), y_to_u(1.96), y_to_u(2.68), y_to_u(3.22), W]
-    for i, dlt in enumerate([-0.012, 0.005, -0.007, 0.008, -0.004]):
-        alb[:, sec_u[i]:sec_u[i + 1], :] += dlt
+    # Subtle multi-section RAM tonal & sheen shift
+    sec_u = [0, y_to_u(0.68), y_to_u(1.96), y_to_u(2.68), y_to_u(3.22), W]
+    for i, (dc, dr) in enumerate([(-0.016, 0.04), (0.008, -0.02), (-0.010, 0.03), (0.012, -0.03), (-0.006, 0.02)]):
+        alb[:, sec_u[i]:sec_u[i + 1], :] += dc
+        rough[:, sec_u[i]:sec_u[i + 1]] += dr
 
-    # Crisp pale-yellow live warhead band (Y = 3.165..3.215 m, matching ref1)
+    # Dielectric RAM seam tape strips (slightly lighter matte grey bands over structural joints)
+    for y_tape in (0.68, 1.38, 3.22):
+        ut0, ut1 = y_to_u(y_tape - 0.022), y_to_u(y_tape + 0.022)
+        alb[:, ut0:ut1, :] = alb[:, ut0:ut1, :] * 1.12 + 0.012
+        rough[:, ut0:ut1] = 0.48
+        height[:, ut0:ut1] += 0.04
+
+    # Crisp pale-yellow live warhead band just aft of nose (Y = 3.165..3.215 m, ref1)
     u_yb0, u_yb1 = y_to_u(3.165), y_to_u(3.215)
-    alb[:, u_yb0:u_yb1, :] = np.array([0.72, 0.70, 0.25], dtype=np.float32) * (0.96 + 0.08 * nf[:, u_yb0:u_yb1, None])
+    alb[:, u_yb0:u_yb1, :] = np.array([0.74, 0.71, 0.24], dtype=np.float32) * (0.93 + 0.12 * nm[:, u_yb0:u_yb1, None])
     rough[:, u_yb0:u_yb1] = 0.34
     metal[:, u_yb0:u_yb1] = 0.05
 
-    # Crisp dark section-joint seams (Y = 2.68 m and Y = 1.96 m)
+    # Crisp dark recessed section-joint seams (Y = 2.68 m and Y = 1.96 m)
     for y_band in (2.68, 1.96):
-        ub0, ub1 = y_to_u(y_band - 0.008), y_to_u(y_band + 0.008)
-        alb[:, ub0:ub1, :] = np.array([0.06, 0.065, 0.072], dtype=np.float32)
-        height[:, ub0:ub1] -= 0.16
-        ao[:, ub0:ub1] *= 0.68
-        rough[:, ub0:ub1] = 0.55
+        ub0, ub1 = y_to_u(y_band - 0.007), y_to_u(y_band + 0.007)
+        alb[:, ub0:ub1, :] = np.array([0.055, 0.060, 0.068], dtype=np.float32)
+        height[:, ub0:ub1] -= 0.22
+        ao[:, ub0:ub1] *= 0.62
+        rough[:, ub0:ub1] = 0.56
 
-    # Subtle dark recessed aft louver vents (matching ref1 — NOT bright white stripes!)
-    st_u0, st_u1 = y_to_u(0.88), y_to_u(1.10)
-    for v_c in (int(0.20 * H), int(0.80 * H)):
-        for row in range(5):
-            vy0 = v_c - 20 + row * 9
-            alb[vy0:vy0 + 4, st_u0:st_u1, :] = np.array([0.08, 0.088, 0.098], dtype=np.float32)
-            height[vy0:vy0 + 4, st_u0:st_u1] -= 0.22
-            ao[vy0:vy0 + 4, st_u0:st_u1] *= 0.60
+    # Stealth sawtooth / beveled avionics access hatches on upper flanks (Y = 2.05..2.58 m)
+    for vc_frac in (0.14, 0.86):
+        vc = int(vc_frac * H)
+        uh0, uh1 = y_to_u(2.12), y_to_u(2.54)
+        v0, v1 = vc - 34, vc + 34
+        alb[v0:v1, uh0:uh1, :] *= 0.94
+        rough[v0:v1, uh0:uh1] += 0.05
+        for dv in (v0, v1):
+            height[dv - 2:dv + 2, uh0:uh1] -= 0.18
+            ao[dv - 2:dv + 2, uh0:uh1] *= 0.68
+        for du in (uh0, uh1):
+            height[v0:v1, du - 2:du + 2] -= 0.18
+            ao[v0:v1, du - 2:du + 2] *= 0.68
 
-    # Small crisp white alignment ticks (ref1_lrasm_hero.png)
-    for y_tick in (2.40, 2.74):
-        ut0, ut1 = y_to_u(y_tick - 0.009), y_to_u(y_tick + 0.009)
-        for vc in (int(0.22 * H), int(0.78 * H)):
+    # Recessed dark aft cooling louver grilles on upper flanks (Y = 0.86..1.14 m, matching ref1)
+    st_u0, st_u1 = y_to_u(0.86), y_to_u(1.12)
+    for v_c in (int(0.18 * H), int(0.82 * H)):
+        # Subtle recessed bezel frame
+        alb[v_c - 30:v_c + 30, st_u0 - 6:st_u1 + 6, :] *= 0.88
+        for row in range(6):
+            vy0 = v_c - 24 + row * 9
+            alb[vy0:vy0 + 4, st_u0:st_u1, :] = np.array([0.055, 0.062, 0.072], dtype=np.float32)
+            height[vy0:vy0 + 4, st_u0:st_u1] -= 0.26
+            ao[vy0:vy0 + 4, st_u0:st_u1] *= 0.55
+
+    # Crisp white alignment ticks & maintenance stencil clusters (ref1_lrasm_hero.png)
+    for y_tick in (2.38, 2.74):
+        ut0, ut1 = y_to_u(y_tick - 0.008), y_to_u(y_tick + 0.008)
+        for vc in (int(0.21 * H), int(0.79 * H)):
             alb[vc - 18:vc + 18, ut0:ut1, :] = np.array([0.82, 0.84, 0.86], dtype=np.float32)
-            rough[vc - 18:vc + 18, ut0:ut1] = 0.40
+            rough[vc - 18:vc + 18, ut0:ut1] = 0.38
+    # Small low-vis technical stencil lines near nose tip ("WARNING HOT" zone, Y = 3.88..4.02 m)
+    un0, un1 = y_to_u(3.88), y_to_u(3.98)
+    for vc in (int(0.06 * H), int(0.94 * H)):
+        alb[vc - 3:vc + 3, un0:un1:4, :] = 0.58
 
-    # Subtle flush dorsal hook slot markings (no protruding lugs!)
+    # Flush dorsal lug slot recesses (Y = 2.28 m, 2.86 m)
     for y_slot in (2.28, 2.86):
-        us0, us1 = y_to_u(y_slot - 0.035), y_to_u(y_slot + 0.035)
-        alb[0:14, us0:us1, :] = 0.06
-        alb[H - 14:H, us0:us1, :] = 0.06
-        height[0:14, us0:us1] -= 0.25
-        height[H - 14:H, us0:us1] -= 0.25
+        us0, us1 = y_to_u(y_slot - 0.032), y_to_u(y_slot + 0.032)
+        for v_rng in (slice(0, 12), slice(H - 12, H)):
+            alb[v_rng, us0:us1, :] = 0.05
+            height[v_rng, us0:us1] -= 0.28
+            ao[v_rng, us0:us1] *= 0.55
 
     # Countersunk circular fasteners along major seams
-    for y_seam in (0.68, 1.92, 2.00, 2.64, 2.72, 3.12):
+    for y_seam in (0.72, 1.92, 2.00, 2.64, 2.72, 3.12):
         ux = y_to_u(y_seam)
-        for k in range(30):
-            draw_circle_rivet(height, ao, alb, int((k + 0.5) / 30.0 * H), ux, r_px=2.2)
+        for k in range(32):
+            draw_circle_rivet(height, ao, alb, int((k + 0.5) / 32.0 * H), ux, r_px=2.1)
 
-    # Subtle tail exhaust darkening
-    u_tail = y_to_u(0.32)
+    # Subtle tail exhaust soot darkening
+    u_tail = y_to_u(0.36)
     t_grad = np.linspace(1.0, 0.0, u_tail)[None, :]
-    alb[:, :u_tail, :] *= (1.0 - 0.25 * t_grad[:, :, None])
-    rough[:, :u_tail] = np.clip(rough[:, :u_tail] + 0.14 * t_grad, 0.0, 1.0)
+    alb[:, :u_tail, :] *= (1.0 - 0.28 * t_grad[:, :, None])
+    rough[:, :u_tail] = np.clip(rough[:, :u_tail] + 0.16 * t_grad, 0.0, 1.0)
 
     orm = np.stack([np.clip(ao, 0, 1), np.clip(rough, 0.05, 0.98), np.clip(metal, 0, 1)], axis=-1)
-    nrm = height_to_normal(height, strength=2.4)
+    nrm = height_to_normal(height, strength=2.6)
 
     p_alb = os.path.join(TEX_DIR, "lrasm_albedo.png")
     p_nrm = os.path.join(TEX_DIR, "lrasm_normal.png")
@@ -178,7 +214,43 @@ def generate_lrasm_textures():
     save_np_png(alb, p_alb, True)
     save_np_png(nrm, p_nrm, False)
     save_np_png(orm, p_orm, False)
-    return p_alb, p_nrm, p_orm
+
+    # 2. Dedicated 1024x1024 LRASM Wing & Tail RAM Composite Atlas (U=span, V=chord 0=LE..1=TE)
+    SW = 1024
+    wnc = value_noise_2d(SW, SW, 72, seed=61)
+    wnf = value_noise_2d(SW, SW, 10, seed=62)
+    walb = np.ones((SW, SW, 3), dtype=np.float32) * base_col
+    walb += (wnc[:, :, None] - 0.5) * 0.036 + (wnf[:, :, None] - 0.5) * 0.012
+    wh = np.ones((SW, SW), dtype=np.float32) * 0.5 + (wnf - 0.5) * 0.018
+    wao = np.ones((SW, SW), dtype=np.float32) * 0.96
+    wr = np.ones((SW, SW), dtype=np.float32) * 0.31 + (wnc - 0.5) * 0.12
+    wm = np.ones((SW, SW), dtype=np.float32) * 0.22
+
+    # Slightly lighter RAM leading-edge dielectric strip (V = 0..0.12)
+    v_le = int(0.12 * SW)
+    walb[:v_le, :, :] = walb[:v_le, :, :] * 1.15 + 0.015
+    wr[:v_le, :] = 0.44
+    wh[v_le - 2:v_le + 2, :] -= 0.16
+    wao[v_le - 2:v_le + 2, :] *= 0.72
+
+    # Structural spar & trailing-edge panel seams + rivets
+    for v_frac in (0.38, 0.74):
+        vs = int(v_frac * SW)
+        wh[vs - 2:vs + 2, :] -= 0.18
+        wao[vs - 2:vs + 2, :] *= 0.70
+        for k in range(24):
+            draw_circle_rivet(wh, wao, walb, max(4, vs - 10), int((k + 0.5) / 24.0 * SW), r_px=2.0)
+
+    worm = np.stack([np.clip(wao, 0, 1), np.clip(wr, 0.06, 0.96), np.clip(wm, 0, 1)], axis=-1)
+    wnrm = height_to_normal(wh, 2.4)
+    pw_alb = os.path.join(TEX_DIR, "lrasm_wing_albedo.png")
+    pw_nrm = os.path.join(TEX_DIR, "lrasm_wing_normal.png")
+    pw_orm = os.path.join(TEX_DIR, "lrasm_wing_orm.png")
+    save_np_png(walb, pw_alb, True)
+    save_np_png(wnrm, pw_nrm, False)
+    save_np_png(worm, pw_orm, False)
+
+    return p_alb, p_nrm, p_orm, pw_alb, pw_nrm, pw_orm
 
 
 def get_or_create_ao_group():
@@ -191,9 +263,8 @@ def get_or_create_ao_group():
     return ng
 
 
-def make_lrasm_materials(p_alb, p_nrm, p_orm):
-    mats = {}
-    m = bpy.data.materials.new("Mat_LRASM_Body")
+def make_tex_mat(name, p_alb, p_nrm, p_orm, nrm_strength=0.9):
+    m = bpy.data.materials.new(name)
     nt = m.node_tree
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
@@ -221,10 +292,16 @@ def make_lrasm_materials(p_alb, p_nrm, p_orm):
     t_nrm.image = bpy.data.images.load(p_nrm, check_existing=True)
     t_nrm.image.colorspace_settings.name = 'Non-Color'
     nmap = nt.nodes.new("ShaderNodeNormalMap")
-    nmap.inputs["Strength"].default_value = 0.85
+    nmap.inputs["Strength"].default_value = nrm_strength
     nt.links.new(t_nrm.outputs["Color"], nmap.inputs["Color"])
     nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
-    mats["body"] = m
+    return m
+
+
+def make_lrasm_materials(p_alb, p_nrm, p_orm, pw_alb, pw_nrm, pw_orm):
+    mats = {}
+    mats["body"] = make_tex_mat("Mat_LRASM_Body", p_alb, p_nrm, p_orm, nrm_strength=0.90)
+    mats["wing"] = make_tex_mat("Mat_LRASM_Wing", pw_alb, pw_nrm, pw_orm, nrm_strength=0.85)
 
     def solid_mat(name, col, rough=0.36, metal=0.18):
         ms = bpy.data.materials.new(name)
@@ -234,11 +311,9 @@ def make_lrasm_materials(p_alb, p_nrm, p_orm):
         b.inputs["Metallic"].default_value = metal
         return ms
 
-    # Unified exact gunmetal RAM match for wings & tail fin!
-    mats["wing"] = solid_mat("Mat_LRASM_Wing", (0.215, 0.238, 0.268), rough=0.36, metal=0.18)
-    mats["seeker"] = solid_mat("Mat_LRASM_SeekerGlass", (0.035, 0.048, 0.068), rough=0.04, metal=0.15)
-    mats["dark_metal"] = solid_mat("Mat_LRASM_DarkMetal", (0.075, 0.080, 0.090), rough=0.45, metal=0.72)
-    mats["cavity"] = solid_mat("Mat_LRASM_Cavity", (0.018, 0.020, 0.024), rough=0.88, metal=0.15)
+    mats["seeker"] = solid_mat("Mat_LRASM_SeekerGlass", (0.03, 0.045, 0.065), rough=0.04, metal=0.15)
+    mats["dark_metal"] = solid_mat("Mat_LRASM_DarkMetal", (0.075, 0.080, 0.090), rough=0.42, metal=0.75)
+    mats["cavity"] = solid_mat("Mat_LRASM_Cavity", (0.015, 0.017, 0.020), rough=0.90, metal=0.15)
     return mats
 
 
@@ -254,58 +329,69 @@ def make_empty(name, loc=(0, 0, 0), rot=(0, 0, 0), parent=None, size=0.15):
     return e
 
 
-def lrasm_stealth_section(y):
+def lrasm_smooth_chine_section(y):
     """
-    True AGM-158C LRASM chined stealth cross-section (16 points, crisp facet corners!):
-      - Wide flat-topped stealth crown with bevelled upper shoulders
-      - Sharp protruding lateral stealth chine at Z = -0.045 m
-      - Flat inward-sloped lower trapezoidal cheeks meeting a flat belly keel
-      - Sharp wedge chisel nose tip at Y = 4.27 m
+    44-point butter-smooth organic stealth cross-section (matching ref1_lrasm_hero.png!):
+      - Continuous superellipse-curved upper crown (zero hard shoulder creases!)
+      - ONE razor-crisp horizontal lateral stealth chine on starboard (+X) and port (-X)
+      - Smoothly curved lower stealth belly gently flattening toward the keel
+    Returns (pts, chine_indices) where chine_indices are the exact indices of the 2 sharp chine vertices.
     """
     if y >= 3.22:
         t = (y - 3.22) / (L_TOTAL - 3.22)
-        w_s = (1.0 - t ** 1.55) ** 0.72
-        ht_s = (1.0 - t ** 1.42) ** 0.78
-        hb_s = (1.0 - t ** 1.25) ** 0.88
-        z_sh = -0.035 * (t ** 1.4)
-    elif y <= 0.66:
-        t = (0.66 - y) / 0.66
-        w_s = 1.0 - 0.36 * (t ** 1.35)
-        ht_s = 1.0 - 0.42 * (t ** 1.35)
-        hb_s = 1.0 - 0.38 * (t ** 1.30)
-        z_sh = 0.018 * t
+        w_s = (1.0 - t ** 1.58) ** 0.72
+        ht_s = (1.0 - t ** 1.44) ** 0.78
+        hb_s = (1.0 - t ** 1.28) ** 0.86
+        z_sh = -0.032 * (t ** 1.4)
+    elif y <= 0.68:
+        t = (0.68 - y) / 0.68
+        w_s = 1.0 - 0.34 * (t ** 1.35)
+        ht_s = 1.0 - 0.40 * (t ** 1.35)
+        hb_s = 1.0 - 0.36 * (t ** 1.30)
+        z_sh = 0.016 * t
     else:
         w_s = ht_s = hb_s = 1.0
         z_sh = 0.0
 
-    hw = max(0.005, 0.285 * w_s)
+    hw = max(0.004, 0.285 * w_s)
     zt = max(0.003, 0.222 * ht_s)
-    zb = max(0.003, 0.195 * hb_s)
+    zb = max(0.003, 0.196 * hb_s)
     zc = -0.042 * min(ht_s, hb_s)
 
-    # 9 half-profile points from top-center -> starboard chine -> bottom-center
-    # (notice the flat crown, crisp upper shoulder, razor lateral chine, flat lower cheek, flat keel!)
-    half = [
-        (0.000 * hw,  1.000 * zt),
-        (0.320 * hw,  0.985 * zt),
-        (0.620 * hw,  0.895 * zt),
-        (0.840 * hw,  0.560 * zt),
-        (1.000 * hw,  zc),                   # Sharp stealth lateral chine (idx 4)
-        (0.880 * hw,  zc - 0.42 * (zb + zc)),
-        (0.680 * hw, -0.940 * zb),           # Lower belly chine corner (idx 6)
-        (0.340 * hw, -0.995 * zb),
-        (0.000 * hw, -1.000 * zb),
-    ]
+    # Smooth upper superellipse from top-center (theta=0) to starboard chine (theta=pi/2) — 12 smooth steps!
+    n_up = 12
+    n_lo = 10
+    half = []
+    for k in range(n_up + 1):
+        th = (math.pi * 0.5) * (k / n_up)
+        # Superellipse exponent p=2.35 gives LRASM's exact organic flattened-arch crown with ZERO hard crease!
+        sx = math.sin(th) ** 0.86
+        cz = math.cos(th) ** 0.84
+        x = hw * sx
+        z = zc + (zt - zc) * cz
+        half.append((x, z))
+    chine_idx_r = n_up  # Exact starboard sharp chine index
+
+    # Smooth lower belly curve from starboard chine to bottom-center — 10 smooth steps!
+    for k in range(1, n_lo + 1):
+        th = (math.pi * 0.5) * (k / n_lo)
+        cx = math.cos(th) ** 0.90
+        sz = math.sin(th) ** 0.80
+        x = hw * cx
+        z = zc - (zb + zc) * sz
+        half.append((x, z))
+
     pts = [(x, z + z_sh) for (x, z) in half]
     for (x, z) in reversed(half[1:-1]):
         pts.append((-x, z + z_sh))
-    return pts  # 16 points total
+    chine_idx_l = len(pts) - chine_idx_r
+    return pts, (chine_idx_r, chine_idx_l)
 
 
-def add_sharp_airfoil_wing(bm, root_le, root_chord, tip_le, tip_chord, th_root, th_tip, mat_idx=0, n_span=5):
-    """Sleek stealth airfoil with crisp split edges on leading/trailing edges (zero pillow shading!)."""
-    # Upper and lower airfoil profiles built cleanly as separate smooth sheets so LE/TE stay razor-sharp
-    u_pts = [0.0, 0.12, 0.32, 0.62, 1.0]
+def add_uv_airfoil_wing(bm, root_le, root_chord, tip_le, tip_chord, th_root, th_tip, mat_idx=0, n_span=6):
+    """Sleek stealth airfoil with explicit UVs and sharp split LE/TE edges."""
+    uv_layer = bm.loops.layers.uv.verify()
+    u_pts = [0.0, 0.12, 0.34, 0.66, 1.0]
     zu_pts = [0.0, 0.42, 0.56, 0.34, 0.0]
     zl_pts = [0.0, -0.18, -0.24, -0.14, 0.0]
 
@@ -316,33 +402,34 @@ def add_sharp_airfoil_wing(bm, root_le, root_chord, tip_le, tip_chord, th_root, 
             le = root_le.lerp(tip_le, t)
             ch = root_chord * (1 - t) + tip_chord * t
             th = th_root * (1 - t) + th_tip * t
-            rows.append([bm.verts.new(Vector((le.x, le.y - u * ch, le.z + pz * th))) for u, pz in zip(u_pts, z_prof)])
+            rows.append([(bm.verts.new(Vector((le.x, le.y - u * ch, le.z + pz * th))), t, u) for u, pz in zip(u_pts, z_prof)])
         for i in range(n_span):
             r0, r1 = rows[i], rows[i + 1]
             for j in range(len(u_pts) - 1):
-                verts = (r0[j], r1[j], r1[j + 1], r0[j + 1]) if not flip else (r0[j + 1], r1[j + 1], r1[j], r0[j])
-                f = bm.faces.new(verts)
+                quad = (r0[j], r1[j], r1[j + 1], r0[j + 1]) if not flip else (r0[j + 1], r1[j + 1], r1[j], r0[j])
+                f = bm.faces.new([q[0] for q in quad])
                 f.material_index = mat_idx
                 f.smooth = True
+                for loop, q in zip(f.loops, quad):
+                    loop[uv_layer].uv = (q[1], q[2])
 
-    # Flat tip cap (non-smooth to keep razor tip edge!)
-    tip_loop = []
-    for u, pz in zip(u_pts, zu_pts):
-        tip_loop.append(bm.verts.new(Vector((tip_le.x, tip_le.y - u * tip_chord, tip_le.z + pz * th_tip))))
-    for u, pz in zip(reversed(u_pts[1:-1]), reversed(zl_pts[1:-1])):
-        tip_loop.append(bm.verts.new(Vector((tip_le.x, tip_le.y - u * tip_chord, tip_le.z + pz * th_tip))))
+    tip_loop = [bm.verts.new(Vector((tip_le.x, tip_le.y - u * tip_chord, tip_le.z + pz * th_tip))) for u, pz in zip(u_pts, zu_pts)]
+    tip_loop += [bm.verts.new(Vector((tip_le.x, tip_le.y - u * tip_chord, tip_le.z + pz * th_tip))) for u, pz in zip(reversed(u_pts[1:-1]), reversed(zl_pts[1:-1]))]
     ft = bm.faces.new(tip_loop)
     ft.material_index = mat_idx
     ft.smooth = False
 
 
-def finalize_obj(bm, name, mats, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), split_sharp_angle=None):
+def finalize_obj(bm, name, mats, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), split_edges_list=None, split_sharp_angle=None):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    edges_to_split = set(split_edges_list) if split_edges_list else set()
     if split_sharp_angle is not None:
         thresh = math.radians(split_sharp_angle)
-        sharp_edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > thresh]
-        if sharp_edges:
-            bmesh.ops.split_edges(bm, edges=sharp_edges)
+        for e in bm.edges:
+            if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > thresh:
+                edges_to_split.add(e)
+    if edges_to_split:
+        bmesh.ops.split_edges(bm, edges=list(edges_to_split))
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
@@ -359,24 +446,26 @@ def finalize_obj(bm, name, mats, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), spli
 
 def build_lrasm():
     reset_scene()
-    p_alb, p_nrm, p_orm = generate_lrasm_textures()
-    mats = make_lrasm_materials(p_alb, p_nrm, p_orm)
+    tex = generate_lrasm_textures()
+    mats = make_lrasm_materials(*tex)
     root = make_empty("LRASM", size=0.30)
 
-    # 1. Main Chined Stealth Fuselage (dense stations around yellow/black bands so zero polygon zig-zag!)
+    # 1. Butter-Smooth Organic Stealth Fuselage with ONLY the two true lateral chines split sharp!
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
     y_stations = [
-        0.00, 0.12, 0.28, 0.48, 0.66,
-        1.05, 1.50, 1.94, 1.98, 2.35, 2.66, 2.70, 3.00, 3.15, 3.22,
+        0.00, 0.12, 0.28, 0.48, 0.68,
+        1.05, 1.50, 1.94, 1.98, 2.35, 2.66, 2.70, 3.00, 3.16, 3.22,
         3.38, 3.55, 3.72, 3.88, 4.02, 4.14, 4.22, 4.27
     ]
     rings = []
+    chine_idxs = None
     for y in y_stations:
-        pts = lrasm_stealth_section(y)
+        pts, chine_idxs = lrasm_smooth_chine_section(y)
         rings.append([bm.verts.new(Vector((x, y, z))) for (x, z) in pts])
 
     n_p = len(rings[0])
+    chine_edges = []
     for i in range(len(rings) - 1):
         r0, r1 = rings[i], rings[i + 1]
         u0, u1 = y_stations[i] / L_TOTAL, y_stations[i + 1] / L_TOTAL
@@ -387,62 +476,84 @@ def build_lrasm():
             f.smooth = True
             for loop, uv in zip(f.loops, [(u0, j / n_p), (u1, j / n_p), (u1, (j + 1) / n_p), (u0, (j + 1) / n_p)]):
                 loop[uv_layer].uv = uv
+        # Collect the 2 exact lateral chine axial edges so ONLY the chine gets a crisp stealth highlight break!
+        for ci in chine_idxs:
+            e = bm.edges.get((r0[ci], r1[ci]))
+            if e is not None:
+                chine_edges.append(e)
 
     bm.faces.new(rings[-1]).material_index = 0
 
-    # Recessed trapezoidal stealth exhaust nozzle at Y = 0.00 m
+    # Recessed stealth exhaust nozzle at Y = 0.00 m
     r_aft = rings[0]
     r_lip = [bm.verts.new(Vector((v.co.x * 0.78, 0.00, v.co.z * 0.68))) for v in r_aft]
-    r_deep = [bm.verts.new(Vector((v.co.x * 0.58, 0.28, v.co.z * 0.50))) for v in r_aft]
+    r_deep = [bm.verts.new(Vector((v.co.x * 0.56, 0.30, v.co.z * 0.48))) for v in r_aft]
     for j in range(n_p):
         jn = (j + 1) % n_p
         bm.faces.new((r_aft[jn], r_lip[jn], r_lip[j], r_aft[j])).material_index = 2
         bm.faces.new((r_lip[jn], r_deep[jn], r_deep[j], r_lip[j])).material_index = 3
     bm.faces.new(list(reversed(r_deep))).material_index = 3
 
-    # Recessed hexagonal dark IIR sapphire seeker window on lower-forward nose chin (ref1 & ref3!)
+    # Recessed hexagonal dark IIR sapphire seeker window on ventral nose chin (ref1 & ref3!)
     hex_local = [
-        (0.000,  0.082, -0.052),
-        (0.058,  0.040, -0.068),
-        (0.048, -0.052, -0.095),
-        (0.000, -0.078, -0.106),
-        (-0.048, -0.052, -0.095),
-        (-0.058,  0.040, -0.068),
+        (0.000,  0.084, -0.052),
+        (0.060,  0.042, -0.068),
+        (0.050, -0.054, -0.096),
+        (0.000, -0.080, -0.108),
+        (-0.050, -0.054, -0.096),
+        (-0.060,  0.042, -0.068),
     ]
-    f_out = [bm.verts.new(Vector((x * 1.18, 4.06 + y * 1.18, z + 0.003))) for (x, y, z) in hex_local]
-    f_in = [bm.verts.new(Vector((x, 4.06 + y, z - 0.005))) for (x, y, z) in hex_local]
+    f_out = [bm.verts.new(Vector((x * 1.18, 4.05 + y * 1.18, z + 0.003))) for (x, y, z) in hex_local]
+    f_in = [bm.verts.new(Vector((x, 4.05 + y, z - 0.005))) for (x, y, z) in hex_local]
     for k in range(6):
         kn = (k + 1) % 6
         bm.faces.new((f_out[k], f_out[kn], f_in[kn], f_in[k])).material_index = 2
     bm.faces.new(f_in).material_index = 1
 
-    # Sleek semi-flush crescent ventral S-duct turbofan intake aft of wings (Y = 1.18..1.66 m, ref3!)
-    # Low-profile curved lip protruding only 0.018 m below belly with curved dark crescent mouth
-    cowl_y = [1.18, 1.36, 1.54, 1.66]
+    # Properly Proportioned Ventral S-Duct Turbofan Air Intake (ref3_lrasm_underside.jpg!)
+    # Wider (~0.34 m across belly) and deeper (~0.055 m M-shaped bat-wing curved lip) with a deep dark recessed throat!
+    cowl_y = [1.08, 1.24, 1.44, 1.62, 1.76]
     cowl_rings = []
     for idx, cy in enumerate(cowl_y):
         t = idx / (len(cowl_y) - 1)
-        w = 0.140 * (0.35 + 0.65 * math.sin(t * math.pi * 0.65 + 0.25))
-        drop = 0.020 * (0.15 + 0.85 * (t ** 0.7))
-        zb = -0.194
+        # Smooth teardrop/blend fairing aft -> wide open bat-wing mouth forward at Y=1.76 m
+        w = 0.172 * (0.28 + 0.72 * math.sin(t * math.pi * 0.58 + 0.18))
+        drop = 0.056 * (0.10 + 0.90 * (t ** 0.75))
+        zb = -0.193
+        # 9-point smooth M-shaped / bat-wing stealth inlet cross-section (matches ref3_lrasm_underside.jpg!)
         cowl_rings.append([
-            bm.verts.new(Vector((-w, cy, zb + 0.008))),
-            bm.verts.new(Vector((-w * 0.62, cy, zb - drop))),
-            bm.verts.new(Vector((0.0, cy, zb - drop * 0.80))),  # Subtle M/crescent splitter!
-            bm.verts.new(Vector((w * 0.62, cy, zb - drop))),
-            bm.verts.new(Vector((w, cy, zb + 0.008))),
+            bm.verts.new(Vector((-w, cy, zb + 0.018))),
+            bm.verts.new(Vector((-w * 0.85, cy, zb - drop * 0.55))),
+            bm.verts.new(Vector((-w * 0.52, cy, zb - drop * 1.02))),
+            bm.verts.new(Vector((-w * 0.22, cy, zb - drop * 0.82))),
+            bm.verts.new(Vector((0.0, cy, zb - drop * 0.62))),   # Characteristic central M-dip splitter!
+            bm.verts.new(Vector((w * 0.22, cy, zb - drop * 0.82))),
+            bm.verts.new(Vector((w * 0.52, cy, zb - drop * 1.02))),
+            bm.verts.new(Vector((w * 0.85, cy, zb - drop * 0.55))),
+            bm.verts.new(Vector((w, cy, zb + 0.018))),
         ])
     for i in range(len(cowl_rings) - 1):
         r0, r1 = cowl_rings[i], cowl_rings[i + 1]
+        u0, u1 = cowl_y[i] / L_TOTAL, cowl_y[i + 1] / L_TOTAL
         for j in range(len(r0) - 1):
             f = bm.faces.new((r0[j], r0[j + 1], r1[j + 1], r1[j]))
             f.material_index = 0
             f.smooth = True
-    bm.faces.new(list(reversed(cowl_rings[-1]))).material_index = 3
+            for loop in f.loops:
+                loop[uv_layer].uv = (u0, 0.50)
+    # Recessed deep dark S-duct throat inside the open forward mouth (Y=1.76 -> Y=1.42 m!)
+    r_mouth = cowl_rings[-1]
+    r_inner_lip = [bm.verts.new(Vector((v.co.x * 0.86, 1.755, v.co.z + (0.008 if 0 < k < len(r_mouth) - 1 else 0.0))))
+                   for k, v in enumerate(r_mouth)]
+    r_throat = [bm.verts.new(Vector((v.co.x * 0.68, 1.44, -0.180))) for v in r_mouth]
+    for k in range(len(r_mouth) - 1):
+        bm.faces.new((r_mouth[k + 1], r_mouth[k], r_inner_lip[k], r_inner_lip[k + 1])).material_index = 2
+        bm.faces.new((r_inner_lip[k + 1], r_inner_lip[k], r_throat[k], r_throat[k + 1])).material_index = 3
+    bm.faces.new(list(reversed(r_throat))).material_index = 3
 
-    # Broader canted chined horizontal tailplanes flanking aft stealth boat-tail (span = 0.98 m)
+    # Canted chined horizontal tailplanes flanking aft stealth boat-tail (textured with wing RAM atlas!)
     for side in (-1.0, 1.0):
-        add_sharp_airfoil_wing(
+        add_uv_airfoil_wing(
             bm,
             root_le=Vector((side * 0.18, 0.78, -0.02)),
             root_chord=0.66,
@@ -450,19 +561,20 @@ def build_lrasm():
             tip_chord=0.26,
             th_root=0.044,
             th_tip=0.016,
-            mat_idx=0,
+            mat_idx=4,
             n_span=4,
         )
 
-    # Split edges sharper than 32 deg so the lateral stealth chine and nose wedge stay razor-crisp!
-    finalize_obj(bm, "LRASM_Body", [mats["body"], mats["seeker"], mats["dark_metal"], mats["cavity"]],
-                 parent=root, split_sharp_angle=32.0)
+    # Notice: split ONLY our explicit chine edges + very sharp angles (> 65 deg, e.g. intake/nozzle rims),
+    # keeping the upper crown and lower belly 100% butter-smooth!
+    finalize_obj(bm, "LRASM_Body", [mats["body"], mats["seeker"], mats["dark_metal"], mats["cavity"], mats["wing"]],
+                 parent=root, split_edges_list=chine_edges, split_sharp_angle=65.0)
 
-    # 2. Broader Swept Deployable Main Wings (Wing_L, Wing_R — emerging cleanly from lower-chine slot!)
+    # 2. Deployable Main Wings (Wing_L, Wing_R — textured with RAM composite wing atlas!)
     for side, wname in ((-1.0, "Wing_L"), (1.0, "Wing_R")):
-        pivot = Vector((side * 0.21, 2.38, -0.115))
+        pivot = Vector((side * 0.21, 2.38, -0.112))
         bm_w = bmesh.new()
-        add_sharp_airfoil_wing(
+        add_uv_airfoil_wing(
             bm_w,
             root_le=Vector((0.0, 0.0, 0.0)),
             root_chord=0.34,
@@ -473,11 +585,12 @@ def build_lrasm():
             mat_idx=0,
             n_span=6,
         )
-        finalize_obj(bm_w, wname, [mats["wing"]], parent=root, loc=pivot, split_sharp_angle=38.0)
+        finalize_obj(bm_w, wname, [mats["wing"]], parent=root, loc=pivot, split_sharp_angle=45.0)
 
-    # 3. Wider-Chord Swept Foldable Dorsal Vertical Tail Fin (Tail_Fin — matching ref1 & ref2!)
+    # 3. Foldable Dorsal Vertical Tail Stabilizer (Tail_Fin — textured with RAM composite wing atlas!)
     tail_pivot = Vector((0.0, 0.72, 0.170))
     bm_t = bmesh.new()
+    uv_t = bm_t.loops.layers.uv.new("UVMap")
     u_pts = [0.0, 0.14, 0.38, 0.68, 1.0]
     x_pts = [0.0, 0.36, 0.52, 0.32, 0.0]
     for sgn in (1.0, -1.0):
@@ -488,23 +601,24 @@ def build_lrasm():
             le_y = -0.30 * f
             ch = 0.62 * (1 - f) + 0.28 * f
             th = 0.044 * (1 - f) + 0.016 * f
-            rows.append([bm_t.verts.new(Vector((sgn * px * th, le_y - u * ch, z))) for u, px in zip(u_pts, x_pts)])
+            rows.append([(bm_t.verts.new(Vector((sgn * px * th, le_y - u * ch, z))), f, u) for u, px in zip(u_pts, x_pts)])
         for i in range(4):
             r0, r1 = rows[i], rows[i + 1]
             for j in range(len(u_pts) - 1):
-                verts = (r0[j], r1[j], r1[j + 1], r0[j + 1]) if sgn > 0 else (r0[j + 1], r1[j + 1], r1[j], r0[j])
-                fc = bm_t.faces.new(verts)
+                quad = (r0[j], r1[j], r1[j + 1], r0[j + 1]) if sgn > 0 else (r0[j + 1], r1[j + 1], r1[j], r0[j])
+                fc = bm_t.faces.new([q[0] for q in quad])
                 fc.material_index = 0
                 fc.smooth = True
-    # Flat tip cap
+                for loop, q in zip(fc.loops, quad):
+                    loop[uv_t].uv = (q[1], q[2])
     tip_v = [bm_t.verts.new(Vector((px * 0.016, -0.30 - u * 0.28, 0.44))) for u, px in zip(u_pts, x_pts)]
     tip_v += [bm_t.verts.new(Vector((-px * 0.016, -0.30 - u * 0.28, 0.44))) for u, px in zip(reversed(u_pts[1:-1]), reversed(x_pts[1:-1]))]
     bm_t.faces.new(tip_v).material_index = 0
-    finalize_obj(bm_t, "Tail_Fin", [mats["wing"]], parent=root, loc=tail_pivot, split_sharp_angle=38.0)
+    finalize_obj(bm_t, "Tail_Fin", [mats["wing"]], parent=root, loc=tail_pivot, split_sharp_angle=45.0)
 
     # 4. Far LOD
     bm_far = bmesh.new()
-    far_rings = [[bm_far.verts.new(Vector((x, y, z))) for (x, z) in lrasm_stealth_section(y)[::2]] for y in (0.0, 0.66, 3.22, 4.27)]
+    far_rings = [[bm_far.verts.new(Vector((x, y, z))) for (x, z) in lrasm_smooth_chine_section(y)[0][::5]] for y in (0.0, 0.68, 3.22, 4.27)]
     for i in range(3):
         r0, r1 = far_rings[i], far_rings[i + 1]
         for j in range(len(r0)):
@@ -522,7 +636,7 @@ def build_lrasm():
     exact_lod0 = sum(sum(max(1, len(p.vertices) - 2) for p in o.data.polygons)
                      for o in bpy.data.objects if o.type == 'MESH' and o.name != "LRASM_Far")
     far_tris = sum(max(1, len(p.vertices) - 2) for p in far.data.polygons)
-    print(f"[LRASM Pass 2] LOD0={exact_lod0} tris, Far={far_tris} tris")
+    print(f"[LRASM Pass 3 AAA] LOD0={exact_lod0} tris, Far={far_tris} tris")
 
     bpy.ops.export_scene.gltf(
         filepath=GLTF_PATH, export_format='GLTF_SEPARATE', export_yup=True,
@@ -538,7 +652,7 @@ def render_studio_shots():
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
     scene.cycles.device = 'CPU'
-    scene.cycles.samples = 48
+    scene.cycles.samples = 56
     scene.cycles.use_denoising = True
     scene.render.resolution_x = 1280
     scene.render.resolution_y = 720
@@ -561,9 +675,9 @@ def render_studio_shots():
         lo.rotation_euler = rot
         bpy.context.collection.objects.link(lo)
 
-    add_light("Key", (4.0, 6.0, 4.5), (math.radians(52), 0, math.radians(145)), 460, size=4.5, col=(1.0, 0.97, 0.92))
-    add_light("Fill", (-4.8, 3.0, -2.0), (math.radians(110), 0, math.radians(-58)), 220, size=5.0, col=(0.82, 0.90, 1.0))
-    add_light("Rim", (-1.8, -4.0, 3.2), (math.radians(55), 0, math.radians(-22)), 280, size=3.5, col=(0.95, 0.98, 1.0))
+    add_light("Key", (4.0, 6.0, 4.5), (math.radians(52), 0, math.radians(145)), 480, size=4.5, col=(1.0, 0.97, 0.92))
+    add_light("Fill", (-4.8, 3.0, -2.2), (math.radians(110), 0, math.radians(-58)), 250, size=5.0, col=(0.82, 0.90, 1.0))
+    add_light("Rim", (-1.8, -4.0, 3.2), (math.radians(55), 0, math.radians(-22)), 290, size=3.5, col=(0.95, 0.98, 1.0))
 
     cam_d = bpy.data.cameras.new("Cam")
     cam_d.lens = 45.0
@@ -577,9 +691,7 @@ def render_studio_shots():
         scene.render.filepath = os.path.join(RENDER_DIR, out_name)
         bpy.ops.render.render(write_still=True)
 
-    # Full uncropped front-3/4 hero (matches ref1_lrasm_hero.png with generous margin!)
     shoot((3.25, 6.45, 1.15), (0.0, 2.08, 0.04), "lrasm_1_hero.png")
-    # Full uncropped ventral-3/4 underside (shows hex nose seeker, flush crescent S-duct & full wings!)
     shoot((-2.95, 5.75, -2.15), (0.0, 2.10, -0.04), "lrasm_2_underside.png")
 
 
