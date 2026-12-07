@@ -2,14 +2,27 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using NavalWargame.Sensors.Emcon;
 using NavalWargame.Sensors.Esm;
 using NavalWargame.Sensors.Radar;
 using NavalWargame.Sensors.Sonar;
 using NavalWargame.Ships;
+using NavalWargame.Ships.Ais;
 using NavalWargame.Ships.Orders;
 using NavalWargame.Weapons.Sm6;
 
 namespace NavalWargame.Weapons.Doctrine;
+
+/// <summary>Electronic Attack (EA / Jamming) policy managed by {X}Q (IWC).</summary>
+public enum ElectronicAttackPolicy
+{
+    /// <summary>No active jamming emissions.</summary>
+    Hold,
+    /// <summary>Defensive self-protection jamming only (SLQ-32 / AECM against incoming threats).</summary>
+    SelfDefenseOnly,
+    /// <summary>Full offensive barrage &amp; standoff jamming authorized.</summary>
+    OffensiveJamming,
+}
 
 /// <summary>Underwater active sonar emission policy managed by _Z (SCC).</summary>
 public enum ActiveSonarPolicy
@@ -153,6 +166,13 @@ public sealed class WarfareCommanderState
     /// <summary>Friendly aircraft currently assigned to patrol &amp; engage hostile surface tracks inside ScarZone.</summary>
     public readonly List<Aircraft.Aircraft> ScarAssignedAircraft = new();
 
+    // ── {X}Q (Quebec — Information Warfare Commander / IWC) ──
+    public Ship IwcPrimary { get; set; }
+    public Ship IwcAlternate { get; set; }
+    public EmconState FleetEmconState { get; set; } = EmconState.Delta;
+    public ElectronicAttackPolicy EaPolicy { get; set; } = ElectronicAttackPolicy.SelfDefenseOnly;
+    public AisMode FriendlyAisPolicy { get; set; } = AisMode.Dark;
+
     // ── Winchester / Loss Alert State ──
     /// <summary>True when both designated Primary and Secondary AAD ships are Winchester or sunk and player action is needed.</summary>
     public bool AadExhaustedAlertActive { get; private set; }
@@ -226,6 +246,11 @@ public sealed class WarfareCommanderState
             AsuwPrimary = asuwShips[0];
         if (!IsAliveShip(AsuwSecondary) && asuwShips.Count > 1)
             AsuwSecondary = asuwShips[1];
+
+        if (!IsAliveShip(IwcPrimary))
+            IwcPrimary = Flagship ?? ships[0];
+        if (!IsAliveShip(IwcAlternate) && ships.Count > 1)
+            IwcAlternate = ships.FirstOrDefault(s => s != IwcPrimary) ?? ships[0];
 
         _defaultsSeeded = true;
     }
@@ -795,5 +820,74 @@ public sealed class WarfareCommanderState
 
         result.Sort((a, b) => a.Item5.CompareTo(b.Item5));
         return result;
+    }
+
+    // ── {X}Q (IWC) Helpers: Fleet EMCON, AIS, EA Policy & ELINT Picture ──
+
+    public Ship ResolveActiveIwc()
+    {
+        EnsureDefaults();
+        if (IsAliveShip(IwcPrimary)) return IwcPrimary;
+        if (IsAliveShip(IwcAlternate)) return IwcAlternate;
+        return null;
+    }
+
+    /// <summary>Applies the {X}Q fleet-wide EMCON posture to all living friendly ships and aircraft.</summary>
+    public int ApplyFleetEmcon(EmconState state)
+    {
+        FleetEmconState = state;
+        int count = 0;
+        foreach (var s in GetFriendlyShips())
+        {
+            EmconController.For(s)?.SetState(state);
+            count++;
+        }
+        foreach (var ac in Aircraft.Aircraft.All)
+        {
+            if (ac == null || !GodotObject.IsInstanceValid(ac) || ac.IsDestroyed || ac.Side != Side) continue;
+            EmconController.For(ac)?.SetState(state);
+            count++;
+        }
+        return count;
+    }
+
+    /// <summary>Applies the {X}Q friendly AIS transponder mode to all friendly ship transponders.</summary>
+    public void ApplyFriendlyAisPolicy(AisMode mode)
+    {
+        FriendlyAisPolicy = mode;
+        foreach (var t in AisTransponder.All)
+        {
+            if (t == null || !GodotObject.IsInstanceValid(t) || t.OwnerShip == null || t.OwnerShip.Side != Side) continue;
+            t.Mode = mode;
+        }
+    }
+
+    /// <summary>Returns all passive ESM/ELINT bearing tracks (excluding sonobuoy acoustic LOBs) sorted by threat class then recency.</summary>
+    public List<(BearingTrack Track, int Priority, float RangeNm, double AgeSec)> GetSortedElintTracks()
+    {
+        Vector3 anchor = GetDefenseAnchor() ?? Vector3.Zero;
+        var list = new List<(BearingTrack, int, float, double)>();
+        foreach (var bt in BearingTrackFiles.Of(Side))
+        {
+            if (bt == null || bt.LatestSource == LobSource.Sonobuoy) continue;
+            int pri = bt.EmitterClass switch
+            {
+                EmitterClass.FireControl => 0,
+                EmitterClass.Jammer => 1,
+                EmitterClass.MilitarySearch => 2,
+                EmitterClass.Unknown => 3,
+                _ => 4,
+            };
+            Vector3 pos = bt.HasFix ? (bt.FixPosition with { Y = 0f }) : (bt.LatestOrigin with { Y = 0f });
+            float rngNm = pos.DistanceTo(anchor) / NmToMeters;
+            double age = Math.Max(0.0, BearingTrackFiles.Now - bt.LastCut);
+            list.Add((bt, pri, rngNm, age));
+        }
+        list.Sort((a, b) =>
+        {
+            if (a.Item2 != b.Item2) return a.Item2.CompareTo(b.Item2);
+            return a.Item4.CompareTo(b.Item4);
+        });
+        return list;
     }
 }

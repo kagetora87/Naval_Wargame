@@ -2,8 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using NavalWargame.Sensors.Emcon;
+using NavalWargame.Sensors.Esm;
 using NavalWargame.Sensors.Radar;
+using NavalWargame.Sensors.Sonar;
 using NavalWargame.Ships;
+using NavalWargame.Ships.Ais;
+using NavalWargame.Ships.Vision;
 using NavalWargame.Weapons.Doctrine;
 using S = NavalWargame.Ui.Tactical.TacticalStyle;
 
@@ -41,21 +46,23 @@ public partial class WarfareCommanderWindow : Control
     /// <summary>Raised for brief tactical status notifications.</summary>
     public event Action<string> StatusMessage;
 
-    private enum TabKind { BravoCwc, WhiskeyAmdc, ZuluScc }
+    private enum TabKind { BravoCwc, WhiskeyAmdc, ZuluScc, QuebecIwc }
     private enum ZuluSubTab { PolicyCmd, AsuwSagScar, AswSonar }
+    private enum QuebecSubTab { EmconCmd, EwElint, IsrLinksMetoc }
     private TabKind _activeTab = TabKind.BravoCwc;
     private ZuluSubTab _zSubTab = ZuluSubTab.PolicyCmd;
+    private QuebecSubTab _qSubTab = QuebecSubTab.EmconCmd;
 
     private PanelContainer _mainPanel;
-    private Button _tabBBtn, _tabWBtn, _tabZBtn;
-    private Control _tabBContent, _tabWContent, _tabZContent;
+    private Button _tabBBtn, _tabWBtn, _tabZBtn, _tabQBtn;
+    private Control _tabBContent, _tabWContent, _tabZContent, _tabQContent;
 
     // _B controls
-    private Label _bHeaderLbl, _bFlagshipLbl, _wHeaderLbl, _zHeaderLbl, _wAmdcPriLbl, _zSccPriLbl, _aadAlertTitleLbl;
-    private Button _bOpenWBtn, _bOpenZBtn;
+    private Label _bHeaderLbl, _bFlagshipLbl, _wHeaderLbl, _zHeaderLbl, _qHeaderLbl, _wAmdcPriLbl, _zSccPriLbl, _qIwcPriLbl, _aadAlertTitleLbl;
+    private Button _bOpenWBtn, _bOpenZBtn, _bOpenQBtn;
     private OptionButton _bFlagshipOpt, _bHvuOpt;
     private Button _bAlrBtn;
-    private Label _bAmdcSummaryLbl, _bAadSummaryLbl, _bSccSummaryLbl, _bReadinessLbl;
+    private Label _bAmdcSummaryLbl, _bAadSummaryLbl, _bSccSummaryLbl, _bIwcSummaryLbl, _bReadinessLbl;
     private readonly List<Ship> _bFlagshipList = new();
     private readonly List<Ship> _bHvuList = new();
 
@@ -106,6 +113,24 @@ public partial class WarfareCommanderWindow : Control
     private VBoxContainer _allSurfListBox;
     private Label _allSurfHeaderLbl;
 
+    // {X}Q (IWC) controls
+    private Button _qSubEmconBtn, _qSubEwBtn, _qSubIsrBtn;
+    private Control _qSubEmconContent, _qSubEwContent, _qSubIsrContent;
+    private OptionButton _qIwcPriOpt, _qIwcAltOpt;
+    private readonly List<Ship> _qIwcPriList = new();
+    private readonly List<Ship> _qIwcAltList = new();
+    private Button _qEmconAlphaBtn, _qEmconBravoBtn, _qEmconCharlieBtn, _qEmconDeltaBtn;
+    private Button _qAisDarkBtn, _qAisNormBtn, _qAisSpoofBtn;
+    private Button _qEaHoldBtn, _qEaDefBtn, _qEaOffBtn;
+    private VBoxContainer _qTop10ElintBox;
+    private Button _qAllElintBtn;
+    private Label _qLinksLbl, _qSatvulLbl, _qMetocLbl;
+
+    // Separate All ELINT Emitters popup
+    private PanelContainer _allElintPanel;
+    private VBoxContainer _allElintListBox;
+    private Label _allElintHeaderLbl;
+
     // AMDC Winchester / Loss Warning Box (visible even when main CWC window is closed)
     private PanelContainer _aadAlertPanel;
     private Label _aadAlertBodyLbl;
@@ -123,14 +148,17 @@ public partial class WarfareCommanderWindow : Control
         BuildMainPanel();
         BuildAllTracksPopup();
         BuildAllSurfaceTracksPopup();
+        BuildAllElintPopup();
         BuildAadExhaustedAlert();
 
         _mainPanel.Visible = false;
         _allTracksPanel.Visible = false;
         _allSurfPanel.Visible = false;
+        _allElintPanel.Visible = false;
         _aadAlertPanel.Visible = false;
         SelectTab(TabKind.BravoCwc);
         SelectZuluSubTab(ZuluSubTab.PolicyCmd);
+        SelectQuebecSubTab(QuebecSubTab.EmconCmd);
     }
 
     public void ToggleMenu()
@@ -143,6 +171,7 @@ public partial class WarfareCommanderWindow : Control
         {
             _allTracksPanel.Visible = false;
             _allSurfPanel.Visible = false;
+            _allElintPanel.Visible = false;
         }
     }
 
@@ -159,6 +188,7 @@ public partial class WarfareCommanderWindow : Control
         if (_mainPanel != null) _mainPanel.Visible = false;
         if (_allTracksPanel != null) _allTracksPanel.Visible = false;
         if (_allSurfPanel != null) _allSurfPanel.Visible = false;
+        if (_allElintPanel != null) _allElintPanel.Visible = false;
     }
 
     private void BuildMainPanel()
@@ -212,10 +242,15 @@ public partial class WarfareCommanderWindow : Control
         _tabWBtn.Pressed += () => SelectTab(TabKind.WhiskeyAmdc);
         tabBar.AddChild(_tabWBtn);
 
-        _tabZBtn = S.MakeButton("_Z  SCC", S.TextMuted);
+        _tabZBtn = S.MakeButton("PZ  SCC", S.Unknown);
         _tabZBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _tabZBtn.Pressed += () => SelectTab(TabKind.ZuluScc);
         tabBar.AddChild(_tabZBtn);
+
+        _tabQBtn = S.MakeButton("PQ  IWC", S.Neutral);
+        _tabQBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _tabQBtn.Pressed += () => SelectTab(TabKind.QuebecIwc);
+        tabBar.AddChild(_tabQBtn);
 
         root.AddChild(MakeRule());
 
@@ -235,10 +270,12 @@ public partial class WarfareCommanderWindow : Control
         _tabBContent = BuildBravoTab();
         _tabWContent = BuildWhiskeyTab();
         _tabZContent = BuildZuluTab();
+        _tabQContent = BuildQuebecTab();
 
         host.AddChild(_tabBContent);
         host.AddChild(_tabWContent);
         host.AddChild(_tabZContent);
+        host.AddChild(_tabQContent);
     }
 
     private Control BuildBravoTab()
@@ -318,6 +355,14 @@ public partial class WarfareCommanderWindow : Control
         _bOpenZBtn = S.MakeButton("OPEN PZ (SCC) COMMAND MENU →", S.Unknown);
         _bOpenZBtn.Pressed += () => SelectTab(TabKind.ZuluScc);
         box.AddChild(_bOpenZBtn);
+
+        _bIwcSummaryLbl = MakeLbl("PQ (IWC): —", 11, S.TextPrimary);
+        _bIwcSummaryLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(_bIwcSummaryLbl);
+
+        _bOpenQBtn = S.MakeButton("OPEN PQ (IWC) COMMAND MENU →", S.Neutral);
+        _bOpenQBtn.Pressed += () => SelectTab(TabKind.QuebecIwc);
+        box.AddChild(_bOpenQBtn);
 
         box.AddChild(MakeRule());
         box.AddChild(MakeLbl("FORCE READINESS SNAPSHOT", 11, S.Friendly));
@@ -894,36 +939,259 @@ public partial class WarfareCommanderWindow : Control
         var cwc = WarfareCommanderState.ForSide(Side);
         cwc.SonarPolicy = pol;
         cwc.ApplyActiveSonarPolicy();
-        StatusMessage?.Invoke($"_Z SCC: Active sonar policy set to {pol}.");
+        StatusMessage?.Invoke($"{cwc.Callsign('Z')} SCC: Active sonar policy set to {pol}.");
         RefreshPolicyButtons();
+    }
 
-        // Update dynamic callsign labels from the player's chosen Task Force prefix (e.g. PB / PW / PZ)
-        string csB = cwc.Callsign('B');
-        string csW = cwc.Callsign('W');
-        string csZ = cwc.Callsign('Z');
-        if (_tabBBtn != null) _tabBBtn.Text = $"{csB}  CWC";
-        if (_tabWBtn != null) _tabWBtn.Text = $"{csW}  AMDC (AAW)";
-        if (_tabZBtn != null) _tabZBtn.Text = $"{csZ}  SCC";
-        if (_bHeaderLbl != null) _bHeaderLbl.Text = $"{csB} · COMPOSITE WARFARE COMMANDER (CWC)";
-        if (_bFlagshipLbl != null) _bFlagshipLbl.Text = $"CWC Flagship ({csB}):";
-        if (_bOpenWBtn != null) _bOpenWBtn.Text = $"OPEN {csW} (AMDC) COMMAND MENU →";
-        if (_bOpenZBtn != null) _bOpenZBtn.Text = $"OPEN {csZ} (SCC) COMMAND MENU →";
-        if (_wHeaderLbl != null) _wHeaderLbl.Text = $"{csW} · AIR & MISSILE DEFENSE COMMANDER (AMDC)";
-        if (_wAmdcPriLbl != null) _wAmdcPriLbl.Text = $"AMDC Primary ({csW}):";
-        if (_zHeaderLbl != null) _zHeaderLbl.Text = $"{csZ} · SEA COMBAT COMMANDER (SCC)";
-        if (_zSccPriLbl != null) _zSccPriLbl.Text = $"SCC Primary ({csZ}):";
-        if (_aadAlertTitleLbl != null) _aadAlertTitleLbl.Text = $"⚠  AMDC ALERT ({csW}): AREA AIR DEFENSE EXHAUSTED";
+    private Control BuildQuebecTab()
+    {
+        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        box.AddThemeConstantOverride("separation", 6);
 
-        // Update _B ALR button state
-        if (_bAlrBtn != null)
+        _qHeaderLbl = MakeLbl("PQ · INFORMATION WARFARE COMMANDER (IWC)", 12, S.Neutral);
+        box.AddChild(_qHeaderLbl);
+
+        var subBar = new HBoxContainer();
+        subBar.AddThemeConstantOverride("separation", 4);
+        box.AddChild(subBar);
+
+        _qSubEmconBtn = S.MakeButton("EMCON & CMD", S.Neutral);
+        _qSubEmconBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _qSubEmconBtn.Pressed += () => SelectQuebecSubTab(QuebecSubTab.EmconCmd);
+        subBar.AddChild(_qSubEmconBtn);
+
+        _qSubEwBtn = S.MakeButton("EW & ELINT", S.RouteCyan);
+        _qSubEwBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _qSubEwBtn.Pressed += () => SelectQuebecSubTab(QuebecSubTab.EwElint);
+        subBar.AddChild(_qSubEwBtn);
+
+        _qSubIsrBtn = S.MakeButton("ISR · LINKS · METOC", S.Friendly);
+        _qSubIsrBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _qSubIsrBtn.Pressed += () => SelectQuebecSubTab(QuebecSubTab.IsrLinksMetoc);
+        subBar.AddChild(_qSubIsrBtn);
+
+        box.AddChild(MakeRule());
+
+        _qSubEmconContent = BuildQuebecEmconSubTab();
+        _qSubEwContent = BuildQuebecEwSubTab();
+        _qSubIsrContent = BuildQuebecIsrSubTab();
+
+        box.AddChild(_qSubEmconContent);
+        box.AddChild(_qSubEwContent);
+        box.AddChild(_qSubIsrContent);
+        return box;
+    }
+
+    private Control BuildQuebecEmconSubTab()
+    {
+        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        box.AddThemeConstantOverride("separation", 6);
+
+        var cmdGrid = new GridContainer { Columns = 2 };
+        cmdGrid.AddThemeConstantOverride("h_separation", 8);
+        cmdGrid.AddThemeConstantOverride("v_separation", 5);
+        box.AddChild(cmdGrid);
+
+        _qIwcPriLbl = MakeLbl("IWC Primary (PQ):", 11, S.TextPrimary);
+        cmdGrid.AddChild(_qIwcPriLbl);
+        _qIwcPriOpt = MakeOptionButton();
+        _qIwcPriOpt.ItemSelected += idx =>
         {
-            bool alr = cwc.AcceptableRiskOverride;
-            _bAlrBtn.Text = alr
-                ? "ALR: OVERRIDE ACTIVE — FORCE AIRCRAFT INSIDE SAMs"
-                : "ALR: STANDARD — AIRCRAFT AVOID HOSTILE SAMs";
-            _bAlrBtn.AddThemeStyleboxOverride("normal", S.ButtonBox(alr ? S.Hostile : S.HealthGood, alr));
-            _bAlrBtn.AddThemeColorOverride("font_color", alr ? S.TextPrimary : S.HealthGood);
-        }
+            if (_suppressSignals) return;
+            WarfareCommanderState.ForSide(Side).IwcPrimary = PickShip(_qIwcPriList, (int)idx);
+            RefreshAll();
+        };
+        cmdGrid.AddChild(_qIwcPriOpt);
+
+        cmdGrid.AddChild(MakeLbl("IWC Alternate:", 11, S.TextPrimary));
+        _qIwcAltOpt = MakeOptionButton();
+        _qIwcAltOpt.ItemSelected += idx =>
+        {
+            if (_suppressSignals) return;
+            WarfareCommanderState.ForSide(Side).IwcAlternate = PickShip(_qIwcAltList, (int)idx);
+            RefreshAll();
+        };
+        cmdGrid.AddChild(_qIwcAltOpt);
+
+        box.AddChild(MakeRule());
+
+        box.AddChild(MakeLbl("FLEET EMCON POSTURE (ALL FRIENDLY SHIPS & AIRCRAFT)", 10, S.TextMuted));
+        var emconRow = new HBoxContainer();
+        emconRow.AddThemeConstantOverride("separation", 4);
+        box.AddChild(emconRow);
+
+        _qEmconAlphaBtn = S.MakeButton("ALPHA · SILENT", S.Hostile);
+        _qEmconBravoBtn = S.MakeButton("BRAVO · L16 ONLY", S.Unknown);
+        _qEmconCharlieBtn = S.MakeButton("CHARLIE · BLINK", S.RouteCyan);
+        _qEmconDeltaBtn = S.MakeButton("DELTA · FREE", S.HealthGood);
+        _qEmconAlphaBtn.SizeFlagsHorizontal = _qEmconBravoBtn.SizeFlagsHorizontal =
+            _qEmconCharlieBtn.SizeFlagsHorizontal = _qEmconDeltaBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _qEmconAlphaBtn.Pressed += () => SetFleetEmcon(EmconState.Alpha);
+        _qEmconBravoBtn.Pressed += () => SetFleetEmcon(EmconState.Bravo);
+        _qEmconCharlieBtn.Pressed += () => SetFleetEmcon(EmconState.Charlie);
+        _qEmconDeltaBtn.Pressed += () => SetFleetEmcon(EmconState.Delta);
+        emconRow.AddChild(_qEmconAlphaBtn);
+        emconRow.AddChild(_qEmconBravoBtn);
+        emconRow.AddChild(_qEmconCharlieBtn);
+        emconRow.AddChild(_qEmconDeltaBtn);
+
+        box.AddChild(MakeRule());
+
+        box.AddChild(MakeLbl("FRIENDLY AIS TRANSPONDER POLICY", 10, S.TextMuted));
+        var aisRow = new HBoxContainer();
+        aisRow.AddThemeConstantOverride("separation", 4);
+        box.AddChild(aisRow);
+
+        _qAisDarkBtn = S.MakeButton("AIS DARK", S.Friendly);
+        _qAisNormBtn = S.MakeButton("AIS NORMAL", S.Neutral);
+        _qAisSpoofBtn = S.MakeButton("AIS DECEPTIVE", S.Unknown);
+        _qAisDarkBtn.SizeFlagsHorizontal = _qAisNormBtn.SizeFlagsHorizontal = _qAisSpoofBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _qAisDarkBtn.Pressed += () => { WarfareCommanderState.ForSide(Side).ApplyFriendlyAisPolicy(AisMode.Dark); RefreshPolicyButtons(); };
+        _qAisNormBtn.Pressed += () => { WarfareCommanderState.ForSide(Side).ApplyFriendlyAisPolicy(AisMode.Normal); RefreshPolicyButtons(); };
+        _qAisSpoofBtn.Pressed += () => { WarfareCommanderState.ForSide(Side).ApplyFriendlyAisPolicy(AisMode.Spoofing); RefreshPolicyButtons(); };
+        aisRow.AddChild(_qAisDarkBtn);
+        aisRow.AddChild(_qAisNormBtn);
+        aisRow.AddChild(_qAisSpoofBtn);
+
+        return box;
+    }
+
+    private Control BuildQuebecEwSubTab()
+    {
+        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        box.AddThemeConstantOverride("separation", 6);
+
+        box.AddChild(MakeLbl("ELECTRONIC ATTACK (EA / JAMMING) POLICY", 10, S.TextMuted));
+        var eaRow = new HBoxContainer();
+        eaRow.AddThemeConstantOverride("separation", 4);
+        box.AddChild(eaRow);
+
+        _qEaHoldBtn = S.MakeButton("EA HOLD", S.Friendly);
+        _qEaDefBtn = S.MakeButton("SELF-DEFENSE", S.Unknown);
+        _qEaOffBtn = S.MakeButton("OFFENSIVE JAM", S.Hostile);
+        _qEaHoldBtn.SizeFlagsHorizontal = _qEaDefBtn.SizeFlagsHorizontal = _qEaOffBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _qEaHoldBtn.Pressed += () => { WarfareCommanderState.ForSide(Side).EaPolicy = ElectronicAttackPolicy.Hold; RefreshPolicyButtons(); };
+        _qEaDefBtn.Pressed += () => { WarfareCommanderState.ForSide(Side).EaPolicy = ElectronicAttackPolicy.SelfDefenseOnly; RefreshPolicyButtons(); };
+        _qEaOffBtn.Pressed += () => { WarfareCommanderState.ForSide(Side).EaPolicy = ElectronicAttackPolicy.OffensiveJamming; RefreshPolicyButtons(); };
+        eaRow.AddChild(_qEaHoldBtn);
+        eaRow.AddChild(_qEaDefBtn);
+        eaRow.AddChild(_qEaOffBtn);
+
+        box.AddChild(MakeRule());
+
+        box.AddChild(MakeLbl("TOP 10 PASSIVE ELINT / ESM EMITTERS (BY THREAT CLASS)", 10, S.RouteCyan));
+        _qTop10ElintBox = new VBoxContainer();
+        _qTop10ElintBox.AddThemeConstantOverride("separation", 3);
+        box.AddChild(_qTop10ElintBox);
+
+        _qAllElintBtn = S.MakeButton("VIEW ALL ELINT EMITTERS (0)", S.RouteCyan);
+        _qAllElintBtn.Pressed += () =>
+        {
+            _allElintPanel.Visible = !_allElintPanel.Visible;
+            if (_allElintPanel.Visible) RefreshElintLists();
+        };
+        box.AddChild(_qAllElintBtn);
+
+        return box;
+    }
+
+    private Control BuildQuebecIsrSubTab()
+    {
+        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        box.AddThemeConstantOverride("separation", 7);
+
+        box.AddChild(MakeLbl("TACTICAL DATA LINKS (LINK 16 / CEC)", 10, S.Friendly));
+        _qLinksLbl = MakeLbl("—", 11, S.TextPrimary);
+        _qLinksLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(_qLinksLbl);
+
+        box.AddChild(MakeRule());
+
+        box.AddChild(MakeLbl("SATVUL & ISR / BDA COVERAGE", 10, S.Unknown));
+        _qSatvulLbl = MakeLbl("—", 11, S.TextPrimary);
+        _qSatvulLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(_qSatvulLbl);
+
+        box.AddChild(MakeRule());
+
+        box.AddChild(MakeLbl("METOC & OCEANOGRAPHY", 10, S.RouteCyan));
+        _qMetocLbl = MakeLbl("—", 11, S.TextPrimary);
+        _qMetocLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(_qMetocLbl);
+
+        return box;
+    }
+
+    private void BuildAllElintPopup()
+    {
+        _allElintPanel = new PanelContainer
+        {
+            Name = "AllElintPopup",
+            CustomMinimumSize = new Vector2(460f, 520f),
+            MouseFilter = MouseFilterEnum.Stop,
+        };
+        _allElintPanel.AddThemeStyleboxOverride("panel", S.PanelBox(S.Neutral, S.PanelBgDeep, 10, 12));
+        _allElintPanel.AnchorLeft = 0f;
+        _allElintPanel.AnchorTop = 0f;
+        _allElintPanel.OffsetLeft = 578f;
+        _allElintPanel.OffsetTop = 58f;
+        _allElintPanel.OffsetRight = 1048f;
+        _allElintPanel.OffsetBottom = 610f;
+        AddChild(_allElintPanel);
+
+        var root = new VBoxContainer();
+        root.AddThemeConstantOverride("separation", 6);
+        _allElintPanel.AddChild(root);
+
+        var hdr = new HBoxContainer();
+        root.AddChild(hdr);
+
+        _allElintHeaderLbl = MakeLbl("ALL PASSIVE ELINT / ESM EMITTERS (0)", 12, S.Neutral);
+        _allElintHeaderLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        hdr.AddChild(_allElintHeaderLbl);
+
+        var closeBtn = S.MakeButton("✕", S.Hostile);
+        closeBtn.CustomMinimumSize = new Vector2(26, 22);
+        closeBtn.Pressed += () => _allElintPanel.Visible = false;
+        hdr.AddChild(closeBtn);
+        S.MakeDraggable(_allElintPanel, hdr);
+
+        root.AddChild(MakeRule());
+
+        var scroll = new ScrollContainer
+        {
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        root.AddChild(scroll);
+
+        _allElintListBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _allElintListBox.AddThemeConstantOverride("separation", 3);
+        scroll.AddChild(_allElintListBox);
+    }
+
+    private void SelectQuebecSubTab(QuebecSubTab sub)
+    {
+        _qSubTab = sub;
+        _qSubEmconContent.Visible = sub == QuebecSubTab.EmconCmd;
+        _qSubEwContent.Visible = sub == QuebecSubTab.EwElint;
+        _qSubIsrContent.Visible = sub == QuebecSubTab.IsrLinksMetoc;
+
+        StyleTabBtn(_qSubEmconBtn, sub == QuebecSubTab.EmconCmd, S.Neutral);
+        StyleTabBtn(_qSubEwBtn, sub == QuebecSubTab.EwElint, S.RouteCyan);
+        StyleTabBtn(_qSubIsrBtn, sub == QuebecSubTab.IsrLinksMetoc, S.Friendly);
+
+        if (_mainPanel.Visible) RefreshAll();
+    }
+
+    private void SetFleetEmcon(EmconState st)
+    {
+        var cwc = WarfareCommanderState.ForSide(Side);
+        int units = cwc.ApplyFleetEmcon(st);
+        StatusMessage?.Invoke($"{cwc.Callsign('Q')} IWC: Fleet EMCON set to {st.ToString().ToUpper()} ({units} units updated).");
+        RefreshPolicyButtons();
+        RefreshAll();
     }
 
     private void BuildAllTracksPopup()
@@ -1047,10 +1315,12 @@ public partial class WarfareCommanderWindow : Control
         _tabBContent.Visible = tab == TabKind.BravoCwc;
         _tabWContent.Visible = tab == TabKind.WhiskeyAmdc;
         _tabZContent.Visible = tab == TabKind.ZuluScc;
+        _tabQContent.Visible = tab == TabKind.QuebecIwc;
 
         StyleTabBtn(_tabBBtn, tab == TabKind.BravoCwc, S.Friendly);
         StyleTabBtn(_tabWBtn, tab == TabKind.WhiskeyAmdc, S.RouteCyan);
         StyleTabBtn(_tabZBtn, tab == TabKind.ZuluScc, S.Unknown);
+        StyleTabBtn(_tabQBtn, tab == TabKind.QuebecIwc, S.Neutral);
 
         if (_mainPanel.Visible) RefreshAll();
     }
@@ -1075,21 +1345,26 @@ public partial class WarfareCommanderWindow : Control
         StatusMessage?.Invoke($"_W AMDC: AAW policy set to {lbl}.");
         RefreshPolicyButtons();
 
-        // Update dynamic callsign labels from the player's chosen Task Force prefix (e.g. PB / PW / PZ)
+        // Update dynamic callsign labels from the player's chosen Task Force prefix (e.g. PB / PW / PZ / PQ)
         string csB = cwc.Callsign('B');
         string csW = cwc.Callsign('W');
         string csZ = cwc.Callsign('Z');
+        string csQ = cwc.Callsign('Q');
         if (_tabBBtn != null) _tabBBtn.Text = $"{csB}  CWC";
         if (_tabWBtn != null) _tabWBtn.Text = $"{csW}  AMDC (AAW)";
         if (_tabZBtn != null) _tabZBtn.Text = $"{csZ}  SCC";
+        if (_tabQBtn != null) _tabQBtn.Text = $"{csQ}  IWC";
         if (_bHeaderLbl != null) _bHeaderLbl.Text = $"{csB} · COMPOSITE WARFARE COMMANDER (CWC)";
         if (_bFlagshipLbl != null) _bFlagshipLbl.Text = $"CWC Flagship ({csB}):";
         if (_bOpenWBtn != null) _bOpenWBtn.Text = $"OPEN {csW} (AMDC) COMMAND MENU →";
         if (_bOpenZBtn != null) _bOpenZBtn.Text = $"OPEN {csZ} (SCC) COMMAND MENU →";
+        if (_bOpenQBtn != null) _bOpenQBtn.Text = $"OPEN {csQ} (IWC) COMMAND MENU →";
         if (_wHeaderLbl != null) _wHeaderLbl.Text = $"{csW} · AIR & MISSILE DEFENSE COMMANDER (AMDC)";
         if (_wAmdcPriLbl != null) _wAmdcPriLbl.Text = $"AMDC Primary ({csW}):";
         if (_zHeaderLbl != null) _zHeaderLbl.Text = $"{csZ} · SEA COMBAT COMMANDER (SCC)";
         if (_zSccPriLbl != null) _zSccPriLbl.Text = $"SCC Primary ({csZ}):";
+        if (_qHeaderLbl != null) _qHeaderLbl.Text = $"{csQ} · INFORMATION WARFARE COMMANDER (IWC)";
+        if (_qIwcPriLbl != null) _qIwcPriLbl.Text = $"IWC Primary ({csQ}):";
         if (_aadAlertTitleLbl != null) _aadAlertTitleLbl.Text = $"⚠  AMDC ALERT ({csW}): AREA AIR DEFENSE EXHAUSTED";
 
         // Update _B ALR button state
@@ -1123,6 +1398,19 @@ public partial class WarfareCommanderWindow : Control
         StyleTabBtn(_zSonarPassiveBtn, cwc.SonarPolicy == ActiveSonarPolicy.PassiveOnly, S.Friendly);
         StyleTabBtn(_zSonarDipBtn, cwc.SonarPolicy == ActiveSonarPolicy.DippingAndBuoysOnly, S.RouteCyan);
         StyleTabBtn(_zSonarActiveBtn, cwc.SonarPolicy == ActiveSonarPolicy.ActiveAuthorized, S.Unknown);
+
+        StyleTabBtn(_qEmconAlphaBtn, cwc.FleetEmconState == EmconState.Alpha, S.Hostile);
+        StyleTabBtn(_qEmconBravoBtn, cwc.FleetEmconState == EmconState.Bravo, S.Unknown);
+        StyleTabBtn(_qEmconCharlieBtn, cwc.FleetEmconState == EmconState.Charlie, S.RouteCyan);
+        StyleTabBtn(_qEmconDeltaBtn, cwc.FleetEmconState == EmconState.Delta, S.HealthGood);
+
+        StyleTabBtn(_qAisDarkBtn, cwc.FriendlyAisPolicy == AisMode.Dark, S.Friendly);
+        StyleTabBtn(_qAisNormBtn, cwc.FriendlyAisPolicy == AisMode.Normal, S.Neutral);
+        StyleTabBtn(_qAisSpoofBtn, cwc.FriendlyAisPolicy == AisMode.Spoofing, S.Unknown);
+
+        StyleTabBtn(_qEaHoldBtn, cwc.EaPolicy == ElectronicAttackPolicy.Hold, S.Friendly);
+        StyleTabBtn(_qEaDefBtn, cwc.EaPolicy == ElectronicAttackPolicy.SelfDefenseOnly, S.Unknown);
+        StyleTabBtn(_qEaOffBtn, cwc.EaPolicy == ElectronicAttackPolicy.OffensiveJamming, S.Hostile);
     }
 
     public override void _Process(double delta)
@@ -1135,7 +1423,7 @@ public partial class WarfareCommanderWindow : Control
         cwc.ResolveActiveAadShooter(out _);
         _aadAlertPanel.Visible = cwc.AadExhaustedAlertActive;
 
-        if (_mainPanel.Visible || _allTracksPanel.Visible || _allSurfPanel.Visible)
+        if (_mainPanel.Visible || _allTracksPanel.Visible || _allSurfPanel.Visible || _allElintPanel.Visible)
             RefreshAll();
     }
 
@@ -1182,6 +1470,10 @@ public partial class WarfareCommanderWindow : Control
             _zShowSeaZonesChk.SetPressedNoSignal(cwc.ShowSeaZonesOnMap);
             _zAswScreenSpin.SetValueNoSignal(cwc.AswScreenNm);
             _zSurfExclSpin.SetValueNoSignal(cwc.SurfaceExclusionNm);
+
+            // {X}Q dropdowns
+            SyncShipDropdown(_qIwcPriOpt, _qIwcPriList, allShips, cwc.IwcPrimary, includeSm6Count: false);
+            SyncShipDropdown(_qIwcAltOpt, _qIwcAltList, allShips, cwc.IwcAlternate, includeSm6Count: false);
         }
         finally
         {
@@ -1190,21 +1482,26 @@ public partial class WarfareCommanderWindow : Control
 
         RefreshPolicyButtons();
 
-        // Update dynamic callsign labels from the player's chosen Task Force prefix (e.g. PB / PW / PZ)
+        // Update dynamic callsign labels from the player's chosen Task Force prefix (e.g. PB / PW / PZ / PQ)
         string csB = cwc.Callsign('B');
         string csW = cwc.Callsign('W');
         string csZ = cwc.Callsign('Z');
+        string csQ = cwc.Callsign('Q');
         if (_tabBBtn != null) _tabBBtn.Text = $"{csB}  CWC";
         if (_tabWBtn != null) _tabWBtn.Text = $"{csW}  AMDC (AAW)";
         if (_tabZBtn != null) _tabZBtn.Text = $"{csZ}  SCC";
+        if (_tabQBtn != null) _tabQBtn.Text = $"{csQ}  IWC";
         if (_bHeaderLbl != null) _bHeaderLbl.Text = $"{csB} · COMPOSITE WARFARE COMMANDER (CWC)";
         if (_bFlagshipLbl != null) _bFlagshipLbl.Text = $"CWC Flagship ({csB}):";
         if (_bOpenWBtn != null) _bOpenWBtn.Text = $"OPEN {csW} (AMDC) COMMAND MENU →";
         if (_bOpenZBtn != null) _bOpenZBtn.Text = $"OPEN {csZ} (SCC) COMMAND MENU →";
+        if (_bOpenQBtn != null) _bOpenQBtn.Text = $"OPEN {csQ} (IWC) COMMAND MENU →";
         if (_wHeaderLbl != null) _wHeaderLbl.Text = $"{csW} · AIR & MISSILE DEFENSE COMMANDER (AMDC)";
         if (_wAmdcPriLbl != null) _wAmdcPriLbl.Text = $"AMDC Primary ({csW}):";
         if (_zHeaderLbl != null) _zHeaderLbl.Text = $"{csZ} · SEA COMBAT COMMANDER (SCC)";
         if (_zSccPriLbl != null) _zSccPriLbl.Text = $"SCC Primary ({csZ}):";
+        if (_qHeaderLbl != null) _qHeaderLbl.Text = $"{csQ} · INFORMATION WARFARE COMMANDER (IWC)";
+        if (_qIwcPriLbl != null) _qIwcPriLbl.Text = $"IWC Primary ({csQ}):";
         if (_aadAlertTitleLbl != null) _aadAlertTitleLbl.Text = $"⚠  AMDC ALERT ({csW}): AREA AIR DEFENSE EXHAUSTED";
 
         // Update _B ALR button state
@@ -1249,6 +1546,10 @@ public partial class WarfareCommanderWindow : Control
         _bSccSummaryLbl.Text = activeScc != null
             ? $"{csZ} (SCC): {activeScc.Name}" + (activeScc == cwc.SccAlternate && cwc.SccPrimary != null ? " (ALT ACTIVE)" : "")
             : $"{csZ} (SCC): UNASSIGNED";
+        Ship activeIwc = cwc.ResolveActiveIwc();
+        _bIwcSummaryLbl.Text = activeIwc != null
+            ? $"{csQ} (IWC): {activeIwc.Name} · EMCON {cwc.FleetEmconState.ToString().ToUpper()}"
+            : $"{csQ} (IWC): UNASSIGNED · EMCON {cwc.FleetEmconState.ToString().ToUpper()}";
 
         // Force readiness snapshot on _B
         int totalSm6 = aawShips.Sum(WarfareCommanderState.GetSm6ReadyCount);
@@ -1263,6 +1564,99 @@ public partial class WarfareCommanderWindow : Control
         RefreshAewStrip();
         RefreshAirTrackLists(sortedAir);
         RefreshZuluPanels();
+        RefreshQuebecPanels();
+    }
+
+    private void RefreshQuebecPanels()
+    {
+        RefreshElintLists();
+
+        if (!_tabQContent.Visible || !_qSubIsrContent.Visible) return;
+        var cwc = WarfareCommanderState.ForSide(Side);
+        var ships = cwc.GetFriendlyShips();
+        int link16Units = ships.Count + Aircraft.Aircraft.All.Count(a => a != null && IsInstanceValid(a) && !a.IsDestroyed && !a.IsOnGround && a.Side == Side && a.Link16Enabled);
+        bool l16Allowed = EmconRules.Load().AllowsLink16(cwc.FleetEmconState);
+        int liveTracks = TrackFiles.Of(Side).Count(t => t != null && t.Live);
+        _qLinksLbl.Text =
+            $"Link 16 / CEC Network: {(l16Allowed ? "ACTIVE" : "SILENCED (EMCON ALPHA)")}\n" +
+            $"Participating Units: {link16Units}  ·  Shared Track Picture: {liveTracks} live tracks";
+
+        bool satProtected = cwc.FleetEmconState is EmconState.Alpha or EmconState.Bravo;
+        int bdaAssessed = 0, bdaDisabled = 0;
+        foreach (var t in TrackFiles.Of(Side))
+        {
+            if (t == null || !t.Live || t.Category != TrackCategory.Surface) continue;
+            var rep = BdaTracker.Evaluate(Side, t);
+            if (rep.Status != BdaStatus.Unassessed) bdaAssessed++;
+            if (!rep.IsStillThreat) bdaDisabled++;
+        }
+        _qSatvulLbl.Text =
+            $"RF Signature Posture: {(satProtected ? "LOW / PROTECTED (EMCON " + cwc.FleetEmconState + ")" : "EMITTING — VULNERABLE TO SATVUL")}\n" +
+            $"BDA Assessed Surface Contacts: {bdaAssessed} ({bdaDisabled} disabled / mission-killed)";
+
+        var sr = SonarRules.Load();
+        var vr = VisionRules.Load();
+        _qMetocLbl.Text =
+            $"Thermocline Layer Depth: {sr.ThermoclineDepthMeters:0} m (below layer attenuates surface sonar)\n" +
+            $"Optical / Radar Horizon: {(vr.LandBlocks ? "Terrain-occluded" : "Open")}  ·  Fog/Weather Active";
+    }
+
+    private void RefreshElintLists()
+    {
+        var cwc = WarfareCommanderState.ForSide(Side);
+        var sorted = cwc.GetSortedElintTracks();
+
+        _qAllElintBtn.Text = sorted.Count > 10
+            ? $"VIEW ALL ELINT EMITTERS ({sorted.Count} TOTAL · {sorted.Count - 10} MORE)"
+            : $"VIEW ALL ELINT EMITTERS ({sorted.Count})";
+
+        if (_tabQContent.Visible && _qSubEwContent.Visible)
+        {
+            foreach (Node ch in _qTop10ElintBox.GetChildren()) ch.QueueFree();
+            if (sorted.Count == 0)
+                _qTop10ElintBox.AddChild(MakeLbl("No passive ESM / ELINT emitters intercepted.", 10, S.TextMuted));
+            else
+                foreach (var e in sorted.Take(10))
+                    _qTop10ElintBox.AddChild(BuildElintRow(e.Track, e.RangeNm, e.AgeSec));
+        }
+
+        if (_allElintPanel.Visible)
+        {
+            _allElintHeaderLbl.Text = $"ALL PASSIVE ELINT / ESM EMITTERS ({sorted.Count})";
+            foreach (Node ch in _allElintListBox.GetChildren()) ch.QueueFree();
+            if (sorted.Count == 0)
+                _allElintListBox.AddChild(MakeLbl("No passive ESM / ELINT emitters intercepted.", 10, S.TextMuted));
+            else
+                for (int i = 0; i < sorted.Count; i++)
+                    _allElintListBox.AddChild(BuildElintRow(sorted[i].Track, sorted[i].RangeNm, sorted[i].AgeSec, $"{i + 1,2}. "));
+        }
+    }
+
+    private Button BuildElintRow(BearingTrack bt, float rangeNm, double ageSec, string prefix = "")
+    {
+        Color col = bt.EmitterClass switch
+        {
+            EmitterClass.FireControl => S.Hostile,
+            EmitterClass.Jammer => S.Unknown,
+            EmitterClass.MilitarySearch => S.RouteCyan,
+            EmitterClass.Navigation => S.Neutral,
+            _ => S.TextPrimary,
+        };
+        string id = !string.IsNullOrEmpty(bt.EmitterId) ? bt.EmitterId : bt.EmitterClass.ToString();
+        string fix = bt.HasFix ? $"FIX {rangeNm:0.1} NM" : $"LOB {bt.LatestBearingDeg:000}°";
+        string age = ageSec < 60.0 ? $"{ageSec:0}s" : $"{(int)(ageSec / 60):00}:{(int)(ageSec % 60):00}";
+        var btn = S.MakeButton($"{prefix}{bt.Name}  [{id}]  {bt.ProbablePlatform}  ·  {fix}  ·  {age} ago", col);
+        btn.Alignment = HorizontalAlignment.Left;
+        btn.CustomMinimumSize = new Vector2(0, 22);
+        var cap = bt;
+        btn.Pressed += () =>
+        {
+            if (cap.TargetOwner is Ship sh && TrackFiles.Find(Side, sh) is { } rt)
+                AirTrackSelected?.Invoke(rt);
+            else
+                WorldFocusRequested?.Invoke(cap.HasFix ? cap.FixPosition : cap.LatestOrigin);
+        };
+        return btn;
     }
 
     private void RefreshZuluPanels()

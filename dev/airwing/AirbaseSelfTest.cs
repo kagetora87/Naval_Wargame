@@ -765,6 +765,15 @@ public static class AirbaseSelfTest
         var bdaAfter = Weapons.Doctrine.BdaTracker.Evaluate(0, redTr);
         Check(!bdaAfter.IsStillThreat && !cwc.CanAutoEngageSurfaceTrack(redTr) && cwc.EstimateWarshipSamDangerRadiusM(redTr, 850f) == 0f,
             $"BDA: Confirmed {bdaAfter.Detail} halts auto-ASuW fire & clears SAM danger ring");
+
+        // 11. Verify custom Task Force Callsign Prefix & {X}Q (IWC) fleet EMCON command
+        Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "R";
+        Check(cwc.Callsign('B') == "RB" && cwc.Callsign('W') == "RW" && cwc.Callsign('Z') == "RZ" && cwc.Callsign('Q') == "RQ",
+            "CWC Callsign Prefix dynamically formats RB / RW / RZ / RQ");
+        int emconUpdated = cwc.ApplyFleetEmcon(Sensors.Emcon.EmconState.Alpha);
+        Check(emconUpdated >= 3 && Sensors.Emcon.EmconController.Find(ddg1)?.State == Sensors.Emcon.EmconState.Alpha,
+            $"{cwc.Callsign('Q')} IWC: Fleet EMCON Alpha applied to {emconUpdated} friendly units");
+        Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "P";
         Weapons.Doctrine.BdaTracker.ClearAll();
         Weapons.Doctrine.WarfareCommanderState.ClearAll();
 
