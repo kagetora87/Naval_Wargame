@@ -395,7 +395,7 @@ def rail(part, pts, h=1.1, spacing=2.0, m="M_Fit", wires=(0.5, 1.0)):
 ELEV_S_Y, ELEV_P_Y = -85.0, -58.0      # elevator platform centres (Y); platforms 13.7 m fore-aft
 ELEV_HL = 6.85                         # platform half length
 ELEV_X0, ELEV_X1 = 16.4, 31.6          # platform inboard / outboard edge (|X|)
-ISL_Y0, ISL_Y1 = -47.0, 24.0           # island footprint (aft end, forward end of the low forward house)
+ISL_Y0, ISL_Y1 = -47.0, 41.5           # island footprint (aft end, forward end of the forward weapons house; ref9/ref7 measured)
 HANGAR = (-13.0, 13.0, -104.0, 0.0)    # hangar plan x0, x1, y0, y1
 HANGAR_Z, HANGAR_TOP, HIGHBAY_TOP, HIGHBAY_Y = 10.5, 16.9, 18.6, -70.0
 OPEN_HW, OPEN_TOP = 5.75, 16.9         # side opening half width, head height

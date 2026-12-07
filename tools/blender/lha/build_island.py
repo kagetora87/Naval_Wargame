@@ -5,7 +5,7 @@ import math
 import numpy as np
 import bpy
 from mathutils import Vector
-from lhalib import Part, empty, fine, rail, plate, round_rect, Z_FD, EMB_X, EMB_Y0, EMB_Y1, EMB_Z0, EMB_Z1
+from lhalib import Part, empty, fine, rail, plate, round_rect, Z_FD, EMB_X, EMB_Y0, EMB_Y1, EMB_Z0, EMB_Z1, ISL_Y1 as WH_Y1
 
 ROOT = bpy.data.objects["LHA"]
 
@@ -26,7 +26,7 @@ def chamf(x0, x1, y0, y1, cf=0.0, ca=0.0, cfs=None):
 
 isl = Part("Island")
 # low forward weapons house, main block, aft house, top level, pilot house
-isl.prism(chamf(9.5, 17.5, 9.0, 24.0, cf=2.0), Z_FD - 0.05, 24.0, "M_Super")
+isl.prism(chamf(9.5, 17.5, 9.0, WH_Y1, cf=2.0), Z_FD - 0.05, 24.0, "M_Super")   # forward weapons house (ref9/ref7: ~33 m)
 isl.prism(chamf(8.5, 17.5, -40.0, 9.0), Z_FD - 0.05, 28.5, "M_Super")
 isl.prism(chamf(10.0, 17.5, -47.0, -39.9, ca=1.0), Z_FD - 0.05, 25.0, "M_Super")
 isl.prism(chamf(9.5, 17.0, -40.0, -4.0), 28.45, 30.5, "M_Super")
@@ -73,7 +73,6 @@ pane_row((8.5, 7.5, 0), (10.0, 9.0, 0), 1, 31.6, 32.9, (-0.7, 0.7, 0))
 pane_row((16.5, 9.0, 0), (18.0, 7.5, 0), 1, 31.6, 32.9, (0.7, 0.7, 0))
 pane_row((8.5, -3.6, 0), (8.5, 7.3, 0), 6, 31.6, 32.9, (-1, 0, 0))
 pane_row((18.0, 7.3, 0), (18.0, -3.6, 0), 6, 31.6, 32.9, (1, 0, 0))
-pane_row((10.0, 9.0, 0), (16.5, 9.0, 0), 7, 29.3, 30.3, (0, 1, 0))
 gl.build(parent=ROOT, recalc=False)
 # window brow
 bw = Part("Bridge_Brow")
@@ -227,7 +226,7 @@ def dome_on_drum(c, r, drum_h=1.2, h=None):
     dm.dome(c + Vector((0, 0, drum_h)), r, r * 1.0 if h is None else h, "M_Radome", skirt=r * 0.35, seg=32, rings=10)
 
 
-dome_on_drum((15.6, 12.6, 24.0), 1.9)                     # Dome_SATCOM_Fwd
+dome_on_drum((13.2, 14.6, 24.0), 1.9)                     # Dome_SATCOM_Fwd: on the house roof just ahead of the bulkhead (ref7/ref9)
 dome_on_drum((12.0, -44.0, 25.0), 1.8)                    # Dome_SATCOM_Aft_1
 dome_on_drum((15.8, -43.5, 25.0), 1.6)                    # Dome_SATCOM_Aft_2
 for c, r in (((10.3, -14.0, 30.5), 0.8), ((15.5, -14.0, 30.5), 0.8), ((9.2, -25.0, 28.5), 0.9), ((9.2, -5.0, 28.5), 0.9),
@@ -242,6 +241,9 @@ dm.box((20.6, -45.0, 22.35), (3.6, 3.6, 0.3), "M_Super")
 for dy in (-1.3, 1.3):
     dm.cyl((17.6, -45.0 + dy, 19.6), (21.6, -45.0 + dy, 22.2), 0.1, "M_Super", seg=8)
 dome_on_drum((20.6, -45.0, 22.5), 1.5, drum_h=0.5)
+HALF_DECKS = ((10.9, 28.45), (15.9, 28.45))      # half-decks on the bulkhead below the bridge: centre X, deck top Z
+for hx, hz in HALF_DECKS:
+    dome_on_drum((hx, 9.85, hz), 0.75, drum_h=0.5)
 dm.build(parent=ROOT)
 
 # ---- island face detail (critic r1: blank slabs): port gallery at Z 24, flag-bridge window band, watertight
@@ -266,36 +268,49 @@ for y in (-38.2, -4.6, 7.6):                                                  # 
     for dy in (0.0, 0.25):
         dt.cyl((8.45, y + dy, Z_FD), (8.45, y + dy, 28.45), 0.06, "M_Super", seg=6, cap0=False, cap1=False)
 fine(dt.build(parent=ROOT))
-# ---- forward weapons house (ref9, Takeru 2026-12-07): a blast barrier across the roof between the RAM (forward)
-# and the ESSM, and two sliding doors on the port face into the house (openings cut in post.py). Doors are the
-# deploy group "WpnHouseDoor" (ModelRig X_Slide_*, fwd_m): the forward leaf slides forward, the aft leaf aft.
-WH_DOORS = ((17.6, 2.7), (13.3, -2.7))           # opening centre Y, slide (m, + = forward); openings 2.6 x 2.4 m
+# ---- forward weapons house (ref9/ref7, Takeru 2026-12-07): the RAM at the forward edge of the roof, a blast
+# barrier just aft of it, then the ESSM; the SATCOM dome on the roof by the bulkhead. Two roll-up doors on the port
+# face (openings cut in post.py) roll up into the house: deploy group "WpnHouseDoor" (ModelRig X_Roll, origin on
+# the leaf's top edge, the rig shrinks it upward into the coil housing inside the head).
+WH_DOORS = (34.4, 19.6)                          # opening centre Y (ref9 yellow-banded panels); openings 2.6 x 2.4 m
+WH_HEAD = 22.4                                   # clear opening top; coil housing above it inside the house
+BX, BW = 12.3, 5.25                              # barrier centre X / width (7.0 m shortened by a quarter, Takeru)
 bb = Part("WpnHouse_Barrier")
-yb0 = 18.05                                      # barrier face (ESSM swing reaches Y 17.81, RAM's 18.67)
-bb.box((13.5, yb0 + 0.05, 24.0 + 1.45), (7.0, 0.1, 2.9), "M_Super")
-for x in (10.4, 12.0, 13.5, 15.0, 16.6):                                       # stiffeners on the RAM side
-    bb.box((x, yb0 + 0.235, 25.45), (0.12, 0.29, 2.86), "M_Super")
-bb.box((13.5, yb0 + 0.12, 26.96), (7.1, 0.3, 0.08), "M_Super")                 # top flange
-for x in (10.4, 16.6):                                                         # raking back stays to the roof
-    bb.cyl((x, yb0 + 0.2, 26.2), (x, yb0 + 1.1, 24.02), 0.08, "M_Super", seg=8)
+yb0 = 36.45                                      # barrier face: RAM (Y 39.0) 2.55 m forward, ESSM (Y 33.2) 3.25 m aft
+bb.box((BX, yb0 + 0.05, 24.0 + 1.45), (BW, 0.1, 2.9), "M_Super")
+for dx in (-2.4, -1.2, 0.0, 1.2, 2.4):                                         # stiffeners on the RAM side
+    bb.box((BX + dx, yb0 + 0.235, 25.45), (0.12, 0.29, 2.86), "M_Super")
+bb.box((BX, yb0 + 0.12, 26.96), (BW + 0.1, 0.3, 0.08), "M_Super")              # top flange
+for dx in (-2.4, 2.4):                                                         # raking back stays to the roof
+    bb.cyl((BX + dx, yb0 + 0.2, 26.2), (BX + dx, yb0 + 1.1, 24.02), 0.08, "M_Super", seg=8)
 bb.build(parent=ROOT)
-for k, (yc, slide) in enumerate(WH_DOORS, 1):
-    dr = Part("WpnHouse_Door_%d_Track" % k)
-    y0, y1 = (yc - 1.4, yc + 1.4 + slide) if slide > 0 else (yc - 1.4 + slide, yc + 1.4)
-    dr.cyl((9.36, y0, 22.62), (9.36, y1, 22.62), 0.05, "M_Fit", seg=8)          # top track
-    dr.box((9.45, yc, 22.55), (0.1, 3.0, 0.12), "M_Fit")                          # head frame
+for k, yc in enumerate(WH_DOORS, 1):
+    dr = Part("WpnHouse_Door_%d_Frame" % k)
+    dr.box((9.45, yc, WH_HEAD + 0.08), (0.1, 3.0, 0.16), "M_Fit")              # head frame
     for dy in (-1.38, 1.38):
-        dr.box((9.45, yc + dy, 21.25), (0.1, 0.12, 2.6), "M_Fit")
+        dr.box((9.45, yc + dy, 21.2), (0.1, 0.12, 2.4), "M_Fit")              # jambs
+        dr.box((9.85, yc + dy * 0.92, 21.2), (0.16, 0.06, 2.4), "M_Metal")    # guide channels inside the jambs
+    dr.cyl((10.15, yc - 1.25, 22.55), (10.15, yc + 1.25, 22.55), 0.2, "M_Fit", seg=16)  # door coil in its pocket
     fine(dr.build(parent=ROOT))
-    e = empty("WpnHouseDoor_Slide_%d" % k, (9.38, yc, 21.2), ROOT)
-    e["fwd_m"] = float(slide)
-    lf = Part("WpnHouseDoor_Leaf_%d" % k)
-    lf.box((9.38, yc, 21.2), (0.08, 2.75, 2.45), "M_Super")
-    lf.box((9.33, yc, 20.15), (0.03, 2.75, 0.32), "M_Yellow")                    # kick band
-    for dz in (-0.4, 0.4):
-        lf.box((9.33, yc, 21.2 + dz), (0.03, 2.6, 0.05), "M_Super")             # stiffener ribs
-    lf.box((9.31, yc - slide / abs(slide) * 1.15, 21.2), (0.05, 0.08, 0.5), "M_Metal")   # pull handle
-    lf.build(parent=e, pivot=(9.38, yc, 21.2))
+    lf = Part("WpnHouseDoor_%d_Roll" % k)
+    top = WH_HEAD - 0.05
+    n = 8
+    for j in range(n):                                                         # slats
+        z1 = top - j * (top - Z_FD) / n; z0 = z1 - (top - Z_FD) / n + 0.015
+        lf.box((9.85, yc, (z0 + z1) / 2), (0.06, 2.46, z1 - z0), "M_Super", bevel=0.01)
+    lf.box((9.81, yc, Z_FD + 0.16), (0.03, 2.46, 0.3), "M_Yellow")              # kick band (ref9)
+    lf.box((9.80, yc, Z_FD + 0.42), (0.04, 0.4, 0.06), "M_Metal")             # lift handle
+    lf.build(parent=ROOT, pivot=(9.85, yc, top))
+# two half-decks on the bulkhead (main block forward face, Y 9) below the bridge, each with a small dome (ref7)
+hd = Part("Island_HalfDecks")
+for hx, hz in HALF_DECKS:
+    r = 1.6
+    pts = [(hx + r * math.cos(t), 9.0 + r * math.sin(t)) for t in np.linspace(0, math.pi, 17)]
+    hd.prism(pts, hz - 0.25, hz, "M_Super")
+    for dx in (-0.9, 0.9):                                                     # knee brackets to the bulkhead
+        hd.rings([[(hx + dx - 0.06, 8.98, hz - 0.25), (hx + dx - 0.06, 10.3, hz - 0.25), (hx + dx - 0.06, 8.98, hz - 1.6)],
+                  [(hx + dx + 0.06, 8.98, hz - 0.25), (hx + dx + 0.06, 10.3, hz - 0.25), (hx + dx + 0.06, 8.98, hz - 1.6)]], "M_Super")
+hd.build(parent=ROOT)
 # horizontal pipe runs on hangers along the port face, above the emblem and above the doors (ref10)
 pr = Part("Island_PortPipes")
 NUM_GAP = (-25.0, -18.0)        # lower run breaks around the hull numeral (IslandStation -21.5 in lha_markings.tres)
@@ -313,7 +328,9 @@ em.build(parent=ROOT)
 
 # ---- island rails (house roofs, bridge wings, starboard platforms) and ladders
 ir = Part("Island_Rails")
-rail(ir, [(9.6, 9.1, 24.0), (9.6, 22.0, 24.0), (11.5, 23.9, 24.0), (15.5, 23.9, 24.0), (17.4, 22.0, 24.0), (17.4, 9.1, 24.0)])
+rail(ir, [(9.6, 9.1, 24.0), (9.6, WH_Y1 - 2.0, 24.0), (11.5, WH_Y1 - 0.1, 24.0), (15.5, WH_Y1 - 0.1, 24.0), (17.4, WH_Y1 - 2.0, 24.0), (17.4, 9.1, 24.0)])
+for hx, hz in HALF_DECKS:
+    rail(ir, [(hx + 1.5 * math.cos(t), 9.0 + 1.5 * math.sin(t), hz) for t in np.linspace(0.08, math.pi - 0.08, 9)])
 rail(ir, [(10.1, -39.9, 25.0), (10.1, -46.0, 25.0), (11.0, -46.9, 25.0), (17.4, -46.9, 25.0), (17.4, -40.0, 25.0)])
 for x0, x1 in ((6.5, 8.5), (18.0, 20.0)):
     xo = x0 + 0.05 if x0 < 8 else x1 - 0.05

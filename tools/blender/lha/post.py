@@ -99,11 +99,12 @@ def hull_rule(f, cur):
 
 # forward weapons house door openings into the interior (build_island WH_DOORS)
 isl = bpy.data.objects["Island"]
-WH = [(17.6, 1.3), (13.3, 1.3)]
+WH = [(34.4, 1.3), (19.6, 1.3)]
 for i, (yc, hw) in enumerate(WH):
     box_cut(isl, "wh_door_%d" % i, 9.0, 11.6, yc - hw, yc + hw, Z_FD_ - 0.1, 22.4)
+    box_cut(isl, "wh_coil_%d" % i, 9.6, 11.6, yc - hw, yc + hw, 22.3, 22.8)          # pocket for the door coil above the head
 assign(isl, lambda f, cur: "M_Interior" if any(abs(f.calc_center_median().y - yc) < hw + 0.02 and 9.55 < f.calc_center_median().x < 11.65
-                                               and f.calc_center_median().z < 22.45 for yc, hw in WH) else cur)
+                                               and f.calc_center_median().z < 22.8 for yc, hw in WH) else cur)
 assign(hull, hull_rule)
 for nm in ("Stern_Galleries", "Sponson_Quarter_S"):
     assign(bpy.data.objects[nm], lambda f, cur: "M_Deck" if f.normal.z > 0.7 and cur == "M_Hull" else cur)

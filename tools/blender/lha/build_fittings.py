@@ -149,8 +149,8 @@ def mg(name, base):
 
 # ---- forward weapons house roof (Z 24): RAM forward-most, then ESSM between blast plates (ref9, stern spec 2);
 # CIWS on the pilot house roof
-ram("RAM_Fwd", (12.0, 20.6, 24.0))
-essm("ESSM_Fwd", (13.5, 14.8, 24.0))
+ram("RAM_Fwd", (12.2, 39.0, 24.0))
+essm("ESSM_Fwd", (13.5, 33.2, 24.0))
 ciws("CIWS_Fwd", (10.6, 5.2, 33.75))
 # ---- stern (lha_stern_spec 2): ESSM on the gallery balcony plinth, RAM on the port-quarter sponson, CIWS at the
 # starboard bulwark notch of the open fantail, Mk 38s on the fantail

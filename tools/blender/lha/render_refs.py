@@ -57,8 +57,11 @@ SHOTS = {
     "w_essm_aft": ((9.0, -142.0, 27.0), (0.0, -125.8, 18.8), 45),
     "w_ram_aft": ((-32.0, -142.0, 25.0), (-14.5, -126.0, 18.0), 45),
     "w_ciws_aft": ((30.0, -143.0, 21.0), (11.8, -127.2, 16.0), 45),
-    "w_fwd_roof": ((-6.0, 36.0, 31.0), (12.5, 17.5, 25.5), 35),
-    "wh_doors": ((-22.0, 26.0, 27.0), (10.5, 15.5, 22.5), 35),
+    "w_fwd_roof": ((-6.0, 58.0, 33.0), (12.5, 33.0, 25.5), 35),
+    "wh_doors": ((-26.0, 46.0, 26.0), (10.0, 27.0, 22.0), 30),
+    "half_decks": ((-6.0, 32.0, 35.0), (13.4, 10.0, 28.0), 35),
+    "fwd_ref9": ((-95.0, 120.0, 75.0), (13.0, 12.0, 26.0), 42),
+    "fwd_ref7": ((14.0, 150.0, 120.0), (13.0, 15.0, 24.0), 50),
     "w_ciws_fwd": ((-22.0, 26.0, 46.0), (10.6, 5.2, 35.0), 45),
 }
 # mounts at their stowed heading (StowYaw in ships/mounts/lha/*.tres), as the game shows them
@@ -72,6 +75,11 @@ for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../
 # POSE="Gun100_Elev=45,CIWS_Elev=30" sets elevations (degrees, local X) before rendering
 for kv in filter(None, os.environ.get("POSE", "").split(",")):
     k, v = kv.split("="); bpy.data.objects[k].rotation_euler.x = math.radians(float(v))
+# ROLL=1 rolls every roller door (X_Roll) up, as the rig does (shrinks local up toward the top edge)
+if os.environ.get("ROLL") == "1":
+    for o in bpy.data.objects:
+        if o.name.endswith("_Roll"):
+            o.scale.z = 0.04
 for name, (p, t, lens) in SHOTS.items():
     if ONLY and name not in ONLY:
         continue

@@ -188,7 +188,7 @@ def paint_marks(alb, rough, mk, rgb):
 
 import sys as _s
 _s.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lhalib import (ELEV_S_Y, ELEV_P_Y, ELEV_HL, ELEV_X0, ELEV_X1, FD_HW, Y_FD0, Y_FD1, Y_FD_AFT, OPEN_HW, HANGAR_Z, OPEN_TOP)
+from lhalib import (ISL_Y0, ISL_Y1, ELEV_S_Y, ELEV_P_Y, ELEV_HL, ELEV_X0, ELEV_X1, FD_HW, Y_FD0, Y_FD1, Y_FD_AFT, OPEN_HW, HANGAR_Z, OPEN_TOP)
 
 # ------------------------------------------------------------------ paint sets (spec 5): mid neutral haze grey
 HULL = (128, 131, 133)                      # mid haze grey, neutral (critic r1: was too pale and blue)
@@ -318,8 +318,8 @@ white = np.maximum(white, rect(-1.15, -0.85, -121.5, 127.0) * (((Y + 121.5) % 6.
 de = 1 - rect(-FD_HW + 0.5, FD_HW - 0.5, Y_FD_AFT + 0.5, Y_FD1 - 0.5)
 white = np.maximum(white, (1 - rect(-FD_HW + 0.7, FD_HW - 0.7, Y_FD_AFT + 0.7, Y_FD1 - 0.7)) * (1 - de) * 0.9)
 # island foul box (2 m off the island's port face) and elevator cut-out outlines
-yellow = np.maximum(yellow, rect(6.35, 6.65, -47.0, 24.0))
-yellow = np.maximum(yellow, rect(6.35, 8.5, -47.15, -46.85)); yellow = np.maximum(yellow, rect(6.35, 9.5, 23.85, 24.15))
+yellow = np.maximum(yellow, rect(6.35, 6.65, ISL_Y0, ISL_Y1))
+yellow = np.maximum(yellow, rect(6.35, 8.5, -47.15, -46.85)); yellow = np.maximum(yellow, rect(6.35, 9.5, ISL_Y1 - 0.15, ISL_Y1 + 0.15))
 for s, yc in ((1, ELEV_S_Y), (-1, ELEV_P_Y)):
     xe = s * (ELEV_X0 - 0.5)
     yellow = np.maximum(yellow, rect(min(xe, xe - s * 0.3), max(xe, xe - s * 0.3), yc - ELEV_HL - 0.5, yc + ELEV_HL + 0.5))
