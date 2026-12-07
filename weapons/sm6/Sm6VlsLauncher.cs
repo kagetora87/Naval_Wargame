@@ -20,6 +20,10 @@ public partial class Sm6VlsLauncher : Node, IDefence
     public Ship Ship { get; set; }
     public Node World;
     public int CellCount = 24;
+    /// <summary>VLS cell empty prefix on the ship model (e.g. "VLS_Fwd_Cell_" on DDG-51, "VLS_Cell_" on Type 054B).</summary>
+    public string CellPrefix = "VLS_Fwd_Cell_";
+    /// <summary>Optional VLS lid prefix for rigged hinged lids (e.g. "VLS_Lid_" on Type 054B).</summary>
+    public string LidPrefix = "";
     public string SettingsPath = Sm6Settings.DefaultPath;
     public Sm6TargetMode TargetMode = Sm6TargetMode.AutoAllAir;
     /// <summary>When true, uses semi-active radar homing (SPG-62 terminal illuminators) instead of autonomous ARH.</summary>
@@ -51,6 +55,8 @@ public partial class Sm6VlsLauncher : Node, IDefence
     {
         public int Index;
         public Node3D Mouth;
+        public Node3D Lid;
+        public string CoverName;
         public bool Fired;
     }
 
@@ -100,8 +106,14 @@ public partial class Sm6VlsLauncher : Node, IDefence
         {
             for (int k = 1; k <= CellCount; k++)
             {
-                if (model.FindChild($"VLS_Fwd_Cell_{k:00}", true, false) is Node3D mouth)
-                    _cells.Add(new VlsCell { Index = k, Mouth = mouth });
+                if (model.FindChild($"{CellPrefix}{k:00}", true, false) is Node3D mouth)
+                {
+                    string coverName = !string.IsNullOrEmpty(LidPrefix) ? $"{LidPrefix}{k:00}" : "";
+                    var lid = !string.IsNullOrEmpty(coverName)
+                        ? model.FindChild(coverName, true, false) as Node3D
+                        : null;
+                    _cells.Add(new VlsCell { Index = k, Mouth = mouth, Lid = lid, CoverName = coverName });
+                }
             }
         }
         // Fallback if model has no named VLS empties
@@ -565,6 +577,11 @@ public partial class Sm6VlsLauncher : Node, IDefence
         cell.Fired = true;
         Ready--;
         Fired++;
+        if (!string.IsNullOrEmpty(cell.CoverName) && (Ship?.Rig == null || !Ship.Rig.SetCover(cell.CoverName, 1f)))
+        {
+            if (cell.Lid != null && IsInstanceValid(cell.Lid))
+                cell.Lid.RotateX(Mathf.DegToRad(90f));
+        }
 
         Vector3 mouthPos = cell.Mouth != null && IsInstanceValid(cell.Mouth)
             ? cell.Mouth.GlobalPosition
@@ -572,7 +589,8 @@ public partial class Sm6VlsLauncher : Node, IDefence
 
         SpawnMk41VlsLaunchFx(mouthPos);
 
-        var m = new Sm6Missile { Name = $"SM6_{Ship.Name}_{cell.Index:00}" };
+        string tag = (Settings.ShortName ?? "SM6").Replace(" ", "_");
+        var m = new Sm6Missile { Name = $"{tag}_{Ship.Name}_{cell.Index:00}" };
         float pk = threatTrack != null ? Pk(threatTrack) : Settings.PkAscm;
         // Initialize BEFORE AddChild so _Ready() has the real cell position, ThreatTrack, Settings & azimuth!
         m.Initialize(mouthPos, Ship, Settings, threatTrack, airTrack, pk, this, _rng.Randf(), SarhMode);

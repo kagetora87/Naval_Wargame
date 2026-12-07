@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="NavalGunSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/gun/NavalGunSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "H/PJ-87 100 mm Gun"
+ProjectileFile = "res://weapons/parts/projectiles/round_100mm_he.tres"
+MountFile = "res://weapons/parts/mounts/hpj87_mount.tres"
+MagazineFile = "res://weapons/parts/magazines/hpj87_mag.tres"
+RoundsPerBurst = 3
+MaxRange = 17500.0
+MinRange = 200.0
+BoatFuze = 0
+ShipFuze = 1
+SmallBoatLength = 25.0
+ProximityDistance = 8.0
+FragmentConeAngle = 40.0
+FragmentReach = 24.0
+BurstsToDisableBoat = 2
+HolesPerBurst = 4
+MaxHolesPerBoat = 20
+ShipDamagePerHit = 0.25
+BlastSize = 0.42
+MuzzleFlashSize = 1.65
+MuzzleFlashTime = 0.09
+MuzzleSmoke = 0.35
+ShimmerPixels = 3.5
+ShimmerWidthHead = 0.55
+ShimmerWidthTail = 1.6
+ShimmerMinPixels = 1.5
+ShimmerLife = 0.3
+ShimmerFadeDistance = 3000.0

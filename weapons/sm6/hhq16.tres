@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="Sm6Settings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/sm6/Sm6Settings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "HHQ-16B (LY-80N · Medium-Range VLS SAM)"
+ShortName = "HHQ-16B"
+Variant = 0
+ModelPath = "res://assets/weapons/hhq16/hhq16.gltf"
+WarheadFile = "res://weapons/warheads/hhq16_warhead.tres"
+SingleStage = true
+BoosterBurnTime = 4.5
+BoosterSepTime = 999.0
+PitchOverAltitude = 45.0
+BoosterAccel = 135.0
+MaxSpeed = 1050.0
+SustainerAccel = 65.0
+MaxG = 30.0
+MaxRange = 70000.0
+MinRange = 1500.0
+MaxAltitude = 25000.0
+ActiveSeekerRange = 18000.0
+PkAscm = 0.85
+PkAsbm = 0.15
+SalvoInterval = 1.0
+ProximityFuzeRadius = 20.0

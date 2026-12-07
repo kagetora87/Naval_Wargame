@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CiwsSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/ciws/CiwsSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 1130 (H/PJ-11) 30 mm CIWS"
+ModelPath = ""
+FireSoundPath = "res://assets/audio/weapons/ciws_fire.mp3"
+RoundsPerMinute = 10000.0
+MagazineCapacity = 1280
+MuzzleVelocity = 960.0
+BurstDuration = 1.2
+MaxFireRange = 2500.0
+MinFireRange = 150.0
+LocalRadarRange = 8000.0
+LocalFlirRange = 6000.0
+TrainRateDeg = 100.0
+ElevRateDeg = 90.0
+MinElevDeg = -15.0
+MaxElevDeg = 85.0
+PkSubsonicAscm = 0.88
+PkSupersonicAscm = 0.58
+PkLowSlowFlier = 0.94

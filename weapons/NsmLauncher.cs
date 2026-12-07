@@ -98,6 +98,21 @@ public partial class NsmLauncher : Node
             return;
         }
 
+        // Type 054B / PLAN fixed quad box anti-ship missile launchers (YJ83_P_Muzzle_1..4, YJ83_S_Muzzle_1..4)
+        if (model.FindChild("YJ83_P_Muzzle_1", true, false) != null || model.FindChild("YJ83_S_Muzzle_1", true, false) != null)
+        {
+            foreach (string side in new[] { "YJ83_S", "YJ83_P" })
+                for (int k = 1; k <= 8; k++)
+                {
+                    if (model.FindChild($"{side}_Muzzle_{k}", true, false) is not Node3D mouth) break;
+                    var round = model.FindChild($"{side}_Round_{k}", true, false) as Node3D;
+                    var cover = model.FindChild($"{side}_Cover_{k}", true, false) as Node3D;
+                    Cells.Add(new Cell { Launcher = side, Index = k, Mouth = mouth, Round = round, Cover = cover, CoverRest = cover?.Basis ?? Basis.Identity });
+                }
+            GD.Print($"NsmLauncher ({WeaponSettings?.ShortName ?? "YJ-83J"} quad-box): {Cells.Count} cells on {Ship.Name}");
+            return;
+        }
+
         foreach (string side in new[] { "NSM_S", "NSM_P" })
             for (int k = 1; k <= 8; k++)
             {
@@ -174,10 +189,19 @@ public partial class NsmLauncher : Node
         return n;
     }
 
-    /// <summary>Firing axis (world) of a cell: vertical up for VLS tubes, else from round base toward mouth.</summary>
+    /// <summary>Firing axis (world) of a cell: vertical up for VLS tubes, +15 deg outboard for YJ-83 fixed quad boxes, else round -> mouth.</summary>
     public static Vector3 Axis(Cell c)
     {
         if (c.Launcher.StartsWith("VLS")) return Vector3.Up;
+        if (c.Launcher.StartsWith("YJ83"))
+        {
+            // Type 054B crossed athwartships quad boxes: YJ83_P fires port (-X) at +15 deg, YJ83_S fires starboard (+X) at +15 deg
+            Basis b = c.Mouth.GlobalBasis.Orthonormalized();
+            float sign = c.Launcher.EndsWith("_P") ? -1f : 1f;
+            float elev = Mathf.DegToRad(15f);
+            Vector3 localDir = new Vector3(sign * Mathf.Cos(elev), Mathf.Sin(elev), 0f);
+            return (b * localDir).Normalized();
+        }
         Vector3 a = c.Round != null ? c.Mouth.GlobalPosition - c.Round.GlobalPosition : -c.Mouth.GlobalBasis.Z;
         return a.Normalized();
     }

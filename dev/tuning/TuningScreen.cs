@@ -118,6 +118,7 @@ public partial class TuningScreen : CanvasLayer
         if (OS.GetCmdlineUserArgs().Contains("--mission-director-selftest")) { Callable.From(() => Missions.MissionDirectorSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--campaign-chain-selftest")) { Callable.From(() => Missions.CampaignChainSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mapeditor-p1-selftest")) { Callable.From(() => MapEditor.MapEditorPhase1SelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--type054b-weapons-selftest")) { Callable.From(() => Type054b.Type054bWeaponsSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mapeditor-p2-selftest")) { Callable.From(() => MapEditor.MapEditorPhase2SelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mapeditor-p3-selftest")) { Callable.From(() => MapEditor.MapEditorPhase3SelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--asset-wiring-selftest")) { Callable.From(() => Assets.AssetWiringSelfTest.Run(GetTree())).CallDeferred(); return; }

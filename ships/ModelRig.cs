@@ -88,6 +88,7 @@ public partial class ModelRig : Node
     /// <summary>Roller doors (X_Roll): origin on the top edge, roll up by shrinking toward it.</summary>
     private readonly List<(Node3D node, string group)> _rolls = new();
     private readonly Dictionary<string, (float cur, float target)> _groups = new();
+    private readonly Dictionary<string, (float cur, float target)> _coverOverrides = new();
     private readonly List<GpuParticles3D> _smoke = new();
     private float _deploy, _deployTarget;
 
@@ -221,10 +222,28 @@ public partial class ModelRig : Node
         if (Model.FindChild($"{launcher}_Round_{n}", true, false) is Node3D r) r.Visible = loaded;
     }
 
+    /// <summary>Opens (1) or closes (0) a single named hinged cover (e.g. "VLS_Cover_01") independently of its group.</summary>
+    public bool SetCover(string coverName, float open01, bool instant = false)
+    {
+        if (string.IsNullOrEmpty(coverName)) return false;
+        bool found = false;
+        foreach (var (n, _, g, _) in _covers)
+            if (n.Name == coverName) { found = true; break; }
+        if (!found) return false;
+        float t = Mathf.Clamp(open01, 0f, 1f);
+        float cur = _coverOverrides.TryGetValue(coverName, out var st) ? st.cur : 0f;
+        _coverOverrides[coverName] = (instant ? t : cur, t);
+        if (instant) ApplyGroups();
+        return true;
+    }
+
     private void ApplyGroups()
     {
         foreach (var (n, rest, g, deg) in _covers)
-            n.Basis = rest * new Basis(Vector3.Right, Mathf.DegToRad(deg * _groups[g].cur));
+        {
+            float v = _coverOverrides.TryGetValue(n.Name, out var ov) ? ov.cur : _groups[g].cur;
+            n.Basis = rest * new Basis(Vector3.Right, Mathf.DegToRad(deg * v));
+        }
         foreach (var (n, rest, g, metres) in _slides)
             n.Position = rest + n.Basis.X * (metres * _groups[g].cur);
         foreach (var (n, g) in _rolls)
@@ -283,6 +302,13 @@ public partial class ModelRig : Node
             if (cur == target) continue;
             float rate = g.StartsWith("Hangar") ? 0.12f : 1.5f;    // roller doors take ~8 s, cell covers pop open fast
             _groups[g] = (Mathf.MoveToward(cur, target, rate * dt), target);
+            moved = true;
+        }
+        foreach (var k in new List<string>(_coverOverrides.Keys))
+        {
+            var (cur, target) = _coverOverrides[k];
+            if (cur == target) continue;
+            _coverOverrides[k] = (Mathf.MoveToward(cur, target, 1.5f * dt), target);
             moved = true;
         }
         if (moved) ApplyGroups();

@@ -18,14 +18,24 @@ public partial class Interceptor : Node3D
     public const float BurnTime = 1.5f, BoostAccel = 450f, MaxSpeed = 680f, TubeAccel = 460f;
     /// <summary>Model length (1.2x real, like the mount) and how much of it the launcher box can hold.</summary>
     public const float Length = 3.36f, TubeHolds = 2.3f;
+    /// <summary>Optional custom settings (e.g. HHQ-10 / FL-3000N). Null uses stock RIM-116 RAM defaults.</summary>
+    public PointDefenceSettings Settings;
+    private float EffBurnTime => Settings?.BurnTime ?? BurnTime;
+    private float EffBoostAccel => Settings?.BoostAccel ?? BoostAccel;
+    private float EffMaxSpeed => Settings?.MaxSpeed ?? MaxSpeed;
+    private float EffLength => Settings?.MissileLength ?? Length;
+    private float EffTubeHolds => Settings?.TubeHolds ?? TubeHolds;
     private const float MaxG = 30f * 9.81f;
     private const float FarMinAngle = 0.0016f, BodyWidth = 0.152f;
 
     /// <summary>Seconds for a round to cover a distance from the tube (boost then coast), for lead prediction.</summary>
-    public static float TimeToFly(float dist)
+    public static float TimeToFly(float dist, PointDefenceSettings s = null)
     {
-        float d1 = 0.5f * BoostAccel * BurnTime * BurnTime;
-        return dist <= d1 ? Mathf.Sqrt(2f * dist / BoostAccel) : BurnTime + (dist - d1) / (MaxSpeed * 0.96f);
+        float burn = s?.BurnTime ?? BurnTime;
+        float accel = s?.BoostAccel ?? BoostAccel;
+        float vmax = s?.MaxSpeed ?? MaxSpeed;
+        float d1 = 0.5f * accel * burn * burn;
+        return dist <= d1 ? Mathf.Sqrt(2f * dist / accel) : burn + (dist - d1) / (vmax * 0.96f);
     }
 
     public Track Track;
@@ -60,12 +70,16 @@ public partial class Interceptor : Node3D
     public override void _Ready()
     {
         _rng.Seed = (ulong)(Seed * 1e9f) + 17;
-        _model = GD.Load<PackedScene>("res://assets/weapons/ram/ram.gltf").Instantiate<Node3D>();
+        string modelPath = !string.IsNullOrEmpty(Settings?.ModelPath) && ResourceLoader.Exists(Settings.ModelPath)
+            ? Settings.ModelPath
+            : "res://assets/weapons/ram/ram.gltf";
+        string finPrefix = !string.IsNullOrEmpty(Settings?.FinPrefix) ? Settings.FinPrefix : "RAM_Fin_";
+        _model = GD.Load<PackedScene>(modelPath).Instantiate<Node3D>();
         AddChild(_model);
         _nozzle = _model.FindChild("Nozzle", true, false) as Node3D;
         for (int i = 0; i < 4; i++)
         {
-            _fins[i] = _model.FindChild($"RAM_Fin_{i + 1}", true, false) as Node3D;
+            _fins[i] = _model.FindChild($"{finPrefix}{i + 1}", true, false) as Node3D;
             if (_fins[i] != null) _finRest[i] = _fins[i].Quaternion;
         }
         SetFins(0f);
@@ -171,9 +185,9 @@ public partial class Interceptor : Node3D
         _dir = (f.Basis * _tubeLocalDir).Normalized();
         Vector3 nose = f * _tubeLocalPos + _dir * _s;
         // the box is shorter than the round: only what fits behind the mouth is shown, the rest appears as it leaves
-        float shown = Mathf.Clamp((TubeHolds + _s) / Length, 0.3f, 1f);
+        float shown = Mathf.Clamp((EffTubeHolds + _s) / EffLength, 0.3f, 1f);
         _model.Scale = new Vector3(1f, 1f, shown);
-        GlobalPosition = nose - _dir * Length * shown;
+        GlobalPosition = nose - _dir * EffLength * shown;
         Velocity = _dir * Speed + CarrierVelocity;
         Orient();
     }
@@ -221,7 +235,7 @@ public partial class Interceptor : Node3D
             {
                 // the nozzle is still deep in the tube: the flame shows at the mouth once the tail is nearly out
             }
-            if (_s >= Length + 0.05f)
+            if (_s >= EffLength + 0.05f)
             {
                 Phase = "boost";
                 _model.Scale = Vector3.One;
@@ -236,14 +250,14 @@ public partial class Interceptor : Node3D
         }
 
         // ---------------------------------------------------------------- propulsion
-        if (T < BurnTime) Speed = Mathf.Min(Speed + BoostAccel * dt, MaxSpeed);
+        if (T < EffBurnTime) Speed = Mathf.Min(Speed + EffBoostAccel * dt, EffMaxSpeed);
         else Speed -= 0.00004f * Speed * Speed * dt;
         if (_finT >= 0f && T - _finT < 0.2f) SetFins((T - _finT - 0.04f) / 0.08f);
-        if (Phase == "boost" && T >= BurnTime) Phase = "coast";
+        if (Phase == "boost" && T >= EffBurnTime) Phase = "coast";
         UpdateFx(dt);
 
         // ---------------------------------------------------------------- guidance
-        Vector3 pos = GlobalPosition + _dir * Length;      // nose
+        Vector3 pos = GlobalPosition + _dir * EffLength;      // nose
         bool live = Outcome == null && Track != null && Track.Alive;
         if (Outcome == null && !live) Resolve("no target");
         if (live)

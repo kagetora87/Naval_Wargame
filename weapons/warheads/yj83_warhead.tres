@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="WarheadSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/damage/rules/WarheadSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "YJ-83J (165 kg semi-armour-piercing HE)"
+ExplosionUnits = 1.35
+BlastShare = 1.0
+FragmentShare = 1.0
+FireFactor = 1.1
+KineticHitPoints = 30.0

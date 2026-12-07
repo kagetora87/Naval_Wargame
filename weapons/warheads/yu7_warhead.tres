@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="WarheadSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/damage/rules/WarheadSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Yu-7 324 mm ASW torpedo (45 kg PBXN-103)"
+ExplosionUnits = 1.05
+BlastShare = 1.4
+FragmentShare = 0.3
+FireFactor = 0.3
+KineticHitPoints = 22.0

@@ -15,9 +15,9 @@ public partial class CiwsSettings : Resource
     [Export(PropertyHint.File, "*.gltf,*.glb")] public string ModelPath = "res://assets/weapons/ciws/phalanx_block1b.gltf";
     [Export(PropertyHint.File, "*.mp3,*.ogg,*.wav")] public string FireSoundPath = "res://assets/audio/weapons/ciws_fire.mp3";
 
-    [ExportGroup("M61A1 Vulcan Cannon")]
-    /// <summary>Cyclic firing rate (rounds per minute). Phalanx Block 1B = 4,500 rpm (75 rds/s).</summary>
-    [Export(PropertyHint.Range, "1500,6000,100")] public float RoundsPerMinute = 4500f;
+    [ExportGroup("Rotary Cannon")]
+    /// <summary>Cyclic firing rate (rounds per minute). Phalanx Block 1B = 4,500 rpm; Type 1130 = 10,000 rpm.</summary>
+    [Export(PropertyHint.Range, "1500,12000,100")] public float RoundsPerMinute = 4500f;
     /// <summary>Linkless drum magazine capacity (rounds). Block 1B = 1,550 rounds.</summary>
     [Export(PropertyHint.Range, "500,3000,50")] public int MagazineCapacity = 1550;
     /// <summary>Mk 244 ELC tungsten APDS muzzle velocity (m/s). Real-world ~1,113 m/s.</summary>

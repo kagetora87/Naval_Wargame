@@ -46,6 +46,7 @@ public partial class CiwsMount : Node
     public CiwsSettings Settings => _settings ??= CiwsSettings.Load(SettingsPath);
 
     private Node3D _mountAnchor, _model, _trainNode, _elevNode, _barrelsNode, _muzzleNode;
+    private Node3D _radarElevNode, _eoElevNode;
     private AudioStreamPlayer3D _fireAudio;
     private MeshInstance3D _muzzleFlash;
     private ImmediateMesh _tracerMesh;
@@ -89,7 +90,11 @@ public partial class CiwsMount : Node
         {
             _trainNode = _mountAnchor.FindChild($"{MountNodeName}_Train", true, false) as Node3D;
             _elevNode = _mountAnchor.FindChild($"{MountNodeName}_Elev", true, false) as Node3D;
-            _muzzleNode = _elevNode ?? _trainNode ?? _mountAnchor;
+            _barrelsNode = (_mountAnchor.FindChild($"{MountNodeName}_Barrel_Roll", true, false)
+                ?? _mountAnchor.FindChild($"{MountNodeName}_Barrels", true, false)) as Node3D;
+            _muzzleNode = (_mountAnchor.FindChild($"{MountNodeName}_Muzzle", true, false) as Node3D) ?? _elevNode ?? _trainNode ?? _mountAnchor;
+            _radarElevNode = _mountAnchor.FindChild($"{MountNodeName}_Radar_Elev", true, false) as Node3D;
+            _eoElevNode = _mountAnchor.FindChild($"{MountNodeName}_EO_Elev", true, false) as Node3D;
         }
 
         // Muzzle flash mesh on muzzle tip
@@ -388,8 +393,13 @@ public partial class CiwsMount : Node
     {
         if (_trainNode != null && IsInstanceValid(_trainNode))
             _trainNode.Rotation = new Vector3(0f, -Mathf.DegToRad(_trainDeg), 0f);
+        float elevRad = Mathf.DegToRad(_elevDeg);
         if (_elevNode != null && IsInstanceValid(_elevNode))
-            _elevNode.Rotation = new Vector3(Mathf.DegToRad(_elevDeg), 0f, 0f);
+            _elevNode.Rotation = new Vector3(elevRad, 0f, 0f);
+        if (_radarElevNode != null && IsInstanceValid(_radarElevNode))
+            _radarElevNode.Rotation = new Vector3(elevRad, 0f, 0f);
+        if (_eoElevNode != null && IsInstanceValid(_eoElevNode))
+            _eoElevNode.Rotation = new Vector3(elevRad, 0f, 0f);
     }
 
     private void UpdateTracers(float dt)

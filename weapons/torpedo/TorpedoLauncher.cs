@@ -52,6 +52,14 @@ public partial class TorpedoLauncher : Node
                 if (model.FindChild($"Torp_Tube_{i}", true, false) is Node3D t)
                     _tubes.Add(t);
             }
+            // Surface-ship side triple 324 mm torpedo tubes (e.g. Type 054B Torpedo_P_Muzzle_1..3, Torpedo_S_Muzzle_1..3)
+            if (_tubes.Count == 0)
+            {
+                foreach (string side in new[] { "Torpedo_S", "Torpedo_P" })
+                    for (int i = 1; i <= 3; i++)
+                        if (model.FindChild($"{side}_Muzzle_{i}", true, false) is Node3D t)
+                            _tubes.Add(t);
+            }
         }
     }
 
