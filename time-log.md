@@ -188,3 +188,6 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-06 | Model Type 054B Jiangkai III | Full rebuild, BC7 .import files, gun close-up capture shots | 16 |
 | 2026-12-06 | Model Type 054B Jiangkai III | PC capture r1 via Remote Control in the deepseek worktree (17 shots) | 4 |
 | 2026-12-06 | Model Type 054B Jiangkai III | Critic pass 1 (Fable; 8 findings, 4 kept: helo spot, hull tone, seams, VLS tone) + camera fix, rebuild | 21 |
+| 2026-12-06 | Model Type 054B Jiangkai III | PC capture r2 + FPS (--fps-type054b; on/off within noise at close, RTS, far) | 4 |
+| 2026-12-06 | Model Type 054B Jiangkai III | Critic pass 2 (Fable: passes the bar; 3 polish items kept) + fixes, gun camera re-aim, rebuild (one AO bake lost to a tool time-out, rerun) | 38 |
+| 2026-12-06 | Model Type 054B Jiangkai III | PC capture r3 (gun at 0/45/85 deg), final report page | 7 |
