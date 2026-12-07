@@ -141,6 +141,47 @@ public static class CompoundStamps
         return null;
     }
 
+    public static bool IsUserStamp(string idOrName)
+    {
+        if (string.IsNullOrWhiteSpace(idOrName)) return false;
+        foreach (var s in _builtIn)
+        {
+            if (string.Equals(s.Id, idOrName, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(s.DisplayName, idOrName, StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+        return true;
+    }
+
+    public static bool DeleteUserStamp(string idOrName)
+    {
+        if (!IsUserStamp(idOrName)) return false;
+        string absDir = ProjectSettings.GlobalizePath(UserStampsDir);
+        if (!Directory.Exists(absDir)) return false;
+
+        bool deleted = false;
+        foreach (string file in Directory.GetFiles(absDir, "*.json", SearchOption.TopDirectoryOnly))
+        {
+            try
+            {
+                var def = CompoundStampDefinition.LoadFromFile(file);
+                string stem = Path.GetFileNameWithoutExtension(file);
+                if ((def != null && (string.Equals(def.Id, idOrName, StringComparison.OrdinalIgnoreCase)
+                                  || string.Equals(def.DisplayName, idOrName, StringComparison.OrdinalIgnoreCase)))
+                    || string.Equals(stem, idOrName, StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Delete(file);
+                    deleted = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                GD.PushWarning($"CompoundStamps: failed to delete '{file}': {ex.Message}");
+            }
+        }
+        return deleted;
+    }
+
     public static List<CompoundStampDefinition> GetAll()
     {
         var list = new List<CompoundStampDefinition>(_builtIn);

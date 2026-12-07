@@ -99,6 +99,10 @@ public static class IslandLayoutLoader
                 effectivePads,
                 rebuildTextures: needTextures,
                 roadSegments: compiledNetworks?.RoadSegments);
+
+            terrain.ResetPaintLayers();
+            if (layout.TerrainStrokes != null && layout.TerrainStrokes.Count > 0)
+                TerrainBrushEngine.ReplayStrokes(terrain, layout.TerrainStrokes);
         }
 
         var reg = EnsureRegistry(terrain, parent);

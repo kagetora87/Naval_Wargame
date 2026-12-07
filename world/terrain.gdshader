@@ -17,6 +17,8 @@ render_mode world_vertex_coords;
 uniform sampler2D height_tex : filter_linear_mipmap, repeat_disable;
 uniform sampler2D normal_tex : filter_linear_mipmap, repeat_disable;   // xz normal, flow, deposit
 uniform sampler2D mask_tex : filter_linear_mipmap, repeat_disable;     // road, flat, forest, cliff
+uniform sampler2D paint_tex : filter_linear, repeat_disable;           // editor paint: grass, dirt, sand, rock
+uniform sampler2D paint_dry_tex : filter_linear, repeat_disable;       // editor paint: dry meadow
 uniform sampler2D macro_noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2DArray layer_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray layer_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -299,6 +301,23 @@ void fragment() {
 	w[L_DIRT] = dirt_w;
 	w[L_SAND] = sand_w;
 	w[L_WET] = wet_w;
+
+	// Editor terrain texture-paint splat overrides (zero-cost when unpainted)
+	vec4 pt = texture(paint_tex, tuv);
+	float p_dry = texture(paint_dry_tex, tuv).r;
+	float p_sum = pt.r + pt.g + pt.b + pt.a + p_dry;
+	if (p_sum > 0.005) {
+		float pm = clamp(p_sum, 0.0, 1.0);
+		float inv_p = 1.0 / max(p_sum, 1e-4);
+		w[L_GRASS] = mix(w[L_GRASS], pt.r * inv_p * 2.2, pm);
+		w[L_DIRT]  = mix(w[L_DIRT],  pt.g * inv_p * 2.2, pm);
+		w[L_SAND]  = mix(w[L_SAND],  pt.b * inv_p * 2.2, pm);
+		w[L_CLIFF] = mix(w[L_CLIFF], pt.a * inv_p * 2.2, pm);
+		w[L_DRY]   = mix(w[L_DRY],   p_dry * inv_p * 2.2, pm);
+		w[L_SCREE] *= (1.0 - pm);
+		w[L_WET]   *= (1.0 - pm);
+		cliff_w = mix(cliff_w, pt.a * inv_p, pm);
+	}
 
 	// --- sample and height-blend ---
 	vec3 alb[NLAYERS];

@@ -183,6 +183,64 @@ public sealed class SurfacePadSpec
     };
 }
 
+/// <summary>Terrain sculpting, pattern-stamping, and texture-painting brush modes.</summary>
+public enum TerrainBrushKind
+{
+    Raise,
+    Lower,
+    Smooth,
+    Flatten,
+    Ramp,
+    Ripples,
+    Ridges,
+    Terraces,
+    NoiseErode,
+    Crater,
+    PaintGrass,
+    PaintDry,
+    PaintDirt,
+    PaintSand,
+    PaintRock,
+    PaintErase,
+    PaintTrees,
+    DeleteBrush,
+}
+
+/// <summary>
+/// Serializable terrain sculpt or texture-paint stroke recorded along a drag path so
+/// Undo/Redo and JSON layout save/load replay terrain edits non-destructively over the map seed.
+/// </summary>
+public sealed class TerrainBrushStroke
+{
+    public string Id = "";
+    public TerrainBrushKind Kind = TerrainBrushKind.Raise;
+    public float RadiusM = 36f;
+    public float Strength = 0.55f;
+    public float Hardness = 0.35f;
+    public float TargetHeight;
+    public float PatternScaleM = 18f;
+    public int TreeSpecies = -1; // -1 = Mixed, 0 = Alder, 1 = Spruce, 2 = Poplar
+    public List<Vec2Spec> Points = new();
+
+    public bool IsPaintBrush => Kind is TerrainBrushKind.PaintGrass or TerrainBrushKind.PaintDry
+        or TerrainBrushKind.PaintDirt or TerrainBrushKind.PaintSand
+        or TerrainBrushKind.PaintRock or TerrainBrushKind.PaintErase
+        or TerrainBrushKind.PaintTrees;
+
+    public TerrainBrushStroke Clone() => new()
+    {
+        Id = Id,
+        Kind = Kind,
+        RadiusM = RadiusM,
+        Strength = Strength,
+        Hardness = Hardness,
+        TargetHeight = TargetHeight,
+        PatternScaleM = PatternScaleM,
+        TreeSpecies = TreeSpecies,
+        Points = new List<Vec2Spec>(Points),
+    };
+}
+
 public sealed class IslandLayoutDefinition
 {
     public const int CurrentSchemaVersion = 1;
@@ -205,6 +263,7 @@ public sealed class IslandLayoutDefinition
     public List<int> OverriddenLandmasses = new();
     public List<PadGrade> PadGrades = new();
     public List<SurfacePadSpec> SurfacePads = new();
+    public List<TerrainBrushStroke> TerrainStrokes = new();
     public List<NetworkPolylineSpec> Networks = new();
     public List<PlacedBuildingSpec> Buildings = new();
     public List<StampPlacementSpec> Stamps = new();
@@ -286,6 +345,24 @@ public sealed class IslandLayoutDefinition
         }
     }
 
+    public string NextStrokeId()
+    {
+        while (true)
+        {
+            string candidate = $"trk_{_nextIdSeq++}";
+            bool exists = false;
+            foreach (var s in TerrainStrokes)
+            {
+                if (string.Equals(s?.Id, candidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    exists = true;
+                    break;
+                }
+            }
+            if (!exists) return candidate;
+        }
+    }
+
     public IslandLayoutDefinition Clone()
     {
         var copy = new IslandLayoutDefinition
@@ -302,6 +379,8 @@ public sealed class IslandLayoutDefinition
             if (p != null) copy.PadGrades.Add(p.Clone());
         foreach (var sp in SurfacePads)
             if (sp != null) copy.SurfacePads.Add(sp.Clone());
+        foreach (var ts in TerrainStrokes)
+            if (ts != null) copy.TerrainStrokes.Add(ts.Clone());
         foreach (var n in Networks)
             if (n != null) copy.Networks.Add(n.Clone());
         foreach (var b in Buildings)

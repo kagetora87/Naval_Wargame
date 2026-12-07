@@ -31,6 +31,7 @@ public partial class IslandMapEditorPanel : Control
         Nature = 2,
         Military = 3,
         Surfaces = 4,
+        Terrain = 5,
     }
 
     public enum FactionFilter
@@ -49,6 +50,8 @@ public partial class IslandMapEditorPanel : Control
         Stamp = 3,
         Bulldoze = 4,
         SurfacePad = 5,
+        TerrainBrush = 6,
+        StampSelect = 7,
     }
 
     public sealed class PaletteItem
@@ -63,6 +66,7 @@ public partial class IslandMapEditorPanel : Control
         public bool NetworkIsQuay { get; init; }
         public bool NetworkNoEndcap { get; init; }
         public SurfacePadKind SurfaceKind { get; init; }
+        public TerrainBrushKind BrushKind { get; init; }
         public string StampId { get; init; } = "";
         public bool IsNeutralOnly { get; init; }
         public Color AccentColor { get; init; } = S.Friendly;
@@ -111,7 +115,7 @@ public partial class IslandMapEditorPanel : Control
     private static readonly Dictionary<string, Texture2D> _thumbCache = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly List<PaletteItem> _items = new();
-    private readonly Button[] _tabBtns = new Button[5];
+    private readonly Button[] _tabBtns = new Button[6];
     private readonly Button[] _factionBtns = new Button[4];
     private readonly Dictionary<string, Button> _cardButtons = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, TextureRect> _cardThumbRects = new(StringComparer.OrdinalIgnoreCase);
@@ -138,6 +142,42 @@ public partial class IslandMapEditorPanel : Control
     private bool _placingSurfacePad;
     private Vector3 _surfaceAnchorWorld;
 
+    // Terrain Sculpt & Paint Brush state
+    public float BrushRadiusM { get; private set; } = 36f;
+    public float BrushStrength { get; private set; } = 0.55f;
+    public float BrushHardness { get; private set; } = 0.35f;
+    public float BrushPatternScaleM { get; private set; } = 18f;
+    private bool _brushingTerrain;
+    private TerrainBrushStroke _activeTerrainStroke;
+    private Vector2 _lastBrushDabXZ;
+    private Vector2 _rampStartXZ;
+    private VBoxContainer _terrainBrushPanel;
+    private HSlider _sliderBrushRadius, _sliderBrushStrength, _sliderBrushHardness, _sliderBrushPattern;
+    private Label _lblBrushRadius, _lblBrushStrength, _lblBrushHardness, _lblBrushPattern;
+    private OptionButton _optTreeSpecies;
+    private int _selectedTreeSpecies = -1; // -1 = Mixed, 0 = Alder, 1 = Spruce, 2 = Poplar
+    private bool _warnDestroyBuildings = true;
+    private CheckBox _chkWarnDestroyPanel;
+    private PanelContainer _destroyWarnPopup;
+    private Label _destroyWarnTitleLbl;
+    private Label _destroyWarnLbl;
+    private CheckBox _chkWarnDestroyModal;
+    private Action _pendingConfirmAction;
+    private float _shiftHoldSec;
+    private float _shiftDabAccum;
+    private bool _draggingBulldoze;
+    private bool _anyBuildingMovedDuringStroke;
+
+    // Box-Select Save Stamp tool state
+    private bool _stampBoxHasCorner1;
+    private Vector2 _stampBoxCorner1;
+    private Vector2 _stampBoxCorner2;
+    private readonly List<PlacedBuildingSpec> _stampSelectedBuildings = new();
+    private readonly List<NetworkPolylineSpec> _stampSelectedNetworks = new();
+    private PanelContainer _saveStampPopup;
+    private Label _saveStampCountLbl;
+    private LineEdit _saveStampNameEdit;
+
     // 3D Ghost & network drag preview nodes
     private Node3D _ghostRoot;
     private Node3D _ghostModel;
@@ -160,6 +200,7 @@ public partial class IslandMapEditorPanel : Control
 
     public override void _Ready()
     {
+        ProcessMode = ProcessModeEnum.Always;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
 
@@ -172,6 +213,42 @@ public partial class IslandMapEditorPanel : Control
         SelectTab(PaletteTab.Infrastructure);
         SelectFaction(FactionFilter.All);
         RefreshToolbarState();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Visible || !IsVisibleInTree()) return;
+        if (!_brushingTerrain || _activeTerrainStroke == null || !_hasCursorWorld || Terrain?.Gen == null)
+        {
+            _shiftHoldSec = 0f;
+            _shiftDabAccum = 0f;
+            return;
+        }
+        if (_activeTerrainStroke.Kind == TerrainBrushKind.Ramp) return;
+        if (_destroyWarnPopup != null && _destroyWarnPopup.Visible) return;
+
+        // Holding Shift while holding LMB continuously applies the brush in place,
+        // starting slowly (~2.5 dabs/s) and easing up to a steady medium pace (~11 dabs/s).
+        if (Input.IsKeyPressed(Key.Shift))
+        {
+            float dt = (float)delta;
+            _shiftHoldSec += dt;
+            float ramp = Mathf.SmoothStep(0f, 1.8f, _shiftHoldSec);
+            float rate = Mathf.Lerp(2.5f, 11.0f, ramp);
+            _shiftDabAccum += dt * rate;
+            if (_shiftDabAccum >= 1f)
+            {
+                _shiftDabAccum -= 1f;
+                Vector2 p2 = new(_lastCursorWorld.X, _lastCursorWorld.Z);
+                _activeTerrainStroke.Points.Add(p2);
+                ApplyTerrainBrushDabLive(_activeTerrainStroke, p2);
+            }
+        }
+        else
+        {
+            _shiftHoldSec = 0f;
+            _shiftDabAccum = 0f;
+        }
     }
 
     public override void _ExitTree()
@@ -270,6 +347,8 @@ public partial class IslandMapEditorPanel : Control
             }
         }
         RebuildCardGrid();
+        if (_terrainBrushPanel != null)
+            _terrainBrushPanel.Visible = ActiveTab == PaletteTab.Terrain;
     }
 
     public void SelectFaction(FactionFilter filter)
@@ -286,6 +365,8 @@ public partial class IslandMapEditorPanel : Control
             }
         }
         RebuildCardGrid();
+        if (_terrainBrushPanel != null)
+            _terrainBrushPanel.Visible = ActiveTab == PaletteTab.Terrain;
     }
 
     public int ActivePlacementSide => ActiveFaction switch
@@ -311,6 +392,13 @@ public partial class IslandMapEditorPanel : Control
         _draggingNetwork = false;
         _chainState = NetworkChainState.Idle;
         _placingSurfacePad = false;
+        _brushingTerrain = false;
+        _draggingBulldoze = false;
+        _stampBoxHasCorner1 = false;
+        _stampSelectedBuildings.Clear();
+        _stampSelectedNetworks.Clear();
+        if (_saveStampPopup != null) _saveStampPopup.Visible = false;
+        _activeTerrainStroke = null;
         HighlightSelectedCard();
         RefreshToolbarState();
 
@@ -571,23 +659,280 @@ public partial class IslandMapEditorPanel : Control
     }
 
     /// <summary>Saves current layout buildings/networks as a reusable compound stamp in <c>user://stamps/</c>.</summary>
-    public string SaveCurrentAsStamp(string stampName = "")
+    public string SaveCurrentAsStamp(string stampName = "") =>
+        SaveSelectedAsStamp(stampName, Layout.Buildings, Layout.Networks);
+
+    /// <summary>Saves a chosen subset of buildings/networks as a named reusable compound stamp in <c>user://stamps/</c>.</summary>
+    public string SaveSelectedAsStamp(
+        string stampName,
+        IReadOnlyList<PlacedBuildingSpec> buildings,
+        IReadOnlyList<NetworkPolylineSpec> networks)
     {
-        if (Layout.Buildings.Count == 0 && Layout.Networks.Count == 0)
+        if ((buildings == null || buildings.Count == 0) && (networks == null || networks.Count == 0))
         {
-            EmitStatus("Nothing placed yet to save as a stamp.");
+            EmitStatus("No buildings or roads selected to save as a stamp.");
             return "";
         }
-        string name = string.IsNullOrWhiteSpace(stampName) ? $"Custom_Base_{DateTime.Now:HHmmss}" : stampName;
-        var stamp = CompoundStamps.CreateFromSelection(name, Layout.Buildings, Layout.Networks, "MILITARY");
+        string name = string.IsNullOrWhiteSpace(stampName) ? $"Custom_Base_{DateTime.Now:HHmmss}" : stampName.Trim();
+        var stamp = CompoundStamps.CreateFromSelection(name, buildings ?? Array.Empty<PlacedBuildingSpec>(), networks ?? Array.Empty<NetworkPolylineSpec>(), "MILITARY");
         string path = CompoundStamps.SaveUserStamp(stamp);
         if (!string.IsNullOrEmpty(path))
         {
             BuildPaletteCatalog();
             RebuildCardGrid();
-            EmitStatus($"Saved custom stamp '{stamp.DisplayName}' to {path}.");
+            EmitStatus($"Saved custom stamp '{stamp.DisplayName}' ({stamp.Buildings.Count} bld, {stamp.Networks.Count} net) to MILITARY tab.");
         }
         return path;
+    }
+
+    private void StartStampSelectTool()
+    {
+        SelectTool(new PaletteItem
+        {
+            Id = "stamp_select",
+            Label = "Select Stamp Area",
+            Kind = ToolKind.StampSelect,
+            AccentColor = S.RouteCyan,
+        });
+        EmitStatus("SAVE STAMP: Click first corner of the area to select buildings & roads (Right-click to cancel).");
+    }
+
+    private void HandleStampSelectClick(Vector3 hit, Vector2 screenPos)
+    {
+        if (_saveStampPopup != null && _saveStampPopup.Visible) return;
+        Vector2 p2 = new(hit.X, hit.Z);
+        if (!_stampBoxHasCorner1)
+        {
+            _stampBoxCorner1 = p2;
+            _stampBoxCorner2 = p2;
+            _stampBoxHasCorner1 = true;
+            UpdateStampSelectPreview(hit, screenPos);
+            EmitStatus("Corner 1 set · Move mouse to box-select buildings & roads, then Left-click to confirm.");
+            return;
+        }
+
+        _stampBoxCorner2 = p2;
+        CollectStampSelection(_stampBoxCorner1, _stampBoxCorner2);
+        RenderStampSelectionVisuals(_stampBoxCorner1, _stampBoxCorner2);
+        HideTooltip();
+
+        if (_stampSelectedBuildings.Count == 0 && _stampSelectedNetworks.Count == 0)
+        {
+            _stampBoxHasCorner1 = false;
+            ClearGhostChildren();
+            EmitStatus("No buildings or roads inside that box — click again to select a different area.");
+            return;
+        }
+
+        ShowSaveStampNamePopup();
+    }
+
+    private void GetCameraBasisXZ(out Vector2 camRight, out Vector2 camFwd)
+    {
+        if (Camera != null && GodotObject.IsInstanceValid(Camera))
+        {
+            Vector3 r3 = Camera.GlobalBasis.X;
+            camRight = new Vector2(r3.X, r3.Z);
+            if (camRight.LengthSquared() > 1e-4f)
+            {
+                camRight = camRight.Normalized();
+                camFwd = new Vector2(-camRight.Y, camRight.X);
+                return;
+            }
+        }
+        camRight = Vector2.Right;
+        camFwd = Vector2.Down;
+    }
+
+    private void CollectStampSelection(Vector2 c1, Vector2 c2)
+    {
+        _stampSelectedBuildings.Clear();
+        _stampSelectedNetworks.Clear();
+        GetCameraBasisXZ(out Vector2 camRight, out Vector2 camFwd);
+        Vector2 diff = c2 - c1;
+        float du = diff.Dot(camRight);
+        float dv = diff.Dot(camFwd);
+        float minU = MathF.Min(0f, du), maxU = MathF.Max(0f, du);
+        float minV = MathF.Min(0f, dv), maxV = MathF.Max(0f, dv);
+
+        bool Inside(Vector2 pt)
+        {
+            Vector2 rel = pt - c1;
+            float u = rel.Dot(camRight);
+            float v = rel.Dot(camFwd);
+            return u >= minU && u <= maxU && v >= minV && v <= maxV;
+        }
+
+        foreach (var b in Layout.Buildings)
+        {
+            if (b != null && Inside(new Vector2(b.Position.X, b.Position.Z)))
+                _stampSelectedBuildings.Add(b);
+        }
+        foreach (var n in Layout.Networks)
+        {
+            if (n?.Points == null || n.Points.Count < 2) continue;
+            bool inside = false;
+            foreach (var pt in n.Points)
+            {
+                if (Inside(new Vector2(pt.X, pt.Z))) { inside = true; break; }
+            }
+            if (inside) _stampSelectedNetworks.Add(n);
+        }
+    }
+
+    private void UpdateStampSelectPreview(Vector3 hit, Vector2 screenPos)
+    {
+        Vector2 p2 = new(hit.X, hit.Z);
+        if (!_stampBoxHasCorner1)
+        {
+            ClearGhostChildren();
+            ShowTooltip("STAMP SELECT · CLICK FIRST CORNER", S.RouteCyan);
+            PositionTooltipNear(screenPos);
+            return;
+        }
+
+        _stampBoxCorner2 = p2;
+        CollectStampSelection(_stampBoxCorner1, _stampBoxCorner2);
+        RenderStampSelectionVisuals(_stampBoxCorner1, _stampBoxCorner2);
+        ShowTooltip($"SELECTING: {_stampSelectedBuildings.Count} BLD · {_stampSelectedNetworks.Count} NET · CLICK SECOND CORNER", S.HealthGood);
+        PositionTooltipNear(screenPos);
+    }
+
+    private void RenderStampSelectionVisuals(Vector2 c1, Vector2 c2)
+    {
+        EnsureGhostRoot();
+        if (_ghostRoot == null) return;
+        ClearGhostChildren();
+        _ghostLoadedAsset = "";
+
+        Func<Vector2, float> heightAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
+        GetCameraBasisXZ(out Vector2 camRight, out Vector2 camFwd);
+        Vector2 diff = c2 - c1;
+        Vector2 du = camRight * diff.Dot(camRight);
+        Vector2 dv = camFwd * diff.Dot(camFwd);
+
+        // Draw terrain-conforming selection rectangle aligned parallel & perpendicular to camera view
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        const float thick = 0.85f;
+        Vector2[] corners =
+        {
+            c1,
+            c1 + du,
+            c1 + du + dv,
+            c1 + dv,
+        };
+        for (int e = 0; e < 4; e++)
+        {
+            Vector2 a = corners[e];
+            Vector2 b = corners[(e + 1) % 4];
+            float len = a.DistanceTo(b);
+            if (len < 0.5f) continue;
+            int segs = Math.Clamp((int)MathF.Ceiling(len / 8f), 1, 24);
+            Vector2 dir = (b - a) / len;
+            Vector2 right = new Vector2(-dir.Y, dir.X) * thick;
+            for (int i = 0; i < segs; i++)
+            {
+                Vector2 p0 = a.Lerp(b, i / (float)segs);
+                Vector2 p1 = a.Lerp(b, (i + 1) / (float)segs);
+                Vector3 v0L = new(p0.X - right.X, heightAt(p0 - right) + 0.45f, p0.Y - right.Y);
+                Vector3 v0R = new(p0.X + right.X, heightAt(p0 + right) + 0.45f, p0.Y + right.Y);
+                Vector3 v1L = new(p1.X - right.X, heightAt(p1 - right) + 0.45f, p1.Y - right.Y);
+                Vector3 v1R = new(p1.X + right.X, heightAt(p1 + right) + 0.45f, p1.Y + right.Y);
+                st.AddVertex(v0L); st.AddVertex(v0R); st.AddVertex(v1R);
+                st.AddVertex(v0L); st.AddVertex(v1R); st.AddVertex(v1L);
+            }
+        }
+        var boxMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.20f, 0.92f, 1.0f, 0.92f),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            NoDepthTest = true,
+            RenderPriority = 12,
+        };
+        _ghostRoot.AddChild(new MeshInstance3D { Name = "StampSelectionBox", Mesh = st.Commit(), MaterialOverride = boxMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+
+        // Highlight every selected building with a bright green ring
+        foreach (var b in _stampSelectedBuildings)
+        {
+            var entry = IslandAssetCatalog.Resolve(b.AssetPath);
+            float r = MathF.Max(MathF.Max(entry.FootprintSize.X, entry.FootprintSize.Y) * 0.6f, 6f);
+            var ring = TerrainBrushEngine.BuildBrushCursor(new Vector2(b.Position.X, b.Position.Z), r, 0.95f, heightAt, S.HealthGood);
+            if (ring != null) _ghostRoot.AddChild(ring);
+        }
+    }
+
+    private void ShowSaveStampNamePopup()
+    {
+        if (_saveStampPopup == null)
+        {
+            _saveStampPopup = new PanelContainer
+            {
+                Name = "SaveStampNamePopup",
+                MouseFilter = MouseFilterEnum.Stop,
+                ZIndex = 92,
+            };
+            _saveStampPopup.SetAnchorsAndOffsetsPreset(LayoutPreset.Center);
+            _saveStampPopup.CustomMinimumSize = new Vector2(390, 155);
+            _saveStampPopup.AddThemeStyleboxOverride("panel", S.PanelBox(S.RouteCyan, S.PanelBgDeep, 6, 14));
+
+            var col = new VBoxContainer();
+            col.AddThemeConstantOverride("separation", 8);
+            _saveStampPopup.AddChild(col);
+
+            col.AddChild(S.MakeLabel("SAVE CUSTOM STAMP", 13, S.RouteCyan));
+            _saveStampCountLbl = S.MakeLabel("", 11, S.TextPrimary);
+            col.AddChild(_saveStampCountLbl);
+
+            _saveStampNameEdit = new LineEdit
+            {
+                PlaceholderText = "Enter stamp name (e.g. Fuel Depot, SAM Battery)...",
+                CustomMinimumSize = new Vector2(0, 30),
+            };
+            _saveStampNameEdit.TextSubmitted += _ => CommitSaveStampPopup();
+            col.AddChild(_saveStampNameEdit);
+
+            var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+            btnRow.AddThemeConstantOverride("separation", 8);
+            var btnCancel = S.MakeButton("CANCEL", S.TextMuted);
+            btnCancel.Pressed += () =>
+            {
+                _saveStampPopup.Visible = false;
+                _stampBoxHasCorner1 = false;
+                _stampSelectedBuildings.Clear();
+                _stampSelectedNetworks.Clear();
+                ClearGhostChildren();
+            };
+            var btnSave = S.MakeButton("SAVE STAMP", S.HealthGood, primary: true);
+            btnSave.Pressed += CommitSaveStampPopup;
+            btnRow.AddChild(btnCancel);
+            btnRow.AddChild(btnSave);
+            col.AddChild(btnRow);
+            AddChild(_saveStampPopup);
+        }
+
+        _saveStampCountLbl.Text = $"Selected {_stampSelectedBuildings.Count} building(s) and {_stampSelectedNetworks.Count} network(s).";
+        _saveStampNameEdit.Text = $"Custom_Compound_{DateTime.Now:HHmm}";
+        _saveStampPopup.Visible = true;
+        _saveStampNameEdit.GrabFocus();
+        _saveStampNameEdit.SelectAll();
+    }
+
+    private void CommitSaveStampPopup()
+    {
+        string name = _saveStampNameEdit?.Text?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(name))
+            name = $"Custom_Compound_{DateTime.Now:HHmmss}";
+
+        SaveSelectedAsStamp(name, _stampSelectedBuildings, _stampSelectedNetworks);
+        if (_saveStampPopup != null) _saveStampPopup.Visible = false;
+        _stampBoxHasCorner1 = false;
+        _stampSelectedBuildings.Clear();
+        _stampSelectedNetworks.Clear();
+        DropTool();
+        SelectTab(PaletteTab.Military);
     }
 
     /// <summary>Positions the live 3D green/red ghost preview at <paramref name="worldPos"/> (for cursor &amp; capture look checks).</summary>
@@ -668,6 +1013,7 @@ public partial class IslandMapEditorPanel : Control
                 var item = _items.FirstOrDefault(i => i.Id == kv.Key);
                 if (item == null) continue;
                 string path = ResolvePreviewAssetPath(item);
+                if (string.IsNullOrWhiteSpace(path)) continue;
                 var tex = await GetOrGenerateThumbnailAsync(path, item.AccentColor);
                 if (myVer != _thumbGenVersion) break;
                 if (GodotObject.IsInstanceValid(kv.Value) && tex != null)
@@ -751,6 +1097,29 @@ public partial class IslandMapEditorPanel : Control
                 if (_hasCursorWorld) SetGhostPreviewAt(_lastCursorWorld, GhostYawDeg);
             }
             GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (ActiveTool.Kind == ToolKind.TerrainBrush)
+        {
+            if (@event is InputEventMouseButton tmb && tmb.Pressed && tmb.ShiftPressed
+                && (tmb.ButtonIndex == MouseButton.WheelUp || tmb.ButtonIndex == MouseButton.WheelDown))
+            {
+                float nextR = Mathf.Clamp(BrushRadiusM + (tmb.ButtonIndex == MouseButton.WheelUp ? 4f : -4f), 8f, 160f);
+                SetBrushRadius(nextR);
+                if (_hasCursorWorld) UpdateTerrainBrushCursor(_lastCursorWorld, tmb.Position);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (@event is InputEventKey tkey && tkey.Pressed && !tkey.CtrlPressed && !tkey.AltPressed
+                && (tkey.Keycode == Key.Bracketleft || tkey.Keycode == Key.Bracketright))
+            {
+                float nextR = Mathf.Clamp(BrushRadiusM + (tkey.Keycode == Key.Bracketright ? 6f : -6f), 8f, 160f);
+                SetBrushRadius(nextR);
+                if (_hasCursorWorld) UpdateTerrainBrushCursor(_lastCursorWorld, _lastMouseScreenPos);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             return;
         }
 
@@ -843,6 +1212,23 @@ public partial class IslandMapEditorPanel : Control
                 {
                     UpdateSurfacePadGhost(hit, mm.Position);
                 }
+                else if (ActiveTool.Kind == ToolKind.TerrainBrush)
+                {
+                    UpdateTerrainBrushCursor(hit, mm.Position);
+                    if (_brushingTerrain)
+                        ContinueTerrainBrushStroke(hit);
+                }
+                else if (ActiveTool.Kind == ToolKind.Bulldoze)
+                {
+                    UpdateBulldozeCursor(hit, mm.Position);
+                    if (_draggingBulldoze)
+                        DeleteAnythingInRadius(new Vector2(hit.X, hit.Z), MathF.Max(BrushRadiusM * 0.5f, 14f));
+                }
+                else if (ActiveTool.Kind == ToolKind.StampSelect)
+                {
+                    if (_saveStampPopup == null || !_saveStampPopup.Visible)
+                        UpdateStampSelectPreview(hit, mm.Position);
+                }
                 else if (ActiveTool.Kind is ToolKind.Asset or ToolKind.Stamp)
                 {
                     SetGhostPreviewAt(hit);
@@ -895,6 +1281,7 @@ public partial class IslandMapEditorPanel : Control
 
                 if (ActiveTool.Kind == ToolKind.Bulldoze)
                 {
+                    _draggingBulldoze = true;
                     BulldozeNearest(hit);
                     GetViewport().SetInputAsHandled();
                 }
@@ -920,6 +1307,32 @@ public partial class IslandMapEditorPanel : Control
                 else if (ActiveTool.Kind == ToolKind.SurfacePad)
                 {
                     HandleSurfacePadClick(hit, mb.Position);
+                    GetViewport().SetInputAsHandled();
+                }
+                else if (ActiveTool.Kind == ToolKind.TerrainBrush)
+                {
+                    BeginTerrainBrushStroke(hit, mb.Position);
+                    GetViewport().SetInputAsHandled();
+                }
+                else if (ActiveTool.Kind == ToolKind.StampSelect)
+                {
+                    HandleStampSelectClick(hit, mb.Position);
+                    GetViewport().SetInputAsHandled();
+                }
+            }
+            else if (mb.ButtonIndex == MouseButton.Left && !mb.Pressed)
+            {
+                if (_draggingBulldoze)
+                {
+                    _draggingBulldoze = false;
+                    GetViewport().SetInputAsHandled();
+                }
+                else if (_brushingTerrain)
+                {
+                    if (TryRaycastTerrain(mb.Position, out Vector3 endHit))
+                        EndTerrainBrushStroke(endHit);
+                    else
+                        EndTerrainBrushStroke(_lastCursorWorld);
                     GetViewport().SetInputAsHandled();
                 }
             }
@@ -1118,6 +1531,474 @@ public partial class IslandMapEditorPanel : Control
         PositionTooltipNear(screenPos);
     }
 
+    private void SetBrushRadius(float radiusM)
+    {
+        BrushRadiusM = Mathf.Clamp(radiusM, 8f, 160f);
+        if (_sliderBrushRadius != null) _sliderBrushRadius.SetValueNoSignal(BrushRadiusM);
+        if (_lblBrushRadius != null) _lblBrushRadius.Text = $"RADIUS: {BrushRadiusM:0} m";
+    }
+
+    private void BuildTerrainBrushSliders(VBoxContainer parent)
+    {
+        var panel = new PanelContainer();
+        panel.AddThemeStyleboxOverride("panel", S.PanelBox(S.RouteCyan, S.PanelBgDeep, 4, 6));
+        parent.AddChild(panel);
+
+        var col = new VBoxContainer();
+        col.AddThemeConstantOverride("separation", 3);
+        panel.AddChild(col);
+
+        (HSlider slider, Label lbl) AddSliderRow(string title, float min, float max, float step, float val, Func<float, string> fmt, Action<float> onChanged)
+        {
+            var row = new VBoxContainer();
+            row.AddThemeConstantOverride("separation", 1);
+            var lbl = S.MakeLabel(fmt(val), 10, S.TextPrimary);
+            row.AddChild(lbl);
+            var sl = new HSlider
+            {
+                MinValue = min,
+                MaxValue = max,
+                Step = step,
+                Value = val,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                CustomMinimumSize = new Vector2(0, 14),
+            };
+            sl.ValueChanged += v =>
+            {
+                float fv = (float)v;
+                lbl.Text = fmt(fv);
+                onChanged(fv);
+            };
+            row.AddChild(sl);
+            col.AddChild(row);
+            return (sl, lbl);
+        }
+
+        (_sliderBrushRadius, _lblBrushRadius) = AddSliderRow(
+            "RADIUS", 8f, 160f, 2f, BrushRadiusM,
+            v => $"RADIUS: {v:0} m  ([ / ] or Shift+Wheel)",
+            v => BrushRadiusM = v);
+        _sliderBrushRadius.TooltipText = "Brush radius in meters (shortcuts: [ / ] or Shift + Mouse Wheel).";
+
+        (_sliderBrushStrength, _lblBrushStrength) = AddSliderRow(
+            "STRENGTH", 0.05f, 1.0f, 0.05f, BrushStrength,
+            v => $"INTENSITY: {v * 100f:0}%",
+            v => BrushStrength = v);
+        _sliderBrushStrength.TooltipText = "Brush intensity: sculpt speed, paint opacity, or tree density.";
+
+        (_sliderBrushHardness, _lblBrushHardness) = AddSliderRow(
+            "HARDNESS", 0.0f, 1.0f, 0.05f, BrushHardness,
+            v => $"FALLOFF: {(v <= 0.25f ? "SOFT" : v >= 0.75f ? "HARD" : "MED")} ({v * 100f:0}%)",
+            v => BrushHardness = v);
+        _sliderBrushHardness.TooltipText = "Soft feathered edge (0%) vs. sharp hard-edged plateau (100%).";
+
+        (_sliderBrushPattern, _lblBrushPattern) = AddSliderRow(
+            "PATTERN", 8f, 60f, 2f, BrushPatternScaleM,
+            v => $"PATTERN SCALE: {v:0} m",
+            v => BrushPatternScaleM = v);
+        _sliderBrushPattern.TooltipText = "Feature size for Ripples, Ridges, Terraces, and Noise/Erode brushes.";
+
+        // Tree species dropdown for Paint Trees brush
+        var spRow = new HBoxContainer();
+        spRow.AddThemeConstantOverride("separation", 4);
+        spRow.AddChild(S.MakeLabel("TREES:", 10, S.TextMuted));
+        _optTreeSpecies = new OptionButton
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0, 22),
+            TooltipText = "Species used by the Paint Trees brush.",
+        };
+        _optTreeSpecies.AddItem("Mixed Woodland", 0);
+        _optTreeSpecies.AddItem("Alder (Broadleaf)", 1);
+        _optTreeSpecies.AddItem("Spruce (Conifer)", 2);
+        _optTreeSpecies.AddItem("Poplar (Tall)", 3);
+        _optTreeSpecies.AddThemeFontSizeOverride("font_size", 10);
+        _optTreeSpecies.ItemSelected += idx => _selectedTreeSpecies = idx == 0 ? -1 : (int)idx - 1;
+        spRow.AddChild(_optTreeSpecies);
+        col.AddChild(spRow);
+
+        _chkWarnDestroyPanel = new CheckBox
+        {
+            Text = "Confirm before deleting buildings / stamps",
+            ButtonPressed = _warnDestroyBuildings,
+        };
+        _chkWarnDestroyPanel.AddThemeFontSizeOverride("font_size", 10);
+        _chkWarnDestroyPanel.Toggled += on =>
+        {
+            _warnDestroyBuildings = on;
+            if (_chkWarnDestroyModal != null) _chkWarnDestroyModal.SetPressedNoSignal(on);
+        };
+        col.AddChild(_chkWarnDestroyPanel);
+    }
+
+    private void UpdateBulldozeCursor(Vector3 cursorWorld, Vector2 screenPos)
+    {
+        EnsureGhostRoot();
+        if (_ghostRoot == null) return;
+        Func<Vector2, float> heightAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
+        ClearGhostChildren();
+        _ghostLoadedAsset = "";
+        float r = MathF.Max(BrushRadiusM * 0.5f, 14f);
+        var ring = TerrainBrushEngine.BuildBrushCursor(new Vector2(cursorWorld.X, cursorWorld.Z), r, 0.9f, heightAt, S.Hostile);
+        if (ring != null) _ghostRoot.AddChild(ring);
+        ShowTooltip("DELETE / BULLDOZE · CLICK OR HOLD LMB TO SWEEP-DELETE", S.Hostile);
+        PositionTooltipNear(screenPos);
+    }
+
+    private void DeleteAnythingInRadius(Vector2 p2, float radiusM)
+    {
+        Terrain?.ClearTreesInCircle(p2, radiusM);
+
+        var hitBuildings = new List<PlacedBuildingSpec>();
+        for (int i = Layout.Buildings.Count - 1; i >= 0; i--)
+        {
+            var b = Layout.Buildings[i];
+            if (b != null && new Vector2(b.Position.X, b.Position.Z).DistanceTo(p2) <= radiusM)
+                hitBuildings.Add(b);
+        }
+
+        if (hitBuildings.Count > 0 && _warnDestroyBuildings)
+        {
+            _brushingTerrain = false;
+            _draggingBulldoze = false;
+            ConfirmDestructiveAction(
+                "CONFIRM DELETE BUILDINGS",
+                $"Delete Brush will remove {hitBuildings.Count} building(s) in this area. Proceed?",
+                () =>
+                {
+                    foreach (var b in hitBuildings)
+                        UndoStack.Execute(new RemoveBuildingCommand(b.Id), Layout);
+                    ApplyLayoutLive(skipTerrainRegrade: true);
+                    EmitStatus($"Deleted {hitBuildings.Count} building(s).");
+                });
+            return;
+        }
+
+        bool changed = false;
+        foreach (var b in hitBuildings)
+        {
+            UndoStack.Execute(new RemoveBuildingCommand(b.Id), Layout);
+            changed = true;
+        }
+        for (int i = Layout.Networks.Count - 1; i >= 0; i--)
+        {
+            var n = Layout.Networks[i];
+            if (n?.Points == null || n.Points.Count < 2) continue;
+            bool hitNet = false;
+            for (int k = 0; k < n.Points.Count - 1; k++)
+            {
+                Vector2 a = new(n.Points[k].X, n.Points[k].Z);
+                Vector2 b = new(n.Points[k + 1].X, n.Points[k + 1].Z);
+                Vector2 ab = b - a;
+                float lenSq = ab.LengthSquared();
+                float t = lenSq > 1e-4f ? Mathf.Clamp((p2 - a).Dot(ab) / lenSq, 0f, 1f) : 0f;
+                if (p2.DistanceTo(a + ab * t) <= radiusM) { hitNet = true; break; }
+            }
+            if (hitNet)
+            {
+                UndoStack.Execute(new RemoveNetworkCommand(n.Id), Layout);
+                changed = true;
+            }
+        }
+        for (int i = Layout.SurfacePads.Count - 1; i >= 0; i--)
+        {
+            var sp = Layout.SurfacePads[i];
+            if (sp != null && SurfacePadMeshBuilder.IsPointCoveredBySurfacePad(p2, new[] { sp }))
+            {
+                UndoStack.Execute(new RemoveSurfacePadCommand(sp.Id), Layout);
+                changed = true;
+            }
+        }
+        if (changed)
+            ApplyLayoutLive(skipTerrainRegrade: true);
+    }
+
+    private void ApplyTerrainBrushDabLive(TerrainBrushStroke stroke, Vector2 p2)
+    {
+        if (stroke == null || Terrain?.Gen == null) return;
+        if (stroke.Kind == TerrainBrushKind.DeleteBrush)
+        {
+            DeleteAnythingInRadius(p2, stroke.RadiusM);
+            return;
+        }
+        TerrainBrushEngine.ApplyDab(
+            Terrain,
+            stroke.Kind,
+            p2,
+            stroke.RadiusM,
+            stroke.Strength,
+            stroke.Hardness,
+            stroke.TargetHeight,
+            stroke.PatternScaleM,
+            treeSpecies: stroke.TreeSpecies);
+
+        if (!stroke.IsPaintBrush)
+            SyncBuildingsAfterTerrainEdit(p2, stroke.RadiusM);
+    }
+
+    /// <summary>
+    /// Moves non-foundation buildings vertically to follow sculpted terrain, and checks whether any
+    /// building has become submerged or stranded on an untenable slope (prompting a warning if enabled).
+    /// </summary>
+    private void SyncBuildingsAfterTerrainEdit(Vector2 centerXZ, float radiusM)
+    {
+        if (Terrain?.Gen == null || Layout?.Buildings == null || Layout.Buildings.Count == 0) return;
+        Node parent = Terrain.GetParent() ?? Terrain;
+        var visRoot = parent.GetNodeOrNull<Node3D>(IslandLayoutLoader.VisualsNodeName);
+
+        var untenable = new List<PlacedBuildingSpec>();
+        for (int i = 0; i < Layout.Buildings.Count; i++)
+        {
+            var b = Layout.Buildings[i];
+            if (b == null) continue;
+            var entry = IslandAssetCatalog.Resolve(b.AssetPath);
+            if (entry.Domain != PlacementDomain.Land) continue;
+
+            Vector2 bp = new(b.Position.X, b.Position.Z);
+            float maxFoot = MathF.Max(entry.FootprintSize.X, entry.FootprintSize.Y);
+            if (bp.DistanceTo(centerXZ) > radiusM + maxFoot * 0.6f + 6f) continue;
+
+            // Buildings sitting on a concrete/tarmac foundation stay anchored to their foundation
+            if (SurfacePadMeshBuilder.IsPointCoveredBySurfacePad(bp, Layout.SurfacePads)) continue;
+
+            float gh = Terrain.HeightAt(bp);
+            float hx = entry.HalfExtents.X;
+            float hz = entry.HalfExtents.Y;
+            TerrainGrader.LocalAxesXZ(b.YawDeg, out Vector2 ax, out Vector2 az);
+            float minH = gh, maxH = gh;
+            foreach (Vector2 corner in new[]
+            {
+                bp + ax * hx + az * hz, bp - ax * hx + az * hz,
+                bp + ax * hx - az * hz, bp - ax * hx - az * hz,
+            })
+            {
+                float ch = Terrain.HeightAt(corner);
+                if (ch < minH) minH = ch;
+                if (ch > maxH) maxH = ch;
+            }
+
+            float maxAllowedDiff = MathF.Max(4.5f, maxFoot * 0.28f);
+            if (gh < 0.5f || (maxH - minH) > maxAllowedDiff)
+            {
+                untenable.Add(b);
+                continue;
+            }
+
+            // Follow the terrain smoothly in real time
+            b.Position = new Vec3Spec(b.Position.X, gh, b.Position.Z);
+            _anyBuildingMovedDuringStroke = true;
+            if (visRoot != null)
+            {
+                float visualLift = maxFoot >= 5f ? 0.04f : 0f;
+                var node = visRoot.GetNodeOrNull<Node3D>(b.Id);
+                if (node != null && GodotObject.IsInstanceValid(node))
+                    node.GlobalPosition = new Vector3(b.Position.X, gh + visualLift, b.Position.Z);
+            }
+        }
+
+        if (untenable.Count == 0) return;
+
+        if (_warnDestroyBuildings)
+        {
+            _brushingTerrain = false;
+            ConfirmDestructiveAction(
+                "BUILDING STABILITY WARNING",
+                $"Modifying terrain here made {untenable.Count} building(s) untenable (submerged or excessive slope) and will remove them. Proceed?",
+                () => RemoveUntenableBuildings(untenable));
+        }
+        else
+        {
+            RemoveUntenableBuildings(untenable);
+        }
+    }
+
+    private void RemoveUntenableBuildings(List<PlacedBuildingSpec> list)
+    {
+        if (list == null || list.Count == 0) return;
+        foreach (var b in list)
+            UndoStack.Execute(new RemoveBuildingCommand(b.Id, "Terrain Destroyed Building"), Layout);
+        ApplyLayoutLive(skipTerrainRegrade: true);
+        EmitStatus($"Removed {list.Count} untenable building(s) after terrain modification.");
+    }
+
+    private void ConfirmDestructiveAction(string title, string message, Action onConfirm)
+    {
+        if (!_warnDestroyBuildings)
+        {
+            onConfirm?.Invoke();
+            return;
+        }
+        if (_destroyWarnPopup == null)
+        {
+            _destroyWarnPopup = new PanelContainer
+            {
+                Name = "DestroyBuildingWarningPopup",
+                MouseFilter = MouseFilterEnum.Stop,
+                ZIndex = 90,
+            };
+            _destroyWarnPopup.SetAnchorsAndOffsetsPreset(LayoutPreset.Center);
+            _destroyWarnPopup.CustomMinimumSize = new Vector2(410, 165);
+            _destroyWarnPopup.AddThemeStyleboxOverride("panel", S.PanelBox(S.Hostile, S.PanelBgDeep, 6, 14));
+
+            var col = new VBoxContainer();
+            col.AddThemeConstantOverride("separation", 10);
+            _destroyWarnPopup.AddChild(col);
+
+            _destroyWarnTitleLbl = S.MakeLabel(title, 13, S.Hostile);
+            col.AddChild(_destroyWarnTitleLbl);
+            _destroyWarnLbl = S.MakeLabel("", 11, S.TextPrimary);
+            _destroyWarnLbl.AutowrapMode = TextServer.AutowrapMode.Word;
+            col.AddChild(_destroyWarnLbl);
+
+            _chkWarnDestroyModal = new CheckBox
+            {
+                Text = "Show confirmation before deleting buildings or stamps",
+                ButtonPressed = _warnDestroyBuildings,
+            };
+            _chkWarnDestroyModal.AddThemeFontSizeOverride("font_size", 11);
+            _chkWarnDestroyModal.Toggled += on =>
+            {
+                _warnDestroyBuildings = on;
+                if (_chkWarnDestroyPanel != null) _chkWarnDestroyPanel.SetPressedNoSignal(on);
+            };
+            col.AddChild(_chkWarnDestroyModal);
+
+            var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+            btnRow.AddThemeConstantOverride("separation", 8);
+            var btnCancel = S.MakeButton("CANCEL", S.TextMuted);
+            btnCancel.Pressed += () =>
+            {
+                _pendingConfirmAction = null;
+                _destroyWarnPopup.Visible = false;
+            };
+            var btnDestroy = S.MakeButton("CONFIRM DELETE", S.Hostile, primary: true);
+            btnDestroy.Pressed += () =>
+            {
+                var act = _pendingConfirmAction;
+                _pendingConfirmAction = null;
+                _destroyWarnPopup.Visible = false;
+                act?.Invoke();
+            };
+            btnRow.AddChild(btnCancel);
+            btnRow.AddChild(btnDestroy);
+            col.AddChild(btnRow);
+            AddChild(_destroyWarnPopup);
+        }
+
+        _pendingConfirmAction = onConfirm;
+        _destroyWarnTitleLbl.Text = title;
+        _destroyWarnLbl.Text = message;
+        _chkWarnDestroyModal.SetPressedNoSignal(_warnDestroyBuildings);
+        _destroyWarnPopup.Visible = true;
+    }
+
+    private void UpdateTerrainBrushCursor(Vector3 cursorWorld, Vector2 screenPos)
+    {
+        if (ActiveTool == null || ActiveTool.Kind != ToolKind.TerrainBrush) return;
+        EnsureGhostRoot();
+        if (_ghostRoot == null) return;
+
+        Func<Vector2, float> heightAt = Terrain?.Gen != null ? Terrain.HeightAt : TerrainWorld.SampleGroundHeight;
+        ClearGhostChildren();
+        _ghostLoadedAsset = "";
+
+        Vector2 c2 = new(cursorWorld.X, cursorWorld.Z);
+        var ring = TerrainBrushEngine.BuildBrushCursor(c2, BrushRadiusM, BrushHardness, heightAt, ActiveTool.AccentColor);
+        if (ring != null)
+            _ghostRoot.AddChild(ring);
+
+        string modeHint = ActiveTool.BrushKind == TerrainBrushKind.Ramp
+            ? (_brushingTerrain ? "DRAG TO RAMP END · RELEASE" : "DRAG START → END")
+            : (_brushingTerrain ? "SCULPTING..." : "HOLD LMB TO BRUSH · SHIFT+LMB AUTO-HOLD");
+        ShowTooltip($"{ActiveTool.Label.ToUpperInvariant()} · R={BrushRadiusM:0}m · {BrushStrength * 100f:0}% · {modeHint}", ActiveTool.AccentColor);
+        PositionTooltipNear(screenPos);
+    }
+
+    private void BeginTerrainBrushStroke(Vector3 hit, Vector2 screenPos)
+    {
+        if (ActiveTool == null || ActiveTool.Kind != ToolKind.TerrainBrush || Terrain?.Gen == null) return;
+        Vector2 p2 = new(hit.X, hit.Z);
+        float h = Terrain.HeightAt(p2);
+
+        _brushingTerrain = true;
+        _anyBuildingMovedDuringStroke = false;
+        _shiftHoldSec = 0f;
+        _shiftDabAccum = 0f;
+        _lastBrushDabXZ = p2;
+        _rampStartXZ = p2;
+        _activeTerrainStroke = new TerrainBrushStroke
+        {
+            Id = Layout.NextStrokeId(),
+            Kind = ActiveTool.BrushKind,
+            RadiusM = BrushRadiusM,
+            Strength = BrushStrength,
+            Hardness = BrushHardness,
+            TargetHeight = h,
+            PatternScaleM = BrushPatternScaleM,
+            TreeSpecies = _selectedTreeSpecies,
+        };
+        _activeTerrainStroke.Points.Add(p2);
+
+        if (ActiveTool.BrushKind != TerrainBrushKind.Ramp)
+            ApplyTerrainBrushDabLive(_activeTerrainStroke, p2);
+        UpdateTerrainBrushCursor(hit, screenPos);
+    }
+
+    private void ContinueTerrainBrushStroke(Vector3 hit)
+    {
+        if (!_brushingTerrain || _activeTerrainStroke == null || Terrain?.Gen == null) return;
+        if (_activeTerrainStroke.Kind == TerrainBrushKind.Ramp) return;
+
+        Vector2 p2 = new(hit.X, hit.Z);
+        float minStep = MathF.Max(BrushRadiusM * 0.22f, 3.0f);
+        if (p2.DistanceTo(_lastBrushDabXZ) < minStep) return;
+
+        _lastBrushDabXZ = p2;
+        _activeTerrainStroke.Points.Add(p2);
+        ApplyTerrainBrushDabLive(_activeTerrainStroke, p2);
+    }
+
+    private void EndTerrainBrushStroke(Vector3 endHit)
+    {
+        if (!_brushingTerrain || _activeTerrainStroke == null) return;
+        _brushingTerrain = false;
+        _shiftHoldSec = 0f;
+        _shiftDabAccum = 0f;
+
+        if (_activeTerrainStroke.Kind == TerrainBrushKind.Ramp && Terrain?.Gen != null)
+        {
+            Vector2 end2 = new(endHit.X, endHit.Z);
+            if (end2.DistanceTo(_rampStartXZ) >= 3f)
+            {
+                _activeTerrainStroke.Points.Add(end2);
+                TerrainBrushEngine.ApplyDab(
+                    Terrain,
+                    TerrainBrushKind.Ramp,
+                    end2,
+                    _activeTerrainStroke.RadiusM,
+                    _activeTerrainStroke.Strength,
+                    _activeTerrainStroke.Hardness,
+                    _activeTerrainStroke.TargetHeight,
+                    _activeTerrainStroke.PatternScaleM,
+                    prevCenterXZ: _rampStartXZ);
+                SyncBuildingsAfterTerrainEdit((_rampStartXZ + end2) * 0.5f, _rampStartXZ.DistanceTo(end2) * 0.5f + _activeTerrainStroke.RadiusM);
+            }
+        }
+
+        if (_activeTerrainStroke.Points.Count > 0 && _activeTerrainStroke.Kind != TerrainBrushKind.DeleteBrush)
+        {
+            var finished = _activeTerrainStroke;
+            UndoStack.Execute(new AddTerrainStrokeCommand(finished), Layout);
+            EmitStatus($"Applied {finished.Kind} brush ({finished.Points.Count} dabs, R={finished.RadiusM:0} m).");
+        }
+        if (_anyBuildingMovedDuringStroke)
+        {
+            _anyBuildingMovedDuringStroke = false;
+            ApplyLayoutLive(skipTerrainRegrade: true);
+        }
+        _activeTerrainStroke = null;
+    }
+
     private bool TryRaycastTerrain(Vector2 screenPos, out Vector3 hit)
     {
         hit = Vector3.Zero;
@@ -1179,9 +2060,17 @@ public partial class IslandMapEditorPanel : Control
         }
         if (bestBld != null)
         {
-            UndoStack.Execute(new RemoveBuildingCommand(bestBld), Layout);
-            ApplyLayoutLive();
-            EmitStatus($"Bulldozed building '{bestBld}'.");
+            string bId = bestBld;
+            _draggingBulldoze = false;
+            ConfirmDestructiveAction(
+                "CONFIRM DELETE BUILDING",
+                $"Delete building '{bId}'?",
+                () =>
+                {
+                    UndoStack.Execute(new RemoveBuildingCommand(bId), Layout);
+                    ApplyLayoutLive();
+                    EmitStatus($"Deleted building '{bId}'.");
+                });
             return;
         }
 
@@ -1225,6 +2114,10 @@ public partial class IslandMapEditorPanel : Control
                 return;
             }
         }
+
+        // Also clear any trees under the click point
+        Terrain?.ClearTreesInCircle(p2, 14f);
+        EmitStatus("Cleared trees / area.");
     }
 
     private void ApplyLayoutLive(bool skipTerrainRegrade = false)
@@ -1581,34 +2474,50 @@ public partial class IslandMapEditorPanel : Control
         rootCol.AddThemeConstantOverride("separation", 6);
         drawer.AddChild(rootCol);
 
-        // Header + 5 Clean Tabs (INFRA | SURFACES | BUILDINGS | NATURE | MILITARY)
-        var tabGrid = new GridContainer { Columns = 5 };
-        tabGrid.AddThemeConstantOverride("h_separation", 3);
-        (string Label, PaletteTab Tab)[] tabDefs =
+        // Header + 6 Clean Tabs (3x2 grid: INFRA | SURFACES | TERRAIN / BUILDINGS | NATURE | MILITARY)
+        var tabGrid = new GridContainer { Columns = 3 };
+        tabGrid.AddThemeConstantOverride("h_separation", 4);
+        tabGrid.AddThemeConstantOverride("v_separation", 4);
+        (string Label, PaletteTab Tab, string Tip)[] tabDefs =
         {
-            ("INFRA", PaletteTab.Infrastructure),
-            ("SURFACES", PaletteTab.Surfaces),
-            ("BUILDINGS", PaletteTab.Buildings),
-            ("NATURE", PaletteTab.Nature),
-            ("MILITARY", PaletteTab.Military),
+            ("INFRA", PaletteTab.Infrastructure, "Roads, power lines, security fences, gates, piers, runways & utilities."),
+            ("SURFACES", PaletteTab.Surfaces, "Placeable concrete, tarmac, gravel, and dirt foundation pads (unified 4 m tile grid)."),
+            ("TERRAIN", PaletteTab.Terrain, "Sculpt elevation, stamp patterns, paint terrain textures, paint trees, or sweep-delete."),
+            ("BUILDINGS", PaletteTab.Buildings, "Base HQs, barracks, hangars, depots, radar domes, shipyards & civilian buildings."),
+            ("NATURE", PaletteTab.Nature, "Lighthouses, channel buoys, harbor craft & coastal props."),
+            ("MILITARY", PaletteTab.Military, "Revetments, helipads, guard towers, checkpoints & reusable compound stamps."),
         };
         for (int i = 0; i < tabDefs.Length; i++)
         {
             var def = tabDefs[i];
             var btn = S.MakeButton(def.Label, S.Friendly, def.Tab == PaletteTab.Infrastructure);
             btn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            btn.CustomMinimumSize = new Vector2(0, 30);
+            btn.CustomMinimumSize = new Vector2(0, 26);
             btn.AddThemeFontSizeOverride("font_size", 10);
+            btn.TooltipText = def.Tip;
             btn.Pressed += () => SelectTab(def.Tab);
             _tabBtns[(int)def.Tab] = btn;
             tabGrid.AddChild(btn);
         }
         rootCol.AddChild(tabGrid);
 
+        // Terrain Sculpt & Paint Brush Controls (only visible when TERRAIN tab is active)
+        _terrainBrushPanel = new VBoxContainer { Visible = false };
+        _terrainBrushPanel.AddThemeConstantOverride("separation", 4);
+        BuildTerrainBrushSliders(_terrainBrushPanel);
+        rootCol.AddChild(_terrainBrushPanel);
+
         // Single Faction Filter Row per Tab (ALL / BLUE / RED / NEUTRAL)
         var factionRow = new HBoxContainer();
         factionRow.AddThemeConstantOverride("separation", 4);
         string[] facLabels = { "ALL", "BLUE (US)", "RED (PLAN)", "NEUTRAL" };
+        string[] facTips =
+        {
+            "Show all assets (new military placements default to Blue).",
+            "Filter & place assets belonging to Blue (US / Allied) forces.",
+            "Filter & place assets belonging to Red (PLAN / OpFor) forces.",
+            "Show & place neutral civilian/coastal structures.",
+        };
         Color[] facCols = { S.RouteCyan, S.Friendly, S.Hostile, S.Neutral };
         for (int i = 0; i < 4; i++)
         {
@@ -1617,6 +2526,7 @@ public partial class IslandMapEditorPanel : Control
             fb.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             fb.CustomMinimumSize = new Vector2(0, 24);
             fb.AddThemeFontSizeOverride("font_size", 10);
+            fb.TooltipText = facTips[i];
             fb.Pressed += () => SelectFaction((FactionFilter)idx);
             _factionBtns[i] = fb;
             factionRow.AddChild(fb);
@@ -1658,16 +2568,27 @@ public partial class IslandMapEditorPanel : Control
         strip.AddChild(stripRow);
 
         _btnSnap = MakeStripButton("SNAP", S.Friendly, () => { SnapEnabled = !SnapEnabled; RefreshToolbarState(); });
+        _btnSnap.TooltipText = "Snap buildings to grid, roads/fences to endpoints & gates, and surface pads to adjacent pads.";
         _btnCurb = MakeStripButton("CURB", S.Friendly, () => { CurbSnapEnabled = !CurbSnapEnabled; RefreshToolbarState(); });
+        _btnCurb.TooltipText = "Auto-align buildings flush along nearby road curbs.";
         _btnAngle = MakeStripButton("15°", S.RouteCyan, CycleAngleSnap);
+        _btnAngle.TooltipText = "Cycle rotation snap: FREE (smooth), 15° steps, or 90° steps (R / Shift+Wheel to rotate).";
         _btnCurveMode = MakeStripButton("STRAIGHT (C)", S.RouteCyan, ToggleCurveMode);
+        _btnCurveMode.TooltipText = "Toggle Straight vs. Curved Bézier mode for roads, fences, breakwaters & piers (shortcut: C).";
         _btnFlip = MakeStripButton("FLIP (F)", S.Unknown, ToggleFlipSide);
+        _btnFlip.TooltipText = "Flip orientation of directional pieces like quay walls or fences (shortcut: F).";
         _btnFlatten = MakeStripButton("FLATTEN", S.HealthGood, () => { AutoFlattenEnabled = !AutoFlattenEnabled; RefreshToolbarState(); });
-        _btnBulldoze = MakeStripButton("BULLDOZE", S.Hostile, ToggleBulldoze);
+        _btnFlatten.TooltipText = "Automatically grade a smooth flat pad under newly placed buildings and surface foundations.";
+        _btnBulldoze = MakeStripButton("DELETE", S.Hostile, ToggleBulldoze);
+        _btnBulldoze.TooltipText = "Click to delete buildings, roads, fences, pads or trees; hold LMB to sweep-delete in a radius.";
         _btnUndo = MakeStripButton("UNDO (Ctrl+Z)", S.TextPrimary, PerformUndo);
+        _btnUndo.TooltipText = "Undo the last placement, deletion, or terrain brush stroke (Ctrl+Z).";
         _btnRedo = MakeStripButton("REDO (Ctrl+Y)", S.TextPrimary, PerformRedo);
-        var btnSaveStamp = MakeStripButton("SAVE STAMP", S.Unknown, () => SaveCurrentAsStamp());
+        _btnRedo.TooltipText = "Redo the previously undone action (Ctrl+Y).";
+        var btnSaveStamp = MakeStripButton("SAVE STAMP", S.Unknown, StartStampSelectTool);
+        btnSaveStamp.TooltipText = "Drag a selection box over buildings & roads to name and save them as a reusable stamp in MILITARY.";
         var btnSaveLayout = MakeStripButton("SAVE LAYOUT", S.HealthGood, () => SaveLayout(), primary: true);
+        btnSaveLayout.TooltipText = "Save this entire island layout (buildings, roads, surfaces & terrain edits) to JSON.";
 
         foreach (var b in new[] { _btnSnap, _btnCurb, _btnAngle, _btnCurveMode, _btnFlip, _btnFlatten, _btnBulldoze, _btnUndo, _btnRedo, btnSaveStamp, btnSaveLayout })
             stripRow.AddChild(b);
@@ -1712,10 +2633,17 @@ public partial class IslandMapEditorPanel : Control
         BuildingCard.DeleteBuildingRequested += b =>
         {
             if (b == null) return;
-            UndoStack.Execute(new RemoveBuildingCommand(b.Id), Layout);
-            ApplyLayoutLive();
-            BuildingCard.HideCard();
-            EmitStatus($"Deleted {IslandAssetCatalog.Resolve(b.AssetPath).DisplayName}.");
+            string name = IslandAssetCatalog.Resolve(b.AssetPath).DisplayName;
+            ConfirmDestructiveAction(
+                "CONFIRM DELETE BUILDING",
+                $"Delete '{name}'?",
+                () =>
+                {
+                    UndoStack.Execute(new RemoveBuildingCommand(b.Id), Layout);
+                    ApplyLayoutLive();
+                    BuildingCard.HideCard();
+                    EmitStatus($"Deleted {name}.");
+                });
         };
         AddChild(BuildingCard);
     }
@@ -2143,7 +3071,7 @@ public partial class IslandMapEditorPanel : Control
         {
             if (it.Tab != ActiveTab) return false;
             if (ActiveFaction == FactionFilter.Neutral)
-                return it.IsNeutralOnly || it.Tab == PaletteTab.Nature || it.Kind is ToolKind.Network or ToolKind.SurfacePad;
+                return it.IsNeutralOnly || it.Tab is PaletteTab.Nature or PaletteTab.Terrain || it.Kind is ToolKind.Network or ToolKind.SurfacePad or ToolKind.TerrainBrush;
             if (ActiveFaction is FactionFilter.Blue or FactionFilter.Red)
                 return !it.IsNeutralOnly;
             return true;
@@ -2158,7 +3086,7 @@ public partial class IslandMapEditorPanel : Control
             {
                 CustomMinimumSize = new Vector2(96, 108),
                 FocusMode = FocusModeEnum.None,
-                TooltipText = item.Label,
+                TooltipText = GetItemTooltip(item),
             };
             bool selected = ActiveTool != null && string.Equals(ActiveTool.Id, item.Id, StringComparison.OrdinalIgnoreCase);
             cardBtn.AddThemeStyleboxOverride("normal", S.ButtonBox(selected ? S.HealthGood : S.PanelBorder, selected));
@@ -2200,6 +3128,45 @@ public partial class IslandMapEditorPanel : Control
 
             var captured = item;
             cardBtn.Pressed += () => SelectTool(captured);
+
+            // Allow one-click deletion of custom user-saved stamps
+            if (item.Kind == ToolKind.Stamp && CompoundStamps.IsUserStamp(item.StampId))
+            {
+                var delBtn = new Button
+                {
+                    Text = "×",
+                    FocusMode = FocusModeEnum.None,
+                    TooltipText = $"Delete custom stamp '{item.Label}'",
+                    CustomMinimumSize = new Vector2(18, 18),
+                };
+                delBtn.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
+                delBtn.OffsetLeft = -20;
+                delBtn.OffsetTop = 2;
+                delBtn.OffsetRight = -2;
+                delBtn.OffsetBottom = 20;
+                delBtn.AddThemeStyleboxOverride("normal", S.ButtonBox(S.Hostile, true));
+                delBtn.AddThemeFontSizeOverride("font_size", 11);
+                string sid = item.StampId;
+                string slbl = item.Label;
+                delBtn.Pressed += () =>
+                {
+                    ConfirmDestructiveAction(
+                        "CONFIRM DELETE STAMP",
+                        $"Permanently delete custom stamp '{slbl}'?",
+                        () =>
+                        {
+                            if (CompoundStamps.DeleteUserStamp(sid))
+                            {
+                                if (ActiveTool?.StampId == sid) DropTool();
+                                BuildPaletteCatalog();
+                                RebuildCardGrid();
+                                EmitStatus($"Deleted custom stamp '{slbl}'.");
+                            }
+                        });
+                };
+                cardBtn.AddChild(delBtn);
+            }
+
             _cardGrid.AddChild(cardBtn);
             _cardButtons[item.Id] = cardBtn;
             _cardThumbRects[item.Id] = thumb;
@@ -2235,7 +3202,13 @@ public partial class IslandMapEditorPanel : Control
     private void PositionTooltipNear(Vector2 mousePos)
     {
         if (_tooltipPanel == null || !_tooltipPanel.Visible) return;
-        _tooltipPanel.Position = mousePos + new Vector2(18f, 16f);
+        Vector2 sz = _tooltipPanel.GetCombinedMinimumSize();
+        float tipW = MathF.Max(MathF.Max(_tooltipPanel.Size.X, sz.X), 120f);
+        float tipH = MathF.Max(MathF.Max(_tooltipPanel.Size.Y, sz.Y), 26f);
+        Vector2 vp = GetViewportRect().Size;
+        float x = Mathf.Clamp(mousePos.X + 18f, 8f, MathF.Max(8f, vp.X - tipW - 8f));
+        float y = Mathf.Clamp(mousePos.Y - tipH - 12f, 8f, MathF.Max(8f, vp.Y - tipH - 8f));
+        _tooltipPanel.Position = new Vector2(x, y);
     }
 
     private void EmitStatus(string msg)
@@ -2395,6 +3368,13 @@ public partial class IslandMapEditorPanel : Control
                 for (int x = 2; x < ThumbnailSizePx - 2; x++) img.SetPixel(x, y, grid);
         }
 
+        // Draw descriptive shape icons for Terrain Sculpt, Pattern, Paint, Tree, and Delete brushes
+        if (key != null && key.StartsWith("ter_", StringComparison.OrdinalIgnoreCase))
+        {
+            DrawTerrainBrushIcon(img, key, fill, Colors.White);
+            return ImageTexture.CreateFromImage(img);
+        }
+
         // Draw deterministic isometric icon block representing the asset silhouette
         uint hash = SiteAssetHooks.StableHash(key ?? "asset");
         int w = 22 + (int)(hash % 24);
@@ -2406,6 +3386,186 @@ public partial class IslandMapEditorPanel : Control
             img.SetPixel(x, y, (x == x0 || y == y0 || x == x0 + w - 1 || y == y0 + h - 1) ? Colors.White : fill);
 
         return ImageTexture.CreateFromImage(img);
+    }
+
+    private static void DrawTerrainBrushIcon(Image img, string key, Color fill, Color hi)
+    {
+        int s = ThumbnailSizePx;
+        Color dim = new(fill.R * 0.45f, fill.G * 0.45f, fill.B * 0.45f, 1f);
+
+        void Plot(int x, int y, Color c)
+        {
+            if (x >= 2 && x < s - 2 && y >= 2 && y < s - 2)
+                img.SetPixel(x, y, c);
+        }
+        void FillUnder(Func<int, int> yOfX)
+        {
+            for (int x = 8; x < s - 8; x++)
+            {
+                int topY = Math.Clamp(yOfX(x), 12, s - 12);
+                for (int y = topY; y < s - 10; y++)
+                    Plot(x, y, y <= topY + 2 ? hi : (y <= topY + 6 ? fill : dim));
+            }
+        }
+        void DrawArrow(int cx, int cy, bool up)
+        {
+            int dir = up ? -1 : 1;
+            for (int i = 0; i < 16; i++)
+            {
+                int y = cy + dir * i;
+                Plot(cx, y, hi); Plot(cx - 1, y, hi); Plot(cx + 1, y, hi);
+            }
+            int tipY = cy + dir * 16;
+            for (int d = 0; d <= 7; d++)
+            {
+                int y = tipY - dir * d;
+                for (int dx = -d; dx <= d; dx++)
+                    Plot(cx + dx, y, hi);
+            }
+        }
+        void DrawCircle(int cx, int cy, int r, Color c, bool filled)
+        {
+            for (int y = cy - r; y <= cy + r; y++)
+            for (int x = cx - r; x <= cx + r; x++)
+            {
+                int d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+                if (filled ? d2 <= r * r : (d2 <= r * r && d2 >= (r - 2) * (r - 2)))
+                    Plot(x, y, c);
+            }
+        }
+
+        switch (key.ToLowerInvariant())
+        {
+            case "ter_raise":
+                FillUnder(x => { float t = (x - s * 0.5f) / 24f; return (int)(62 - 26f * MathF.Exp(-t * t * 1.4f)); });
+                DrawArrow(s / 2, 32, up: true);
+                break;
+            case "ter_lower":
+                FillUnder(x => { float t = (x - s * 0.5f) / 22f; return (int)(38 + 24f * MathF.Exp(-t * t * 1.5f)); });
+                DrawArrow(s / 2, 16, up: false);
+                break;
+            case "ter_smooth":
+                FillUnder(x => (int)(46 + 10f * MathF.Sin((x - 8) / 14f)));
+                break;
+            case "ter_flatten":
+                FillUnder(x => { float d = MathF.Abs(x - s * 0.5f); return d < 18f ? 42 : (int)(42 + (d - 18f) * 1.1f); });
+                for (int x = 16; x < s - 16; x++) { Plot(x, 34, hi); Plot(x, 35, hi); }
+                break;
+            case "ter_ramp":
+                FillUnder(x => (int)Mathf.Lerp(64f, 22f, (x - 8f) / (s - 16f)));
+                break;
+            case "ter_ripples":
+                DrawCircle(s / 2, s / 2, 28, fill, false);
+                DrawCircle(s / 2, s / 2, 19, hi, false);
+                DrawCircle(s / 2, s / 2, 10, fill, false);
+                DrawCircle(s / 2, s / 2, 3, hi, true);
+                break;
+            case "ter_ridges":
+                FillUnder(x =>
+                {
+                    float u = (x - 8f) / (s - 16f);
+                    float p1 = MathF.Max(0f, 1f - MathF.Abs(u - 0.30f) * 3.8f);
+                    float p2 = MathF.Max(0f, 1f - MathF.Abs(u - 0.68f) * 3.4f);
+                    return (int)(64 - MathF.Max(p1, p2) * 42f);
+                });
+                break;
+            case "ter_terraces":
+                FillUnder(x =>
+                {
+                    int step = (x - 8) / 16;
+                    return 62 - step * 11;
+                });
+                break;
+            case "ter_noise":
+                FillUnder(x => (int)(48 - 14f * MathF.Sin(x * 0.25f) - 9f * MathF.Cos(x * 0.63f) - 5f * MathF.Sin(x * 1.1f)));
+                break;
+            case "ter_crater":
+                FillUnder(x =>
+                {
+                    float nd = MathF.Abs(x - s * 0.5f) / 26f;
+                    if (nd < 0.62f) return (int)(48 + MathF.Cos(nd / 0.62f * MathF.PI * 0.5f) * 16f);
+                    if (nd < 1.0f) return (int)(48 - MathF.Sin((nd - 0.62f) / 0.38f * MathF.PI) * 14f);
+                    return 48;
+                });
+                break;
+            case "ter_paint_trees":
+                void DrawPine(int cx, int baseY, int h, int w)
+                {
+                    for (int dy = 0; dy < 8; dy++) { Plot(cx, baseY - dy, new Color(0.45f, 0.30f, 0.18f)); Plot(cx + 1, baseY - dy, new Color(0.45f, 0.30f, 0.18f)); }
+                    for (int row = 0; row < h; row++)
+                    {
+                        int halfW = Math.Max(1, (int)(w * (1f - row / (float)h)));
+                        int y = baseY - 6 - row;
+                        for (int dx = -halfW; dx <= halfW; dx++)
+                            Plot(cx + dx, y, row % 4 == 0 ? hi : fill);
+                    }
+                }
+                DrawPine(26, 62, 28, 12);
+                DrawPine(54, 62, 26, 11);
+                DrawPine(40, 66, 36, 15);
+                break;
+            case "ter_delete_brush":
+                DrawCircle(s / 2, s / 2, 26, fill, false);
+                for (int i = -16; i <= 16; i++)
+                {
+                    for (int t = -2; t <= 2; t++)
+                    {
+                        Plot(s / 2 + i + t, s / 2 + i, hi);
+                        Plot(s / 2 + i + t, s / 2 - i, hi);
+                    }
+                }
+                break;
+            default:
+                // Texture paint swatch circle + subtle stipple + border
+                DrawCircle(s / 2, s / 2, 24, fill, true);
+                DrawCircle(s / 2, s / 2, 25, hi, false);
+                if (key.Contains("erase", StringComparison.OrdinalIgnoreCase))
+                {
+                    for (int i = -14; i <= 14; i++)
+                    {
+                        Plot(s / 2 + i, s / 2 - i, hi);
+                        Plot(s / 2 + i + 1, s / 2 - i, hi);
+                    }
+                }
+                break;
+        }
+    }
+
+    private static string GetItemTooltip(PaletteItem item)
+    {
+        if (item == null) return "";
+        if (item.Kind == ToolKind.TerrainBrush)
+        {
+            return item.BrushKind switch
+            {
+                TerrainBrushKind.Raise => "Raise terrain height (hold Shift+LMB to auto-raise in place).",
+                TerrainBrushKind.Lower => "Lower terrain height to carve valleys, lakes, or harbors (Shift+LMB to hold).",
+                TerrainBrushKind.Smooth => "Smooth out jagged slopes and rough ridges.",
+                TerrainBrushKind.Flatten => "Level terrain smoothly to the elevation clicked on press.",
+                TerrainBrushKind.Ramp => "Drag from start elevation to end elevation to grade a smooth ramp.",
+                TerrainBrushKind.Ripples => "Stamp concentric wave/dune ripples (uses Pattern Scale slider).",
+                TerrainBrushKind.Ridges => "Sculpt sharp mountain ridges and crests.",
+                TerrainBrushKind.Terraces => "Step terrain into tiered plateau terraces.",
+                TerrainBrushKind.NoiseErode => "Add organic craggy hillside roughness and erosion.",
+                TerrainBrushKind.Crater => "Stamp an impact or volcanic crater with a raised rim.",
+                TerrainBrushKind.PaintGrass => "Paint lush green meadow grass onto the terrain.",
+                TerrainBrushKind.PaintDry => "Paint dry golden meadow / scrub grass.",
+                TerrainBrushKind.PaintDirt => "Paint compacted dirt / gravel ground texture.",
+                TerrainBrushKind.PaintSand => "Paint coastal beach sand texture.",
+                TerrainBrushKind.PaintRock => "Paint exposed grey-brown cliff rock texture.",
+                TerrainBrushKind.PaintErase => "Erase painted texture overrides back to natural island terrain.",
+                TerrainBrushKind.PaintTrees => "Paint live trees using the selected Species dropdown & Intensity density.",
+                TerrainBrushKind.DeleteBrush => "Hold LMB to sweep-delete trees, buildings, roads, fences & surface pads.",
+                _ => item.Label,
+            };
+        }
+        if (item.Kind == ToolKind.SurfacePad)
+            return $"{item.Label}: Click two corners to lay a unified 4 m tile foundation pad (R / Shift+Wheel to rotate).";
+        if (item.Kind == ToolKind.Network)
+            return $"{item.Label}: Click to start & chain segments (C toggles Straight/Curved, F flips, Right-click ends).";
+        if (item.Kind == ToolKind.Stamp)
+            return $"{item.Label}: One-click reusable compound prefab stamp (R / Shift+Wheel to rotate).";
+        return $"{item.Label}: Click to place (R / Shift+Wheel to rotate, Right-click to cancel).";
     }
 
     private static string ResolvePreviewAssetPath(PaletteItem item)
@@ -2490,6 +3650,32 @@ public partial class IslandMapEditorPanel : Control
         Surface("surf_tarmac", "Base Tarmac", SurfacePadKind.BaseTarmac, "road_asphalt_straight_20m", S.Friendly);
         Surface("surf_gravel", "Gravel Yard", SurfacePadKind.CompactedGravel, "road_dirt_straight_20m", S.Unknown);
         Surface("surf_dirt", "Hardpack Dirt", SurfacePadKind.HardpackDirt, "road_dirt_straight_20m", S.Neutral);
+
+        // --- TAB 5: TERRAIN SCULPT, PATTERNS & TEXTURE PAINT ---
+        void Brush(string id, string label, TerrainBrushKind kind, Color accent)
+            => _items.Add(new PaletteItem
+            {
+                Id = id, Label = label, Tab = PaletteTab.Terrain, Kind = ToolKind.TerrainBrush,
+                BrushKind = kind, AccentColor = accent,
+            });
+        Brush("ter_raise", "Raise", TerrainBrushKind.Raise, S.HealthGood);
+        Brush("ter_lower", "Lower", TerrainBrushKind.Lower, S.Hostile);
+        Brush("ter_smooth", "Smooth", TerrainBrushKind.Smooth, S.RouteCyan);
+        Brush("ter_flatten", "Flatten", TerrainBrushKind.Flatten, S.Friendly);
+        Brush("ter_ramp", "Ramp / Slope", TerrainBrushKind.Ramp, S.Unknown);
+        Brush("ter_ripples", "Ripples", TerrainBrushKind.Ripples, S.RouteCyan);
+        Brush("ter_ridges", "Ridges", TerrainBrushKind.Ridges, S.Unknown);
+        Brush("ter_terraces", "Terraces", TerrainBrushKind.Terraces, S.Friendly);
+        Brush("ter_noise", "Noise / Erode", TerrainBrushKind.NoiseErode, S.Neutral);
+        Brush("ter_crater", "Crater", TerrainBrushKind.Crater, S.Hostile);
+        Brush("ter_p_grass", "Paint Grass", TerrainBrushKind.PaintGrass, S.HealthGood);
+        Brush("ter_p_dry", "Paint Dry", TerrainBrushKind.PaintDry, S.Unknown);
+        Brush("ter_p_dirt", "Paint Dirt", TerrainBrushKind.PaintDirt, new Color(0.72f, 0.52f, 0.32f));
+        Brush("ter_p_sand", "Paint Sand", TerrainBrushKind.PaintSand, new Color(0.92f, 0.84f, 0.56f));
+        Brush("ter_p_rock", "Paint Rock", TerrainBrushKind.PaintRock, new Color(0.65f, 0.68f, 0.72f));
+        Brush("ter_p_erase", "Erase Paint", TerrainBrushKind.PaintErase, S.TextMuted);
+        Brush("ter_paint_trees", "Paint Trees", TerrainBrushKind.PaintTrees, new Color(0.24f, 0.76f, 0.34f));
+        Brush("ter_delete_brush", "Delete Brush", TerrainBrushKind.DeleteBrush, S.Hostile);
 
         // --- TAB 1: BUILDINGS ---
         Asset("bld_hq", "Command HQ", PaletteTab.Buildings, "military_hq", S.Friendly);

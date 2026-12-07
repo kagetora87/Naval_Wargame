@@ -500,6 +500,44 @@ public sealed class RemoveSurfacePadCommand : ILayoutCommand
     }
 }
 
+/// <summary>Adds a recorded terrain sculpt or texture-paint stroke.</summary>
+public sealed class AddTerrainStrokeCommand : ILayoutCommand
+{
+    private readonly TerrainBrushStroke _stroke;
+    public string Description { get; }
+
+    public AddTerrainStrokeCommand(TerrainBrushStroke stroke)
+    {
+        _stroke = stroke?.Clone() ?? throw new ArgumentNullException(nameof(stroke));
+        Description = $"Terrain {_stroke.Kind}";
+    }
+
+    public void Execute(IslandLayoutDefinition layout)
+    {
+        if (layout == null) return;
+        if (string.IsNullOrWhiteSpace(_stroke.Id))
+            _stroke.Id = layout.NextStrokeId();
+        RemoveStrokeById(layout, _stroke.Id);
+        layout.TerrainStrokes.Add(_stroke.Clone());
+    }
+
+    public void Undo(IslandLayoutDefinition layout)
+    {
+        if (layout == null) return;
+        RemoveStrokeById(layout, _stroke.Id);
+    }
+
+    internal static void RemoveStrokeById(IslandLayoutDefinition layout, string id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return;
+        for (int i = layout.TerrainStrokes.Count - 1; i >= 0; i--)
+        {
+            if (string.Equals(layout.TerrainStrokes[i]?.Id, id, StringComparison.OrdinalIgnoreCase))
+                layout.TerrainStrokes.RemoveAt(i);
+        }
+    }
+}
+
 public sealed class LayoutUndoStack
 {
     private readonly List<ILayoutCommand> _undo = new();

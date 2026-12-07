@@ -82,6 +82,9 @@ public partial class TerrainWorld : Node3D
     public ImageTexture ShoreTexture;    // RF, metres to nearest land
     public ImageTexture NormalTexture;   // RGBA8: normal.xz, flow, deposit
     public ImageTexture MaskTexture;     // RGBA8: road, flat, forest, cliff
+    public const int PaintResolution = 1024;
+    public ImageTexture PaintTexture;    // RGBA8: painted Grass, Dirt, Sand, Rock overrides
+    public ImageTexture PaintDryTexture; // R8: painted Dry Meadow override
     public float[] Shore;
     public TerrainLod Lod;
     public Forest Forest;
@@ -94,6 +97,9 @@ public partial class TerrainWorld : Node3D
     private Image _heightImg;
     private Image _normalImg;
     private Image _maskImg;
+    private Image _shoreImg;
+    private Image _paintImg;
+    private Image _paintDryImg;
 
     public float WorldSize => TerrainGenerator.WorldSize;
     public int Resolution => TerrainGenerator.Res;
@@ -155,6 +161,84 @@ public partial class TerrainWorld : Node3D
     public void ClearTreesInObb(Vector2 center, Vector2 halfExtents, float yawDeg) =>
         Forest?.ClearTreesInObb(center, halfExtents, yawDeg);
 
+    /// <summary>Hides forest trees inside a circular brush (used by Delete Brush).</summary>
+    public void ClearTreesInCircle(Vector2 center, float radiusM) =>
+        Forest?.ClearTreesInCircle(center, radiusM);
+
+    /// <summary>Updates tree elevations/normals after terrain sculpting and removes submerged or extreme-cliff trees.</summary>
+    public void SyncTreesToTerrainInCircle(Vector2 center, float radiusM) =>
+        Forest?.SyncTreesToTerrainInCircle(center, radiusM);
+
+    /// <summary>Paints new trees into the forest using the active species, density, and brush falloff.</summary>
+    public void PaintTreesInCircle(Vector2 center, float radiusM, float strength, float hardness, int speciesFilter) =>
+        Forest?.PaintTreesInCircle(center, radiusM, strength, hardness, speciesFilter);
+
+    /// <summary>Lazily initializes the editable 1024×1024 terrain texture-paint splat layers.</summary>
+    public void EnsurePaintLayers()
+    {
+        if (_paintImg != null && _paintDryImg != null && PaintTexture != null && PaintDryTexture != null)
+            return;
+        _paintImg = Image.CreateEmpty(PaintResolution, PaintResolution, false, Image.Format.Rgba8);
+        _paintImg.Fill(new Color(0f, 0f, 0f, 0f));
+        PaintTexture = ImageTexture.CreateFromImage(_paintImg);
+
+        _paintDryImg = Image.CreateEmpty(PaintResolution, PaintResolution, false, Image.Format.R8);
+        _paintDryImg.Fill(new Color(0f, 0f, 0f, 0f));
+        PaintDryTexture = ImageTexture.CreateFromImage(_paintDryImg);
+
+        if (Material != null)
+        {
+            Material.SetShaderParameter("paint_tex", PaintTexture);
+            Material.SetShaderParameter("paint_dry_tex", PaintDryTexture);
+        }
+    }
+
+    /// <summary>Clears all editor texture-paint overrides back to natural procedural terrain.</summary>
+    public void ResetPaintLayers()
+    {
+        if (_paintImg == null || _paintDryImg == null) return;
+        _paintImg.Fill(new Color(0f, 0f, 0f, 0f));
+        _paintDryImg.Fill(new Color(0f, 0f, 0f, 0f));
+        UploadPaintTextures();
+    }
+
+    /// <summary>Blends a single paint brush texel into the editable splat layers.</summary>
+    public void BlendPaintTexel(int x, int z, float tGrass, float tDirt, float tSand, float tRock, float tDry, float alpha, bool erase)
+    {
+        if (_paintImg == null || _paintDryImg == null) return;
+        Color c = _paintImg.GetPixel(x, z);
+        float d = _paintDryImg.GetPixel(x, z).R;
+        if (erase)
+        {
+            float k = 1f - alpha;
+            _paintImg.SetPixel(x, z, new Color(c.R * k, c.G * k, c.B * k, c.A * k));
+            _paintDryImg.SetPixel(x, z, new Color(d * k, 0f, 0f, 1f));
+        }
+        else
+        {
+            _paintImg.SetPixel(x, z, new Color(
+                Mathf.Lerp(c.R, tGrass, alpha),
+                Mathf.Lerp(c.G, tDirt, alpha),
+                Mathf.Lerp(c.B, tSand, alpha),
+                Mathf.Lerp(c.A, tRock, alpha)));
+            _paintDryImg.SetPixel(x, z, new Color(Mathf.Lerp(d, tDry, alpha), 0f, 0f, 1f));
+        }
+    }
+
+    /// <summary>Uploads modified paint splat layers to GPU textures.</summary>
+    public void UploadPaintTextures()
+    {
+        if (_paintImg != null && PaintTexture != null)
+            PaintTexture.Update(_paintImg);
+        if (_paintDryImg != null && PaintDryTexture != null)
+            PaintDryTexture.Update(_paintDryImg);
+        if (Material != null && PaintTexture != null && PaintDryTexture != null)
+        {
+            Material.SetShaderParameter("paint_tex", PaintTexture);
+            Material.SetShaderParameter("paint_dry_tex", PaintDryTexture);
+        }
+    }
+
     /// <summary>
     /// Fast incremental local height/normal/mask/LOD update for a single newly graded pad rect [x0..x1, z0..z1],
     /// avoiding full 16M-texel texture &amp; shore-distance rebuilds during live placement.
@@ -176,6 +260,7 @@ public partial class TerrainWorld : Node3D
         int rz0 = Math.Clamp(z0 - 1, 0, n - 1);
         int rz1 = Math.Clamp(z1 + 1, 0, n - 1);
 
+        bool touchesWater = false;
         for (int z = rz0; z <= rz1; z++)
         {
             int zu = Math.Max(z - 1, 0), zd = Math.Min(z + 1, n - 1);
@@ -186,6 +271,9 @@ public partial class TerrainWorld : Node3D
                 float dx = (h[z * n + xr] - h[z * n + xl]) / ((xr - xl) * cell);
                 float dz = (h[zd * n + x] - h[zu * n + x]) / ((zd - zu) * cell);
                 var v = new Vector3(-dx, 1f, -dz).Normalized();
+
+                if (h[i] <= 1.5f || (Shore != null && Shore[i] > 0.01f && h[i] > 0f))
+                    touchesWater = true;
 
                 _heightImg.SetPixel(x, z, new Color(h[i], 0f, 0f, 1f));
                 _normalImg.SetPixel(x, z, new Color(v.X * 0.5f + 0.5f, v.Z * 0.5f + 0.5f, Gen.Flow[i], Gen.Deposit[i]));
@@ -199,6 +287,82 @@ public partial class TerrainWorld : Node3D
         NormalTexture.Update(_normalImg);
         MaskTexture.Update(_maskImg);
         Lod?.RebuildMinMaxRegion(rx0, rz0, rx1, rz1);
+        if (touchesWater)
+            UpdateShoreDistanceRegion(rx0, rz0, rx1, rz1);
+    }
+
+    /// <summary>
+    /// Incrementally updates <see cref="Shore"/> and <see cref="ShoreTexture"/> around edited coastlines
+    /// or newly carved lakes/harbors so ocean depth coloring and surf foam stay accurate live.
+    /// </summary>
+    private void UpdateShoreDistanceRegion(int x0, int z0, int x1, int z1)
+    {
+        if (Shore == null || _shoreImg == null || ShoreTexture == null || Gen?.Heights == null) return;
+        int n = Resolution;
+        float px = WorldSize / n;
+        const int pad = 28;
+        int sx0 = Math.Clamp(x0 - pad, 0, n - 1);
+        int sx1 = Math.Clamp(x1 + pad, 0, n - 1);
+        int sz0 = Math.Clamp(z0 - pad, 0, n - 1);
+        int sz1 = Math.Clamp(z1 + pad, 0, n - 1);
+        int w = sx1 - sx0 + 1;
+        int h = sz1 - sz0 + 1;
+        float[] hh = Gen.Heights;
+        var local = new float[w * h];
+        const float big = 10000f;
+        const float a = 1f, b = 1.4142f;
+
+        for (int z = 0; z < h; z++)
+        for (int x = 0; x < w; x++)
+        {
+            int gx = sx0 + x, gz = sz0 + z;
+            int gi = gz * n + gx;
+            bool onBorder = (x == 0 && sx0 > 0) || (x == w - 1 && sx1 < n - 1) || (z == 0 && sz0 > 0) || (z == h - 1 && sz1 < n - 1);
+            if (hh[gi] > 0f) local[z * w + x] = 0f;
+            else if (onBorder) local[z * w + x] = Shore[gi] / px;
+            else local[z * w + x] = big;
+        }
+
+        for (int z = 0; z < h; z++)
+        for (int x = 0; x < w; x++)
+        {
+            int li = z * w + x;
+            float v = local[li];
+            if (v == 0f) continue;
+            if (x > 0) v = MathF.Min(v, local[li - 1] + a);
+            if (z > 0)
+            {
+                v = MathF.Min(v, local[li - w] + a);
+                if (x > 0) v = MathF.Min(v, local[li - w - 1] + b);
+                if (x < w - 1) v = MathF.Min(v, local[li - w + 1] + b);
+            }
+            local[li] = v;
+        }
+        for (int z = h - 1; z >= 0; z--)
+        for (int x = w - 1; x >= 0; x--)
+        {
+            int li = z * w + x;
+            float v = local[li];
+            if (v == 0f) continue;
+            if (x < w - 1) v = MathF.Min(v, local[li + 1] + a);
+            if (z < h - 1)
+            {
+                v = MathF.Min(v, local[li + w] + a);
+                if (x < w - 1) v = MathF.Min(v, local[li + w + 1] + b);
+                if (x > 0) v = MathF.Min(v, local[li + w - 1] + b);
+            }
+            local[li] = v;
+        }
+
+        for (int z = 0; z < h; z++)
+        for (int x = 0; x < w; x++)
+        {
+            int gx = sx0 + x, gz = sz0 + z;
+            float distM = MathF.Min(local[z * w + x] * px, 10000f);
+            Shore[gz * n + gx] = distM;
+            _shoreImg.SetPixel(gx, gz, new Color(distM, 0f, 0f, 1f));
+        }
+        ShoreTexture.Update(_shoreImg);
     }
 
     /// <summary>Map seed: `-- --seed=N`, else env MAP_SEED, else 11.</summary>
@@ -299,7 +463,8 @@ public partial class TerrainWorld : Node3D
         float[] h = Gen.Heights;
         var hImg = Image.CreateFromData(n, n, false, Image.Format.Rf, ToBytes(h));
         _heightImg = hImg;
-        HeightTexture = ImageTexture.CreateFromImage(hImg);
+        if (HeightTexture != null) HeightTexture.Update(hImg);
+        else HeightTexture = ImageTexture.CreateFromImage(hImg);
 
         var nrm = new byte[n * n * 4];
         var mask = new byte[n * n * 4];
@@ -335,10 +500,12 @@ public partial class TerrainWorld : Node3D
         });
         var nImg = Image.CreateFromData(n, n, false, Image.Format.Rgba8, nrm);
         _normalImg = nImg;
-        NormalTexture = ImageTexture.CreateFromImage(nImg);
+        if (NormalTexture != null) NormalTexture.Update(nImg);
+        else NormalTexture = ImageTexture.CreateFromImage(nImg);
         var mImg = Image.CreateFromData(n, n, false, Image.Format.Rgba8, mask);
         _maskImg = mImg;
-        MaskTexture = ImageTexture.CreateFromImage(mImg);
+        if (MaskTexture != null) MaskTexture.Update(mImg);
+        else MaskTexture = ImageTexture.CreateFromImage(mImg);
         ForestMask = mask;
         BuildShoreDistance();
     }
@@ -386,7 +553,11 @@ public partial class TerrainWorld : Node3D
         }
         for (int i = 0; i < n * n; i++) d[i] = MathF.Min(d[i] * px, 10000f);
         Shore = d;
-        ShoreTexture = ImageTexture.CreateFromImage(Image.CreateFromData(n, n, false, Image.Format.Rf, ToBytes(d)));
+        _shoreImg = Image.CreateFromData(n, n, false, Image.Format.Rf, ToBytes(d));
+        if (ShoreTexture != null)
+            ShoreTexture.Update(_shoreImg);
+        else
+            ShoreTexture = ImageTexture.CreateFromImage(_shoreImg);
     }
 
     // --- scene --------------------------------------------------------------------------------
@@ -397,6 +568,9 @@ public partial class TerrainWorld : Node3D
         Material.SetShaderParameter("height_tex", HeightTexture);
         Material.SetShaderParameter("normal_tex", NormalTexture);
         Material.SetShaderParameter("mask_tex", MaskTexture);
+        EnsurePaintLayers();
+        Material.SetShaderParameter("paint_tex", PaintTexture);
+        Material.SetShaderParameter("paint_dry_tex", PaintDryTexture);
         Material.SetShaderParameter("terrain_rect", Rect);
         Material.SetShaderParameter("texel_world", WorldSize / Resolution);
         Material.SetShaderParameter("macro_noise", new NoiseTexture2D
