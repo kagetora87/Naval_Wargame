@@ -2,11 +2,25 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using NavalWargame.Sensors.Esm;
 using NavalWargame.Sensors.Radar;
+using NavalWargame.Sensors.Sonar;
 using NavalWargame.Ships;
+using NavalWargame.Ships.Orders;
 using NavalWargame.Weapons.Sm6;
 
 namespace NavalWargame.Weapons.Doctrine;
+
+/// <summary>Underwater active sonar emission policy managed by _Z (SCC).</summary>
+public enum ActiveSonarPolicy
+{
+    /// <summary>All units stay passive (hull/towed arrays &amp; passive buoys only).</summary>
+    PassiveOnly,
+    /// <summary>Ships stay passive; only MH-60R dipping sonar &amp; active sonobuoys may ping.</summary>
+    DippingAndBuoysOnly,
+    /// <summary>Friendly warships authorized to transmit active hull sonar.</summary>
+    ActiveAuthorized,
+}
 
 /// <summary>
 /// Composite Warfare Commander (CWC) doctrine state for one side:
@@ -39,6 +53,12 @@ public sealed class WarfareCommanderState
     // ── _B (CWC — Composite Warfare Commander) ──
     public Ship Flagship { get; set; }
     public Ship Hvu { get; set; }
+    /// <summary>
+    /// Acceptable Level of Risk (ALR) override:
+    ///   false = Standard ALR (friendly aircraft automatically stay clear of enemy warship SAM radar-horizon envelopes)
+    ///   true  = Elevated ALR Override (CWC authorizes aircraft to press inside enemy SAM envelopes as ordered)
+    /// </summary>
+    public bool AcceptableRiskOverride { get; set; } = false;
 
     // ── _W (Whiskey — Air & Missile Defense Commander / AMDC) ──
     public Ship AmdcPrimary { get; set; }
@@ -71,6 +91,37 @@ public sealed class WarfareCommanderState
     // ── _Z (Zulu — Sea Combat Commander / SCC) ──
     public Ship SccPrimary { get; set; }
     public Ship SccAlternate { get; set; }
+
+    /// <summary>Primary ASuW firing unit: fires exclusively on qualifying surface tracks until Winchester or lost.</summary>
+    public Ship AsuwPrimary { get; set; }
+    /// <summary>Secondary ASuW firing unit: automatically takes over when AsuwPrimary is Winchester or lost.</summary>
+    public Ship AsuwSecondary { get; set; }
+
+    /// <summary>ASuW weapons release posture (Hold / Tight / Free).</summary>
+    public RoeState AsuwWeaponsPolicy { get; set; } = RoeState.WeaponsTight;
+    public bool AutoEngageSurfaceHostile { get; set; } = true;
+    public bool AutoEngageSurfaceSuspect { get; set; } = false;
+    public bool AutoEngageSurfaceUnknown { get; set; } = false;
+    public bool AutoEngageSurfaceNeutral { get; set; } = false;
+
+    /// <summary>ASW weapons release posture (Hold / Tight / Free).</summary>
+    public RoeState AswWeaponsPolicy { get; set; } = RoeState.WeaponsTight;
+
+    /// <summary>Active sonar policy governing ship vs. helo/buoy active pings.</summary>
+    public ActiveSonarPolicy SonarPolicy { get; set; } = ActiveSonarPolicy.DippingAndBuoysOnly;
+
+    /// <summary>Sea defense zones around HVU (NM).</summary>
+    public float AswScreenNm { get; set; } = 15f;
+    public float SurfaceExclusionNm { get; set; } = 40f;
+    public bool ShowSeaZonesOnMap { get; set; } = false;
+
+    /// <summary>Designated Surface Action Group (SAG) formation managed by _Z.</summary>
+    public FormationGroup SagGroup { get; set; }
+
+    /// <summary>Active SCAR (Strike Coordination &amp; Reconnaissance) mission box in world XZ coordinates.</summary>
+    public Rect2? ScarZone { get; set; }
+    /// <summary>Friendly aircraft currently assigned to patrol &amp; engage hostile surface tracks inside ScarZone.</summary>
+    public readonly List<Aircraft.Aircraft> ScarAssignedAircraft = new();
 
     // ── Winchester / Loss Alert State ──
     /// <summary>True when both designated Primary and Secondary AAD ships are Winchester or sunk and player action is needed.</summary>
@@ -139,6 +190,12 @@ public sealed class WarfareCommanderState
             SccPrimary = ships.FirstOrDefault(s => s != AmdcPrimary) ?? ships[0];
         if (!IsAliveShip(SccAlternate) && ships.Count > 1)
             SccAlternate = ships.FirstOrDefault(s => s != SccPrimary) ?? ships[0];
+
+        var asuwShips = GetAsuwCapableShips();
+        if (!IsAliveShip(AsuwPrimary) && asuwShips.Count > 0)
+            AsuwPrimary = asuwShips[0];
+        if (!IsAliveShip(AsuwSecondary) && asuwShips.Count > 1)
+            AsuwSecondary = asuwShips[1];
 
         _defaultsSeeded = true;
     }
@@ -380,5 +437,333 @@ public sealed class WarfareCommanderState
             return a.RangeNm.CompareTo(b.RangeNm);
         });
         return list;
+    }
+
+    // ── _Z (SCC) Helpers: Active Sonar, SAG, SCAR, Surface & Subsurface Pictures ──
+
+    public Ship ResolveActiveScc()
+    {
+        EnsureDefaults();
+        if (IsAliveShip(SccPrimary)) return SccPrimary;
+        if (IsAliveShip(SccAlternate)) return SccAlternate;
+        return null;
+    }
+
+    public static NsmLauncher FindAsuwLauncher(Ship s)
+    {
+        if (!IsAliveShip(s) || s is Submarine) return null;
+        foreach (var l in NsmLauncher.All)
+            if (l != null && GodotObject.IsInstanceValid(l) && l.Ship == s && !l.IsTomahawk)
+                return l;
+        return null;
+    }
+
+    public static int GetAsuwReadyCount(Ship s) => FindAsuwLauncher(s)?.ReadyCount ?? 0;
+
+    /// <summary>Returns all living friendly surface warships with an anti-ship missile launcher, sorted by ready count desc.</summary>
+    public List<Ship> GetAsuwCapableShips()
+    {
+        return GetFriendlyShips()
+            .Where(s => FindAsuwLauncher(s) != null)
+            .OrderByDescending(GetAsuwReadyCount)
+            .ToList();
+    }
+
+    /// <summary>Resolves which ship holds exclusive ASuW auto-fire authority (Primary until Winchester/lost -> Secondary).</summary>
+    public Ship ResolveActiveAsuwShooter()
+    {
+        EnsureDefaults();
+        if (IsAliveShip(AsuwPrimary) && GetAsuwReadyCount(AsuwPrimary) > 0) return AsuwPrimary;
+        if (IsAliveShip(AsuwSecondary) && GetAsuwReadyCount(AsuwSecondary) > 0) return AsuwSecondary;
+        return null;
+    }
+
+    public void SetAsuwPrimary(Ship s)
+    {
+        AsuwPrimary = s;
+        if (AsuwSecondary == s) AsuwSecondary = null;
+    }
+
+    public void SetAsuwSecondary(Ship s)
+    {
+        AsuwSecondary = s;
+        if (AsuwPrimary == s) AsuwPrimary = null;
+    }
+
+    /// <summary>ASuW salvo table based on target size/class (Small=1, Medium=2, Large=4, Unknown=2).</summary>
+    public static int RecommendedAsuwSalvoSize(RadarTrack t) => t?.Size switch
+    {
+        TrackSize.Small => 1,
+        TrackSize.Medium => 2,
+        TrackSize.Large => 4,
+        _ => 2,
+    };
+
+    /// <summary>
+    /// Computes safe anti-ship missile waypoints from <paramref name="shooter"/> to <paramref name="targetPos"/>
+    /// that avoid flying through own friendly forces and avoid impossible sharp turn angles.
+    /// </summary>
+    public List<Vector3> PlanSafeAntiShipWaypoints(Ship shooter, Vector3 targetPos)
+    {
+        var wps = new List<Vector3>();
+        if (!IsAliveShip(shooter)) return wps;
+
+        Vector3 start = shooter.GlobalPosition with { Y = 0f };
+        Vector3 end = targetPos with { Y = 0f };
+        Vector3 delta = end - start;
+        float dist = delta.Length();
+        if (dist < 4000f) return wps;
+
+        Vector3 dir = delta / dist;
+        Vector3 right = new(-dir.Z, 0f, dir.X);
+
+        const float FriendlyClearanceM = 2800f;
+        var friends = GetFriendlyShips().Where(s => s != shooter).Select(s => s.GlobalPosition with { Y = 0f }).ToList();
+
+        bool directThreatensFriendly = SegmentNearAnyPoint(start, end, friends, FriendlyClearanceM);
+        float targetBrg = Mathf.Wrap(Mathf.RadToDeg(Mathf.Atan2(dir.X, -dir.Z)), 0f, 360f);
+        float offBowDeg = Mathf.Abs(Mathf.Wrap(targetBrg - shooter.HeadingDeg, -180f, 180f));
+        bool needsDoglegForAngle = offBowDeg > 135f && dist > 9000f;
+
+        if (!directThreatensFriendly && !needsDoglegForAngle)
+            return wps;
+
+        // Evaluate port & starboard dogleg waypoints at 42% range with gentle <= 40 deg leg angles
+        float offset = Mathf.Clamp(dist * 0.24f, 3600f, 7500f);
+        Vector3 mid = start + dir * (dist * 0.42f);
+        Vector3 candR = mid + right * offset;
+        Vector3 candL = mid - right * offset;
+
+        float clearR = MinClearanceForDogleg(start, candR, end, friends);
+        float clearL = MinClearanceForDogleg(start, candL, end, friends);
+        wps.Add(clearR >= clearL ? candR : candL);
+        return wps;
+    }
+
+    private static bool SegmentNearAnyPoint(Vector3 a, Vector3 b, List<Vector3> pts, float minDist)
+    {
+        float minSq = minDist * minDist;
+        foreach (var p in pts)
+            if (PointToSegmentDistSq(p, a, b) < minSq) return true;
+        return false;
+    }
+
+    private static float MinClearanceForDogleg(Vector3 a, Vector3 wp, Vector3 b, List<Vector3> pts)
+    {
+        if (pts.Count == 0) return float.MaxValue;
+        float best = float.MaxValue;
+        foreach (var p in pts)
+        {
+            float d1 = Mathf.Sqrt(PointToSegmentDistSq(p, a, wp));
+            float d2 = Mathf.Sqrt(PointToSegmentDistSq(p, wp, b));
+            best = Mathf.Min(best, Mathf.Min(d1, d2));
+        }
+        return best;
+    }
+
+    private static float PointToSegmentDistSq(Vector3 p, Vector3 a, Vector3 b)
+    {
+        Vector3 ab = b - a;
+        float lenSq = ab.LengthSquared();
+        if (lenSq < 1e-4f) return p.DistanceSquaredTo(a);
+        float t = Mathf.Clamp((p - a).Dot(ab) / lenSq, 0f, 1f);
+        Vector3 proj = a + ab * t;
+        return p.DistanceSquaredTo(proj);
+    }
+
+    /// <summary>Applies the _Z Active Sonar Policy to all friendly warships' SonarSensors.</summary>
+    public void ApplyActiveSonarPolicy()
+    {
+        bool allowShipActive = SonarPolicy == ActiveSonarPolicy.ActiveAuthorized;
+        foreach (var s in GetFriendlyShips())
+        {
+            if (s is Submarine) continue; // Submarines manage their own stealth active sonar manually
+            var sonar = s.GetNodeOrNull<SonarSensor>("SonarSensor");
+            if (sonar != null && GodotObject.IsInstanceValid(sonar))
+                sonar.ActiveEnabled = allowShipActive;
+        }
+    }
+
+    /// <summary>Designates a Surface Action Group (SAG) from the provided friendly surface ships.</summary>
+    public FormationGroup DesignateSag(IEnumerable<Ship> ships, string name = "SAG Alpha")
+    {
+        var list = ships?.Where(s => IsAliveShip(s) && s.Side == Side && s is not Submarine).Distinct().ToList() ?? new();
+        if (list.Count == 0) return null;
+        SagGroup = FormationGroup.CreateFromShips(list, name);
+        return SagGroup;
+    }
+
+    public bool IsSurfaceTierAutoEngageEnabled(PidTier tier) => tier switch
+    {
+        PidTier.Hostile => AutoEngageSurfaceHostile,
+        PidTier.Suspect => AutoEngageSurfaceSuspect,
+        PidTier.Unknown => AutoEngageSurfaceUnknown,
+        PidTier.Neutral => AutoEngageSurfaceNeutral,
+        _ => false,
+    };
+
+    /// <summary>
+    /// Estimates a hostile warship's effective SAM danger radius (m) for an aircraft at <paramref name="aircraftAltM"/>,
+    /// bounded by the ship's equipped SAM max range AND the effective radar horizon at that altitude (+1 NM safety buffer).
+    /// Returns 0 if BDA has confirmed the warship is disabled or sinking.
+    /// </summary>
+    public float EstimateWarshipSamDangerRadiusM(RadarTrack surfaceTrack, float aircraftAltM)
+    {
+        if (surfaceTrack == null || !surfaceTrack.Live || surfaceTrack.Category != TrackCategory.Surface)
+            return 0f;
+        if (!BdaTracker.IsTargetStillThreat(Side, surfaceTrack))
+            return 0f;
+
+        float samMaxM = surfaceTrack.Size switch
+        {
+            TrackSize.Large => 150000f,
+            TrackSize.Medium => 10000f, // SeaRAM / HHQ-10 point-defense SAM class (e.g. LCS / frigate)
+            TrackSize.Small => 4500f,   // Gun / CIWS class
+            _ => 10000f,
+        };
+
+        if (surfaceTrack.Echo?.Body is Ship sh && GodotObject.IsInstanceValid(sh))
+        {
+            if (sh.Sunk || sh is Submarine) return 0f;
+            var sm6 = FindSm6Launcher(sh);
+            if (sm6 != null && sm6.Ready > 0)
+            {
+                samMaxM = sm6.MaxRange;
+            }
+            else
+            {
+                float bestPd = 0f;
+                foreach (Node ch in sh.GetChildren())
+                {
+                    if (ch is PointDefenceLauncher pd && pd.Ready > 0)
+                        bestPd = Mathf.Max(bestPd, pd.MaxRange);
+                }
+                if (bestPd > 0f) samMaxM = bestPd;
+            }
+        }
+
+        float radarHorizonM = Ships.Vision.VisionRules.Load().Horizon(22f, Mathf.Max(aircraftAltM, 15f), Ships.Vision.SightBy.Radar);
+        return Mathf.Min(samMaxM, radarHorizonM) + NmToMeters; // +1 NM standoff safety buffer
+    }
+
+    /// <summary>Evaluates whether a surface track qualifies for automatic ASuW / SCAR engagement under _Z policy.</summary>
+    public bool CanAutoEngageSurfaceTrack(RadarTrack t)
+    {
+        if (t == null || !t.Live || t.Category != TrackCategory.Surface) return false;
+        if (t.Echo?.Body is Ship sh && (!GodotObject.IsInstanceValid(sh) || sh.Sunk || sh.Side == Side)) return false;
+        if (!BdaTracker.IsTargetStillThreat(Side, t)) return false;
+
+        var (tier, isFriendly, hostileAct, forceAuth) = ClassifyAirTrack(t);
+        if (isFriendly) return false;
+
+        if (AsuwWeaponsPolicy == RoeState.WeaponsHold)
+            return hostileAct;
+        if (AsuwWeaponsPolicy == RoeState.WeaponsFree)
+            return tier != PidTier.Neutral || AutoEngageSurfaceNeutral;
+        return hostileAct || forceAuth || IsSurfaceTierAutoEngageEnabled(tier);
+    }
+
+    /// <summary>Sets the SCAR mission box (world XZ) and updates any currently assigned SCAR aircraft to patrol it.</summary>
+    public void SetScarZone(Vector3 cornerA, Vector3 cornerB)
+    {
+        float minX = Mathf.Min(cornerA.X, cornerB.X);
+        float maxX = Mathf.Max(cornerA.X, cornerB.X);
+        float minZ = Mathf.Min(cornerA.Z, cornerB.Z);
+        float maxZ = Mathf.Max(cornerA.Z, cornerB.Z);
+        if (maxX - minX < 3000f) { float cx = (minX + maxX) * 0.5f; minX = cx - 1500f; maxX = cx + 1500f; }
+        if (maxZ - minZ < 3000f) { float cz = (minZ + maxZ) * 0.5f; minZ = cz - 1500f; maxZ = cz + 1500f; }
+        ScarZone = new Rect2(minX, minZ, maxX - minX, maxZ - minZ);
+        PruneScarAircraft();
+        foreach (var ac in ScarAssignedAircraft)
+            ac.OrderPatrolBox(new Vector3(minX, 0f, minZ), new Vector3(maxX, 0f, maxZ));
+    }
+
+    public void ClearScarZone()
+    {
+        ScarZone = null;
+        ScarAssignedAircraft.Clear();
+    }
+
+    public void AssignAircraftToScar(Aircraft.Aircraft ac)
+    {
+        if (ac == null || !GodotObject.IsInstanceValid(ac) || ac.IsDestroyed || ac.Side != Side) return;
+        PruneScarAircraft();
+        if (!ScarAssignedAircraft.Contains(ac))
+            ScarAssignedAircraft.Add(ac);
+        if (ScarZone is Rect2 r)
+            ac.OrderPatrolBox(new Vector3(r.Position.X, 0f, r.Position.Y), new Vector3(r.End.X, 0f, r.End.Y));
+    }
+
+    public void UnassignAircraftFromScar(Aircraft.Aircraft ac) => ScarAssignedAircraft.Remove(ac);
+
+    public void PruneScarAircraft()
+    {
+        ScarAssignedAircraft.RemoveAll(a => a == null || !GodotObject.IsInstanceValid(a) || a.IsDestroyed);
+    }
+
+    public bool IsPointInScarZone(Vector3 worldPos) =>
+        ScarZone is Rect2 r && r.HasPoint(new Vector2(worldPos.X, worldPos.Z));
+
+    /// <summary>Returns all live surface tracks sorted by threat priority (Hostile first) then distance from HVU.</summary>
+    public List<(RadarTrack Track, PidTier Tier, bool IsFriendly, float RangeNm, string Zone)> GetSortedSurfaceTracks()
+    {
+        Vector3 anchor = GetDefenseAnchor() ?? Vector3.Zero;
+        var list = new List<(RadarTrack Track, PidTier Tier, bool IsFriendly, float RangeNm, string Zone)>();
+
+        foreach (var t in TrackFiles.Of(Side))
+        {
+            if (t == null || !t.Live || t.Category != TrackCategory.Surface) continue;
+            if (t.Echo?.Body is Submarine) continue;
+            if (t.Echo?.Body is Ship sh && (!GodotObject.IsInstanceValid(sh) || sh.Sunk)) continue;
+
+            var (tier, isFriendly, _, _) = ClassifyAirTrack(t);
+            Vector3 est = TrackFiles.EstimateNow(t) with { Y = 0f };
+            float rangeNm = est.DistanceTo(anchor) / NmToMeters;
+            string zone = IsPointInScarZone(est) ? "SCAR"
+                : (rangeNm <= SurfaceExclusionNm ? "SEZ" : "OUT");
+            list.Add((t, tier, isFriendly, rangeNm, zone));
+        }
+
+        list.Sort((a, b) =>
+        {
+            int pa = ThreatPriorityRank(a.Tier, a.IsFriendly);
+            int pb = ThreatPriorityRank(b.Tier, b.IsFriendly);
+            if (pa != pb) return pa.CompareTo(pb);
+            return a.RangeNm.CompareTo(b.RangeNm);
+        });
+        return list;
+    }
+
+    /// <summary>Returns detected subsurface/submarine contacts from both TrackFiles and BearingTrackFiles.</summary>
+    public List<(string Label, RadarTrack RadarTrack, BearingTrack BearingTrack, Vector3 WorldPos, float RangeNm, string DepthBand, bool InsideScreen)> GetSubsurfaceContacts()
+    {
+        Vector3 anchor = GetDefenseAnchor() ?? Vector3.Zero;
+        var result = new List<(string, RadarTrack, BearingTrack, Vector3, float, string, bool)>();
+        var seen = new HashSet<Node3D>();
+
+        foreach (var t in TrackFiles.Of(Side))
+        {
+            if (t == null || !t.Live || t.Echo?.Body is not Submarine sub || !GodotObject.IsInstanceValid(sub) || sub.Sunk || sub.Side == Side)
+                continue;
+            seen.Add(sub);
+            Vector3 est = TrackFiles.EstimateNow(t) with { Y = 0f };
+            float rngNm = est.DistanceTo(anchor) / NmToMeters;
+            result.Add(($"{t.Name} · SUB", t, null, est, rngNm, sub.DepthBandName, rngNm <= AswScreenNm));
+        }
+
+        foreach (var bt in BearingTrackFiles.Of(Side))
+        {
+            if (bt == null || bt.TargetOwner is not Submarine sub || !GodotObject.IsInstanceValid(sub) || sub.Sunk || sub.Side == Side)
+                continue;
+            if (seen.Contains(sub)) continue;
+            seen.Add(sub);
+            Vector3 pos = bt.HasFix ? (bt.FixPosition with { Y = 0f }) : (bt.LatestOrigin with { Y = 0f });
+            float rngNm = pos.DistanceTo(anchor) / NmToMeters;
+            string tag = bt.HasFix ? $"{bt.Name} · SONAR FIX" : $"{bt.Name} · LOB {bt.LatestBearingDeg:000}°";
+            result.Add((tag, null, bt, pos, rngNm, sub.DepthBandName, rngNm <= AswScreenNm));
+        }
+
+        result.Sort((a, b) => a.Item5.CompareTo(b.Item5));
+        return result;
     }
 }

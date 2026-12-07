@@ -1407,6 +1407,7 @@ public partial class OceanTest : Node3D
         Sensors.Radar.TrackFiles.Clear();
         Ships.Orders.FormationGroup.All.Clear();
         Weapons.Doctrine.WarfareCommanderState.ClearAll();
+        Weapons.Doctrine.BdaTracker.ClearAll();
         Weapons.Sm6.Sm6VlsLauncher.ClearFleetState();
 
         _ships.Clear();

@@ -723,6 +723,49 @@ public static class AirbaseSelfTest
         string autoMsg = cwc.AutoAssignBestAadShips();
         Check(cwc.AadPrimary == ddg3 && !cwc.AadExhaustedAlertActive && autoMsg.Contains("DDG-3"),
             $"_W AMDC: Auto-assign selects best armed ship ({autoMsg})");
+
+        // 9. Verify _Z (SCC) SAG designation & SCAR mission zone assignment
+        var sag = cwc.DesignateSag(new[] { ddg1, ddg2 }, "SAG Alpha");
+        Check(sag != null && cwc.SagGroup == sag && sag.Stations.Count == 2,
+            "_Z SCC: DesignateSag forms named SAG with selected surface ships");
+        cwc.SetScarZone(new Vector3(5000f, 0f, -5000f), new Vector3(15000f, 0f, 5000f));
+        Check(cwc.ScarZone.HasValue && cwc.IsPointInScarZone(new Vector3(10000f, 0f, 0f)) && !cwc.IsPointInScarZone(new Vector3(0f, 0f, 0f)),
+            "_Z SCC: SCAR mission zone bounds & containment check");
+        Check(Weapons.Doctrine.WarfareCommanderState.RecommendedAsuwSalvoSize(new Sensors.Radar.RadarTrack { Size = Sensors.Radar.TrackSize.Small }) == 1
+              && Weapons.Doctrine.WarfareCommanderState.RecommendedAsuwSalvoSize(new Sensors.Radar.RadarTrack { Size = Sensors.Radar.TrackSize.Medium }) == 2
+              && Weapons.Doctrine.WarfareCommanderState.RecommendedAsuwSalvoSize(new Sensors.Radar.RadarTrack { Size = Sensors.Radar.TrackSize.Large }) == 4,
+            "_Z SCC: ASuW salvo table scales by target size (Small=1, Medium=2, Large=4)");
+        ddg1.GlobalPosition = Vector3.Zero;
+        ddg2.GlobalPosition = new Vector3(0f, 0f, -10000f); // Friendly directly between shooter and target
+        var dogleg = cwc.PlanSafeAntiShipWaypoints(ddg1, new Vector3(0f, 0f, -25000f));
+        Check(dogleg.Count == 1 && Mathf.Abs(dogleg[0].X) >= 3500f,
+            $"_Z SCC: Auto-ASuW programs safe dogleg waypoint around friendly ship ({dogleg.Count} wp, offset={Mathf.Abs(dogleg.Count > 0 ? dogleg[0].X : 0f):0} m)");
+        float min850 = Aircraft.Aircraft.ComputeMinAirLaunchRangeM(850f, 190f, Weapons.NsmSettings.Default);
+        float min3000 = Aircraft.Aircraft.ComputeMinAirLaunchRangeM(3000f, 190f, Weapons.NsmSettings.Default);
+        Check(min850 > 3704f && min3000 > min850 + 3000f,
+            $"SCAR air-launch min-range physics rejects 2 NM shot (850m->{min850 / 1852f:0.0} NM, 3000m->{min3000 / 1852f:0.0} NM)");
+
+        // 10. Verify radar-horizon SAM danger radius, BDA auto-fire hold, and CWC ALR override
+        var redLcs = new Ships.Ship { Name = "Red LCS", Side = 1 };
+        world.AddChild(redLcs);
+        var redEcho = new Sensors.Radar.RadarEcho { Body = redLcs, Side = 1 };
+        var redTr = new Sensors.Radar.RadarTrack
+        {
+            Side = 0, Number = 99, Echo = redEcho, State = Sensors.Radar.TrackState.Firm,
+            Category = Sensors.Radar.TrackCategory.Surface, Size = Sensors.Radar.TrackSize.Large,
+            Disposition = Sensors.Radar.TrackDisposition.Hostile, VisuallySighted = true,
+        };
+        float samLow = cwc.EstimateWarshipSamDangerRadiusM(redTr, 30f);
+        float samHigh = cwc.EstimateWarshipSamDangerRadiusM(redTr, 5000f);
+        Check(samLow > 10000f && samHigh > samLow + 50000f,
+            $"SAM danger radius scales with radar horizon (30m->{samLow / 1852f:0.0} NM, 5000m->{samHigh / 1852f:0.0} NM)");
+        cwc.AsuwWeaponsPolicy = Weapons.Doctrine.RoeState.WeaponsFree;
+        Check(cwc.CanAutoEngageSurfaceTrack(redTr), "BDA: Undamaged visually-sighted hostile warship remains engageable");
+        redLcs.Sunk = true;
+        var bdaAfter = Weapons.Doctrine.BdaTracker.Evaluate(0, redTr);
+        Check(!bdaAfter.IsStillThreat && !cwc.CanAutoEngageSurfaceTrack(redTr) && cwc.EstimateWarshipSamDangerRadiusM(redTr, 850f) == 0f,
+            $"BDA: Confirmed {bdaAfter.Detail} halts auto-ASuW fire & clears SAM danger ring");
+        Weapons.Doctrine.BdaTracker.ClearAll();
         Weapons.Doctrine.WarfareCommanderState.ClearAll();
 
         AirfieldGeometry.Unregister(geomFar);

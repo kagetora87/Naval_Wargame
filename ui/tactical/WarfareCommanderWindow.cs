@@ -22,15 +22,29 @@ public partial class WarfareCommanderWindow : Control
 {
     public int Side { get; set; } = 0;
 
-    /// <summary>Raised when the player clicks an air track in the _W list or All-Tracks popup.</summary>
+    /// <summary>Raised when the player clicks an air or surface track in the _W / _Z lists or popups.</summary>
     public event Action<RadarTrack> AirTrackSelected;
-    /// <summary>Raised when the player clicks a friendly airborne aircraft in the AEW/CAP strip.</summary>
+    /// <summary>Raised when the player clicks a friendly airborne aircraft in the AEW/CAP/ASW strip.</summary>
     public event Action<Aircraft.Aircraft> FriendlyAircraftSelected;
+    /// <summary>Raised when the player clicks a friendly ship/sub in the _Z ASW/SAG strip.</summary>
+    public event Action<Ship> FriendlyShipSelected;
+    /// <summary>Raised when the player clicks a friendly helicopter in the _Z ASW strip.</summary>
+    public event Action<Aircraft.Helicopter> FriendlyHeloSelected;
+    /// <summary>Raised when the player clicks a subsurface bearing datum without a radar track.</summary>
+    public event Action<Vector3> WorldFocusRequested;
+    /// <summary>Raised when the player clicks DESIGNATE SAG in _Z.</summary>
+    public event Action DesignateSagRequested;
+    /// <summary>Raised when the player clicks SELECT SAG in _Z.</summary>
+    public event Action SelectSagRequested;
+    /// <summary>Raised when the player clicks DEFINE SCAR ZONE (DRAG ON MAP) in _Z.</summary>
+    public event Action ScarZoneDrawRequested;
     /// <summary>Raised for brief tactical status notifications.</summary>
     public event Action<string> StatusMessage;
 
     private enum TabKind { BravoCwc, WhiskeyAmdc, ZuluScc }
+    private enum ZuluSubTab { PolicyCmd, AsuwSagScar, AswSonar }
     private TabKind _activeTab = TabKind.BravoCwc;
+    private ZuluSubTab _zSubTab = ZuluSubTab.PolicyCmd;
 
     private PanelContainer _mainPanel;
     private Button _tabBBtn, _tabWBtn, _tabZBtn;
@@ -38,6 +52,7 @@ public partial class WarfareCommanderWindow : Control
 
     // _B controls
     private OptionButton _bFlagshipOpt, _bHvuOpt;
+    private Button _bAlrBtn;
     private Label _bAmdcSummaryLbl, _bAadSummaryLbl, _bSccSummaryLbl, _bReadinessLbl;
     private readonly List<Ship> _bFlagshipList = new();
     private readonly List<Ship> _bHvuList = new();
@@ -62,6 +77,33 @@ public partial class WarfareCommanderWindow : Control
     private VBoxContainer _allTracksListBox;
     private Label _allTracksHeaderLbl;
 
+    // _Z (SCC) controls
+    private Button _zSubPolicyBtn, _zSubAsuwBtn, _zSubAswBtn;
+    private Control _zSubPolicyContent, _zSubAsuwContent, _zSubAswContent;
+    private OptionButton _zSccPriOpt, _zSccAltOpt, _zAsuwPriOpt, _zAsuwSecOpt;
+    private readonly List<Ship> _zSccPriList = new();
+    private readonly List<Ship> _zSccAltList = new();
+    private readonly List<Ship> _zAsuwPriList = new();
+    private readonly List<Ship> _zAsuwSecList = new();
+    private Button _zAsuwHoldBtn, _zAsuwTightBtn, _zAsuwFreeBtn;
+    private CheckBox _zChkSurfHostile, _zChkSurfSuspect, _zChkSurfUnknown, _zChkSurfNeutral;
+    private Button _zAswHoldBtn, _zAswTightBtn, _zAswFreeBtn;
+    private Button _zSonarPassiveBtn, _zSonarDipBtn, _zSonarActiveBtn;
+    private SpinBox _zAswScreenSpin, _zSurfExclSpin;
+    private CheckBox _zShowSeaZonesChk;
+    private Label _zSagSummaryLbl, _zScarSummaryLbl;
+    private OptionButton _zScarAcOpt;
+    private readonly List<Aircraft.Aircraft> _zScarAcList = new();
+    private VBoxContainer _zScarAssignedBox;
+    private VBoxContainer _zTop10SurfBox;
+    private Button _zAllSurfBtn;
+    private VBoxContainer _zAswAssetsBox, _zSubContactsBox;
+
+    // Separate All Surface Tracks popup
+    private PanelContainer _allSurfPanel;
+    private VBoxContainer _allSurfListBox;
+    private Label _allSurfHeaderLbl;
+
     // AMDC Winchester / Loss Warning Box (visible even when main CWC window is closed)
     private PanelContainer _aadAlertPanel;
     private Label _aadAlertBodyLbl;
@@ -78,12 +120,15 @@ public partial class WarfareCommanderWindow : Control
 
         BuildMainPanel();
         BuildAllTracksPopup();
+        BuildAllSurfaceTracksPopup();
         BuildAadExhaustedAlert();
 
         _mainPanel.Visible = false;
         _allTracksPanel.Visible = false;
+        _allSurfPanel.Visible = false;
         _aadAlertPanel.Visible = false;
         SelectTab(TabKind.BravoCwc);
+        SelectZuluSubTab(ZuluSubTab.PolicyCmd);
     }
 
     public void ToggleMenu()
@@ -93,7 +138,10 @@ public partial class WarfareCommanderWindow : Control
         if (_mainPanel.Visible)
             RefreshAll();
         else
+        {
             _allTracksPanel.Visible = false;
+            _allSurfPanel.Visible = false;
+        }
     }
 
     public void OpenToWhiskey()
@@ -108,6 +156,7 @@ public partial class WarfareCommanderWindow : Control
     {
         if (_mainPanel != null) _mainPanel.Visible = false;
         if (_allTracksPanel != null) _allTracksPanel.Visible = false;
+        if (_allSurfPanel != null) _allSurfPanel.Visible = false;
     }
 
     private void BuildMainPanel()
@@ -230,6 +279,20 @@ public partial class WarfareCommanderWindow : Control
         grid.AddChild(_bHvuOpt);
 
         box.AddChild(MakeRule());
+        box.AddChild(MakeLbl("ACCEPTABLE LEVEL OF RISK (ALR)", 11, S.Unknown));
+        _bAlrBtn = S.MakeButton("ALR: STANDARD (AIRCRAFT AVOID HOSTILE SAMs)", S.HealthGood);
+        _bAlrBtn.Pressed += () =>
+        {
+            var cwc = WarfareCommanderState.ForSide(Side);
+            cwc.AcceptableRiskOverride = !cwc.AcceptableRiskOverride;
+            StatusMessage?.Invoke(cwc.AcceptableRiskOverride
+                ? "_B CWC: ALR OVERRIDE ACTIVE — Aircraft authorized to press inside hostile SAM envelopes."
+                : "_B CWC: ALR STANDARD — Aircraft will stay clear of hostile warship SAM envelopes.");
+            RefreshAll();
+        };
+        box.AddChild(_bAlrBtn);
+
+        box.AddChild(MakeRule());
         box.AddChild(MakeLbl("SUBORDINATE WARFARE COMMANDERS", 11, S.RouteCyan));
 
         _bAmdcSummaryLbl = MakeLbl("_W (AMDC): —", 11, S.TextPrimary);
@@ -244,9 +307,13 @@ public partial class WarfareCommanderWindow : Control
         openWBtn.Pressed += () => SelectTab(TabKind.WhiskeyAmdc);
         box.AddChild(openWBtn);
 
-        _bSccSummaryLbl = MakeLbl("_Z (SCC): —", 11, S.TextMuted);
+        _bSccSummaryLbl = MakeLbl("_Z (SCC): —", 11, S.TextPrimary);
         _bSccSummaryLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         box.AddChild(_bSccSummaryLbl);
+
+        var openZBtn = S.MakeButton("OPEN _Z (SCC) COMMAND MENU →", S.Unknown);
+        openZBtn.Pressed += () => SelectTab(TabKind.ZuluScc);
+        box.AddChild(openZBtn);
 
         box.AddChild(MakeRule());
         box.AddChild(MakeLbl("FORCE READINESS SNAPSHOT", 11, S.Friendly));
@@ -448,13 +515,390 @@ public partial class WarfareCommanderWindow : Control
     private Control BuildZuluTab()
     {
         var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        box.AddThemeConstantOverride("separation", 8);
+        box.AddThemeConstantOverride("separation", 6);
 
-        box.AddChild(MakeLbl("_Z · SEA COMBAT COMMANDER (SCC)", 12, S.TextPrimary));
-        var msg = MakeLbl("Sea Combat Commander (ASUW / ASW ROE, surface & subsurface threat picture, primary/alternate SCC, and screen tasking) will be built in the next phase.", 11, S.TextMuted);
-        msg.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        box.AddChild(msg);
+        box.AddChild(MakeLbl("_Z · SEA COMBAT COMMANDER (SCC)", 12, S.Unknown));
+
+        // Sub-tab bar to keep _Z compact and scannable
+        var subBar = new HBoxContainer();
+        subBar.AddThemeConstantOverride("separation", 4);
+        box.AddChild(subBar);
+
+        _zSubPolicyBtn = S.MakeButton("POLICY & CMD", S.Unknown);
+        _zSubPolicyBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _zSubPolicyBtn.Pressed += () => SelectZuluSubTab(ZuluSubTab.PolicyCmd);
+        subBar.AddChild(_zSubPolicyBtn);
+
+        _zSubAsuwBtn = S.MakeButton("ASuW · SAG · SCAR", S.Hostile);
+        _zSubAsuwBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _zSubAsuwBtn.Pressed += () => SelectZuluSubTab(ZuluSubTab.AsuwSagScar);
+        subBar.AddChild(_zSubAsuwBtn);
+
+        _zSubAswBtn = S.MakeButton("ASW & SONAR", S.RouteCyan);
+        _zSubAswBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _zSubAswBtn.Pressed += () => SelectZuluSubTab(ZuluSubTab.AswSonar);
+        subBar.AddChild(_zSubAswBtn);
+
+        box.AddChild(MakeRule());
+
+        _zSubPolicyContent = BuildZuluPolicySubTab();
+        _zSubAsuwContent = BuildZuluAsuwSubTab();
+        _zSubAswContent = BuildZuluAswSubTab();
+
+        box.AddChild(_zSubPolicyContent);
+        box.AddChild(_zSubAsuwContent);
+        box.AddChild(_zSubAswContent);
         return box;
+    }
+
+    private Control BuildZuluPolicySubTab()
+    {
+        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        box.AddThemeConstantOverride("separation", 6);
+
+        // SCC Primary & Alternate
+        var cmdGrid = new GridContainer { Columns = 2 };
+        cmdGrid.AddThemeConstantOverride("h_separation", 8);
+        cmdGrid.AddThemeConstantOverride("v_separation", 5);
+        box.AddChild(cmdGrid);
+
+        cmdGrid.AddChild(MakeLbl("SCC Primary (_Z):", 11, S.TextPrimary));
+        _zSccPriOpt = MakeOptionButton();
+        _zSccPriOpt.ItemSelected += idx =>
+        {
+            if (_suppressSignals) return;
+            WarfareCommanderState.ForSide(Side).SccPrimary = PickShip(_zSccPriList, (int)idx);
+            RefreshAll();
+        };
+        cmdGrid.AddChild(_zSccPriOpt);
+
+        cmdGrid.AddChild(MakeLbl("SCC Alternate:", 11, S.TextPrimary));
+        _zSccAltOpt = MakeOptionButton();
+        _zSccAltOpt.ItemSelected += idx =>
+        {
+            if (_suppressSignals) return;
+            WarfareCommanderState.ForSide(Side).SccAlternate = PickShip(_zSccAltList, (int)idx);
+            RefreshAll();
+        };
+        cmdGrid.AddChild(_zSccAltOpt);
+
+        cmdGrid.AddChild(MakeLbl("ASuW Firing Primary:", 11, S.Unknown));
+        _zAsuwPriOpt = MakeOptionButton();
+        _zAsuwPriOpt.ItemSelected += idx =>
+        {
+            if (_suppressSignals) return;
+            var chosen = PickShip(_zAsuwPriList, (int)idx);
+            WarfareCommanderState.ForSide(Side).SetAsuwPrimary(chosen);
+            if (chosen != null) StatusMessage?.Invoke($"_Z SCC: {chosen.Name} designated Primary ASuW firing unit.");
+            RefreshAll();
+        };
+        cmdGrid.AddChild(_zAsuwPriOpt);
+
+        cmdGrid.AddChild(MakeLbl("ASuW Firing Secondary:", 11, S.Unknown));
+        _zAsuwSecOpt = MakeOptionButton();
+        _zAsuwSecOpt.ItemSelected += idx =>
+        {
+            if (_suppressSignals) return;
+            var chosen = PickShip(_zAsuwSecList, (int)idx);
+            WarfareCommanderState.ForSide(Side).SetAsuwSecondary(chosen);
+            if (chosen != null) StatusMessage?.Invoke($"_Z SCC: {chosen.Name} designated Secondary ASuW firing unit.");
+            RefreshAll();
+        };
+        cmdGrid.AddChild(_zAsuwSecOpt);
+
+        box.AddChild(MakeRule());
+
+        // ASuW Weapons Policy
+        box.AddChild(MakeLbl("ASuW WEAPONS POLICY (SURFACE)", 10, S.TextMuted));
+        var asuwRow = new HBoxContainer();
+        asuwRow.AddThemeConstantOverride("separation", 4);
+        box.AddChild(asuwRow);
+        _zAsuwHoldBtn = S.MakeButton("WEAPONS HOLD", S.Friendly);
+        _zAsuwTightBtn = S.MakeButton("WEAPONS TIGHT", S.Unknown);
+        _zAsuwFreeBtn = S.MakeButton("WEAPONS FREE", S.Hostile);
+        _zAsuwHoldBtn.SizeFlagsHorizontal = _zAsuwTightBtn.SizeFlagsHorizontal = _zAsuwFreeBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _zAsuwHoldBtn.Pressed += () => { WarfareCommanderState.ForSide(Side).AsuwWeaponsPolicy = RoeState.WeaponsHold; RefreshPolicyButtons(); };
+        _zAsuwTightBtn.Pressed += () => { WarfareCommanderState.ForSide(Side).AsuwWeaponsPolicy = RoeState.WeaponsTight; RefreshPolicyButtons(); };
+        _zAsuwFreeBtn.Pressed += () => { WarfareCommanderState.ForSide(Side).AsuwWeaponsPolicy = RoeState.WeaponsFree; RefreshPolicyButtons(); };
+        asuwRow.AddChild(_zAsuwHoldBtn);
+        asuwRow.AddChild(_zAsuwTightBtn);
+        asuwRow.AddChild(_zAsuwFreeBtn);
+
+        var surfDispRow = new HBoxContainer();
+        surfDispRow.AddThemeConstantOverride("separation", 10);
+        box.AddChild(surfDispRow);
+        _zChkSurfHostile = MakeCheck("Hostile", S.Hostile, on => { WarfareCommanderState.ForSide(Side).AutoEngageSurfaceHostile = on; });
+        _zChkSurfSuspect = MakeCheck("Suspect", S.Unknown, on => { WarfareCommanderState.ForSide(Side).AutoEngageSurfaceSuspect = on; });
+        _zChkSurfUnknown = MakeCheck("Unknown", S.TextPrimary, on => { WarfareCommanderState.ForSide(Side).AutoEngageSurfaceUnknown = on; });
+        _zChkSurfNeutral = MakeCheck("Neutral", S.Neutral, on => { WarfareCommanderState.ForSide(Side).AutoEngageSurfaceNeutral = on; });
+        surfDispRow.AddChild(_zChkSurfHostile);
+        surfDispRow.AddChild(_zChkSurfSuspect);
+        surfDispRow.AddChild(_zChkSurfUnknown);
+        surfDispRow.AddChild(_zChkSurfNeutral);
+
+        box.AddChild(MakeRule());
+
+        // ASW Weapons Policy
+        box.AddChild(MakeLbl("ASW WEAPONS POLICY (SUBSURFACE)", 10, S.TextMuted));
+        var aswRow = new HBoxContainer();
+        aswRow.AddThemeConstantOverride("separation", 4);
+        box.AddChild(aswRow);
+        _zAswHoldBtn = S.MakeButton("WEAPONS HOLD", S.Friendly);
+        _zAswTightBtn = S.MakeButton("WEAPONS TIGHT", S.Unknown);
+        _zAswFreeBtn = S.MakeButton("WEAPONS FREE", S.Hostile);
+        _zAswHoldBtn.SizeFlagsHorizontal = _zAswTightBtn.SizeFlagsHorizontal = _zAswFreeBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _zAswHoldBtn.Pressed += () => { WarfareCommanderState.ForSide(Side).AswWeaponsPolicy = RoeState.WeaponsHold; RefreshPolicyButtons(); };
+        _zAswTightBtn.Pressed += () => { WarfareCommanderState.ForSide(Side).AswWeaponsPolicy = RoeState.WeaponsTight; RefreshPolicyButtons(); };
+        _zAswFreeBtn.Pressed += () => { WarfareCommanderState.ForSide(Side).AswWeaponsPolicy = RoeState.WeaponsFree; RefreshPolicyButtons(); };
+        aswRow.AddChild(_zAswHoldBtn);
+        aswRow.AddChild(_zAswTightBtn);
+        aswRow.AddChild(_zAswFreeBtn);
+
+        // Active Sonar Policy
+        box.AddChild(MakeLbl("ACTIVE SONAR EMISSION POLICY", 10, S.TextMuted));
+        var sonarRow = new HBoxContainer();
+        sonarRow.AddThemeConstantOverride("separation", 4);
+        box.AddChild(sonarRow);
+        _zSonarPassiveBtn = S.MakeButton("PASSIVE ONLY", S.Friendly);
+        _zSonarDipBtn = S.MakeButton("DIPPING / BUOYS", S.RouteCyan);
+        _zSonarActiveBtn = S.MakeButton("ACTIVE AUTH", S.Unknown);
+        _zSonarPassiveBtn.SizeFlagsHorizontal = _zSonarDipBtn.SizeFlagsHorizontal = _zSonarActiveBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _zSonarPassiveBtn.Pressed += () => SetSonarPolicy(ActiveSonarPolicy.PassiveOnly);
+        _zSonarDipBtn.Pressed += () => SetSonarPolicy(ActiveSonarPolicy.DippingAndBuoysOnly);
+        _zSonarActiveBtn.Pressed += () => SetSonarPolicy(ActiveSonarPolicy.ActiveAuthorized);
+        sonarRow.AddChild(_zSonarPassiveBtn);
+        sonarRow.AddChild(_zSonarDipBtn);
+        sonarRow.AddChild(_zSonarActiveBtn);
+
+        box.AddChild(MakeRule());
+
+        // Sea Defense Zones
+        var seaHdr = new HBoxContainer();
+        box.AddChild(seaHdr);
+        var seaLbl = MakeLbl("SEA DEFENSE ZONES AROUND HVU (NM)", 10, S.TextMuted);
+        seaLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        seaHdr.AddChild(seaLbl);
+        _zShowSeaZonesChk = MakeCheck("Show on Map", S.Unknown, on => { WarfareCommanderState.ForSide(Side).ShowSeaZonesOnMap = on; });
+        seaHdr.AddChild(_zShowSeaZonesChk);
+
+        var seaRow = new HBoxContainer();
+        seaRow.AddThemeConstantOverride("separation", 8);
+        box.AddChild(seaRow);
+        seaRow.AddChild(MakeLbl("ASW Screen:", 11, S.RouteCyan));
+        _zAswScreenSpin = MakeNmSpin(3, 60, 15, v => WarfareCommanderState.ForSide(Side).AswScreenNm = v);
+        seaRow.AddChild(_zAswScreenSpin);
+        seaRow.AddChild(MakeLbl("Surface Excl:", 11, S.Unknown));
+        _zSurfExclSpin = MakeNmSpin(10, 150, 40, v => WarfareCommanderState.ForSide(Side).SurfaceExclusionNm = v);
+        seaRow.AddChild(_zSurfExclSpin);
+
+        return box;
+    }
+
+    private Control BuildZuluAsuwSubTab()
+    {
+        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        box.AddThemeConstantOverride("separation", 6);
+
+        // 1. Surface Action Group (SAG)
+        box.AddChild(MakeLbl("SURFACE ACTION GROUP (SAG)", 10, S.Unknown));
+        _zSagSummaryLbl = MakeLbl("No SAG designated.", 11, S.TextPrimary);
+        _zSagSummaryLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(_zSagSummaryLbl);
+
+        var sagRow = new HBoxContainer();
+        sagRow.AddThemeConstantOverride("separation", 4);
+        box.AddChild(sagRow);
+
+        var desSagBtn = S.MakeButton("DESIGNATE SAG", S.Unknown, primary: true);
+        desSagBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        desSagBtn.Pressed += () => DesignateSagRequested?.Invoke();
+        sagRow.AddChild(desSagBtn);
+
+        var selSagBtn = S.MakeButton("SELECT SAG", S.Friendly);
+        selSagBtn.Pressed += () => SelectSagRequested?.Invoke();
+        sagRow.AddChild(selSagBtn);
+
+        var clrSagBtn = S.MakeButton("CLEAR", S.TextMuted);
+        clrSagBtn.Pressed += () =>
+        {
+            WarfareCommanderState.ForSide(Side).SagGroup = null;
+            StatusMessage?.Invoke("_Z SCC: SAG designation cleared.");
+            RefreshAll();
+        };
+        sagRow.AddChild(clrSagBtn);
+
+        box.AddChild(MakeRule());
+
+        // 2. SCAR Mission Zone
+        box.AddChild(MakeLbl("SCAR MISSION ZONE (STRIKE COORDINATION & RECON)", 10, S.Hostile));
+        _zScarSummaryLbl = MakeLbl("No SCAR zone defined.", 11, S.TextPrimary);
+        _zScarSummaryLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(_zScarSummaryLbl);
+
+        var scarBtnRow = new HBoxContainer();
+        scarBtnRow.AddThemeConstantOverride("separation", 4);
+        box.AddChild(scarBtnRow);
+
+        var drawScarBtn = S.MakeButton("DEFINE SCAR ZONE (DRAG ON MAP)", S.Hostile, primary: true);
+        drawScarBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        drawScarBtn.Pressed += () => ScarZoneDrawRequested?.Invoke();
+        scarBtnRow.AddChild(drawScarBtn);
+
+        var clrScarBtn = S.MakeButton("CLEAR SCAR", S.TextMuted);
+        clrScarBtn.Pressed += () =>
+        {
+            WarfareCommanderState.ForSide(Side).ClearScarZone();
+            StatusMessage?.Invoke("_Z SCC: SCAR mission zone cleared.");
+            RefreshAll();
+        };
+        scarBtnRow.AddChild(clrScarBtn);
+
+        var scarAssignRow = new HBoxContainer();
+        scarAssignRow.AddThemeConstantOverride("separation", 4);
+        box.AddChild(scarAssignRow);
+
+        _zScarAcOpt = MakeOptionButton();
+        scarAssignRow.AddChild(_zScarAcOpt);
+
+        var assignScarBtn = S.MakeButton("ASSIGN TO SCAR", S.RouteCyan);
+        assignScarBtn.Pressed += () =>
+        {
+            int idx = _zScarAcOpt.Selected - 1;
+            if (idx >= 0 && idx < _zScarAcList.Count)
+            {
+                var ac = _zScarAcList[idx];
+                var cwc = WarfareCommanderState.ForSide(Side);
+                cwc.AssignAircraftToScar(ac);
+                StatusMessage?.Invoke($"_Z SCC: {ac.Callsign} assigned to SCAR mission.");
+                RefreshAll();
+            }
+        };
+        scarAssignRow.AddChild(assignScarBtn);
+
+        _zScarAssignedBox = new VBoxContainer();
+        _zScarAssignedBox.AddThemeConstantOverride("separation", 2);
+        box.AddChild(_zScarAssignedBox);
+
+        box.AddChild(MakeRule());
+
+        // 3. Top 10 Surface Tracks
+        box.AddChild(MakeLbl("TOP 10 SURFACE TRACKS (THREAT PRIORITY & DISTANCE)", 10, S.Hostile));
+        _zTop10SurfBox = new VBoxContainer();
+        _zTop10SurfBox.AddThemeConstantOverride("separation", 3);
+        box.AddChild(_zTop10SurfBox);
+
+        _zAllSurfBtn = S.MakeButton("VIEW ALL SURFACE TRACKS (0)", S.Unknown);
+        _zAllSurfBtn.Pressed += () =>
+        {
+            _allSurfPanel.Visible = !_allSurfPanel.Visible;
+            if (_allSurfPanel.Visible) RefreshSurfaceTrackLists();
+        };
+        box.AddChild(_zAllSurfBtn);
+
+        return box;
+    }
+
+    private Control BuildZuluAswSubTab()
+    {
+        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        box.AddThemeConstantOverride("separation", 6);
+
+        box.AddChild(MakeLbl("ASW ASSETS (SSN · MH-60R · P-8A)", 10, S.RouteCyan));
+        _zAswAssetsBox = new VBoxContainer();
+        _zAswAssetsBox.AddThemeConstantOverride("separation", 3);
+        box.AddChild(_zAswAssetsBox);
+
+        box.AddChild(MakeRule());
+
+        box.AddChild(MakeLbl("SUBSURFACE / SONAR CONTACTS", 10, S.Hostile));
+        _zSubContactsBox = new VBoxContainer();
+        _zSubContactsBox.AddThemeConstantOverride("separation", 3);
+        box.AddChild(_zSubContactsBox);
+
+        return box;
+    }
+
+    private void BuildAllSurfaceTracksPopup()
+    {
+        _allSurfPanel = new PanelContainer
+        {
+            Name = "AllSurfaceTracksPopup",
+            CustomMinimumSize = new Vector2(460f, 520f),
+            MouseFilter = MouseFilterEnum.Stop,
+        };
+        _allSurfPanel.AddThemeStyleboxOverride("panel", S.PanelBox(S.Unknown, S.PanelBgDeep, 10, 12));
+        _allSurfPanel.AnchorLeft = 0f;
+        _allSurfPanel.AnchorTop = 0f;
+        _allSurfPanel.OffsetLeft = 578f;
+        _allSurfPanel.OffsetTop = 58f;
+        _allSurfPanel.OffsetRight = 1048f;
+        _allSurfPanel.OffsetBottom = 610f;
+        AddChild(_allSurfPanel);
+
+        var root = new VBoxContainer();
+        root.AddThemeConstantOverride("separation", 6);
+        _allSurfPanel.AddChild(root);
+
+        var hdr = new HBoxContainer();
+        root.AddChild(hdr);
+
+        _allSurfHeaderLbl = MakeLbl("ALL KNOWN SURFACE TRACKS (0)", 12, S.Unknown);
+        _allSurfHeaderLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        hdr.AddChild(_allSurfHeaderLbl);
+
+        var closeBtn = S.MakeButton("✕", S.Hostile);
+        closeBtn.CustomMinimumSize = new Vector2(26, 22);
+        closeBtn.Pressed += () => _allSurfPanel.Visible = false;
+        hdr.AddChild(closeBtn);
+        S.MakeDraggable(_allSurfPanel, hdr);
+
+        root.AddChild(MakeRule());
+
+        var scroll = new ScrollContainer
+        {
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        root.AddChild(scroll);
+
+        _allSurfListBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _allSurfListBox.AddThemeConstantOverride("separation", 3);
+        scroll.AddChild(_allSurfListBox);
+    }
+
+    private void SelectZuluSubTab(ZuluSubTab sub)
+    {
+        _zSubTab = sub;
+        _zSubPolicyContent.Visible = sub == ZuluSubTab.PolicyCmd;
+        _zSubAsuwContent.Visible = sub == ZuluSubTab.AsuwSagScar;
+        _zSubAswContent.Visible = sub == ZuluSubTab.AswSonar;
+
+        StyleTabBtn(_zSubPolicyBtn, sub == ZuluSubTab.PolicyCmd, S.Unknown);
+        StyleTabBtn(_zSubAsuwBtn, sub == ZuluSubTab.AsuwSagScar, S.Hostile);
+        StyleTabBtn(_zSubAswBtn, sub == ZuluSubTab.AswSonar, S.RouteCyan);
+
+        if (_mainPanel.Visible) RefreshAll();
+    }
+
+    private void SetSonarPolicy(ActiveSonarPolicy pol)
+    {
+        var cwc = WarfareCommanderState.ForSide(Side);
+        cwc.SonarPolicy = pol;
+        cwc.ApplyActiveSonarPolicy();
+        StatusMessage?.Invoke($"_Z SCC: Active sonar policy set to {pol}.");
+        RefreshPolicyButtons();
+
+        // Update _B ALR button state
+        if (_bAlrBtn != null)
+        {
+            bool alr = cwc.AcceptableRiskOverride;
+            _bAlrBtn.Text = alr
+                ? "ALR: OVERRIDE ACTIVE — FORCE AIRCRAFT INSIDE SAMs"
+                : "ALR: STANDARD — AIRCRAFT AVOID HOSTILE SAMs";
+            _bAlrBtn.AddThemeStyleboxOverride("normal", S.ButtonBox(alr ? S.Hostile : S.HealthGood, alr));
+            _bAlrBtn.AddThemeColorOverride("font_color", alr ? S.TextPrimary : S.HealthGood);
+        }
     }
 
     private void BuildAllTracksPopup()
@@ -605,14 +1049,38 @@ public partial class WarfareCommanderWindow : Control
         };
         StatusMessage?.Invoke($"_W AMDC: AAW policy set to {lbl}.");
         RefreshPolicyButtons();
+
+        // Update _B ALR button state
+        if (_bAlrBtn != null)
+        {
+            bool alr = cwc.AcceptableRiskOverride;
+            _bAlrBtn.Text = alr
+                ? "ALR: OVERRIDE ACTIVE — FORCE AIRCRAFT INSIDE SAMs"
+                : "ALR: STANDARD — AIRCRAFT AVOID HOSTILE SAMs";
+            _bAlrBtn.AddThemeStyleboxOverride("normal", S.ButtonBox(alr ? S.Hostile : S.HealthGood, alr));
+            _bAlrBtn.AddThemeColorOverride("font_color", alr ? S.TextPrimary : S.HealthGood);
+        }
     }
 
     private void RefreshPolicyButtons()
     {
-        var pol = WarfareCommanderState.ForSide(Side).AawWeaponsPolicy;
+        var cwc = WarfareCommanderState.ForSide(Side);
+        var pol = cwc.AawWeaponsPolicy;
         StyleTabBtn(_wHoldBtn, pol == RoeState.WeaponsHold, S.Friendly);
         StyleTabBtn(_wTightBtn, pol == RoeState.WeaponsTight, S.Unknown);
         StyleTabBtn(_wFreeBtn, pol == RoeState.WeaponsFree, S.Hostile);
+
+        StyleTabBtn(_zAsuwHoldBtn, cwc.AsuwWeaponsPolicy == RoeState.WeaponsHold, S.Friendly);
+        StyleTabBtn(_zAsuwTightBtn, cwc.AsuwWeaponsPolicy == RoeState.WeaponsTight, S.Unknown);
+        StyleTabBtn(_zAsuwFreeBtn, cwc.AsuwWeaponsPolicy == RoeState.WeaponsFree, S.Hostile);
+
+        StyleTabBtn(_zAswHoldBtn, cwc.AswWeaponsPolicy == RoeState.WeaponsHold, S.Friendly);
+        StyleTabBtn(_zAswTightBtn, cwc.AswWeaponsPolicy == RoeState.WeaponsTight, S.Unknown);
+        StyleTabBtn(_zAswFreeBtn, cwc.AswWeaponsPolicy == RoeState.WeaponsFree, S.Hostile);
+
+        StyleTabBtn(_zSonarPassiveBtn, cwc.SonarPolicy == ActiveSonarPolicy.PassiveOnly, S.Friendly);
+        StyleTabBtn(_zSonarDipBtn, cwc.SonarPolicy == ActiveSonarPolicy.DippingAndBuoysOnly, S.RouteCyan);
+        StyleTabBtn(_zSonarActiveBtn, cwc.SonarPolicy == ActiveSonarPolicy.ActiveAuthorized, S.Unknown);
     }
 
     public override void _Process(double delta)
@@ -625,7 +1093,7 @@ public partial class WarfareCommanderWindow : Control
         cwc.ResolveActiveAadShooter(out _);
         _aadAlertPanel.Visible = cwc.AadExhaustedAlertActive;
 
-        if (_mainPanel.Visible || _allTracksPanel.Visible)
+        if (_mainPanel.Visible || _allTracksPanel.Visible || _allSurfPanel.Visible)
             RefreshAll();
     }
 
@@ -658,6 +1126,20 @@ public partial class WarfareCommanderWindow : Control
             _wVaSpin.SetValueNoSignal(cwc.VitalAreaNm);
             _wCieaSpin.SetValueNoSignal(cwc.CieaNm);
             _wSaSpin.SetValueNoSignal(cwc.SurveillanceAreaNm);
+
+            // _Z dropdowns, checkboxes & spinboxes
+            var asuwShips = cwc.GetAsuwCapableShips();
+            SyncShipDropdown(_zSccPriOpt, _zSccPriList, allShips, cwc.SccPrimary, includeSm6Count: false);
+            SyncShipDropdown(_zSccAltOpt, _zSccAltList, allShips, cwc.SccAlternate, includeSm6Count: false);
+            SyncShipDropdown(_zAsuwPriOpt, _zAsuwPriList, asuwShips, cwc.AsuwPrimary, includeSm6Count: false, includeAsuwCount: true);
+            SyncShipDropdown(_zAsuwSecOpt, _zAsuwSecList, asuwShips, cwc.AsuwSecondary, includeSm6Count: false, includeAsuwCount: true);
+            _zChkSurfHostile.SetPressedNoSignal(cwc.AutoEngageSurfaceHostile);
+            _zChkSurfSuspect.SetPressedNoSignal(cwc.AutoEngageSurfaceSuspect);
+            _zChkSurfUnknown.SetPressedNoSignal(cwc.AutoEngageSurfaceUnknown);
+            _zChkSurfNeutral.SetPressedNoSignal(cwc.AutoEngageSurfaceNeutral);
+            _zShowSeaZonesChk.SetPressedNoSignal(cwc.ShowSeaZonesOnMap);
+            _zAswScreenSpin.SetValueNoSignal(cwc.AswScreenNm);
+            _zSurfExclSpin.SetValueNoSignal(cwc.SurfaceExclusionNm);
         }
         finally
         {
@@ -665,6 +1147,17 @@ public partial class WarfareCommanderWindow : Control
         }
 
         RefreshPolicyButtons();
+
+        // Update _B ALR button state
+        if (_bAlrBtn != null)
+        {
+            bool alr = cwc.AcceptableRiskOverride;
+            _bAlrBtn.Text = alr
+                ? "ALR: OVERRIDE ACTIVE — FORCE AIRCRAFT INSIDE SAMs"
+                : "ALR: STANDARD — AIRCRAFT AVOID HOSTILE SAMs";
+            _bAlrBtn.AddThemeStyleboxOverride("normal", S.ButtonBox(alr ? S.Hostile : S.HealthGood, alr));
+            _bAlrBtn.AddThemeColorOverride("font_color", alr ? S.TextPrimary : S.HealthGood);
+        }
 
         // Active AMDC & AAD summaries
         Ship activeAmdc = cwc.ResolveActiveAmdc();
@@ -693,9 +1186,10 @@ public partial class WarfareCommanderWindow : Control
 
         _bAmdcSummaryLbl.Text = amdcText;
         _bAadSummaryLbl.Text = "_W " + aadText;
-        _bSccSummaryLbl.Text = cwc.SccPrimary != null && WarfareCommanderState.IsAliveShip(cwc.SccPrimary)
-            ? $"_Z (SCC): {cwc.SccPrimary.Name}"
-            : "_Z (SCC): Unassigned (next phase)";
+        Ship activeScc = cwc.ResolveActiveScc();
+        _bSccSummaryLbl.Text = activeScc != null
+            ? $"_Z (SCC): {activeScc.Name}" + (activeScc == cwc.SccAlternate && cwc.SccPrimary != null ? " (ALT ACTIVE)" : "")
+            : "_Z (SCC): UNASSIGNED";
 
         // Force readiness snapshot on _B
         int totalSm6 = aawShips.Sum(WarfareCommanderState.GetSm6ReadyCount);
@@ -709,6 +1203,215 @@ public partial class WarfareCommanderWindow : Control
 
         RefreshAewStrip();
         RefreshAirTrackLists(sortedAir);
+        RefreshZuluPanels();
+    }
+
+    private void RefreshZuluPanels()
+    {
+        var cwc = WarfareCommanderState.ForSide(Side);
+        if (_tabZContent.Visible && _zSubAsuwContent.Visible)
+        {
+            // SAG summary
+            if (cwc.SagGroup != null && cwc.SagGroup.Stations.Count > 0)
+            {
+                var aliveMembers = cwc.SagGroup.Stations.Keys.Where(WarfareCommanderState.IsAliveShip).ToList();
+                string names = string.Join(", ", aliveMembers.Select(s => s.Name));
+                _zSagSummaryLbl.Text = $"{cwc.SagGroup.Name} ({aliveMembers.Count} ships): {names}";
+            }
+            else
+            {
+                _zSagSummaryLbl.Text = "No SAG designated. Select surface ships and press DESIGNATE SAG.";
+            }
+
+            // SCAR summary & aircraft dropdown
+            cwc.PruneScarAircraft();
+            if (cwc.ScarZone is Rect2 r)
+            {
+                float wNm = r.Size.X / WarfareCommanderState.NmToMeters;
+                float hNm = r.Size.Y / WarfareCommanderState.NmToMeters;
+                _zScarSummaryLbl.Text = $"SCAR Zone Active: {wNm:0.1} × {hNm:0.1} NM · {cwc.ScarAssignedAircraft.Count} aircraft assigned";
+            }
+            else
+            {
+                _zScarSummaryLbl.Text = "No SCAR zone defined. Press DEFINE SCAR ZONE and drag a box on the map.";
+            }
+
+            // Friendly airborne aircraft dropdown (flicker-free)
+            var friendlyAir = Aircraft.Aircraft.All
+                .Where(a => a != null && IsInstanceValid(a) && !a.IsDestroyed && !a.IsOnGround && a.Side == Side)
+                .ToList();
+            if (!_zScarAcOpt.GetPopup().Visible)
+            {
+                bool changed = _zScarAcList.Count != friendlyAir.Count;
+                if (!changed)
+                {
+                    for (int i = 0; i < friendlyAir.Count; i++)
+                        if (_zScarAcList[i] != friendlyAir[i]) { changed = true; break; }
+                }
+                if (changed || _zScarAcOpt.ItemCount != friendlyAir.Count + 1)
+                {
+                    int prevSel = _zScarAcOpt.Selected;
+                    _zScarAcList.Clear();
+                    _zScarAcList.AddRange(friendlyAir);
+                    _zScarAcOpt.Clear();
+                    _zScarAcOpt.AddItem("(Select Aircraft)", 0);
+                    for (int i = 0; i < friendlyAir.Count; i++)
+                        _zScarAcOpt.AddItem($"{friendlyAir[i].Callsign} ({friendlyAir[i].Launcher?.ReadyCount ?? 0} AShM)", i + 1);
+                    if (prevSel >= 0 && prevSel < _zScarAcOpt.ItemCount) _zScarAcOpt.Select(prevSel);
+                    else if (_zScarAcOpt.ItemCount > 1) _zScarAcOpt.Select(1);
+                }
+            }
+
+            foreach (Node ch in _zScarAssignedBox.GetChildren()) ch.QueueFree();
+            foreach (var ac in cwc.ScarAssignedAircraft)
+            {
+                var row = new HBoxContainer();
+                row.AddThemeConstantOverride("separation", 4);
+                var lbl = MakeLbl($"• {ac.Callsign} ({ac.Launcher?.ReadyCount ?? 0} AShM) — {ac.MissionStatus}", 10, S.RouteCyan);
+                lbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                row.AddChild(lbl);
+                var unBtn = S.MakeButton("✕", S.Hostile);
+                unBtn.CustomMinimumSize = new Vector2(22, 18);
+                var capAc = ac;
+                unBtn.Pressed += () => { cwc.UnassignAircraftFromScar(capAc); RefreshAll(); };
+                row.AddChild(unBtn);
+                _zScarAssignedBox.AddChild(row);
+            }
+        }
+
+        RefreshSurfaceTrackLists();
+
+        if (_tabZContent.Visible && _zSubAswContent.Visible)
+        {
+            foreach (Node ch in _zAswAssetsBox.GetChildren()) ch.QueueFree();
+            bool anyAsset = false;
+
+            foreach (var sub in Submarine.AllSubs)
+            {
+                if (sub == null || !IsInstanceValid(sub) || sub.Sunk || sub.Side != Side) continue;
+                anyAsset = true;
+                string cav = sub.IsCavitating ? "CAVITATING!" : "QUIET";
+                int torps = sub.Torpedoes?.RemainingRounds ?? 0;
+                var btn = S.MakeButton($"SUB {sub.Name}  [{sub.DepthBandName} · {cav} · {torps} Mk48]", S.Friendly);
+                btn.Alignment = HorizontalAlignment.Left;
+                btn.CustomMinimumSize = new Vector2(0, 22);
+                var capSub = sub;
+                btn.Pressed += () => FriendlyShipSelected?.Invoke(capSub);
+                _zAswAssetsBox.AddChild(btn);
+            }
+            foreach (var h in Aircraft.Helicopter.All)
+            {
+                if (h == null || !IsInstanceValid(h) || h.Crashed || h.Side != Side) continue;
+                anyAsset = true;
+                string state = h.IsAirborne ? (h.DippingSonarDeployed ? "DIPPING" : "AIRBORNE") : "DECK";
+                var btn = S.MakeButton($"HELO {h.Name}  [{state} · {h.Mk54Ready} Mk54]", S.RouteCyan);
+                btn.Alignment = HorizontalAlignment.Left;
+                btn.CustomMinimumSize = new Vector2(0, 22);
+                var capH = h;
+                btn.Pressed += () => FriendlyHeloSelected?.Invoke(capH);
+                _zAswAssetsBox.AddChild(btn);
+            }
+            foreach (var ac in Aircraft.Aircraft.All)
+            {
+                if (ac == null || !IsInstanceValid(ac) || ac.IsDestroyed || ac.IsOnGround || ac.Side != Side) continue;
+                if (ac.SonobuoyCapacity <= 0) continue;
+                anyAsset = true;
+                var btn = S.MakeButton($"MPA {ac.Callsign}  [{ac.SonobuoysRemaining} BUOYS · {ac.MissionStatus}]", S.Friendly);
+                btn.Alignment = HorizontalAlignment.Left;
+                btn.CustomMinimumSize = new Vector2(0, 22);
+                var capA = ac;
+                btn.Pressed += () => FriendlyAircraftSelected?.Invoke(capA);
+                _zAswAssetsBox.AddChild(btn);
+            }
+            if (!anyAsset)
+                _zAswAssetsBox.AddChild(MakeLbl("No friendly ASW assets active.", 10, S.TextMuted));
+
+            foreach (Node ch in _zSubContactsBox.GetChildren()) ch.QueueFree();
+            var subs = cwc.GetSubsurfaceContacts();
+            if (subs.Count == 0)
+            {
+                _zSubContactsBox.AddChild(MakeLbl("No subsurface / sonar contacts held.", 10, S.TextMuted));
+            }
+            else
+            {
+                foreach (var c in subs)
+                {
+                    string scr = c.InsideScreen ? " [IN SCREEN!]" : "";
+                    var btn = S.MakeButton($"{c.Label}  {c.RangeNm,5:0.1} NM  {c.DepthBand}{scr}", c.InsideScreen ? S.Hostile : S.Unknown);
+                    btn.Alignment = HorizontalAlignment.Left;
+                    btn.CustomMinimumSize = new Vector2(0, 22);
+                    var cap = c;
+                    btn.Pressed += () =>
+                    {
+                        if (cap.RadarTrack != null) AirTrackSelected?.Invoke(cap.RadarTrack);
+                        else WorldFocusRequested?.Invoke(cap.WorldPos);
+                    };
+                    _zSubContactsBox.AddChild(btn);
+                }
+            }
+        }
+    }
+
+    private void RefreshSurfaceTrackLists()
+    {
+        var cwc = WarfareCommanderState.ForSide(Side);
+        var sorted = cwc.GetSortedSurfaceTracks();
+
+        _zAllSurfBtn.Text = sorted.Count > 10
+            ? $"VIEW ALL SURFACE TRACKS ({sorted.Count} TOTAL · {sorted.Count - 10} MORE)"
+            : $"VIEW ALL SURFACE TRACKS ({sorted.Count})";
+
+        if (_tabZContent.Visible && _zSubAsuwContent.Visible)
+        {
+            foreach (Node ch in _zTop10SurfBox.GetChildren()) ch.QueueFree();
+            if (sorted.Count == 0)
+            {
+                _zTop10SurfBox.AddChild(MakeLbl("No live surface tracks on picture.", 10, S.TextMuted));
+            }
+            else
+            {
+                foreach (var e in sorted.Take(10))
+                    _zTop10SurfBox.AddChild(BuildSurfaceTrackRow(e.Track, e.Tier, e.IsFriendly, e.RangeNm, e.Zone));
+            }
+        }
+
+        if (_allSurfPanel.Visible)
+        {
+            _allSurfHeaderLbl.Text = $"ALL KNOWN SURFACE TRACKS ({sorted.Count})";
+            foreach (Node ch in _allSurfListBox.GetChildren()) ch.QueueFree();
+            if (sorted.Count == 0)
+            {
+                _allSurfListBox.AddChild(MakeLbl("No live surface tracks on picture.", 10, S.TextMuted));
+            }
+            else
+            {
+                for (int i = 0; i < sorted.Count; i++)
+                {
+                    var e = sorted[i];
+                    _allSurfListBox.AddChild(BuildSurfaceTrackRow(e.Track, e.Tier, e.IsFriendly, e.RangeNm, e.Zone, $"{i + 1,2}. "));
+                }
+            }
+        }
+    }
+
+    private Button BuildSurfaceTrackRow(RadarTrack t, PidTier tier, bool isFriendly, float rangeNm, string zone, string indexPrefix = "")
+    {
+        Color col = isFriendly ? S.Friendly : tier switch
+        {
+            PidTier.Hostile => S.Hostile,
+            PidTier.Suspect => S.Unknown,
+            PidTier.Neutral => S.Neutral,
+            _ => S.TextPrimary,
+        };
+        string tierStr = WarfareCommanderState.TierLabel(tier, isFriendly);
+        float spdKn = t.Velocity.Length() * 1.94384f;
+        string txt = $"{indexPrefix}{t.Name}  [{tierStr,-7}]  {zone,-4}  {rangeNm,5:0.1} NM  {t.Size,-6}  {spdKn,3:0} kn  TQ{t.TrackQuality}";
+        var btn = S.MakeButton(txt, col);
+        btn.Alignment = HorizontalAlignment.Left;
+        btn.CustomMinimumSize = new Vector2(0, 22);
+        var captured = t;
+        btn.Pressed += () => AirTrackSelected?.Invoke(captured);
+        return btn;
     }
 
     private void RefreshAewStrip()
@@ -805,7 +1508,7 @@ public partial class WarfareCommanderWindow : Control
         return btn;
     }
 
-    private static void SyncShipDropdown(OptionButton opt, List<Ship> backing, List<Ship> ships, Ship selected, bool includeSm6Count)
+    private static void SyncShipDropdown(OptionButton opt, List<Ship> backing, List<Ship> ships, Ship selected, bool includeSm6Count, bool includeAsuwCount = false)
     {
         if (opt == null) return;
         // Skip rebuilding while user has the popup open to prevent dropdown flicker
@@ -825,13 +1528,13 @@ public partial class WarfareCommanderWindow : Control
             opt.Clear();
             opt.AddItem("(None)", 0);
             for (int i = 0; i < ships.Count; i++)
-                opt.AddItem(FormatShipOption(ships[i], includeSm6Count), i + 1);
+                opt.AddItem(FormatShipOption(ships[i], includeSm6Count, includeAsuwCount), i + 1);
         }
-        else if (includeSm6Count)
+        else if (includeSm6Count || includeAsuwCount)
         {
-            // Update SM-6 counts in-place without closing/flickering
+            // Update missile counts in-place without closing/flickering
             for (int i = 0; i < ships.Count; i++)
-                opt.SetItemText(i + 1, FormatShipOption(ships[i], true));
+                opt.SetItemText(i + 1, FormatShipOption(ships[i], includeSm6Count, includeAsuwCount));
         }
 
         int targetIdx = 0;
@@ -844,11 +1547,19 @@ public partial class WarfareCommanderWindow : Control
             opt.Select(targetIdx);
     }
 
-    private static string FormatShipOption(Ship s, bool includeSm6Count)
+    private static string FormatShipOption(Ship s, bool includeSm6Count, bool includeAsuwCount = false)
     {
-        if (!includeSm6Count) return s.Name;
-        int sm6 = WarfareCommanderState.GetSm6ReadyCount(s);
-        return sm6 > 0 ? $"{s.Name} ({sm6} SM-6)" : $"{s.Name} (WINCHESTER)";
+        if (includeSm6Count)
+        {
+            int sm6 = WarfareCommanderState.GetSm6ReadyCount(s);
+            return sm6 > 0 ? $"{s.Name} ({sm6} SM-6)" : $"{s.Name} (WINCHESTER)";
+        }
+        if (includeAsuwCount)
+        {
+            int ashm = WarfareCommanderState.GetAsuwReadyCount(s);
+            return ashm > 0 ? $"{s.Name} ({ashm} AShM)" : $"{s.Name} (WINCHESTER)";
+        }
+        return s.Name;
     }
 
     private static Ship PickShip(List<Ship> backing, int optIndex)

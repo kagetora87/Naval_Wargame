@@ -69,6 +69,7 @@ public partial class TacticalHud : CanvasLayer
     public readonly List<Vehicles.GroundVehicleBase> SelectedOwnVehicles = new();
     public RadarTrack SelectedTrack { get; private set; }
     public bool PatrolBoxMode { get; private set; }
+    private bool _scarBoxMode;
     private bool _buoyPlacementActive;
     private bool _orbitPlacementActive;
     private AtoMissionKind _orbitPlacementKind = AtoMissionKind.AewCecOrbit;
@@ -99,7 +100,7 @@ public partial class TacticalHud : CanvasLayer
             GetGroundFormationPreview = (anchor, hdg) => ConvoyLeader?.ComputeWorldFormationSlots(anchor, hdg, SelectedOwnVehicles),
             GetSelectedTrack = () => SelectedTrack,
             IsWaypointMode = () => Planner.Visible && Planner.WaypointMode,
-            IsPatrolBoxMode = () => PatrolBoxMode,
+            IsPatrolBoxMode = () => PatrolBoxMode || _scarBoxMode,
             IsMk54TargetMode = () => _mk54TargetMode,
             GetSonobuoyPlacementMode = () => (_buoyPlacementActive, _buoyPlacePattern, _buoyPlaceType, _buoyPlaceDeep),
             GetOrbitPlacementMode = () => (_orbitPlacementActive, _orbitPlacementKind),
@@ -262,6 +263,60 @@ public partial class TacticalHud : CanvasLayer
             SelectOwnAircraft(ac);
             if (CameraRig != null)
                 CameraRig.Focus = ac.GlobalPosition with { Y = 0f };
+        };
+        WarfareCommander.FriendlyShipSelected += sh =>
+        {
+            if (sh == null || !IsInstanceValid(sh) || sh.Sunk) return;
+            SelectOwnShip(sh);
+            if (CameraRig != null)
+                CameraRig.Focus = sh.GlobalPosition with { Y = 0f };
+        };
+        WarfareCommander.FriendlyHeloSelected += h =>
+        {
+            if (h == null || !IsInstanceValid(h) || h.Crashed) return;
+            SelectOwnHelo(h);
+            if (CameraRig != null)
+                CameraRig.Focus = h.GlobalPosition with { Y = 0f };
+        };
+        WarfareCommander.WorldFocusRequested += pt =>
+        {
+            if (CameraRig != null) CameraRig.Focus = pt with { Y = 0f };
+        };
+        WarfareCommander.DesignateSagRequested += () =>
+        {
+            int side = VisionRules.Load().PlayerSide;
+            var cwc = Weapons.Doctrine.WarfareCommanderState.ForSide(side);
+            var candidates = SelectedOwnShips.Where(s => s != null && IsInstanceValid(s) && !s.Sunk && s.Side == side && s is not Submarine).ToList();
+            if (candidates.Count == 0)
+                candidates = cwc.GetFriendlyShips().Where(s => s is not Submarine).Take(2).ToList();
+            var sag = cwc.DesignateSag(candidates, "SAG Alpha");
+            if (sag != null)
+            {
+                UiSfx.PlayMoveConfirm(this);
+                GD.Print($"_Z SCC: Designated {sag.Name} with {sag.Stations.Count} surface ship(s).");
+                WarfareCommander.RefreshAll();
+            }
+        };
+        WarfareCommander.SelectSagRequested += () =>
+        {
+            int side = VisionRules.Load().PlayerSide;
+            var sag = Weapons.Doctrine.WarfareCommanderState.ForSide(side).SagGroup;
+            if (sag == null) return;
+            var alive = sag.Stations.Keys.Where(Weapons.Doctrine.WarfareCommanderState.IsAliveShip).ToList();
+            if (alive.Count > 0)
+            {
+                SelectOwnShips(alive);
+                if (CameraRig != null) CameraRig.Focus = alive[0].GlobalPosition with { Y = 0f };
+            }
+        };
+        WarfareCommander.ScarZoneDrawRequested += () =>
+        {
+            PatrolBoxMode = false;
+            _buoyPlacementActive = false;
+            _mk54TargetMode = false;
+            _orbitPlacementActive = false;
+            _scarBoxMode = true;
+            GD.Print("_Z SCC: Left-click and drag on the map to define the SCAR Mission Zone.");
         };
         WarfareCommander.StatusMessage += msg =>
         {
@@ -461,6 +516,7 @@ public partial class TacticalHud : CanvasLayer
 
         FlashTrafficBanner = new Missions.FlashTrafficBanner { Name = "FlashTrafficBanner" };
         AddChild(FlashTrafficBanner);
+        Aircraft.Aircraft.SamAvoidanceDeviation += OnAircraftSamAvoidanceDeviation;
 
         InstructorDrawer = new Missions.InstructorInjectDrawer
         {
@@ -833,6 +889,16 @@ public partial class TacticalHud : CanvasLayer
 
     private void OnPatrolBoxDefined(Vector3 cornerA, Vector3 cornerB)
     {
+        if (_scarBoxMode)
+        {
+            _scarBoxMode = false;
+            int side = VisionRules.Load().PlayerSide;
+            var cwc = Weapons.Doctrine.WarfareCommanderState.ForSide(side);
+            cwc.SetScarZone(cornerA, cornerB);
+            UiSfx.PlayMoveConfirm(this);
+            WarfareCommander?.RefreshAll();
+            return;
+        }
         PatrolBoxMode = false;
         if (SelectedOwnShip != null && IsInstanceValid(SelectedOwnShip) && !SelectedOwnShip.Sunk)
         {
@@ -998,6 +1064,19 @@ public partial class TacticalHud : CanvasLayer
             Planner.ExitWaypointMode();
         else if (SelectedTrack != null)
             SelectTrack(null);
+    }
+
+    public override void _ExitTree()
+    {
+        Aircraft.Aircraft.SamAvoidanceDeviation -= OnAircraftSamAvoidanceDeviation;
+    }
+
+    private void OnAircraftSamAvoidanceDeviation(Aircraft.Aircraft ac, string ownerCmd, RadarTrack threatTrack, float dangerNm)
+    {
+        if (ac == null || !IsInstanceValid(ac) || ac.Side != VisionRules.Load().PlayerSide) return;
+        string headline = $"{ownerCmd} · SAM AVOIDANCE DEVIATION";
+        string body = $"{ac.Callsign} deviating from patrol to stay clear of {threatTrack?.Name ?? "hostile warship"} SAM envelope ({dangerNm:0.0} NM). Toggle ALR Override in _B (CWC) to force press.";
+        FlashTrafficBanner?.PushMessage(headline, body, World.Missions.FlashSeverity.Warning);
     }
 
     public override void _UnhandledInput(InputEvent @event)

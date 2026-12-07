@@ -35,7 +35,7 @@ public partial class ContactCard : PanelContainer
     private Label _stateVal, _qualityVal, _errorVal, _classVal, _courseVal, _speedVal;
     private Label _rangeVal, _bearingVal, _closingVal;
     private Label _returnVal, _sensorVal, _ageVal, _hitsVal, _gateVal;
-    private Label _esmHitsVal;
+    private Label _esmHitsVal, _bdaVal;
     private Label _pidChipsVal, _roeVal;
     private Button _btnHostile, _btnNeutral, _btnUnknown, _btnFire, _btnForcePid;
 
@@ -131,6 +131,7 @@ public partial class ContactCard : PanelContainer
         _esmHitsVal = S.MakeLabel("No ESM intercepts received.", 10, S.TextMuted);
         _esmHitsVal.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         body.AddChild(_esmHitsVal);
+        body.AddChild(S.MakeKvRow("Battle Damage (BDA)", out _bdaVal));
 
         body.AddChild(S.MakeDivider());
         body.AddChild(S.MakeLabel("POSITIVE ID (PID) & ROE", 10, S.Unknown));
@@ -327,6 +328,19 @@ public partial class ContactCard : PanelContainer
             _esmHitsVal.Text = "No ESM intercepts received.";
             _esmHitsVal.AddThemeColorOverride("font_color", S.TextMuted);
         }
+
+        // Battle Damage Assessment (BDA) from visual / EO-IR / Satellite ISR
+        var bda = BdaTracker.Evaluate(t.Side, t);
+        _bdaVal.Text = bda.Detail;
+        Color bdaCol = bda.Status switch
+        {
+            BdaStatus.MissionKillDisabled or BdaStatus.SinkingFoundering or BdaStatus.SunkConfirmed => S.Hostile,
+            BdaStatus.MobilityKill or BdaStatus.ModerateDamageBurning => S.Unknown,
+            BdaStatus.LightDamage => S.RouteCyan,
+            BdaStatus.Undamaged => S.HealthGood,
+            _ => S.TextMuted,
+        };
+        _bdaVal.AddThemeColorOverride("font_color", bdaCol);
 
         // Dark Ocean PID chips & ROE clearance
         var pidRec = PidLedger.SyncFromSensors(t.Side, t);

@@ -170,13 +170,24 @@ public partial class Aircraft : Node3D
             if (IsRtbBingo) return "RTB (BINGO FUEL)";
             if (PendingFire != null)
                 return _inFireWindow ? $"DROPPING HARPOON ({PendingFire.RemainingRounds} LEFT)" : "ALIGNING FIRE ANGLE";
-            if (PatrolBox.HasValue) return "SURFACE PATROL";
+            if (PatrolBox.HasValue)
+            {
+                var cwc = Weapons.Doctrine.WarfareCommanderState.ForSide(Side);
+                return cwc.ScarZone.HasValue && cwc.ScarAssignedAircraft.Contains(this) ? "SCAR PATROL" : "SURFACE PATROL";
+            }
             if (MoveWaypoints.Count > 1) return $"TRANSITING ({MoveWaypoints.Count} WPs)";
             if (MoveWaypoints.Count == 1) return _orbitingMove ? "ORBITING WAYPOINT" : "TRANSITING";
             return "ORBITING";
         }
     }
 
+    /// <summary>
+    /// Raised when a friendly aircraft deviates from its patrol/transit route to stay clear of a hostile warship's SAM envelope.
+    /// Args: (aircraft, owningCommanderTag e.g. "_Z (SCC)", threatTrack, dangerRadiusNm).
+    /// </summary>
+    public static event Action<Aircraft, string, RadarTrack, float> SamAvoidanceDeviation;
+
+    private double _lastSamWarnTime = -100.0;
     private float _radarTimer = 0.5f;
     protected bool _orbitingMove;
     private bool _inFireWindow;
@@ -582,7 +593,8 @@ public partial class Aircraft : Node3D
             ApplyTransform();
         }
 
-        // 4. Execute pending fire mission release when aligned
+        // 4. Execute pending fire mission release when aligned (and auto-engage SCAR targets if assigned)
+        StepScarAutoEngage(dt);
         StepPendingFire(dt);
 
         // 5. AN/APY-10 airborne maritime surveillance radar scan
@@ -638,6 +650,65 @@ public partial class Aircraft : Node3D
             Vector3 aimDir = DesiredFireDirection(PendingFire, flatPos);
             if (aimDir.LengthSquared() > 1e-4f)
                 return HeadingOf(aimDir);
+        }
+
+        // Universal SAM-envelope avoidance for ALL friendly aircraft (overridable by _B CWC ALR button)
+        if (!IsRtbBingo && PendingSonobuoyDrops.Count == 0)
+        {
+            var cwc = Weapons.Doctrine.WarfareCommanderState.ForSide(Side);
+            if (!cwc.AcceptableRiskOverride)
+            {
+                bool isScar = cwc.ScarZone.HasValue && cwc.ScarAssignedAircraft.Contains(this);
+                float scarMinStandoff = isScar
+                    ? ComputeMinAirLaunchRangeM(GlobalPosition.Y, Speed, Launcher?.WeaponSettings) * 1.45f
+                    : 0f;
+
+                RadarTrack threatTrack = null;
+                Vector3 threatPos = Vector3.Zero;
+                float threatDangerR = 0f;
+                float worstPenetration = 0f;
+
+                foreach (var t in TrackFiles.Of(Side))
+                {
+                    if (t == null || !t.Live || t.Category != TrackCategory.Surface) continue;
+                    var (tier, isFriendly, hostileAct, _) = cwc.ClassifyAirTrack(t);
+                    if (isFriendly) continue;
+                    bool isHostileThreat = tier == Weapons.Doctrine.PidTier.Hostile || hostileAct || cwc.CanAutoEngageSurfaceTrack(t);
+                    if (!isHostileThreat) continue;
+
+                    float dangerR = Mathf.Max(cwc.EstimateWarshipSamDangerRadiusM(t, GlobalPosition.Y), scarMinStandoff);
+                    if (dangerR <= 100f) continue;
+
+                    Vector3 est = TrackFiles.EstimateNow(t) with { Y = 0f };
+                    float d = flatPos.DistanceTo(est);
+                    if (d < dangerR)
+                    {
+                        float pen = dangerR - d;
+                        if (pen > worstPenetration)
+                        {
+                            worstPenetration = pen;
+                            threatTrack = t;
+                            threatPos = est;
+                            threatDangerR = dangerR;
+                        }
+                    }
+                }
+
+                if (threatTrack != null)
+                {
+                    // Notify owning warfare commander if avoiding the SAM envelope forces us out of our patrol sector / route
+                    bool leavingPatrol = PatrolBox is Rect2 pb && !pb.HasPoint(new Vector2(flatPos.X, flatPos.Z));
+                    if ((leavingPatrol || PatrolBox.HasValue || MoveWaypoints.Count > 0) && TrackFiles.Now - _lastSamWarnTime >= 45.0)
+                    {
+                        _lastSamWarnTime = TrackFiles.Now;
+                        string ownerCmd = (isScar || SonobuoyCapacity > 0) ? "_Z (SCC)" : "_W (AMDC)";
+                        SamAvoidanceDeviation?.Invoke(this, ownerCmd, threatTrack, threatDangerR / Weapons.Doctrine.WarfareCommanderState.NmToMeters);
+                    }
+                    Vector3 away = flatPos - threatPos;
+                    if (away.LengthSquared() > 1f)
+                        return HeadingOf(away);
+                }
+            }
         }
 
         // Fly straight over the next queued sonobuoy drop point (do not turn away early at 1200 m ArrivalRadius!)
@@ -741,6 +812,67 @@ public partial class Aircraft : Node3D
         return Forward;
     }
 
+    private float _scarCheckTimer;
+    private double _scarLastEngageTime = -100.0;
+
+    /// <summary>
+    /// Computes physics-derived minimum horizontal launch range (m) for an air-launched anti-ship missile
+    /// given current aircraft altitude, speed, and the weapon's drop time / max dive angle / seeker lock margin.
+    /// </summary>
+    public static float ComputeMinAirLaunchRangeM(float altM, float speedMps, NsmSettings ws)
+    {
+        float spd = Mathf.Max(speedMps, 120f);
+        float dropRun = spd * (ws?.AirDropTime ?? 0.9f);
+        float diveRad = Mathf.DegToRad(Mathf.Clamp(ws?.AirDescentMaxDive ?? 18f, 6f, 45f));
+        float descentHoriz = Mathf.Max(altM - 15f, 0f) / Mathf.Tan(diveRad);
+        float seekerAndPullout = spd * ((ws?.LockConfirmTime ?? 0.4f) + 6.5f) + 2200f;
+        return Mathf.Max(dropRun + descentHoriz + seekerAndPullout, 5800f);
+    }
+
+    private void StepScarAutoEngage(float dt)
+    {
+        if (PendingFire != null || Launcher == null || Launcher.ReadyCount <= 0 || IsOnGround || IsDestroyed || IsRtbBingo)
+            return;
+        _scarCheckTimer -= dt;
+        if (_scarCheckTimer > 0f) return;
+        _scarCheckTimer = 1.5f;
+
+        var cwc = Weapons.Doctrine.WarfareCommanderState.ForSide(Side);
+        if (cwc.ScarZone is not Rect2 || !cwc.ScarAssignedAircraft.Contains(this)) return;
+        if (TrackFiles.Now - _scarLastEngageTime < 25.0) return;
+
+        Vector3 flatPos = GlobalPosition with { Y = 0f };
+        var ws = Launcher.WeaponSettings;
+        float maxR = ws?.MaxRange ?? 125000f;
+        float minR = ComputeMinAirLaunchRangeM(GlobalPosition.Y, Speed, ws);
+        RadarTrack best = null;
+        float bestDist = float.MaxValue;
+
+        foreach (var t in TrackFiles.Of(Side))
+        {
+            if (!cwc.CanAutoEngageSurfaceTrack(t)) continue;
+            Vector3 est = TrackFiles.EstimateNow(t) with { Y = 0f };
+            if (!cwc.IsPointInScarZone(est)) continue;
+            float d = flatPos.DistanceTo(est);
+            if (d < minR || d > maxR || d >= bestDist) continue;
+            bestDist = d;
+            best = t;
+        }
+
+        if (best != null)
+        {
+            _scarLastEngageTime = TrackFiles.Now;
+            int salvo = Mathf.Min(Weapons.Doctrine.WarfareCommanderState.RecommendedAsuwSalvoSize(best), Launcher.ReadyCount);
+            PendingFire = new PendingAirFireMission
+            {
+                Track = best,
+                LaunchMode = MissileLaunchMode.Rbl,
+                RemainingRounds = salvo,
+                ReleaseCooldown = 0f,
+            };
+        }
+    }
+
     private void StepPendingFire(float dt)
     {
         if (PendingFire == null) { _inFireWindow = false; return; }
@@ -756,13 +888,16 @@ public partial class Aircraft : Node3D
         float fireHeading = HeadingOf(fireDir);
         float err = Mathf.Abs(WrapDeg(fireHeading - HeadingDeg));
 
-        // Check max range for RBL
+        // Check both altitude-derived minimum effective range and max range for RBL
         bool inRange = true;
         if (PendingFire.LaunchMode == MissileLaunchMode.Rbl && PendingFire.Track != null)
         {
             Vector3 est = TrackFiles.EstimateNow(PendingFire.Track) with { Y = 0f };
-            float maxR = Launcher.WeaponSettings?.MaxRange ?? 125000f;
-            if (flatPos.DistanceTo(est) > maxR) inRange = false;
+            var ws = Launcher.WeaponSettings;
+            float maxR = ws?.MaxRange ?? 125000f;
+            float minR = ComputeMinAirLaunchRangeM(GlobalPosition.Y, Speed, ws);
+            float d = flatPos.DistanceTo(est);
+            if (d < minR || d > maxR) inRange = false;
         }
 
         _inFireWindow = err <= Settings.FireAlignTolerance && inRange;

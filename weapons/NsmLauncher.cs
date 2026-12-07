@@ -21,6 +21,7 @@ namespace NavalWargame.Weapons;
 /// </summary>
 public partial class NsmLauncher : Node
 {
+    public static readonly List<NsmLauncher> All = new();
     public Ship Ship;
     public Node World;
     /// <summary>Weapon settings for missiles fired from this launcher (NSM by default, or Harpoon).</summary>
@@ -45,6 +46,7 @@ public partial class NsmLauncher : Node
 
     public override void _Ready()
     {
+        if (!All.Contains(this)) All.Add(this);
         Node model = Ship?.Rig?.Model;
         if (model == null) return;
         string extLauncher = WeaponSettings?.LauncherModelPath ?? "";
@@ -122,6 +124,67 @@ public partial class NsmLauncher : Node
                 Cells.Add(new Cell { Launcher = side, Index = k, Mouth = mouth, Round = round, Cover = cover, CoverRest = cover?.Basis ?? Basis.Identity });
             }
         GD.Print($"NsmLauncher: {Cells.Count} cells on {Ship.Name}");
+    }
+
+    public override void _ExitTree()
+    {
+        All.Remove(this);
+    }
+
+    private float _autoAsuwTimer = 1.2f;
+    private readonly Dictionary<RadarTrack, double> _autoSalvoTimestamps = new();
+
+    public override void _Process(double delta)
+    {
+        if (Ship == null || !IsInstanceValid(Ship) || Ship.Sunk || Ship is Submarine || IsTomahawk || ReadyCount <= 0)
+            return;
+
+        _autoAsuwTimer -= (float)delta;
+        if (_autoAsuwTimer > 0f) return;
+        _autoAsuwTimer = 1.5f;
+
+        var cwc = Doctrine.WarfareCommanderState.ForSide(Ship.Side);
+        if (cwc.AsuwWeaponsPolicy == Doctrine.RoeState.WeaponsHold) return;
+
+        // Primary/Secondary ASuW firing unit exclusivity: only the active ASuW shooter fires automatically!
+        Ship activeAsuw = cwc.ResolveActiveAsuwShooter();
+        if (activeAsuw != null && activeAsuw != Ship) return;
+
+        float maxR = (WeaponSettings ?? NsmSettings.Default).MaxRange;
+        float minR = 4500f;
+
+        foreach (var t in TrackFiles.Of(Ship.Side))
+        {
+            if (!cwc.CanAutoEngageSurfaceTrack(t)) continue;
+            if (_autoSalvoTimestamps.TryGetValue(t, out double lastFire) && TrackFiles.Now - lastFire < 45.0)
+                continue;
+
+            Vector3 est = TrackFiles.EstimateNow(t) with { Y = 0f };
+            float dist = (Ship.GlobalPosition with { Y = 0f }).DistanceTo(est);
+            if (dist < minR || dist > maxR) continue;
+            if (!CanFire(t).Allowed) continue;
+
+            int wantSalvo = Mathf.Min(Doctrine.WarfareCommanderState.RecommendedAsuwSalvoSize(t), ReadyCount);
+            if (wantSalvo <= 0) continue;
+
+            var safeWps = cwc.PlanSafeAntiShipWaypoints(Ship, est);
+            _autoSalvoTimestamps[t] = TrackFiles.Now;
+            _ = FireAutoSalvoAsync(t, safeWps, wantSalvo);
+            return;
+        }
+    }
+
+    private async Task FireAutoSalvoAsync(RadarTrack track, List<Vector3> waypoints, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            if (!IsInstanceValid(this) || Ship == null || !IsInstanceValid(Ship) || Ship.Sunk) break;
+            var cell = NextCell();
+            if (cell == null) break;
+            _ = Fire(cell, track, waypoints, seed: i * 17.3f);
+            if (i + 1 < count)
+                await ToSignal(GetTree().CreateTimer(1.4), SceneTreeTimer.SignalName.Timeout);
+        }
     }
 
     public bool IsVls => Cells.Count > 0 && Cells[0].Launcher.StartsWith("VLS");
