@@ -37,6 +37,15 @@ public static class MountModulesSelfTest
             scene.Free();
         }
 
+        // the DDG carries its Mk 38s as sockets
+        var ddg = GD.Load<PackedScene>("res://assets/ships/ddg51/ddg51.gltf")?.Instantiate<Node3D>();
+        foreach (string m in new[] { "Mk38_P", "Mk38_S" })
+        {
+            var sk = ddg?.FindChild(MountModules.SocketPrefix + m, true, false);
+            Check(sk != null && MountModules.KindOf(sk) == "mk38", $"DDG has socket {m} for mk38");
+        }
+        ddg?.Free();
+
         // stand-in ship model with three sockets, one turned to stow facing starboard
         var ship = new Node3D { Name = "TestShip" };
         tree.Root.AddChild(ship);
