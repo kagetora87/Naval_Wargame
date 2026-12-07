@@ -697,6 +697,34 @@ public static class AirbaseSelfTest
         Check(shootAc.IsDestroyed && shootAc.IsFalling && shootEntry.State == AirframeState.Lost,
             "Aircraft.ShootDown triggers midair destruction, burning dive, and marks SquadronEntry Lost");
 
+        // 8. Verify CWC _W (AMDC) Area Air Defense Winchester failover & exhaustion alert + auto-assign
+        Weapons.Doctrine.WarfareCommanderState.ClearAll();
+        var ddg1 = new Ships.Ship { Name = "DDG-1", Side = 0 };
+        var ddg2 = new Ships.Ship { Name = "DDG-2", Side = 0 };
+        var ddg3 = new Ships.Ship { Name = "DDG-3", Side = 0 };
+        world.AddChild(ddg1); world.AddChild(ddg2); world.AddChild(ddg3);
+        var vls1 = new Weapons.Sm6.Sm6VlsLauncher { Ship = ddg1, World = world, CellCount = 8 };
+        var vls2 = new Weapons.Sm6.Sm6VlsLauncher { Ship = ddg2, World = world, CellCount = 8 };
+        var vls3 = new Weapons.Sm6.Sm6VlsLauncher { Ship = ddg3, World = world, CellCount = 16 };
+        ddg1.AddChild(vls1); ddg2.AddChild(vls2); ddg3.AddChild(vls3);
+        await Frames(tree, 2);
+
+        var cwc = Weapons.Doctrine.WarfareCommanderState.ForSide(0);
+        cwc.SetAadPrimary(ddg1);
+        cwc.SetAadSecondary(ddg2);
+        Check(cwc.ResolveActiveAadShooter(out bool ex0) == ddg1 && !ex0 && !cwc.AadExhaustedAlertActive,
+            "_W AMDC: Primary AAD ship holds exclusive firing authority while armed");
+        vls1.DestroyAllCells();
+        Check(cwc.ResolveActiveAadShooter(out bool ex1) == ddg2 && !ex1 && !cwc.AadExhaustedAlertActive,
+            "_W AMDC: Secondary AAD automatically takes over when Primary goes Winchester");
+        vls2.DestroyAllCells();
+        Check(cwc.ResolveActiveAadShooter(out bool ex2) == null && ex2 && cwc.AadExhaustedAlertActive,
+            "_W AMDC: Exhausting both Primary & Secondary triggers AMDC Winchester warning alert");
+        string autoMsg = cwc.AutoAssignBestAadShips();
+        Check(cwc.AadPrimary == ddg3 && !cwc.AadExhaustedAlertActive && autoMsg.Contains("DDG-3"),
+            $"_W AMDC: Auto-assign selects best armed ship ({autoMsg})");
+        Weapons.Doctrine.WarfareCommanderState.ClearAll();
+
         AirfieldGeometry.Unregister(geomFar);
         AirfieldGeometry.Unregister(geomB);
         AirfieldGeometry.Unregister(geom);

@@ -49,6 +49,19 @@ public readonly record struct CrossFixResult(
     float MaxIntersectionAngleDeg,
     int CutsUsed);
 
+/// <summary>Per-emitter ESM intercept record associated with a <see cref="BearingTrack"/>.</summary>
+public sealed class EsmEmitterHit
+{
+    public string EmitterId = "";
+    public EmitterClass EmitterClass = EmitterClass.Unknown;
+    public EmitterBand Band = EmitterBand.SearchRadar;
+    public string ProbablePlatform = "Unknown";
+    public double LastReceivedTime;
+    public int Hits;
+    public float BestDb = float.NegativeInfinity;
+    public string LastObserverName = "";
+}
+
 /// <summary>
 /// One side's passive bearing-only track on a single emitting/acoustic target.
 /// Holds per-observer LOB cuts, emitter classification, and (when >= 2 Link-16-connected observers
@@ -87,6 +100,9 @@ public sealed class BearingTrack
 
     /// <summary>Latest cut per observer node (updated in place on each intercept from that observer).</summary>
     public readonly Dictionary<Node3D, LobCut> Cuts = new();
+
+    /// <summary>Per-emitter ESM intercept history for Contact Card display (emitter ID/band -> last received time &amp; hits).</summary>
+    public readonly Dictionary<string, EsmEmitterHit> EmitterHits = new();
 
     /// <summary>Per-observer chronological bearing history used by the single-observer TMA solver.</summary>
     public readonly Dictionary<Node3D, List<TmaSample>> TmaHistory = new();
@@ -185,6 +201,28 @@ public static class BearingTrackFiles
         track.LatestObserver = stamped.Observer;
         track.LatestSource = stamped.Source;
         if (signalExcessDb > track.BestSignalExcessDb) track.BestSignalExcessDb = signalExcessDb;
+
+        // Record per-emitter ESM intercept with timestamp (skip acoustic sonobuoy LOBs)
+        if (stamped.Source != LobSource.Sonobuoy)
+        {
+            string hitKey = !string.IsNullOrEmpty(emitterId) ? emitterId : band.ToString();
+            var (clsNow, platNow) = !string.IsNullOrEmpty(emitterId)
+                ? EmitterLibrary.Classify(emitterId, band)
+                : (EmitterClass.Unknown, "Unknown");
+            if (!track.EmitterHits.TryGetValue(hitKey, out var eh))
+            {
+                eh = new EsmEmitterHit { EmitterId = hitKey, Band = band };
+                track.EmitterHits[hitKey] = eh;
+            }
+            eh.Band = band;
+            if (clsNow != EmitterClass.Unknown) eh.EmitterClass = clsNow;
+            if (!string.IsNullOrEmpty(platNow) && platNow != "Unknown") eh.ProbablePlatform = platNow;
+            eh.LastReceivedTime = Now;
+            eh.Hits++;
+            if (signalExcessDb > eh.BestDb) eh.BestDb = signalExcessDb;
+            if (stamped.Observer != null && GodotObject.IsInstanceValid(stamped.Observer))
+                eh.LastObserverName = stamped.Observer.Name;
+        }
 
         // Emitter classification once SNR or hit-count threshold is met
         if (!string.IsNullOrEmpty(emitterId) && (signalExcessDb >= rules.ClassifyMinDb || track.Hits >= rules.ClassifyHits))

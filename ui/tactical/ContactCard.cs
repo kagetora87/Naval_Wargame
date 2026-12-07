@@ -1,5 +1,7 @@
 using System;
+using System.Linq;
 using Godot;
+using NavalWargame.Sensors.Esm;
 using NavalWargame.Sensors.Radar;
 using NavalWargame.Ships;
 using NavalWargame.Weapons;
@@ -33,6 +35,7 @@ public partial class ContactCard : PanelContainer
     private Label _stateVal, _qualityVal, _errorVal, _classVal, _courseVal, _speedVal;
     private Label _rangeVal, _bearingVal, _closingVal;
     private Label _returnVal, _sensorVal, _ageVal, _hitsVal, _gateVal;
+    private Label _esmHitsVal;
     private Label _pidChipsVal, _roeVal;
     private Button _btnHostile, _btnNeutral, _btnUnknown, _btnFire, _btnForcePid;
 
@@ -122,6 +125,12 @@ public partial class ContactCard : PanelContainer
         body.AddChild(S.MakeKvRow("Last Update / Age", out _ageVal));
         body.AddChild(S.MakeKvRow("Detections", out _hitsVal));
         body.AddChild(S.MakeKvRow("NSM Launch Gate", out _gateVal));
+
+        body.AddChild(S.MakeDivider());
+        body.AddChild(S.MakeLabel("ESM INTERCEPTS", 10, S.RouteCyan));
+        _esmHitsVal = S.MakeLabel("No ESM intercepts received.", 10, S.TextMuted);
+        _esmHitsVal.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        body.AddChild(_esmHitsVal);
 
         body.AddChild(S.MakeDivider());
         body.AddChild(S.MakeLabel("POSITIVE ID (PID) & ROE", 10, S.Unknown));
@@ -286,6 +295,38 @@ public partial class ContactCard : PanelContainer
         _sensorVal.Text = $"R2: {r2Name} · {t.LastRadar}";
         _ageVal.Text = $"{TrackFiles.Now - t.LastHit:0.0} s / {TrackFiles.Now - t.Opened:0} s";
         _hitsVal.Text = t.Hits.ToString();
+
+        // ESM intercepts associated with this contact (emitter list + time last received)
+        var bt = t.Echo?.Body != null ? BearingTrackFiles.Find(t.Side, t.Echo.Body) : null;
+        if (bt != null && bt.EmitterHits.Count > 0)
+        {
+            var sbEsm = new System.Text.StringBuilder();
+            bool hasFc = false;
+            foreach (var eh in bt.EmitterHits.Values.OrderByDescending(h => h.LastReceivedTime))
+            {
+                if (eh.EmitterClass == EmitterClass.FireControl) hasFc = true;
+                double ageSec = Math.Max(0.0, BearingTrackFiles.Now - eh.LastReceivedTime);
+                string ageStr = ageSec < 60.0 ? $"{ageSec:0}s ago" : $"{(int)(ageSec / 60):00}:{(int)(ageSec % 60):00} ago";
+                string clsTag = eh.EmitterClass != EmitterClass.Unknown ? $" [{eh.EmitterClass}]" : $" [{eh.Band}]";
+                if (sbEsm.Length > 0) sbEsm.Append('\n');
+                sbEsm.Append($"• {eh.EmitterId}{clsTag} · {eh.Hits}x · last {ageStr}");
+            }
+            _esmHitsVal.Text = sbEsm.ToString();
+            _esmHitsVal.AddThemeColorOverride("font_color", hasFc ? S.Hostile : S.RouteCyan);
+        }
+        else if (bt != null && bt.Hits > 0 && bt.LatestSource != LobSource.Sonobuoy)
+        {
+            double ageSec = Math.Max(0.0, BearingTrackFiles.Now - bt.LastCut);
+            string ageStr = ageSec < 60.0 ? $"{ageSec:0}s ago" : $"{(int)(ageSec / 60):00}:{(int)(ageSec % 60):00} ago";
+            string id = !string.IsNullOrEmpty(bt.EmitterId) ? bt.EmitterId : "Unclassified Emitter";
+            _esmHitsVal.Text = $"• {id} · {bt.Hits}x · last {ageStr}";
+            _esmHitsVal.AddThemeColorOverride("font_color", S.RouteCyan);
+        }
+        else
+        {
+            _esmHitsVal.Text = "No ESM intercepts received.";
+            _esmHitsVal.AddThemeColorOverride("font_color", S.TextMuted);
+        }
 
         // Dark Ocean PID chips & ROE clearance
         var pidRec = PidLedger.SyncFromSensors(t.Side, t);

@@ -37,6 +37,7 @@ public partial class TacticalHud : CanvasLayer
     public BuildingCard BuildingCard { get; private set; }
     public OwnShipConsole OwnShipConsole { get; private set; }
     public MassOrdersPanel MassOrders { get; private set; }
+    public WarfareCommanderWindow WarfareCommander { get; private set; }
     public ScreenCommanderWindow ScreenCommander { get; private set; }
     public AircraftControlWindow AircraftControl { get; private set; }
     public DoctrineWindow DoctrineWindow { get; private set; }
@@ -244,10 +245,43 @@ public partial class TacticalHud : CanvasLayer
         menuBtn.Pressed += () => MainMenuRequested?.Invoke();
         AddChild(menuBtn);
 
+        WarfareCommander = new WarfareCommanderWindow { Name = "WarfareCommanderWindow" };
+        WarfareCommander.AirTrackSelected += tr =>
+        {
+            if (tr == null) return;
+            SelectTrack(tr);
+            if (CameraRig != null)
+            {
+                Vector3 est = TrackFiles.EstimateNow(tr);
+                CameraRig.Focus = est with { Y = 0f };
+            }
+        };
+        WarfareCommander.FriendlyAircraftSelected += ac =>
+        {
+            if (ac == null || !IsInstanceValid(ac)) return;
+            SelectOwnAircraft(ac);
+            if (CameraRig != null)
+                CameraRig.Focus = ac.GlobalPosition with { Y = 0f };
+        };
+        WarfareCommander.StatusMessage += msg =>
+        {
+            if (!string.IsNullOrEmpty(msg)) GD.Print(msg);
+        };
+        AddChild(WarfareCommander);
+
+        var cwcBtn = S.MakeButton("CWC", S.RouteCyan);
+        cwcBtn.Name = "CwcToggleBtn";
+        cwcBtn.TooltipText = "Warfare Commander Menu (_B / _W / _Z) [F5]";
+        cwcBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+        cwcBtn.Position = new Vector2(586f, 10f);
+        cwcBtn.CustomMinimumSize = new Vector2(58f, 26f);
+        cwcBtn.Pressed += () => WarfareCommander.ToggleMenu();
+        AddChild(cwcBtn);
+
         _instructorToggleBtn = S.MakeButton("INSTRUCTOR", S.Unknown);
         _instructorToggleBtn.Name = "InstructorToggleBtn";
         _instructorToggleBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        _instructorToggleBtn.Position = new Vector2(586f, 10f);
+        _instructorToggleBtn.Position = new Vector2(650f, 10f);
         _instructorToggleBtn.CustomMinimumSize = new Vector2(96f, 26f);
         _instructorToggleBtn.Visible = World.Campaign.CampaignRules.Load().Mode == World.Campaign.CampaignMode.RealisticTraining;
         _instructorToggleBtn.Pressed += () =>
@@ -971,6 +1005,12 @@ public partial class TacticalHud : CanvasLayer
         if (!Visible || Dev.Tuning.TuningScreen.HasKeys) return;
         if (@event is InputEventKey ke && ke.Pressed && !ke.Echo)
         {
+            if (ke.Keycode == Key.F5 && WarfareCommander != null)
+            {
+                WarfareCommander.ToggleMenu();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (ke.Keycode == Key.P && (SelectedOwnShip != null || SelectedOwnAircraft != null))
             {
                 TogglePatrolBoxMode();
@@ -979,7 +1019,8 @@ public partial class TacticalHud : CanvasLayer
             }
             if (ke.Keycode == Key.Escape)
             {
-                if (BuildingCard != null && BuildingCard.Visible) BuildingCard.HideCard();
+                if (WarfareCommander != null && WarfareCommander.IsMenuOpen) WarfareCommander.CloseMenu();
+                else if (BuildingCard != null && BuildingCard.Visible) BuildingCard.HideCard();
                 else if (DoctrineWindow.Visible) DoctrineWindow.Visible = false;
                 else if (ConvoyLeader.Visible) ConvoyLeader.Visible = false;
                 else if (AircraftControl.Visible) AircraftControl.Close();
@@ -1211,6 +1252,7 @@ public partial class TacticalHud : CanvasLayer
     private void OnDesignateAawDefender(Ship ship)
     {
         if (ship == null || !IsInstanceValid(ship) || ship.Sunk) return;
+        Weapons.Doctrine.WarfareCommanderState.ForSide(ship.Side).SetAadPrimary(ship);
         if (ship.Formation != null)
         {
             ship.Formation.DesignateAawDefender(ship);

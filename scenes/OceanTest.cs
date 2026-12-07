@@ -18,6 +18,9 @@ namespace NavalWargame.Scenes;
 public partial class OceanTest : Node3D
 {
     // position x, z, heading, length, beam, speed
+    /// <summary>Eastward standoff (m) placing the Development Sandbox Blue task group outside the 12 NM VA ring from the Red airfield.</summary>
+    private const float SandboxBlueEastOffsetX = 32000f;
+
     private static readonly float[][] ShipSpecs =
     {
         new[] { -150f, -260f, 72f, 155f, 20f, 11f },   // destroyers
@@ -990,7 +993,7 @@ public partial class OceanTest : Node3D
             Ocean = _ocean,
             Islands = _islands,
             Side = 0,
-            Position = new Vector3(-420f, 0f, -480f),
+            Position = new Vector3(-420f + SandboxBlueEastOffsetX, 0f, -480f),
             HeadingDeg = 72f,
             Speed = 5.5f,
             CurrentDepthMeters = 0f, // Start surfaced near task group so player can see & dive it immediately
@@ -1403,6 +1406,7 @@ public partial class OceanTest : Node3D
         _wakes?.ClearShips();
         Sensors.Radar.TrackFiles.Clear();
         Ships.Orders.FormationGroup.All.Clear();
+        Weapons.Doctrine.WarfareCommanderState.ClearAll();
         Weapons.Sm6.Sm6VlsLauncher.ClearFleetState();
 
         _ships.Clear();
@@ -1617,7 +1621,7 @@ public partial class OceanTest : Node3D
             float[] spec = ShipSpecs[si];
             var s = new Ship
             {
-                Position = new Vector3(spec[0], 0f, spec[1]),
+                Position = new Vector3(spec[0] + SandboxBlueEastOffsetX, 0f, spec[1]),
                 HeadingDeg = spec[2], Length = spec[3], Beam = spec[4], Speed = spec[5],
                 Ocean = _ocean, Islands = _islands,
             };

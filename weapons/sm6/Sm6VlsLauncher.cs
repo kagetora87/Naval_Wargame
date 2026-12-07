@@ -17,6 +17,7 @@ namespace NavalWargame.Weapons.Sm6;
 /// </summary>
 public partial class Sm6VlsLauncher : Node, IDefence
 {
+    public static readonly List<Sm6VlsLauncher> All = new();
     public Ship Ship { get; set; }
     public Node World;
     public int CellCount = 24;
@@ -101,6 +102,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
 
     public override void _Ready()
     {
+        if (!All.Contains(this)) All.Add(this);
         _rng.Randomize();
         var model = Ship?.Rig?.Model;
         if (model != null)
@@ -149,6 +151,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
 
     public override void _ExitTree()
     {
+        All.Remove(this);
         if (Ship != null)
         {
             RemoveShipRecords(_committedByShip, Ship);
@@ -182,20 +185,23 @@ public partial class Sm6VlsLauncher : Node, IDefence
     }
 
     /// <summary>
-    /// Automatic AAW response against hostile aircraft heading toward this ship (when alone)
-    /// or toward any member of this ship's Task Force (when designated as the Task Force AAW Defender).
+    /// Automatic AAW response governed by the side's _W (AMDC) Warfare Commander policy:
+    ///   - Weapons Hold / Tight / Free + allowed track dispositions (Hostile / Suspect / Unknown / Neutral)
+    ///   - Primary Area Air Defense ship fires exclusively until Winchester or lost -> automatic handoff to Secondary
+    ///   - Vital Area (VA) immediate self-defense override; CIEA area defense gating
     /// </summary>
     private void StepAutoAawAircraft(float dt)
     {
+        var cwc = Doctrine.WarfareCommanderState.ForSide(Ship.Side);
+        cwc.ResolveActiveAadShooter(out _); // Keep Winchester/loss failover & alert state up to date
+
         if (TargetMode == Sm6TargetMode.HoldFire || Ready <= 0 || _cooldown > 0f || Ship.VlsCadenceFactor <= 0.01f)
             return;
         _autoAirCheckTimer -= dt;
         if (_autoAirCheckTimer > 0f) return;
         _autoAirCheckTimer = 0.85f;
 
-        var formation = Ship.Formation;
-        Ship designatedAaw = formation?.ResolveAawDefender();
-        bool isGroupAaw = formation != null && designatedAaw == Ship;
+        Vector3 anchor = cwc.GetDefenseAnchor() ?? Ship.GlobalPosition;
 
         foreach (var t in TrackFiles.Of(Ship.Side))
         {
@@ -203,30 +209,24 @@ public partial class Sm6VlsLauncher : Node, IDefence
             if (t.Echo?.Body is not Aircraft.Aircraft hostAc || !IsInstanceValid(hostAc)) continue;
             if (hostAc.IsDestroyed || hostAc.IsOnGround || hostAc.Side == Ship.Side) continue;
 
-            // Never auto-engage Unknown/Suspect/Neutral/Friendly aircraft — require confirmed Hostile disposition or active Hostile Act
-            var pid = Doctrine.PidLedger.SyncFromSensors(Ship.Side, t);
-            bool confirmedHostile = t.Disposition == TrackDisposition.Hostile || (pid != null && (pid.HasHostileAct || pid.ForceAuthorized));
-            if (!confirmedHostile) continue;
+            if (!cwc.CanAutoEngageAirTrack(Ship, t, hostAc, out bool isVaSelfDefense)) continue;
 
             float rangeFromMe = Ship.GlobalPosition.DistanceTo(hostAc.GlobalPosition);
             if (rangeFromMe < MinRange || rangeFromMe > MaxRange) continue;
 
-            // Cap automatic missiles in flight per hostile aircraft to 2
+            // Cap automatic missiles in flight per air track to 2
             int inFlight = 0;
             foreach (var m in Sm6Missile.All)
                 if (IsInstanceValid(m) && m.LaunchSide == Ship.Side && m.DirectTarget == hostAc) inFlight++;
             if (inFlight >= 2) continue;
 
-            bool threatToProtected = false;
-            if (formation == null)
+            bool threatToProtected = isVaSelfDefense
+                ? IsAircraftHeadingToward(hostAc, Ship.GlobalPosition) || IsAircraftHeadingToward(hostAc, anchor)
+                : IsAircraftHeadingToward(hostAc, anchor) || IsAircraftHeadingToward(hostAc, Ship.GlobalPosition);
+
+            if (!threatToProtected && Ship.Formation != null)
             {
-                // Solo ship: auto-engage hostile aircraft heading toward us
-                threatToProtected = IsAircraftHeadingToward(hostAc, Ship.GlobalPosition);
-            }
-            else if (isGroupAaw)
-            {
-                // Designated Task Force AAW Defender: protect every ship in the Task Force
-                foreach (var member in formation.Stations.Keys)
+                foreach (var member in Ship.Formation.Stations.Keys)
                 {
                     if (member != null && IsInstanceValid(member) && !member.Sunk && IsAircraftHeadingToward(hostAc, member.GlobalPosition))
                     {
@@ -234,14 +234,6 @@ public partial class Sm6VlsLauncher : Node, IDefence
                         break;
                     }
                 }
-            }
-            else
-            {
-                // Non-AAW member in a Task Force: self-defense fallback only if AAW Defender cannot cover us
-                bool aawCanCover = designatedAaw != null && IsInstanceValid(designatedAaw) && !designatedAaw.Sunk
-                    && designatedAaw.GlobalPosition.DistanceTo(hostAc.GlobalPosition) <= MaxRange;
-                if (!aawCanCover)
-                    threatToProtected = IsAircraftHeadingToward(hostAc, Ship.GlobalPosition);
             }
 
             if (!threatToProtected) continue;

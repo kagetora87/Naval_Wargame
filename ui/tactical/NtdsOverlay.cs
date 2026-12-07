@@ -564,6 +564,49 @@ public partial class NtdsOverlay : Control
         return screen.X >= -60f && screen.X <= vp.Size.X + 60f && screen.Y >= -60f && screen.Y <= vp.Size.Y + 60f;
     }
 
+    private void DrawCwcDefenseZones(Font font, int playerSide)
+    {
+        var cwc = Weapons.Doctrine.WarfareCommanderState.ForSide(playerSide);
+        if (!cwc.ShowDefenseZonesOnMap) return;
+        Vector3? anchorOpt = cwc.GetDefenseAnchor();
+        if (anchorOpt is not Vector3 anchor) return;
+
+        DrawDefenseRing(anchor, cwc.VitalAreaNm * Weapons.Doctrine.WarfareCommanderState.NmToMeters,
+            new Color(S.Hostile.R, S.Hostile.G, S.Hostile.B, 0.55f), $"VA {cwc.VitalAreaNm:0} NM", font);
+        DrawDefenseRing(anchor, cwc.CieaNm * Weapons.Doctrine.WarfareCommanderState.NmToMeters,
+            new Color(S.Unknown.R, S.Unknown.G, S.Unknown.B, 0.45f), $"CIEA {cwc.CieaNm:0} NM", font);
+        DrawDefenseRing(anchor, cwc.SurveillanceAreaNm * Weapons.Doctrine.WarfareCommanderState.NmToMeters,
+            new Color(S.RouteCyan.R, S.RouteCyan.G, S.RouteCyan.B, 0.35f), $"SA {cwc.SurveillanceAreaNm:0} NM", font);
+    }
+
+    private void DrawDefenseRing(Vector3 center, float radiusM, Color color, string label, Font font)
+    {
+        if (radiusM <= 100f || Camera == null || !IsInstanceValid(Camera)) return;
+        const int segs = 72;
+        bool hasPrev = false;
+        Vector2 prev = Vector2.Zero;
+        for (int i = 0; i <= segs; i++)
+        {
+            float ang = (i / (float)segs) * Mathf.Tau;
+            Vector3 wp = new(center.X + Mathf.Sin(ang) * radiusM, 2f, center.Z - Mathf.Cos(ang) * radiusM);
+            if (!Camera.IsPositionBehind(wp))
+            {
+                Vector2 sp = Camera.UnprojectPosition(wp);
+                if (hasPrev && i % 2 == 1)
+                    DrawLine(prev, sp, color, 1.4f, true);
+                prev = sp;
+                hasPrev = true;
+            }
+            else
+            {
+                hasPrev = false;
+            }
+        }
+        Vector3 northPt = new(center.X, 2f, center.Z - radiusM);
+        if (Project(northPt, out Vector2 lblPt))
+            DrawString(font, lblPt + new Vector2(-24f, -4f), label, HorizontalAlignment.Left, -1, 10, color);
+    }
+
     public override void _Draw()
     {
         _shipHits.Clear();
@@ -597,6 +640,9 @@ public partial class NtdsOverlay : Control
 
         // Air Wing & ATO Phase 5: Standing orbit racetracks, StandoffEwPod jamming corridors & BVR Pitbull AAM vectors
         DrawAirWingAtoLayer(font, playerSide);
+
+        // CWC _W (AMDC) Defense Zones: Vital Area (VA), CIEA & Surveillance Area (SA) rings around HVU
+        DrawCwcDefenseZones(font, playerSide);
 
         // AAR Replay overlay (CIC View vs God View) when replay bar has a frame loaded
         if (GetAarReplayFrame != null)

@@ -303,10 +303,12 @@ public partial class CiwsMount : Node
         }
         if (found) return;
 
-        // Priority 2: Low, slow hostile fliers (helicopters & aircraft — Block 1B FLIR/EO-IR)
+        // Priority 2: Low, slow hostile fliers (helicopters & low-altitude aircraft — Block 1B FLIR/EO-IR)
+        const float MaxAircraftAltM = 450f; // ~1,500 ft AGL ceiling for Phalanx CIWS vs aircraft
         foreach (var h in Aircraft.Helicopter.All)
         {
             if (h == null || !IsInstanceValid(h) || h.Crashed || !h.IsAirborne || h.Side == Ship.Side) continue;
+            if (h.GlobalPosition.Y > MaxAircraftAltM) continue;
             if (enforce && !CanEngageLocally(mountPos, h.GlobalPosition)) continue;
             float d = mountPos.DistanceTo(h.GlobalPosition);
             if (d > s.LocalFlirRange || d >= bestDist) continue;
@@ -320,7 +322,8 @@ public partial class CiwsMount : Node
         }
         foreach (var ac in Aircraft.Aircraft.All)
         {
-            if (ac == null || !IsInstanceValid(ac) || ac.Side == Ship.Side) continue;
+            if (ac == null || !IsInstanceValid(ac) || ac.IsDestroyed || ac.IsFalling || ac.IsOnGround || ac.Side == Ship.Side) continue;
+            if (ac.GlobalPosition.Y > MaxAircraftAltM) continue;
             if (enforce && !CanEngageLocally(mountPos, ac.GlobalPosition)) continue;
             float d = mountPos.DistanceTo(ac.GlobalPosition);
             if (d > s.LocalFlirRange || d >= bestDist) continue;
@@ -370,6 +373,11 @@ public partial class CiwsMount : Node
         }
         _currentThreat?.Destroy(at);
         _currentThreat = null;
+        if (_currentAc != null && IsInstanceValid(_currentAc) && !_currentAc.IsDestroyed)
+            _currentAc.ShootDown(at);
+        _currentAc = null;
+        _currentHelo = null;
+        StopFiring();
     }
 
     private void StartFiring()
