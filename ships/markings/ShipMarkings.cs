@@ -72,7 +72,7 @@ public partial class ShipMarkings : Node3D
 
     public void Repaint()
     {
-        foreach (var d in _decals) d.QueueFree();
+        foreach (var d in _decals) { RemoveChild(d); d.QueueFree(); }
         _decals.Clear();
         _stamp = Stamp();
         if (Record == null) return;
@@ -123,9 +123,9 @@ public partial class ShipMarkings : Node3D
         float boxH = charH * res.HeightOverChar;
         float boxW = boxH * res.Aspect;
         // Decal frame: local -Y projects into the hull, +X is the reader's right, +Z the text's down.
-        Vector3 y = nrm;
-        if (face != Face.Deck) y = (y with { Y = 0f }).LengthSquared() > 0.1f ? y : -dir;   // keep side marks level
-        y = y.Normalized();
+        // Side and transom marks project straight athwartships / fore-and-aft, as a painter's stencil is held:
+        // projecting along a tilted hull normal shears the text (italic look) where the hull flares and tapers.
+        Vector3 y = face == Face.Deck ? nrm.Normalized() : -dir;
         // Text stays level: its right axis is horizontal and across the projection direction.
         Vector3 x = face == Face.Deck ? (readRight - y * readRight.Dot(y)).Normalized() : Vector3.Up.Cross(y).Normalized();
         if (x.Dot(readRight) < 0f) x = -x;

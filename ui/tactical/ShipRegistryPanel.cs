@@ -158,7 +158,7 @@ public partial class ShipRegistryPanel : PanelContainer
         row.AddChild(Field(r.HullNumber, Widths[4], v => r.HullNumber = v, r));
         row.AddChild(Field(r.Designation, Widths[5], v => r.Designation = v, r));
         var on = ShipRegistry.ShipFor(r.Id);
-        var onLbl = S.MakeLabel(on == null ? "—" : on.Name, 10, mine ? S.Friendly : on == null ? S.TextDim : S.TextPrimary);
+        var onLbl = S.MakeLabel(on == null ? "—" : mine ? "THIS SHIP" : on.Name.ToString().StartsWith("@") ? "in game" : on.Name, 10, mine ? S.Friendly : on == null ? S.TextDim : S.TextPrimary);
         onLbl.CustomMinimumSize = new Vector2(Widths[6], 0);
         onLbl.ClipText = true;
         row.AddChild(onLbl);
@@ -204,7 +204,7 @@ public partial class ShipRegistryPanel : PanelContainer
         for (int i = 0; i < recs.Count; i++)
         {
             var other = ShipRegistry.ShipFor(recs[i].Id);
-            _wear.AddItem(recs[i].DisplayName + (other != null && other != Ship ? $"  (now on {other.Name})" : ""), i);
+            _wear.AddItem(recs[i].DisplayName + (other != null && other != Ship ? "  (on another ship: swaps)" : ""), i);
             _wear.SetItemMetadata(i, recs[i].Id);
             if (Ship.Record == recs[i]) _wear.Select(i);
         }

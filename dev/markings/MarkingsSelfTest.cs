@@ -31,6 +31,34 @@ public static class MarkingsSelfTest
         ("type054b", "res://assets/ships/type054b/type054b.gltf"),
     };
 
+    /// <summary>Distance to the first triangle along a model-space ray, over the target hull meshes only or over every mesh.</summary>
+    private static float HitDist(Node3D model, Vector3 from, Vector3 dir, bool targetsOnly, ClassMarkingLayout layout)
+    {
+        float best = float.MaxValue;
+        var inv = model.GlobalTransform.AffineInverse();
+        foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            var mi = (MeshInstance3D)node;
+            if (!mi.IsVisibleInTree() || mi.Mesh == null || mi.Name.ToString().EndsWith("_Far")) continue;
+            bool isTarget = layout.TargetMeshes.Contains(mi.Name.ToString());
+            if (targetsOnly && !isTarget) continue;
+            var xf = inv * mi.GlobalTransform;
+            for (int si = 0; si < mi.Mesh.GetSurfaceCount(); si++)
+            {
+                var arr = mi.Mesh.SurfaceGetArrays(si);
+                if (arr.Count == 0) continue;
+                var vv = arr[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                var ix = arr[(int)Mesh.ArrayType.Index].AsInt32Array();
+                if (vv.Length == 0) continue;
+                if (ix.Length == 0) { ix = new int[vv.Length]; for (int i = 0; i < ix.Length; i++) ix[i] = i; }
+                for (int i = 0; i + 2 < ix.Length; i += 3)
+                    if (Geometry3D.RayIntersectsTriangle(from, dir, xf * vv[ix[i]], xf * vv[ix[i + 1]], xf * vv[ix[i + 2]]).Obj is Vector3 h)
+                        best = Mathf.Min(best, (h - from).Length());
+            }
+        }
+        return best;
+    }
+
     public static void Run(SceneTree tree) => _ = RunAsync(tree);
 
     private static async Task RunAsync(SceneTree tree)
@@ -99,6 +127,22 @@ public static class MarkingsSelfTest
                 Check(yv.Dot(p with { Y = 0f, Z = d.Name.ToString().Contains("Transom") ? 1f : 0f }) > -0.01f || d.Name.ToString().Contains("Deck"),
                       $"   {d.Name} projects into the hull");
                 Check(Mathf.Abs(x.Y) < 0.05f, $"   {d.Name} text is level (right axis y {x.Y:0.000})");
+            }
+            // Nothing else on the model may cover a mark (a fitting in front hides the paint, as the LCS transom louvre did).
+            var mdl = ship.Rig.Model;
+            foreach (var d in mk.Decals)
+            {
+                Vector3 outward = d.Basis.Y, right = d.Basis.X, down = d.Basis.Z;
+                int hidden = 0, n = 0;
+                foreach (var (u, v) in new[] { (0f, 0f), (-0.35f, -0.3f), (0.35f, -0.3f), (-0.35f, 0.3f), (0.35f, 0.3f) })
+                {
+                    Vector3 p = d.Position + right * (u * d.Size.X) + down * (v * d.Size.Z);
+                    Vector3 from = p + outward * 30f;
+                    float tgt = HitDist(mdl, from, -outward, true, layout), any = HitDist(mdl, from, -outward, false, layout);
+                    n++;
+                    if (any < tgt - 0.15f) hidden++;
+                }
+                Check(hidden == 0, $"   {d.Name} not covered by fittings ({hidden} of {n} samples covered)");
             }
             ship.QueueFree();
             await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
