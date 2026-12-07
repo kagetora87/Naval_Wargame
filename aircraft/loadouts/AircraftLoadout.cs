@@ -85,6 +85,10 @@ public partial class AircraftLoadout : Resource, IReadout
     [Export(PropertyHint.Range, "200,1400,10")] public float DashSpeedKn = 900f;
     /// <summary>Landing and holding reserve fuel margin added to Bingo calculation (0-1). Estimate (0.15 = 15%).</summary>
     [Export(PropertyHint.Range, "0.05,0.4,0.01")] public float ReserveFuelMargin = 0.15f;
+    /// <summary>Minimum land runway length required to launch and recover this aircraft (m). Estimate.</summary>
+    [Export(PropertyHint.Range, "200,3000,25")] public float MinRunwayLengthM = 700f;
+    /// <summary>True for heavy bombers / large maritime patrol aircraft parked in orderly rows on outdoor tarmac instead of fighter hangars.</summary>
+    [Export] public bool ParksOnOutdoorTarmac = false;
 
     [ExportGroup("Pylons, Drop Tanks & Mission Pods")]
     /// <summary>Short label for carried pylon ordnance (e.g., PL-15/PL-10, YJ-83, YJ-12, AGM-84D).</summary>
@@ -153,6 +157,8 @@ public partial class AircraftLoadout : Resource, IReadout
             TransitSpeedKn = 440f,
             DashSpeedKn = 760f,
             ReserveFuelMargin = 0.15f,
+            MinRunwayLengthM = 750f,
+            ParksOnOutdoorTarmac = false,
             PylonWeaponName = "4x YJ-83 + 1400L Drop Tank",
             PylonWeaponModelPath = "res://assets/weapons/yj83/yj83.gltf",
             PylonWeaponCount = 4,
@@ -179,6 +185,8 @@ public partial class AircraftLoadout : Resource, IReadout
             TransitSpeedKn = 420f,
             DashSpeedKn = 510f,
             ReserveFuelMargin = 0.15f,
+            MinRunwayLengthM = 900f,
+            ParksOnOutdoorTarmac = true,
             PylonWeaponName = "6x YJ-12 Supersonic AShM",
             PylonWeaponModelPath = "res://assets/weapons/yj12/yj12.gltf",
             PylonWeaponCount = 6,
@@ -205,6 +213,8 @@ public partial class AircraftLoadout : Resource, IReadout
             TransitSpeedKn = 370f,
             DashSpeedKn = 450f,
             ReserveFuelMargin = 0.15f,
+            MinRunwayLengthM = 900f,
+            ParksOnOutdoorTarmac = true,
             PylonWeaponName = "4x AGM-84D Harpoon + 60 Sonobuoys",
             PylonWeaponModelPath = "res://assets/weapons/harpoon/harpoon.gltf",
             PylonWeaponCount = 4,
@@ -231,6 +241,8 @@ public partial class AircraftLoadout : Resource, IReadout
             TransitSpeedKn = 430f,
             DashSpeedKn = 820f,
             ReserveFuelMargin = 0.15f,
+            MinRunwayLengthM = 700f,
+            ParksOnOutdoorTarmac = false,
             PylonWeaponName = "EW Jamming Pods + 2x Self-Def AAM",
             PylonWeaponModelPath = "res://assets/weapons/pl12/pl12.gltf",
             PylonWeaponCount = 2,
@@ -257,6 +269,8 @@ public partial class AircraftLoadout : Resource, IReadout
             TransitSpeedKn = 340f,
             DashSpeedKn = 410f,
             ReserveFuelMargin = 0.15f,
+            MinRunwayLengthM = 600f,
+            ParksOnOutdoorTarmac = false,
             PylonWeaponName = "Aerial Refueling Drogue Pod",
             PylonWeaponModelPath = "",
             PylonWeaponCount = 0,
@@ -283,6 +297,8 @@ public partial class AircraftLoadout : Resource, IReadout
             TransitSpeedKn = 300f,
             DashSpeedKn = 350f,
             ReserveFuelMargin = 0.15f,
+            MinRunwayLengthM = 600f,
+            ParksOnOutdoorTarmac = false,
             PylonWeaponName = "AEW Rotodome & CEC Relay",
             PylonWeaponModelPath = "",
             PylonWeaponCount = 0,
@@ -309,6 +325,8 @@ public partial class AircraftLoadout : Resource, IReadout
             TransitSpeedKn = 450f,
             DashSpeedKn = 900f,
             ReserveFuelMargin = 0.15f,
+            MinRunwayLengthM = 700f,
+            ParksOnOutdoorTarmac = false,
             PylonWeaponName = "4x PL-15 + 2x PL-10",
             PylonWeaponModelPath = "res://assets/weapons/pl15/pl15.gltf",
             PylonWeaponCount = 6,
@@ -330,7 +348,8 @@ public partial class AircraftLoadout : Resource, IReadout
         sb.Append($"Dash {DashSpeedKn:0} kn @ {dashBurn:0.#} kg/min (x{AfterburnerMultiplier:0.#}).\n");
         sb.Append($"Clearance: STOBAR(28t) {(TotalTakeoffWeightKg <= 28000f ? "OK" : "OVERWEIGHT")} · ");
         sb.Append($"EMALS(40t) {(TotalTakeoffWeightKg <= 40000f ? "OK" : "OVERWEIGHT")} · ");
-        sb.Append($"Land(95t) {(TotalTakeoffWeightKg <= 95000f ? "OK" : "OVERWEIGHT")}.");
+        sb.Append($"Land(95t) {(TotalTakeoffWeightKg <= 95000f ? "OK" : "OVERWEIGHT")} · ");
+        sb.Append($"Min Runway {MinRunwayLengthM:0} m ({(ParksOnOutdoorTarmac ? "Outdoor Tarmac" : "Hangar")}).");
         if (OffloadFuelKg > 0f) sb.Append($" AAR Offload: {OffloadFuelKg:0} kg.");
         if (HasEwPod) sb.Append(" Standoff EW Pod fitted.");
         return sb.ToString();

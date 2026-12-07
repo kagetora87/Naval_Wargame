@@ -32,6 +32,8 @@ public partial class AircraftSettings : Resource, IReadout
     [Export(PropertyHint.Range, "1,120,1")] public float RollRate = 40f;
     /// <summary>Bank per degree of heading still to turn (x): higher rolls in harder for small corrections. Placeholder.</summary>
     [Export(PropertyHint.Range, "0.1,5,0.1")] public float BankPerHeadingError = 1.1f;
+    /// <summary>Minimum land runway length required for takeoff and recovery of this airframe (m). Estimate.</summary>
+    [Export(PropertyHint.Range, "200,3000,25")] public float MinRunwayLengthM = 900f;
 
     [ExportGroup("Orders & patrol")]
     /// <summary>Distance (m) at which a move-order destination or patrol-box corner counts as reached. Placeholder.</summary>

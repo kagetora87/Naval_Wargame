@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using Godot;
+using NavalWargame.Aircraft.Airbase;
+using NavalWargame.Aircraft.Loadouts;
 using NavalWargame.World;
 using NavalWargame.World.Editor;
 using NavalWargame.World.Theater;
@@ -21,10 +24,12 @@ public partial class BuildingCard : PanelContainer
 
     public PlacedBuildingSpec SelectedBuilding { get; private set; }
     public TheaterSite SelectedSite { get; private set; }
+    public AirfieldGeometry SelectedRunway { get; private set; }
     public Vector3 SelectedPowerNodePos { get; private set; }
     public bool SelectedIsPowerNode { get; private set; }
     public bool SelectedPowerPreferHv { get; private set; }
 
+    public event Action<Aircraft.Aircraft> InspectAircraftRequested;
     public event Action<Vector3, bool> ConnectPowerRequested;
     public event Action<Vector3> DisconnectPowerRequested;
     public event Action<PlacedBuildingSpec, float> RotateBuildingRequested;
@@ -43,6 +48,17 @@ public partial class BuildingCard : PanelContainer
     private Label _specsLbl;
     private HBoxContainer _powerActionsRow;
     private HBoxContainer _editActionsRow;
+    private VBoxContainer _airfieldOpsBox;
+    private OptionButton _afRosterOpt;
+    private Label _afStatusLbl;
+    private Label _afAlertLbl;
+    private Button _btnAfReady, _btnAfLaunch, _btnAfRecover, _btnAfStow, _btnAfInspect;
+    private VBoxContainer _hangarRebindBox;
+    private Label _hangarBoundLbl;
+    private OptionButton _hangarRunwayOpt;
+    private Button _btnRebindRunway;
+    private Label _hangarRebindAlertLbl;
+    private readonly List<AirfieldGeometry> _eligibleRunways = new();
     private double _refreshTimer;
 
     public override void _Ready()
@@ -77,12 +93,13 @@ public partial class BuildingCard : PanelContainer
 
     public override void _Process(double delta)
     {
-        if (!Visible || SelectedSite == null) return;
+        if (!Visible || (SelectedSite == null && SelectedRunway == null)) return;
         _refreshTimer += delta;
         if (_refreshTimer >= 0.35)
         {
             _refreshTimer = 0;
-            RefreshSiteHealthAndSpecs();
+            if (SelectedRunway != null) RefreshRunwayCard();
+            else RefreshSiteHealthAndSpecs();
         }
     }
 
@@ -95,6 +112,8 @@ public partial class BuildingCard : PanelContainer
         if (building == null) { HideCard(); return; }
         SelectedBuilding = building;
         SelectedSite = site;
+        SelectedRunway = null;
+        if (_airfieldOpsBox != null) _airfieldOpsBox.Visible = false;
 
         var entry = IslandAssetCatalog.Resolve(building.AssetPath);
         bool isPower = IsPowerAssetId(entry.Id);
@@ -129,6 +148,18 @@ public partial class BuildingCard : PanelContainer
 
         _powerActionsRow.Visible = EditorMode && isPower;
         _editActionsRow.Visible = EditorMode;
+        bool isHangar = entry.Id.Contains("hangar", StringComparison.OrdinalIgnoreCase);
+        if (_hangarRebindBox != null)
+        {
+            _hangarRebindBox.Visible = isHangar;
+            if (isHangar)
+            {
+                if (!EditorMode) OffsetTop = -430;
+                else OffsetBottom = 485;
+                if (_hangarRebindAlertLbl != null) _hangarRebindAlertLbl.Text = "";
+                RefreshHangarRunwayBinding();
+            }
+        }
         Visible = true;
     }
 
@@ -140,6 +171,9 @@ public partial class BuildingCard : PanelContainer
     {
         SelectedBuilding = null;
         SelectedSite = null;
+        SelectedRunway = null;
+        if (_airfieldOpsBox != null) _airfieldOpsBox.Visible = false;
+        if (_hangarRebindBox != null) _hangarRebindBox.Visible = false;
         SelectedIsPowerNode = true;
         SelectedPowerNodePos = nodePos;
         SelectedPowerPreferHv = isHv;
@@ -169,6 +203,9 @@ public partial class BuildingCard : PanelContainer
         if (site == null) { HideCard(); return; }
         SelectedBuilding = null;
         SelectedSite = site;
+        SelectedRunway = null;
+        if (_airfieldOpsBox != null) _airfieldOpsBox.Visible = false;
+        if (_hangarRebindBox != null) _hangarRebindBox.Visible = false;
         SelectedIsPowerNode = false;
 
         ApplyLayoutAnchor();
@@ -188,12 +225,192 @@ public partial class BuildingCard : PanelContainer
         Visible = true;
     }
 
+    /// <summary>Shows a unified single card for an entire placed runway strip with its length parameter, aircraft clearance, and airfield ops.</summary>
+    public void ShowForRunway(AirfieldGeometry geom, Texture2D thumbnail)
+    {
+        if (geom == null) { HideCard(); return; }
+        SelectedRunway = geom;
+        SelectedBuilding = null;
+        SelectedSite = geom.HostSite;
+        SelectedIsPowerNode = false;
+
+        ApplyLayoutAnchor();
+        if (!EditorMode)
+            OffsetTop = -445;
+
+        Color accent = SideColor(geom.Side);
+        AddThemeStyleboxOverride("panel", S.PanelBox(accent, S.PanelBgDeep, 6, 12));
+
+        _titleLbl.Text = $"RUNWAY {geom.RunwayDesignator} · {geom.Name.ToUpperInvariant()}";
+        _titleLbl.AddThemeColorOverride("font_color", accent);
+        _metaLbl.Text = $"RUNWAY LENGTH: {geom.RunwayLengthM:0} m · WIDTH {geom.RunwayWidthM:0} m · {SideLabel(geom.Side)}";
+        _thumbRect.Texture = thumbnail;
+
+        _posLbl.Text = $"CENTER ({geom.RunwayCenter.X:0}, {geom.RunwayCenter.Z:0}) · ELEV {geom.DeckElevationY:0.#} m\nHDG {geom.RunwayHeadingDeg:000}° · LENGTH {geom.RunwayLengthM:0} m";
+        _descLbl.Text = BuildRunwayClearanceSummary(geom.RunwayLengthM);
+
+        _powerActionsRow.Visible = false;
+        _editActionsRow.Visible = false;
+        if (_airfieldOpsBox != null)
+            _airfieldOpsBox.Visible = !EditorMode && geom.Airbase != null && IsInstanceValid(geom.Airbase);
+        if (_hangarRebindBox != null) _hangarRebindBox.Visible = false;
+        if (_afAlertLbl != null) _afAlertLbl.Text = "";
+
+        RefreshRunwayCard();
+        Visible = true;
+    }
+
+    private static string BuildRunwayClearanceSummary(float lenM)
+    {
+        static string Mark(float len, float req, string label) =>
+            $"{(len >= req ? "✓" : "✗")} {label} ({req:0}m)";
+        return $"RUNWAY LENGTH: {lenM:0} m\n" +
+               $"{Mark(lenM, 700f, "J-11B")}  ·  {Mark(lenM, 750f, "JH-7A")}  ·  {Mark(lenM, 900f, "H-6K / P-8A")}";
+    }
+
+    private void RefreshRunwayCard()
+    {
+        var geom = SelectedRunway;
+        if (geom == null) return;
+        var site = geom.HostSite;
+        if (site != null)
+        {
+            float op = site.Operational01;
+            string st = site.IsDestroyed ? "DESTROYED" : (site.IsOperational ? "OPERATIONAL" : "DEGRADED");
+            SetHealthUi(op, $"{Mathf.RoundToInt(op * 100f)}% · {st}");
+        }
+        else
+        {
+            SetHealthUi(1f, "100% · OPERATIONAL");
+        }
+
+        var ab = geom.Airbase;
+        if (ab == null || !IsInstanceValid(ab))
+        {
+            _specsLbl.Text = $"LENGTH: {geom.RunwayLengthM:0} m · HANGARS: {geom.HangarSlots.Count} · BOMBER TARMAC: {geom.TarmacSlots.Count}";
+            if (_airfieldOpsBox != null) _airfieldOpsBox.Visible = false;
+            return;
+        }
+
+        int stowed = ab.CountInState(AirframeState.InHangar);
+        int ready = ab.CountInState(AirframeState.SpottedReady);
+        int air = ab.CountInState(AirframeState.Airborne);
+        _specsLbl.Text = $"DECK: {ab.DeckState.ToString().ToUpperInvariant()} · STOWED/PARKED {stowed} · READY {ready} · AIR {air}";
+
+        if (_afRosterOpt == null) return;
+        // Avoid rebuilding the OptionButton while its popup menu is open (prevents dropdown & cursor flicker!)
+        bool popupOpen = _afRosterOpt.GetPopup()?.Visible ?? false;
+        if (!popupOpen)
+        {
+            if (_afRosterOpt.ItemCount != ab.Roster.Count)
+            {
+                int prevIdx = Mathf.Max(_afRosterOpt.Selected, 0);
+                _afRosterOpt.Clear();
+                for (int i = 0; i < ab.Roster.Count; i++)
+                    _afRosterOpt.AddItem(FormatRosterItem(ab.Roster[i]));
+                if (ab.Roster.Count > 0)
+                    _afRosterOpt.Selected = Mathf.Clamp(prevIdx, 0, ab.Roster.Count - 1);
+            }
+            else
+            {
+                for (int i = 0; i < ab.Roster.Count; i++)
+                {
+                    string lbl = FormatRosterItem(ab.Roster[i]);
+                    if (_afRosterOpt.GetItemText(i) != lbl)
+                        _afRosterOpt.SetItemText(i, lbl);
+                }
+            }
+        }
+
+        var sel = GetSelectedAirbaseEntry();
+        if (sel != null)
+        {
+            bool rwyOk = ab.CanSupportRunwayLength(sel);
+            string parkKind = sel.ParksOnOutdoorTarmac ? "OUTDOOR TARMAC" : "HANGAR";
+            _afStatusLbl.Text = $"REQ RWY: {sel.MinRunwayLengthM:0} m ({(rwyOk ? "OK" : "TOO SHORT")}) · {parkKind}";
+            _afStatusLbl.AddThemeColorOverride("font_color", rwyOk ? S.HealthGood : S.Hostile);
+
+            _btnAfReady.Disabled = sel.State != AirframeState.InHangar;
+            _btnAfLaunch.Disabled = !rwyOk || (sel.State != AirframeState.SpottedReady && sel.State != AirframeState.InHangar);
+            _btnAfRecover.Disabled = sel.State != AirframeState.Airborne;
+            _btnAfStow.Disabled = sel.State != AirframeState.SpottedReady;
+            _btnAfInspect.Disabled = sel.LiveAircraft == null || !IsInstanceValid(sel.LiveAircraft);
+        }
+        else
+        {
+            _afStatusLbl.Text = "No aircraft assigned to this airfield.";
+            _btnAfReady.Disabled = _btnAfLaunch.Disabled = _btnAfRecover.Disabled = _btnAfStow.Disabled = _btnAfInspect.Disabled = true;
+        }
+    }
+
+    private static string FormatRosterItem(SquadronEntry e)
+    {
+        string ph = e.LiveAircraft != null && IsInstanceValid(e.LiveAircraft) && e.LiveAircraft.AirfieldOps != null
+            ? e.LiveAircraft.AirfieldOps.PhaseStatusLabel
+            : "";
+        if (string.IsNullOrEmpty(ph)) ph = e.State.ToString().ToUpperInvariant();
+        return $"{e.Callsign} ({e.AircraftType}) · {ph}";
+    }
+
+    private SquadronEntry GetSelectedAirbaseEntry()
+    {
+        var ab = SelectedRunway?.Airbase;
+        if (ab == null || !IsInstanceValid(ab) || _afRosterOpt == null) return null;
+        int idx = _afRosterOpt.Selected;
+        return idx >= 0 && idx < ab.Roster.Count ? ab.Roster[idx] : null;
+    }
+
+    private void RefreshHangarRunwayBinding()
+    {
+        if (SelectedBuilding == null || _hangarRebindBox == null) return;
+        float maxDist = AirbaseSettings.Load(AirbaseSettings.LandAirfieldPath).MaxHangarToRunwayDistanceM;
+        Vector3 hPos = SelectedBuilding.Position;
+        var current = AirfieldGeometry.FindBoundRunwayForHangar(SelectedBuilding.Id, hPos);
+
+        if (current != null)
+        {
+            float d = current.DistanceToRunwayM(hPos);
+            _hangarBoundLbl.Text = $"BOUND: RWY {current.RunwayDesignator} · {current.Name} ({d:0} m / {maxDist:0} m max)";
+            _hangarBoundLbl.AddThemeColorOverride("font_color", d <= maxDist ? S.HealthGood : S.Hostile);
+        }
+        else
+        {
+            _hangarBoundLbl.Text = $"UNBOUND (max taxi distance: {maxDist:0} m)";
+            _hangarBoundLbl.AddThemeColorOverride("font_color", S.Unknown);
+        }
+
+        _eligibleRunways.Clear();
+        _hangarRunwayOpt.Clear();
+        var eligible = AirfieldGeometry.FindEligibleRunways(hPos, maxDist);
+        int selIdx = 0;
+        for (int i = 0; i < eligible.Count; i++)
+        {
+            var (rwy, distM) = eligible[i];
+            _eligibleRunways.Add(rwy);
+            _hangarRunwayOpt.AddItem($"RWY {rwy.RunwayDesignator} · {rwy.Name} ({distM:0} m · {rwy.RunwayLengthM:0}m len)");
+            if (rwy == current) selIdx = i;
+        }
+        if (_eligibleRunways.Count > 0)
+        {
+            _hangarRunwayOpt.Selected = selIdx;
+            _btnRebindRunway.Disabled = false;
+        }
+        else
+        {
+            _hangarRunwayOpt.AddItem($"No runway within {maxDist:0} m");
+            _btnRebindRunway.Disabled = true;
+        }
+    }
+
     public void HideCard()
     {
         Visible = false;
         SelectedBuilding = null;
         SelectedSite = null;
+        SelectedRunway = null;
         SelectedIsPowerNode = false;
+        if (_airfieldOpsBox != null) _airfieldOpsBox.Visible = false;
+        if (_hangarRebindBox != null) _hangarRebindBox.Visible = false;
     }
 
     public static bool IsPowerAssetId(string id)
@@ -322,6 +539,144 @@ public partial class BuildingCard : PanelContainer
         _specsLbl = S.MakeLabel("", 10, S.RouteCyan);
         _specsLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         root.AddChild(_specsLbl);
+
+        // Airfield Ops section (shown when a placed Runway is selected in tactical play)
+        _airfieldOpsBox = new VBoxContainer { Visible = false };
+        _airfieldOpsBox.AddThemeConstantOverride("separation", 5);
+        _airfieldOpsBox.AddChild(S.MakeDivider());
+        _airfieldOpsBox.AddChild(S.MakeLabel("AIRFIELD SQUADRON OPS", 10, S.Friendly));
+
+        _afRosterOpt = new OptionButton { FocusMode = FocusModeEnum.None };
+        _afRosterOpt.AddThemeFontSizeOverride("font_size", 10);
+        _afRosterOpt.ItemSelected += _ => RefreshRunwayCard();
+        _airfieldOpsBox.AddChild(_afRosterOpt);
+
+        _afStatusLbl = S.MakeLabel("", 10, S.TextMuted);
+        _airfieldOpsBox.AddChild(_afStatusLbl);
+
+        var afRow1 = new HBoxContainer();
+        afRow1.AddThemeConstantOverride("separation", 4);
+        _btnAfReady = S.MakeButton("READY DECK", S.RouteCyan);
+        _btnAfReady.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnAfReady.AddThemeFontSizeOverride("font_size", 10);
+        _btnAfReady.Pressed += () =>
+        {
+            var ab = SelectedRunway?.Airbase;
+            var e = GetSelectedAirbaseEntry();
+            if (ab != null && e != null)
+            {
+                bool ok = ab.SpotAircraft(e, immediate: false);
+                _afAlertLbl.Text = ok ? $"{e.Callsign}: rolling out to ready deck." : ab.LastDenialReason;
+                RefreshRunwayCard();
+            }
+        };
+        _btnAfLaunch = S.MakeButton("LAUNCH", S.HealthGood, primary: true);
+        _btnAfLaunch.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnAfLaunch.AddThemeFontSizeOverride("font_size", 10);
+        _btnAfLaunch.Pressed += () =>
+        {
+            var ab = SelectedRunway?.Airbase;
+            var e = GetSelectedAirbaseEntry();
+            if (ab != null && e != null)
+            {
+                bool ok = ab.OrderRolloutAndLaunch(e, out string deny);
+                _afAlertLbl.Text = ok
+                    ? (e.State == AirframeState.Elevating ? $"{e.Callsign}: opening hangar doors & rolling out for launch!" : $"{e.Callsign}: cleared for takeoff!")
+                    : deny;
+                RefreshRunwayCard();
+            }
+        };
+        afRow1.AddChild(_btnAfReady);
+        afRow1.AddChild(_btnAfLaunch);
+        _airfieldOpsBox.AddChild(afRow1);
+
+        var afRow2 = new HBoxContainer();
+        afRow2.AddThemeConstantOverride("separation", 4);
+        _btnAfRecover = S.MakeButton("RTB / LAND", S.Unknown);
+        _btnAfRecover.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnAfRecover.AddThemeFontSizeOverride("font_size", 10);
+        _btnAfRecover.Pressed += () =>
+        {
+            var ab = SelectedRunway?.Airbase;
+            var e = GetSelectedAirbaseEntry();
+            if (ab != null && e != null)
+            {
+                bool ok = ab.OrderRecover(e);
+                _afAlertLbl.Text = ok ? $"{e.Callsign}: entering landing pattern." : ab.LastDenialReason;
+                RefreshRunwayCard();
+            }
+        };
+        _btnAfStow = S.MakeButton("STOW", S.TextMuted);
+        _btnAfStow.CustomMinimumSize = new Vector2(60, 0);
+        _btnAfStow.AddThemeFontSizeOverride("font_size", 10);
+        _btnAfStow.Pressed += () =>
+        {
+            var ab = SelectedRunway?.Airbase;
+            var e = GetSelectedAirbaseEntry();
+            if (ab != null && e != null)
+            {
+                bool ok = ab.StowAircraft(e, immediate: false);
+                _afAlertLbl.Text = ok ? $"{e.Callsign}: taxiing to parking." : ab.LastDenialReason;
+                RefreshRunwayCard();
+            }
+        };
+        _btnAfInspect = S.MakeButton("JET CARD", S.Friendly);
+        _btnAfInspect.CustomMinimumSize = new Vector2(74, 0);
+        _btnAfInspect.AddThemeFontSizeOverride("font_size", 10);
+        _btnAfInspect.Pressed += () =>
+        {
+            var e = GetSelectedAirbaseEntry();
+            if (e?.LiveAircraft != null && IsInstanceValid(e.LiveAircraft))
+                InspectAircraftRequested?.Invoke(e.LiveAircraft);
+        };
+        afRow2.AddChild(_btnAfRecover);
+        afRow2.AddChild(_btnAfStow);
+        afRow2.AddChild(_btnAfInspect);
+        _airfieldOpsBox.AddChild(afRow2);
+
+        _afAlertLbl = S.MakeLabel("", 9, S.Unknown);
+        _afAlertLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _airfieldOpsBox.AddChild(_afAlertLbl);
+        root.AddChild(_airfieldOpsBox);
+
+        // Hangar Runway Binding & Rebind section (shown when a Hangar building is selected)
+        _hangarRebindBox = new VBoxContainer { Visible = false };
+        _hangarRebindBox.AddThemeConstantOverride("separation", 5);
+        _hangarRebindBox.AddChild(S.MakeDivider());
+        _hangarRebindBox.AddChild(S.MakeLabel("RUNWAY BINDING", 10, S.Friendly));
+
+        _hangarBoundLbl = S.MakeLabel("", 10, S.HealthGood);
+        _hangarBoundLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _hangarRebindBox.AddChild(_hangarBoundLbl);
+
+        var rebindRow = new HBoxContainer();
+        rebindRow.AddThemeConstantOverride("separation", 5);
+        _hangarRunwayOpt = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _hangarRunwayOpt.AddThemeFontSizeOverride("font_size", 10);
+        _btnRebindRunway = S.MakeButton("REBIND", S.RouteCyan, primary: true);
+        _btnRebindRunway.CustomMinimumSize = new Vector2(76, 26);
+        _btnRebindRunway.AddThemeFontSizeOverride("font_size", 10);
+        _btnRebindRunway.Pressed += () =>
+        {
+            if (SelectedBuilding == null) return;
+            int idx = _hangarRunwayOpt.Selected;
+            if (idx < 0 || idx >= _eligibleRunways.Count) return;
+            var targetRwy = _eligibleRunways[idx];
+            float maxDist = AirbaseSettings.Load(AirbaseSettings.LandAirfieldPath).MaxHangarToRunwayDistanceM;
+            bool ok = AirfieldGeometry.RebindHangarToRunway(SelectedBuilding.Id, SelectedBuilding.Position, targetRwy, maxDist, out string msg);
+            if (ok) SelectedBuilding.BoundRunwayId = targetRwy.Id;
+            _hangarRebindAlertLbl.Text = msg;
+            _hangarRebindAlertLbl.AddThemeColorOverride("font_color", ok ? S.HealthGood : S.Hostile);
+            RefreshHangarRunwayBinding();
+        };
+        rebindRow.AddChild(_hangarRunwayOpt);
+        rebindRow.AddChild(_btnRebindRunway);
+        _hangarRebindBox.AddChild(rebindRow);
+
+        _hangarRebindAlertLbl = S.MakeLabel("", 9, S.RouteCyan);
+        _hangarRebindAlertLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _hangarRebindBox.AddChild(_hangarRebindAlertLbl);
+        root.AddChild(_hangarRebindBox);
 
         // Power-node action row (Editor only)
         _powerActionsRow = new HBoxContainer { Visible = false };

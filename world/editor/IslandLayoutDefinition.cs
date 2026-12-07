@@ -63,6 +63,8 @@ public sealed class PlacedBuildingSpec
     public SiteRole? SiteRole;
     public int Side = -1;
     public string SiteName = "";
+    /// <summary>Optional explicit <see cref="NavalWargame.Aircraft.Airbase.AirfieldGeometry.Id"/> this hangar is bound to (empty = auto-bind nearest runway within max taxi distance).</summary>
+    public string BoundRunwayId = "";
     public string PadGradeId = "";
     public int Landmass = -1;
     public bool LockExplicitY;
@@ -114,6 +116,8 @@ public sealed class NetworkPolylineSpec
     public bool WiresOnly;
     public int Side = -1;
     public string SiteName = "";
+    /// <summary>Optional explicit <see cref="NavalWargame.Aircraft.Airbase.AirfieldGeometry.Id"/> this hangar is bound to (empty = auto-bind nearest runway within max taxi distance).</summary>
+    public string BoundRunwayId = "";
 
     public NetworkPolylineSpec Clone() => new()
     {

@@ -1275,15 +1275,16 @@ public partial class OwnShipConsole : PanelContainer
             _btnAircraft.Visible = false;
             _btnHeloShutdown.Visible = false;
             _nameLbl.Text = ac.Name;
-            _classLbl.Text = $"MARITIME PATROL AIRCRAFT · ALT {ac.GlobalPosition.Y:0} m";
+            string parkTag = ac.Loadout?.ParksOnOutdoorTarmac == true ? "TARMAC" : "HANGAR";
+            _classLbl.Text = $"{ac.Loadout?.AircraftType ?? "AIRCRAFT"} · MIN RWY {ac.MinRunwayLengthM:0} m · {parkTag}";
             if (_builtSystemsFor != ac) RebuildAircraftSystems(ac);
             if (_systemPills.TryGetValue("AN/APY-10 Radar", out var rLbl))
             {
                 rLbl.Text = ac.RadarEnabled ? "SCAN" : "OFF";
                 rLbl.AddThemeColorOverride("font_color", ac.RadarEnabled ? S.HealthGood : S.TextDim);
             }
-            _courseVal.Text = $"{ac.HeadingDeg:000}° · Bank {ac.BankDeg:+0;-0;0}°";
-            _speedVal.Text = $"{ac.Speed * 1.94384f:0} kn · {ac.GlobalPosition.Y:0} m";
+            _courseVal.Text = $"{ac.HeadingDeg:000}° · Pitch {ac.PitchDeg:+0;-0;0}° · Bank {ac.BankDeg:+0;-0;0}°";
+            _speedVal.Text = $"{ac.Speed * 1.94384f:0} kn · {ac.GlobalPosition.Y:0} m · MIN RWY {ac.MinRunwayLengthM:0} m";
             _missionVal.Text = ac.MissionStatus;
             _missionVal.AddThemeColorOverride("font_color", ac.PendingFire != null ? S.Hostile : S.Friendly);
             var (lUp, lReason) = Sensors.Link.Link16.StatusOf(ac);
@@ -1291,7 +1292,8 @@ public partial class OwnShipConsole : PanelContainer
             _linkVal.AddThemeColorOverride("font_color", lUp ? S.HealthGood : S.HealthCrit);
             int ready = ac.Launcher?.ReadyCount ?? 0;
             int max = ac.Launcher?.MaxCells ?? 4;
-            _weaponsVal.Text = $"AGM-84D: {ready} / {max} READY";
+            string weapName = !string.IsNullOrEmpty(ac.Loadout?.PylonWeaponName) ? ac.Loadout.PylonWeaponName : $"AGM-84D: {ready} / {max} READY";
+            _weaponsVal.Text = weapName;
             _weaponsVal.AddThemeColorOverride("font_color", ready > 0 ? S.HealthGood : S.HealthWarn);
             _emconBarBox.Visible = false;
             if (_fightHurtBox != null) _fightHurtBox.Visible = false;
@@ -1302,7 +1304,7 @@ public partial class OwnShipConsole : PanelContainer
                 float maxKg = Mathf.Max(ac.Fuel.MaxInternalFuelKg + ac.Fuel.MaxExternalFuelKg, 1f);
                 float pct = Mathf.Clamp(ac.Fuel.TotalFuelKg / maxKg * 100f, 0f, 100f);
                 string tag = ac.Fuel.BingoReachedFlag ? " [BINGO]" : ac.Fuel.JokerReachedFlag ? " [JOKER]" : "";
-                _classLbl.Text = $"{ac.Loadout?.AircraftType ?? "AIRCRAFT"} · FUEL {pct:0}%{tag} · ALT {ac.GlobalPosition.Y:0} m";
+                _classLbl.Text = $"{ac.Loadout?.AircraftType ?? "AIRCRAFT"} · MIN RWY {ac.MinRunwayLengthM:0} m · FUEL {pct:0}%{tag} · ALT {ac.GlobalPosition.Y:0} m";
             }
             RefreshBuoyStrip(ac.SonobuoysRemaining, true);
             return;
@@ -1790,7 +1792,7 @@ public partial class OwnShipConsole : PanelContainer
         if (ab.Settings.Kind == AirbaseKind.LandAirfield)
         {
             float op = ab.HostSite?.Operational01 ?? 1f;
-            _deckWodBadge.Text = $"RUNWAY OP: {op * 100f:0}%";
+            _deckWodBadge.Text = $"RWY {ab.RunwayLengthM:0} m · OP {op * 100f:0}%";
             _deckWodBadge.AddThemeColorOverride("font_color", op >= 0.40f ? S.HealthGood : S.Hostile);
         }
         else

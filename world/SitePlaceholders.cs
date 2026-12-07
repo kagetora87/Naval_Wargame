@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using NavalWargame.Aircraft.Airbase;
+using NavalWargame.Aircraft.Loadouts;
+using NavalWargame.Crew;
 using NavalWargame.Sensors.Radar;
 using NavalWargame.Ships;
 using NavalWargame.World.Editor;
@@ -24,6 +27,8 @@ public partial class SitePlaceholders : Node3D
     private readonly List<(Vector2 pos, float halfExtent)> _reservedZones = new();
     private readonly List<SurfacePadSpec> _proceduralSlabs = new();
     private readonly List<Node3D> _proceduralBuildingNodes = new();
+    /// <summary>All procedural physical airfields built by this <see cref="SitePlaceholders"/> instance.</summary>
+    public readonly List<AirfieldGeometry> BuiltAirfields = new();
 
     /// <summary>
     /// Hides the procedural building instances that were exported into <see cref="TerrainWorld.ProceduralBuildings"/>
@@ -46,6 +51,7 @@ public partial class SitePlaceholders : Node3D
         _placedLighthouses.Clear();
         _reservedZones.Clear();
         _proceduralBuildingNodes.Clear();
+        BuiltAirfields.Clear();
 
         IslandLayoutDefinition layout = Terrain.ActiveLayout;
         if (layout != null)
@@ -537,9 +543,26 @@ public partial class SitePlaceholders : Node3D
         Vector2 rwyMid = s.Pos + bZ * rwyCenterZ;
         Vector2 apronMid = s.Pos + bZ * apronCenterZ;
 
+        // Determine reusable runway length: prefer 960 m (16 x 60 m) for Red/major airfields so heavy bombers (H-6, 900 m) can operate,
+        // gracefully stepping down to 720 m or 480 m if terrain is tight.
+        int desiredSegs = 16; // 960 m
+        foreach (int candSegs in new[] { 16, 12, 8 })
+        {
+            float halfSpan = candSegs * 30f;
+            bool ok = true;
+            for (float lx = -halfSpan + 20f; lx <= halfSpan - 20f; lx += 30f)
+            {
+                Vector2 p = rwyMid + bX * lx;
+                if (Terrain.HeightAt(p) < 0.8f) { ok = false; break; }
+            }
+            if (ok) { desiredSegs = candSegs; break; }
+        }
+        float rwyLenM = desiredSegs * 60f;
+        float halfRwyM = rwyLenM * 0.5f;
+
         // Compute uniform level height across runway + taxiway + apron so connected slabs match flush
-        var (rMin, _, rMax) = SamplePatchHeights(rwyMid, 240f, 35f, basis: new Basis(Vector3.Up, s.Angle));
-        var (aMin, _, aMax) = SamplePatchHeights(apronMid, 120f, 35f, basis: new Basis(Vector3.Up, s.Angle));
+        var (rMin, _, rMax) = SamplePatchHeights(rwyMid, halfRwyM, 35f, basis: new Basis(Vector3.Up, s.Angle));
+        var (aMin, _, aMax) = SamplePatchHeights(apronMid, Mathf.Min(halfRwyM * 0.7f, 220f), 45f, basis: new Basis(Vector3.Up, s.Angle));
         float minH = MathF.Min(rMin, aMin);
         float maxH = MathF.Max(rMax, aMax);
         float topY = maxH + 0.14f;
@@ -547,9 +570,9 @@ public partial class SitePlaceholders : Node3D
         float skirtScaleY = Mathf.Clamp(neededSkirt, 1.0f, 2.4f);
         float slabY = topY - 0.05f * skirtScaleY;
 
-        void PlaceSlab(string rel, Vector2 xz, Basis basis, int salt)
+        void PlaceSlab(string rel, Vector2 xz, Basis basis, int salt, bool ignoreRoadCheck = false)
         {
-            if (!Clear(xz, 18f, 18f, basis, 1f, requireLand: true)) return;
+            if (!ignoreRoadCheck && !Clear(xz, 18f, 18f, basis, 1f, requireLand: true)) return;
             float layerY = rel.Contains("runway") ? 0.06f : (rel.Contains("taxiway") ? 0.02f : 0f);
             Node3D n = SiteAssetHooks.InstantiateAsset($"{Bld}/{rel}", new Vector3(xz.X, slabY + layerY, xz.Y), basis);
             if (n == null) return;
@@ -570,18 +593,20 @@ public partial class SitePlaceholders : Node3D
             });
         }
 
-        // Runway: 8 x 60 m = 480 m
-        PlaceSlab("airfield/runway_threshold.gltf", rwyMid + bX * -210f, rwyBasis, 100);
-        for (int i = 0; i < 6; i++)
-            PlaceSlab("airfield/runway_mid.gltf", rwyMid + bX * (-150f + i * 60f), rwyBasis, 101 + i);
-        PlaceSlab("airfield/runway_threshold.gltf", rwyMid + bX * 210f, rwyBasis * new Basis(Vector3.Up, Mathf.Pi), 107);
+        // Runway: desiredSegs x 60 m (960 m / 720 m / 480 m)
+        float firstCenterX = -halfRwyM + 30f;
+        PlaceSlab("airfield/runway_threshold.gltf", rwyMid + bX * firstCenterX, rwyBasis, 100, ignoreRoadCheck: true);
+        for (int i = 1; i < desiredSegs - 1; i++)
+            PlaceSlab("airfield/runway_mid.gltf", rwyMid + bX * (firstCenterX + i * 60f), rwyBasis, 100 + i, ignoreRoadCheck: true);
+        PlaceSlab("airfield/runway_threshold.gltf", rwyMid + bX * (halfRwyM - 30f), rwyBasis * new Basis(Vector3.Up, Mathf.Pi), 100 + desiredSegs - 1, ignoreRoadCheck: true);
 
-        // Two connecting taxiway spurs from runway (+/-150m) down onto apron flank
-        foreach (float tx in new[] { -150f, 150f })
+        // Two connecting taxiway spurs from runway down onto apron flank
+        float spurX = Mathf.Min(halfRwyM - 75f, 240f);
+        foreach (float tx in new[] { -spurX, spurX })
         {
             Vector2 start = rwyMid + bX * tx + bZ * (apronSign * 40f);
             Basis taxiCross = new Basis(Vector3.Up, s.Angle) * (apronSign > 0f ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi));
-            PlaceSlab("airfield/taxiway_straight.gltf", start, taxiCross, (int)tx + 200);
+            PlaceSlab("airfield/taxiway_straight.gltf", start, taxiCross, (int)tx + 200, ignoreRoadCheck: true);
         }
 
         // Three edge-to-edge concrete aprons with staggered hangars avoiding road corridor
@@ -589,17 +614,53 @@ public partial class SitePlaceholders : Node3D
         float[] hangarZDepths = { 21f, 24f, 20f };
         float[] hangarWidths = { 30f, 42f, 17f };
         float[] hangarXSlots = { -68f, 0f, 68f };
+        var hangarSlots = new List<AirfieldParkingSlot>();
+        Vector3 apronSide3 = new Vector3(bZ.X, 0f, bZ.Y) * apronSign;
+        float facingRunwayHdg = NavalWargame.Aircraft.Aircraft.HeadingOf(-apronSide3);
+
         for (int a = 0; a < 3; a++)
         {
             float ax = (a - 1) * 60f;
             Vector2 ap = apronMid + bX * ax;
-            PlaceSlab("airfield/apron_pad.gltf", ap, apronBasis, 120 + a);
+            PlaceSlab("airfield/apron_pad.gltf", ap, apronBasis, 120 + a, ignoreRoadCheck: true);
 
             Basis hBasis = apronBasis * new Basis(Vector3.Up, Mathf.Pi);
             Vector2 hpGuess = apronMid + bX * hangarXSlots[a] + bZ * (apronSign * (20f + hangarZDepths[a]));
             Vector2 hp = FindClearOffset(hpGuess, bX, bZ, hangarWidths[a] * 0.85f, hangarZDepths[a] * 0.85f, hBasis, 42f);
-            SpawnBuilding(hangars[a], hp, hBasis,
+            Node3D hNode = SpawnBuilding(hangars[a], hp, hBasis,
                 hangarWidths[a] * 0.85f, hangarZDepths[a] * 0.85f, ts, seed, 130 + a, fixedY: topY);
+            if (hNode != null)
+                hNode.Scale = new Vector3(1.28f, 1.0f, 1.0f); // Extra doorway clearance for J-11 (14.6 m wingspan)
+            string hBuildingId = Terrain != null && Terrain.ProceduralBuildings.Count > 0
+                ? Terrain.ProceduralBuildings[^1].Id
+                : $"proc_hangar_{s.Name}_{a}";
+
+            // Register hangar bay parking slot(s) using each hangar's real Park_Slot_i, Apron_Connect_Front & Door_Slide_L/R nodes
+            Vector3 exitWorld = new Vector3(ap.X, topY, ap.Y);
+            if (hNode != null && hNode.FindChild("Apron_Connect_Front", true, false) is Node3D apronConn)
+                exitWorld = apronConn.GlobalPosition with { Y = topY };
+            Vector3 hangarCenterWorld = hNode != null ? hNode.GlobalPosition with { Y = topY } : new Vector3(hp.X, topY, hp.Y);
+
+            int bayCount = a == 1 ? 3 : (a == 0 ? 2 : 1);
+            for (int bay = 0; bay < bayCount; bay++)
+            {
+                Vector3 bayPos = hangarCenterWorld;
+                if (hNode != null && hNode.FindChild($"Park_Slot_{bay}", true, false) is Node3D psNode)
+                    bayPos = psNode.GlobalPosition with { Y = topY };
+                var slot = new AirfieldParkingSlot
+                {
+                    Index = hangarSlots.Count,
+                    IsOutdoorTarmac = false,
+                    Label = $"Hangar {a + 1} Bay {bay + 1}",
+                    ParkedPos = bayPos,
+                    HangarCenterPos = hangarCenterWorld,
+                    ApronExitPos = exitWorld - apronSide3 * 6f,
+                    FacingHeadingDeg = facingRunwayHdg,
+                    HangarBuildingId = hBuildingId,
+                };
+                slot.BindHangarDoors(hNode);
+                hangarSlots.Add(slot);
+            }
 
             // GSE vehicles parked neatly on apron ramp outside hangar doors
             SpawnProp("gse/tow_tractor.gltf", new Vector3((ap + bX * -14f + bZ * (apronSign * 6f)).X, topY, (ap + bX * -14f + bZ * (apronSign * 6f)).Y),
@@ -613,13 +674,139 @@ public partial class SitePlaceholders : Node3D
             }
         }
 
+        // Dedicated outdoor bomber tarmac row flanking the fighter apron (orderly rows for H-6 / P-8 heavy aircraft)
+        var tarmacSlots = new List<AirfieldParkingSlot>();
+        if (desiredSegs >= 12)
+        {
+            for (int b = 0; b < 3; b++)
+            {
+                float bxSlot = 150f + b * 60f;
+                Vector2 bPad = apronMid + bX * bxSlot;
+                PlaceSlab("airfield/apron_pad.gltf", bPad, apronBasis, 160 + b, ignoreRoadCheck: true);
+                Vector2 parked2 = bPad + bZ * (apronSign * 14f);
+                Vector2 exit2 = bPad - bZ * (apronSign * 8f);
+                tarmacSlots.Add(new AirfieldParkingSlot
+                {
+                    Index = b,
+                    IsOutdoorTarmac = true,
+                    Label = $"Bomber Tarmac Row {b + 1}",
+                    ParkedPos = new Vector3(parked2.X, topY, parked2.Y),
+                    ApronExitPos = new Vector3(exit2.X, topY, exit2.Y),
+                    FacingHeadingDeg = facingRunwayHdg,
+                });
+            }
+        }
+
         // ATC Tower + aviation fuel twins on flanks of apron
-        Vector2 atcPos = apronMid + bX * 116f + bZ * (apronSign * 14f);
+        float atcX = desiredSegs >= 12 ? 336f : 116f;
+        Vector2 atcPos = apronMid + bX * atcX + bZ * (apronSign * 14f);
         SpawnBuilding("atc/atc_tower_main.gltf", atcPos, apronBasis, 14f, 12f, ts, seed, 150, skirtDepth: 0.8f,
             fixedY: MathF.Min(topY, GroundY(atcPos, 14f, 12f, apronBasis, 0.8f) + 0.15f));
 
         Vector2 fuelPos = apronMid + bX * -118f + bZ * (apronSign * 18f);
         SpawnBuilding("silos/silo_fuel_twin.gltf", fuelPos, apronBasis, 15f, 10f, ts, seed, 151, skirtDepth: 0.8f);
+
+        // Register reusable physical AirfieldGeometry, bind AirbaseController, and spawn AirfieldCrew
+        Vector2 rwyStart2 = rwyMid - bX * halfRwyM;
+        Vector2 rwyEnd2 = rwyMid + bX * halfRwyM;
+        var geom = AirfieldGeometry.CreateFromRunway(
+            id: $"proc_airfield_{s.Name}",
+            name: ts?.Name ?? s.Name,
+            side: ts?.Side ?? 0,
+            runwayStart: new Vector3(rwyStart2.X, topY, rwyStart2.Y),
+            runwayEnd: new Vector3(rwyEnd2.X, topY, rwyEnd2.Y),
+            deckY: topY,
+            apronSideHint: apronSide3);
+        geom.HostSite = ts;
+        geom.DepartureSpurRunwayPos = new Vector3((rwyMid - bX * spurX).X, topY, (rwyMid - bX * spurX).Y);
+        geom.DepartureSpurApronPos = new Vector3((apronMid - bX * spurX).X, topY, (apronMid - bX * spurX).Y);
+        geom.HoldShortPos = new Vector3((rwyMid - bX * spurX + bZ * (apronSign * 44f)).X, topY, (rwyMid - bX * spurX + bZ * (apronSign * 44f)).Y);
+        geom.ExitSpurRunwayPos = new Vector3((rwyMid + bX * spurX).X, topY, (rwyMid + bX * spurX).Y);
+        geom.ExitSpurApronPos = new Vector3((apronMid + bX * spurX).X, topY, (apronMid + bX * spurX).Y);
+        geom.HangarSlots.Clear();
+        geom.HangarSlots.AddRange(hangarSlots);
+        if (tarmacSlots.Count > 0)
+        {
+            geom.TarmacSlots.Clear();
+            geom.TarmacSlots.AddRange(tarmacSlots);
+        }
+
+        BuiltAirfields.Add(geom);
+        EnsureSingleAirfieldActive(geom, targetWorld: this, populateDefaultRedWing: true);
+    }
+
+    /// <summary>
+    /// Re-registers every procedural <see cref="AirfieldGeometry"/> and restores its <see cref="AirbaseController"/>,
+    /// default Red squadron aircraft, and <see cref="AirfieldCrew"/> if they were cleared during a Main Menu or
+    /// sandbox reset (<c>ClearSandboxForScenario(false)</c>).
+    /// </summary>
+    public void EnsureAirfieldsActive(Node worldOverride = null, bool populateDefaultRedWing = true)
+    {
+        Node targetWorld = (worldOverride != null && GodotObject.IsInstanceValid(worldOverride)) ? worldOverride : this;
+        foreach (var geom in BuiltAirfields)
+        {
+            if (geom == null) continue;
+            EnsureSingleAirfieldActive(geom, targetWorld, populateDefaultRedWing);
+        }
+    }
+
+    private void EnsureSingleAirfieldActive(AirfieldGeometry geom, Node targetWorld, bool populateDefaultRedWing)
+    {
+        if (geom == null) return;
+        AirfieldGeometry.Register(geom);
+        var ts = geom.HostSite;
+
+        // Clear stale parking slot assignments if previous aircraft were freed
+        foreach (var sl in geom.HangarSlots) sl.AssignedEntryId = "";
+        foreach (var sl in geom.TarmacSlots) sl.AssignedEntryId = "";
+
+        AirbaseController ab = ts != null ? AirbaseController.For(ts) : null;
+        if (ab == null || !GodotObject.IsInstanceValid(ab))
+        {
+            ab = AirbaseController.CreateLandAirfield(
+                this,
+                ts,
+                ts?.Side ?? geom.Side,
+                AirbaseSettings.LandAirfieldPath,
+                geom.RunwayHeadingDeg);
+        }
+        if (ab == null) return;
+
+        ab.World = targetWorld;
+        ab.AttachGeometry(geom);
+
+        // Populate default Red airfield wing (J-11B & JH-7A in hangars, H-6K parked in orderly rows on bomber tarmac)
+        if (populateDefaultRedWing && ab.Side == 1 && ab.Roster.Count == 0)
+        {
+            ab.AddAircraft(SquadronEntry.FromLoadout(AircraftLoadout.J11BarcapPath, "Red J-11 #1"), spotImmediately: false);
+            ab.AddAircraft(SquadronEntry.FromLoadout(AircraftLoadout.J11BarcapPath, "Red J-11 #2"), spotImmediately: false);
+            ab.AddAircraft(SquadronEntry.FromLoadout(AircraftLoadout.Jh7MaritimeStrikePath, "Red JH-7 #1"), spotImmediately: false);
+            ab.AddAircraft(SquadronEntry.FromLoadout(AircraftLoadout.Jh7MaritimeStrikePath, "Red JH-7 #2"), spotImmediately: false);
+            if (geom.RunwayLengthM >= 900f)
+            {
+                ab.AddAircraft(SquadronEntry.FromLoadout(AircraftLoadout.H6kYj12StrikePath, "Red H-6K #1"), spotImmediately: false);
+                ab.AddAircraft(SquadronEntry.FromLoadout(AircraftLoadout.H6kYj12StrikePath, "Red H-6K #2"), spotImmediately: false);
+            }
+        }
+
+        string crewNodeName = $"AirfieldCrew_{geom.Name.Replace(' ', '_')}";
+        var existingCrew = GetNodeOrNull<AirfieldCrew>(crewNodeName);
+        if (existingCrew == null || !GodotObject.IsInstanceValid(existingCrew))
+        {
+            var crew = new AirfieldCrew
+            {
+                Name = crewNodeName,
+                Airbase = ab,
+                Geometry = geom,
+                CrewCount = 10,
+            };
+            AddChild(crew);
+        }
+        else
+        {
+            existingCrew.Airbase = ab;
+            existingCrew.Geometry = geom;
+        }
     }
 
     private static bool OverlapsAirfield(Vector2 c, Vector2 baseCenter, Vector2 bX, Vector2 bZ, float rwyZ, float apronZ)

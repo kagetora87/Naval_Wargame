@@ -275,6 +275,11 @@ public partial class TacticalHud : CanvasLayer
             Name = "TacticalBuildingCard",
             EditorMode = false,
         };
+        BuildingCard.InspectAircraftRequested += ac =>
+        {
+            if (ac != null && IsInstanceValid(ac))
+                SelectOwnAircraft(ac);
+        };
         AddChild(BuildingCard);
 
         OwnShipConsole = new OwnShipConsole
@@ -1000,9 +1005,24 @@ public partial class TacticalHud : CanvasLayer
 
         var cam = CameraRig.Camera;
 
+        // 0. Unified Runway Selection: clicking anywhere along a placed runway opens ONE Runway Card with length & airfield ops
+        var hitRunway = AirfieldGeometry.PickAtScreenPos(cam, screenPos);
+        if (hitRunway != null)
+        {
+            var rwyEntry = World.Editor.IslandAssetCatalog.Resolve("runway_threshold");
+            var thumb = Scenarios.IslandMapEditorPanel.GetCachedThumbnail(rwyEntry.AssetPath, S.Friendly);
+            BuildingCard.ShowForRunway(hitRunway, thumb);
+            return;
+        }
+
         // 1. Check custom placed buildings in the active IslandLayout, or original procedural map buildings
+        //    Test camera click ray against each building's full oriented 3D footprint (so clicking anywhere on
+        //    a hangar roof, wall, or door selects it cleanly) with a 2D center fallback when zoomed far out.
         World.Editor.PlacedBuildingSpec bestBld = null;
+        float bestBldDist = float.MaxValue;
         float bestBldPx = 36f;
+        Vector3 rayOrigin = cam.ProjectRayOrigin(screenPos);
+        Vector3 rayDir = cam.ProjectRayNormal(screenPos);
         var layout = World.TerrainWorld.Current?.ActiveLayout;
         System.Collections.Generic.IReadOnlyList<World.Editor.PlacedBuildingSpec> bldList =
             (layout?.Buildings != null && layout.Buildings.Count > 0)
@@ -1015,17 +1035,50 @@ public partial class TacticalHud : CanvasLayer
                 if (b == null) continue;
                 Vector3 wp = b.Position;
                 if (cam.IsPositionBehind(wp)) continue;
-                float d = cam.UnprojectPosition(wp).DistanceTo(screenPos);
-                if (d < bestBldPx)
+
+                var catEntry = World.Editor.IslandAssetCatalog.Resolve(b.AssetPath);
+                float hx = Mathf.Max(catEntry.FootprintSize.X * 0.5f, 6f) + 2.5f;
+                float hz = Mathf.Max(catEntry.FootprintSize.Y * 0.5f, 6f) + 2.5f;
+                float estH = Mathf.Clamp(Mathf.Max(hx, hz) * 0.45f, 6f, 22f);
+
+                // Transform ray into building-local space (YawDeg around +Y) and test against local AABB
+                Basis invRot = new Basis(Vector3.Up, -Mathf.DegToRad(b.YawDeg));
+                Vector3 lo = invRot * (rayOrigin - wp);
+                Vector3 ld = invRot * rayDir;
+                if (RayIntersectsAabb(lo, ld, new Vector3(-hx, -2f, -hz), new Vector3(hx, estH, hz), out float tHit))
                 {
-                    bestBldPx = d;
-                    bestBld = b;
+                    if (tHit < bestBldDist)
+                    {
+                        bestBldDist = tHit;
+                        bestBld = b;
+                    }
+                    continue;
+                }
+
+                if (bestBldDist == float.MaxValue)
+                {
+                    float d = cam.UnprojectPosition(wp).DistanceTo(screenPos);
+                    if (d < bestBldPx)
+                    {
+                        bestBldPx = d;
+                        bestBld = b;
+                    }
                 }
             }
         }
 
         if (bestBld != null)
         {
+            if (bestBld.AssetPath != null && bestBld.AssetPath.Contains("runway", StringComparison.OrdinalIgnoreCase))
+            {
+                var rwyGeom = AirfieldGeometry.FindContainingRunway(new Vector2(bestBld.Position.X, bestBld.Position.Z), 45f);
+                if (rwyGeom != null)
+                {
+                    var rwyThumb = Scenarios.IslandMapEditorPanel.GetCachedThumbnail(bestBld.AssetPath, S.Friendly);
+                    BuildingCard.ShowForRunway(rwyGeom, rwyThumb);
+                    return;
+                }
+            }
             World.Theater.TheaterSite site = null;
             if (World.Theater.TheaterSiteRegistry.Current != null)
             {
@@ -1080,6 +1133,33 @@ public partial class TacticalHud : CanvasLayer
         }
 
         BuildingCard.HideCard();
+    }
+
+    private static bool RayIntersectsAabb(Vector3 ro, Vector3 rd, Vector3 bMin, Vector3 bMax, out float tNear)
+    {
+        tNear = 0f;
+        float tMin = float.NegativeInfinity;
+        float tMax = float.PositiveInfinity;
+        for (int axis = 0; axis < 3; axis++)
+        {
+            float o = ro[axis], d = rd[axis], mn = bMin[axis], mx = bMax[axis];
+            if (Mathf.Abs(d) < 1e-6f)
+            {
+                if (o < mn || o > mx) return false;
+            }
+            else
+            {
+                float inv = 1f / d;
+                float t1 = (mn - o) * inv;
+                float t2 = (mx - o) * inv;
+                if (t1 > t2) (t1, t2) = (t2, t1);
+                if (t1 > tMin) tMin = t1;
+                if (t2 < tMax) tMax = t2;
+                if (tMin > tMax || tMax < 0f) return false;
+            }
+        }
+        tNear = tMin >= 0f ? tMin : tMax;
+        return tNear >= 0f;
     }
 
     private NsmLauncher DefaultFindLauncher(Ship ship)

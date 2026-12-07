@@ -949,11 +949,19 @@ public partial class NtdsOverlay : Control
             {
                 Vector3 est = TrackFiles.EstimateNow(t);
                 if (t != selTrack && est.DistanceTo(camFlat) > maxDispM) continue;
-                if (!Project(est + Vector3.Up * 6f, out Vector2 pt)) continue;
+                bool isAirTrack = t.Category == TrackCategory.Air && t.AltitudeM > 15f;
+                Vector3 worldPt = isAirTrack ? (est with { Y = t.AltitudeM }) : (est + Vector3.Up * 6f);
+                if (!Project(worldPt, out Vector2 pt)) continue;
+                if (isAirTrack && Project(est with { Y = 0f }, out Vector2 seaPt))
+                {
+                    Color tc = S.ColorFor(t.Disposition);
+                    DrawDashedLine(pt, seaPt, new Color(tc.R, tc.G, tc.B, 0.30f), 1.0f, 5f);
+                    DrawCircle(seaPt, 2.2f, new Color(tc.R, tc.G, tc.B, 0.40f));
+                }
                 _trackHits.Add((t, pt));
                 bool selected = t == selTrack;
                 bool unitCanSee = TrackFiles.CanUnitSeeTrack(activeShooter, t, out string linkSource);
-                DrawTrackSymbol(t, est, pt, selected, unitCanSee, linkSource, font);
+                DrawTrackSymbol(t, isAirTrack ? worldPt : est, pt, selected, unitCanSee, linkSource, font);
             }
         }
 

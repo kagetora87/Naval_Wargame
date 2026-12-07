@@ -92,8 +92,19 @@ public partial class Aircraft : Node3D
     /// <summary>Current heading (degrees clockwise from North / -Z, matching Ship convention).</summary>
     public float HeadingDeg { get; protected set; }
     public float Speed { get; protected set; }
+    public float PitchDeg { get; protected set; }
     public float BankDeg { get; protected set; }
     public Vector3 Forward => DirFromHeading(HeadingDeg);
+
+    /// <summary>Physical airfield ground/takeoff/landing controller when operating from a land airfield with <see cref="Airbase.AirfieldGeometry"/>.</summary>
+    public Airbase.AirfieldFlightOps AirfieldOps { get; internal set; }
+    /// <summary>True when starting parked on a land airfield so _Ready does not snap altitude to cruise.</summary>
+    public bool SpawnOnGround { get; set; }
+    public bool IsOnGround => AirfieldOps != null && AirfieldOps.IsOnGround;
+    /// <summary>Minimum land runway length required for takeoff and landing (m).</summary>
+    public float MinRunwayLengthM => Loadout != null && Loadout.MinRunwayLengthM > 0f
+        ? Loadout.MinRunwayLengthM
+        : Settings.MinRunwayLengthM;
 
     public Node3D Model { get; private set; }
     public P8Launcher Launcher { get; private set; }
@@ -148,6 +159,8 @@ public partial class Aircraft : Node3D
     {
         get
         {
+            if (AirfieldOps != null && !string.IsNullOrEmpty(AirfieldOps.PhaseStatusLabel))
+                return AirfieldOps.PhaseStatusLabel;
             if (AssignedTanker != null && IsInstanceValid(AssignedTanker)) return "AAR REFUELING";
             if (IsRtbBingo) return "RTB (BINGO FUEL)";
             if (PendingFire != null)
@@ -174,7 +187,12 @@ public partial class Aircraft : Node3D
         EmitterRegistry.Invalidate();
     }
 
-    public override void _ExitTree() { All.Remove(this); EmitterRegistry.Invalidate(); }
+    public override void _ExitTree()
+    {
+        AirfieldOps?.ReleaseRunwayLock();
+        All.Remove(this);
+        EmitterRegistry.Invalidate();
+    }
 
     public override void _Ready()
     {
@@ -186,10 +204,10 @@ public partial class Aircraft : Node3D
         Fuel.JokerReached += _ => JokerReached?.Invoke(this);
         Fuel.BingoReached += _ => BingoReached?.Invoke(this);
 
-        Speed = Airbase.AirWingRules.Load().EnforceFuelAndDeckOps && lo != null ? Fuel.TransitSpeedMps : CruiseSpeed;
+        Speed = SpawnOnGround ? 0f : (Airbase.AirWingRules.Load().EnforceFuelAndDeckOps && lo != null ? Fuel.TransitSpeedMps : CruiseSpeed);
         SonobuoysRemaining = SonobuoyCapacity;
         RadarEnabled = DefaultRadarOnAtStart;
-        if (GlobalPosition.Y < 50f)
+        if (!SpawnOnGround && GlobalPosition.Y < 50f)
             GlobalPosition = new Vector3(GlobalPosition.X, CruiseAltitude, GlobalPosition.Z);
         _spawnOrigin = GlobalPosition with { Y = 0f };
         _orbitCenter = _spawnOrigin;
@@ -474,6 +492,17 @@ public partial class Aircraft : Node3D
             _echoSideSet = true;
         }
 
+        if (AirfieldOps != null && AirfieldOps.Step(dt))
+        {
+            UpdateAirfieldAudio();
+            if (!AirfieldOps.IsOnGround)
+            {
+                StepPendingFire(dt);
+                StepRadar(dt);
+            }
+            return;
+        }
+
         if (!StepCustomFlightKinematics(dt))
         {
             // 1. Choose desired heading from active order / fire-mission alignment
@@ -727,6 +756,7 @@ public partial class Aircraft : Node3D
         foreach (var e in RadarEcho.All.ToArray())
         {
             if (!e.Alive || e.Body == this || (e.Side >= 0 && e.Side == Side)) continue;
+            if (e.Body is Aircraft groundAc && groundAc.IsOnGround) continue;
             if (emcon != null && emcon.SectorBlankHalfWidthDeg > 0f && emcon.IsBearingBlanked(EmconRules.BearingDeg(at, e.Body.GlobalPosition))) continue;
             var ret = RadarModel.Compute(rules, radarSet, at, alt, null, e);
             if (!ret.InCover) continue;
@@ -769,12 +799,46 @@ public partial class Aircraft : Node3D
         }
     }
 
+    internal void SetAirfieldKinematics(Vector3 pos, float headingDeg, float speed, float pitchDeg, float bankDeg)
+    {
+        GlobalPosition = pos;
+        HeadingDeg = Mathf.PosMod(headingDeg, 360f);
+        Speed = Mathf.Max(0f, speed);
+        PitchDeg = pitchDeg;
+        BankDeg = bankDeg;
+        ApplyTransform();
+    }
+
+    internal float ComputeMissionDesiredHeading(float dt) => ComputeDesiredHeading(dt);
+
+    private void UpdateAirfieldAudio()
+    {
+        if (_engineSfx == null || !IsInstanceValid(_engineSfx) || AirfieldOps == null) return;
+        if (AirfieldOps.IsStowedOrParked)
+        {
+            _engineSfx.VolumeDb = -60f;
+            _engineSfx.PitchScale = 0.6f;
+        }
+        else if (AirfieldOps.IsOnGround)
+        {
+            float spool = Mathf.Clamp(AirfieldOps.Spool01, 0f, 1f);
+            _engineSfx.VolumeDb = Mathf.Lerp(-24f, -2f, spool);
+            _engineSfx.PitchScale = Mathf.Lerp(0.68f, 1.18f, spool);
+        }
+        else
+        {
+            _engineSfx.VolumeDb = -4f;
+            _engineSfx.PitchScale = 1.0f;
+        }
+    }
+
     protected void ApplyTransform()
     {
-        // Heading 0 = -Z, clockwise toward +X; Bank > 0 rolls right wing down
+        // Heading 0 = -Z, clockwise toward +X; Pitch > 0 lifts nose up; Bank > 0 rolls right wing down
         var yaw = new Basis(Vector3.Up, Mathf.DegToRad(-HeadingDeg));
+        var pitch = new Basis(Vector3.Right, Mathf.DegToRad(PitchDeg));
         var roll = new Basis(Vector3.Forward, Mathf.DegToRad(-BankDeg));
-        GlobalBasis = yaw * roll;
+        GlobalBasis = yaw * pitch * roll;
     }
 
     public static Vector3 DirFromHeading(float deg)

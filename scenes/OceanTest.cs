@@ -1814,6 +1814,7 @@ public partial class OceanTest : Node3D
     {
         ClearSandboxForScenario(scenarioGeneratesTerrain: false);
         EnsureIslandsActive();
+        RestoreProceduralAirfields(populateDefaultRedWing: true);
         SpawnDevelopmentSandbox();
 
         _appMode = AppMode.DevelopmentSandbox;
@@ -1830,6 +1831,19 @@ public partial class OceanTest : Node3D
         _rig?.SetView(new Vector3(-250, 0, 0), 205f, 900f);
         _music?.ResetScenarioState();
         _music?.SetAppContext(World.Audio.MusicAppContext.Gameplay);
+    }
+
+    private void RestoreProceduralAirfields(bool populateDefaultRedWing)
+    {
+        if (_islands == null || !IsInstanceValid(_islands)) return;
+        foreach (Node ch in _islands.GetChildren())
+        {
+            if (ch is SitePlaceholders sp && IsInstanceValid(sp))
+            {
+                sp.EnsureAirfieldsActive(this, populateDefaultRedWing);
+                break;
+            }
+        }
     }
 
     private void LaunchScenarioDefinition(World.Scenarios.ScenarioDefinition def, World.Campaign.CampaignMode mode)
@@ -1862,6 +1876,7 @@ public partial class OceanTest : Node3D
     {
         ClearSandboxForScenario(scenarioGeneratesTerrain: false);
         EnsureIslandsActive();
+        RestoreProceduralAirfields(populateDefaultRedWing: false);
         _appMode = AppMode.StandaloneMapEditor;
         _mainMenu?.HideMenu();
         if (_hud != null) _hud.Visible = false;

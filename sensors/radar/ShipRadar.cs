@@ -96,6 +96,8 @@ public partial class ShipRadar : Node
         foreach (var e in RadarEcho.All.ToArray())
         {
             if (!e.Alive || e.RadarInvisible || e.Body == Ship || (e.Side >= 0 && e.Side == Ship.Side)) continue;
+            // Grounded/parked aircraft on land do not generate surface radar tracks (only detectable via satellite/ISR)
+            if (e.Body is Aircraft.Aircraft groundAc && groundAc.IsOnGround) continue;
             if (blankHalf > 0f && emcon.IsBearingBlanked(EmconRules.BearingDeg(Ship.GlobalPosition, e.Body.GlobalPosition))) continue;
             var ret = RadarModel.Compute(rules, set, at, a.Mount.Height, Ship, e);
             if (!ret.InCover) continue;

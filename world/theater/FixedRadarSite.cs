@@ -150,6 +150,7 @@ public partial class FixedRadarSite : Node3D
         foreach (var e in RadarEcho.All.ToArray())
         {
             if (!e.Alive || e.RadarInvisible || (e.Side >= 0 && e.Side == Side)) continue;
+            if (e.Body is Aircraft.Aircraft groundAc && groundAc.IsOnGround) continue;
             var ret = RadarModel.Compute(rules, set, at, antH, own: null, e);
             if (!ret.InCover) continue;
             if (RadarModel.Rng.Randf() >= rules.Chance(ret.Db)) continue;
