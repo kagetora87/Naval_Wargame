@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="ClassMarkingLayout" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/markings/ClassMarkingLayout.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Hull markings · DDG-51 Flight IIA"
+TargetMeshes = PackedStringArray("Hull")
+FadeDistance = 1400.0
+PixelsPerMetre = 90.0
+ProjectionDepth = 0.8
+BowEnabled = true
+BowKind = 0
+BowStation = 60.0
+BowHeight = 6.8
+BowCharHeight = 2.4
+BowMaxWidth = 5.8
+BowScheme = 0
+QuarterEnabled = true
+QuarterKind = 0
+QuarterStation = -74.0
+QuarterHeight = 3.25
+QuarterCharHeight = 0.9
+QuarterMaxWidth = 2.2
+QuarterScheme = 2
+TransomEnabled = true
+TransomKind = 1
+TransomHeight = 2.3
+TransomLateral = -0.5
+TransomCharHeight = 0.55
+TransomMaxWidth = 5.0
+TransomScheme = 3
+DeckEnabled = false
+DeckKind = 0
+DeckStation = -69.0
+DeckLateral = 0.0
+DeckCharHeight = 2.0
+DeckMaxWidth = 4.5
+DeckScheme = 2

@@ -993,6 +993,9 @@ public static class ScenarioLoader
 
     private static void ApplyShipPostSpawn(Ship s, UnitSpawnSpec sp, float fuelShare, float ammoShare, int index)
     {
+        // Ship database identity (name and hull number painted on the hull).
+        if (s.Markings != null && Ships.Markings.ShipRegistry.Get(sp.RegistryId) is { } rec && rec != s.Record)
+            Ships.Markings.ShipRegistry.Assign(s, rec);
         ApplyShipFuelAndDc(s, sp, fuelShare);
 
         if (sp.StartingEmcon is EmconState emc)

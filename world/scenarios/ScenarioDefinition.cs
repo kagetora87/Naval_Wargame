@@ -334,6 +334,8 @@ public sealed class UnitSpawnSpec
     public int Side;
     public string ClassId = "ddg51";
     public string Callsign = "UNIT-1";
+    /// <summary>Ship registry record id (ships/markings/ship_registry.json), e.g. "ddg-89"; empty = next free ship of the class.</summary>
+    public string RegistryId = "";
     public Vec3Spec Position;
     public float HeadingDeg;
     public float SpeedKn = 12f;

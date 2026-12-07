@@ -1,0 +1,200 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace NavalWargame.Ships.Markings;
+
+/// <summary>
+/// Paints a ship's hull number and name as decals on its hull, from its registry record, the class
+/// layout (where) and the navy style (how). Repaints whenever the record or the files change.
+/// The decals only land on the layout's target meshes (render layer <see cref="HullLayer"/>), so they
+/// never spill onto water, crew or deck fittings. Rig is generic: any model with a layout file works.
+/// </summary>
+public partial class ShipMarkings : Node3D
+{
+    /// <summary>Render layer (1-based) that hull meshes join so only they receive marking decals.</summary>
+    public const int HullLayer = 20;
+
+    public Ship Ship;
+    public Node3D Model;
+    public string ClassId = "";
+    public ClassMarkingLayout Layout;
+    public ShipRecord Record;
+
+    private readonly List<Decal> _decals = new();
+    private List<Vector3[]> _tris;               // hull triangles in model space
+    private string _stamp = "";
+
+    /// <summary>Decals that are currently painted (for tests and readouts).</summary>
+    public IReadOnlyList<Decal> Decals => _decals;
+
+    public static ShipMarkings Attach(Ship ship, Node3D model, string classId)
+    {
+        var layout = ClassMarkingLayout.Load(classId);
+        if (layout == null) return null;
+        var m = new ShipMarkings { Name = "Markings", Ship = ship, Model = model, ClassId = classId, Layout = layout };
+        model.AddChild(m);
+        return m;
+    }
+
+    public override void _Ready()
+    {
+        foreach (var name in Layout.TargetMeshes)
+            if (Model.FindChild(name, true, false) is GeometryInstance3D gi)
+                gi.SetLayerMaskValue(HullLayer, true);
+        Repaint();
+    }
+
+    public override void _Process(double delta)
+    {
+        // Live edits from the Tuning screen: repaint when any layout or style value changes.
+        if (Engine.GetProcessFrames() % 30 != 0) return;
+        if (Stamp() != _stamp) Repaint();
+    }
+
+    private string Stamp()
+    {
+        var L = Layout;
+        var st = Record != null ? NavyMarkingStyle.Load(Record.Navy) : null;
+        return $"{Record?.Name}|{Record?.HullNumber}|{Record?.Navy}|{L.FadeDistance}|{L.PixelsPerMetre}|{L.ProjectionDepth}"
+             + $"|{L.BowEnabled}{L.BowKind}{L.BowStation}{L.BowHeight}{L.BowCharHeight}{L.BowMaxWidth}{L.BowScheme}"
+             + $"|{L.QuarterEnabled}{L.QuarterKind}{L.QuarterStation}{L.QuarterHeight}{L.QuarterCharHeight}{L.QuarterMaxWidth}{L.QuarterScheme}"
+             + $"|{L.TransomEnabled}{L.TransomKind}{L.TransomHeight}{L.TransomLateral}{L.TransomCharHeight}{L.TransomMaxWidth}{L.TransomScheme}"
+             + $"|{L.DeckEnabled}{L.DeckKind}{L.DeckStation}{L.DeckLateral}{L.DeckCharHeight}{L.DeckMaxWidth}{L.DeckScheme}"
+             + (st == null ? "" : $"|{st.MainText}{st.MainShadow}{st.MainShadowOffset}{st.LowVisDarkText}{st.LowVisDarkEdge}{st.LowVisDarkEdgeOffset}{st.LowVisLightText}{st.NameDarkText}"
+                 + $"{st.Dull}{st.Chipping}{st.GritShow}{st.LowVisPatchiness}{st.NumberFont}{st.NumberWeight}{st.NumberWidth}{st.NumberGap}{st.NameFont}{st.NameWeight}{st.NameWidth}{st.NameGap}{st.PaintRoughness}");
+    }
+
+    public void SetRecord(ShipRecord rec)
+    {
+        Record = rec;
+        if (IsInsideTree()) Repaint();
+    }
+
+    public void Repaint()
+    {
+        foreach (var d in _decals) d.QueueFree();
+        _decals.Clear();
+        _stamp = Stamp();
+        if (Record == null) return;
+        var st = NavyMarkingStyle.Load(Record.Navy);
+        if (st == null) { GD.PushWarning($"ShipMarkings: no style for navy '{Record.Navy}'"); return; }
+        var L = Layout;
+        int seed = (int)(Record.Id.Hash() & 0x7fffffff);
+        if (L.BowEnabled)
+        {
+            Place("Bow", st, L.BowKind, L.BowScheme, Face.Port, L.BowStation, L.BowHeight, 0f, L.BowCharHeight, L.BowMaxWidth, seed + 1);
+            Place("Bow", st, L.BowKind, L.BowScheme, Face.Starboard, L.BowStation, L.BowHeight, 0f, L.BowCharHeight, L.BowMaxWidth, seed + 2);
+        }
+        if (L.QuarterEnabled)
+        {
+            Place("Quarter", st, L.QuarterKind, L.QuarterScheme, Face.Port, L.QuarterStation, L.QuarterHeight, 0f, L.QuarterCharHeight, L.QuarterMaxWidth, seed + 3);
+            Place("Quarter", st, L.QuarterKind, L.QuarterScheme, Face.Starboard, L.QuarterStation, L.QuarterHeight, 0f, L.QuarterCharHeight, L.QuarterMaxWidth, seed + 4);
+        }
+        if (L.TransomEnabled)
+            Place("Transom", st, L.TransomKind, L.TransomScheme, Face.Transom, 0f, L.TransomHeight, L.TransomLateral, L.TransomCharHeight, L.TransomMaxWidth, seed + 5);
+        if (L.DeckEnabled)
+            Place("Deck", st, L.DeckKind, L.DeckScheme, Face.Deck, L.DeckStation, 0f, L.DeckLateral, L.DeckCharHeight, L.DeckMaxWidth, seed + 6);
+    }
+
+    private enum Face { Port, Starboard, Transom, Deck }
+
+    private void Place(string spot, NavyMarkingStyle st, MarkKind kind, MarkScheme scheme, Face face, float station, float height, float lateral,
+                       float charH, float maxW, int seed)
+    {
+        string text = kind == MarkKind.Name ? Record.Name?.ToUpperInvariant() : Record.HullNumber;
+        if (string.IsNullOrWhiteSpace(text) || charH <= 0f) return;
+        // Model frame: bow is -Z, starboard +X, up +Y.
+        Vector3 from, dir, readRight;
+        switch (face)
+        {
+            case Face.Port: from = new Vector3(-60f, height, -station); dir = Vector3.Right; readRight = Vector3.Back; break;
+            case Face.Starboard: from = new Vector3(60f, height, -station); dir = Vector3.Left; readRight = Vector3.Forward; break;
+            case Face.Transom: from = new Vector3(lateral, height, 200f); dir = Vector3.Forward; readRight = Vector3.Right; break;
+            default: from = new Vector3(lateral, 60f, -station); dir = Vector3.Down; readRight = Vector3.Right; break;
+        }
+        if (!Raycast(from, dir, face == Face.Deck ? 120f : 400f, out Vector3 hit, out Vector3 nrm))
+        {
+            GD.PushWarning($"ShipMarkings {ClassId}: no hull at {face} station {station} height {height}");
+            return;
+        }
+        int charPx = Mathf.Clamp(Mathf.RoundToInt(charH * Layout.PixelsPerMetre), 96, 288);
+        var res = MarkingText.Paint(st, kind, scheme, text, charPx, maxW > 0f ? maxW / charH : 0f, seed);
+        if (res == null) return;
+        float boxH = charH * res.HeightOverChar;
+        float boxW = boxH * res.Aspect;
+        // Decal frame: local -Y projects into the hull, +X is the reader's right, +Z the text's down.
+        Vector3 y = nrm;
+        if (face != Face.Deck) y = (y with { Y = 0f }).LengthSquared() > 0.1f ? y : -dir;   // keep side marks level
+        y = y.Normalized();
+        // Text stays level: its right axis is horizontal and across the projection direction.
+        Vector3 x = face == Face.Deck ? (readRight - y * readRight.Dot(y)).Normalized() : Vector3.Up.Cross(y).Normalized();
+        if (x.Dot(readRight) < 0f) x = -x;
+        Vector3 z = x.Cross(y).Normalized();
+        // The image includes the shadow to the lower right: shift the box so the characters sit on the spot.
+        float shift = (boxH - charH) * 0.5f;
+        Vector3 centre = hit + x * shift + z * shift;
+        var d = new Decal
+        {
+            Name = $"Mark_{spot}_{face}_{kind}",
+            TextureAlbedo = res.Texture,
+            Size = new Vector3(boxW, Layout.ProjectionDepth * 2f, boxH),
+            Transform = new Transform3D(new Basis(x, y, z), centre),
+            CullMask = 1u << (HullLayer - 1),
+            NormalFade = 0.35f,
+            UpperFade = 0.3f,
+            LowerFade = 0.3f,
+            AlbedoMix = 1f,
+            DistanceFadeEnabled = true,
+            DistanceFadeBegin = Layout.FadeDistance * 0.8f,
+            DistanceFadeLength = Layout.FadeDistance * 0.2f,
+        };
+        AddChild(d);
+        _decals.Add(d);
+    }
+
+    // ------------------------------------------------------------ hull surface search
+    private void CollectTris()
+    {
+        _tris = new List<Vector3[]>();
+        var inv = Model.GlobalTransform.AffineInverse();
+        foreach (var name in Layout.TargetMeshes)
+        {
+            if (Model.FindChild(name, true, false) is not MeshInstance3D mi || mi.Mesh == null) continue;
+            var xf = inv * mi.GlobalTransform;
+            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+            {
+                var arr = mi.Mesh.SurfaceGetArrays(s);
+                if (arr.Count == 0) continue;
+                var v = arr[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                var idx = arr[(int)Mesh.ArrayType.Index].AsInt32Array();
+                if (v == null || v.Length == 0) continue;
+                if (idx == null || idx.Length == 0) { idx = new int[v.Length]; for (int i = 0; i < idx.Length; i++) idx[i] = i; }
+                for (int i = 0; i + 2 < idx.Length; i += 3)
+                    _tris.Add(new[] { xf * v[idx[i]], xf * v[idx[i + 1]], xf * v[idx[i + 2]] });
+            }
+        }
+    }
+
+    /// <summary>First hull surface along a ray in model space; normal faces back toward the ray.</summary>
+    public bool Raycast(Vector3 from, Vector3 dir, float len, out Vector3 hit, out Vector3 normal)
+    {
+        if (_tris == null) CollectTris();
+        hit = normal = Vector3.Zero;
+        float best = len;
+        bool found = false;
+        foreach (var t in _tris)
+        {
+            if (Geometry3D.RayIntersectsTriangle(from, dir, t[0], t[1], t[2]).Obj is Vector3 p)
+            {
+                float dd = (p - from).Length();
+                if (dd < best)
+                {
+                    best = dd; hit = p; found = true;
+                    normal = (t[1] - t[0]).Cross(t[2] - t[0]).Normalized();
+                    if (normal.Dot(dir) > 0f) normal = -normal;
+                }
+            }
+        }
+        return found;
+    }
+}

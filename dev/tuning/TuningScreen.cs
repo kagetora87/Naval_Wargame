@@ -49,6 +49,7 @@ public partial class TuningScreen : CanvasLayer
     public override void _Ready()
     {
         if (!Available) { QueueFree(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--markings-selftest")) { Callable.From(() => Markings.MarkingsSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--tuning-selftest")) { Callable.From(() => TuningSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--damage-selftest")) { Callable.From(() => Damage.DamageSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--damage-fill")) { Callable.From(() => Damage.DamageSelfTest.Fill(GetTree())).CallDeferred(); return; }

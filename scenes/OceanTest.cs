@@ -261,6 +261,11 @@ public partial class OceanTest : Node3D
             _hud.Visible = false;
             Callable.From(() => { _ = RunDdg51Capture(); }).CallDeferred();
         }
+        else if (args.Contains("--capture-markings"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunMarkingsCapture(); }).CallDeferred();
+        }
         else if (args.Contains("--capture-lcs2"))
         {
             _hud.Visible = false;

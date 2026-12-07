@@ -313,16 +313,7 @@ def side(starboard):
     rough = 0.55 + (blot - 0.5) * 0.1 + salt * 0.15 + wet * 0.1 + rust * 0.15
     rough = rough * (1 - boot) + boot * 0.45
     rough = rough * (1 - under) + under * 0.7
-    # bow number "80": white block numerals 2.4 m high with a black drop shadow toward lower aft
-    cu = ((60.0 - YS) if starboard else (YB - 60.0)) * ppu_u
-    m = stamp(np.zeros((H, W)), num, cu, (ZT - 6.4) * ppu_v, int(3.4 * ppu_u), int(2.4 * ppu_v))
-    sh_dx = -3 if starboard else 3
-    shadow = np.roll(np.roll(m, 3, 0), sh_dx, 1)
-    alb = alb * (1 - shadow[..., None] * 0.85) + shadow[..., None] * srgb((18, 18, 18)) * 0.85
-    alb = alb * (1 - m[..., None]) + m[..., None] * srgb((228, 228, 222))
-    cu = ((-72.0 - YS) if starboard else (YB + 72.0)) * ppu_u
-    m = stamp(np.zeros((H, W)), num, cu, (ZT - 2.6) * ppu_v, int(1.2 * ppu_u), int(0.9 * ppu_v))
-    alb = alb * (1 - m[..., None]) + m[..., None] * srgb((30, 30, 30))
+    # hull numbers are painted in game as decals from the ship registry (ships/markings/), not baked here
     # draft marks at bow and stern
     for yc in (70.5, -73.0):
         for k in range(6):
@@ -340,11 +331,7 @@ vv, uu = np.mgrid[0:H, 0:W]
 X = -9.0 + uu / ppu; Z = 4.0 - vv / ppu
 blot = fbm((H, W), (4, 16), 4)
 alb = np.ones((H, W, 3)) * srgb((128, 126, 120)) * (1 + (blot - 0.5) * 0.04)[..., None]
-nm_ = text_mask("ROOSEVELT", 512, font_scale=0.14)
-rows = np.nonzero(nm_.max(1) > 0.1)[0]; cols = np.nonzero(nm_.max(0) > 0.1)[0]
-nm_ = nm_[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
-m = stamp(np.zeros((H, W)), nm_, (9.0 - 4.5) * ppu, (4.0 - 2.4) * ppu, int(4.2 * ppu), int(0.5 * ppu))
-alb = alb * (1 - m[..., None]) + m[..., None] * srgb((22, 22, 22))
+# the ship name is painted in game as a decal from the ship registry (ships/markings/), not baked here
 boot = ((Z > -0.3) & (Z <= 0.9)).astype(float)
 alb = alb * (1 - boot[..., None]) + boot[..., None] * srgb((22, 22, 24))
 under = (Z <= -0.3).astype(float)

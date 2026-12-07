@@ -53,6 +53,16 @@ public partial class OwnShipConsole : PanelContainer
     public Vehicles.JltvVehicle OwnJltv { get; private set; }
 
     private Label _nameLbl, _classLbl, _hullSummary;
+    private Button _renameBtn;
+
+    /// <summary>Opens the ship registry for the selected ship (rename, renumber, swap identity).</summary>
+    private void OpenRegistry()
+    {
+        if (OwnShip == null || !IsInstanceValid(OwnShip) || OwnShip.Markings == null) return;
+        var host = GetParent() ?? this;
+        host.GetNodeOrNull<ShipRegistryPanel>("ShipRegistryPanel")?.QueueFree();
+        host.AddChild(new ShipRegistryPanel { Ship = OwnShip });
+    }
     private Control _hullSectionBox, _heloInfoBox, _nmesisControlBox, _jltvControlBox, _subControlBox, _sm6ControlBox, _doctrineControlBox;
     private Button _btnNmesisDeploy, _btnNmesisLights, _btnJltvLights, _btnJltvCrew, _btnJltvMount;
     private Label _nmesisAlertLbl, _jltvAlertLbl;
@@ -136,10 +146,15 @@ public partial class OwnShipConsole : PanelContainer
         _classLbl = S.MakeLabel("WARSHIP", 10, S.TextMuted);
         titleBox.AddChild(_nameLbl);
         titleBox.AddChild(_classLbl);
+        _renameBtn = S.MakeButton("RENAME", S.TextMuted);
+        _renameBtn.CustomMinimumSize = new Vector2(64, 22);
+        _renameBtn.TooltipText = "Change this ship's name and hull number (ship registry)";
+        _renameBtn.Pressed += OpenRegistry;
         var close = S.MakeButton("×", S.TextMuted);
         close.CustomMinimumSize = new Vector2(26, 22);
         close.Pressed += () => { SetShip(null); SetAirbase(null); SetAircraft(null); SetHelicopter(null); SetNmesis(null); SetJltv(null); Closed?.Invoke(); };
         header.AddChild(titleBox);
+        header.AddChild(_renameBtn);
         header.AddChild(close);
         S.MakeDraggable(this, header);
         root.AddChild(header);
@@ -1018,6 +1033,7 @@ public partial class OwnShipConsole : PanelContainer
 
     private void Refresh()
     {
+        _renameBtn.Visible = false;
         if (OwnJltv != null)
         {
             var jl = OwnJltv;
@@ -1411,8 +1427,10 @@ public partial class OwnShipConsole : PanelContainer
         _btnAircraft.Text = sh.EmbarkedHelos.Count > 0 ? $"AIRCRAFT ({sh.EmbarkedHelos.Count})" : "AIRCRAFT";
         HullState state = sh.Damage?.State;
 
-        _nameLbl.Text = sh.Name;
+        _nameLbl.Text = sh.Record != null ? sh.DisplayName.ToUpperInvariant() : sh.Name;
         _classLbl.Text = state?.Hull?.DisplayName?.ToUpper() ?? $"SURFACE VESSEL · SIDE {sh.Side}";
+        if (sh.Record != null) _classLbl.Text += $" · {sh.Name}";
+        _renameBtn.Visible = sh.Markings != null;
 
         _hullCanvas.State = state;
         _hullCanvas.QueueRedraw();
