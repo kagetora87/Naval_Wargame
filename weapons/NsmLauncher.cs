@@ -24,8 +24,12 @@ public partial class NsmLauncher : Node
     public static readonly List<NsmLauncher> All = new();
     public Ship Ship;
     public Node World;
-    /// <summary>Weapon settings for missiles fired from this launcher (NSM by default, or Harpoon).</summary>
+    /// <summary>Weapon settings for missiles fired from this launcher (NSM by default, or Harpoon / Tomahawk).</summary>
     public NsmSettings WeaponSettings = NsmSettings.Default;
+    /// <summary>Optional Mk 41 VLS cell prefix (e.g. "VLS_Aft_Cell_") for DDG-51 Tomahawk VLS banks.</summary>
+    public string VlsCellPrefix = "";
+    /// <summary>Number of Mk 41 VLS cells to bind when <see cref="VlsCellPrefix"/> is set.</summary>
+    public int VlsCellCount = 0;
     public const float CanisterLength = 4.27f;
     /// <summary>Order to ignition (s): the alarm sounds on the order, the cover opens 1.5 s before ignition.</summary>
     public const float OrderToIgnition = 5f;
@@ -73,6 +77,29 @@ public partial class NsmLauncher : Node
             GD.Print($"NsmLauncher ({WeaponSettings?.ShortName ?? "Harpoon"} Mk141): {Cells.Count} cells on {Ship.Name}");
             return;
         }
+        // DDG-51 / surface combatant Mk 41 VLS Tomahawk bank (e.g. VLS_Aft_Cell_01..24) with hinged armored hatches
+        if (!string.IsNullOrEmpty(VlsCellPrefix) && VlsCellCount > 0)
+        {
+            for (int k = 1; k <= VlsCellCount; k++)
+            {
+                if (model.FindChild($"{VlsCellPrefix}{k:00}", true, false) is not Node3D mouth) continue;
+                Node3D cover = DisplayServer.GetName() != "headless"
+                    ? Sm6.Sm6VlsLauncher.AttachProceduralMk41Hatch(mouth)
+                    : null;
+                Cells.Add(new Cell
+                {
+                    Launcher = $"{VlsCellPrefix}{k:00}",
+                    Index = k,
+                    Mouth = mouth,
+                    Round = null,
+                    Cover = cover,
+                    CoverRest = cover?.Basis ?? Basis.Identity,
+                });
+            }
+            GD.Print($"NsmLauncher ({WeaponSettings?.ShortName ?? "Tomahawk"} Mk 41 VLS): {Cells.Count} cells on {Ship.Name}");
+            return;
+        }
+
         // Virginia-class Block V submarine VLS: 2x6 forward VPT + 4x7 midships VPM = 40 Tomahawks
         if (model.FindChild("VLS_Tube_1", true, false) != null)
         {

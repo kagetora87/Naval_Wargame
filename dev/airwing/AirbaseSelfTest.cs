@@ -773,6 +773,11 @@ public static class AirbaseSelfTest
         int emconUpdated = cwc.ApplyFleetEmcon(Sensors.Emcon.EmconState.Alpha);
         Check(emconUpdated >= 3 && Sensors.Emcon.EmconController.Find(ddg1)?.State == Sensors.Emcon.EmconState.Alpha,
             $"{cwc.Callsign('Q')} IWC: Fleet EMCON Alpha applied to {emconUpdated} friendly units");
+        Check(!vls3.HasRadarOrCecCueForEngagement(),
+            "EMCON Alpha silences SM-6 radar/CEC cueing (cannot fire while dark)");
+        cwc.ApplyFleetEmcon(Sensors.Emcon.EmconState.Delta);
+        Check(vls3.HasRadarOrCecCueForEngagement(),
+            "EMCON Delta restores SM-6 radar/CEC cueing");
 
         // 12. Verify {X}P (STWC) hardness salvo table & Master Target List strike authorization gate
         var testAirfield = new World.Theater.TheaterSite { Name = "Red Airfield North", Kind = World.TerrainGenerator.SiteKind.Base, Side = 1, Hp = 100f, MaxHp = 100f };

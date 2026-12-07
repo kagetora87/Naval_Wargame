@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using NavalWargame.Sensors.Emcon;
 using NavalWargame.Sensors.Link;
 using NavalWargame.Sensors.Radar;
 using NavalWargame.Ships;
@@ -115,6 +116,8 @@ public partial class Sm6VlsLauncher : Node, IDefence
                     var lid = !string.IsNullOrEmpty(coverName)
                         ? model.FindChild(coverName, true, false) as Node3D
                         : null;
+                    if (lid == null && DisplayServer.GetName() != "headless")
+                        lid = AttachProceduralMk41Hatch(mouth);
                     _cells.Add(new VlsCell { Index = k, Mouth = mouth, Lid = lid, CoverName = coverName });
                 }
             }
@@ -169,9 +172,41 @@ public partial class Sm6VlsLauncher : Node, IDefence
         FireControlChannels.ClearAll();
     }
 
+    /// <summary>
+    /// Enforces EMCON for SM-6 detection and firing:
+    ///   - EMCON Delta/Charlie: own ship fire-control radar is active -> allowed
+    ///   - EMCON Bravo (radars silent, Link 16 active): allowed ONLY if another emitting friendly ship/aircraft can provide a CEC/Link-16 cue
+    ///   - EMCON Alpha (radars &amp; Link 16 silenced): strictly blocked — ship is dark and cannot detect or launch SM-6
+    /// </summary>
+    public bool HasRadarOrCecCueForEngagement()
+    {
+        if (Ship == null || !IsInstanceValid(Ship)) return false;
+        var emcon = EmconController.Resolve(Ship);
+        if (emcon == null) return true;
+        if (emcon.EffectiveState is EmconState.Delta or EmconState.Charlie) return true;
+        if (!emcon.AllowsLink16()) return false; // EMCON Alpha: completely dark
+
+        foreach (var s in Ship.All)
+        {
+            if (s == null || !IsInstanceValid(s) || s.Sunk || s.Side != Ship.Side || s == Ship) continue;
+            var otherEmcon = EmconController.Resolve(s);
+            if (otherEmcon == null || otherEmcon.EffectiveState is EmconState.Delta or EmconState.Charlie)
+                return true;
+        }
+        foreach (var ac in Aircraft.Aircraft.All)
+        {
+            if (ac == null || !IsInstanceValid(ac) || ac.IsDestroyed || ac.IsOnGround || ac.Side != Ship.Side || !ac.RadarEnabled) continue;
+            var otherEmcon = EmconController.Resolve(ac);
+            if (otherEmcon == null || otherEmcon.EffectiveState is EmconState.Delta or EmconState.Charlie)
+                return true;
+        }
+        return false;
+    }
+
     public override void _Process(double delta)
     {
         if (Ship == null || !IsInstanceValid(Ship) || Ship.Sunk) return;
+        if (!HasRadarOrCecCueForEngagement()) return;
         float dt = (float)delta;
         if (CecRules.Load().EnforceHorizonAndChannels)
         {
@@ -663,7 +698,12 @@ public partial class Sm6VlsLauncher : Node, IDefence
         if (!string.IsNullOrEmpty(cell.CoverName) && (Ship?.Rig == null || !Ship.Rig.SetCover(cell.CoverName, 1f)))
         {
             if (cell.Lid != null && IsInstanceValid(cell.Lid))
-                cell.Lid.RotateX(Mathf.DegToRad(90f));
+                cell.Lid.Rotation = new Vector3(Mathf.DegToRad(-88f), 0f, 0f);
+        }
+        else if (string.IsNullOrEmpty(cell.CoverName) && cell.Lid != null && IsInstanceValid(cell.Lid))
+        {
+            // Open procedural Mk 41 hinged armored hatch to reveal dark sooted empty VLS cell
+            cell.Lid.Rotation = new Vector3(Mathf.DegToRad(-88f), 0f, 0f);
         }
 
         Vector3 mouthPos = cell.Mouth != null && IsInstanceValid(cell.Mouth)
@@ -682,6 +722,47 @@ public partial class Sm6VlsLauncher : Node, IDefence
         m.GlobalPosition = mouthPos - Vector3.Up * 3.2f;
         Launched?.Invoke(m);
         return m;
+    }
+
+    private static StandardMaterial3D _mk41HatchMat, _mk41ThroatMat;
+
+    /// <summary>
+    /// Attaches a flush procedural Mk 41 armored cell hatch + dark interior throat onto a VLS cell mouth empty,
+    /// returning the hinge pivot node so opening it exposes the dark empty cell.
+    /// </summary>
+    public static Node3D AttachProceduralMk41Hatch(Node3D mouth)
+    {
+        if (mouth == null || !GodotObject.IsInstanceValid(mouth)) return null;
+        if (mouth.FindChild("Mk41_HatchPivot", false, false) is Node3D existing) return existing;
+
+        _mk41HatchMat ??= new StandardMaterial3D { AlbedoColor = new Color(0.36f, 0.39f, 0.42f), Metallic = 0.35f, Roughness = 0.65f };
+        _mk41ThroatMat ??= new StandardMaterial3D { AlbedoColor = new Color(0.03f, 0.03f, 0.04f), Roughness = 0.95f };
+
+        var throat = new MeshInstance3D
+        {
+            Name = "Mk41_EmptyThroat",
+            Mesh = new BoxMesh { Size = new Vector3(0.62f, 0.04f, 0.62f) },
+            MaterialOverride = _mk41ThroatMat,
+            Position = new Vector3(0f, 0.01f, 0f),
+        };
+        mouth.AddChild(throat);
+
+        var pivot = new Node3D
+        {
+            Name = "Mk41_HatchPivot",
+            Position = new Vector3(0f, 0.04f, -0.34f), // Hinged along cell edge
+        };
+        mouth.AddChild(pivot);
+
+        var cap = new MeshInstance3D
+        {
+            Name = "Mk41_HatchCap",
+            Mesh = new BoxMesh { Size = new Vector3(0.68f, 0.05f, 0.68f) },
+            MaterialOverride = _mk41HatchMat,
+            Position = new Vector3(0f, 0.02f, 0.34f),
+        };
+        pivot.AddChild(cap);
+        return pivot;
     }
 
     private void SpawnMk41VlsLaunchFx(Vector3 mouthPos)
