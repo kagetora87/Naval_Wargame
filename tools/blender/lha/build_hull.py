@@ -3,7 +3,7 @@
 # the deck-edge soffit and the stern galleries (fantail Z 11.5, upper gallery Z 15.5).
 import math
 import numpy as np
-from lhalib import ELEV_S_Y, ELEV_P_Y, fine, round_rect, Part, section, keel_z, STEM_WL, empty, rotm, HB_WL, hull_hb, Z_TOP, FD_HW
+from lhalib import ELEV_S_Y, ELEV_P_Y, fine, round_rect, Part, section, keel_z, STEM_WL, empty, rotm, HB_WL, hull_hb, Z_TOP, FD_HW, Z_FAN, Z_GAL, Y_BHD
 from mathutils import Vector
 import bpy
 
@@ -107,7 +107,7 @@ for nm, s in (("Rudder_P", -1), ("Rudder_S", 1)):
 
 # ---- deck-edge soffit (spec 2.3): plated slope from the side shell (Z 16) out under the catwalk (X 19.5, Z 18.4),
 # interrupted at the elevators, the island overhang and the sponsons. Web brackets every 4 m.
-SOFFIT_GAPS = {1: [(ELEV_S_Y - 7.4, ELEV_S_Y + 7.4), (-47.5, 9.5), (-126.5, -104.0)], -1: [(ELEV_P_Y - 7.4, ELEV_P_Y + 7.4), (-126.5, -117.0)]}
+SOFFIT_GAPS = {1: [(ELEV_S_Y - 7.4, ELEV_S_Y + 7.4), (-47.5, 9.5), (-126.5, -117.0)], -1: [(ELEV_P_Y - 7.4, ELEV_P_Y + 7.4), (-126.5, -117.0)]}
 SOFFIT_END = 121.0
 RECESS_S = [(-67.0, -59.5), (-40.0, -31.0)]       # starboard boat bay, side port (post.py)
 RECESS_P = [(16.0, 24.0)]                          # port boat platform
@@ -157,42 +157,103 @@ for s in (-1, 1):
         fs.cyl((s * (x + 0.05), y, 2.0), (s * (hull_hb(y, 15.8) + 0.05), y, 15.8), 0.16, "M_Hull", seg=8, cap0=True)
 fs.build(parent=ROOT)
 
-# ---- stern galleries (spec 2.2): the hull block above Z 11.5 is recessed to Y -121 (post.py cuts it);
-# fantail deck Z 11.5 overhangs the transom to Y -128.5 with a 1.2 m bulwark; upper gallery Z 15.5 from Y -127.
+# ---- stern (lha_stern_spec.md): a staircase under the trimmed flight deck (Y -123.5): stern bulkhead at Y -123
+# (the hull cut face, post.py), upper gallery balcony Z 17.1 carrying the aft ESSM, fantail Z 14.0 open to the sky
+# at its starboard end (aft CIWS), port-quarter RAM sponson Z 17.1 on two lightened plate knees, starboard quarter
+# sponson Z 17.0 on tube struts. Nothing is open into the hull: the old two-storey hollow box is gone.
 st = Part("Stern_Galleries")
 YT = -126.5
+ZF, ZG, YB = Z_FAN, Z_GAL, Y_BHD
 
 
-# fantail deck slab with concave fairing below it to the transom
-fan = round_rect(-15.9, 15.9, -128.5, -120.5, 1.4)
-st.rings([[(x, y, 11.1) for x, y in fan], [(x, y, 11.5) for x, y in fan]], "M_Hull")
-st.rings([[(x, -128.45 + 0.0, 11.1) for x in (-15.6, 15.6)] + [(15.6, YT + 0.1, 9.8), (-15.6, YT + 0.1, 9.8)],
-          [(x, -128.45 + 0.0, 11.12) for x in (-15.6, 15.6)] + [(15.6, YT + 0.1, 9.82), (-15.6, YT + 0.1, 9.82)]], "M_Hull")
-# centre balcony bulging aft
-bal = [(x, y) for x, y in round_rect(-3.0, 3.0, -130.0, -127.5, 1.2)]
-st.rings([[(x, y, 11.1) for x, y in bal], [(x, y, 11.49) for x, y in bal]], "M_Hull")   # 1 cm under the fantail top: no z-fight in the overlap
-# bulwark 1.2 m around the fantail edge (aft side and corners)
-edge = [p for p in fan if p[1] < -124.0]
-edge = sorted(edge, key=lambda p: p[0])
-for (xa, ya), (xb, yb) in zip(edge[:-1], edge[1:]):
-    if abs(xa) < 3.0 and abs(xb) < 3.0:
-        continue
+def slab(poly, z0, z1, m="M_Hull"):
+    st.rings([[(x, y, z0) for x, y in poly], [(x, y, z1) for x, y in poly]], m)
+
+
+def wall(xa, ya, xb, yb, z0, z1, t=0.22, m="M_Hull"):
     d = Vector((xb - xa, yb - ya, 0)); L = d.length
-    yaw = -math.degrees(math.atan2(d.y, d.x))
-    st.box(((xa + xb) / 2, (ya + yb) / 2, 12.1), (L + 0.08, 0.22, 1.2), "M_Hull", yaw=yaw)
-for (xa, ya), (xb, yb) in zip(bal[:-1], bal[1:]):
-    if ya < -127.4 and yb < -127.4:
-        d = Vector((xb - xa, yb - ya, 0)); L = d.length
-        st.box(((xa + xb) / 2, (ya + yb) / 2, 12.1), (L + 0.08, 0.22, 1.2), "M_Hull", yaw=-math.degrees(math.atan2(d.y, d.x)))
-# upper gallery deck Z 15.5 (Y -127..-121) with equipment house on its port end
-up = round_rect(-15.6, 8.3, -127.0, -120.8, 0.8)          # cut back to starboard: CIWS_Aft below
-st.rings([[(x, y, 15.2) for x, y in up], [(x, y, 15.5) for x, y in up]], "M_Hull")
-st.box((-12.6, -123.4, 17.15), (5.6, 4.6, 3.3), "M_Super", bevel=0.2)
-# stern-gallery support pillars
-for x in (-8.0, 8.0):
-    st.box((x, -126.6, 13.4), (0.5, 0.5, 3.8), "M_Hull")
-    st.box((x, -126.6, 17.35), (0.5, 0.5, 3.7), "M_Hull")
+    st.box(((xa + xb) / 2, (ya + yb) / 2, (z0 + z1) / 2), (L + 0.04, t, z1 - z0), m, yaw=-math.degrees(math.atan2(d.y, d.x)))
+
+
+# fantail: deck slab Z 12..14 overhanging the transom 2 m
+fan = round_rect(-15.9, 15.9, -128.5, YB + 0.02, 1.5)
+slab(fan, 12.0, ZF)
+# (the slab underside at Z 12 is the overhang: the mooring recesses at Z 10.4..11.8 stay visible below it, ref3)
+# bulwark 1.2 m, with rail openings (port, centre, starboard CIWS notch); side bulwarks run forward to the bulkhead
+OPEN = [(-12.9, -10.6), (-5.1, 5.1), (10.4, 13.1)]
+ring = [p for p in fan]
+for (xa, ya), (xb, yb) in zip(ring, ring[1:] + ring[:1]):
+    if ya > YB - 0.1 and yb > YB - 0.1:
+        continue                                                            # the bulkhead side
+    xm = (xa + xb) / 2
+    if (ya + yb) / 2 < -128.3 and any(o0 < xm < o1 for o0, o1 in OPEN):
+        continue
+    wall(xa, ya, xb, yb, ZF, ZF + 1.2)
+# split the long aft bulwark run at the openings
+for x0, x1 in [(-14.4, -12.9), (-10.6, -5.1), (5.1, 10.4), (13.1, 14.4)]:
+    wall(x0, -128.39, x1, -128.39, ZF, ZF + 1.2)
+st.box((11.75, -128.75, ZF - 0.15), (2.7, 0.6, 0.3), "M_Hull")                 # CIWS notch step-out
+st.box((0.0, -128.7, 13.25), (10.2, 0.4, 0.3), "M_Hull")                     # centre ledge under the rail opening
+for k in range(11):
+    st.box((-5.0 + k, -128.62, 13.0), (0.08, 0.3, 0.3), "M_Hull")
+# upper gallery balcony (Z 17.1): port part 2.5 m deep, centre/starboard part 4 m deep; knees underneath
+gal = [(-7.0, YB + 0.02), (-7.0, -125.5), (-3.6, -125.5), (-3.6, -127.0), (7.1, -127.0), (7.1, YB + 0.02)]
+st.rings([[(x, y, ZG - 0.35) for x, y in reversed(gal)], [(x, y, ZG) for x, y in reversed(gal)]], "M_Hull")
+st.box((1.75, -127.0, ZG - 0.55), (10.7, 0.06, 0.4), "M_Hull")                 # fascia
+for x in (-6.0, -2.2, 1.8, 5.6):              # clear of the doors and lockers below
+    yo = -125.3 if x < -3.6 else -126.8
+    st.rings([[(x - 0.06, YB, ZG - 0.35), (x - 0.06, yo, ZG - 0.35), (x - 0.06, YB, ZG - 2.2)],
+              [(x + 0.06, YB, ZG - 0.35), (x + 0.06, yo, ZG - 0.35), (x + 0.06, YB, ZG - 2.2)]], "M_Hull")
+st.lathe([(1.2, 0.0), (1.2, 0.3), (0.0, 0.3)], (0.0, -125.8, ZG), "M_Hull", seg=24)   # ESSM plinth
+st.box((7.6, (YB - 124.0) / 2, ZG - 0.175), (1.0, YB + 124.0 + 0.02, 0.35), "M_Hull")   # ladder landing, starboard end
+# equipment house on the port end of the gallery (joins the RAM sponson)
+st.box((-8.65, -124.5, ZG + 1.15), (3.3, 3.0, 2.3), "M_Super", bevel=0.12)
+st.box((-8.65, -126.02, ZG + 1.2), (2.4, 0.06, 1.6), "M_FitDark")
+# port-quarter RAM sponson (Z 17.1): 10.2 x 5 m, overhangs the side shell 5 m; plate knees (post.py cuts the holes)
+ram_poly = round_rect(-20.5, -10.3, -128.0, YB + 0.02, 0.5)
+slab(ram_poly, ZG - 0.35, ZG)
+st.rings([[(x, -128.0 + 0.3, ZG - 1.2) for x in (-20.2, -15.9)] + [(-15.9, -128.0 + 0.3, ZG - 0.35), (-20.2, -128.0 + 0.3, ZG - 0.35)],
+          [(x, YB - 0.3, ZG - 1.2) for x in (-20.2, -15.9)] + [(-15.9, YB - 0.3, ZG - 0.35), (-20.2, YB - 0.3, ZG - 0.35)]], "M_Hull")  # edge beam
+wall(-14.5, -127.9, -10.3, -127.9, ZG, ZG + 1.1, t=0.15)                      # solid bulwark, inboard aft edge
+for k in range(7):
+    st.box((-14.2 + 0.65 * k, -128.0, ZG + 0.55), (0.06, 0.08, 1.1), "M_Hull")
 st.build(parent=ROOT)
+kn = Part("Stern_Knees")
+for y in (-127.3, -123.6):
+    kn.rings([[(-15.95, y - 0.075, ZG - 0.37), (-19.6, y - 0.075, ZG - 0.37), (-15.95, y - 0.075, 13.0)],
+              [(-15.95, y + 0.075, ZG - 0.37), (-19.6, y + 0.075, ZG - 0.37), (-15.95, y + 0.075, 13.0)]], "M_Hull")
+    kn.cyl((-19.6, y, ZG - 0.45), (-15.95, y, 13.1), 0.12, "M_Hull", seg=8)        # flange on the sloping edge
+kn.build(parent=ROOT)
+# starboard quarter sponson (Z 17.0) in the cut corner under the deck chamfer, on two raking tube struts
+sq = Part("Sponson_Quarter_S")
+sq.rings([[(x, y, 16.7) for x, y in round_rect(15.0, 18.0, YB + 0.02, -117.0, 0.6)], [(x, y, 17.0) for x, y in round_rect(15.0, 18.0, YB + 0.02, -117.0, 0.6)]], "M_Hull")
+for y in (-122.3, -117.8):
+    sq.cyl((16.2, y, 14.0), (17.6, y, 16.7), 0.14, "M_Hull", seg=8)
+sq.build(parent=ROOT)
+# stern bulkhead fittings: doors at the fantail and gallery, hose reels, lockers
+bd = Part("Stern_Bulkhead_Fittings")
+def bdoor(x, z):
+    bd.box((x, YB - 0.03, z + 1.0), (1.05, 0.06, 2.0), "M_Fit")
+    bd.box((x, YB - 0.07, z + 0.98), (0.82, 0.04, 1.75), "M_FitDark")
+    for dz in (0.5, 1.45):
+        bd.box((x + 0.33, YB - 0.1, z + dz), (0.12, 0.04, 0.05), "M_Metal")
+for x in (-12.0, -4.0, 4.0, 9.0):
+    bdoor(x, ZF)
+bdoor(5.0, ZG)
+for x in (-8.0, 1.0, 12.5):
+    bd.box((x, YB - 0.25, ZF + 1.0), (0.9, 0.5, 1.6), "M_Super", bevel=0.05)
+    bd.box((x, YB - 0.51, ZF + 1.4), (0.35, 0.03, 0.3), "M_Red")
+bd.box((-1.5, YB - 0.04, ZG + 1.6), (0.5, 0.05, 0.35), "M_Red")
+# inclined ladder from the gallery's starboard end down to the fantail
+for dx in (-0.4, 0.4):
+    bd.cyl((7.6 + dx, -126.0, ZF), (7.6 + dx, -124.0, ZG), 0.04, "M_Fit", seg=6)
+    bd.cyl((7.6 + dx, -126.1, ZF + 1.0), (7.6 + dx, -124.1, ZG + 1.0), 0.025, "M_Fit", seg=6)
+    bd.cyl((7.6 + dx, -124.1, ZG - 0.02), (7.6 + dx, -124.1, ZG + 1.02), 0.03, "M_Fit", seg=6)      # landing posts
+    bd.cyl((7.6 + dx, -126.1, ZF - 0.02), (7.6 + dx, -126.1, ZF + 1.02), 0.03, "M_Fit", seg=6)
+for k in range(11):
+    t = (k + 0.5) / 11
+    bd.box((7.6, -126.0 + 2.0 * t, ZF + (ZG - ZF) * t), (0.75, 0.22, 0.04), "M_Fit")
+fine(bd.build(parent=ROOT))
 
 # transom fittings: guide slots (raised lips), mooring chock rims
 tr = Part("Transom_Fittings")
@@ -200,7 +261,7 @@ for x in (-12.5, 12.5):
     for dx in (-0.35, 0.35):
         tr.box((x + dx, YT - 0.06, 5.2), (0.12, 0.14, 10.6), "M_Hull")
 for x in (-13.6, -12.2, 12.2, 13.6):
-    tr.lathe([(0.48, 0.0), (0.48, 0.25), (0.36, 0.25), (0.36, 0.05), (0.0, 0.05)], (x, YT, 9.7), "M_Hull", seg=16, axis='Y', yaw=180)
+    tr.lathe([(0.48, 0.0), (0.48, 0.25), (0.36, 0.25), (0.36, 0.05), (0.0, 0.05)], (x, YT, 11.1), "M_Hull", seg=16, axis='Y', yaw=180)
 fine(tr.build(parent=ROOT))
 
 print("hull verts", len(H.data.vertices))

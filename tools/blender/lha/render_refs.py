@@ -50,10 +50,36 @@ SHOTS = {
     "elev_s": ((90.0, -40.0, 25.0), (22.0, -80.0, 14.0), 35),
     "elev_p": ((-90.0, -10.0, 25.0), (-22.0, -45.0, 14.0), 35),
     "hangar_s": ((60.0, -80.0, 13.0), (0.0, -80.0, 13.0), 30),
+    "stern_low": ((0.0, -185.0, 21.0), (0.0, -124.0, 15.5), 42),
+    "stern_q_port": ((-62.0, -178.0, 42.0), (-4.0, -123.0, 15.5), 38),
+    "stern_q_stbd": ((62.0, -178.0, 42.0), (4.0, -123.0, 15.5), 38),
+    "stern_side_port": ((-90.0, -125.0, 18.0), (0.0, -122.0, 15.0), 50),
+    "w_essm_aft": ((9.0, -142.0, 27.0), (0.0, -125.8, 18.8), 45),
+    "w_ram_aft": ((-32.0, -142.0, 25.0), (-14.5, -126.0, 18.0), 45),
+    "w_ciws_aft": ((30.0, -143.0, 21.0), (11.8, -127.2, 16.0), 45),
+    "w_fwd_roof": ((-6.0, 50.0, 33.0), (12.5, 25.0, 25.5), 35),
+    "wh_doors": ((-26.0, 40.0, 26.0), (10.0, 21.5, 22.0), 30),
+    "half_decks": ((-6.0, 32.0, 35.0), (13.4, 10.0, 28.0), 35),
+    "fwd_ref9": ((-95.0, 120.0, 75.0), (13.0, 12.0, 26.0), 42),
+    "fwd_ref7": ((14.0, 150.0, 120.0), (13.0, 15.0, 24.0), 50),
+    "w_ciws_fwd": ((-22.0, 26.0, 46.0), (10.6, 5.2, 35.0), 45),
 }
+# mounts at their stowed heading (StowYaw in ships/mounts/lha/*.tres), as the game shows them
+import glob, re
+for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../ships/mounts/lha/*.tres")):
+    t = open(f).read()
+    mn = re.search(r'MountName = "([^"]+)"', t); sy = re.search(r"StowYaw = ([-0-9.]+)", t)
+    o = bpy.data.objects.get(mn.group(1) + "_Train") if mn else None
+    if o and sy:
+        o.rotation_euler.z = -math.radians(float(sy.group(1)))
 # POSE="Gun100_Elev=45,CIWS_Elev=30" sets elevations (degrees, local X) before rendering
 for kv in filter(None, os.environ.get("POSE", "").split(",")):
     k, v = kv.split("="); bpy.data.objects[k].rotation_euler.x = math.radians(float(v))
+# ROLL=1 rolls every roller door (X_Roll) up, as the rig does (shrinks local up toward the top edge)
+if os.environ.get("ROLL") == "1":
+    for o in bpy.data.objects:
+        if o.name.endswith("_Roll"):
+            o.scale.z = 0.04
 for name, (p, t, lens) in SHOTS.items():
     if ONLY and name not in ONLY:
         continue

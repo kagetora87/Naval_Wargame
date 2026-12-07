@@ -140,7 +140,8 @@ def build_material(mname, spec):
     sep2 = nt.nodes.new('ShaderNodeSeparateColor')
     nt.links.new(ao.outputs['Color'], sep2.inputs[0])
     go = nt.nodes.new('ShaderNodeGroup'); go.node_tree = gltf_output_group()
-    nt.links.new(sep2.outputs[0], go.inputs['Occlusion'])
+    if mname != "M_Emblem":               # paint on a flat wall: no occlusion of its own (r8: the AO kept the old art)
+        nt.links.new(sep2.outputs[0], go.inputs['Occlusion'])
     nt.nodes.active = ao
     return m
 
@@ -238,15 +239,23 @@ except Exception as e:
 sc.world = sc.world or bpy.data.worlds.new("World")
 sc.render.bake.margin = 4
 bpy.ops.object.select_all(action='DESELECT')
+# the emblem decal neither receives nor casts AO: with its alpha in the bake, the art's shape was recorded on the
+# wall behind it and on the panel, and stayed after the art changed (Takeru r8: old emblem showing underneath)
+DECALS = [o for o in meshes if o.name.startswith("Island_Emblem")]
+for ob in DECALS:
+    ob.hide_render = True
 for ob in meshes:
-    ob.select_set(True)
-bpy.context.view_layer.objects.active = meshes[0]
+    if ob not in DECALS:
+        ob.select_set(True)
+bpy.context.view_layer.objects.active = next(o for o in meshes if o not in DECALS)
 sc.world.light_settings.distance = 3.0
 bpy.ops.object.bake(type='AO', uv_layer="UV2", use_clear=True, margin=4)
 a = np.array(AO.pixels[:], dtype=np.float32).reshape(-1, 4)
 a[:, :3] = 0.35 + 0.65 * a[:, :3]
 AO.pixels.foreach_set(a.ravel()); AO.update()
 AO.filepath_raw = os.path.join(TEX, "lha_ao.png"); AO.file_format = 'PNG'; AO.save()
+for ob in DECALS:
+    ob.hide_render = False
 print("AO baked")
 
 # ------------------------------------------------------------------ far LOD: joined, decimated silhouette mesh

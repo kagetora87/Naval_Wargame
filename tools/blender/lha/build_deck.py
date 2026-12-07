@@ -4,7 +4,7 @@ import math
 import numpy as np
 import bpy
 from mathutils import Vector
-from lhalib import ELEV_S_Y, ELEV_P_Y, ELEV_HL, ELEV_X0, Part, fine, rail, round_rect, hull_hb, FD_HW, Y_FD0, Y_FD1, Z_FD
+from lhalib import ELEV_S_Y, ELEV_P_Y, ELEV_HL, ELEV_X0, Part, fine, rail, round_rect, hull_hb, FD_HW, Y_FD0, Y_FD1, Z_FD, Y_FD_AFT, FD_CHAMF
 
 ROOT = bpy.data.objects["LHA"]
 ZB = 18.8                      # deck slab underside
@@ -15,15 +15,15 @@ XC = ELEV_X0
 
 def deck_outline():
     """CCW plan outline of the flight deck, starting at the starboard stern chamfer."""
-    W = FD_HW; r = 1.5; c = 4.0
-    pts = [(W - c, Y_FD0), (W, Y_FD0 + c), (W, CUT_S[0]), (XC, CUT_S[0]), (XC, CUT_S[1]), (W, CUT_S[1])]
+    W = FD_HW; r = 1.5; c = FD_CHAMF
+    pts = [(W - c, Y_FD_AFT), (W, Y_FD_AFT + c), (W, CUT_S[0]), (XC, CUT_S[0]), (XC, CUT_S[1]), (W, CUT_S[1])]
     for i in range(5):                                       # starboard bow corner
         a = math.radians(0 + 90 * i / 4)
         pts.append((W - r + r * math.cos(a), Y_FD1 - r + r * math.sin(a)))
     for i in range(5):                                       # port bow corner
         a = math.radians(90 + 90 * i / 4)
         pts.append((-W + r + r * math.cos(a), Y_FD1 - r + r * math.sin(a)))
-    pts += [(-W, CUT_P[1]), (-XC, CUT_P[1]), (-XC, CUT_P[0]), (-W, CUT_P[0]), (-W, Y_FD0 + c), (-W + c, Y_FD0)]
+    pts += [(-W, CUT_P[1]), (-XC, CUT_P[1]), (-XC, CUT_P[0]), (-W, CUT_P[0]), (-W, Y_FD_AFT + c), (-W + c, Y_FD_AFT)]
     return pts
 
 
@@ -66,11 +66,11 @@ for k in range(20):
 fine(rf.build(parent=ROOT))
 
 # ---- catwalk rails and nets along the deck edges (the soffit top is the catwalk floor, Z ~18.55)
-CAT_GAPS = {1: [(ELEV_S_Y - 7.4, ELEV_S_Y + 7.4), (-47.5, 9.5), (-126.5, -104.0), (27.0, 33.5), (45.5, 50.5)],
+CAT_GAPS = {1: [(ELEV_S_Y - 7.4, ELEV_S_Y + 7.4), (-47.5, 9.5), (-126.5, -117.0), (27.0, 33.5), (45.5, 50.5)],
             -1: [(ELEV_P_Y - 7.4, ELEV_P_Y + 7.4), (-126.5, -117.0), (-98.5, -91.5), (93.4, 98.6)]}
 
 
-def runs(s, y0=-125.5, y1=120.5):
+def runs(s, y0=-118.5, y1=120.5):
     out = []; y = y0
     for a, b in sorted(CAT_GAPS[s]):
         if a > y:
@@ -125,11 +125,9 @@ def sponson(x0, x1, y0, y1, z, r=1.0, under_to=None, s=1):
                   [(xin - s * 0.05, y0 + 0.4, under_to), (xo - s * 0.45, y0 + 0.4, z - 0.36), (xo - s * 0.45, y1 - 0.4, z - 0.36), (xin - s * 0.05, y1 - 0.4, under_to)]], "M_Hull")
 
 
-sponson(-22.0, -15.9, -126.0, -117.0, 15.0, r=1.2, under_to=11.0, s=-1)       # Sponson_RAM_Aft (port quarter)
-sponson(-23.2, -15.9, -98.5, -91.5, 15.5, r=2.4, under_to=11.5, s=-1)         # Sponson_Dome_P
+sponson(-23.2, -15.9, -98.5, -91.5, 16.6, r=2.4, under_to=12.6, s=-1)         # Sponson_Dome_P
 sponson(15.9, 23.2, 27.0, 33.5, 15.0, r=2.4, s=1)                              # Sponson_Dome_S_1 (tube braced)
 sponson(15.9, 21.6, 45.5, 50.5, 16.5, r=1.8, s=1)                              # Sponson_Dome_S_2
-sponson(15.9, 19.6, -126.0, -104.0, 15.5, r=0.8, under_to=12.0, s=1)          # Sponson_Quarter_S
 sp.build(parent=ROOT)
 # open tube bracing under the starboard dome sponsons
 tb = Part("Sponson_Bracing")
@@ -141,8 +139,8 @@ for (yc, z, xo) in ((30.25, 15.0, 22.6), (48.0, 16.5, 21.0)):
 fine(tb.build(parent=ROOT))
 # sponson rails
 srl = Part("Sponson_Rails")
-for x0, x1, y0, y1, z in ((-22.0, -15.9, -126.0, -117.0, 15.0), (-23.2, -15.9, -98.5, -91.5, 15.5), (15.9, 23.2, 27.0, 33.5, 15.0),
-                          (15.9, 21.6, 45.5, 50.5, 16.5), (15.9, 19.6, -126.0, -104.0, 15.5)):
+for x0, x1, y0, y1, z in ((-23.2, -15.9, -98.5, -91.5, 16.6), (15.9, 23.2, 27.0, 33.5, 15.0),
+                          (15.9, 21.6, 45.5, 50.5, 16.5)):
     s = 1 if x0 > 0 else -1
     xo = (x1 if s > 0 else x0) - s * 0.15
     pts = [(s * 16.3, y0 + 0.15, z), (xo, y0 + 0.15, z), (xo, y1 - 0.15, z), (s * 16.3, y1 - 0.15, z)]
