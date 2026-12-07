@@ -51,6 +51,8 @@ public partial class WarfareCommanderWindow : Control
     private Control _tabBContent, _tabWContent, _tabZContent;
 
     // _B controls
+    private Label _bHeaderLbl, _bFlagshipLbl, _wHeaderLbl, _zHeaderLbl, _wAmdcPriLbl, _zSccPriLbl, _aadAlertTitleLbl;
+    private Button _bOpenWBtn, _bOpenZBtn;
     private OptionButton _bFlagshipOpt, _bHvuOpt;
     private Button _bAlrBtn;
     private Label _bAmdcSummaryLbl, _bAadSummaryLbl, _bSccSummaryLbl, _bReadinessLbl;
@@ -244,8 +246,9 @@ public partial class WarfareCommanderWindow : Control
         var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         box.AddThemeConstantOverride("separation", 8);
 
-        box.AddChild(MakeLbl("_B · COMPOSITE WARFARE COMMANDER (CWC)", 12, S.Friendly));
-        var desc = MakeLbl("Overall force commander. Designate the CWC Flagship and High Value Unit (HVU) anchoring _W defense zones.", 10, S.TextMuted);
+        _bHeaderLbl = MakeLbl("PB · COMPOSITE WARFARE COMMANDER (CWC)", 12, S.Friendly);
+        box.AddChild(_bHeaderLbl);
+        var desc = MakeLbl("Overall force commander. Designate the CWC Flagship and High Value Unit (HVU) anchoring defense zones.", 10, S.TextMuted);
         desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         box.AddChild(desc);
 
@@ -255,7 +258,8 @@ public partial class WarfareCommanderWindow : Control
         grid.AddThemeConstantOverride("v_separation", 6);
         box.AddChild(grid);
 
-        grid.AddChild(MakeLbl("CWC Flagship (_B):", 11, S.TextPrimary));
+        _bFlagshipLbl = MakeLbl("CWC Flagship (PB):", 11, S.TextPrimary);
+        grid.AddChild(_bFlagshipLbl);
         _bFlagshipOpt = MakeOptionButton();
         _bFlagshipOpt.ItemSelected += idx =>
         {
@@ -303,17 +307,17 @@ public partial class WarfareCommanderWindow : Control
         _bAadSummaryLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         box.AddChild(_bAadSummaryLbl);
 
-        var openWBtn = S.MakeButton("OPEN _W (AMDC) COMMAND MENU →", S.RouteCyan);
-        openWBtn.Pressed += () => SelectTab(TabKind.WhiskeyAmdc);
-        box.AddChild(openWBtn);
+        _bOpenWBtn = S.MakeButton("OPEN PW (AMDC) COMMAND MENU →", S.RouteCyan);
+        _bOpenWBtn.Pressed += () => SelectTab(TabKind.WhiskeyAmdc);
+        box.AddChild(_bOpenWBtn);
 
-        _bSccSummaryLbl = MakeLbl("_Z (SCC): —", 11, S.TextPrimary);
+        _bSccSummaryLbl = MakeLbl("PZ (SCC): —", 11, S.TextPrimary);
         _bSccSummaryLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         box.AddChild(_bSccSummaryLbl);
 
-        var openZBtn = S.MakeButton("OPEN _Z (SCC) COMMAND MENU →", S.Unknown);
-        openZBtn.Pressed += () => SelectTab(TabKind.ZuluScc);
-        box.AddChild(openZBtn);
+        _bOpenZBtn = S.MakeButton("OPEN PZ (SCC) COMMAND MENU →", S.Unknown);
+        _bOpenZBtn.Pressed += () => SelectTab(TabKind.ZuluScc);
+        box.AddChild(_bOpenZBtn);
 
         box.AddChild(MakeRule());
         box.AddChild(MakeLbl("FORCE READINESS SNAPSHOT", 11, S.Friendly));
@@ -329,7 +333,8 @@ public partial class WarfareCommanderWindow : Control
         var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         box.AddThemeConstantOverride("separation", 7);
 
-        box.AddChild(MakeLbl("_W · AIR & MISSILE DEFENSE COMMANDER (AMDC)", 12, S.RouteCyan));
+        _wHeaderLbl = MakeLbl("PW · AIR & MISSILE DEFENSE COMMANDER (AMDC)", 12, S.RouteCyan);
+        box.AddChild(_wHeaderLbl);
 
         // 1. Weapons Posture
         box.AddChild(MakeLbl("AAW WEAPONS POLICY", 10, S.TextMuted));
@@ -376,7 +381,8 @@ public partial class WarfareCommanderWindow : Control
         cmdGrid.AddThemeConstantOverride("v_separation", 5);
         box.AddChild(cmdGrid);
 
-        cmdGrid.AddChild(MakeLbl("AMDC Primary (_W):", 11, S.TextPrimary));
+        _wAmdcPriLbl = MakeLbl("AMDC Primary (PW):", 11, S.TextPrimary);
+        cmdGrid.AddChild(_wAmdcPriLbl);
         _wAmdcPriOpt = MakeOptionButton();
         _wAmdcPriOpt.ItemSelected += idx =>
         {
@@ -517,7 +523,8 @@ public partial class WarfareCommanderWindow : Control
         var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         box.AddThemeConstantOverride("separation", 6);
 
-        box.AddChild(MakeLbl("_Z · SEA COMBAT COMMANDER (SCC)", 12, S.Unknown));
+        _zHeaderLbl = MakeLbl("PZ · SEA COMBAT COMMANDER (SCC)", 12, S.Unknown);
+        box.AddChild(_zHeaderLbl);
 
         // Sub-tab bar to keep _Z compact and scannable
         var subBar = new HBoxContainer();
@@ -562,7 +569,8 @@ public partial class WarfareCommanderWindow : Control
         cmdGrid.AddThemeConstantOverride("v_separation", 5);
         box.AddChild(cmdGrid);
 
-        cmdGrid.AddChild(MakeLbl("SCC Primary (_Z):", 11, S.TextPrimary));
+        _zSccPriLbl = MakeLbl("SCC Primary (PZ):", 11, S.TextPrimary);
+        cmdGrid.AddChild(_zSccPriLbl);
         _zSccPriOpt = MakeOptionButton();
         _zSccPriOpt.ItemSelected += idx =>
         {
@@ -889,6 +897,23 @@ public partial class WarfareCommanderWindow : Control
         StatusMessage?.Invoke($"_Z SCC: Active sonar policy set to {pol}.");
         RefreshPolicyButtons();
 
+        // Update dynamic callsign labels from the player's chosen Task Force prefix (e.g. PB / PW / PZ)
+        string csB = cwc.Callsign('B');
+        string csW = cwc.Callsign('W');
+        string csZ = cwc.Callsign('Z');
+        if (_tabBBtn != null) _tabBBtn.Text = $"{csB}  CWC";
+        if (_tabWBtn != null) _tabWBtn.Text = $"{csW}  AMDC (AAW)";
+        if (_tabZBtn != null) _tabZBtn.Text = $"{csZ}  SCC";
+        if (_bHeaderLbl != null) _bHeaderLbl.Text = $"{csB} · COMPOSITE WARFARE COMMANDER (CWC)";
+        if (_bFlagshipLbl != null) _bFlagshipLbl.Text = $"CWC Flagship ({csB}):";
+        if (_bOpenWBtn != null) _bOpenWBtn.Text = $"OPEN {csW} (AMDC) COMMAND MENU →";
+        if (_bOpenZBtn != null) _bOpenZBtn.Text = $"OPEN {csZ} (SCC) COMMAND MENU →";
+        if (_wHeaderLbl != null) _wHeaderLbl.Text = $"{csW} · AIR & MISSILE DEFENSE COMMANDER (AMDC)";
+        if (_wAmdcPriLbl != null) _wAmdcPriLbl.Text = $"AMDC Primary ({csW}):";
+        if (_zHeaderLbl != null) _zHeaderLbl.Text = $"{csZ} · SEA COMBAT COMMANDER (SCC)";
+        if (_zSccPriLbl != null) _zSccPriLbl.Text = $"SCC Primary ({csZ}):";
+        if (_aadAlertTitleLbl != null) _aadAlertTitleLbl.Text = $"⚠  AMDC ALERT ({csW}): AREA AIR DEFENSE EXHAUSTED";
+
         // Update _B ALR button state
         if (_bAlrBtn != null)
         {
@@ -971,9 +996,9 @@ public partial class WarfareCommanderWindow : Control
         vb.AddThemeConstantOverride("separation", 8);
         _aadAlertPanel.AddChild(vb);
 
-        var alertTitle = MakeLbl("⚠  AMDC ALERT (_W): AREA AIR DEFENSE EXHAUSTED", 13, S.Hostile);
-        vb.AddChild(alertTitle);
-        S.MakeDraggable(_aadAlertPanel, alertTitle);
+        _aadAlertTitleLbl = MakeLbl("⚠  AMDC ALERT (PW): AREA AIR DEFENSE EXHAUSTED", 13, S.Hostile);
+        vb.AddChild(_aadAlertTitleLbl);
+        S.MakeDraggable(_aadAlertPanel, _aadAlertTitleLbl);
 
         _aadAlertBodyLbl = MakeLbl(
             "Both Primary and Secondary Area Air Defense ships are Winchester (0 SM-6) or lost.\n" +
@@ -1049,6 +1074,23 @@ public partial class WarfareCommanderWindow : Control
         };
         StatusMessage?.Invoke($"_W AMDC: AAW policy set to {lbl}.");
         RefreshPolicyButtons();
+
+        // Update dynamic callsign labels from the player's chosen Task Force prefix (e.g. PB / PW / PZ)
+        string csB = cwc.Callsign('B');
+        string csW = cwc.Callsign('W');
+        string csZ = cwc.Callsign('Z');
+        if (_tabBBtn != null) _tabBBtn.Text = $"{csB}  CWC";
+        if (_tabWBtn != null) _tabWBtn.Text = $"{csW}  AMDC (AAW)";
+        if (_tabZBtn != null) _tabZBtn.Text = $"{csZ}  SCC";
+        if (_bHeaderLbl != null) _bHeaderLbl.Text = $"{csB} · COMPOSITE WARFARE COMMANDER (CWC)";
+        if (_bFlagshipLbl != null) _bFlagshipLbl.Text = $"CWC Flagship ({csB}):";
+        if (_bOpenWBtn != null) _bOpenWBtn.Text = $"OPEN {csW} (AMDC) COMMAND MENU →";
+        if (_bOpenZBtn != null) _bOpenZBtn.Text = $"OPEN {csZ} (SCC) COMMAND MENU →";
+        if (_wHeaderLbl != null) _wHeaderLbl.Text = $"{csW} · AIR & MISSILE DEFENSE COMMANDER (AMDC)";
+        if (_wAmdcPriLbl != null) _wAmdcPriLbl.Text = $"AMDC Primary ({csW}):";
+        if (_zHeaderLbl != null) _zHeaderLbl.Text = $"{csZ} · SEA COMBAT COMMANDER (SCC)";
+        if (_zSccPriLbl != null) _zSccPriLbl.Text = $"SCC Primary ({csZ}):";
+        if (_aadAlertTitleLbl != null) _aadAlertTitleLbl.Text = $"⚠  AMDC ALERT ({csW}): AREA AIR DEFENSE EXHAUSTED";
 
         // Update _B ALR button state
         if (_bAlrBtn != null)
@@ -1148,6 +1190,23 @@ public partial class WarfareCommanderWindow : Control
 
         RefreshPolicyButtons();
 
+        // Update dynamic callsign labels from the player's chosen Task Force prefix (e.g. PB / PW / PZ)
+        string csB = cwc.Callsign('B');
+        string csW = cwc.Callsign('W');
+        string csZ = cwc.Callsign('Z');
+        if (_tabBBtn != null) _tabBBtn.Text = $"{csB}  CWC";
+        if (_tabWBtn != null) _tabWBtn.Text = $"{csW}  AMDC (AAW)";
+        if (_tabZBtn != null) _tabZBtn.Text = $"{csZ}  SCC";
+        if (_bHeaderLbl != null) _bHeaderLbl.Text = $"{csB} · COMPOSITE WARFARE COMMANDER (CWC)";
+        if (_bFlagshipLbl != null) _bFlagshipLbl.Text = $"CWC Flagship ({csB}):";
+        if (_bOpenWBtn != null) _bOpenWBtn.Text = $"OPEN {csW} (AMDC) COMMAND MENU →";
+        if (_bOpenZBtn != null) _bOpenZBtn.Text = $"OPEN {csZ} (SCC) COMMAND MENU →";
+        if (_wHeaderLbl != null) _wHeaderLbl.Text = $"{csW} · AIR & MISSILE DEFENSE COMMANDER (AMDC)";
+        if (_wAmdcPriLbl != null) _wAmdcPriLbl.Text = $"AMDC Primary ({csW}):";
+        if (_zHeaderLbl != null) _zHeaderLbl.Text = $"{csZ} · SEA COMBAT COMMANDER (SCC)";
+        if (_zSccPriLbl != null) _zSccPriLbl.Text = $"SCC Primary ({csZ}):";
+        if (_aadAlertTitleLbl != null) _aadAlertTitleLbl.Text = $"⚠  AMDC ALERT ({csW}): AREA AIR DEFENSE EXHAUSTED";
+
         // Update _B ALR button state
         if (_bAlrBtn != null)
         {
@@ -1163,8 +1222,8 @@ public partial class WarfareCommanderWindow : Control
         Ship activeAmdc = cwc.ResolveActiveAmdc();
         Ship activeAad = cwc.ResolveActiveAadShooter(out bool bothExhausted);
         string amdcText = activeAmdc != null
-            ? $"_W (AMDC): {activeAmdc.Name}" + (activeAmdc == cwc.AmdcAlternate && cwc.AmdcPrimary != null ? " (ALT ACTIVE)" : "")
-            : "_W (AMDC): UNASSIGNED";
+            ? $"{csW} (AMDC): {activeAmdc.Name}" + (activeAmdc == cwc.AmdcAlternate && cwc.AmdcPrimary != null ? " (ALT ACTIVE)" : "")
+            : $"{csW} (AMDC): UNASSIGNED";
         string aadText;
         if (activeAad != null)
         {
@@ -1185,11 +1244,11 @@ public partial class WarfareCommanderWindow : Control
         _wAadStatusLbl.Text = aadText;
 
         _bAmdcSummaryLbl.Text = amdcText;
-        _bAadSummaryLbl.Text = "_W " + aadText;
+        _bAadSummaryLbl.Text = $"{csW} " + aadText;
         Ship activeScc = cwc.ResolveActiveScc();
         _bSccSummaryLbl.Text = activeScc != null
-            ? $"_Z (SCC): {activeScc.Name}" + (activeScc == cwc.SccAlternate && cwc.SccPrimary != null ? " (ALT ACTIVE)" : "")
-            : "_Z (SCC): UNASSIGNED";
+            ? $"{csZ} (SCC): {activeScc.Name}" + (activeScc == cwc.SccAlternate && cwc.SccPrimary != null ? " (ALT ACTIVE)" : "")
+            : $"{csZ} (SCC): UNASSIGNED";
 
         // Force readiness snapshot on _B
         int totalSm6 = aawShips.Sum(WarfareCommanderState.GetSm6ReadyCount);

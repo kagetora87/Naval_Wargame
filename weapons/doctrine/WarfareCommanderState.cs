@@ -48,6 +48,36 @@ public sealed class WarfareCommanderState
 
     public static void ClearAll() => _bySide.Clear();
 
+    /// <summary>Player's chosen single-letter Task Force callsign prefix (e.g. "P" -> PB, PW, PZ, PQ). Persists across scenario resets.</summary>
+    public static string PlayerCallsignPrefix
+    {
+        get => _playerPrefix;
+        set => _playerPrefix = SanitizePrefix(value);
+    }
+    private static string _playerPrefix = "P";
+    private static readonly Random _prefixRng = new();
+
+    public static string SanitizePrefix(string raw)
+    {
+        if (!string.IsNullOrWhiteSpace(raw))
+        {
+            foreach (char ch in raw.Trim())
+                if (char.IsLetter(ch))
+                    return char.ToUpperInvariant(ch).ToString();
+        }
+        return "P";
+    }
+
+    public static string RandomPrefix()
+    {
+        char c = (char)('A' + _prefixRng.Next(0, 26));
+        PlayerCallsignPrefix = c.ToString();
+        return PlayerCallsignPrefix;
+    }
+
+    /// <summary>Formats a warfare commander callsign for this side (e.g. 'B' -> "PB", 'W' -> "PW", 'Z' -> "PZ", 'Q' -> "PQ").</summary>
+    public string Callsign(char suffix) => $"{(Side == 0 ? PlayerCallsignPrefix : "R")}{char.ToUpperInvariant(suffix)}";
+
     public int Side { get; }
 
     // ── _B (CWC — Composite Warfare Commander) ──

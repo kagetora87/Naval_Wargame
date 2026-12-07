@@ -20,6 +20,11 @@ public partial class ContactCard : PanelContainer
 {
     public const float CardWidth = 340f;
     public const float CardHeight = 490f;
+    /// <summary>Minimum clearance above screen bottom (~2 inches at 96 DPI) before scroll bar engages.</summary>
+    public const float BottomMarginPx = 192f;
+
+    private ScrollContainer _scroll;
+    private VBoxContainer _body;
 
     public Func<Ship> GetOwnShip;
     public Func<Node3D> GetOwnUnit;
@@ -91,16 +96,17 @@ public partial class ContactCard : PanelContainer
         root.AddChild(S.MakeDivider());
 
         // ---- Scrollable vital targeting data
-        var scroll = new ScrollContainer
+        _scroll = new ScrollContainer
         {
             SizeFlagsVertical = SizeFlags.ExpandFill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
-        root.AddChild(scroll);
+        root.AddChild(_scroll);
 
-        var body = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        body.AddThemeConstantOverride("separation", 4);
-        scroll.AddChild(body);
+        _body = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _body.AddThemeConstantOverride("separation", 4);
+        _scroll.AddChild(_body);
+        var body = _body;
 
         body.AddChild(S.MakeLabel("TRACK SOLUTION", 10, S.Friendly));
         body.AddChild(S.MakeKvRow("State", out _stateVal));
@@ -373,6 +379,30 @@ public partial class ContactCard : PanelContainer
         bool forced = pidRec != null && pidRec.ForceAuthorized;
         _btnForcePid.Text = forced ? "FORCE PID OVERRIDE: ON" : "FORCE PID OVERRIDE: OFF";
         _btnForcePid.AddThemeStyleboxOverride("normal", S.ButtonBox(forced ? S.Hostile : S.Unknown, forced));
+
+        UpdateDynamicHeight();
+    }
+
+    private void UpdateDynamicHeight()
+    {
+        if (_scroll == null || _body == null) return;
+        float viewportH = GetViewportRect().Size.Y;
+        if (viewportH <= 0f) return;
+
+        float chromeH = _scroll.Size.Y > 10f ? Mathf.Max(Size.Y - _scroll.Size.Y, 220f) : 252f;
+        float contentH = _body.GetCombinedMinimumSize().Y + 12f;
+        float neededH = chromeH + contentH;
+        float maxH = Mathf.Max(360f, viewportH - Position.Y - BottomMarginPx);
+        float targetH = Mathf.Clamp(neededH, 360f, maxH);
+
+        if (Mathf.Abs(Size.Y - targetH) > 2f)
+        {
+            CustomMinimumSize = new Vector2(CardWidth, targetH);
+            Size = new Vector2(CardWidth, targetH);
+        }
+        _scroll.VerticalScrollMode = neededH > maxH + 2f
+            ? ScrollContainer.ScrollMode.Auto
+            : ScrollContainer.ScrollMode.ShowNever;
     }
 
     private static string ContactTypeName(TrackCategory cat, TrackSize size) => (cat, size) switch

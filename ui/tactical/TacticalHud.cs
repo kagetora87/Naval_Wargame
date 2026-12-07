@@ -1074,8 +1074,9 @@ public partial class TacticalHud : CanvasLayer
     private void OnAircraftSamAvoidanceDeviation(Aircraft.Aircraft ac, string ownerCmd, RadarTrack threatTrack, float dangerNm)
     {
         if (ac == null || !IsInstanceValid(ac) || ac.Side != VisionRules.Load().PlayerSide) return;
+        string csB = Weapons.Doctrine.WarfareCommanderState.ForSide(ac.Side).Callsign('B');
         string headline = $"{ownerCmd} · SAM AVOIDANCE DEVIATION";
-        string body = $"{ac.Callsign} deviating from patrol to stay clear of {threatTrack?.Name ?? "hostile warship"} SAM envelope ({dangerNm:0.0} NM). Toggle ALR Override in _B (CWC) to force press.";
+        string body = $"{ac.Callsign} deviating from patrol to stay clear of {threatTrack?.Name ?? "hostile warship"} SAM envelope ({dangerNm:0.0} NM). Toggle ALR Override in {csB} (CWC) to force press.";
         FlashTrafficBanner?.PushMessage(headline, body, World.Missions.FlashSeverity.Warning);
     }
 

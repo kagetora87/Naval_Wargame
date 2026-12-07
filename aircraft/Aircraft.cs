@@ -701,7 +701,7 @@ public partial class Aircraft : Node3D
                     if ((leavingPatrol || PatrolBox.HasValue || MoveWaypoints.Count > 0) && TrackFiles.Now - _lastSamWarnTime >= 45.0)
                     {
                         _lastSamWarnTime = TrackFiles.Now;
-                        string ownerCmd = (isScar || SonobuoyCapacity > 0) ? "_Z (SCC)" : "_W (AMDC)";
+                        string ownerCmd = (isScar || SonobuoyCapacity > 0) ? $"{cwc.Callsign('Z')} (SCC)" : $"{cwc.Callsign('W')} (AMDC)";
                         SamAvoidanceDeviation?.Invoke(this, ownerCmd, threatTrack, threatDangerR / Weapons.Doctrine.WarfareCommanderState.NmToMeters);
                     }
                     Vector3 away = flatPos - threatPos;
