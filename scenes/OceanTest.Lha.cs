@@ -74,6 +74,10 @@ public partial class OceanTest
             rig.SetDeploy("Hangar_Crane", 0f, true);
         }
         if (Want("o")) await Shot($"{tag}_o_stern_close", C() - f * 120f + up * 13f, YawFrom(f + r * 0.2f), 60f, -10f);
+        if (Want("q"))   // island forward weapons house close: RAM, blast barrier, ESSM, roll-up doors (port bow)
+            await Shot($"{tag}_q_fwd_house_close", At("Socket_RAM_Fwd", C()) - f * 3f, YawFrom(-f * 0.6f + r * 0.8f), 30f, -16f);
+        if (Want("r"))   // aft ESSM on its balcony bump under the deck overhang (from astern, port quarter)
+            await Shot($"{tag}_r_essm_aft_close", At("Socket_ESSM_Aft", C()), YawFrom(f * 0.8f + r * 0.6f), 24f, -8f);
         if (Want("p"))   // hull numbers: bow, quarter, island, flight deck
         {
             foreach (var d in s.Markings?.Decals ?? Enumerable.Empty<Decal>()) GD.Print($"lha mark {d.Name} at {d.GlobalPosition}");
