@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="ClassMarkingLayout" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/markings/ClassMarkingLayout.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Hull markings · LHA America class"
+TargetMeshes = PackedStringArray("Hull", "FlightDeck", "Island")
+FadeDistance = 2000.0
+PixelsPerMetre = 80.0
+ProjectionDepth = 0.5
+BowEnabled = true
+BowKind = 0
+BowStation = 100.0
+BowHeight = 14.5
+BowCharHeight = 2.6
+BowMaxWidth = 9.0
+BowScheme = 2
+QuarterEnabled = true
+QuarterKind = 0
+QuarterStation = -116.0
+QuarterHeight = 13.0
+QuarterCharHeight = 2.2
+QuarterMaxWidth = 7.0
+QuarterScheme = 2
+TransomEnabled = true
+TransomKind = 1
+TransomHeight = 6.0
+TransomLateral = 0.0
+TransomCharHeight = 1.0
+TransomMaxWidth = 10.0
+TransomScheme = 3
+DeckEnabled = true
+DeckKind = 0
+DeckStation = 117.0
+DeckLateral = -4.0
+DeckCharHeight = 7.0
+DeckMaxWidth = 4.0
+DeckScheme = 2
+IslandEnabled = true
+IslandKind = 0
+IslandStation = -21.5
+IslandHeight = 24.4
+IslandCharHeight = 7.0
+IslandMaxWidth = 4.2
+IslandScheme = 0

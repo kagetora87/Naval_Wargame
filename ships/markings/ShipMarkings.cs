@@ -60,6 +60,7 @@ public partial class ShipMarkings : Node3D
              + $"|{L.QuarterEnabled}{L.QuarterKind}{L.QuarterStation}{L.QuarterHeight}{L.QuarterCharHeight}{L.QuarterMaxWidth}{L.QuarterScheme}"
              + $"|{L.TransomEnabled}{L.TransomKind}{L.TransomHeight}{L.TransomLateral}{L.TransomCharHeight}{L.TransomMaxWidth}{L.TransomScheme}"
              + $"|{L.DeckEnabled}{L.DeckKind}{L.DeckStation}{L.DeckLateral}{L.DeckCharHeight}{L.DeckMaxWidth}{L.DeckScheme}"
+             + $"|{L.IslandEnabled}{L.IslandKind}{L.IslandStation}{L.IslandHeight}{L.IslandCharHeight}{L.IslandMaxWidth}{L.IslandScheme}"
              + (st == null ? "" : $"|{st.MainText}{st.MainShadow}{st.MainShadowOffset}{st.LowVisDarkText}{st.LowVisDarkEdge}{st.LowVisDarkEdgeOffset}{st.LowVisLightText}{st.NameDarkText}"
                  + $"{st.Dull}{st.Chipping}{st.GritShow}{st.LowVisPatchiness}{st.NumberFont}{st.NumberWeight}{st.NumberWidth}{st.NumberGap}{st.NameFont}{st.NameWeight}{st.NameWidth}{st.NameGap}{st.PaintRoughness}");
     }
@@ -94,6 +95,8 @@ public partial class ShipMarkings : Node3D
             Place("Transom", st, L.TransomKind, L.TransomScheme, Face.Transom, 0f, L.TransomHeight, L.TransomLateral, L.TransomCharHeight, L.TransomMaxWidth, seed + 5);
         if (L.DeckEnabled)
             Place("Deck", st, L.DeckKind, L.DeckScheme, Face.Deck, L.DeckStation, 0f, L.DeckLateral, L.DeckCharHeight, L.DeckMaxWidth, seed + 6);
+        if (L.IslandEnabled)
+            Place("Island", st, L.IslandKind, L.IslandScheme, Face.Port, L.IslandStation, L.IslandHeight, 0f, L.IslandCharHeight, L.IslandMaxWidth, seed + 7);
     }
 
     private enum Face { Port, Starboard, Transom, Deck }

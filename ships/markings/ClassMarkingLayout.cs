@@ -78,6 +78,22 @@ public partial class ClassMarkingLayout : Resource
     [Export] public float DeckMaxWidth = 4.5f;
     [Export] public MarkScheme DeckScheme = MarkScheme.LowVisLight;
 
+    [ExportGroup("Superstructure (port face)")]
+    /// <summary>A big numeral on the port face of an island or deckhouse (LHA/LHD/CV style). The mark lands on
+    /// the first target mesh a ray from port meets at this station and height, so list the island mesh in
+    /// TargetMeshes.</summary>
+    [Export] public bool IslandEnabled;
+    [Export] public MarkKind IslandKind = MarkKind.HullNumber;
+    /// <summary>Centre of the mark, metres forward of midships; negative is aft (m).</summary>
+    [Export] public float IslandStation;
+    /// <summary>Centre of the mark above the waterline (m).</summary>
+    [Export] public float IslandHeight = 24f;
+    /// <summary>Character height (m).</summary>
+    [Export] public float IslandCharHeight = 6f;
+    /// <summary>Widest the mark may be (m).</summary>
+    [Export] public float IslandMaxWidth = 5f;
+    [Export] public MarkScheme IslandScheme = MarkScheme.Main;
+
     public static string PathFor(string classId) => $"res://ships/markings/classes/{classId}_markings.tres";
 
     private static readonly System.Collections.Generic.Dictionary<string, ClassMarkingLayout> _loaded = new();
