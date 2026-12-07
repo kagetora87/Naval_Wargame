@@ -272,11 +272,12 @@ fine(dt.build(parent=ROOT))
 # barrier just aft of it, then the ESSM; the SATCOM dome on the roof by the bulkhead. Two roll-up doors on the port
 # face (openings cut in post.py) roll up into the house: deploy group "WpnHouseDoor" (ModelRig X_Roll, origin on
 # the leaf's top edge, the rig shrinks it upward into the coil housing inside the head).
-WH_DOORS = (34.4, 19.6)                          # opening centre Y (ref9 yellow-banded panels); openings 2.6 x 2.4 m
+WH_DOORS = (27.3, 15.6)                          # opening centre Y (ref9 yellow-banded panels)
+DW = 5.2                                         # opening width (2.6 m doubled, Takeru); openings 2.4 m high
 WH_HEAD = 22.4                                   # clear opening top; coil housing above it inside the house
 BX, BW = 12.3, 5.25                              # barrier centre X / width (7.0 m shortened by a quarter, Takeru)
 bb = Part("WpnHouse_Barrier")
-yb0 = 36.45                                      # barrier face: RAM (Y 39.0) 2.55 m forward, ESSM (Y 33.2) 3.25 m aft
+yb0 = 27.13                                      # barrier face: RAM (Y 30.9) 3.77 m forward, ESSM (Y 22.66) 4.47 m aft
 bb.box((BX, yb0 + 0.05, 24.0 + 1.45), (BW, 0.1, 2.9), "M_Super")
 for dx in (-2.4, -1.2, 0.0, 1.2, 2.4):                                         # stiffeners on the RAM side
     bb.box((BX + dx, yb0 + 0.235, 25.45), (0.12, 0.29, 2.86), "M_Super")
@@ -286,20 +287,21 @@ for dx in (-2.4, 2.4):                                                         #
 bb.build(parent=ROOT)
 for k, yc in enumerate(WH_DOORS, 1):
     dr = Part("WpnHouse_Door_%d_Frame" % k)
-    dr.box((9.45, yc, WH_HEAD + 0.08), (0.1, 3.0, 0.16), "M_Fit")              # head frame
-    for dy in (-1.38, 1.38):
+    dr.box((9.45, yc, WH_HEAD + 0.08), (0.1, DW + 0.4, 0.16), "M_Fit")              # head frame
+    for dy in (-(DW / 2 + 0.08), DW / 2 + 0.08):
         dr.box((9.45, yc + dy, 21.2), (0.1, 0.12, 2.4), "M_Fit")              # jambs
-        dr.box((9.85, yc + dy * 0.92, 21.2), (0.16, 0.06, 2.4), "M_Metal")    # guide channels inside the jambs
-    dr.cyl((10.15, yc - 1.25, 22.55), (10.15, yc + 1.25, 22.55), 0.2, "M_Fit", seg=16)  # door coil in its pocket
+        dr.box((9.85, yc + (dy / abs(dy)) * (DW / 2 - 0.03), 21.2), (0.16, 0.06, 2.4), "M_Metal")    # guide channels inside the jambs
+    dr.cyl((10.15, yc - DW / 2 + 0.005, 22.55), (10.15, yc + DW / 2 - 0.005, 22.55), 0.2, "M_Fit", seg=16)  # door coil in its pocket
     fine(dr.build(parent=ROOT))
     lf = Part("WpnHouseDoor_%d_Roll" % k)
     top = WH_HEAD - 0.05
     n = 8
     for j in range(n):                                                         # slats
         z1 = top - j * (top - Z_FD) / n; z0 = z1 - (top - Z_FD) / n + 0.015
-        lf.box((9.85, yc, (z0 + z1) / 2), (0.06, 2.46, z1 - z0), "M_Super", bevel=0.01)
-    lf.box((9.81, yc, Z_FD + 0.16), (0.03, 2.46, 0.3), "M_Yellow")              # kick band (ref9)
-    lf.box((9.80, yc, Z_FD + 0.42), (0.04, 0.4, 0.06), "M_Metal")             # lift handle
+        lf.box((9.85, yc, (z0 + z1) / 2), (0.06, DW - 0.14, z1 - z0), "M_Super", bevel=0.01)
+    lf.box((9.81, yc, Z_FD + 0.16), (0.03, DW - 0.14, 0.3), "M_Yellow")              # kick band (ref9)
+    for dy in (-DW / 4, DW / 4):
+        lf.box((9.80, yc + dy, Z_FD + 0.42), (0.04, 0.4, 0.06), "M_Metal")     # lift handles
     lf.build(parent=ROOT, pivot=(9.85, yc, top))
 # two half-decks on the bulkhead (main block forward face, Y 9) below the bridge, each with a small dome (ref7)
 hd = Part("Island_HalfDecks")

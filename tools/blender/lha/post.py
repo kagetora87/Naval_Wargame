@@ -99,7 +99,7 @@ def hull_rule(f, cur):
 
 # forward weapons house door openings into the interior (build_island WH_DOORS)
 isl = bpy.data.objects["Island"]
-WH = [(34.4, 1.3), (19.6, 1.3)]
+WH = [(27.3, 2.6), (15.6, 2.6)]
 for i, (yc, hw) in enumerate(WH):
     box_cut(isl, "wh_door_%d" % i, 9.0, 11.6, yc - hw, yc + hw, Z_FD_ - 0.1, 22.4)
     box_cut(isl, "wh_coil_%d" % i, 9.6, 11.6, yc - hw, yc + hw, 22.3, 22.8)          # pocket for the door coil above the head
