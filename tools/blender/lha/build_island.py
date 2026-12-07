@@ -254,15 +254,15 @@ def door(x, y, z, side):
     dt.box((x + side * 0.07, y, z + 0.98), (0.04, 0.82, 1.75), "M_FitDark")
     for dz in (0.5, 1.45):
         dt.box((x + side * 0.1, y + 0.33, z + dz), (0.04, 0.12, 0.05), "M_Metal")
-for y in (-36.0, -21.0, -6.0, 8.0):
+for y in (-36.0, -28.0, -6.0, 8.0):     # none under the numeral (Y -24.5..-18.5) or the emblem (Takeru r4)
     door(8.5, y, Z_FD, -1)                                                    # flight-deck level, port face
 for y in (-34.0, -14.0, 2.0):
     door(17.5, y, 24.0, 1)                                                    # starboard platforms
 door(9.5, 16.0, Z_FD, -1); door(10.0, -44.0, Z_FD, -1)
-for y in (-24.0, -9.0, 1.0):                                                  # lockers / fire stations on the port face
+for y in (-31.0, -8.0, 1.0):                                                   # lockers / fire stations on the port face
     dt.box((8.3, y, Z_FD + 0.75), (0.4, 1.4, 1.5), "M_Super", bevel=0.05)
     dt.box((8.09, y, Z_FD + 1.2), (0.03, 0.5, 0.35), "M_Red")
-for y in (-38.2, -12.1, 7.6):                                                 # vertical cable / pipe runs
+for y in (-38.2, -7.0, 7.6):                                                  # vertical cable / pipe runs
     for dy in (0.0, 0.25):
         dt.cyl((8.45, y + dy, Z_FD), (8.45, y + dy, 28.45), 0.06, "M_Super", seg=6, cap0=False, cap1=False)
 dt.box((9.48, 20.0, 21.6), (0.06, 4.2, 3.2), "M_FitDark")                     # roller-door recess, forward house
@@ -271,10 +271,14 @@ for k in range(12):
 fine(dt.build(parent=ROOT))
 # horizontal pipe runs on hangers along the port face, above the emblem and above the doors (ref10)
 pr = Part("Island_PortPipes")
+NUM_GAP = (-25.0, -18.0)        # lower run breaks around the hull numeral (IslandStation -21.5 in lha_markings.tres)
 for z in (28.15, 22.55):
-    pr.cyl((8.33, -40.0, z), (8.33, 9.0, z), 0.07, "M_Super", seg=8)
+    spans = [(-40.0, 9.0)] if z > 28.0 else [(-40.0, NUM_GAP[0]), (NUM_GAP[1], 9.0)]
+    for a, b in spans:
+        pr.cyl((8.33, a, z), (8.33, b, z), 0.07, "M_Super", seg=8)
     for y in np.arange(-39.0, 9.0, 2.5):
-        pr.box((8.42, y, z), (0.18, 0.08, 0.06), "M_Super")
+        if any(a <= y <= b for a, b in spans):
+            pr.box((8.42, y, z), (0.18, 0.08, 0.06), "M_Super")
 fine(pr.build(parent=ROOT))
 em = Part("Island_Emblem")
 em.face([(EMB_X, EMB_Y1, EMB_Z0), (EMB_X, EMB_Y0, EMB_Z0), (EMB_X, EMB_Y0, EMB_Z1), (EMB_X, EMB_Y1, EMB_Z1)], "M_Emblem")
