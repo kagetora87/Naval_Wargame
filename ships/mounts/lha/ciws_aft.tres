@@ -10,6 +10,6 @@ TrainMin = -65.0
 TrainMax = 65.0
 StowYaw = 0.0
 TrainSpeed = 100.0
-ElevMin = -20.0
+ElevMin = -10.0
 ElevMax = 80.0
 ElevSpeed = 90.0
