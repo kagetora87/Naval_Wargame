@@ -832,7 +832,7 @@ public partial class OceanTest : Node3D
             {
                 float e = new[] { 0.035f, 0.55f, 1f }[k];
                 rig.SetMount("Gun100", 0f, e, true);
-                await Shot($"{tag}_m{k}_gun_elev", g, YawTo(-f * 0.7f - r * 0.7f), 22f, -30f);
+                await Shot($"{tag}_m{k}_gun_elev", g, YawTo(f * 0.7f + r * 0.7f), 26f, -28f);   // front quarter, so the slot faces the camera
             }
             rig.SetMount("Gun100", 0f, 0f, true);
         }

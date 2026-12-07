@@ -149,7 +149,7 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
     st = blur(rng.random((N, N)) ** 6, 1, axis=1)
     st = blur(st, 40, axis=0) * fbm((N, N), (2, 6), 3)
     alb *= (1 - np.clip(st * 8, 0, 0.12))[..., None]
-    h = (blot - 0.5) * 0.4
+    h = (blot - 0.5) * 0.12
     if seams:
         sm = np.maximum(line_mask(xx, 3.6, 2.0, ppu), line_mask(yy, 2.4, 2.0, ppu))
         h += sm * 0.35
@@ -157,7 +157,7 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
         h += (np.cos(xx / 0.6 * math.pi) * 0.5 + 0.5) * 0.08
         alb *= (1 - sm * 0.02)[..., None]
     # orange-peel fine grain
-    h += fbm((N, N), (64, 64), 2) * 0.25
+    h += fbm((N, N), (64, 64), 2) * 0.06
     nrm = normal_from_height(h, 2.5)
     rough = rough0 + (blot - 0.5) * 0.12 + np.clip(st * 3, 0, 0.12)
     save(name + "_albedo", alb)

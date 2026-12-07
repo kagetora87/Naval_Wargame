@@ -172,7 +172,7 @@ pl = Part("VLS_Plinth")
 z0 = deck_z(35.0) - 0.1
 plp = [(-3.3, 35.0), (3.3, 35.0), (3.3, 43.0), (-3.3, 43.0)]
 pl.rings([[(x, y, z0) for x, y in plp], [(x, y, 6.88) for x, y in offset_poly(plp, -0.06)],
-          [(x, y, 7.0) for x, y in offset_poly(plp, 0.06)]], "M_VLS")
+          [(x, y, 7.0) for x, y in offset_poly(plp, 0.06)]], "M_Deck")
 # vent strips with gratings between each module's two columns
 for xc in (-1.6, 1.6):
     for yc in (41.1, 36.9):
@@ -185,7 +185,7 @@ ROWS = (42.525, 41.575, 40.625, 39.675, 38.325, 37.375, 36.425, 35.475)
 for y in ROWS:
     for x in COLS:
         q = [(x - 0.4, y - 0.38), (x + 0.4, y - 0.38), (x + 0.4, y + 0.38), (x - 0.4, y + 0.38)]
-        pl.rings([[(a, b, 7.002) for a, b in q], [(a, b, 6.0) for a, b in q]], "M_Interior", cap0=False, cap1=True)
+        pl.rings([[(a, b, 7.002) for a, b in q], [(a, b, 6.0) for a, b in q]], "M_FitDark", cap0=False, cap1=True)
         pl.lathe([(0.3, 6.0), (0.3, 6.08), (0.0, 6.1)], (x, y, 0), "M_FitDark", seg=12)
 pl.build(parent=vls, pivot=(0, 39.0, 7.0), recalc=False)
 n = 0
