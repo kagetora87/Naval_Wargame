@@ -81,7 +81,7 @@ def column(s):
 
 for s in (-1, 1):
     column(s)
-t.box((0, 0.0, 0.55), (1.24, 1.40, 0.30), "M_PaintDark", bevel=0.03, taper=(1.0, 0.85))      # saddle between the column feet
+t.box((0, 0.0, 0.45), (1.24, 1.40, 0.20), "M_PaintDark", bevel=0.03, taper=(1.0, 0.85))      # saddle between the column feet
 tob = t.build(parent=R, pivot=(0, 0, 0))
 
 dr = Part("MOUNT_Doors")            # explicit winding (see build_ram.py)
@@ -93,9 +93,9 @@ dr.build(parent=tob, pivot=(0, 0, 0), recalc=False)
 tf = Part("MOUNT_TrainFittings")
 for s in (-1, 1):
     for z in (1.05, 1.35, 1.65, 1.95):                             # step handles on gussets up the front edges (ref1)
-        u_handle(tf, (s * 0.82, 0.60 + 0.005, z), (0, 1, 0), (1, 0, 0), w=0.24, d=0.09, r=0.016, bracket=True)
+        u_handle(tf, (s * 0.82, 0.60 + 0.005, z), (0, 1, 0), (1, 0, 0), w=0.24, d=0.10, r=0.022, bracket=True)
     for z in (1.05, 1.35):                                          # and the rear edges
-        u_handle(tf, (s * 0.82, -0.60 - 0.005, z), (0, -1, 0), (1, 0, 0), w=0.24, d=0.09, r=0.016, bracket=True)
+        u_handle(tf, (s * 0.82, -0.60 - 0.005, z), (0, -1, 0), (1, 0, 0), w=0.24, d=0.10, r=0.022, bracket=True)
     for zc, h in ((1.02, 0.52), (1.58, 0.40)):                     # door dogs and hinges
         x = s * (XO + 0.04)
         tf.box((x, 0.38, zc), (0.02, 0.05, 0.06), "M_Paint", bevel=0.006)
@@ -124,9 +124,14 @@ for s in (-1, 1):
         L = math.hypot(yb - ya, zb - za); ang = math.degrees(math.atan2(zb - za, yb - ya))
         e.box((x, (ya + yb) / 2, (za + zb) / 2), (0.05, L, 0.06), "M_Paint", pitch=ang)
     e.box((x, ym, (CZ0 + CZ1) / 2), (0.05, 0.06, CZ1 - CZ0), "M_Paint")
-e.box((0, CY1 + 0.015, (CZ0 + CZ1) / 2), (2 * CW, 0.03, CZ1 - CZ0 + 0.06), "M_Paint", bevel=0.01)   # front plate
-e.lathe([(0.0, 0.0), (0.25, 0.0), (0.25, 0.035), (0.23, 0.06), (0.15, 0.06), (0.15, 0.10), (0.0, 0.10)], (0, CY1 + 0.03, TZ), "M_PaintDark", seg=40, axis='Y')   # bearing ring
-bolt_ring(e, (0, CY1 + 0.065, TZ), (0, 1, 0), 0.205, 12, 0.011, 0.012, m="M_PaintDark")
+FY = CY1 + 0.015                                                                                         # front face: X-braced truss too (ref1)
+for (x0, z0), (x1, z1) in (((-CW, CZ0), (CW, CZ0)), ((-CW, CZ1), (CW, CZ1)), ((-CW, CZ0), (-CW, CZ1)), ((CW, CZ0), (CW, CZ1))):
+    e.box(((x0 + x1) / 2, FY, (z0 + z1) / 2), (abs(x1 - x0) + 0.06, 0.05, abs(z1 - z0) + 0.06), "M_Paint")
+for (xa, za), (xb, zb) in (((-CW, CZ0), (CW, CZ1)), ((-CW, CZ1), (CW, CZ0))):
+    L = math.hypot(xb - xa, zb - za); ang = math.degrees(math.atan2(zb - za, xb - xa))
+    e.box(((xa + xb) / 2, FY, (za + zb) / 2), (L, 0.05, 0.06), "M_Paint", roll=-ang)
+e.lathe([(0.0, 0.0), (0.20, 0.0), (0.20, 0.035), (0.185, 0.06), (0.13, 0.06), (0.13, 0.10), (0.0, 0.10)], (0, CY1 + 0.03, TZ), "M_PaintDark", seg=40, axis='Y')   # bearing ring
+bolt_ring(e, (0, CY1 + 0.065, TZ), (0, 1, 0), 0.16, 10, 0.011, 0.012, m="M_PaintDark")
 e.box((0, 0, CZ1 + 0.02), (2 * CW + 0.04, CY1 - CY0 + 0.06, 0.04), "M_Paint", bevel=0.01)          # deck plate
 e.box((0, 0, CZ0 - 0.02), (2 * CW, CY1 - CY0, 0.04), "M_Paint")
 # radome: riveted barrel on a bolted flange, joint band, smooth dome
@@ -150,14 +155,16 @@ cp = Part("MOUNT_RadomeDoors")
 curved_plate(cp, 60, 98, 2.50, 3.38, RR + 0.001, 0.012, "M_Door", seg=6)
 curved_plate(cp, 102, 140, 2.50, 3.38, RR + 0.001, 0.012, "M_Door", seg=6)
 # ammo drum under the cradle, axis fore-aft, with bands; exit unit and feed chute up to the gun
-DC = Vector((0, -0.05, 1.25))
+DC = Vector((0, -0.05, 1.12))      # critic 2: fatter, deeper drum (r 0.455) nearly filling the yoke gap
 drum = [(0.0, -0.45), (0.33, -0.45), (0.35, -0.43), (0.35, -0.30), (0.36, -0.29), (0.36, -0.26), (0.35, -0.25), (0.35, 0.25),
         (0.36, 0.26), (0.36, 0.29), (0.35, 0.30), (0.35, 0.43), (0.33, 0.45), (0.0, 0.45)]
-e.lathe(drum, DC, "M_Paint", seg=40, axis='Y')
-e.box(DC + Vector((0.05, 0.50, 0.10)), (0.32, 0.16, 0.36), "M_Paint", bevel=0.05, taper=(0.7, 0.8))     # exit unit (faceted)
-bolt_ring(e, DC + Vector((0.05, 0.58, 0.10)), (0, 1, 0), 0.07, 4, 0.016, 0.02, m="M_PaintDark", phase=0.0)
-bolt_ring(e, DC + Vector((0, 0.45, 0)), (0, 1, 0), 0.26, 8, 0.014, 0.012, m="M_PaintDark")
-e.box(DC + Vector((0, -0.05, 0.36)), (0.40, 0.50, 0.04), "M_Paint")                                     # drum hanger plate
+drum = [(r * 1.3, h * 1.1) for r, h in drum]
+drum[1] = (drum[1][0], drum[1][1]); drum.insert(1, (0.40, -0.495))   # rounded end-cap edge
+drum.insert(-1, (0.40, 0.495))
+e.lathe(drum, DC, "M_Paint", seg=48, axis='Y')
+e.box(DC + Vector((0.08, 0.55, 0.16)), (0.34, 0.16, 0.40), "M_Paint", bevel=0.05, taper=(0.7, 0.8))     # exit unit / feed housing (faceted)
+bolt_ring(e, DC + Vector((0.08, 0.63, 0.16)), (0, 1, 0), 0.07, 4, 0.016, 0.02, m="M_PaintDark", phase=0.0)
+bolt_ring(e, DC + Vector((0, 0.495, 0)), (0, 1, 0), 0.34, 10, 0.014, 0.012, m="M_PaintDark")
 # FLIR (critic 1: shaped housings, large upper lens over a smaller lower one set forward, bracket arm and brace, ref1)
 FC = Vector((-0.90, 0.04, 2.86))
 e.box((-0.70, 0.02, 2.70), (0.22, 0.12, 0.10), "M_Paint", bevel=0.02)                                    # bracket arm off the radome
@@ -167,10 +174,10 @@ up = FC + Vector((0, 0, 0.13))
 e.lathe([(0.0, -0.24), (0.10, -0.24), (0.15, -0.20), (0.17, -0.14), (0.17, 0.12), (0.185, 0.14), (0.185, 0.20), (0.17, 0.205),
          (0.0, 0.205)], up, "M_Flir", seg=32, axis='Y')                                                   # upper sensor: domed back, hood
 e.lathe([(0.0, 0.0), (0.155, 0.0), (0.145, 0.03), (0.0, 0.03)], up + Vector((0, 0.175, 0)), "M_PaintDark", seg=32, axis='Y')   # bezel
-e.lathe([(0.0, 0.0), (0.135, 0.0), (0.0, 0.012)], up + Vector((0, 0.20, 0)), "M_Glass", seg=32, axis='Y')                        # lens
+e.cyl(up + Vector((0, 0.17, 0)), up + Vector((0, 0.19, 0)), 0.135, "M_Glass", seg=32, smooth=False)                        # lens
 lo = FC + Vector((0.03, 0.10, -0.15))
 e.lathe([(0.0, -0.20), (0.07, -0.20), (0.10, -0.16), (0.105, 0.10), (0.115, 0.12), (0.115, 0.17), (0.0, 0.17)], lo, "M_Flir", seg=28, axis='Y')
-e.lathe([(0.0, 0.0), (0.09, 0.0), (0.0, 0.01)], lo + Vector((0, 0.172, 0)), "M_Glass", seg=28, axis='Y')
+e.cyl(lo + Vector((0, 0.15, 0)), lo + Vector((0, 0.165, 0)), 0.09, "M_Glass", seg=28, smooth=False)
 e.box(FC + Vector((0.17, 0.02, -0.01)), (0.06, 0.30, 0.42), "M_Flir", bevel=0.025)                       # gimbal side plate (inboard)
 e.box(FC + Vector((-0.17, 0.02, -0.01)), (0.05, 0.26, 0.34), "M_Flir", bevel=0.02)                      # outboard plate
 e.cyl(FC + Vector((-0.20, 0.02, -0.01)), FC + Vector((-0.23, 0.02, -0.01)), 0.07, "M_PaintDark", seg=20)  # gimbal motor cap

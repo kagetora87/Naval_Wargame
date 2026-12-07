@@ -184,7 +184,7 @@ ppu = W / 1.65
 blot = fbm((H, W), (3, 4), 4)
 yy, xx = np.mgrid[0:H, 0:W]
 u = xx / ppu; v = (H - 1 - yy) / ppu
-alb = np.ones((H, W, 3)) * srgb(HAZE) * 0.80 * (1 + (blot - 0.5) * 0.10)[..., None]
+alb = np.ones((H, W, 3)) * srgb((166, 174, 177)) * 0.80 * (1 + (blot - 0.5) * 0.10)[..., None]   # critic 2: same tone as the dome
 hgt = fbm((H, W), (24, 32), 2) * 0.08
 st = blur(rng.random((H, W)) ** 6, 1, axis=1); st = np.clip(blur(st, 24, axis=0) * 8, 0, 0.12)
 alb *= (1 - st)[..., None]
@@ -199,5 +199,5 @@ for vv in (0.03, 0.62, 1.22):                          # ring rows
 bolts(hgt, alb, rp, 2.8, rust=0.12)
 save("mrivetcyl_albedo", alb); save("mrivetcyl_normal", normal_from_height(hgt, 1.6), srgb=False)
 save("mrivetcyl_orm", orm(np.clip(0.55 + (blot - 0.5) * 0.1 + st * 0.8, 0, 1)), srgb=False)
-paint_set("mbrass", (168, 128, 62), N=128, tile=0.5, rough0=0.32, metal=1.0, streak=0.0, wear=0.15)   # CIWS belt rounds (last: keeps the rng order of the sets above)
+paint_set("mbrass", (124, 96, 52), N=128, tile=0.5, rough0=0.48, metal=1.0, streak=0.0, wear=0.15)   # CIWS belt rounds (last: keeps the rng order of the sets above)
 print("DONE textures", OUT)
