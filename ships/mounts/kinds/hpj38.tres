@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Module default · H/PJ-38 130 mm/70 naval gun"
+MountName = ""
+TrainMin = -160.0
+TrainMax = 160.0
+StowYaw = 0.0
+TrainSpeed = 30.0
+ElevMin = -10.0
+ElevMax = 80.0
+ElevSpeed = 25.0
