@@ -148,6 +148,12 @@ public partial class NsmSettings : Resource, IReadout
     /// <summary>Above this height (m) the missile uses the steeper air-launch descent; below it, the normal gentle
     /// sea-skim altitude hold. Placeholder.</summary>
     [Export] public float AirDescentAbove = 60f;
+    /// <summary>Mid-course over-water cruise altitude (m). NSM = 10 m, Harpoon = 15 m, YJ-83J = 25 m, BGM-109 / MST = 40 m (~130 ft).</summary>
+    [Export(PropertyHint.Range, "5,200,1")] public float CruiseAltitude = 10f;
+    /// <summary>Terminal sea-skimming altitude (m) on final approach once locked inside 4.5 km.</summary>
+    [Export(PropertyHint.Range, "2,25,0.5")] public float TerminalAltitude = 4.5f;
+    /// <summary>Sustained subsonic cruise speed (m/s). NSM/YJ-83J = 295 m/s; Harpoon = 285 m/s; BGM-109 / MST (Williams F107) = 245 m/s.</summary>
+    [Export(PropertyHint.Range, "150,400,5")] public float CruiseSpeed = 290f;
 
     [ExportGroup("Visuals")]
     /// <summary>3D missile model (glTF) loaded by <see cref="Missile"/>.</summary>

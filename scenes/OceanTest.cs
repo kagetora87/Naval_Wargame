@@ -1396,6 +1396,14 @@ public partial class OceanTest : Node3D
         if (_nsm != null && IsInstanceValid(_nsm)) toFree.Add(_nsm);
         if (_harpoon != null && IsInstanceValid(_harpoon)) toFree.Add(_harpoon);
         if (_virginiaVls != null && IsInstanceValid(_virginiaVls)) toFree.Add(_virginiaVls);
+        if (_lm != null && IsInstanceValid(_lm)) toFree.Add(_lm);
+        if (_gun != null && IsInstanceValid(_gun)) toFree.Add(_gun);
+        if (_crew != null && IsInstanceValid(_crew)) toFree.Add(_crew);
+        if (_ram != null && IsInstanceValid(_ram)) toFree.Add(_ram);
+        if (_chaff != null && IsInstanceValid(_chaff)) toFree.Add(_chaff);
+        if (_chaffTarget != null && IsInstanceValid(_chaffTarget)) toFree.Add(_chaffTarget);
+        foreach (var mg in _mgs) if (mg != null && IsInstanceValid(mg)) toFree.Add(mg);
+        foreach (var tb in _testBoats) if (tb != null && IsInstanceValid(tb)) toFree.Add(tb);
 
         foreach (var n in toFree.Distinct())
         {
@@ -1408,12 +1416,20 @@ public partial class OceanTest : Node3D
 
         _wakes?.ClearShips();
         Sensors.Radar.TrackFiles.Clear();
+        Sensors.Esm.BearingTrackFiles.Clear();
+        Weapons.Doctrine.PidLedger.Clear();
         Ships.Orders.FormationGroup.All.Clear();
         Weapons.Doctrine.WarfareCommanderState.ClearAll();
         Weapons.Doctrine.BdaTracker.ClearAll();
         Weapons.Sm6.Sm6VlsLauncher.ClearFleetState();
+        Weapons.Sm6.Sm6VlsLauncher.All.Clear();
+        Weapons.NsmLauncher.All.Clear();
+        Weapons.Nulka.NulkaLauncher.All.Clear();
 
         _ships.Clear();
+        _mgs.Clear();
+        _testBoats.Clear();
+        _boatsHit.Clear();
         _nsm = null;
         _harpoon = null;
         _nsmTarget = null;
@@ -1423,9 +1439,15 @@ public partial class OceanTest : Node3D
         _redSub = null;
         _virginiaVls = null;
         _lm = null;
+        _gun = null;
+        _crew = null;
+        _ram = null;
+        _chaff = null;
+        _chaffTarget = null;
         _devSandboxActive = false;
         _tacticalHud?.SelectOwnShip(null);
         _tacticalHud?.SelectTrack(null);
+        _tacticalHud?.WarfareCommander?.CloseMenu();
 
         if (scenarioGeneratesTerrain && _islands != null && IsInstanceValid(_islands))
         {
@@ -1681,6 +1703,21 @@ public partial class OceanTest : Node3D
                 };
                 s.AddChild(sm6Vls);
 
+                // Aft Mk 41 VLS: 24x BGM-109 Tomahawk Block V (TLAM) in VLS_Aft_Cell_01..24 with opening armored hatches
+                var ddgTlamSettings = ResourceLoader.Exists("res://weapons/tomahawk_settings.tres")
+                    ? ResourceLoader.Load<Weapons.NsmSettings>("res://weapons/tomahawk_settings.tres")
+                    : Weapons.NsmSettings.Default;
+                var ddgTlamVls = new Weapons.NsmLauncher
+                {
+                    Name = "TomahawkVls",
+                    Ship = s,
+                    World = this,
+                    WeaponSettings = ddgTlamSettings,
+                    VlsCellPrefix = "VLS_Aft_Cell_",
+                    VlsCellCount = 24,
+                };
+                s.AddChild(ddgTlamVls);
+
                 s.AddChild(new Weapons.Ciws.CiwsMount
                 {
                     Name = "CiwsFwd",
@@ -1876,23 +1913,36 @@ public partial class OceanTest : Node3D
 
     private void LaunchDevelopmentSandbox()
     {
-        ClearSandboxForScenario(scenarioGeneratesTerrain: false);
-        EnsureIslandsActive();
-        RestoreProceduralAirfields(populateDefaultRedWing: true);
-        SpawnDevelopmentSandbox();
-
+        GetTree().Paused = false;
+        if (_pauseMenu != null) _pauseMenu.Visible = false;
         _appMode = AppMode.DevelopmentSandbox;
         _mainMenu?.HideMenu();
         if (_standaloneMapEditorLayer != null) _standaloneMapEditorLayer.Visible = false;
         if (_standaloneScenarioEditorLayer != null) _standaloneScenarioEditorLayer.Visible = false;
+
+        try
+        {
+            ClearSandboxForScenario(scenarioGeneratesTerrain: false);
+            EnsureIslandsActive();
+            RestoreProceduralAirfields(populateDefaultRedWing: true);
+            SpawnDevelopmentSandbox();
+        }
+        catch (System.Exception ex)
+        {
+            GD.PushError($"LaunchDevelopmentSandbox error: {ex}");
+        }
+
         if (_hud != null) _hud.Visible = true;
         if (_tacticalHud != null)
         {
             _tacticalHud.Visible = true;
-            if (_ships.Count > 0)
+            if (_ships.Count > 0 && IsInstanceValid(_ships[0]))
                 _tacticalHud.SelectOwnShip(_ships[0]);
         }
-        _rig?.SetView(new Vector3(-250, 0, 0), 205f, 900f);
+        Vector3 focus = _ships.Count > 0 && IsInstanceValid(_ships[0])
+            ? (_ships[0].GlobalPosition with { Y = 0f })
+            : new Vector3(SandboxBlueEastOffsetX, 0f, 0f);
+        _rig?.SetView(focus, 205f, 1800f);
         _music?.ResetScenarioState();
         _music?.SetAppContext(World.Audio.MusicAppContext.Gameplay);
     }

@@ -102,6 +102,9 @@ public partial class Missile : Node3D
         TerminalProfile = Settings.AllowPopUp ? Settings.DefaultTerminalProfile : MissileTerminalProfile.SeaSkim;
         HomeOnJam = Settings.AllowHomeOnJam && Settings.DefaultHomeOnJam;
         BolEnableDistance = Settings.BolEnableDistance;
+        if (Settings.CruiseAltitude > 1f) CruiseAlt = Settings.CruiseAltitude;
+        if (Settings.TerminalAltitude > 1f) TerminalAlt = Settings.TerminalAltitude;
+        if (Settings.CruiseSpeed > 50f) CruiseSpeed = Settings.CruiseSpeed;
     }
 
     /// <summary>
@@ -558,8 +561,9 @@ public partial class Missile : Node3D
             UpdateFx(dt);
             return;
         }
+        float targetCruiseSpd = Settings != null && Settings.CruiseSpeed > 50f ? Settings.CruiseSpeed : CruiseSpeed;
         if (t < BurnTime) Speed += (100f - 0.0008f * Speed * Speed) * dt;
-        else Speed += (CruiseSpeed - Speed) * dt / 7f - (t < SepTime + 1f ? 0.0006f * Speed * Speed * dt : 0f);
+        else Speed += (targetCruiseSpd - Speed) * dt / 7f - (t < SepTime + 1f ? 0.0006f * Speed * Speed * dt : 0f);
 
         // ---------------------------------------------------------------- guidance
         Vector3 pos = GlobalPosition;
@@ -712,19 +716,20 @@ public partial class Missile : Node3D
 
         // vertical: pitch program in boost, then critically damped altitude hold (or Harpoon Pop-Up climb & dive)
         float h = pos.Y;
+        float cruiseAlt = Settings != null && Settings.CruiseAltitude > 1f ? Settings.CruiseAltitude : CruiseAlt;
         float gammaCmd;
         // Never initiate a fresh Pop-Up climb if already too close to the ship (< 1150 m) — stay sea-skimming into the hull!
         bool canPopUp = terminal && Target != null && TerminalProfile == MissileTerminalProfile.PopUp
             && Settings != null && Settings.AllowPopUp && distT < Settings.PopUpStartDistance
-            && (_popUpDiving || h > CruiseAlt + 12f || distT > 1150f);
+            && (_popUpDiving || h > cruiseAlt + 12f || distT > 1150f);
         bool popUpActive = canPopUp;
         if (_lure == DecoyState.Ditching)
             gammaCmd = Mathf.DegToRad(-12f);                     // fuel gone: nose over into the sea
         else if (_vlsPitchOver)
         {
-            // Crisp vertical VLS pitch-over: tilt smoothly from 82° vertical down to level cruise over ~2.2 s!
-            float pFrac = Mathf.Clamp((t - 0.35f) / 1.9f, 0f, 1f);
-            gammaCmd = Mathf.Lerp(Mathf.DegToRad(82f), Mathf.DegToRad(-4f), Mathf.SmoothStep(0f, 1f, pFrac));
+            // Crisp vertical VLS pitch-over: tilt smoothly from 82° vertical to level (0°) cruise over ~2.0 s!
+            float pFrac = Mathf.Clamp((t - 0.35f) / 2.0f, 0f, 1f);
+            gammaCmd = Mathf.Lerp(Mathf.DegToRad(82f), 0f, Mathf.SmoothStep(0f, 1f, pFrac));
             if (pFrac >= 1f && _gamma <= Mathf.DegToRad(6f)) _vlsPitchOver = false;
         }
         else if (hOverride is float hd && (t >= 1.6f || OverlandTransit))
@@ -749,17 +754,23 @@ public partial class Missile : Node3D
         }
         else
         {
-            float hT = terminal && distT < 4500f ? TerminalAlt : CruiseAlt;
+            float termAlt = Settings != null && Settings.TerminalAltitude > 1f ? Settings.TerminalAltitude : TerminalAlt;
+            float hT = terminal && distT < 4500f ? termAlt : cruiseAlt;
             if (terminal && Target != null && distT < 350f) hT = Mathf.Lerp(_aimOffsetLocal.Y, hT, distT / 350f);
-            // Smooth proportional flare during air-launch descent; allow brisker post-boost settle from steep Mk 141 apex (>25 m)
+            // Smooth proportional descent to cruise altitude; predictive flare prevents ever overshooting into the ocean
             float maxDownDeg = Settings != null && h > Settings.AirDescentAbove
-                ? -Mathf.Lerp(10f, Settings.AirDescentMaxDive, Mathf.Clamp((h - Settings.AirDescentAbove) / 140f, 0f, 1f))
-                : h > 25f ? -10f : -5f;
-            gammaCmd = Mathf.Clamp(Mathf.Atan2(hT - h, Speed * (h > 25f ? 1.5f : 2.5f)), Mathf.DegToRad(maxDownDeg), Mathf.DegToRad(8f));
+                ? -Mathf.Lerp(7f, Settings.AirDescentMaxDive, Mathf.Clamp((h - Settings.AirDescentAbove) / 140f, 0f, 1f))
+                : h > hT + 20f ? -7f : -4f;
+            gammaCmd = Mathf.Clamp(Mathf.Atan2(hT - h, Speed * (h > hT + 20f ? 2.6f : 3.0f)), Mathf.DegToRad(maxDownDeg), Mathf.DegToRad(8f));
+            float vY = Speed * Mathf.Sin(_gamma);
+            if (vY < -1f && h + vY * 2.2f < hT - 1f)
+                gammaCmd = Mathf.Max(gammaCmd, Mathf.DegToRad(h < hT ? 6f : 1f));
         }
-        bool flaring = h < 180f && _gamma < Mathf.DegToRad(-4f) && gammaCmd > _gamma;
-        float gRate = (gammaCmd - _gamma) / (_vlsPitchOver ? 0.14f : popUpActive ? 0.10f : flaring ? 0.28f : 0.5f);
-        float gLimit = _vlsPitchOver ? 14f : popUpActive ? 16f : flaring ? 5f : gammaCmd > _gamma ? 2.5f : (t < SepTime ? 3f : 1.5f);
+        float sinkRate = Speed * Mathf.Sin(_gamma);
+        bool urgentFlare = !popUpActive && _lure != DecoyState.Ditching && sinkRate < -2f && h + sinkRate * 2.2f < cruiseAlt;
+        bool flaring = urgentFlare || (h < 180f && _gamma < Mathf.DegToRad(-4f) && gammaCmd > _gamma);
+        float gRate = (gammaCmd - _gamma) / (_vlsPitchOver ? 0.14f : popUpActive ? 0.10f : urgentFlare ? 0.16f : flaring ? 0.25f : 0.5f);
+        float gLimit = _vlsPitchOver ? 14f : popUpActive ? 16f : urgentFlare ? 9f : flaring ? 6f : gammaCmd > _gamma ? 2.5f : (t < SepTime ? 3f : 1.5f);
         float gRateMax = gLimit * G / Mathf.Max(Speed, 30f);
         gRate = Mathf.Clamp(gRate, -gRateMax, gRateMax);
         _gammaRate = Mathf.MoveToward(_gammaRate, gRate, gRateMax / (popUpActive ? 0.08f : 0.35f) * dt);
@@ -793,7 +804,8 @@ public partial class Missile : Node3D
             foreach (var sh in Ship.All)
             {
                 if (sh == null || !IsInstanceValid(sh) || !sh.IsInsideTree() || sh.Sunk) continue;
-                if (sh == LauncherShip && Flown < 150f) continue;   // safe clearance off own launcher
+                if (sh == LauncherShip && Flown < 250f) continue;   // safe clearance off own launcher
+                if (Flown < 250f && sh.Side == LaunchSide) continue; // warhead arming safety off friendly formation
                 if (pos.DistanceSquaredTo(sh.GlobalPosition) > (sh.Length + 60f) * (sh.Length + 60f)) continue;
                 Transform3D inv = sh.GlobalTransform.AffineInverse();
                 float hb = sh.Beam * 0.5f, hl = sh.Length * 0.5f;
