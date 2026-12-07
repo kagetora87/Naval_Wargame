@@ -191,3 +191,10 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-06 | Model Type 054B Jiangkai III | PC capture r2 + FPS (--fps-type054b; on/off within noise at close, RTS, far) | 4 |
 | 2026-12-06 | Model Type 054B Jiangkai III | Critic pass 2 (Fable: passes the bar; 3 polish items kept) + fixes, gun camera re-aim, rebuild (one AO bake lost to a tool time-out, rerun) | 38 |
 | 2026-12-06 | Model Type 054B Jiangkai III | PC capture r3 (gun at 0/45/85 deg), final report page | 7 |
+| 2026-12-06 | Editable hull numbers and names | Fable spec, ship registry, runtime decal painter, class layouts, in-game editor (rename, registry screen, scenario dropdown), baked numbers removed from 3 texgens, self-test | 34 |
+| 2026-12-06 | Editable hull numbers and names | Workflow write-up (docs/workflows/hull-markings.md) | 1 |
+| 2026-12-06 | Editable hull numbers and names | PC capture pc1 via Remote Control (deepseek worktree) | 5 |
+| 2026-12-06 | Editable hull numbers and names | Commit missing ui/missions files to main (Takeru typed merge) | 4 |
+| 2026-12-06 | Editable hull numbers and names | Critic pass 1 (Fable) + fixes, PC capture pc2-pc3 | 6 |
+| 2026-12-06 | Editable hull numbers and names | Critic pass 2 (Fable) + fixes, PC capture pc4-pc5 | 6 |
+| 2026-12-06 | Editable hull numbers and names | Starboard lean: probe render, measured decal frames, marks laid on the plating, self-test lean/mirror checks, PC pc6-pc7 | 13 |
