@@ -115,3 +115,28 @@ with these changes that later ships should copy:
 - **Mesh nets.** Keep the alpha cover of a net texture around 25% so the mips stay under the alpha-scissor
   threshold; a dense grid turns into a solid black wall at range.
 
+
+## Third ship: Type 054B Jiangkai III (tools/blender/type054b)
+
+Same pipeline as the DDG; `jklib.py` is the DDG library with a station table for a flared, knuckled frigate hull.
+Run: `BLENDER="python3 ../bpy_cli.py" ./build.sh` (texgen + AO 4096/16 about 15 minutes in the cloud).
+Game: `-- --type054b`, `-- --capture-type054b <tag>` (SHOTS=a..m; m = gun cradle at three elevations),
+`-- --fps-type054b`. Mount files in `ships/mounts/type054b/`.
+
+- **Generic covers and sliding doors.** Any node `X_Cover_*` is a hinged cover about its local X, opening by
+  its glTF extras `open_deg` (fallback 110); `X_Slide_*` slides along its local X by extras `slide_m`. Both join
+  deploy group `X`, so `SetDeploy("VLS"|"Hangar"|"BoatBay"|...)` needs no per-ship code. Set the extras as
+  custom properties in Blender (`ob["open_deg"] = 90`).
+- **Gun cradles (lesson from Takeru, also open on the DDG and LCS).** A barrel must never be glued to the
+  gunhouse face. Build: a slot down the front face and back over the roof, cut into the shield's loft rings
+  (a notch whose depth collapses to zero behind the slot, then weld), bearing housings on the slot cheeks,
+  and an `_Elev` holding a trunnion drum, cradle body, recuperator, rounded mantlet and barrel, pivoting
+  on the trunnion axis. Size the slot from the cradle's swept envelope at min and max elevation.
+- **In-mount sweep.** `sweep_check.py` now also swings every `_Elev` through its whole range against its
+  own `_Train` and the train's other children (the ship-wide sweep skips those). It caught an HHQ-10 carriage
+  clash above 13 degrees on its first run.
+- **Embarked helicopter.** `Helicopter.ResolveHostDeckGeometry` picks the hangar and spot by model path;
+  a new class needs its own branch, or the helo parks at another ship's deck coordinates (here on the roof).
+- **Capture camera.** `RtsCamera` eases `Focus.Y` back to 0 within a few frames, so close-ups of raised
+  parts must be framed from above (pitch -30 or steeper), not level with the part.
+- **Pale paint.** Sunlit greys above about 165 sRGB clip in game; 158,162,164 reads as the pale 054B grey.

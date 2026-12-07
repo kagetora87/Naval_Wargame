@@ -37,6 +37,8 @@ public partial class OceanTest : Node3D
     /// (everything but the LCS 2, the big deck and the amphib).</summary>
     private static readonly HashSet<int> Ddg51Slots = new() { 0, 1, 3, 6, 7 };
     private bool _ddg51;
+    /// <summary>--type054b / --capture-type054b / --fps-type054b: ship 0 becomes the Type 054B (Jiangkai III) model.</summary>
+    private bool _type054b;
 
     private enum AppMode
     {
@@ -118,6 +120,7 @@ public partial class OceanTest : Node3D
 
         string[] args = OS.GetCmdlineUserArgs();
         _ddg51 = args.Any(a => a == "--ddg51" || a == "--capture-ddg51" || a == "--fps-ddg51");
+        _type054b = args.Any(a => a == "--type054b" || a == "--capture-type054b" || a == "--fps-type054b");
         bool captureTheaterUi = args.Contains("--capture") && args.Contains("theater_moc_ui");
         bool captureAirWingUi = args.Contains("--capture") && args.Contains("air_wing_ato_ui");
         bool captureOpordUi = args.Contains("--capture") && args.Contains("opord_briefing_ui");
@@ -202,6 +205,16 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunLcs2Fps(); }).CallDeferred();
+        }
+        else if (args.Contains("--fps-type054b"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunLcs2Fps(Ddg51Index, "type054b"); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-type054b"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunType054bCapture(); }).CallDeferred();
         }
         else if (args.Contains("--fps-ddg51"))
         {
@@ -776,6 +789,59 @@ public partial class OceanTest : Node3D
         // Takeru's DDG-81 model renders: starboard stern quarter (ref6) and high starboard overhead (ref9)
         if (Want("n")) await Shot($"{tag}_n_ref6_sternquarter_stbd", C() - f * 15f + Vector3.Up * 10f, YawTo(f * 0.75f - r * 0.6f), 170f, -24f);
         if (Want("o")) await Shot($"{tag}_o_ref9_overhead_stbd", C() - f * 8f + Vector3.Up * 6f, YawTo(-r), 200f, -42f);
+        GameQuit.Request(GetTree());
+    }
+
+    /// <summary>Type 054B look shots (tools/blender/type054b): Takeru's reference angles (ref1 starboard bow quarter,
+    /// ref2 port stern quarter, ref4 high starboard overhead), RTS heights, far LOD, close-ups, then every mount
+    /// trained, VLS lids, hangar, boat bay, torpedo and VDS doors open. SHOTS=abc picks shots; the last argument is the tag.</summary>
+    private async Task RunType054bCapture()
+    {
+        await WaitFrames(30);
+        string[] args = OS.GetCmdlineUserArgs();
+        string tag = args.Length > 1 ? args[^1] : "t1";
+        string only = System.Environment.GetEnvironmentVariable("SHOTS") ?? "";
+        bool Want(string k) => only == "" || only.Contains(k);
+        Ship s = _ships[Ddg51Index];
+        ModelRig rig = s.Rig;
+        foreach (var m in rig.Mounts.Values) GD.Print($"mount {m.Name}: train={(m.Train != null)} elev={(m.Elev != null)}");
+        foreach (var g in rig.DeployGroups) GD.Print($"deploy group {g}");
+        Vector3 f = s.Forward, r = f.Cross(Vector3.Up).Normalized();
+        Vector3 C() => s.GlobalPosition;
+        if (Want("a")) await Shot($"{tag}_a_ref1_bowquarter", C() + f * 5f + Vector3.Up * 8f, YawTo(-f * 0.8f - r), 190f, -16f);
+        if (Want("b")) await Shot($"{tag}_b_ref2_sternquarter", C() - f * 35f + Vector3.Up * 8f, YawTo(f * 0.9f + r * 0.5f), 150f, -16f);
+        if (Want("c")) await Shot($"{tag}_c_ref4_overhead", C(), YawTo(-f * 0.85f - r * 0.6f), 210f, -36f);
+        if (Want("d")) await Shot($"{tag}_d_rts300", C(), YawTo(-f - r * 0.8f), 420f);
+        if (Want("e")) await Shot($"{tag}_e_rts600", C(), YawTo(f * 0.4f - r), 800f);
+        if (Want("f")) await Shot($"{tag}_f_top", C(), YawTo(-f), 320f, -86f);
+        if (Want("g")) await Shot($"{tag}_g_far", C(), YawTo(-f - r * 0.8f), 2300f);
+        if (Want("h")) await Shot($"{tag}_h_foredeck", C() + f * 40f + Vector3.Up * 8f, YawTo(-f * 0.7f - r), 45f, -24f);
+        if (Want("i")) await Shot($"{tag}_i_bridge_mast", C() + f * 8f + Vector3.Up * 18f, YawTo(-f * 0.5f - r), 55f, -10f);
+        if (Want("j")) await Shot($"{tag}_j_well_stack", C() - f * 15f + Vector3.Up * 10f, YawTo(-r * 0.9f + f * 0.3f), 50f, -30f);
+        if (Want("k")) await Shot($"{tag}_k_hangar", C() - f * 55f + Vector3.Up * 8f, YawTo(f + r * 0.3f), 40f, -16f);
+        if (Want("l"))
+        {
+            rig.SetMount("Gun100", 0.1f, 0.4f, true); rig.SetMount("CIWS", 0.9f, 0.5f, true); rig.SetMount("HHQ10", 0.12f, 0.4f, true);
+            rig.SetMount("Decoy_S", 0.05f, 1f, true); rig.SetMount("Decoy_P", 0.95f, 1f, true); rig.SetMount("Director_Fwd", 0.08f, 0.3f, true);
+            rig.SetMount("CIWS_Radar", 0f, 0.5f, true); rig.SetMount("CIWS_EO", 0f, 0.5f, true);
+            foreach (var g in new[] { "VLS", "Hangar", "BoatBay", "Torpedo", "VDS" }) rig.SetDeploy(g, 1f, true);
+            await Shot($"{tag}_l_trained_open", C() + f * 10f + Vector3.Up * 8f, YawTo(-f * 0.5f - r), 160f, -26f);
+            await Shot($"{tag}_l2_vls_open", C() + f * 39f + Vector3.Up * 7f, YawTo(-f * 0.6f - r * 0.5f), 22f, -40f);
+            await Shot($"{tag}_l3_aft_open", C() - f * 45f + Vector3.Up * 8f, YawTo(f * 0.6f + r), 45f, -20f);
+            foreach (var m in rig.Mounts.Keys) rig.SetMount(m, 0f, 0f, true);
+            foreach (var g in new[] { "VLS", "Hangar", "BoatBay", "Torpedo", "VDS" }) rig.SetDeploy(g, 0f, true);
+        }
+        if (Want("m"))   // 100 mm gun cradle in its slot: level, mid and full elevation (gun train axis at +49 m)
+        {
+            Vector3 g = C() + f * 48f + Vector3.Up * 8.5f;   // RtsCamera eases Focus.Y back to 0, so frame from above
+            for (int k = 0; k < 3; k++)
+            {
+                float e = new[] { 0.035f, 0.55f, 1f }[k];
+                rig.SetMount("Gun100", 0f, e, true);
+                await Shot($"{tag}_m{k}_gun_elev", g, YawTo(f * 0.7f + r * 0.7f), 26f, -28f);   // front quarter, so the slot faces the camera
+            }
+            rig.SetMount("Gun100", 0f, 0f, true);
+        }
         GameQuit.Request(GetTree());
     }
 
@@ -1547,6 +1613,11 @@ public partial class OceanTest : Node3D
             {
                 s.ModelPath = "res://assets/ships/ddg51/ddg51.gltf";
                 s.Length = 155.3f; s.Beam = 20.1f; s.Draft = 6.6f;
+            }
+            if (_type054b && si == Ddg51Index)
+            {
+                s.ModelPath = "res://assets/ships/type054b/type054b.gltf";
+                s.Length = 147f; s.Beam = 17.4f; s.Draft = 5.3f;
             }
             if (si == Lcs2Index)
             {

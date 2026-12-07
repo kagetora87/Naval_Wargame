@@ -7,7 +7,8 @@ namespace NavalWargame.Ships;
 /// Drives an imported ship model generically by node-name convention (see docs/workflows/ship-model-blender.md):
 ///   X_Train   turns about local +Y (train), X_Elev about local +X (elevation), both under mount X;
 ///   X_Rot     spins continuously (radars), rpm from <see cref="SpinRpm"/>;
-///   X_Door_P/S hinged covers, opened by <see cref="SetDeploy"/>;
+///   X_Door_P/S hinged covers, opened by <see cref="SetDeploy"/>; X_Cover_* hinged and X_Slide_* sliding covers
+///   (angle / travel from glTF extras open_deg / slide_m), opened per group by SetDeploy(group, v);
 ///   Exhaust_* emitter points get smoke; LCS2_Far style "*_Far" meshes are the far LOD.
 /// Every control is 0-1: train01 0 = stowed, v turns v*360 deg clockwise seen from above
 /// (blind arcs clamp to the nearest limit); elev01 0 = stowed, 1 = max elevation, negative = depression.
@@ -79,8 +80,11 @@ public partial class ModelRig : Node
         if (up) _stopped.Remove(system); else _stopped.Add(system);
     }
     private readonly List<(Node3D node, float sign)> _doors = new();
-    /// <summary>Hinged launcher cell covers (X_Cover_N): turn about their local X, open = 110 deg outward.</summary>
-    private readonly List<(Node3D node, Basis rest, string group)> _covers = new();
+    /// <summary>Hinged covers (X_Cover_N): turn about their local X; open angle from the node's glTF extras
+    /// "open_deg" (Blender custom property), else 110 deg outward.</summary>
+    private readonly List<(Node3D node, Basis rest, string group, float openDeg)> _covers = new();
+    /// <summary>Sliding doors (X_Slide_N): move along their local X by the extras "slide_m" (metres) when opened.</summary>
+    private readonly List<(Node3D node, Vector3 rest, string group, float metres)> _slides = new();
     /// <summary>Roller doors (X_Roll): origin on the top edge, roll up by shrinking toward it.</summary>
     private readonly List<(Node3D node, string group)> _rolls = new();
     private readonly Dictionary<string, (float cur, float target)> _groups = new();
@@ -96,7 +100,7 @@ public partial class ModelRig : Node
         SetupLods(Model);
         foreach (Node3D e in FindAll(Model, n => n.Name.ToString().StartsWith("Exhaust_")))
             AddSmoke(e);
-        GD.Print($"ModelRig: {Mounts.Count} mounts, {_spinners.Count} spinners, {_doors.Count} doors, {_covers.Count} covers, {_rolls.Count} roller doors, {_smoke.Count} smoke emitters");
+        GD.Print($"ModelRig: {Mounts.Count} mounts, {_spinners.Count} spinners, {_doors.Count} doors, {_covers.Count} covers, {_slides.Count} sliding doors, {_rolls.Count} roller doors, {_smoke.Count} smoke emitters");
     }
 
     // ---------------------------------------------------------------- discovery
@@ -132,12 +136,21 @@ public partial class ModelRig : Node
                     string key = nm[..^4];
                     _spinners.Add((c3, SpinRpm.TryGetValue(key, out float r) ? r : 20f, key));
                 }
-                else if (nm.Contains("_Cover_")) { string g = nm[..nm.IndexOf("_Cover_")]; _covers.Add((c3, c3.Basis, g)); _groups.TryAdd(g, (0f, 0f)); }
+                else if (nm.Contains("_Cover_")) { string g = nm[..nm.IndexOf("_Cover_")]; _covers.Add((c3, c3.Basis, g, Extra(c3, "open_deg", 110f))); _groups.TryAdd(g, (0f, 0f)); }
+                else if (nm.Contains("_Slide_")) { string g = nm[..nm.IndexOf("_Slide_")]; _slides.Add((c3, c3.Position, g, Extra(c3, "slide_m", 1f))); _groups.TryAdd(g, (0f, 0f)); }
                 else if (nm.EndsWith("_Roll")) { string g = nm[..^5]; _rolls.Add((c3, g)); _groups.TryAdd(g, (0f, 0f)); }
                 else if (nm.Contains("_Door_")) _doors.Add((c3, nm.EndsWith("_P") ? 1f : -1f));   // hinge on the outboard edge, open up and out
             }
             Scan(c);
         }
+    }
+
+    /// <summary>A number from the node's glTF extras (Blender custom properties), imported as the "extras" metadata.</summary>
+    private static float Extra(Node n, string key, float fallback)
+    {
+        if (n.HasMeta("extras") && n.GetMeta("extras").AsGodotDictionary() is { } d && d.ContainsKey(key))
+            return (float)d[key].AsDouble();
+        return fallback;
     }
 
     private Mount GetMount(string name)
@@ -210,8 +223,10 @@ public partial class ModelRig : Node
 
     private void ApplyGroups()
     {
-        foreach (var (n, rest, g) in _covers)
-            n.Basis = rest * new Basis(Vector3.Right, Mathf.DegToRad(110f * _groups[g].cur));
+        foreach (var (n, rest, g, deg) in _covers)
+            n.Basis = rest * new Basis(Vector3.Right, Mathf.DegToRad(deg * _groups[g].cur));
+        foreach (var (n, rest, g, metres) in _slides)
+            n.Position = rest + n.Basis.X * (metres * _groups[g].cur);
         foreach (var (n, g) in _rolls)
             n.Scale = new Vector3(1f, Mathf.Max(0.04f, 1f - _groups[g].cur), 1f);
     }

@@ -219,6 +219,13 @@ public partial class Helicopter : Node3D
             _spotLocal = new Vector3(0f, 3.70f, 63.0f);
             _doorName = HangarBay == 0 ? "Hangar_Door_P" : "Hangar_Door_S";
         }
+        else if (mp.Contains("type054b", StringComparison.OrdinalIgnoreCase))
+        {
+            // Type 054B: one centreline hangar (floor Z 5.16, Y -47..-31) and the flight deck circle at Y -61
+            _hangarLocal = new Vector3(0f, 5.16f, 40.0f);
+            _spotLocal = new Vector3(0f, 5.11f, 61.0f);
+            _doorName = "Hangar";
+        }
         else // LCS-2 Independence default
         {
             float bx = HangarBay == 0 ? -5.0f : 2.5f;

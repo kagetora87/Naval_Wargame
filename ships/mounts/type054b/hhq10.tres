@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 054B · HHQ-10 launcher (stows aft)"
+MountName = "HHQ10"
+TrainMin = -160.0
+TrainMax = 160.0
+StowYaw = 180.0
+TrainSpeed = 60.0
+ElevMin = -5.0
+ElevMax = 80.0
+ElevSpeed = 50.0
