@@ -197,14 +197,20 @@ st.box((0.0, -128.7, 13.25), (10.2, 0.4, 0.3), "M_Hull")                     # c
 for k in range(11):
     st.box((-5.0 + k, -128.62, 13.0), (0.08, 0.3, 0.3), "M_Hull")
 # upper gallery balcony (Z 17.1): port part 2.5 m deep, centre/starboard part 4 m deep; knees underneath
-gal = [(-7.0, YB + 0.02), (-7.0, -125.5), (-3.6, -125.5), (-3.6, -127.0), (7.1, -127.0), (7.1, YB + 0.02)]
+ESSM_C, BUMP_R = (0.0, -126.8), 1.25          # aft ESSM sits on a rounded bump of the balcony, clear of the deck overhang
+_a0 = math.asin((-127.0 - ESSM_C[1]) / BUMP_R)   # angle where the bump meets the straight edge at Y -127
+bump = [(ESSM_C[0] + BUMP_R * math.cos(t), ESSM_C[1] + BUMP_R * math.sin(t)) for t in np.linspace(_a0, -math.pi - _a0, 17)]
+gal = [(-7.0, YB + 0.02), (-7.0, -125.5), (-3.6, -125.5), (-3.6, -127.0)] + bump[::-1] + [(7.1, -127.0), (7.1, YB + 0.02)]
 st.rings([[(x, y, ZG - 0.35) for x, y in reversed(gal)], [(x, y, ZG) for x, y in reversed(gal)]], "M_Hull")
-st.box((1.75, -127.0, ZG - 0.55), (10.7, 0.06, 0.4), "M_Hull")                 # fascia
+st.rings([[(ESSM_C[0] + r * math.cos(t), ESSM_C[1] + r * math.sin(t), ZG + h) for t in np.linspace(_a0, -math.pi - _a0, 17)]
+          for r, h in ((BUMP_R - 0.12, 0.0), (BUMP_R - 0.12, 0.12), (BUMP_R + 0.03, 0.12), (BUMP_R + 0.03, -0.38))], "M_Hull", closed=False)   # toe coaming + bump fascia
+for x0, x1 in ((-3.6, -1.23), (1.23, 7.1)):                                  # fascia (straight edges)
+    st.box(((x0 + x1) / 2, -127.0, ZG - 0.55), (x1 - x0, 0.06, 0.4), "M_Hull")
 for x in (-6.0, -2.2, 1.8, 5.6):              # clear of the doors and lockers below
     yo = -125.3 if x < -3.6 else -126.8
     st.rings([[(x - 0.06, YB, ZG - 0.35), (x - 0.06, yo, ZG - 0.35), (x - 0.06, YB, ZG - 2.2)],
               [(x + 0.06, YB, ZG - 0.35), (x + 0.06, yo, ZG - 0.35), (x + 0.06, YB, ZG - 2.2)]], "M_Hull")
-st.lathe([(1.2, 0.0), (1.2, 0.3), (0.0, 0.3)], (0.0, -125.8, ZG), "M_Hull", seg=24)   # ESSM plinth
+st.lathe([(1.0, -0.02), (1.0, 0.3), (0.0, 0.3)], (ESSM_C[0], ESSM_C[1], ZG), "M_Hull", seg=24)   # ESSM plinth (module flange r 0.95)
 st.box((7.6, (YB - 124.0) / 2, ZG - 0.175), (1.0, YB + 124.0 + 0.02, 0.35), "M_Hull")   # ladder landing, starboard end
 # equipment house on the port end of the gallery (joins the RAM sponson)
 st.box((-8.65, -124.5, ZG + 1.15), (3.3, 3.0, 2.3), "M_Super", bevel=0.12)

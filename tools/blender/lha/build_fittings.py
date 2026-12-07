@@ -11,6 +11,11 @@ from mathutils import Vector, Matrix
 from lhalib import (Part, empty, fine, rail, rotm, round_rect, hull_hb, ELEV_S_Y, ELEV_P_Y, ELEV_X0, ELEV_X1, Z_FD, HANGAR_Z)
 
 ROOT = bpy.data.objects["LHA"]
+# RAM, ESSM, Phalanx and Mk 38 are swappable mount modules (tools/blender/mounts, docs/workflows/mount-modules.md):
+# this file only places their sockets (yaw = stowed heading, so the mount files carry StowYaw 0)
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "mounts"))
+from mountlib import socket
 
 
 def mount(name, base, parent=ROOT):
@@ -26,108 +31,7 @@ def cover(name, pivot, parent, yaw, open_deg):
     return e
 
 
-# ================================================================== RAM Mk 49 (21 cells)
-def ram(name, base):
-    bx, by, bz = base
-    mount(name, base)
-    t = Part(name + "_Train")
-    t.lathe([(0.8, 0.0), (0.8, 0.35), (0.62, 0.45), (0.55, 1.0), (0.0, 1.0)], base, "M_Fit", seg=24)
-    for s in (-1, 1):
-        t.box((bx + s * 0.88, by, bz + 1.3), (0.22, 0.9, 1.8), "M_Fit", bevel=0.06)      # trunnion cheeks seated on the base shoulder
-    t.box((bx, by - 0.75, bz + 1.0), (1.2, 0.5, 0.6), "M_FitDark", bevel=0.06)            # cable drum / electronics
-    tob = t.build(parent=bpy.data.objects[name], pivot=base)
-    e = Part(name + "_Elev")
-    pz = bz + 1.9
-    e.box((bx, by + 0.3, pz), (1.4, 3.0, 1.5), "M_Fit", bevel=0.18)
-    e.cyl((bx - 0.82, by, pz), (bx + 0.82, by, pz), 0.18, "M_Fit", seg=12)                 # trunnion
-    for k in range(4):                                                                      # ribs
-        e.box((bx, by - 0.8 + 0.6 * k, pz), (1.46, 0.08, 1.56), "M_Fit")
-    rows = (3, 4, 5, 4, 3, 2)
-    fy = by + 1.8
-    for r, n in enumerate(rows):
-        z = pz + 0.55 - r * 0.22
-        for k in range(n):
-            x = bx + (k - (n - 1) / 2) * 0.24
-            e.cyl((x, fy - 0.02, z), (x, fy + 0.03, z), 0.1, "M_Fit", seg=10)
-            e.cyl((x, fy + 0.03, z), (x, fy + 0.035, z), 0.075, "M_FitDark", seg=10)
-    eob = e.build(parent=tob, pivot=(bx, by, pz))
-    empty(name + "_Muzzle", (bx, fy, pz), eob)
-
-
-# ================================================================== ESSM Mk 29 (2 x 4 cells)
-def essm(name, base, ph=2.4):
-    bx, by, bz = base
-    mount(name, base)
-    t = Part(name + "_Train")
-    t.lathe([(1.1, 0.0), (1.1, 0.3), (0.95, 0.35), (0.7, 0.45), (0.0, 0.45)], base, "M_Fit", seg=28)
-    t.box((bx, by - 0.1, bz + (ph - 0.9) / 2 + 0.4), (0.8, 1.0, ph - 0.9), "M_Fit", bevel=0.12)                  # carriage
-    tob = t.build(parent=bpy.data.objects[name], pivot=base)
-    e = Part(name + "_Elev")
-    pz = bz + ph
-    e.cyl((bx - 0.8, by, pz), (bx + 0.8, by, pz), 0.2, "M_Fit", seg=12)
-    muzzles = []
-    for s in (-1, 1):
-        cx = bx + s * 1.35
-        e.box((cx, by + 0.3, pz), (1.3, 3.9, 1.3), "M_Fit", bevel=0.06)
-        for gy in (-0.9, 0.5):                                       # stiffening bands
-            e.box((cx, by + gy, pz), (1.36, 0.12, 1.36), "M_Fit")
-        for i in (-1, 1):
-            for j in (-1, 1):
-                x = cx + i * 0.31; z = pz + j * 0.31
-                e.box((x, by + 2.27, z), (0.56, 0.04, 0.56), "M_Fit")
-                e.cyl((x, by + 2.29, z), (x, by + 2.31, z), 0.2, "M_Red", seg=14)
-                e.cyl((x, by + 2.31, z), (x, by + 2.32, z), 0.15, "M_White", seg=14)
-                muzzles.append((x, by + 2.3, z))
-    eob = e.build(parent=tob, pivot=(bx, by, pz))
-    for k, m in enumerate(muzzles):
-        empty("%s_Muzzle_%d" % (name, k + 1), m, eob)
-
-
-# ================================================================== Phalanx 1B
-def ciws(name, base):
-    bx, by, bz = base
-    mount(name, base)
-    t = Part(name + "_Train")
-    t.box((bx, by, bz + 0.45), (1.8, 1.8, 0.9), "M_Fit", bevel=0.15)                        # barbette
-    t.lathe([(0.75, 0.9), (0.62, 1.0), (0.62, 1.2), (0.0, 1.2)], (bx, by, 0) if False else (bx, by, bz), "M_Fit", seg=20)
-    for s in (-1, 1):
-        t.box((bx + s * 0.62, by, bz + 1.85), (0.16, 0.8, 1.4), "M_Fit", bevel=0.05)
-    t.box((bx - 0.55, by + 0.25, bz + 1.4), (0.4, 0.6, 0.5), "M_Fit", bevel=0.05)
-    tob = t.build(parent=bpy.data.objects[name], pivot=base)
-    e = Part(name + "_Elev")
-    pz = bz + 2.2
-    e.dome((bx, by - 0.15, pz + 0.55), 0.52, 0.85, "M_Radome", skirt=1.35, seg=24)
-    e.box((bx, by - 0.2, pz - 0.95), (0.9, 1.3, 0.55), "M_Radome", bevel=0.12)
-    e.cyl((bx, by + 0.2, pz - 0.35), (bx, by + 1.55, pz - 0.35), 0.17, "M_Fit", r1=0.15, seg=12)
-    for k in range(6):
-        a = 2 * math.pi * k / 6
-        e.cyl((bx + 0.07 * math.cos(a), by + 1.5, pz - 0.35 + 0.07 * math.sin(a)), (bx + 0.07 * math.cos(a), by + 1.8, pz - 0.35 + 0.07 * math.sin(a)), 0.022, "M_Black", seg=5)
-    e.box((bx - 0.6, by + 0.35, pz - 0.2), (0.24, 0.45, 0.32), "M_FitDark", bevel=0.03)
-    eob = e.build(parent=tob, pivot=(bx, by, pz))
-    empty(name + "_Muzzle", (bx, by + 1.8, pz - 0.35), eob)
-
-
-# ================================================================== Mk 38 Mod 2 and twin .50
-def mk38(name, base):
-    bx, by, bz = base
-    mount(name, base)
-    t = Part(name + "_Train")
-    t.lathe([(0.55, 0.0), (0.55, 0.12), (0.3, 0.2), (0.3, 1.05), (0.0, 1.05)], base, "M_Fit", seg=14)
-    for s in (-1, 1):
-        t.box((bx + s * 0.42, by, bz + 1.3), (0.1, 0.5, 0.6), "M_Fit")
-    tob = t.build(parent=bpy.data.objects[name], pivot=base)
-    e = Part(name + "_Elev")
-    pz = bz + 1.35
-    e.box((bx, by - 0.1, pz), (0.75, 1.3, 0.55), "M_Fit", bevel=0.1)
-    e.cyl((bx, by + 0.6, pz), (bx, by + 2.6, pz), 0.045, "M_Black", seg=8)
-    e.cyl((bx, by + 0.4, pz), (bx, by + 1.1, pz), 0.08, "M_Fit", seg=8)
-    e.cyl((bx, by + 2.45, pz), (bx, by + 2.65, pz), 0.07, "M_Black", seg=8)
-    e.box((bx + 0.5, by - 0.2, pz - 0.05), (0.3, 0.6, 0.4), "M_FitDark", bevel=0.05)
-    e.dome((bx - 0.45, by + 0.15, pz + 0.25), 0.18, 0.18, "M_FitDark", skirt=0.12, seg=12)
-    eob = e.build(parent=tob, pivot=(bx, by, pz))
-    empty(name + "_Muzzle", (bx, by + 2.65, pz), eob)
-
-
+# ================================================================== twin .50 cal
 def mg(name, base):
     bx, by, bz = base
     mount(name, base)
@@ -149,22 +53,22 @@ def mg(name, base):
 
 # ---- forward weapons house roof (Z 24): RAM forward-most, then ESSM between blast plates (ref9, stern spec 2);
 # CIWS on the pilot house roof
-ram("RAM_Fwd", (12.2, 30.9, 24.0))
-essm("ESSM_Fwd", (13.5, 22.66, 24.0))
-ciws("CIWS_Fwd", (10.6, 5.2, 33.75))
+socket("RAM_Fwd", (12.2, 30.9, 24.0), "ram", yaw=0, parent=ROOT)
+socket("ESSM_Fwd", (13.5, 22.66, 24.0), "essm", yaw=0, parent=ROOT)
+socket("CIWS_Fwd", (10.6, 5.2, 33.75), "ciws", yaw=0, parent=ROOT)
 # ---- stern (lha_stern_spec 2): ESSM on the gallery balcony plinth, RAM on the port-quarter sponson, CIWS at the
 # starboard bulwark notch of the open fantail, Mk 38s on the fantail
-essm("ESSM_Aft", (0.0, -125.8, 17.4), ph=1.9)       # 0.3 m clear of the deck edge when trained abeam
-ram("RAM_Aft", (-14.5, -125.55, 17.1))   # 2.27 m from the aft bulwark: RAM module swing 2.14 m
-ciws("CIWS_Aft", (11.8, -127.2, 14.0))
-mk38("Mk38_Aft_C", (0.0, -127.6, 14.0))
-mk38("Mk38_Aft_S", (6.0, -127.6, 14.0))
+socket("ESSM_Aft", (0.0, -126.8, 17.4), "essm", yaw=180, parent=ROOT)       # on the balcony bump: clear of the deck overhang at any train/elevation
+socket("RAM_Aft", (-14.5, -125.65, 17.1), "ram", yaw=-90, parent=ROOT)   # RAM module swing 2.14 m: aft bulwark 2.17 m, deck lip clear
+socket("CIWS_Aft", (11.8, -127.2, 14.0), "ciws", yaw=135, parent=ROOT)
+socket("Mk38_Aft_C", (0.0, -127.2, 14.0), "mk38", yaw=180, parent=ROOT)
+socket("Mk38_Aft_S", (6.0, -127.6, 14.0), "mk38", yaw=145, parent=ROOT)
 # port bow Mk 38 on a widened catwalk platform
 pp = Part("Mk38_Fwd_Platform")
 pp.prism(round_rect(-21.6, -18.0, 93.6, 98.4, 0.8), 18.25, 18.55, "M_Hull")
 pp.rings([[(-18.0, 93.8, 18.25), (-21.4, 93.8, 18.25), (-18.0, 93.8, 16.4)], [(-18.0, 98.2, 18.25), (-21.4, 98.2, 18.25), (-18.0, 98.2, 16.4)]], "M_Hull")
 pp.build(parent=ROOT)
-mk38("Mk38_Fwd_P", (-20.0, 96.0, 18.55))
+socket("Mk38_Fwd_P", (-20.0, 96.0, 18.55), "mk38", yaw=-85, parent=ROOT)
 # twin .50 cal mounts on catwalk platforms (built facing the bow; StowYaw turns them outboard)
 for i, (x, y, z) in enumerate(((-19.1, 116.0, 18.55), (19.1, 116.0, 18.55), (-19.1, 40.0, 18.55), (19.1, 70.0, 18.55),
                                (-19.1, -76.0, 18.55), (19.1, -100.0, 18.55), (-5.0, -124.6, 17.1))):
@@ -360,7 +264,10 @@ ZF, ZG = 14.0, 17.1
 for x0, x1 in ((-12.9, -10.6), (-5.1, 5.1)):
     rail(fr, [(x0 + 0.06, -128.4, ZF), (x1 - 0.06, -128.4, ZF)], h=1.05, spacing=1.2)
 rail(fr, [(10.4, -129.0, ZF), (13.1, -129.0, ZF)], h=0.9, spacing=1.0)            # CIWS notch
-rail(fr, [(-7.0, -123.1, ZG), (-7.0, -125.4, ZG), (-3.6, -125.4, ZG), (-3.6, -126.9, ZG), (7.0, -126.9, ZG), (7.0, -124.8, ZG)], h=1.0, spacing=1.5)
+# gallery rail stops 2.6 m either side of the aft ESSM (its boxes sweep down to 0.18 m above the base at +85 deg);
+# the launcher bump between carries a toe coaming only
+rail(fr, [(-7.0, -123.1, ZG), (-7.0, -125.4, ZG), (-3.6, -125.4, ZG), (-3.6, -126.9, ZG), (-2.6, -126.9, ZG)], h=1.0, spacing=1.5)
+rail(fr, [(2.6, -126.9, ZG), (7.0, -126.9, ZG), (7.0, -124.8, ZG)], h=1.0, spacing=1.5)
 rail(fr, [(-14.6, -127.9, ZG), (-20.4, -127.9, ZG), (-20.4, -123.1, ZG), (-17.5, -123.1, ZG)], h=1.05, spacing=1.5)   # RAM sponson
 rail(fr, [(17.9, -123.0, 17.0), (17.9, -117.1, 17.0)], h=1.05, spacing=1.5)          # starboard quarter sponson
 fine(fr.build(parent=ROOT))

@@ -18,6 +18,8 @@ YS, YB, L, ZT, ZB = -128.5, 128.5, 257.0, 20.0, -8.0
 
 for o in [o for o in bpy.data.objects if o.type in ('CAMERA', 'LIGHT')]:
     bpy.data.objects.remove(o)
+for o in [o for o in bpy.data.objects if o.get("module_preview")]:   # mount modules are fitted in game at the Socket_* empties
+    bpy.data.objects.remove(o, do_unlink=True)
 
 def tinted(name, rgb, rough, metal=0.0):
     src = bpy.data.images.load(os.path.join(TEX, "paintfit_albedo.png"))
