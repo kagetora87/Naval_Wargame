@@ -232,3 +232,5 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | PC capture pcm4 + pull | 9 |
 | 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | CIWS critic pass 2 (Fable, close) + fixes | 3 |
 | 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Final PC captures pcm5 + DDG FPS (on/off within noise), FLIR hood fix + pcm6, workflow doc, report page | 20 |
+| 2026-12-07 | Model LHA America class | Swap to mount modules: merge apqaq1 (ModelRig conflict), sockets for 9 mounts, clearances for real-size modules (aft ESSM bump, RAM/Mk38 nudges, CIWS elev), sweep/geom clean, bake, capture shots q/r | 75 |
+| 2026-12-07 | Model LHA America class | PC capture r10 + report update | 10 |
