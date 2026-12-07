@@ -402,5 +402,5 @@ OPEN_HW, OPEN_TOP = 5.75, 16.9         # side opening half width, head height
 # island port-face emblem panel (ref10, Takeru's photo): winged crossed anchors + "BEWARE OF JET BLAST AND ROTORS",
 # forward of the island hull number (numeral centred at Y -5.5). Texture tools/blender/lha/emblem_src.png.
 EMB_X = 8.47
-EMB_Y0, EMB_Y1 = -17.2, -9.5   # forward of (reader's left of) the numeral at station -21.5, clear of SLQ-32
-EMB_Z0, EMB_Z1 = 23.05, 27.9
+EMB_Y0, EMB_Y1 = -18.9, -6.9   # forward of (reader's left of) the numeral at station -21.5, clear of SLQ-32; 12 m as on LHA-6
+EMB_Z0, EMB_Z1 = 22.8, 28.05   # between the two port pipe runs (22.55, 28.15)

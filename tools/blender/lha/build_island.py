@@ -262,7 +262,7 @@ door(9.5, 16.0, Z_FD, -1); door(10.0, -44.0, Z_FD, -1)
 for y in (-31.0, -8.0, 1.0):                                                   # lockers / fire stations on the port face
     dt.box((8.3, y, Z_FD + 0.75), (0.4, 1.4, 1.5), "M_Super", bevel=0.05)
     dt.box((8.09, y, Z_FD + 1.2), (0.03, 0.5, 0.35), "M_Red")
-for y in (-38.2, -7.0, 7.6):                                                  # vertical cable / pipe runs
+for y in (-38.2, -4.6, 7.6):                                                  # vertical cable / pipe runs
     for dy in (0.0, 0.25):
         dt.cyl((8.45, y + dy, Z_FD), (8.45, y + dy, 28.45), 0.06, "M_Super", seg=6, cap0=False, cap1=False)
 dt.box((9.48, 20.0, 21.6), (0.06, 4.2, 3.2), "M_FitDark")                     # roller-door recess, forward house
