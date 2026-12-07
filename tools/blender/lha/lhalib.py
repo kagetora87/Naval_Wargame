@@ -57,7 +57,9 @@ Z_TOP = 19.0            # hull top (inside the flight deck slab, whose underside
 Z_FD = 20.0             # flight deck top
 Z_HD = 10.5             # hangar deck
 FD_HW = 18.0            # flight deck half width
-Y_FD0, Y_FD1 = -128.5, 128.5
+Y_FD0, Y_FD1 = -128.5, 128.5   # flight-deck texture span (UVs); the slab itself ends at Y_FD_AFT
+Y_FD_AFT, FD_CHAMF = -123.5, 4.5   # stern spec 1.2: deck aft edge trimmed 5 m (staircase stern), 45 deg corners 4.5 m
+Z_FAN, Z_GAL, Y_BHD = 14.0, 17.1, -123.0   # stern spec: fantail deck, upper gallery deck, stern bulkhead
 
 
 def stem_z(y):

@@ -147,16 +147,18 @@ def mg(name, base):
     empty(name + "_Muzzle", (bx, by + 1.45, pz), eob)
 
 
-# ---- forward weapons house roof (Z 24): ESSM at the front, RAM behind it (ref9); CIWS on the pilot house roof
-essm("ESSM_Fwd", (13.5, 20.6, 24.0))
-ram("RAM_Fwd", (12.0, 14.8, 24.0))
+# ---- forward weapons house roof (Z 24): RAM forward-most, then ESSM between blast plates (ref9, stern spec 2);
+# CIWS on the pilot house roof
+ram("RAM_Fwd", (12.0, 20.6, 24.0))
+essm("ESSM_Fwd", (13.5, 14.8, 24.0))
 ciws("CIWS_Fwd", (10.6, 5.2, 33.75))
-# ---- stern: ESSM on the upper gallery, RAM on the port-quarter sponson, CIWS + two Mk 38 on the fantail
-essm("ESSM_Aft", (-1.0, -123.8, 15.5), ph=1.6)
-ram("RAM_Aft", (-19.8, -121.5, 15.0))
-ciws("CIWS_Aft", (11.6, -125.9, 11.5))
-mk38("Mk38_Aft_C", (0.0, -128.6, 11.51))
-mk38("Mk38_Aft_S", (6.6, -127.0, 11.5))
+# ---- stern (lha_stern_spec 2): ESSM on the gallery balcony plinth, RAM on the port-quarter sponson, CIWS at the
+# starboard bulwark notch of the open fantail, Mk 38s on the fantail
+essm("ESSM_Aft", (0.0, -125.8, 17.4), ph=1.9)       # 0.3 m clear of the deck edge when trained abeam
+ram("RAM_Aft", (-14.5, -126.0, 17.1))
+ciws("CIWS_Aft", (11.8, -127.2, 14.0))
+mk38("Mk38_Aft_C", (0.0, -127.6, 14.0))
+mk38("Mk38_Aft_S", (6.0, -127.6, 14.0))
 # port bow Mk 38 on a widened catwalk platform
 pp = Part("Mk38_Fwd_Platform")
 pp.prism(round_rect(-21.6, -18.0, 93.6, 98.4, 0.8), 18.25, 18.55, "M_Hull")
@@ -165,7 +167,7 @@ pp.build(parent=ROOT)
 mk38("Mk38_Fwd_P", (-20.0, 96.0, 18.55))
 # twin .50 cal mounts on catwalk platforms (built facing the bow; StowYaw turns them outboard)
 for i, (x, y, z) in enumerate(((-19.1, 116.0, 18.55), (19.1, 116.0, 18.55), (-19.1, 40.0, 18.55), (19.1, 70.0, 18.55),
-                               (-19.1, -76.0, 18.55), (19.1, -100.0, 18.55), (-11.5, -126.8, 11.5))):
+                               (-19.1, -76.0, 18.55), (19.1, -100.0, 18.55), (-5.0, -124.6, 17.1))):
     mg("MG_%d" % (i + 1), (x, y, z))
 
 
@@ -289,7 +291,7 @@ def dome(c, r, drum=0.8):
 
 dome((20.0, 30.25, 15.0), 1.8)                 # Dome_Sponson_S_1
 dome((19.0, 48.0, 16.5), 1.0)                  # Dome_Sponson_S_2
-dome((-20.0, -95.0, 15.5), 2.0)                # Dome_Sponson_P
+dome((-20.0, -95.0, 16.6), 1.8)                # Dome_Sponson_P (stern spec 1.7: top level with the flight deck)
 dome((-20.0, ELEV_P_Y + 10.6, 18.4), 0.8, drum=0.4)   # Dome_Catwalk_P (forward corner of the port elevator)
 dm.box((-20.0, ELEV_P_Y + 10.6, 18.3), (2.4, 2.4, 0.3), "M_Hull")
 dm.build(parent=ROOT)
@@ -338,18 +340,29 @@ for s in (-1, 1):
 an.lathe([(0.0, -0.9), (0.7, -0.6), (0.8, 0.0), (0.7, 0.6), (0.0, 0.9)], (0.0, 124.7, 15.0), "M_Hull", seg=16, axis='Y')
 an.build(parent=ROOT)
 mo = Part("Mooring")
-for (x, y) in ((-12.0, -127.2), (12.0, -127.2), (-14.2, -123.0), (14.2, -123.0), (-4.5, -126.6), (4.5, -126.6)):
-    if abs(x - 11.6) < 2.0 and y < -125:
-        continue
-    mo.box((x, y, 11.55), (0.6, 1.4, 0.1), "M_Fit")
+for (x, y) in ((-13.5, -127.6), (13.5, -126.0), (14.2, -124.2), (-6.5, -124.2)):
+    mo.box((x, y, 14.05), (0.6, 1.4, 0.1), "M_Fit")
     for dy in (-0.4, 0.4):
-        mo.lathe([(0.2, 0.0), (0.2, 0.5), (0.26, 0.55), (0.26, 0.62), (0.0, 0.62)], (x, y + dy, 11.6), "M_Fit", seg=12)
-for x in (-7.0, 3.0):
-    mo.lathe([(0.55, 0.0), (0.55, 0.1), (0.4, 0.2), (0.35, 0.8), (0.45, 0.9), (0.45, 1.0), (0.0, 1.0)], (x, -122.4, 11.5), "M_Fit", seg=18)
+        mo.lathe([(0.2, 0.0), (0.2, 0.5), (0.26, 0.55), (0.26, 0.62), (0.0, 0.62)], (x, y + dy, 14.1), "M_Fit", seg=12)
+for x in (-9.5, 9.6):                                                               # capstans under canvas (ref2)
+    mo.lathe([(0.55, 0.0), (0.55, 0.1), (0.4, 0.2), (0.35, 0.8), (0.45, 0.9), (0.45, 1.0), (0.0, 1.0)], (x, -125.5, 14.0), "M_Fit", seg=18)
+for x in (-14.0, -9.2, 9.2, 14.0):                                                  # oval chocks in the aft bulwark
+    mo.lathe([(0.34, 0.0), (0.34, 0.3), (0.24, 0.3), (0.24, 0.05), (0.0, 0.05)], (x, -128.52, 14.6), "M_Fit", seg=14, axis='Y', yaw=180)
+mo.cyl((-10.1, -128.6, 12.1), (-10.1, -128.6, 15.6), 0.05, "M_Yellow", seg=8)      # stern ladder davit post
+for dx in (-0.25, 0.25):
+    mo.cyl((-10.1 + dx, -128.58, 12.1), (-10.1 + dx, -128.58, 14.0), 0.03, "M_Fit", seg=5)
+for k in range(6):
+    mo.cyl((-10.35, -128.6, 12.3 + 0.3 * k), (-9.85, -128.6, 12.3 + 0.3 * k), 0.02, "M_Fit", seg=4)
+mo.lathe([(0.35, -0.06), (0.35, 0.06), (0.22, 0.06), (0.22, -0.06)], (-2.5, -128.45, 14.9), "M_Orange" if False else "M_Red", seg=14, axis='Y')
 fine(mo.build(parent=ROOT))
 fr = Part("Fantail_Rails")
-rail(fr, [(-15.5, -121.0, 15.5), (-15.5, -126.9, 15.5), (-4.6, -126.9, 15.5)])
-rail(fr, [(3.6, -126.9, 15.5), (8.3, -126.9, 15.5), (8.3, -121.0, 15.5)])
+ZF, ZG = 14.0, 17.1
+for x0, x1 in ((-12.9, -10.6), (-5.1, 5.1)):
+    rail(fr, [(x0 + 0.06, -128.4, ZF), (x1 - 0.06, -128.4, ZF)], h=1.05, spacing=1.2)
+rail(fr, [(10.4, -129.0, ZF), (13.1, -129.0, ZF)], h=0.9, spacing=1.0)            # CIWS notch
+rail(fr, [(-7.0, -123.1, ZG), (-7.0, -125.4, ZG), (-3.6, -125.4, ZG), (-3.6, -126.9, ZG), (7.0, -126.9, ZG), (7.0, -124.8, ZG)], h=1.0, spacing=1.5)
+rail(fr, [(-14.6, -127.9, ZG), (-20.4, -127.9, ZG), (-20.4, -123.1, ZG), (-17.5, -123.1, ZG)], h=1.05, spacing=1.5)   # RAM sponson
+rail(fr, [(17.9, -123.0, 17.0), (17.9, -117.1, 17.0)], h=1.05, spacing=1.5)          # starboard quarter sponson
 fine(fr.build(parent=ROOT))
 
 

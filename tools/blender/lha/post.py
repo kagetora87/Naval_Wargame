@@ -3,7 +3,7 @@
 # boot top); smooth shading with hard edges by angle; small parts renamed Fine_*.
 import bpy, bmesh, math, json
 from mathutils import Vector
-from lhalib import (mat, HANGAR, HANGAR_Z, HANGAR_TOP, HIGHBAY_TOP, HIGHBAY_Y, OPEN_HW, OPEN_TOP, ELEV_S_Y, ELEV_P_Y, Y_STERN)
+from lhalib import (mat, HANGAR, HANGAR_Z, HANGAR_TOP, HIGHBAY_TOP, HIGHBAY_Y, OPEN_HW, OPEN_TOP, ELEV_S_Y, ELEV_P_Y, Y_STERN, Z_FAN, Z_GAL, Y_BHD)
 
 
 def cutter(name, verts_fn):
@@ -41,7 +41,16 @@ RECESS = [(13.6, 17.5, -67.0, -59.5, 10.5, 16.0), (13.6, 17.5, -40.0, -31.0, 10.
 for i, r in enumerate(RECESS):
     box_cut(hull, "recess%d" % i, *r)
 # stern recess above the fantail (galleries under the flight deck overhang)
-box_cut(hull, "stern", -15.55, 15.55, Y_STERN - 1.0, -121.0, 11.45, 19.5)    # floor just under the fantail top
+# stern (lha_stern_spec): everything above the fantail aft of the stern bulkhead goes (full width: the side shells
+# step down to the fantail bulwark); the deck-chamfer corners are cut down to the quarter-sponson / RAM deck level
+box_cut(hull, "stern", -17.5, 17.5, Y_STERN - 3.0, Y_BHD, Z_FAN - 0.02, 20.5)
+box_cut(hull, "corner_s", 15.0, 17.5, Y_BHD - 0.5, -117.0, 16.98, 20.5)
+box_cut(hull, "corner_p", -17.5, -15.0, Y_BHD - 0.5, -119.0, Z_GAL - 0.02, 20.5)
+# lightening holes through the RAM sponson knees (ref3: three per knee)
+kn = bpy.data.objects["Stern_Knees"]
+for y in (-127.3, -123.6):
+    for k, (x0, x1, z0, z1) in enumerate(((-17.6, -16.4, 15.65, 16.35), (-16.9, -16.25, 14.5, 15.3), (-18.8, -18.0, 16.15, 16.55))):
+        box_cut(kn, "knee_hole_%d_%d" % (int(-y * 10), k), x0, x1, y - 0.3, y + 0.3, z0, z1)
 
 
 def assign(ob, rule):
@@ -78,16 +87,18 @@ def hull_rule(f, cur):
     for r in RECESS:
         if in_box(c, r[0] if r[0] > 0 else r[0], r[1], r[2], r[3], r[4], r[5]) and abs(c.x) < 16.1:
             return "M_Interior"
-    if c.y < Y_STERN + 0.05 and n.y < -0.7 and c.z < 11.55:
+    if c.y < Y_STERN + 0.05 and n.y < -0.7 and c.z < Z_FAN - 0.1:
         return "M_Transom"
-    if c.y > Y_STERN - 1.1 and c.y < -120.9 and c.z > 11.45 and c.z < 19.0 and abs(c.x) < 15.6:
-        return "M_Super"                                                  # gallery back walls
-    if c.y < -120.9 and c.z > 11.45 and n.y < -0.7:
-        return "M_Super"          # aft-facing faces outboard of the recess (critic r2: read as red blocks)
+    if c.y < -116.9 and c.z > Z_FAN - 0.1 and n.z > 0.7:
+        return "M_Deck"                                                   # cut floors at the stern corners
+    if c.y < -116.9 and c.z > Z_FAN - 0.1 and (n.y < -0.7 or abs(c.x) > 13.4 and abs(n.x) > 0.7 and abs(c.x) < 17.0):
+        return "M_Super"          # stern bulkhead and corner recess walls (critic r2: aft faces read as red blocks)
     return "M_Hull"
 
 
 assign(hull, hull_rule)
+for nm in ("Stern_Galleries", "Sponson_Quarter_S"):
+    assign(bpy.data.objects[nm], lambda f, cur: "M_Deck" if f.normal.z > 0.7 and cur == "M_Hull" else cur)
 assign(bpy.data.objects["FlightDeck"], lambda f, cur: cur if abs(f.normal.z) > 0.5 else "M_Super")
 
 
