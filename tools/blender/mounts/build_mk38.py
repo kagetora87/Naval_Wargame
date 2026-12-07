@@ -4,7 +4,7 @@
 import math
 import bpy
 from mathutils import Vector
-from mountlib import Part, empty, fine, root, plate_uv, face_uv
+from mountlib import Part, empty, fine, root, plate_uv, face_uv, bolt_ring, fillet
 
 R = root()
 TY, TZ = 0.10, 1.30
@@ -35,45 +35,55 @@ def cheek(s):
     above Z 1.1 so the upper panels slope in). s = +1 starboard, -1 port."""
     prof = [(-0.50, 0.70), (0.45, 0.70), (0.45, 0.98), (0.30, 1.22), (0.22, 1.47), (-0.30, 1.47), (-0.50, 1.20)]
     rings = []
-    for x in (0.18, 0.40):
+    for x, ins in ((0.18, 0.0), (0.41, 0.0), (0.45, 0.04)):     # outer ring set in: chamfered outer edges
+        cen_y, cen_z = -0.02, 1.05
         ring = []
         for y, z in prof:
-            xx = x
-            if x > 0.3 and z > 1.1:
-                xx = x - 0.07
-            ring.append((s * xx, y, z))
+            xx = x - (0.06 if z > 1.1 and x > 0.3 else 0.0)     # upper panels slope in (ref1)
+            yy = y + (cen_y - y) * ins / 0.5; zz = z + (cen_z - z) * ins / 0.4
+            ring.append((s * xx, yy, zz if z > 0.71 else z))
         rings.append(ring)
     t.rings(rings, "M_Paint")
+    # sloped lower front facet carrying the instruction plates (ref1), a weld bead along its top
+    t.rings([[(s * 0.20, 0.45, 0.70), (s * 0.20, 0.58, 0.70), (s * 0.20, 0.45, 0.98)],
+             [(s * 0.44, 0.45, 0.70), (s * 0.44, 0.58, 0.70), (s * 0.44, 0.45, 0.98)]], "M_Paint")
     # trunnion bearing flange and cap on the outer face
-    xo = 0.33
-    t.cyl((s * xo, TY, TZ), (s * (xo + 0.03), TY, TZ), 0.15, "M_Paint", seg=32)
-    t.cyl((s * (xo + 0.03), TY, TZ), (s * (xo + 0.09), TY, TZ), 0.11, "M_Paint", seg=32)
-    t.cyl((s * (xo + 0.09), TY, TZ), (s * (xo + 0.12), TY, TZ), 0.045, "M_Paint", seg=16)
+    xo = 0.385
+    t.lathe([(0.0, 0.0), (0.16, 0.0), (0.16, 0.025), (0.15, 0.032), (0.115, 0.032), (0.115, 0.085), (0.105, 0.095), (0.05, 0.095),
+             (0.05, 0.115), (0.0, 0.115)], (s * xo, TY, TZ), "M_Paint", seg=36, yaw=90 * s, axis='Y')
+    bolt_ring(t, (s * (xo + 0.032), TY, TZ), (s, 0, 0), 0.135, 8, 0.011, 0.014)
+    bolt_ring(t, (s * (xo + 0.095), TY, TZ), (s, 0, 0), 0.08, 6, 0.009, 0.012, phase=0.0)
 
 for s in (-1, 1):
     cheek(s)
 # slot floor between the cheeks (Z 0.76 so the cradle tail clears at +40) and the lower front block with the ejection slot
 t.box((0, -0.10, 0.73), (0.36, 0.80, 0.06), "M_Paint")
 t.box((0, 0.38, 0.79), (0.36, 0.14, 0.18), "M_Paint", bevel=0.02)
-plate_uv(t, (0, 0.452, 0.79), (1, 0, 0), (0, 0, 1), 0.30, 0.10, 0.012, "M_PaintDark")
+plate_uv(t, (0, 0.452, 0.79), (-1, 0, 0), (0, 0, 1), 0.30, 0.10, 0.012, "M_PaintDark")
 # hinged box lid with a third plate on the port cheek (ref1), starboard equipment box
-t.box((-0.43, -0.12, 0.88), (0.08, 0.32, 0.30), "M_Paint", bevel=0.015)
-t.box((0.44, -0.25, 0.86), (0.08, 0.28, 0.24), "M_Paint", bevel=0.015)
+t.box((-0.48, -0.12, 0.88), (0.08, 0.32, 0.30), "M_Paint", bevel=0.015)
+t.box((0.49, -0.25, 0.86), (0.08, 0.28, 0.24), "M_Paint", bevel=0.015)
 # sensor arm at aft-starboard: faceted column to a drum collar
-t.box((0.30, -0.45, 1.10), (0.16, 0.18, 0.80), "M_Paint", bevel=0.03, taper=(0.85, 0.85))
-t.lathe([(0.17, 1.50), (0.17, 1.62), (0.15, 1.64), (0.0, 1.64)], (0.30, -0.45, 0.0), "M_Paint", seg=32)
+t.box((0.35, -0.45, 1.10), (0.16, 0.18, 0.80), "M_Paint", bevel=0.03, taper=(0.85, 0.85))
+t.lathe([(0.19, 1.46), (0.19, 1.52), (0.178, 1.53), (0.178, 1.55), (0.19, 1.56), (0.19, 1.62), (0.175, 1.64), (0.0, 1.64)],
+        (0.35, -0.45, 0.0), "M_Paint", seg=40)
 tob = t.build(parent=R, pivot=(0, 0, 0))
 
 # Toplite EO head (fixed to the train, looks along the gun line at rest): drum with a rounded top, flat face, windows
 h = Part("MOUNT_EOHead")
-hc = Vector((0.30, -0.45, 1.64))
-h.lathe([(0.18, 0.0), (0.18, 0.26), (0.17, 0.32), (0.14, 0.40), (0.09, 0.45), (0.0, 0.465)], hc, "M_PaintEO", seg=40)
-h.box(hc + Vector((0, 0.12, 0.22)), (0.30, 0.12, 0.34), "M_PaintEO", bevel=0.03)                 # flat face block
-for s in (-1, 1):
-    h.box(hc + Vector((s * 0.19, -0.02, 0.18)), (0.05, 0.22, 0.26), "M_PaintEO", bevel=0.015)     # side cheeks
-h.cyl(hc + Vector((-0.04, 0.18, 0.26)), hc + Vector((-0.04, 0.186, 0.26)), 0.065, "M_Glass", seg=24)
-h.cyl(hc + Vector((0.08, 0.18, 0.30)), hc + Vector((0.08, 0.186, 0.30)), 0.03, "M_Glass", seg=16)
-h.cyl(hc + Vector((0.08, 0.18, 0.20)), hc + Vector((0.08, 0.186, 0.20)), 0.03, "M_Glass", seg=16)
+hc = Vector((0.35, -0.45, 1.64))
+prof = [(0.175, 0.0), (0.175, 0.02), (0.17, 0.025), (0.17, 0.27)]
+for k in range(1, 10):                                     # smooth hemispherical cap
+    a = (math.pi / 2) * k / 9
+    prof.append((0.17 * math.cos(a) if k < 9 else 0.0, 0.27 + 0.17 * math.sin(a)))
+h.lathe(prof, hc, "M_PaintEO", seg=48)
+# window panel: a shallow flat chord on the front of the cylinder, one large window and a small rangefinder port
+pan = fillet([(-0.10, -0.11), (0.10, -0.11), (0.10, 0.11), (-0.10, 0.11)], 0.03, seg=3)
+h.rings([[hc + Vector((x, 0.135, 0.25 + z)) for x, z in pan], [hc + Vector((x, 0.165, 0.25 + z)) for x, z in pan]], "M_PaintEO")
+h.cyl(hc + Vector((-0.02, 0.163, 0.27)), hc + Vector((-0.02, 0.172, 0.27)), 0.058, "M_PaintDark", seg=28)
+h.cyl(hc + Vector((-0.02, 0.165, 0.27)), hc + Vector((-0.02, 0.174, 0.27)), 0.048, "M_Glass", seg=28)
+h.cyl(hc + Vector((0.06, 0.165, 0.19)), hc + Vector((0.06, 0.173, 0.19)), 0.022, "M_Glass", seg=16)
+h.box(hc + Vector((0.195, -0.03, 0.17)), (0.07, 0.20, 0.24), "M_PaintEO", bevel=0.02)          # electronics box, starboard
 plate_uv(h, hc + Vector((0.0, 0.05, 0.40)), (1, 0, 0), (0, 0.6, 0.8), 0.12, 0.05, 0.004, "M_Caution")
 h.build(parent=tob, pivot=(0, 0, 0))
 
@@ -91,11 +101,13 @@ for p0, p1, p2, p3 in (
         ((-0.37, 0.62, 0.12), (0.37, 0.62, 0.12), (0.37, 1.02, 0.18), (-0.37, 1.02, 0.18)),    # floor
         ((0.37, 1.02, 0.42), (-0.37, 1.02, 0.42), (-0.37, 1.02, 0.18), (0.37, 1.02, 0.18))):   # front
     w = (Vector(p1) - Vector(p0)).length; hh = (Vector(p2) - Vector(p1)).length
-    face_uv(bk, [p0, p1, p2, p3], [(0, hh / 0.3), (w / 0.3, hh / 0.3), (w / 0.3, 0), (0, 0)], "M_Net")
+    face_uv(bk, [p0, p1, p2, p3], [(0, hh / 0.18), (w / 0.18, hh / 0.18), (w / 0.18, 0), (0, 0)], "M_Net")
 bko = bk.build(parent=tob, pivot=(0, 0, 0), recalc=False)
 fine(bko)
 bf = Part("MOUNT_BasketFrame")
-for x in (-0.37, 0.37):
+for x in (-0.37, 0.37):                                   # bracket arms bolted to the pedestal drum
+    bf.box((x * 0.6, 0.50, 0.30), (0.06, 0.12, 0.10), "M_Paint", bevel=0.01)
+    bf.tube([(x * 0.6, 0.48, 0.30), (x, 0.62, 0.30)], 0.014, "M_Paint", seg=6)
     bf.tube([(x, 0.47, 0.62), (x, 0.62, 0.42), (x, 1.02, 0.42), (x, 1.02, 0.18), (x, 0.62, 0.12), (x, 0.62, 0.42)], 0.012, "M_Paint", seg=6)
 for x in (-0.20, 0.20):
     bf.box((x, 1.025, 0.30), (0.04, 0.008, 0.26), "M_Strap")
@@ -112,19 +124,45 @@ for y, k in ((TY - 0.60, 1.0), (TY + 0.45, 1.0), (TY + 0.65, 0.72)):
 e.rings(rings, "M_Paint")
 e.cyl((-0.16, TY, TZ), (0.16, TY, TZ), 0.09, "M_Paint", seg=24)                              # trunnion drum between the cheeks
 # barrel shroud, barrel, muzzle brake, case ejection tube
-e.lathe([(0.10, 0.0), (0.10, 0.06), (0.08, 0.30), (0.06, 0.45), (0.045, 0.46), (0.0, 0.46)], (0, TY + 0.55, TZ - 0.02), "M_Paint", seg=24, axis='Y')
+e.lathe([(0.105, 0.0), (0.105, 0.05), (0.098, 0.06), (0.085, 0.20), (0.066, 0.38), (0.06, 0.40), (0.06, 0.43), (0.05, 0.45), (0.045, 0.46), (0.0, 0.46)],
+        (0, TY + 0.55, TZ - 0.02), "M_Paint", seg=32, axis='Y')
 e.cyl((0, TY + 0.98, TZ - 0.02), (0, TY + 1.92, TZ - 0.02), 0.032, "M_Barrel", r1=0.028, seg=16)
-e.lathe([(0.0, 0.0), (0.04, 0.0), (0.04, 0.17), (0.033, 0.18), (0.022, 0.18), (0.022, 0.172), (0.0, 0.172)], (0, TY + 1.92, TZ - 0.02), "M_Brake", seg=16, axis='Y')
+brk = [(0.0, 0.0), (0.03, 0.0)]
+for k in range(4):                                          # four baffle rings with flutes between them (slots)
+    y0 = 0.015 + k * 0.04
+    brk += [(0.03, y0), (0.042, y0 + 0.004), (0.042, y0 + 0.024), (0.03, y0 + 0.028)]
+brk += [(0.03, 0.18), (0.04, 0.183), (0.04, 0.195), (0.022, 0.195), (0.022, 0.188), (0.0, 0.188)]
+e.lathe(brk, (0, TY + 1.92, TZ - 0.02), "M_Brake", seg=20, axis='Y')
+for a in (0, 90, 180, 270):                                 # side ports through the brake (dark slots)
+    ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+    for k in range(3):
+        y = TY + 1.92 + 0.05 + k * 0.04
+        e.box((0.043 * ca, y, TZ - 0.02 + 0.043 * sa), (0.008 if a % 180 == 0 else 0.03, 0.012, 0.03 if a % 180 == 0 else 0.008), "M_PaintDark")
 e.cyl((-0.10, TY + 0.50, TZ + 0.07), (-0.10, TY + 1.02, TZ + 0.07), 0.045, "M_Paint", seg=16)
 e.cyl((-0.10, TY + 1.02, TZ + 0.07), (-0.10, TY + 1.06, TZ + 0.07), 0.052, "M_Paint", r1=0.05, seg=16)
 # feed chute at the rear, port side
-e.box((-0.17, TY - 0.30, TZ - 0.02), (0.06, 0.40, 0.16), "M_PaintDark", bevel=0.015)
+chute = fillet([(-0.035, -0.07), (0.035, -0.07), (0.035, 0.07), (-0.035, 0.07)], 0.012, seg=2)
+rings = []
+for k in range(7):
+    a = (math.pi / 2) * k / 6
+    cy = TY - 0.18 - 0.18 * math.sin(a); cz = TZ - 0.02 - 0.24 * (1 - math.cos(a))
+    rings.append([(-0.135 + x, cy - z * math.sin(a), cz + z * math.cos(a)) for x, z in chute])
+e.rings(rings, "M_PaintDark", smooth=True)
+for k in (1, 3, 5):                                         # link-belt ribs on the chute
+    r_ = rings[k]
+    e.rings([[(p[0] * 1.0, p[1], p[2]) for p in r_], [(p[0], p[1] - 0.012, p[2] - 0.004) for p in r_]], "M_PaintDark")
 eob = e.build(parent=tob, pivot=(0, TY, TZ))
 ef = Part("MOUNT_GunFittings")
 ef.box((0.0, TY + 0.05, TZ + 0.18), (0.10, 0.30, 0.05), "M_Paint")                               # sight bracket
 ef.cyl((0.06, TY - 0.05, TZ + 0.24), (0.06, TY + 0.35, TZ + 0.24), 0.025, "M_Paint", seg=10)     # boresight tube
 ef.tube([(0.12, TY - 0.55, TZ - 0.05), (0.22, TY - 0.60, TZ - 0.25), (0.28, TY - 0.50, TZ - 0.50)], 0.018, "M_Rubber", seg=6)
 fine(ef.build(parent=eob, pivot=(0, TY, TZ)))
+cb = Part("MOUNT_Cables")
+cb.tube([(0.52, -0.45, 1.80), (0.60, -0.40, 1.68), (0.61, -0.30, 1.50), (0.55, -0.24, 1.30), (0.52, -0.22, 1.10), (0.52, -0.20, 0.99)], 0.016, "M_Rubber", seg=8)
+cb.tube([(0.49, -0.58, 1.40), (0.57, -0.62, 1.22), (0.55, -0.55, 1.05), (0.54, -0.40, 0.98)], 0.013, "M_Rubber", seg=8)
+for z in (1.32, 1.10):
+    cb.box((0.435, -0.45, z), (0.03, 0.06, 0.03), "M_Paint")             # cable clamps on the arm
+fine(cb.build(parent=tob, pivot=(0, 0, 0)))
 empty("MOUNT_Muzzle_01", (0, TY + 2.10, TZ - 0.02), eob)
 
 R["limits"] = "[-165, 165, -20, 40]"

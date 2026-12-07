@@ -28,14 +28,37 @@ def weather(N, tile, streak=1.0):
     return blot, np.clip(st * 8 * streak, 0, 0.14), h
 
 
-def paint_set(name, rgb, N=1024, tile=2.4, rough0=0.55, metal=0.0, streak=1.0, nstr=2.0):
+def touchups(N, tile, k=0.05):
+    """Navy touch-up paint: soft-edged rectangles of a slightly different grey (ref photos of the Mk 38 and RAM)."""
+    m = np.zeros((N, N))
+    ppm = N / tile
+    for _ in range(int(9 * tile)):
+        w, h = rng.uniform(0.08, 0.45) * ppm, rng.uniform(0.06, 0.35) * ppm
+        x0, y0 = rng.uniform(0, N), rng.uniform(0, N)
+        v = rng.choice([-1.0, 1.0]) * rng.uniform(0.5, 1.0)
+        yy, xx = np.mgrid[0:N, 0:N]
+        dx = np.minimum(np.abs(xx - x0), N - np.abs(xx - x0)); dy = np.minimum(np.abs(yy - y0), N - np.abs(yy - y0))
+        m += v * ((dx < w / 2) & (dy < h / 2))
+    return blur(blur(m, 1, axis=0), 1, axis=1) * k
+
+
+def paint_set(name, rgb, N=1024, tile=2.4, rough0=0.55, metal=0.0, streak=1.0, nstr=2.0, wear=1.0):
     blot, st, h = weather(N, tile, streak)
+    fine_ = fbm((N, N), (24, 24), 3)
+    grime = np.clip(fbm((N, N), (5, 5), 4) - 0.55, 0, 1) * 1.6          # soot / salt grime patches
     alb = np.ones((N, N, 3)) * srgb(rgb)
-    alb *= (1 + (blot - 0.5) * 0.06)[..., None]
-    alb *= (1 - st)[..., None]
-    rough = rough0 + (blot - 0.5) * 0.12 + st * 0.8
-    save(name + "_albedo", alb)
-    save(name + "_normal", normal_from_height(h, nstr), srgb=False)
+    runs = blur(rng.random((N, N)) ** 14, 1, axis=1)                    # thin vertical weather runs (image y = down)
+    runs = np.clip(blur(runs, max(6, int(N / tile * 0.25)), axis=0) * 30, 0, 1) * fbm((N, N), (3, 8), 3)
+    lum = (1 + (blot - 0.5) * 0.26 * wear + (fine_ - 0.5) * 0.06 * wear + touchups(N, tile, 0.06 * wear)
+           - grime * 0.06 * wear - runs * 0.10 * wear)
+    alb *= lum[..., None]
+    alb *= (1 - st * 1.6)[..., None]
+    rust = np.clip(st * 1.6 - 0.10 + runs * 0.08, 0, 0.3) * wear                         # pinkish-brown run-down under the salt streaks
+    alb = alb * (1 - rust[..., None]) + np.array(srgb((128, 96, 84)))[None, None, :] * rust[..., None]
+    rough = rough0 + (blot - 0.5) * 0.16 + st * 0.8 + grime * 0.15
+    alb *= (np.array(srgb(rgb)) / alb.reshape(-1, 3).mean(0))[None, None, :] * 0.87    # same average tone as the pcm1 paint (mean ~110 for HAZE)
+    save(name + "_albedo", np.clip(alb, 0, 1))
+    save(name + "_normal", normal_from_height(h + (fine_ - 0.5) * 0.15, nstr), srgb=False)
     save(name + "_orm", orm(np.clip(rough, 0.05, 1), metal), srgb=False)
 
 
@@ -43,14 +66,14 @@ paint_set("mpaint", HAZE)
 paint_set("mpaintdark", (88, 89, 88), N=512)
 paint_set("mpainteo", (104, 109, 116), N=512, rough0=0.45)
 paint_set("mcover", (138, 139, 138), N=512, rough0=0.40, streak=0.6)
-paint_set("mfrangible", (196, 206, 212), N=256, tile=0.6, rough0=0.6, streak=0.2, nstr=1.0)
+paint_set("mfrangible", (172, 184, 190), N=256, tile=0.6, rough0=0.88, streak=0.2, nstr=1.0, wear=0.4)   # matte frosted cell covers (critic 1: read as headlights)
 paint_set("mrim", (160, 166, 170), N=256, tile=0.6, rough0=0.5, streak=0.3)
 paint_set("mbarrel", (44, 45, 47), N=256, tile=0.8, rough0=0.45, metal=0.6, streak=0.3)
 paint_set("mbrake", (30, 29, 28), N=256, tile=0.8, rough0=0.6, metal=0.4, streak=0.0)
-paint_set("mrod", (196, 196, 194), N=128, tile=0.5, rough0=0.18, metal=1.0, streak=0.0)
+paint_set("mrod", (196, 196, 194), N=128, tile=0.5, rough0=0.18, metal=1.0, streak=0.0, wear=0.2)
 paint_set("mrubber", (30, 30, 32), N=128, tile=0.5, rough0=0.85, streak=0.0)
-paint_set("mglass", (18, 24, 26), N=128, tile=0.5, rough0=0.08, metal=0.3, streak=0.0)
-paint_set("mstrap", (176, 146, 44), N=128, tile=0.5, rough0=0.8, streak=0.2)
+paint_set("mglass", (18, 24, 26), N=128, tile=0.5, rough0=0.08, metal=0.3, streak=0.0, wear=0.1)
+paint_set("mstrap", (92, 96, 58), N=128, tile=0.5, rough0=0.8, streak=0.2)
 
 
 def bolts(h, alb, pts, r_px, rust=0.0):

@@ -25,9 +25,15 @@ train = [o for o in sub(TR) if o not in elev]
 base = [o for o in sub(R) if o not in elev and o not in train]
 
 
+WHERE = {}
+LAST = {}
+
+
 def bvh(o):
     bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_world)
-    t = BVHTree.FromBMesh(bm); bm.free(); return t
+    t = BVHTree.FromBMesh(bm); bm.faces.ensure_lookup_table()
+    cen = [f.calc_center_median().copy() for f in bm.faces]
+    bm.free(); return t, cen
 
 
 def contacts(a, b):
@@ -35,10 +41,14 @@ def contacts(a, b):
     tb = [(o, bvh(o)) for o in b]
     out = set()
     for o in a:
-        ta = bvh(o)
-        for p, t in tb:
-            if ta.overlap(t):
-                out.add(f"{o.name} x {p.name}")
+        ta, ca = bvh(o)
+        for p, (t, cb) in tb:
+            ov = ta.overlap(t)
+            if ov:
+                k = f"{o.name} x {p.name}"
+                out.add(k)
+                i, j = ov[0]
+                LAST[k] = "at %s / %s" % (tuple(round(x, 2) for x in ca[i]), tuple(round(x, 2) for x in cb[j]))
     return out
 
 
@@ -47,7 +57,7 @@ b0 = contacts(elev, train + base)
 for ed in range(int(emin), int(emax) + 1, 5):
     EL.rotation_euler = (math.radians(ed), 0, 0)
     for h in contacts(elev, train + base) - b0:
-        probs.setdefault(h, []).append(ed)
+        probs.setdefault(h, []).append(ed); WHERE.setdefault(h, LAST.get(h, ""))
 EL.rotation_euler = (0, 0, 0)
 b1 = contacts(train + elev, base)
 for td in range(0, 360, 15):
@@ -67,7 +77,7 @@ for ed in (emin, 0, emax, (emin + emax) / 2):
                 low = min(low, p.z)
 EL.rotation_euler = (0, 0, 0)
 for h, poses in sorted(probs.items()):
-    print("SWEEP HIT", h, poses[:6], "..." if len(poses) > 6 else "")
+    print("SWEEP HIT", h, poses[:6], "..." if len(poses) > 6 else "", WHERE.get(h, ""))
 if not probs:
     print("SWEEP OK: no new contacts")
 print("SWING RADIUS %.2f m, elevating group lowest Z %.2f m" % (reach, low))

@@ -246,6 +246,46 @@ def chamfer_rect(w, h, c_top, r_bot=0.0, seg=4):
     return pts
 
 
+def fillet(pts, r, seg=3, skip=()):
+    """Rounds every corner of a closed 2D polygon with radius r (clamped to 0.45 of the shorter side); corners in skip stay sharp."""
+    out = []
+    n = len(pts)
+    for i in range(n):
+        p = Vector((*pts[i], 0)); a = Vector((*pts[i - 1], 0)); b = Vector((*pts[(i + 1) % n], 0))
+        da, db = (a - p), (b - p)
+        la, lb = da.length, db.length
+        if i in skip or la < 1e-6 or lb < 1e-6:
+            out.append(tuple(pts[i])); continue
+        da.normalize(); db.normalize()
+        ang = math.acos(max(-1.0, min(1.0, da.dot(db))))
+        if ang > math.radians(175):
+            out.append(tuple(pts[i])); continue
+        ri = r[i] if isinstance(r, (list, tuple)) else r
+        d = min(ri / math.tan(ang / 2), 0.45 * la, 0.45 * lb)
+        rr = d * math.tan(ang / 2)
+        p0 = p + da * d; p1 = p + db * d
+        bis = (da + db).normalized()
+        cen = p + bis * (rr / math.sin(ang / 2))
+        a0 = math.atan2(p0.y - cen.y, p0.x - cen.x); a1 = math.atan2(p1.y - cen.y, p1.x - cen.x)
+        da_ = a1 - a0
+        while da_ > math.pi: da_ -= 2 * math.pi
+        while da_ < -math.pi: da_ += 2 * math.pi
+        for k in range(seg + 1):
+            t = a0 + da_ * k / seg
+            out.append((cen.x + rr * math.cos(t), cen.y + rr * math.sin(t)))
+    return out
+
+
+def bolt_ring(part, c, axis, rad, n, r_bolt, h, m="M_Paint", phase=0.5, seg=6):
+    """n hex bolt heads of radius r_bolt and height h on a circle of radius rad around c, standing along axis."""
+    c = Vector(c); ax = Vector(axis).normalized()
+    a = ax.orthogonal().normalized(); b = ax.cross(a).normalized()
+    for k in range(n):
+        t = 2 * math.pi * (k + phase) / n
+        p = c + (a * math.cos(t) + b * math.sin(t)) * rad
+        part.cyl(p, p + ax * h, r_bolt, m, seg=seg, smooth=False)
+
+
 FINE = []
 
 
