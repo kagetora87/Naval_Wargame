@@ -52,3 +52,7 @@ Copy a style `.tres` to `styles/<navy>_markings.tres`, pick OFL fonts that match
 - Registry saves go to `res://` in editor runs and to `user://ship_registry.json` in exported games.
   Exports must include `*.json` in the export filter for the default database.
 - `RtsCamera.HoldFocusY` keeps a close-up capture's focus height (the camera otherwise eases it to sea level).
+- Orientation: a side mark's frame is laid on the plating (Y = plane fitted to hull points across the
+  mark, X level, Z down the plating). Projecting straight athwartships keeps strokes in frame planes, and
+  on a flared, tapering bow that reads as italic on one side and back-slanted on the other. The self-test
+  measures each mark's lean on the plating and checks that port and starboard mirror each other.

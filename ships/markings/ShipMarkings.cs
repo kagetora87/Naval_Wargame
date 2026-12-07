@@ -123,12 +123,13 @@ public partial class ShipMarkings : Node3D
         float boxH = charH * res.HeightOverChar;
         float boxW = boxH * res.Aspect;
         // Decal frame: local -Y projects into the hull, +X is the reader's right, +Z the text's down.
-        // Side and transom marks project straight athwartships / fore-and-aft, as a stencil is held. Along any
-        // other direction the flare shifts the top of the text sideways (italic look). The box is made deep
-        // enough to hold the plating across the whole mark where the bow tapers (measured below).
-        Vector3 y = face == Face.Deck ? nrm.Normalized() : -dir;
-        Vector3 x = face == Face.Deck ? (readRight - y * readRight.Dot(y)).Normalized() : Vector3.Up.Cross(y).Normalized();
-        if (x.Dot(readRight) < 0f) x = -x;
+        // The frame follows the plating as a painter's stencil lies on it: Y is the hull normal averaged over the
+        // mark, X the level line along the plating, Z down the plating. On a flared, tapering bow a straight
+        // athwartship projection keeps the strokes in a frame plane, which leans them against the plating
+        // (italic one side, back-slanted the other); the plating frame keeps them upright on both sides.
+        Vector3 y = AverageNormal(hit, face == Face.Deck ? nrm : -dir, boxW, boxH, readRight);
+        Vector3 x = (readRight - y * readRight.Dot(y)).Normalized();
+        if (face != Face.Deck) { x = Vector3.Up.Cross(y).Normalized(); if (x.Dot(readRight) < 0f) x = -x; }
         Vector3 z = x.Cross(y).Normalized();
         // The image includes the shadow to the lower right: shift the box so the characters sit on the spot.
         float shift = (boxH - charH) * 0.5f;
@@ -166,6 +167,32 @@ public partial class ShipMarkings : Node3D
         AddChild(d);
         _decals.Add(d);
     }
+
+    /// <summary>Normal of the plane the plating makes across the mark (as a stencil laid on it), facing `outward`:
+    /// from hull points either side of the hit, across and down the mark's box.</summary>
+    private Vector3 AverageNormal(Vector3 hit, Vector3 outward, float w, float h, Vector3 readRight)
+    {
+        Vector3 y0 = outward.Normalized();
+        Vector3 x0 = (readRight - y0 * readRight.Dot(y0)).Normalized();
+        Vector3 z0 = x0.Cross(y0).Normalized();
+        bool At(float u, float v, out Vector3 p)
+        {
+            Vector3 f = hit + x0 * u + z0 * v + y0 * 20f;
+            bool ok = Raycast(f, -y0, 40f, out p, out _);
+            return ok;
+        }
+        float hu = w * SpanFraction, hv = h * SpanFraction;
+        if (At(hu, 0f, out var r) && At(-hu, 0f, out var l) && At(0f, hv, out var dn) && At(0f, -hv, out var up))
+        {
+            Vector3 n = (r - l).Cross(dn - up).Normalized();
+            if (n.Dot(y0) < 0f) n = -n;
+            if (n.Dot(y0) > 0.3f) return n;
+        }
+        return y0;
+    }
+
+    /// <summary>Half-span of the plating plane fit, as a fraction of the mark's box (self-test measures the same).</summary>
+    public const float SpanFraction = 0.4f;
 
     // ------------------------------------------------------------ hull surface search
     private void CollectTris()

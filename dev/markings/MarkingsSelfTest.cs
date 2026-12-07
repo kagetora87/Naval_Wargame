@@ -129,13 +129,30 @@ public static class MarkingsSelfTest
                 Check(Mathf.Abs(x.Y) < 0.05f, $"   {d.Name} text is level (right axis y {x.Y:0.000})");
                 if (!d.Name.ToString().Contains("Deck"))
                 {
-                    // Upright text needs a vertical down axis AND a projection straight across (sides) or along (transom)
-                    // the ship: a projection with a fore-and-aft part shears the text where the hull flares.
-                    Vector3 pj = d.Basis.Y.Normalized();
-                    bool straight = d.Name.ToString().Contains("Transom") ? Mathf.Abs(pj.X) < 0.01f : Mathf.Abs(pj.Z) < 0.01f;
-                    Check(Mathf.Abs(d.Basis.Z.Normalized().Dot(Vector3.Down)) > 0.999f && straight && Mathf.Abs(pj.Y) < 0.01f,
-                          $"   {d.Name} text is upright, not sheared (down {d.Basis.Z.Normalized()}, projection {pj})");
+                    // Upright on the plating: the text's down axis must run straight down the plating (the plating's
+                    // own fall line), not along a frame plane, which leans it on a flared, tapering bow.
+                    // Plating normal measured here from hits round the mark (independent of the placer's own sums).
+                    Vector3 o = d.Basis.Y.Normalized(), r = d.Basis.X.Normalized(), dn = d.Basis.Z.Normalized();
+                    Vector3 Hit(float u, float v) { Vector3 f = d.Position + r * u + dn * v + o * 30f; return f - o * HitDist(ship.Rig.Model, f, -o, true, layout); }
+                    float hu = d.Size.X * ShipMarkings.SpanFraction, hv = d.Size.Z * ShipMarkings.SpanFraction;
+                    Vector3 nrm = (Hit(hu, 0f) - Hit(-hu, 0f)).Cross(Hit(0f, hv) - Hit(0f, -hv)).Normalized();
+                    if (nrm.Dot(o) < 0f) nrm = -nrm;
+                    Vector3 fall = (Vector3.Down - nrm * Vector3.Down.Dot(nrm)).Normalized();
+                    float lean = Mathf.RadToDeg(d.Basis.Z.Normalized().AngleTo(fall));
+                    Check(lean < 1.5f, $"   {d.Name} text is upright on the plating (lean {lean:0.00} deg)");
                 }
+            }
+            // Port and starboard marks are mirror images of each other (same lean, same height, same station).
+            foreach (var pd in mk.Decals.Where(d => d.Name.ToString().Contains("_Port_")))
+            {
+                var sd = mk.Decals.FirstOrDefault(d => d.Name.ToString() == pd.Name.ToString().Replace("_Port_", "_Starboard_"));
+                if (sd == null) continue;
+                Vector3 m(Vector3 v) => new Vector3(-v.X, v.Y, v.Z);
+                float dy = m(pd.Basis.Y.Normalized()).AngleTo(sd.Basis.Y.Normalized());
+                float dz = m(pd.Basis.Z.Normalized()).AngleTo(sd.Basis.Z.Normalized());
+                float dp = m(pd.Position).DistanceTo(sd.Position);
+                Check(Mathf.RadToDeg(Mathf.Max(dy, dz)) < 1f && dp < 0.3f,
+                      $"   {pd.Name} and starboard mirror each other ({Mathf.RadToDeg(Mathf.Max(dy, dz)):0.00} deg, {dp:0.000} m)");
             }
             // Nothing else on the model may cover a mark (a fitting in front hides the paint, as the LCS transom louvre did).
             var mdl = ship.Rig.Model;
