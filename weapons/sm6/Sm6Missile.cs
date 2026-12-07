@@ -276,6 +276,8 @@ public partial class Sm6Missile : Node3D
             {
                 Airburst(tPos);
                 ThreatTrack?.Threat?.Destroy(tPos);
+                if (DirectTarget is Aircraft.Aircraft hitAc && IsInstanceValid(hitAc) && !hitAc.IsDestroyed)
+                    hitAc.ShootDown(tPos);
                 Resolve("hit");
             }
             else
@@ -299,6 +301,13 @@ public partial class Sm6Missile : Node3D
         }
         if (DirectTarget != null && IsInstanceValid(DirectTarget) && DirectTarget.IsInsideTree())
         {
+            if (DirectTarget is Aircraft.Aircraft targetAc)
+            {
+                if (targetAc.IsDestroyed) { pos = Vector3.Zero; vel = Vector3.Zero; return false; }
+                pos = targetAc.GlobalPosition;
+                vel = targetAc.Forward * targetAc.Speed;
+                return true;
+            }
             pos = DirectTarget.GlobalPosition;
             vel = AirTrack?.Velocity ?? Vector3.Zero;
             return true;

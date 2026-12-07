@@ -68,6 +68,15 @@ public partial class WakeSystem : Node3D
         Ocean?.Material.SetShaderParameter("wake_tex", _viewport.GetTexture());
     }
 
+    public void ClearShips()
+    {
+        foreach (var mi in _meshes.Values)
+            if (mi != null && IsInstanceValid(mi)) mi.QueueFree();
+        _meshes.Clear();
+        _buf.Clear();
+        Ships.Clear();
+    }
+
     public void AddShip(Ship ship)
     {
         Ships.Add(ship);
@@ -94,8 +103,14 @@ public partial class WakeSystem : Node3D
         Ocean?.Material.SetShaderParameter("wake_rect", Rect);
         // Geometry is built in C# lists and handed to the engine in one call per ship: per-vertex
         // ImmediateMesh calls cost ~10 ms of CPU a frame for a fleet at speed.
-        foreach (Ship ship in Ships)
+        for (int si = Ships.Count - 1; si >= 0; si--)
         {
+            Ship ship = Ships[si];
+            if (ship == null || !IsInstanceValid(ship))
+            {
+                Ships.RemoveAt(si);
+                continue;
+            }
             _geo.Clear();
             Rebuild(ship, _geo);
             if (ship.Shown < 1f)

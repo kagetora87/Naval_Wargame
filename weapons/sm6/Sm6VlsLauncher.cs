@@ -78,6 +78,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
     private Sm6Settings _settings;
     private string _loadedPath;
     private float _cooldown;
+    private float _autoAirCheckTimer;
     private readonly RandomNumberGenerator _rng = new();
 
     public Sm6Settings Settings
@@ -172,9 +173,99 @@ public partial class Sm6VlsLauncher : Node, IDefence
         if (CecRules.Load().EnforceHorizonAndChannels)
         {
             StepEnforced(dt);
-            return;
         }
-        StepLegacy(dt);
+        else
+        {
+            StepLegacy(dt);
+        }
+        StepAutoAawAircraft(dt);
+    }
+
+    /// <summary>
+    /// Automatic AAW response against hostile aircraft heading toward this ship (when alone)
+    /// or toward any member of this ship's Task Force (when designated as the Task Force AAW Defender).
+    /// </summary>
+    private void StepAutoAawAircraft(float dt)
+    {
+        if (TargetMode == Sm6TargetMode.HoldFire || Ready <= 0 || _cooldown > 0f || Ship.VlsCadenceFactor <= 0.01f)
+            return;
+        _autoAirCheckTimer -= dt;
+        if (_autoAirCheckTimer > 0f) return;
+        _autoAirCheckTimer = 0.85f;
+
+        var formation = Ship.Formation;
+        Ship designatedAaw = formation?.ResolveAawDefender();
+        bool isGroupAaw = formation != null && designatedAaw == Ship;
+
+        foreach (var t in TrackFiles.Of(Ship.Side))
+        {
+            if (t == null || t.Category != TrackCategory.Air) continue;
+            if (t.Echo?.Body is not Aircraft.Aircraft hostAc || !IsInstanceValid(hostAc)) continue;
+            if (hostAc.IsDestroyed || hostAc.IsOnGround || hostAc.Side == Ship.Side) continue;
+
+            // Never auto-engage Unknown/Suspect/Neutral/Friendly aircraft — require confirmed Hostile disposition or active Hostile Act
+            var pid = Doctrine.PidLedger.SyncFromSensors(Ship.Side, t);
+            bool confirmedHostile = t.Disposition == TrackDisposition.Hostile || (pid != null && (pid.HasHostileAct || pid.ForceAuthorized));
+            if (!confirmedHostile) continue;
+
+            float rangeFromMe = Ship.GlobalPosition.DistanceTo(hostAc.GlobalPosition);
+            if (rangeFromMe < MinRange || rangeFromMe > MaxRange) continue;
+
+            // Cap automatic missiles in flight per hostile aircraft to 2
+            int inFlight = 0;
+            foreach (var m in Sm6Missile.All)
+                if (IsInstanceValid(m) && m.LaunchSide == Ship.Side && m.DirectTarget == hostAc) inFlight++;
+            if (inFlight >= 2) continue;
+
+            bool threatToProtected = false;
+            if (formation == null)
+            {
+                // Solo ship: auto-engage hostile aircraft heading toward us
+                threatToProtected = IsAircraftHeadingToward(hostAc, Ship.GlobalPosition);
+            }
+            else if (isGroupAaw)
+            {
+                // Designated Task Force AAW Defender: protect every ship in the Task Force
+                foreach (var member in formation.Stations.Keys)
+                {
+                    if (member != null && IsInstanceValid(member) && !member.Sunk && IsAircraftHeadingToward(hostAc, member.GlobalPosition))
+                    {
+                        threatToProtected = true;
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                // Non-AAW member in a Task Force: self-defense fallback only if AAW Defender cannot cover us
+                bool aawCanCover = designatedAaw != null && IsInstanceValid(designatedAaw) && !designatedAaw.Sunk
+                    && designatedAaw.GlobalPosition.DistanceTo(hostAc.GlobalPosition) <= MaxRange;
+                if (!aawCanCover)
+                    threatToProtected = IsAircraftHeadingToward(hostAc, Ship.GlobalPosition);
+            }
+
+            if (!threatToProtected) continue;
+
+            var fired = FireAtAirTrack(t);
+            if (fired != null)
+            {
+                _cooldown = Settings.SalvoInterval / Mathf.Clamp(Ship.VlsCadenceFactor, 0.25f, 1f);
+                return;
+            }
+        }
+    }
+
+    private static bool IsAircraftHeadingToward(Aircraft.Aircraft ac, Vector3 shipPos)
+    {
+        Vector3 toShip = (shipPos - ac.GlobalPosition) with { Y = 0f };
+        float dist = toShip.Length();
+        if (dist <= 18000f) return true; // Inside close threat bubble
+        if (dist > 140000f) return false;
+        Vector3 dirToShip = toShip / dist;
+        Vector3 acVel = ac.Forward * ac.Speed;
+        float closing = acVel.Dot(dirToShip);
+        float cosAngle = ac.Forward.Dot(dirToShip);
+        return closing >= 25f && cosAngle >= 0.55f; // Heading within ~56 deg & closing
     }
 
     private void StepLegacy(float dt)

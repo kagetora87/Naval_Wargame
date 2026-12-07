@@ -85,6 +85,7 @@ public partial class Submarine : Ship
     {
         var s = SubSettings;
         if (string.IsNullOrEmpty(ModelPath)) ModelPath = s.ModelPath;
+        if (string.IsNullOrEmpty(MobilityPath)) MobilityPath = "res://ships/mobility/ssn_mobility.tres";
         Length = 140.2f;
         Beam = 10.4f;
         Draft = 9.8f;

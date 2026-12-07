@@ -689,6 +689,14 @@ public static class AirbaseSelfTest
         Check(!abB.CanSpot(eFar, out string spotFarReason) && spotFarReason.Contains("too far", StringComparison.OrdinalIgnoreCase),
             $"CanSpot enforces MaxHangarToRunwayDistanceM ({spotFarReason})");
 
+        // 7. Verify Aircraft.ShootDown triggers midair destruction, falling state, and marks entry Lost on home airbase
+        var shootEntry = abRestored.AddAircraft(SquadronEntry.FromLoadout(AircraftLoadout.J11BarcapPath, "Red J-11 Target"), spotImmediately: true);
+        var shootAc = shootEntry.LiveAircraft;
+        shootAc.GlobalPosition = new Vector3(0f, 350f, 0f);
+        shootAc.ShootDown(shootAc.GlobalPosition);
+        Check(shootAc.IsDestroyed && shootAc.IsFalling && shootEntry.State == AirframeState.Lost,
+            "Aircraft.ShootDown triggers midair destruction, burning dive, and marks SquadronEntry Lost");
+
         AirfieldGeometry.Unregister(geomFar);
         AirfieldGeometry.Unregister(geomB);
         AirfieldGeometry.Unregister(geom);

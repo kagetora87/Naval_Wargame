@@ -324,18 +324,6 @@ public sealed class AirfieldFlightOps
         if (Phase == AirfieldFlightPhase.Airborne || Geometry == null || Aircraft == null)
             return false;
 
-        // Animate sliding hangar doors when rolling out of or taxiing back into a hangar bay
-        if (ParkingSlot != null && ParkingSlot.HasSlidingDoors)
-        {
-            float distFromBay = (Aircraft.GlobalPosition - ParkingSlot.ParkedPos) with { Y = 0f } is Vector3 dv ? dv.Length() : 999f;
-            if (Phase == AirfieldFlightPhase.TaxiToReady && distFromBay > 44f)
-                Geometry.ReleaseHangarDoor(ParkingSlot.HangarNode, Aircraft);
-            bool wantOpen = Phase == AirfieldFlightPhase.OpeningHangarDoor
-                || (Phase == AirfieldFlightPhase.TaxiToReady && distFromBay < 44f)
-                || (Phase == AirfieldFlightPhase.TaxiToParking && distFromBay < 52f);
-            ParkingSlot.StepHangarDoor(wantOpen ? 1f : 0f, dt);
-        }
-
         switch (Phase)
         {
             case AirfieldFlightPhase.StowedInHangar:

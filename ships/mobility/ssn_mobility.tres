@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MobilitySettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mobility/MobilitySettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Virginia SSN · Handling"
+TopSpeed = 32.0
+Acceleration = 0.45
+Deceleration = 0.55
+TurnCircle = 380.0
+RudderTime = 4.5
+TurnSpeedLoss = 0.25
+SeaStatePenaltyFrom = 9
+SpeedLossPerSeaState = 0.05
+TurnCircleGrowthPerSeaState = 0.05
+MinSeaSpeedShare = 0.7

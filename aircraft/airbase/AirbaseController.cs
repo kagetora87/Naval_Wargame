@@ -753,6 +753,8 @@ public partial class AirbaseController : Node3D
         if (dt <= 0f) return;
 
         SyncHostState();
+        if (HasPhysicalAirfield)
+            Geometry.StepAllHangarDoors(dt);
 
         if (HostShip != null && IsInstanceValid(HostShip) && HostShip.Sunk)
         {

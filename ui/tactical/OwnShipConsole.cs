@@ -32,7 +32,10 @@ public partial class OwnShipConsole : PanelContainer
     public Func<RadarTrack> GetSelectedTrack;
     public event Action Closed;
     public event Action<Ship> FireMissionRequested;
+    public event Action<Ship> AaEngageShipRequested;
+    public event Action<Ship> DesignateAawDefenderRequested;
     public event Action<Aircraft.Aircraft> AircraftFireMissionRequested;
+    public event Action<Aircraft.Aircraft> AaEngageAircraftRequested;
     public event Action<Aircraft.Helicopter> HeloFireMissionRequested;
     public event Action<Vehicles.NmesisVehicle> NmesisFireMissionRequested;
     public event Action PatrolBoxRequested;
@@ -87,7 +90,7 @@ public partial class OwnShipConsole : PanelContainer
     private HSlider _speedSlider;
     private Label _speedOrderVal;
     private bool _syncingSpeed, _draggingSpeed;
-    private Button _btnPatrolBox, _btnFireMission, _btnAircraft, _btnHeloShutdown, _btnPaxMinus, _btnPaxPlus;
+    private Button _btnPatrolBox, _btnFireMission, _btnAaEngage, _btnAawDefender, _btnAircraft, _btnHeloShutdown, _btnPaxMinus, _btnPaxPlus;
     private Node _builtSystemsFor;
 
     // Dark Ocean: Standing EMCON bar, Acoustic/SVP strip, and Air Sonobuoy drop strip
@@ -813,6 +816,28 @@ public partial class OwnShipConsole : PanelContainer
         fnRow.AddChild(_btnFireMission);
         root.AddChild(fnRow);
 
+        var aaRow = new HBoxContainer();
+        aaRow.AddThemeConstantOverride("separation", 6);
+        _btnAaEngage = S.MakeButton("AA ENGAGE", S.RouteCyan, primary: true);
+        _btnAaEngage.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnAaEngage.Visible = false;
+        _btnAaEngage.Pressed += () =>
+        {
+            if (OwnShip != null) AaEngageShipRequested?.Invoke(OwnShip);
+            else if (OwnAircraft != null) AaEngageAircraftRequested?.Invoke(OwnAircraft);
+        };
+        _btnAawDefender = S.MakeButton("SET AAW DEFENDER", S.Friendly);
+        _btnAawDefender.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _btnAawDefender.Visible = false;
+        _btnAawDefender.AddThemeFontSizeOverride("font_size", 10);
+        _btnAawDefender.Pressed += () =>
+        {
+            if (OwnShip != null) DesignateAawDefenderRequested?.Invoke(OwnShip);
+        };
+        aaRow.AddChild(_btnAaEngage);
+        aaRow.AddChild(_btnAawDefender);
+        root.AddChild(aaRow);
+
         var airRow = new HBoxContainer();
         airRow.AddThemeConstantOverride("separation", 6);
         _btnAircraft = S.MakeButton("AIRCRAFT OPS", S.RouteCyan, primary: true);
@@ -1053,6 +1078,8 @@ public partial class OwnShipConsole : PanelContainer
             if (_acousticStripBox != null) _acousticStripBox.Visible = false;
             if (_buoyStripBox != null) _buoyStripBox.Visible = false;
             _btnAircraft.Visible = false;
+            _btnAaEngage.Visible = false;
+            _btnAawDefender.Visible = false;
             _btnHeloShutdown.Visible = false;
             _btnPatrolBox.Visible = false;
             _btnFireMission.Visible = false;
@@ -1122,6 +1149,8 @@ public partial class OwnShipConsole : PanelContainer
             if (_acousticStripBox != null) _acousticStripBox.Visible = false;
             if (_buoyStripBox != null) _buoyStripBox.Visible = false;
             _btnAircraft.Visible = false;
+            _btnAaEngage.Visible = false;
+            _btnAawDefender.Visible = false;
             _btnHeloShutdown.Visible = false;
             _btnPatrolBox.Visible = false;
             _nameLbl.Text = nm.Name;
@@ -1188,6 +1217,8 @@ public partial class OwnShipConsole : PanelContainer
             _doctrineControlBox.Visible = false;
             _heloInfoBox.Visible = true;
             _btnAircraft.Visible = true;
+            _btnAaEngage.Visible = false;
+            _btnAawDefender.Visible = false;
             _btnAircraft.Text = "AIRCRAFT OPS";
             _btnHeloShutdown.Visible = h.State is Aircraft.HeloState.OnDeckHot or Aircraft.HeloState.OnDeckReady;
             _btnPaxMinus.Visible = h.IsOnDeck;
@@ -1274,6 +1305,12 @@ public partial class OwnShipConsole : PanelContainer
             _heloInfoBox.Visible = false;
             _btnAircraft.Visible = false;
             _btnHeloShutdown.Visible = false;
+            bool isAaJet = ac.Loadout != null && (ac.Loadout.Role == Aircraft.Loadouts.AirMissionRole.Barcap
+                || (ac.Loadout.PylonWeaponName?.Contains("PL-", StringComparison.OrdinalIgnoreCase) ?? false)
+                || (ac.Loadout.PylonWeaponName?.Contains("AAM", StringComparison.OrdinalIgnoreCase) ?? false));
+            _btnAaEngage.Visible = isAaJet && !ac.IsOnGround && !ac.IsDestroyed;
+            _btnAaEngage.Text = "AA ENGAGE";
+            _btnAawDefender.Visible = false;
             _nameLbl.Text = ac.Name;
             string parkTag = ac.Loadout?.ParksOnOutdoorTarmac == true ? "TARMAC" : "HANGAR";
             _classLbl.Text = $"{ac.Loadout?.AircraftType ?? "AIRCRAFT"} · MIN RWY {ac.MinRunwayLengthM:0} m · {parkTag}";
@@ -1367,8 +1404,17 @@ public partial class OwnShipConsole : PanelContainer
         }
         var sm6L = sh.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls");
         _sm6ControlBox.Visible = sm6L != null;
+        _btnAaEngage.Visible = sm6L != null;
+        _btnAawDefender.Visible = sm6L != null;
         if (sm6L != null)
         {
+            _btnAaEngage.Text = $"AA ENGAGE ({sm6L.Ready})";
+            _btnAaEngage.Disabled = sm6L.Ready <= 0;
+            bool isAaw = sh.Formation != null && sh.Formation.AawDefender == sh;
+            _btnAawDefender.Text = sh.Formation == null
+                ? "FORM TASK FORCE (AAW)"
+                : (isAaw ? "★ AAW DEFENDER" : "SET AAW DEFENDER");
+            _btnAawDefender.AddThemeStyleboxOverride("normal", S.ButtonBox(isAaw ? S.HealthGood : S.Friendly, isAaw));
             var ciwsF = sh.GetNodeOrNull<Weapons.Ciws.CiwsMount>("CiwsFwd");
             var ciwsA = sh.GetNodeOrNull<Weapons.Ciws.CiwsMount>("CiwsAft");
             string ciwsTxt = ciwsF != null && ciwsA != null

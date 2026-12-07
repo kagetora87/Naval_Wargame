@@ -57,6 +57,7 @@ public partial class OceanTest : Node3D
     private Label _hud;
     private Ui.Tactical.TacticalHud _tacticalHud;
     private Ui.Menu.MainMenuOverlay _mainMenu;
+    private Ui.Menu.PauseMenuOverlay _pauseMenu;
     private World.Audio.DynamicMusicController _music;
     private CanvasLayer _standaloneMapEditorLayer;
     private Ui.Scenarios.IslandMapEditorPanel _standaloneMapEditor;
@@ -160,7 +161,7 @@ public partial class OceanTest : Node3D
             };
             _tacticalHud.ScenarioLaunchRequested += (path, def, mode, preHHourPause) =>
                 LaunchScenarioDefinition(def, mode);
-            _tacticalHud.MainMenuRequested += EnterMainMenu;
+            _tacticalHud.MainMenuRequested += OpenPauseMenu;
             AddChild(_tacticalHud);
             _tacticalHud.ScenarioEditor.RegenerateMapRequested += RegenerateIslands;
             if (_ships.Count > Lcs2Index)
@@ -993,7 +994,7 @@ public partial class OceanTest : Node3D
             HeadingDeg = 72f,
             Speed = 5.5f,
             CurrentDepthMeters = 0f, // Start surfaced near task group so player can see & dive it immediately
-            MobilityPath = "res://ships/mobility/placeholder_warship_mobility.tres",
+            MobilityPath = "res://ships/mobility/ssn_mobility.tres",
             HullClassPath = "res://ships/hulls/ddg51_hull.tres",
             VisionPath = "res://ships/vision/classes/placeholder_warship_vision.tres",
             RadarPath = "res://sensors/radar/classes/placeholder_warship_radar.tres",
@@ -1024,7 +1025,7 @@ public partial class OceanTest : Node3D
             HeadingDeg = 225f,
             Speed = 6.5f,
             CurrentDepthMeters = 120f,
-            MobilityPath = "res://ships/mobility/placeholder_warship_mobility.tres",
+            MobilityPath = "res://ships/mobility/ssn_mobility.tres",
             HullClassPath = "res://ships/hulls/ddg51_hull.tres",
             VisionPath = "res://ships/vision/classes/placeholder_warship_vision.tres",
             RadarPath = "res://sensors/radar/classes/placeholder_warship_radar.tres",
@@ -1399,6 +1400,11 @@ public partial class OceanTest : Node3D
             }
         }
 
+        _wakes?.ClearShips();
+        Sensors.Radar.TrackFiles.Clear();
+        Ships.Orders.FormationGroup.All.Clear();
+        Weapons.Sm6.Sm6VlsLauncher.ClearFleetState();
+
         _ships.Clear();
         _nsm = null;
         _harpoon = null;
@@ -1406,6 +1412,7 @@ public partial class OceanTest : Node3D
         _harpoonShip = null;
         _p8 = null;
         _virginiaSub = null;
+        _redSub = null;
         _virginiaVls = null;
         _lm = null;
         _devSandboxActive = false;
@@ -1631,7 +1638,9 @@ public partial class OceanTest : Node3D
                 s.Length = 127.4f; s.Beam = 22f; s.Draft = 4.5f; s.Speed = 12f;
             }
             s.HullClassPath = si == Lcs2Index ? "res://ships/hulls/lcs2/lcs2_hull.tres" : "res://ships/hulls/placeholder_warship/placeholder_warship_hull.tres";
-            s.MobilityPath = si == Lcs2Index ? "res://ships/mobility/lcs2_mobility.tres" : "res://ships/mobility/placeholder_warship_mobility.tres";
+            s.MobilityPath = si == Lcs2Index
+                ? "res://ships/mobility/lcs2_mobility.tres"
+                : (Ddg51Slots.Contains(si) ? "res://ships/mobility/ddg51_mobility.tres" : "res://ships/mobility/placeholder_warship_mobility.tres");
             s.VisionPath = si == Lcs2Index ? "res://ships/vision/classes/lcs2_vision.tres" : "res://ships/vision/classes/placeholder_warship_vision.tres";
             s.RadarPath = si == Lcs2Index ? "res://sensors/radar/classes/lcs2_radar.tres" : "res://sensors/radar/classes/placeholder_warship_radar.tres";
             AddChild(s);
@@ -1733,6 +1742,21 @@ public partial class OceanTest : Node3D
         _mainMenu = new Ui.Menu.MainMenuOverlay { Name = "MainMenuOverlay" };
         AddChild(_mainMenu);
 
+        // 4. In-Game Pause Menu Overlay (Resume / Save / Save & Quit / Settings / Main Menu)
+        _pauseMenu = new Ui.Menu.PauseMenuOverlay { Name = "PauseMenuOverlay" };
+        AddChild(_pauseMenu);
+        _pauseMenu.SaveRequested += SaveQuickGameSnapshot;
+        _pauseMenu.ReturnToMainMenuRequested += EnterMainMenu;
+        _pauseMenu.SettingsApplied += settings =>
+        {
+            _music?.SetUserVolume(settings.MusicVolume);
+            if (_islands != null && IsInstanceValid(_islands))
+            {
+                var trees = _islands.GetNodeOrNull<Node3D>("Trees");
+                if (trees != null) trees.Visible = settings.TreesEnabled;
+            }
+        };
+
         _mainMenu.NewCampaignRequested += () =>
         {
             _appMode = AppMode.ScenarioPlay;
@@ -1785,8 +1809,40 @@ public partial class OceanTest : Node3D
         _music?.SetUserVolume(_mainMenu.Settings.MusicVolume);
     }
 
+    private void OpenPauseMenu()
+    {
+        if (_appMode == AppMode.MainMenu || _pauseMenu == null) return;
+        if (_pauseMenu.IsOpen) _pauseMenu.CloseAndResume();
+        else _pauseMenu.Open(_mainMenu?.Settings);
+    }
+
+    private string SaveQuickGameSnapshot()
+    {
+        try
+        {
+            DirAccess.MakeDirRecursiveAbsolute("user://saves");
+            string path = "user://saves/quicksave.json";
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("{");
+            sb.AppendLine($"  \"SavedAtUtc\": \"{System.DateTime.UtcNow:O}\",");
+            sb.AppendLine($"  \"AppMode\": \"{_appMode}\",");
+            sb.AppendLine($"  \"MapSeed\": {_islands?.Gen?.Seed ?? 11},");
+            sb.AppendLine($"  \"ActiveShips\": {Ship.All.Count},");
+            sb.AppendLine($"  \"ActiveAircraft\": {Aircraft.Aircraft.All.Count}");
+            sb.AppendLine("}");
+            using var f = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write);
+            f?.StoreString(sb.ToString());
+            return $"Saved to quicksave.json ({Ship.All.Count} ships, {Aircraft.Aircraft.All.Count} aircraft).";
+        }
+        catch (System.Exception ex)
+        {
+            return $"Save failed: {ex.Message}";
+        }
+    }
+
     private void EnterMainMenu()
     {
+        if (_pauseMenu != null) _pauseMenu.Visible = false;
         GetTree().Paused = false;
         ClearSandboxForScenario(scenarioGeneratesTerrain: false);
         EnsureIslandsActive();

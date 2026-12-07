@@ -135,6 +135,60 @@ public sealed class AirfieldGeometry
             _hangarDoorOccupants.Remove(hangarNode);
     }
 
+    /// <summary>
+    /// Updates every hangar's sliding doors once per frame: opens if ANY aircraft belonging to that hangar
+    /// is opening the door, rolling out (within 48 m), or taxiing back in (within 56 m), preventing
+    /// multiple aircraft in the same multi-bay hangar from fighting over the shared doors.
+    /// </summary>
+    public void StepAllHangarDoors(float dt)
+    {
+        var hangarWantOpen = new Dictionary<Node3D, bool>();
+        var representativeSlot = new Dictionary<Node3D, AirfieldParkingSlot>();
+
+        foreach (var slot in HangarSlots)
+        {
+            if (slot == null || !slot.HasSlidingDoors || slot.HangarNode == null || !GodotObject.IsInstanceValid(slot.HangarNode))
+                continue;
+            if (!representativeSlot.ContainsKey(slot.HangarNode))
+            {
+                representativeSlot[slot.HangarNode] = slot;
+                hangarWantOpen[slot.HangarNode] = false;
+            }
+        }
+
+        if (representativeSlot.Count == 0) return;
+
+        foreach (var ac in Aircraft.All)
+        {
+            if (ac == null || !GodotObject.IsInstanceValid(ac) || ac.AirfieldOps == null) continue;
+            var ops = ac.AirfieldOps;
+            if (ops.Geometry != this || ops.ParkingSlot == null || ops.ParkingSlot.HangarNode == null) continue;
+            var hNode = ops.ParkingSlot.HangarNode;
+            if (!hangarWantOpen.ContainsKey(hNode)) continue;
+
+            float distFromBay = ((ac.GlobalPosition - ops.ParkingSlot.ParkedPos) with { Y = 0f }).Length();
+            if (ops.Phase == AirfieldFlightPhase.TaxiToReady && distFromBay > 44f)
+                ReleaseHangarDoor(hNode, ac);
+
+            bool needOpen = ops.Phase == AirfieldFlightPhase.OpeningHangarDoor
+                || (ops.Phase == AirfieldFlightPhase.TaxiToReady && distFromBay < 48f)
+                || (ops.Phase == AirfieldFlightPhase.TaxiToParking && distFromBay < 56f);
+            if (needOpen)
+                hangarWantOpen[hNode] = true;
+        }
+
+        foreach (var kv in representativeSlot)
+        {
+            var hNode = kv.Key;
+            var rep = kv.Value;
+            bool wantOpen = hangarWantOpen[hNode];
+            rep.StepHangarDoor(wantOpen ? 1f : 0f, dt);
+            // Keep DoorOpen01 synced across all bays sharing this hangar
+            foreach (var slot in HangarSlots)
+                if (slot.HangarNode == hNode) slot.DoorOpen01 = rep.DoorOpen01;
+        }
+    }
+
     public string RunwayDesignator
     {
         get

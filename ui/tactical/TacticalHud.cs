@@ -290,7 +290,10 @@ public partial class TacticalHud : CanvasLayer
         };
         OwnShipConsole.Closed += () => { SelectedOwnShip = null; SelectedOwnShips.Clear(); SelectedOwnAircraft = null; SelectedOwnHelo = null; SelectedOwnNmesis = null; SelectedOwnJltv = null; SelectedOwnVehicles.Clear(); PatrolBoxMode = false; };
         OwnShipConsole.FireMissionRequested += sh => Planner.Open(sh, SelectedTrack);
+        OwnShipConsole.AaEngageShipRequested += OnShipAaEngage;
+        OwnShipConsole.DesignateAawDefenderRequested += OnDesignateAawDefender;
         OwnShipConsole.AircraftFireMissionRequested += ac => Planner.OpenAircraft(ac, SelectedTrack);
+        OwnShipConsole.AaEngageAircraftRequested += OnAircraftAaEngage;
         OwnShipConsole.HeloFireMissionRequested += h => Planner.OpenHelicopter(h, SelectedTrack);
         OwnShipConsole.NmesisFireMissionRequested += nm => Planner.OpenNmesis(nm, SelectedTrack);
         OwnShipConsole.PatrolBoxRequested += TogglePatrolBoxMode;
@@ -993,6 +996,7 @@ public partial class TacticalHud : CanvasLayer
                 else if (SelectedOwnJltv != null) SelectOwnJltv(null);
                 else if (SelectedOwnShips.Count > 1) SelectOwnShip(null);
                 else if (SelectedOwnShip != null) SelectOwnShip(null);
+                else MainMenuRequested?.Invoke();
                 GetViewport().SetInputAsHandled();
             }
         }
@@ -1160,6 +1164,95 @@ public partial class TacticalHud : CanvasLayer
         }
         tNear = tMin >= 0f ? tMin : tMax;
         return tNear >= 0f;
+    }
+
+    private void OnShipAaEngage(Ship ship)
+    {
+        if (ship == null || !IsInstanceValid(ship) || ship.Sunk) return;
+        var sm6 = ship.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls");
+        if (sm6 == null || sm6.Ready <= 0) return;
+
+        RadarTrack target = ResolveAirTargetTrack(ship.Side, ship.GlobalPosition, sm6.MaxRange);
+        if (target == null)
+        {
+            GD.Print($"AA ENGAGE: no hostile air track within {sm6.MaxRange / 1000f:0} km of {ship.Name}");
+            return;
+        }
+        var m = sm6.FireAtAirTrack(target);
+        if (m != null)
+        {
+            UiSfx.PlayMoveConfirm(this);
+            SelectedTrack = target;
+        }
+    }
+
+    private void OnAircraftAaEngage(Aircraft.Aircraft ac)
+    {
+        if (ac == null || !IsInstanceValid(ac) || ac.IsDestroyed || ac.IsOnGround) return;
+        RadarTrack target = ResolveAirTargetTrack(ac.Side, ac.GlobalPosition, 120000f);
+        if (target == null) return;
+
+        Vector3 est = TrackFiles.EstimateNow(target);
+        ac.OrderMoveTo(est);
+        // Immediate AAM intercept shot with no waypoints
+        Node world = ac.World ?? ac.GetParent();
+        if (world != null && IsInstanceValid(world))
+        {
+            var aam = new Weapons.Sm6.Sm6Missile { Name = $"AAM_{ac.Name}" };
+            var settings = Weapons.Sm6.Sm6Settings.Load();
+            aam.Initialize(ac.GlobalPosition + ac.Forward * 12f, null, settings, null, target, 0.85f, null, (float)GD.Randf());
+            aam.LaunchSide = ac.Side;
+            world.AddChild(aam);
+            UiSfx.PlayMoveConfirm(this);
+            SelectedTrack = target;
+        }
+    }
+
+    private void OnDesignateAawDefender(Ship ship)
+    {
+        if (ship == null || !IsInstanceValid(ship) || ship.Sunk) return;
+        if (ship.Formation != null)
+        {
+            ship.Formation.DesignateAawDefender(ship);
+        }
+        else
+        {
+            var friends = new List<Ship>();
+            foreach (var s in Ship.All)
+                if (s != null && IsInstanceValid(s) && !s.Sunk && s.Side == ship.Side && s is not Submarine)
+                    friends.Add(s);
+            if (friends.Count > 0)
+            {
+                var tf = Ships.Orders.FormationGroup.CreateFromShips(friends, "Task Force Alpha");
+                tf?.DesignateAawDefender(ship);
+            }
+        }
+        UiSfx.PlayClick(this);
+        OwnShipConsole?.RefreshNow();
+    }
+
+    private RadarTrack ResolveAirTargetTrack(int side, Vector3 fromPos, float maxRangeM)
+    {
+        if (SelectedTrack != null && SelectedTrack.Category == TrackCategory.Air
+            && SelectedTrack.Echo?.Body is Aircraft.Aircraft selAc && IsInstanceValid(selAc) && !selAc.IsDestroyed && selAc.Side != side)
+            return SelectedTrack;
+
+        RadarTrack best = null;
+        float bestDist = maxRangeM;
+        foreach (var t in TrackFiles.Of(side))
+        {
+            if (t == null || t.Category != TrackCategory.Air) continue;
+            if (t.Echo?.Body is Aircraft.Aircraft ac && IsInstanceValid(ac) && !ac.IsDestroyed && !ac.IsOnGround && ac.Side != side)
+            {
+                float d = fromPos.DistanceTo(ac.GlobalPosition);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = t;
+                }
+            }
+        }
+        return best;
     }
 
     private NsmLauncher DefaultFindLauncher(Ship ship)

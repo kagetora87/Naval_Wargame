@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MobilitySettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mobility/MobilitySettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "DDG-51 Arleigh Burke · Handling"
+TopSpeed = 32.0
+Acceleration = 0.55
+Deceleration = 0.65
+TurnCircle = 600.0
+RudderTime = 5.5
+TurnSpeedLoss = 0.28
+SeaStatePenaltyFrom = 7
+SpeedLossPerSeaState = 0.1
+TurnCircleGrowthPerSeaState = 0.1
+MinSeaSpeedShare = 0.3

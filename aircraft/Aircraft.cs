@@ -101,6 +101,10 @@ public partial class Aircraft : Node3D
     /// <summary>True when starting parked on a land airfield so _Ready does not snap altitude to cruise.</summary>
     public bool SpawnOnGround { get; set; }
     public bool IsOnGround => AirfieldOps != null && AirfieldOps.IsOnGround;
+    /// <summary>True once this aircraft has been shot down and is falling/destroyed.</summary>
+    public bool IsDestroyed { get; private set; }
+    /// <summary>True while tumbling downward in flames toward water/terrain impact.</summary>
+    public bool IsFalling { get; private set; }
     /// <summary>Minimum land runway length required for takeoff and landing (m).</summary>
     public float MinRunwayLengthM => Loadout != null && Loadout.MinRunwayLengthM > 0f
         ? Loadout.MinRunwayLengthM
@@ -159,6 +163,7 @@ public partial class Aircraft : Node3D
     {
         get
         {
+            if (IsDestroyed) return "SHOT DOWN";
             if (AirfieldOps != null && !string.IsNullOrEmpty(AirfieldOps.PhaseStatusLabel))
                 return AirfieldOps.PhaseStatusLabel;
             if (AssignedTanker != null && IsInstanceValid(AssignedTanker)) return "AAR REFUELING";
@@ -175,11 +180,18 @@ public partial class Aircraft : Node3D
     private float _radarTimer = 0.5f;
     protected bool _orbitingMove;
     private bool _inFireWindow;
+    private bool _buoyExtendingOutbound;
+    private float _buoyExtendHeadingDeg;
+    private Vector3 _buoyExtendTarget;
     protected Vector3 _orbitCenter;
     protected Vector3 _spawnOrigin;
     protected float _orbitAngle;
     private bool _echoSideSet;
     private AudioStreamPlayer3D _engineSfx;
+    private Vector3 _fallVel;
+    private Vector3 _fallSpinDegPerSec;
+    private float _fallSmokeTimer;
+    private bool _impacted;
 
     public override void _EnterTree()
     {
@@ -461,6 +473,13 @@ public partial class Aircraft : Node3D
         float dt = (float)delta;
         if (dt <= 0f) return;
 
+        if (IsFalling)
+        {
+            StepShotDownFall(dt);
+            return;
+        }
+        if (IsDestroyed) return;
+
         // Release queued sonobuoys directly over each drop point
         if (PendingSonobuoyDrops.Count > 0 && SonobuoysRemaining > 0)
         {
@@ -472,6 +491,7 @@ public partial class Aircraft : Node3D
             if (dist <= 280f || passingAbeam)
             {
                 PendingSonobuoyDrops.RemoveAt(0);
+                _buoyExtendingOutbound = false;
                 if (MoveWaypoints.Count > 0 && MoveWaypoints[0].DistanceTo(next.SeaPos) < 5f)
                     MoveWaypoints.RemoveAt(0);
                 Node parent = World ?? GetParent();
@@ -546,6 +566,14 @@ public partial class Aircraft : Node3D
                 RecomputeFuelThresholds();
             }
 
+            // Slow to realistic ~185 kn (95 m/s) ASW patrol speed when closing on or running a sonobuoy drop pattern
+            if (PendingSonobuoyDrops.Count > 0 && !IsRtbBingo && (AssignedTanker == null || !IsInstanceValid(AssignedTanker)))
+            {
+                Vector3 flatNow = GlobalPosition with { Y = 0f };
+                if (flatNow.DistanceTo(PendingSonobuoyDrops[0].SeaPos) <= 6000f)
+                    targetSpeed = Mathf.Min(targetSpeed, 95f);
+            }
+
             Speed = Mathf.MoveToward(Speed, targetSpeed, s.SpeedChangeRate * dt);
             Vector3 fwd = Forward;
             Vector3 pos = GlobalPosition + fwd * (Speed * dt);
@@ -617,19 +645,42 @@ public partial class Aircraft : Node3D
         {
             Vector3 wp = PendingSonobuoyDrops[0].SeaPos;
             Vector3 toWp = wp - flatPos;
+            float distToWp = toWp.Length();
             float directHdg = HeadingOf(toWp);
-            // If the drop point lies inside our minimum turning circle, extend straight first so we don't orbit it forever!
             float turnRateRad = Mathf.DegToRad(Mathf.Max(Settings.TurnRate, 4f));
-            float minTurnR = Mathf.Max(Speed / turnRateRad, 350f);
+            float minTurnR = Mathf.Max(Speed / turnRateRad, 280f);
+
+            // Reset outbound leg if the active drop target changed
+            if (_buoyExtendingOutbound && _buoyExtendTarget.DistanceTo(wp) > 20f)
+                _buoyExtendingOutbound = false;
+
+            if (_buoyExtendingOutbound)
+            {
+                // Hold straight outbound until far enough out (> 2.25 * minTurnR) to turn back onto a clean straight-in pass
+                if (distToWp >= minTurnR * 2.25f)
+                    _buoyExtendingOutbound = false;
+                else
+                    return _buoyExtendHeadingDeg;
+            }
+
             Vector3 fwd = Forward;
             Vector3 right = new(-fwd.Z, 0f, fwd.X);
             bool insideTurnCircle =
-                wp.DistanceTo(flatPos + right * minTurnR) < minTurnR * 0.98f ||
-                wp.DistanceTo(flatPos - right * minTurnR) < minTurnR * 0.98f;
-            if (insideTurnCircle && Mathf.Abs(WrapDeg(directHdg - HeadingDeg)) > 12f)
-                return HeadingDeg;
+                wp.DistanceTo(flatPos + right * minTurnR) < minTurnR * 1.15f ||
+                wp.DistanceTo(flatPos - right * minTurnR) < minTurnR * 1.15f;
+            if (insideTurnCircle && Mathf.Abs(WrapDeg(directHdg - HeadingDeg)) > 15f)
+            {
+                Vector3 away = -toWp;
+                float awayHdg = away.LengthSquared() > 1f ? HeadingOf(away) : HeadingDeg;
+                // If already heading mostly away from the drop point, keep current heading to avoid wasted turning
+                _buoyExtendHeadingDeg = Mathf.Abs(WrapDeg(awayHdg - HeadingDeg)) <= 65f ? HeadingDeg : awayHdg;
+                _buoyExtendTarget = wp;
+                _buoyExtendingOutbound = true;
+                return _buoyExtendHeadingDeg;
+            }
             return directHdg;
         }
+        _buoyExtendingOutbound = false;
 
         float arrive = Settings.ArrivalRadius;
         if (PatrolCorners != null && PatrolCorners.Length > 0)
@@ -796,6 +847,147 @@ public partial class Aircraft : Node3D
                 tr.TrackQuality = Mathf.Max(tr.TrackQuality, 13);
                 Weapons.Doctrine.PidLedger.SyncFromSensors(Side, tr);
             }
+        }
+    }
+
+    /// <summary>
+    /// Shoots down this aircraft in midair: triggers an explosion flash/smoke puff like a missile intercept,
+    /// marks it lost on its home airbase, and puts it into a burning/tumbling dive until water or terrain impact.
+    /// </summary>
+    public void ShootDown(Vector3? hitPos = null)
+    {
+        if (IsDestroyed) return;
+        IsDestroyed = true;
+        IsFalling = true;
+        RadarEnabled = false;
+        AirfieldOps?.ReleaseRunwayLock();
+
+        Vector3 at = hitPos ?? GlobalPosition;
+        if (HomeAirbase != null && IsInstanceValid(HomeAirbase))
+        {
+            var entry = HomeAirbase.Roster.Find(e => e.LiveAircraft == this || (!string.IsNullOrEmpty(AirbaseEntryId) && e.Id == AirbaseEntryId));
+            if (entry != null) HomeAirbase.MarkLost(entry);
+        }
+
+        if (_engineSfx != null && IsInstanceValid(_engineSfx))
+        {
+            Sfx.FadeOut(_engineSfx, 0.25f);
+            _engineSfx = null;
+        }
+
+        _fallVel = Forward * Mathf.Max(Speed * 0.65f, 35f) + Vector3.Down * 12f;
+        _fallSpinDegPerSec = new Vector3(-28f, 18f, 95f);
+
+        Node world = World ?? GetParent();
+        if (world != null && IsInstanceValid(world))
+        {
+            Sfx.Play(world, Sfx.Detonation, at);
+            if (DisplayServer.GetName() != "headless")
+            {
+                // Midair fireball + smoke burst (readable from RTS altitude)
+                Weapons.Fx.Fx.Burst(world, new Weapons.Fx.Fx.Spec
+                {
+                    Amount = 22, LifeMin = 0.55f, LifeMax = 1.25f, EmitBox = new Vector3(3.5f, 2.5f, 3.5f),
+                    Spread = 180f, SpeedMin = 12f, SpeedMax = 48f, Tau = 0.45f,
+                    SizeStart = 12f, SizeEnd = 36f, GrowthPow = 1.5f, FadeIn = 0.02f, FadeOut = 0.55f,
+                    Draw = Weapons.Fx.Fx.Draw.Fireball, Heat = 15f, HeatBias = 0.28f, VisibleRadius = 14000f, MinAngle = 0.004f,
+                }, at, default, "AircraftShootdownFireball");
+                Weapons.Fx.Fx.Light(world, at, new Color(1f, 0.78f, 0.42f), 160f, 22f, 0.1f, 0.45f);
+
+                Weapons.Fx.Fx.Burst(world, new Weapons.Fx.Fx.Spec
+                {
+                    Amount = 34, LifeMin = 10f, LifeMax = 18f, EmitBox = new Vector3(4f, 3f, 4f),
+                    Spread = 180f, SpeedMin = 6f, SpeedMax = 24f, Tau = 1.3f,
+                    Wind = Weapons.Fx.Fx.WindVelocity(0.8f), RiseStart = 2.5f, RiseEnd = 0.8f, Swirl = 1.2f,
+                    SizeStart = 10f, SizeEnd = 38f, SizeRand = 0.35f, GrowthPow = 2.0f,
+                    FadeIn = 0.1f, FadeOut = 0.55f, Opacity = 0.90f,
+                    ColorStart = new Color(0.12f, 0.11f, 0.10f), ColorEnd = new Color(0.32f, 0.31f, 0.30f),
+                    Emission = 4.0f, EmissionDecay = 0.4f, EmissionColor = new Color(1f, 0.45f, 0.12f),
+                    VisibleRadius = 14000f, MinAngle = 0.004f,
+                }, at, default, "AircraftShootdownSmoke");
+            }
+        }
+    }
+
+    private void StepShotDownFall(float dt)
+    {
+        if (_impacted) return;
+        _fallVel += Vector3.Down * 18.5f * dt; // Gravity + drag dive
+        _fallVel *= 1f - 0.12f * dt;
+        GlobalPosition += _fallVel * dt;
+        PitchDeg = Mathf.Clamp(PitchDeg + _fallSpinDegPerSec.X * dt, -85f, 85f);
+        HeadingDeg = Mathf.PosMod(HeadingDeg + _fallSpinDegPerSec.Y * dt, 360f);
+        BankDeg = Mathf.PosMod(BankDeg + _fallSpinDegPerSec.Z * dt, 360f);
+        ApplyTransform();
+
+        Node world = World ?? GetParent();
+        _fallSmokeTimer -= dt;
+        if (_fallSmokeTimer <= 0f && world != null && IsInstanceValid(world) && DisplayServer.GetName() != "headless")
+        {
+            _fallSmokeTimer = 0.12f;
+            Weapons.Fx.Fx.Burst(world, new Weapons.Fx.Fx.Spec
+            {
+                Amount = 4, LifeMin = 3.5f, LifeMax = 6.5f, EmitBox = new Vector3(1.5f, 1.5f, 1.5f),
+                Spread = 45f, SpeedMin = 2f, SpeedMax = 7f, Tau = 0.9f,
+                Wind = Weapons.Fx.Fx.WindVelocity(0.7f), SizeStart = 4.5f, SizeEnd = 16f, Opacity = 0.85f,
+                ColorStart = new Color(0.12f, 0.11f, 0.10f), ColorEnd = new Color(0.30f, 0.30f, 0.30f),
+                Emission = 2.8f, EmissionDecay = 0.6f, EmissionColor = new Color(1f, 0.42f, 0.10f),
+                VisibleRadius = 12000f, MinAngle = 0.003f,
+            }, GlobalPosition, default, "AircraftFallSmoke");
+        }
+
+        float groundY = World?.GetTree()?.CurrentScene != null
+            ? NavalWargame.World.TerrainWorld.SampleGroundHeight(new Vector2(GlobalPosition.X, GlobalPosition.Z))
+            : -10f;
+        float impactY = Mathf.Max(0.2f, groundY);
+        if (GlobalPosition.Y <= impactY)
+        {
+            _impacted = true;
+            IsFalling = false;
+            Vector3 hitPt = GlobalPosition with { Y = impactY };
+            bool hitWater = groundY <= 0.15f;
+            if (world != null && IsInstanceValid(world))
+            {
+                if (hitWater)
+                {
+                    Sfx.Play(world, Sfx.Detonation, hitPt);
+                    if (DisplayServer.GetName() != "headless")
+                    {
+                        // Tall white water splash plume + foam spray ring on sea impact!
+                        Weapons.Fx.Fx.Burst(world, new Weapons.Fx.Fx.Spec
+                        {
+                            Amount = 36, LifeMin = 1.6f, LifeMax = 3.2f, EmitBox = new Vector3(4.5f, 0.8f, 4.5f),
+                            Spread = 28f, SpeedMin = 18f, SpeedMax = 52f, Tau = 1.1f, Gravity = new Vector3(0, -18f, 0),
+                            SizeStart = 5.5f, SizeEnd = 18f, FadeIn = 0.04f, FadeOut = 0.55f, Opacity = 0.88f,
+                            ColorStart = new Color(0.95f, 0.97f, 1.0f), ColorEnd = new Color(0.78f, 0.85f, 0.90f),
+                            VisibleRadius = 12000f, MinAngle = 0.003f,
+                        }, hitPt, Basis.Identity, "AircraftWaterSplashPlume");
+                        Weapons.Fx.Fx.Burst(world, new Weapons.Fx.Fx.Spec
+                        {
+                            Amount = 24, LifeMin = 2.5f, LifeMax = 5.0f, EmitBox = new Vector3(8f, 0.4f, 8f),
+                            Spread = 160f, SpeedMin = 6f, SpeedMax = 18f, Tau = 1.4f,
+                            SizeStart = 7f, SizeEnd = 24f, FadeIn = 0.08f, FadeOut = 0.65f, Opacity = 0.65f,
+                            ColorStart = new Color(0.90f, 0.94f, 0.98f), ColorEnd = new Color(0.70f, 0.80f, 0.86f),
+                            VisibleRadius = 12000f, MinAngle = 0.003f,
+                        }, hitPt, Basis.Identity, "AircraftWaterSplashRing");
+                    }
+                }
+                else
+                {
+                    Sfx.Play(world, Sfx.Detonation, hitPt);
+                    if (DisplayServer.GetName() != "headless")
+                    {
+                        Weapons.Fx.Fx.Burst(world, new Weapons.Fx.Fx.Spec
+                        {
+                            Amount = 24, LifeMin = 0.8f, LifeMax = 1.8f, EmitBox = new Vector3(4f, 2f, 4f),
+                            Spread = 140f, SpeedMin = 10f, SpeedMax = 38f, Tau = 0.7f,
+                            SizeStart = 12f, SizeEnd = 34f, Draw = Weapons.Fx.Fx.Draw.Fireball,
+                            Heat = 12f, HeatBias = 0.25f, VisibleRadius = 12000f, MinAngle = 0.004f,
+                        }, hitPt, Basis.Identity, "AircraftGroundCrash");
+                    }
+                }
+            }
+            QueueFree();
         }
     }
 
