@@ -61,36 +61,64 @@ public partial class ContactCard : PanelContainer
         CustomMinimumSize = new Vector2(CardWidth, CardHeight);
         Size = new Vector2(CardWidth, CardHeight);
         SetAnchorsPreset(LayoutPreset.TopLeft);
-        Position = new Vector2(14f, 44f);
+        Position = new Vector2(14f, 46f);
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBg, 5, 10));
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBg, 3, 0));
 
-        var root = new VBoxContainer();
-        root.AddThemeConstantOverride("separation", 6);
-        AddChild(root);
+        var outer = new VBoxContainer();
+        outer.AddThemeConstantOverride("separation", 0);
+        AddChild(outer);
 
-        // ---- Header
-        var header = new HBoxContainer();
-        _title = S.MakeLabel("T0000", 15, S.TextPrimary);
-        _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _badge = S.MakeLabel("UNKNOWN", 11, S.Unknown);
-        var close = S.MakeButton("×", S.TextMuted);
-        close.CustomMinimumSize = new Vector2(26, 22);
+        // ---- Paired Inspector Header Bar (TACTICAL TRACK / disposition)
+        var headerBar = new PanelContainer();
+        headerBar.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = S.PanelHeaderBg,
+            BorderColor = S.Divider,
+            BorderWidthBottom = 1,
+            ContentMarginLeft = 12, ContentMarginRight = 10, ContentMarginTop = 8, ContentMarginBottom = 8,
+        });
+        var hdrCol = new VBoxContainer();
+        hdrCol.AddThemeConstantOverride("separation", 2);
+
+        var eyebrowRow = new HBoxContainer();
+        eyebrowRow.AddThemeConstantOverride("separation", 6);
+        var trackEyebrow = S.MakeSectionHeader("TACTICAL TRACK", S.TextMuted);
+        trackEyebrow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _badge = S.MakeMonoLabel("UNKNOWN", 10, S.CautionAmber, medium: true);
+        var close = S.MakeNeutralButton("×");
+        close.CustomMinimumSize = new Vector2(24, 22);
         close.Pressed += () => { SetTrack(null); Closed?.Invoke(); };
-        header.AddChild(_title);
-        header.AddChild(_badge);
-        header.AddChild(close);
-        S.MakeDraggable(this, header);
-        root.AddChild(header);
+        eyebrowRow.AddChild(trackEyebrow);
+        eyebrowRow.AddChild(_badge);
+        eyebrowRow.AddChild(close);
+        hdrCol.AddChild(eyebrowRow);
 
-        // ---- Picture + Contact Type Name
+        _title = S.MakeHeading("T0000", 19, S.TextPrimary, bold: true);
+        _typeCaption = S.MakeLabel("Unclassified contact", 11, S.TextMuted);
+        hdrCol.AddChild(_title);
+        hdrCol.AddChild(_typeCaption);
+        headerBar.AddChild(hdrCol);
+        S.MakeDraggable(this, headerBar);
+        outer.AddChild(headerBar);
+
+        var bodyMargin = new MarginContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        bodyMargin.AddThemeConstantOverride("margin_left", 12);
+        bodyMargin.AddThemeConstantOverride("margin_right", 12);
+        bodyMargin.AddThemeConstantOverride("margin_top", 8);
+        bodyMargin.AddThemeConstantOverride("margin_bottom", 10);
+        outer.AddChild(bodyMargin);
+
+        var root = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        root.AddThemeConstantOverride("separation", 6);
+        bodyMargin.AddChild(root);
+
+        // ---- Wireframe Estimated Class Profile
         var picBox = new VBoxContainer();
-        picBox.AddThemeConstantOverride("separation", 2);
-        _picture = new SilhouetteCanvas { CustomMinimumSize = new Vector2(0, 74), MouseFilter = MouseFilterEnum.Ignore };
-        _typeCaption = S.MakeLabel("UNCLASSIFIED CONTACT", 11, S.TextMuted);
-        _typeCaption.HorizontalAlignment = HorizontalAlignment.Center;
+        picBox.AddThemeConstantOverride("separation", 3);
+        picBox.AddChild(S.MakeSectionHeader("ESTIMATED CLASS PROFILE", S.TextDim));
+        _picture = new SilhouetteCanvas { CustomMinimumSize = new Vector2(0, 72), MouseFilter = MouseFilterEnum.Ignore };
         picBox.AddChild(_picture);
-        picBox.AddChild(_typeCaption);
         root.AddChild(picBox);
 
         root.AddChild(S.MakeDivider());
@@ -108,7 +136,7 @@ public partial class ContactCard : PanelContainer
         _scroll.AddChild(_body);
         var body = _body;
 
-        body.AddChild(S.MakeLabel("TRACK SOLUTION", 10, S.Friendly));
+        body.AddChild(S.MakeSectionHeader("TRACK SOLUTION", S.TextMuted));
         body.AddChild(S.MakeKvRow("State", out _stateVal));
         body.AddChild(S.MakeKvRow("Quality", out _qualityVal));
         _qualityBar = new ProgressBar { MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 6) };
@@ -119,13 +147,13 @@ public partial class ContactCard : PanelContainer
         body.AddChild(S.MakeKvRow("Est. Speed", out _speedVal));
 
         body.AddChild(S.MakeDivider());
-        body.AddChild(S.MakeLabel("GEOMETRY (VS OWN SHIP)", 10, S.Friendly));
+        body.AddChild(S.MakeSectionHeader("GEOMETRY (VS OWN SHIP)", S.TextMuted));
         body.AddChild(S.MakeKvRow("Range", out _rangeVal));
         body.AddChild(S.MakeKvRow("Bearing", out _bearingVal));
         body.AddChild(S.MakeKvRow("Closing Speed", out _closingVal));
 
         body.AddChild(S.MakeDivider());
-        body.AddChild(S.MakeLabel("SENSOR & ENGAGEMENT", 10, S.Friendly));
+        body.AddChild(S.MakeSectionHeader("SENSOR & ENGAGEMENT", S.TextMuted));
         body.AddChild(S.MakeKvRow("Last Return", out _returnVal));
         body.AddChild(S.MakeKvRow("Reporting Sensor", out _sensorVal));
         body.AddChild(S.MakeKvRow("Last Update / Age", out _ageVal));
@@ -133,19 +161,19 @@ public partial class ContactCard : PanelContainer
         body.AddChild(S.MakeKvRow("NSM Launch Gate", out _gateVal));
 
         body.AddChild(S.MakeDivider());
-        body.AddChild(S.MakeLabel("ESM INTERCEPTS", 10, S.RouteCyan));
+        body.AddChild(S.MakeSectionHeader("ESM INTERCEPTS", S.TextMuted));
         _esmHitsVal = S.MakeLabel("No ESM intercepts received.", 10, S.TextMuted);
         _esmHitsVal.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         body.AddChild(_esmHitsVal);
         body.AddChild(S.MakeKvRow("Battle Damage (BDA)", out _bdaVal));
 
         body.AddChild(S.MakeDivider());
-        body.AddChild(S.MakeLabel("POSITIVE ID (PID) & ROE", 10, S.Unknown));
-        _pidChipsVal = S.MakeLabel("[RADAR]", 10, S.Friendly);
+        body.AddChild(S.MakeSectionHeader("IDENTIFICATION & ROE", S.CautionAmber));
+        _pidChipsVal = S.MakeMonoLabel("[RADAR]", 10, S.CommandCyan);
         _pidChipsVal.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         body.AddChild(_pidChipsVal);
         body.AddChild(S.MakeKvRow("ROE Clearance", out _roeVal));
-        _btnForcePid = S.MakeButton("FORCE PID OVERRIDE: OFF", S.Unknown);
+        _btnForcePid = S.MakeSemanticButton("FORCE PID OVERRIDE: OFF", S.ButtonKind.Caution);
         _btnForcePid.AddThemeFontSizeOverride("font_size", 10);
         _btnForcePid.Pressed += () =>
         {
@@ -161,9 +189,9 @@ public partial class ContactCard : PanelContainer
         // ---- Bottom treatment buttons
         var dispRow = new HBoxContainer();
         dispRow.AddThemeConstantOverride("separation", 4);
-        _btnHostile = S.MakeButton("HOSTILE", S.Hostile);
-        _btnNeutral = S.MakeButton("NEUTRAL", S.Neutral);
-        _btnUnknown = S.MakeButton("UNKNOWN", S.Unknown);
+        _btnHostile = S.MakeButton("HOSTILE", S.AlertRed);
+        _btnNeutral = S.MakeButton("NEUTRAL", S.StatusReady);
+        _btnUnknown = S.MakeButton("UNKNOWN", S.CautionAmber);
         _btnHostile.SizeFlagsHorizontal = _btnNeutral.SizeFlagsHorizontal = _btnUnknown.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _btnHostile.Pressed += () => SetDisposition(TrackDisposition.Hostile);
         _btnNeutral.Pressed += () => SetDisposition(TrackDisposition.Neutral);
@@ -175,10 +203,10 @@ public partial class ContactCard : PanelContainer
 
         var actRow = new HBoxContainer();
         actRow.AddThemeConstantOverride("separation", 6);
-        var focusBtn = S.MakeButton("FOCUS CAM", S.Friendly);
+        var focusBtn = S.MakeNeutralButton("FOCUS CAMERA");
         focusBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         focusBtn.Pressed += () => { if (Track != null) FocusRequested?.Invoke(Track); };
-        _btnFire = S.MakeButton("FIRE MISSION", S.Hostile, primary: true);
+        _btnFire = S.MakeSemanticButton("FIRE MISSION", S.ButtonKind.Alert);
         _btnFire.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _btnFire.Pressed += () => { if (Track != null) FireMissionRequested?.Invoke(Track); };
         actRow.AddChild(focusBtn);

@@ -55,8 +55,26 @@ public partial class OwnShipConsole : PanelContainer
     public Vehicles.NmesisVehicle OwnNmesis { get; private set; }
     public Vehicles.JltvVehicle OwnJltv { get; private set; }
 
-    private Label _nameLbl, _classLbl, _hullSummary;
+    private Label _nameLbl, _classLbl, _hullSummary, _unitStatusBadge;
     private Button _renameBtn;
+    private Button _btnExpandToggle;
+    private VBoxContainer _expandedHost;
+    private ScrollContainer _sysScroll;
+    private bool _isExpanded;
+    public bool IsExpanded => _isExpanded;
+
+    public void SetExpanded(bool expanded)
+    {
+        _isExpanded = expanded;
+        if (_expandedHost != null) _expandedHost.Visible = _isExpanded;
+        if (_sysScroll != null) _sysScroll.CustomMinimumSize = new Vector2(0, _isExpanded ? 148 : 88);
+        if (_btnExpandToggle != null)
+        {
+            _btnExpandToggle.Text = _isExpanded ? "COMPACT SUMMARY  ▴" : "OPEN UNIT CONTROL  ▾";
+            _btnExpandToggle.AddThemeStyleboxOverride("normal", S.ButtonBox(_isExpanded ? S.StructuralSteel : S.CommandCyan, !_isExpanded));
+        }
+        ResetSize();
+    }
 
     /// <summary>Opens the ship registry for the selected ship (rename, renumber, swap identity).</summary>
     private void OpenRegistry()
@@ -135,73 +153,112 @@ public partial class OwnShipConsole : PanelContainer
         OffsetRight = -14f;
         OffsetTop = 46f;
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBg, 5, 8));
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBg, 3, 0));
 
-        var root = new VBoxContainer();
-        root.AddThemeConstantOverride("separation", 4);
-        AddChild(root);
+        var outer = new VBoxContainer();
+        outer.AddThemeConstantOverride("separation", 0);
+        AddChild(outer);
 
-        // ---- Header
-        var header = new HBoxContainer();
-        var titleBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        titleBox.AddThemeConstantOverride("separation", 0);
-        _nameLbl = S.MakeLabel("OWN SHIP", 15, S.Friendly);
-        _classLbl = S.MakeLabel("WARSHIP", 10, S.TextMuted);
-        titleBox.AddChild(_nameLbl);
-        titleBox.AddChild(_classLbl);
-        _renameBtn = S.MakeButton("RENAME", S.TextMuted);
-        _renameBtn.CustomMinimumSize = new Vector2(64, 22);
+        // ---- Paired Inspector Header Bar (FRIENDLY UNIT / READY)
+        var headerBar = new PanelContainer();
+        headerBar.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = S.PanelHeaderBg,
+            BorderColor = S.Divider,
+            BorderWidthBottom = 1,
+            ContentMarginLeft = 12, ContentMarginRight = 10, ContentMarginTop = 8, ContentMarginBottom = 8,
+        });
+        var hdrCol = new VBoxContainer();
+        hdrCol.AddThemeConstantOverride("separation", 2);
+
+        var eyebrowRow = new HBoxContainer();
+        eyebrowRow.AddThemeConstantOverride("separation", 6);
+        var unitEyebrow = S.MakeSectionHeader("FRIENDLY UNIT", S.TextMuted);
+        unitEyebrow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _unitStatusBadge = S.MakeMonoLabel("READY", 10, S.StatusReady, medium: true);
+        _renameBtn = S.MakeNeutralButton("RENAME");
+        _renameBtn.CustomMinimumSize = new Vector2(62, 22);
+        _renameBtn.AddThemeFontSizeOverride("font_size", 10);
         _renameBtn.TooltipText = "Change this ship's name and hull number (ship registry)";
         _renameBtn.Pressed += OpenRegistry;
-        var close = S.MakeButton("×", S.TextMuted);
-        close.CustomMinimumSize = new Vector2(26, 22);
+        var close = S.MakeNeutralButton("×");
+        close.CustomMinimumSize = new Vector2(24, 22);
         close.Pressed += () => { SetShip(null); SetAirbase(null); SetAircraft(null); SetHelicopter(null); SetNmesis(null); SetJltv(null); Closed?.Invoke(); };
-        header.AddChild(titleBox);
-        header.AddChild(_renameBtn);
-        header.AddChild(close);
-        S.MakeDraggable(this, header);
-        root.AddChild(header);
+        eyebrowRow.AddChild(unitEyebrow);
+        eyebrowRow.AddChild(_unitStatusBadge);
+        eyebrowRow.AddChild(_renameBtn);
+        eyebrowRow.AddChild(close);
+        hdrCol.AddChild(eyebrowRow);
 
-        root.AddChild(S.MakeDivider());
+        _nameLbl = S.MakeHeading("OWN SHIP", 19, S.TextPrimary, bold: true);
+        _classLbl = S.MakeLabel("WARSHIP", 11, S.TextMuted);
+        hdrCol.AddChild(_nameLbl);
+        hdrCol.AddChild(_classLbl);
+        headerBar.AddChild(hdrCol);
+        S.MakeDraggable(this, headerBar);
+        outer.AddChild(headerBar);
+
+        var bodyMargin = new MarginContainer();
+        bodyMargin.AddThemeConstantOverride("margin_left", 12);
+        bodyMargin.AddThemeConstantOverride("margin_right", 12);
+        bodyMargin.AddThemeConstantOverride("margin_top", 8);
+        bodyMargin.AddThemeConstantOverride("margin_bottom", 10);
+        outer.AddChild(bodyMargin);
+
+        var summaryRoot = new VBoxContainer();
+        summaryRoot.AddThemeConstantOverride("separation", 5);
+        bodyMargin.AddChild(summaryRoot);
 
         // ---- Hull section health model (ships only)
         var hullBox = new VBoxContainer();
         hullBox.AddThemeConstantOverride("separation", 4);
         var hullHdr = new HBoxContainer();
-        var hl = S.MakeLabel("HULL INTEGRITY BY SECTION", 10, S.Friendly);
+        var hl = S.MakeSectionHeader("HULL INTEGRITY BY SECTION", S.TextMuted);
         hl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _hullSummary = S.MakeLabel("100%", 11, S.HealthGood);
+        _hullSummary = S.MakeMonoLabel("100%", 12, S.StatusReady, medium: true);
         hullHdr.AddChild(hl);
         hullHdr.AddChild(_hullSummary);
         hullBox.AddChild(hullHdr);
 
-        _hullCanvas = new HullCanvas { CustomMinimumSize = new Vector2(0, 74), MouseFilter = MouseFilterEnum.Ignore };
+        _hullCanvas = new HullCanvas { CustomMinimumSize = new Vector2(0, 68), MouseFilter = MouseFilterEnum.Ignore };
         hullBox.AddChild(_hullCanvas);
         _hullSectionBox = hullBox;
-        root.AddChild(hullBox);
+        summaryRoot.AddChild(hullBox);
 
-        // ---- Equipment health (expanded vertically so more systems are visible at once)
-        root.AddChild(S.MakeLabel("EQUIPMENT & SYSTEMS", 10, S.Friendly));
-        var sysScroll = new ScrollContainer
+        // ---- Equipment health (compact 88px by default, 148px when expanded)
+        summaryRoot.AddChild(S.MakeSectionHeader("SYSTEM CONDITION", S.TextMuted));
+        _sysScroll = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(0, 152),
+            CustomMinimumSize = new Vector2(0, 88),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
         _systemsGrid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _systemsGrid.AddThemeConstantOverride("h_separation", 6);
         _systemsGrid.AddThemeConstantOverride("v_separation", 4);
-        sysScroll.AddChild(_systemsGrid);
-        root.AddChild(sysScroll);
+        _sysScroll.AddChild(_systemsGrid);
+        summaryRoot.AddChild(_sysScroll);
 
-        root.AddChild(S.MakeDivider());
+        summaryRoot.AddChild(S.MakeDivider());
 
-        // ---- Status
-        root.AddChild(S.MakeLabel("STATUS", 10, S.Friendly));
-        root.AddChild(S.MakeKvRow("Course", out _courseVal));
-        root.AddChild(S.MakeKvRow("Speed", out _speedVal));
-        root.AddChild(S.MakeKvRow("Mission", out _missionVal));
-        root.AddChild(S.MakeKvRow("Link 16", out _linkVal));
-        root.AddChild(S.MakeKvRow("AShM Cells", out _weaponsVal));
+        // ---- Navigation & Status summary
+        summaryRoot.AddChild(S.MakeSectionHeader("NAVIGATION & STATUS", S.TextMuted));
+        summaryRoot.AddChild(S.MakeKvRow("Course", out _courseVal));
+        summaryRoot.AddChild(S.MakeKvRow("Speed", out _speedVal));
+        summaryRoot.AddChild(S.MakeKvRow("Mission", out _missionVal));
+        summaryRoot.AddChild(S.MakeKvRow("Link 16", out _linkVal));
+        summaryRoot.AddChild(S.MakeKvRow("AShM Cells", out _weaponsVal));
+
+        // ---- Compact / Expanded Unit Control Toggle
+        _btnExpandToggle = S.MakeSemanticButton("OPEN UNIT CONTROL  ▾", S.ButtonKind.Active);
+        _btnExpandToggle.CustomMinimumSize = new Vector2(0, 32);
+        _btnExpandToggle.Pressed += () => SetExpanded(!_isExpanded);
+        summaryRoot.AddChild(_btnExpandToggle);
+
+        // ---- Expanded Unit Control Host (all detailed engineering, EMCON, DC, acoustics, weapons & actions)
+        _expandedHost = new VBoxContainer { Visible = false };
+        _expandedHost.AddThemeConstantOverride("separation", 4);
+        summaryRoot.AddChild(_expandedHost);
+        var root = _expandedHost;
 
         // ---- Theater Campaign Phase 6: Ship Fuel Endurance & UNREP indicator
         var fuelBox = new VBoxContainer { Visible = false };

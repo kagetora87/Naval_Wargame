@@ -419,20 +419,20 @@ public static partial class TacticalStyle
     /// <summary>Draws a stylized side-profile contact silhouette inside <paramref name="rect"/> for the Contact Card.</summary>
     public static void DrawContactSilhouette(CanvasItem canvas, Rect2 rect, TrackCategory cat, TrackSize size, Color accent)
     {
-        // Subtle dark radar-grid backdrop
+        // Subtle dark radar-grid backdrop (thin wireframe aesthetic = estimated contact)
         canvas.DrawRect(rect, PanelBgDeep, true);
-        Color grid = new(accent.R, accent.G, accent.B, 0.10f);
+        Color grid = new(StructuralSteel.R, StructuralSteel.G, StructuralSteel.B, 0.24f);
         for (float x = rect.Position.X + 20f; x < rect.End.X; x += 24f)
             canvas.DrawLine(new Vector2(x, rect.Position.Y), new Vector2(x, rect.End.Y), grid, 1f);
         for (float y = rect.Position.Y + 16f; y < rect.End.Y; y += 16f)
             canvas.DrawLine(new Vector2(rect.Position.X, y), new Vector2(rect.End.X, y), grid, 1f);
-        canvas.DrawRect(rect, new Color(accent.R, accent.G, accent.B, 0.45f), false, 1f);
+        canvas.DrawRect(rect, new Color(StructuralSteel.R, StructuralSteel.G, StructuralSteel.B, 0.70f), false, 1f);
 
         Vector2 c = rect.GetCenter();
         float w = rect.Size.X * 0.68f;
         float h = rect.Size.Y * 0.54f;
-        Color fill = new(accent.R, accent.G, accent.B, 0.22f);
-        Color glow = new(accent.R, accent.G, accent.B, 0.45f);
+        Color fill = new(accent.R, accent.G, accent.B, 0.06f);
+        Color glow = new(accent.R, accent.G, accent.B, 0.22f);
         Color line = accent;
 
         if (cat == TrackCategory.Air)
