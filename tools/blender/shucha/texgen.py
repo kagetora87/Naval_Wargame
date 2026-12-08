@@ -294,13 +294,12 @@ paint_marks(alb, rough, blur(rim, 1), YEL)
 paint_marks(alb, rough, blur(disc, 1), (26, 26, 28))
 # "H" and "1301", tops toward the stern (spec 6): letters drawn upright in a box then rotated so up = -Y (down the image)
 hm = load_mask("helo_h")[::-1, ::-1]
-nm = load_mask("num_deck")[::-1, ::-1]
 def deck_text(mask, cx, cy, char_h):
     # in the image, +v (down) = -Y = toward the stern; a 180 deg turn of the upright mask puts the tops sternwards
     hpx = char_h * ppu; wpx = hpx * mask.shape[1] / mask.shape[0]
     return place((H, W), mask, (cx + FX) * ppu - wpx / 2, (FD0 - cy) * ppu - hpx / 2, wpx, hpx)
 paint_marks(alb, rough, blur(deck_text(hm, 0.0, SPY, 2.0 * HS), 1), (232, 232, 228))
-paint_marks(alb, rough, blur(deck_text(nm, 0.0, -44.2, 1.4 * HS), 1), (232, 232, 228))
+# helideck "1301" is a runtime decal from the ship registry (DeckStation -44.2), not baked
 td = np.hypot(((X + 0.75) % 1.5) - 0.75, ((Y + 0.75) % 1.5) - 0.75)                   # tie-down grid, 1.5 m
 cup = np.clip((0.05 - td) * ppu, 0, 1) * (r > 3.65 * HS / 2 + 0.2)
 alb = alb * (1 - cup[..., None] * 0.6) + cup[..., None] * 0.6 * srgb((24, 30, 28)); h -= cup * 1.5
@@ -320,7 +319,6 @@ T33 = math.tan(math.radians(33))
 STRIPES = [(BLUE, 0.75), (None, 0.3), (RED, 1.5), (None, 0.5), (BLUE, 0.5), (None, 0.5), (BLUE, 0.5), (None, 0.45), (BLUE, 0.5)]
 ZH_M = dilate(load_mask("ccg_zh"), 3)
 EN_M = load_mask("ccg_en")
-NUM_M = load_mask("num_bow")
 
 
 def side(starboard):
@@ -355,8 +353,8 @@ def side(starboard):
         return place((H, W), mask, x0, (ZT - zb) * ppu_v, w, (zb - za) * ppu_v)
     zh = text(ZH_M, 13.8, 4.7, 2.4, 4.5)          # sh1 critic: ~10% larger
     en = text(EN_M, 4.2, -17.0, 2.4, 4.5)
-    num = text(NUM_M, 31.0, 25.4, 2.6, 5.0)       # sh1 critic: ~40% of the freeboard
-    for m, col in ((zh, LBLUE), (en, LBLUE), (num, BLK)):
+    # hull number "1301" is a runtime decal from the ship registry (ships/markings/, style ccg, class shucha), not baked
+    for m, col in ((zh, LBLUE), (en, LBLUE)):
         m = blur(m, 1)
         alb = alb * (1 - m[..., None]) + m[..., None] * srgb(col) * (1 + (blot[..., None] - 0.5) * 0.06)
     # portholes 0.4 m at Z 5.0 from Y +8 to -13, mostly in pairs 0.9 apart (spec 3, ref4); rims in the normal map

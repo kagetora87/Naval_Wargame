@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="NavyMarkingStyle" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/markings/NavyMarkingStyle.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Hull markings · China Coast Guard style"
+NumberFont = "res://assets/fonts/markings/Saira-Variable.ttf"
+NumberWeight = 800.0
+NumberWidth = 85.0
+NumberGap = 0.08
+NumberSlant = 0.22
+NameFont = "res://assets/fonts/markings/Saira-Variable.ttf"
+NameWeight = 700.0
+NameWidth = 100.0
+NameGap = 0.1
+MainText = "16171A"
+MainShadow = "16171A"
+MainShadowOffset = 0.0
+LowVisDarkText = "585C60"
+LowVisDarkEdge = "1E2023"
+LowVisDarkEdgeOffset = 0.03
+LowVisLightText = "E8E8E4"
+NameDarkText = "16171A"
+Dull = 0.0
+Chipping = 0.01
+GritShow = 0.06
+LowVisPatchiness = 0.0
+PaintRoughness = 0.6

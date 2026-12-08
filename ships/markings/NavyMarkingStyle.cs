@@ -24,6 +24,8 @@ public partial class NavyMarkingStyle : Resource
     [Export] public float NumberWidth;
     /// <summary>Gap between digits (fraction of character height).</summary>
     [Export] public float NumberGap = 0.18f;
+    /// <summary>Forward lean of hull numbers: top shifted right by this fraction of the height (0 = upright; China Coast Guard ~0.2).</summary>
+    [Export(PropertyHint.Range, "0,0.5,0.01")] public float NumberSlant;
 
     [ExportGroup("Names")]
     /// <summary>Font file for ship names (res:// path).</summary>

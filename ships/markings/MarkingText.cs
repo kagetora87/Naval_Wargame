@@ -183,6 +183,7 @@ public static class MarkingText
         string font = isName ? st.NameFont : st.NumberFont;
         float wgt = isName ? st.NameWeight : st.NumberWeight, wid = isName ? st.NameWidth : st.NumberWidth;
         float gap = isName ? st.NameGap : st.NumberGap;
+        float slant = isName ? 0f : st.NumberSlant;
         if (_cache.TryGetValue(key, out var cached)) return cached;
         var mask = Mask(font, wgt, wid, text, charPx, gap, !isName, out int mw, out int mh);
         if (mask == null) return null;
@@ -202,7 +203,8 @@ public static class MarkingText
 
         int sOff = Mathf.RoundToInt(off * mh);
         int pad = 2;
-        int W = mw + sOff + pad * 2, H = mh + sOff + pad * 2;
+        int slantPx = Mathf.RoundToInt(slant * mh);
+        int W = mw + sOff + slantPx + pad * 2, H = mh + sOff + pad * 2;
         // Squeeze horizontally if the painted text is wider than the box allows.
         float squeeze = maxAspect > 0f && (float)W / H > maxAspect ? maxAspect * H / W : 1f;
         int outW = Mathf.Max(4, Mathf.RoundToInt(W * squeeze));
@@ -221,7 +223,8 @@ public static class MarkingText
         {
             for (int ox = 0; ox < outW; ox++)
             {
-                float x = ox / squeeze;
+                // Slant: the top row shifts right by slantPx, the bottom row stays put.
+                float x = ox / squeeze - slantPx * (1f - Mathf.Clamp((float)(y - pad) / mh, 0f, 1f));
                 float t = Sample(mask, mw, mh, x - pad, y - pad);
                 float s = sOff > 0 ? Sample(mask, mw, mh, x - pad - sOff, y - pad - sOff) : 0f;
                 // Solid extrusion: shadow fills every step between the digit and the offset copy.
@@ -255,7 +258,7 @@ public static class MarkingText
 
     /// <summary>Changes whenever a style value changes (Tuning screen edits are live).</summary>
     private static string StyleStamp(NavyMarkingStyle s) =>
-        $"{s.NumberFont}{s.NumberWeight}{s.NumberWidth}{s.NumberGap}{s.NameFont}{s.NameWeight}{s.NameWidth}{s.NameGap}{s.MainText}{s.MainShadow}{s.MainShadowOffset}"
+        $"{s.NumberFont}{s.NumberWeight}{s.NumberWidth}{s.NumberGap}{s.NumberSlant}{s.NameFont}{s.NameWeight}{s.NameWidth}{s.NameGap}{s.MainText}{s.MainShadow}{s.MainShadowOffset}"
         + $"{s.LowVisDarkText}{s.LowVisDarkEdge}{s.LowVisDarkEdgeOffset}{s.LowVisLightText}{s.NameDarkText}{s.Dull}{s.Chipping}{s.GritShow}{s.LowVisPatchiness}";
 
     private static float[] Blur(float[] m, int w, int h, int r)

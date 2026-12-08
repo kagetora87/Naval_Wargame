@@ -21,6 +21,7 @@
     { "Id": "plan-664", "ClassId": "jiangdao", "Navy": "plan", "Prefix": "", "Name": "Tongren", "LocalName": "铜仁", "Designation": "FFL", "HullNumber": "664" },
     { "Id": "plan-666", "ClassId": "jiangdao", "Navy": "plan", "Prefix": "", "Name": "Suqian", "LocalName": "宿迁", "Designation": "FFL", "HullNumber": "666" },
     { "Id": "plan-667", "ClassId": "jiangdao", "Navy": "plan", "Prefix": "", "Name": "Jingmen", "LocalName": "荆门", "Designation": "FFL", "HullNumber": "667" },
+    { "Id": "ccg-1301", "ClassId": "shucha", "Navy": "ccg", "Prefix": "", "Name": "Haijing 1301", "LocalName": "海警1301", "Designation": "", "HullNumber": "1301" },
     { "Id": "plan-172", "ClassId": "luyang3", "Navy": "plan", "Prefix": "", "Name": "Kunming", "LocalName": "昆明", "Designation": "DDG", "HullNumber": "172" },
     { "Id": "plan-173", "ClassId": "luyang3", "Navy": "plan", "Prefix": "", "Name": "Changsha", "LocalName": "长沙", "Designation": "DDG", "HullNumber": "173" },
     { "Id": "plan-174", "ClassId": "luyang3", "Navy": "plan", "Prefix": "", "Name": "Hefei", "LocalName": "合肥", "Designation": "DDG", "HullNumber": "174" },

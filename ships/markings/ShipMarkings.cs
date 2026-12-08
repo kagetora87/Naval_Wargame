@@ -61,7 +61,7 @@ public partial class ShipMarkings : Node3D
              + $"|{L.TransomEnabled}{L.TransomKind}{L.TransomHeight}{L.TransomLateral}{L.TransomCharHeight}{L.TransomMaxWidth}{L.TransomScheme}"
              + $"|{L.DeckEnabled}{L.DeckKind}{L.DeckStation}{L.DeckLateral}{L.DeckCharHeight}{L.DeckMaxWidth}{L.DeckScheme}"
              + $"|{L.IslandEnabled}{L.IslandKind}{L.IslandStation}{L.IslandHeight}{L.IslandCharHeight}{L.IslandMaxWidth}{L.IslandScheme}"
-             + (st == null ? "" : $"|{st.MainText}{st.MainShadow}{st.MainShadowOffset}{st.LowVisDarkText}{st.LowVisDarkEdge}{st.LowVisDarkEdgeOffset}{st.LowVisLightText}{st.NameDarkText}"
+             + (st == null ? "" : $"|{st.NumberSlant}{st.MainText}{st.MainShadow}{st.MainShadowOffset}{st.LowVisDarkText}{st.LowVisDarkEdge}{st.LowVisDarkEdgeOffset}{st.LowVisLightText}{st.NameDarkText}"
                  + $"{st.Dull}{st.Chipping}{st.GritShow}{st.LowVisPatchiness}{st.NumberFont}{st.NumberWeight}{st.NumberWidth}{st.NumberGap}{st.NameFont}{st.NameWeight}{st.NameWidth}{st.NameGap}{st.PaintRoughness}");
     }
 
