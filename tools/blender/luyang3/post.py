@@ -139,7 +139,7 @@ def hangar_rule(f, cur):
     if abs(c.x) < H["hx"] + 0.05 and H["y0"] - 0.6 < c.y < H["y1"] + 0.05 and c.z < H["z1"] + 0.05 and not outer_face:
         return "M_HangarWall" if abs(n.z) < 0.7 else ("M_Interior" if n.z < 0 else "M_FlightDeck")
     if BOAT["y0"] - 0.05 < c.y < BOAT["y1"] + 0.05 and c.z < BOAT["z1"] + 0.05 and abs(c.x) < wall_x(c.y, c.z) - 0.04:
-        return "M_HangarWall" if abs(n.z) < 0.7 else ("M_Interior" if n.z < 0 else "M_Deck")
+        return "M_HangarWall" if n.z < 0.7 else "M_Deck"                     # critic 1: lit ceiling, not a black slot
     return block_rule(f, cur)
 
 

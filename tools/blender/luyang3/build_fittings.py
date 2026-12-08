@@ -84,19 +84,20 @@ def aplate(c, n, size):
         plate(arf, Vector(c) + x * cu + y * cv, n, sq(fw, fh), 0.03, "M_FitDark")
 
 
-ZA = 13.5
+ZA = 13.65
+AS = 5.0                                                               # critic 1: arrays nearly fill the diagonal (ref17)
 hb = bridge_half(ZA)
 for s in (-1, 1):
     # forward diagonal: from the front corner to the forward side corner
     a = Vector((hb[-1][0], hb[-1][1], ZA)); b = Vector((hb[-2][0], hb[-2][1], ZA))
     c = (a + b) / 2; c.x *= s
     n = Vector((s * 1.0, 1.0, T8 * S2)).normalized()
-    aplate(c + n * 0.003, n, 4.3)
+    aplate(c + n * 0.003, n, AS)
     # aft diagonal: from the aft corner to the aft side corner
     a = Vector((hb[0][0], hb[0][1], ZA)); b = Vector((hb[1][0], hb[1][1], ZA))
     c = (a + b) / 2; c.x *= s
     n = Vector((s * 1.0, -1.0, T8 * S2)).normalized()
-    aplate(c + n * 0.003, n, 4.3)
+    aplate(c + n * 0.003, n, AS)
 ar.build(parent=ROOT)
 arf.build(parent=ROOT)
 
@@ -214,6 +215,53 @@ for s in (-1, 1):
         p = a.lerp(b, 0.3 + 0.25 * k)
         mp.cyl(p, p + Vector((0, 0, 1.0)), 0.03, "M_Fit", seg=5)
 rail(mpr, [(-2.15, 5.05, YT + 0.14), (2.15, 5.05, YT + 0.14), (2.15, 10.15, YT + 0.14), (-2.15, 10.15, YT + 0.14), (-2.15, 5.05, YT + 0.14)], h=0.9, spacing=1.3)
+
+
+# critic 1: the mast's side and aft faces read as a bare obelisk -> aft-face ladder and platforms, side cable trays,
+# junction boxes and stiffener bands (ref6, ref17)
+def bar(part, a, b, w, d, m, side=Vector((1, 0, 0))):
+    """Square-section bar from a to b; `side` sets the width direction."""
+    a, b = Vector(a), Vector(b)
+    t = (b - a).normalized()
+    u = (side - t * side.dot(t)).normalized(); v = t.cross(u)
+    sec = [u * w / 2 + v * d / 2, -u * w / 2 + v * d / 2, -u * w / 2 - v * d / 2, u * w / 2 - v * d / 2]
+    part.rings([[a + q for q in sec], [b + q for q in sec]], m)
+
+
+md = Part("Mast_Detail")
+Z0, Z1 = ROOF + 0.05, YT - 0.3
+def aft_y(z):
+    return mast_rect_y(z)[0]
+def side_x(z):
+    return mast_rect_y(z)[2]
+for xs in (-0.28, 0.28):                                                 # aft-face ladder stiles
+    bar(md, (xs, aft_y(Z0) - 0.28, Z0), (xs, aft_y(Z1) - 0.28, Z1), 0.06, 0.06, "M_Fit")
+z = Z0 + 0.3
+while z < Z1:
+    yy = aft_y(z) - 0.28
+    bar(md, (-0.28, yy, z), (0.28, yy, z), 0.035, 0.035, "M_Fit", side=Vector((0, 1, 0)))
+    for xs in (-0.28, 0.28):
+        bar(md, (xs, yy, z), (xs, aft_y(z) - 0.01, z), 0.04, 0.04, "M_Fit", side=Vector((0, 0, 1)))
+    z += 0.6
+for zp, w in ((21.0, 2.2), (24.2, 1.8)):                                 # aft platforms with gratings and rails
+    ya = aft_y(zp)
+    md.box((0, ya - 0.6, zp - 0.06), (w, 1.2, 0.12), "M_DeckTop")
+    for xs in (-w / 2 + 0.15, w / 2 - 0.15):
+        md.box((xs, ya - 0.35, zp - 0.45), (0.1, 0.7, 0.7), "M_Super", pitch=45)
+    rail(mpr, [(-w / 2, ya, zp), (-w / 2, ya - 1.2, zp), (-0.45, ya - 1.2, zp)], h=0.9, spacing=1.0)
+    rail(mpr, [(0.45, ya - 1.2, zp), (w / 2, ya - 1.2, zp), (w / 2, ya, zp)], h=0.9, spacing=1.0)
+    md.box((w / 2 - 0.4, ya - 0.35, zp + 0.4), (0.5, 0.4, 0.7), "M_Fit", bevel=0.03)   # equipment box
+for s in (-1, 1):
+    for yc in (6.6, 8.4):                                                # vertical cable trays on each side
+        bar(md, (s * (side_x(Z0) + 0.06), yc, Z0), (s * (side_x(Z1) + 0.06), yc + (0.4 if yc < 7 else -0.9), Z1),
+            0.32, 0.1, "M_FitDark", side=Vector((0, 1, 0)))
+    for zj in (19.6, 22.6, 25.4):                                        # junction boxes and brackets
+        md.box((s * (side_x(zj) + 0.18), 7.4, zj), (0.3, 0.6, 0.5), "M_Fit", bevel=0.03)
+    for zb in (20.2, 23.0, 25.8):                                        # stiffener bands round the side
+        t = Vector((0, 0, 1))
+        ya, yf, hx = mast_rect_y(zb)
+        bar(md, (s * (hx + 0.03), ya + 0.1, zb), (s * (hx + 0.03), yf - 0.1, zb), 0.12, 0.06, "M_Super", side=Vector((0, 0, 1)))
+fine(md.build(parent=ROOT))
 mp.build(parent=ROOT)
 fine(mpr.build(parent=ROOT))
 
@@ -505,7 +553,7 @@ def rhib(part, cx, cy, cz, L=6.4, B=2.3):
         hw = B / 2 * (1.0 if t < 0.65 else math.cos((t - 0.65) / 0.35 * math.pi / 2) ** 0.7 + 0.02)
         zk = cz - 0.5 + 0.35 * max(0, t - 0.6) ** 2 * 4
         rings.append([(cx, y, zk), (cx + hw * 0.7, y, cz - 0.22), (cx + hw, y, cz + 0.22), (cx - hw, y, cz + 0.22), (cx - hw * 0.7, y, cz - 0.22)])
-    part.rings(rings, "M_Fit", smooth=True)
+    part.rings(rings, "M_White", smooth=True)
     path = []
     yb = cy + L / 2 - 1.3; rb = B / 2 - 0.13
     for k in range(9):
@@ -522,7 +570,7 @@ def rhib(part, cx, cy, cz, L=6.4, B=2.3):
         sd = t.cross(nrm).normalized(); up_ = sd.cross(t).normalized()
         rr = 0.26 if 0 < i < len(path) - 1 else 0.19
         rings.append([p + (sd * math.cos(2 * math.pi * j / 12) + up_ * math.sin(2 * math.pi * j / 12)) * rr for j in range(12)])
-    part.rings(rings, "M_Rubber", smooth=True)
+    part.rings(rings, "M_Orange", smooth=True)
     part.box((cx, cy + 0.2, cz + 0.5), (0.8, 0.7, 0.6), "M_Fit", bevel=0.1)
     part.box((cx, cy + 0.58, cz + 0.9), (0.75, 0.05, 0.3), "M_Glass", pitch=-25)
     part.box((cx, cy - L / 2 + 0.1, cz + 0.5), (0.5, 0.6, 0.65), "M_FitDark", bevel=0.13)
@@ -594,7 +642,7 @@ for x in (-1.6, 1.6):                                                  # capstan
         fc.box((x * (1 - k / 22), yy, deck_z(yy) + 0.13), (0.12 if k % 2 else 0.28, 0.42, 0.28 if k % 2 else 0.12), "M_Black")
     fc.lathe([(0.45, -0.05), (0.45, 0.06), (0.3, 0.1), (0.0, 0.1)], (x * 0.27, 69.5, deck_z(69.5)), "M_Fit", seg=16)
 fc.cyl((0, 78.2, 8.6), (0, 78.2, 13.1), 0.06, "M_Fit", r1=0.03, seg=6)                     # jackstaff
-for y in (72.0, 55.0, 44.5, 30.5, 12.0, -6.0, -30.0, -62.0, -73.0):
+for y in (72.0, 55.0, 44.5, 30.5, 12.0, -6.0, -30.0):     # critic 1: none on the flight deck
     for s in (-1, 1):
         z = deck_z(y)
         x = s * (hb_de(y) - 0.9)
@@ -620,7 +668,7 @@ for s in (-1, 1):
     door(fc, Vector((s * 5.2, 33.2 - T8 * 1.0 - (5.2 - 4.0) - 0.3, 7.95)), Vector((s * 1.0, 1.0, 0)).normalized())
     fc.box((s * 2.4, 33.2 - T8 * 0.7 + 0.2, 7.4), (0.8, 0.35, 1.1), "M_Red", bevel=0.04)
     door(fc, Vector((s * (wall_x(6.0, 9.75) + 0.004), 6.0, 9.75)), Vector((s * 1.0, 0, T8)).normalized())
-for x, y, z, L in ((2.9, -54.6, 13.6, 7.0), (5.6, -36.4, 11.1, 9.0), (3.9, 4.2, 12.6, 7.0), (6.6, 22.6, 11.0, 6.0)):
+for x, y, z, L in ((2.9, -54.6, 13.6, 7.0), (5.6, -36.4, 11.1, 9.0), (3.9, 4.2, 12.6, 7.0), (5.4, 29.6, 11.0, 6.0)):      # critic 1: the whip stood in front of the array
     for s in (-1, 1):
         whip(fc, s * x, y, z, L)
 for x in (-2.0, 2.0):                                                  # small domes on the hangar roof aft edge
@@ -634,7 +682,7 @@ fine(fc.build(parent=ROOT))
 rl = Part("Rails")
 for s in (-1, 1):
     rail(rl, [(s * (hb_de(y) - 0.12), y, deck_z(y) + 0.06) for y in np.arange(33.6, 38.7, 1.6)])               # notch
-    rail(rl, [(s * (hb_de(y) - 0.12), y, UPPER_DECK + 0.06) for y in np.arange(-36.0, 30.6, 3.0)])               # upper deck
+    rail(rl, [(s * (hb_de(y) - 0.12), y, UPPER_DECK + 0.06) for y in np.arange(-36.0, 4.6, 3.0)])                # upper deck (not inside the bridge wall)
     rail(rl, [(s * (wall_x(y, LOW_TOP) - 0.12), y, LOW_TOP) for y in np.linspace(-55.5, -37.4, 7)], h=1.0)       # hangar steps
     rail(rl, [(s * 3.4, -55.5, 13.6), (s * 3.4, -38.2, 13.6)], h=1.0)                                         # hangar roof
     rail(rl, [(s * (wall_x(23.6, 11.0) - 0.12), 23.6, 11.0), (s * (wall_x(29.0, 11.0) - 0.12), 29.0, 11.0)], h=1.0)   # CIWS platform

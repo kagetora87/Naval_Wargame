@@ -142,9 +142,9 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
     blot = fbm((N, N), (3, 3), 5)
     # per-plate tint
     pid = (np.floor(xx / 3.6) + np.floor(yy / 2.4) * 2).astype(int)
-    tint = np.clip(rng.normal(0, 0.01, 64), -0.018, 0.018)[pid % 64]      # critic 1: plates read as tiles
+    tint = np.clip(rng.normal(0, 0.016, 64), -0.028, 0.028)[pid % 64]      # critic 1: plates read as tiles
     alb = np.ones((N, N, 3)) * srgb(base_rgb)
-    alb *= (1 + (blot - 0.5) * 0.08 + tint)[..., None]
+    alb *= (1 + (blot - 0.5) * 0.13 + tint)[..., None]        # critic 1: mid-scale tone that survives RTS range
     # faint vertical streaks (weather), mostly downward
     st = blur(rng.random((N, N)) ** 6, 1, axis=1)
     st = blur(st, 40, axis=0) * fbm((N, N), (2, 6), 3)
@@ -168,7 +168,7 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
 
 
 # Type 052D colours (spec 5): light blue-grey, kept under the in-game clip point (~160-165 sRGB sunlit)
-HULL = (150, 157, 162)
+HULL = (160, 164, 164)            # critic 1: paler, a touch warmer (ref17), still under the clip point
 paint_set("paint", HULL)
 paint_set("paintfit", (144, 150, 154), N=512, tile=2.4, seams=False)
 paint_set("radome", (188, 190, 188), N=512, tile=4.0, seams=False, rough0=0.4)
@@ -303,12 +303,12 @@ def side(starboard):
     z = ZT - vv / ppu_v
     y = (YS + uu / ppu_u) if starboard else (YB - uu / ppu_u)
     blot = fbm((H, W), (4, 40), 5)
-    alb = np.ones((H, W, 3)) * srgb(HULL) * (1 + (blot - 0.5) * 0.025)[..., None]
+    alb = np.ones((H, W, 3)) * srgb(HULL) * (1 + (blot - 0.5) * 0.07)[..., None]     # critic 1: was a flat single tone
     sm = np.maximum(line_mask(y, 2.4 * 2, 1.2, ppu_u), line_mask(z - 0.9, 2.0, 1.2, ppu_v) * (z > 1.0))
     h = -sm * 0.1 + (np.cos(y / 1.2 * math.pi) * 0.5 + 0.5) * 0.04 * (z > 1.0)
     alb *= (1 - sm * 0.035)[..., None]
     pid = (np.floor(y / 4.8) * 13 + np.floor((z - 0.9) / 2.0)).astype(int)
-    alb *= (1 + np.clip(rng.normal(0, 0.008, 4096), -0.016, 0.016)[pid % 4096])[..., None]
+    alb *= (1 + np.clip(rng.normal(0, 0.016, 4096), -0.03, 0.03)[pid % 4096])[..., None]
     rec = np.zeros((H, W)); wet = np.zeros((H, W))
     drip = fbm((H, W), (8, 400), 3)
     for yc in (-74.0, -62.0, -30.0, -20.0, -10.0, 0.0, 10.0, 20.0, 44.0, 58.0):     # scuppers with faint weeps
