@@ -5,34 +5,163 @@ using NavalWargame.Ships.Hulls;
 namespace NavalWargame.Ui.Tactical;
 
 /// <summary>
-/// Shared CIC tactical palette, StyleBox builders, and procedural NTDS / silhouette / hull-diagram drawing helpers.
-/// Modernized NTDS look: dark translucent slate-navy glass, crisp high-contrast neon-tactical vectors, subtle glow rings.
+/// Shared "Maritime Command System" CIC design tokens, typography helpers, StyleBox builders,
+/// and procedural NTDS / silhouette / hull-diagram drawing helpers.
+/// Modern, utilitarian naval command workstation look: deep ocean surfaces, muted structural steel borders,
+/// semantic command cyan / caution amber / alert red reserved for meaning, and tabular monospace telemetry.
 /// </summary>
-public static class TacticalStyle
+public static partial class TacticalStyle
 {
-    // ---- CIC Palette
-    public static readonly Color PanelBg = new(0.045f, 0.068f, 0.095f, 0.90f);
-    public static readonly Color PanelBgDeep = new(0.025f, 0.042f, 0.062f, 0.95f);
-    public static readonly Color PanelHeaderBg = new(0.075f, 0.115f, 0.160f, 0.95f);
-    public static readonly Color PanelBorder = new(0.20f, 0.56f, 0.72f, 0.65f);
-    public static readonly Color Divider = new(0.22f, 0.44f, 0.56f, 0.35f);
+    // ---- Brand Identity
+    public const string GameShortTitle = "CWC";
+    public const string GameFullTitle = "COMPOSITE WARFARE COMMANDER";
+    public const string GameSubtitle = "CONTESTED DOMAIN";
 
-    public static readonly Color TextPrimary = new(0.90f, 0.96f, 1.00f, 1.00f);
-    public static readonly Color TextMuted = new(0.56f, 0.70f, 0.80f, 0.92f);
-    public static readonly Color TextDim = new(0.40f, 0.52f, 0.62f, 0.85f);
+    // ---- Maritime Command System Surfaces & Borders
+    public static readonly Color DeepOcean = new(0.043f, 0.078f, 0.114f, 1.00f);       // #0B141D
+    public static readonly Color PanelSurface = new(0.078f, 0.133f, 0.180f, 1.00f);    // #14222E
+    public static readonly Color StructuralSteel = new(0.188f, 0.271f, 0.322f, 1.00f); // #304552
 
-    // ---- NTDS Affiliations (upgraded high-contrast tactical glow colors)
-    public static readonly Color Friendly = new(0.22f, 0.90f, 1.00f, 1.00f);   // electric cyan
-    public static readonly Color Hostile = new(1.00f, 0.24f, 0.31f, 1.00f);    // tactical crimson
-    public static readonly Color Neutral = new(0.26f, 0.92f, 0.56f, 1.00f);    // emerald
-    public static readonly Color Unknown = new(1.00f, 0.74f, 0.20f, 1.00f);    // amber-gold
-    public static readonly Color RouteCyan = new(0.35f, 0.95f, 0.82f, 0.92f);  // waypoint/flight path
+    public static readonly Color PanelBg = new(0.043f, 0.078f, 0.114f, 0.96f);         // #0B141D @ 96%
+    public static readonly Color PanelBgDeep = new(0.031f, 0.059f, 0.088f, 0.97f);     // #080F16 @ 97%
+    public static readonly Color PanelHeaderBg = new(0.078f, 0.133f, 0.180f, 0.98f);   // #14222E @ 98%
+    public static readonly Color PanelBorder = new(0.188f, 0.271f, 0.322f, 0.92f);     // #304552 muted default
+    public static readonly Color SelectedBorder = new(0.396f, 0.773f, 0.839f, 1.00f);  // #65C5D6 active focus
+    public static readonly Color Divider = new(0.188f, 0.271f, 0.322f, 0.55f);
+
+    // ---- Typography Colors
+    public static readonly Color TextPrimary = new(0.843f, 0.890f, 0.914f, 1.00f);     // #D7E3E9
+    public static readonly Color TextMuted = new(0.553f, 0.651f, 0.718f, 1.00f);       // #8DA6B7
+    public static readonly Color TextDim = new(0.365f, 0.455f, 0.522f, 0.92f);         // #5D7485
+
+    // ---- Semantic Command Colors (UI Chrome)
+    public static readonly Color CommandCyan = new(0.396f, 0.773f, 0.839f, 1.00f);     // #65C5D6 active/selected
+    public static readonly Color CautionAmber = new(0.867f, 0.690f, 0.322f, 1.00f);    // #DDB052 warning/debug
+    public static readonly Color AlertRed = new(0.839f, 0.412f, 0.439f, 1.00f);        // #D66970 critical/offline
+    public static readonly Color StatusReady = new(0.345f, 0.722f, 0.549f, 1.00f);     // #58B88C ready/nominal
+    public static readonly Color UiFriendlyBlue = new(0.439f, 0.624f, 0.761f, 1.00f);  // #709FC2 muted blue
+    public static readonly Color UiHostileRed = new(0.729f, 0.384f, 0.357f, 1.00f);    // #BA625B muted red
+
+    // ---- NTDS Map Affiliations (higher contrast for legibility over sunlit 3D ocean)
+    public static readonly Color Friendly = new(0.365f, 0.784f, 0.878f, 1.00f);        // crisp tactical cyan
+    public static readonly Color Hostile = new(0.898f, 0.353f, 0.376f, 1.00f);         // crisp tactical crimson
+    public static readonly Color Neutral = new(0.330f, 0.788f, 0.541f, 1.00f);         // crisp tactical emerald
+    public static readonly Color Unknown = new(0.910f, 0.706f, 0.298f, 1.00f);         // crisp tactical amber
+    public static readonly Color RouteCyan = new(0.373f, 0.831f, 0.769f, 0.94f);       // waypoint/flight path
 
     // ---- Health / Status
-    public static readonly Color HealthGood = new(0.22f, 0.86f, 0.52f, 1.00f);
-    public static readonly Color HealthWarn = new(1.00f, 0.72f, 0.18f, 1.00f);
-    public static readonly Color HealthCrit = new(1.00f, 0.24f, 0.28f, 1.00f);
-    public static readonly Color HealthDead = new(0.24f, 0.24f, 0.28f, 0.95f);
+    public static readonly Color HealthGood = StatusReady;
+    public static readonly Color HealthWarn = CautionAmber;
+    public static readonly Color HealthCrit = AlertRed;
+    public static readonly Color HealthDead = new(0.239f, 0.294f, 0.337f, 0.95f);
+
+    public enum ButtonKind
+    {
+        Neutral,
+        Active,
+        Ready,
+        Caution,
+        Alert,
+    }
+
+    // ---- Cached UI Fonts (SIL Open Font License, loaded lazily with safe fallback)
+    private static bool _fontsInitialized;
+    private static Font _fontHeading;
+    private static Font _fontHeadingBold;
+    private static Font _fontBody;
+    private static Font _fontBodyMedium;
+    private static Font _fontBodySemiBold;
+    private static Font _fontMono;
+    private static Font _fontMonoMedium;
+    private static Theme _baseTheme;
+
+    private static void EnsureFontsLoaded()
+    {
+        if (_fontsInitialized) return;
+        _fontsInitialized = true;
+        _fontHeading = TryLoadFont("res://assets/fonts/ui/BarlowSemiCondensed-SemiBold.ttf");
+        _fontHeadingBold = TryLoadFont("res://assets/fonts/ui/BarlowSemiCondensed-Bold.ttf") ?? _fontHeading;
+        _fontBody = TryLoadFont("res://assets/fonts/ui/IBMPlexSans-Regular.ttf");
+        _fontBodyMedium = TryLoadFont("res://assets/fonts/ui/IBMPlexSans-Medium.ttf") ?? _fontBody;
+        _fontBodySemiBold = TryLoadFont("res://assets/fonts/ui/IBMPlexSans-SemiBold.ttf") ?? _fontBodyMedium;
+        _fontMono = TryLoadFont("res://assets/fonts/ui/IBMPlexMono-Regular.ttf");
+        _fontMonoMedium = TryLoadFont("res://assets/fonts/ui/IBMPlexMono-Medium.ttf") ?? _fontMono;
+    }
+
+    private static Font TryLoadFont(string resPath)
+    {
+        if (!ResourceLoader.Exists(resPath)) return null;
+        return ResourceLoader.Load<Font>(resPath);
+    }
+
+    public static Font FontHeading { get { EnsureFontsLoaded(); return _fontHeading; } }
+    public static Font FontHeadingBold { get { EnsureFontsLoaded(); return _fontHeadingBold; } }
+    public static Font FontBody { get { EnsureFontsLoaded(); return _fontBody; } }
+    public static Font FontBodyMedium { get { EnsureFontsLoaded(); return _fontBodyMedium; } }
+    public static Font FontBodySemiBold { get { EnsureFontsLoaded(); return _fontBodySemiBold; } }
+    public static Font FontMono { get { EnsureFontsLoaded(); return _fontMono; } }
+    public static Font FontMonoMedium { get { EnsureFontsLoaded(); return _fontMonoMedium; } }
+
+    /// <summary>
+    /// Shared Godot Theme applying IBM Plex Sans and Maritime Command System styling to standard controls
+    /// (OptionButton, LineEdit, SpinBox, CheckBox, PopupMenu, TooltipPanel, ScrollBar).
+    /// Attach to root UI overlays so child controls inherit consistent typography and surfaces.
+    /// </summary>
+    public static Theme GetBaseTheme()
+    {
+        if (_baseTheme != null) return _baseTheme;
+        EnsureFontsLoaded();
+
+        var t = new Theme();
+        if (_fontBody != null) t.DefaultFont = _fontBody;
+        t.DefaultFontSize = 12;
+
+        // Input fields (LineEdit, SpinBox)
+        var inputNormal = new StyleBoxFlat
+        {
+            BgColor = new Color(0.055f, 0.098f, 0.137f, 0.96f),
+            BorderColor = StructuralSteel,
+            BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
+            CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3,
+            ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 4, ContentMarginBottom = 4,
+        };
+        var inputFocus = (StyleBoxFlat)inputNormal.Duplicate();
+        inputFocus.BorderColor = CommandCyan;
+        t.SetStylebox("normal", "LineEdit", inputNormal);
+        t.SetStylebox("focus", "LineEdit", inputFocus);
+        t.SetColor("font_color", "LineEdit", TextPrimary);
+        t.SetColor("font_placeholder_color", "LineEdit", TextDim);
+
+        // OptionButton & PopupMenu
+        t.SetStylebox("normal", "OptionButton", ButtonBox(StructuralSteel, false));
+        t.SetStylebox("hover", "OptionButton", ButtonBox(CommandCyan, false));
+        t.SetStylebox("pressed", "OptionButton", ButtonBox(CommandCyan, true));
+        t.SetColor("font_color", "OptionButton", TextPrimary);
+        t.SetColor("font_hover_color", "OptionButton", Colors.White);
+
+        var popupBg = PanelBox(StructuralSteel, PanelBgDeep, 3, 6);
+        t.SetStylebox("panel", "PopupMenu", popupBg);
+        var popupHover = new StyleBoxFlat
+        {
+            BgColor = new Color(CommandCyan.R * 0.24f, CommandCyan.G * 0.24f, CommandCyan.B * 0.24f, 0.95f),
+            CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2, CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2,
+        };
+        t.SetStylebox("hover", "PopupMenu", popupHover);
+        t.SetColor("font_color", "PopupMenu", TextPrimary);
+        t.SetColor("font_hover_color", "PopupMenu", Colors.White);
+
+        // Tooltip
+        t.SetStylebox("panel", "TooltipPanel", PanelBox(StructuralSteel, PanelBgDeep, 3, 8));
+        t.SetColor("font_color", "TooltipLabel", TextPrimary);
+
+        // CheckBox
+        t.SetColor("font_color", "CheckBox", TextPrimary);
+        t.SetColor("font_hover_color", "CheckBox", Colors.White);
+        t.SetColor("font_pressed_color", "CheckBox", CommandCyan);
+
+        _baseTheme = t;
+        return _baseTheme;
+    }
 
     public static Color ColorFor(TrackDisposition d) => d switch
     {
@@ -50,45 +179,172 @@ public static class TacticalStyle
         return HealthCrit;
     }
 
-    public static StyleBoxFlat PanelBox(Color? border = null, Color? bg = null, int radius = 4, int pad = 8) => new()
+    public static StyleBoxFlat PanelBox(Color? border = null, Color? bg = null, int radius = 3, int pad = 8) => new()
     {
         BgColor = bg ?? PanelBg,
         BorderColor = border ?? PanelBorder,
         BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
         CornerRadiusTopLeft = radius, CornerRadiusTopRight = radius, CornerRadiusBottomLeft = radius, CornerRadiusBottomRight = radius,
         ContentMarginLeft = pad, ContentMarginRight = pad, ContentMarginTop = pad, ContentMarginBottom = pad,
+        ShadowColor = new Color(0f, 0f, 0f, 0.32f),
+        ShadowSize = 6,
+    };
+
+    /// <summary>Standardized Maritime Command System card container (12 px padding, 3 px radius, muted steel border).</summary>
+    public static StyleBoxFlat CardBox(bool selected = false, Color? bg = null) =>
+        PanelBox(selected ? SelectedBorder : PanelBorder, bg ?? PanelBg, 3, 12);
+
+    /// <summary>Subtle inset surface box (e.g., metric tile or sub-card inside a panel).</summary>
+    public static StyleBoxFlat InsetBox(Color? border = null, int pad = 8) => new()
+    {
+        BgColor = new Color(0.059f, 0.102f, 0.141f, 0.92f),
+        BorderColor = border ?? new Color(StructuralSteel.R, StructuralSteel.G, StructuralSteel.B, 0.70f),
+        BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
+        CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3,
+        ContentMarginLeft = pad, ContentMarginRight = pad, ContentMarginTop = pad, ContentMarginBottom = pad,
     };
 
     public static StyleBoxFlat ButtonBox(Color accent, bool filled = false) => new()
     {
-        BgColor = filled ? new Color(accent.R * 0.28f, accent.G * 0.28f, accent.B * 0.28f, 0.95f) : new Color(0.07f, 0.11f, 0.15f, 0.92f),
-        BorderColor = new Color(accent.R, accent.G, accent.B, filled ? 0.95f : 0.55f),
+        BgColor = filled
+            ? new Color(accent.R * 0.24f + 0.03f, accent.G * 0.24f + 0.05f, accent.B * 0.24f + 0.07f, 0.96f)
+            : new Color(0.078f, 0.133f, 0.180f, 0.92f),
+        BorderColor = filled
+            ? new Color(accent.R, accent.G, accent.B, 0.95f)
+            : new Color(accent.R * 0.72f + 0.06f, accent.G * 0.72f + 0.08f, accent.B * 0.72f + 0.10f, 0.68f),
         BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
         CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3,
-        ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 5, ContentMarginBottom = 5,
+        ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 5, ContentMarginBottom = 5,
     };
 
     public static Button MakeButton(string text, Color accent, bool primary = false)
     {
         var b = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
+        if (FontBodyMedium != null) b.AddThemeFontOverride("font", FontBodyMedium);
         b.AddThemeFontSizeOverride("font_size", 12);
-        b.AddThemeColorOverride("font_color", primary ? TextPrimary : new Color(accent.R * 0.85f + 0.15f, accent.G * 0.85f + 0.15f, accent.B * 0.85f + 0.15f, 1f));
+        Color idleText = primary
+            ? TextPrimary
+            : accent == StructuralSteel || accent == TextMuted
+                ? TextPrimary
+                : new Color(accent.R * 0.65f + 0.35f, accent.G * 0.65f + 0.35f, accent.B * 0.65f + 0.35f, 1f);
+        b.AddThemeColorOverride("font_color", idleText);
         b.AddThemeColorOverride("font_hover_color", Colors.White);
+        b.AddThemeColorOverride("font_pressed_color", Colors.White);
         b.AddThemeColorOverride("font_disabled_color", TextDim);
         b.AddThemeStyleboxOverride("normal", ButtonBox(accent, primary));
-        b.AddThemeStyleboxOverride("hover", ButtonBox(accent, true));
-        b.AddThemeStyleboxOverride("pressed", ButtonBox(Colors.White, true));
+        b.AddThemeStyleboxOverride("hover", ButtonBox(accent == StructuralSteel ? CommandCyan : accent, true));
+        b.AddThemeStyleboxOverride("pressed", ButtonBox(CommandCyan, true));
         b.AddThemeStyleboxOverride("disabled", ButtonBox(TextDim, false));
         b.Pressed += () => UiSfx.PlayClick(b);
         return b;
     }
 
+    /// <summary>Creates a standardized Maritime Command System button using neutral or semantic roles.</summary>
+    public static Button MakeSemanticButton(string text, ButtonKind kind = ButtonKind.Neutral)
+    {
+        return kind switch
+        {
+            ButtonKind.Active => MakeButton(text, CommandCyan, primary: true),
+            ButtonKind.Ready => MakeButton(text, StatusReady, primary: true),
+            ButtonKind.Caution => MakeButton(text, CautionAmber, primary: true),
+            ButtonKind.Alert => MakeButton(text, AlertRed, primary: true),
+            _ => MakeButton(text, StructuralSteel, primary: false),
+        };
+    }
+
+    public static Button MakeNeutralButton(string text, bool active = false) =>
+        MakeSemanticButton(text, active ? ButtonKind.Active : ButtonKind.Neutral);
+
     public static Label MakeLabel(string text, int size = 12, Color? color = null)
     {
         var l = new Label { Text = text };
+        if (FontBody != null) l.AddThemeFontOverride("font", FontBody);
         l.AddThemeFontSizeOverride("font_size", size);
         l.AddThemeColorOverride("font_color", color ?? TextPrimary);
         return l;
+    }
+
+    /// <summary>Industrial semi-condensed heading (Barlow Semi Condensed).</summary>
+    public static Label MakeHeading(string text, int size = 18, Color? color = null, bool bold = false)
+    {
+        var l = new Label { Text = text };
+        Font f = bold ? FontHeadingBold : FontHeading;
+        if (f != null) l.AddThemeFontOverride("font", f);
+        l.AddThemeFontSizeOverride("font_size", size);
+        l.AddThemeColorOverride("font_color", color ?? TextPrimary);
+        return l;
+    }
+
+    /// <summary>Muted uppercase section label (e.g. "COMMAND DESIGNATION", "TRACK SOLUTION").</summary>
+    public static Label MakeSectionHeader(string text, Color? color = null)
+    {
+        var l = new Label { Text = text.ToUpperInvariant() };
+        if (FontHeading != null) l.AddThemeFontOverride("font", FontHeading);
+        l.AddThemeFontSizeOverride("font_size", 11);
+        l.AddThemeColorOverride("font_color", color ?? TextMuted);
+        return l;
+    }
+
+    /// <summary>Tabular monospaced numeric readout (IBM Plex Mono) for bearings, speeds, ranges, coordinates, clocks.</summary>
+    public static Label MakeMonoLabel(string text, int size = 12, Color? color = null, bool medium = false)
+    {
+        var l = new Label { Text = text };
+        Font f = medium ? FontMonoMedium : FontMono;
+        if (f != null) l.AddThemeFontOverride("font", f);
+        l.AddThemeFontSizeOverride("font_size", size);
+        l.AddThemeColorOverride("font_color", color ?? TextPrimary);
+        return l;
+    }
+
+    /// <summary>Small colored status dot paired with descriptive text (e.g. ONLINE, DEGRADED, OFFLINE).</summary>
+    public static HBoxContainer MakeStatusIndicator(string text, Color dotColor, int size = 11, bool mono = false)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 6);
+        var dot = new StatusDotControl { DotColor = dotColor, CustomMinimumSize = new Vector2(8, 12) };
+        row.AddChild(dot);
+        var lbl = mono ? MakeMonoLabel(text, size, dotColor, medium: true) : MakeLabel(text, size, dotColor);
+        row.AddChild(lbl);
+        return row;
+    }
+
+    private sealed partial class StatusDotControl : Control
+    {
+        public Color DotColor = StatusReady;
+        public override void _Draw()
+        {
+            Vector2 c = GetRect().Size * 0.5f;
+            DrawCircle(c, 3.2f, DotColor);
+        }
+    }
+
+    /// <summary>Standardized panel header bar (#14222E surface, muted eyebrow + Barlow Semi Condensed title).</summary>
+    public static PanelContainer MakePanelHeaderBar(string eyebrow, string title, Control rightContent = null)
+    {
+        var bar = new PanelContainer();
+        bar.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = PanelHeaderBg,
+            BorderColor = Divider,
+            BorderWidthBottom = 1,
+            ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 8, ContentMarginBottom = 8,
+        });
+
+        var hbox = new HBoxContainer();
+        hbox.AddThemeConstantOverride("separation", 10);
+        bar.AddChild(hbox);
+
+        var titleCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        titleCol.AddThemeConstantOverride("separation", 1);
+        if (!string.IsNullOrEmpty(eyebrow))
+            titleCol.AddChild(MakeSectionHeader(eyebrow, CommandCyan));
+        titleCol.AddChild(MakeHeading(title, 18, TextPrimary, bold: true));
+        hbox.AddChild(titleCol);
+
+        if (rightContent != null)
+            hbox.AddChild(rightContent);
+
+        return bar;
     }
 
     public static HBoxContainer MakeKvRow(string key, out Label valueLabel, Color? valueColor = null)
@@ -96,7 +352,7 @@ public static class TacticalStyle
         var row = new HBoxContainer();
         var k = MakeLabel(key, 11, TextMuted);
         k.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        valueLabel = MakeLabel("—", 12, valueColor ?? TextPrimary);
+        valueLabel = MakeMonoLabel("—", 12, valueColor ?? TextPrimary);
         valueLabel.HorizontalAlignment = HorizontalAlignment.Right;
         row.AddChild(k);
         row.AddChild(valueLabel);

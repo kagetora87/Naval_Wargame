@@ -34,7 +34,7 @@ public partial class PauseMenuOverlay : CanvasLayer
         ProcessMode = ProcessModeEnum.Always;
         Visible = false;
 
-        _root = new Control { Name = "PauseRoot", MouseFilter = Control.MouseFilterEnum.Stop };
+        _root = new Control { Name = "PauseRoot", MouseFilter = Control.MouseFilterEnum.Stop, Theme = S.GetBaseTheme() };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
 

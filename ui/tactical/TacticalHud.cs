@@ -578,6 +578,14 @@ public partial class TacticalHud : CanvasLayer
             Camera = CameraRig?.Camera,
         };
         AddChild(InstructorDrawer);
+
+        // Apply the Maritime Command System base theme to all HUD child controls
+        Theme baseTheme = S.GetBaseTheme();
+        foreach (Node child in GetChildren())
+        {
+            if (child is Control ctrl && ctrl.Theme == null)
+                ctrl.Theme = baseTheme;
+        }
     }
 
     public void EnterPreHHourPlanning(string title)

@@ -82,6 +82,7 @@ public partial class MainMenuOverlay : CanvasLayer
         {
             Name = "MainMenuRoot",
             MouseFilter = Control.MouseFilterEnum.Ignore,
+            Theme = S.GetBaseTheme(),
         };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
