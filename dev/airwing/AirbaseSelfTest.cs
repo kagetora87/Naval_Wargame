@@ -818,6 +818,45 @@ public static class AirbaseSelfTest
             $"MST vertical VLS launch survives pitch-over & settles cleanly to ~40 m cruise (peak={mstPeakY:0} m, post-boost min={mstMinPostBoostY:0} m, cruise={mstFinalY:0} m)");
         if (GodotObject.IsInstanceValid(mst)) mst.QueueFree();
 
+        // 14. Verify per-hull illuminators (DDG-51=3, Type 054B=4, LHA-6=2), SARH seeker profiles, EMCON illum gate, and LHA-6 suite
+        var ffg545 = new Ships.Ship { Name = "FFG-545_Test", Side = 1, ModelPath = "res://assets/ships/type054b/type054b.gltf" };
+        var lha6 = new Ships.Ship { Name = "LHA-6_Test", Side = 0, ModelPath = "res://assets/ships/lha/lha.gltf", MobilityPath = Ships.LhaWeaponSuite.MobilityPath, RadarPath = Ships.LhaWeaponSuite.RadarFitPath };
+        world.AddChild(ffg545);
+        world.AddChild(lha6);
+        var lhaSuite = Ships.LhaWeaponSuite.Attach(lha6, world);
+        await Frames(tree, 2);
+
+        var chDdg = Weapons.FireControlChannels.For(ddg1);
+        var ch054 = Weapons.FireControlChannels.For(ffg545);
+        var chLha = Weapons.FireControlChannels.For(lha6);
+        Check(chDdg.EffectiveMaxTerminalIlluminators == 3 && ch054.EffectiveMaxTerminalIlluminators == 4 && chLha.EffectiveMaxTerminalIlluminators == 2,
+            $"Per-hull illuminators scale correctly (DDG-51={chDdg.EffectiveMaxTerminalIlluminators}, Type 054B={ch054.EffectiveMaxTerminalIlluminators}, LHA-6={chLha.EffectiveMaxTerminalIlluminators})");
+
+        var sm6Set = Weapons.Sm6.Sm6Settings.Load(Weapons.Sm6.Sm6Settings.DefaultPath);
+        var sm2Set = Weapons.Sm6.Sm6Settings.Load("res://weapons/sm6/sm2_mr.tres");
+        var essmSet = Weapons.Sm6.Sm6Settings.Load("res://weapons/sm6/essm_blk1.tres");
+        var hhq16Set = Weapons.Sm6.Sm6Settings.Load("res://weapons/sm6/hhq16.tres");
+        Check(sm6Set.SeekerProfile == Weapons.Ew.SeekerType.ActiveRf
+              && sm2Set.SeekerProfile == Weapons.Ew.SeekerType.SemiActiveRf
+              && essmSet.SeekerProfile == Weapons.Ew.SeekerType.SemiActiveRf
+              && hhq16Set.SeekerProfile == Weapons.Ew.SeekerType.SemiActiveRf,
+            "SAM seeker profiles correctly distinguish ARH (SM-6) vs SARH (SM-2MR, ESSM Blk 1, HHQ-16B)");
+
+        Check(lhaSuite.EssmFwd != null && lhaSuite.EssmFwd.EffectiveSarhMode && lhaSuite.EssmFwd.Ready == 8
+              && lhaSuite.EssmAft != null && lhaSuite.EssmAft.EffectiveSarhMode && lhaSuite.EssmAft.Ready == 8
+              && lhaSuite.RamFwd != null && lhaSuite.RamAft != null && lhaSuite.CiwsFwd != null && lhaSuite.CiwsAft != null && lhaSuite.Nulka != null && lhaSuite.Radar != null,
+            $"LhaWeaponSuite rigs LHA-6 ESSM ({lhaSuite.EssmFwd?.Ready}+{lhaSuite.EssmAft?.Ready} SARH), 2x RAM, 2x CIWS, Nulka & SSDS radar");
+
+        var dummySarhKey = new object();
+        chLha.TryAllocateOrQueue(dummySarhKey, null, 6f, sarhMode: true, out _, out _, lha6.GlobalPosition + Vector3.Forward * 5000f, ignoreRipple: true);
+        cwc.ApplyFleetEmcon(Sensors.Emcon.EmconState.Alpha);
+        bool illumBlockedAlpha = !chLha.EnsureTerminalIllumination(dummySarhKey, lha6.GlobalPosition + Vector3.Forward * 5000f);
+        cwc.ApplyFleetEmcon(Sensors.Emcon.EmconState.Delta);
+        bool illumRestoredDelta = chLha.EnsureTerminalIllumination(dummySarhKey, lha6.GlobalPosition + Vector3.Forward * 5000f);
+        chLha.Release(dummySarhKey);
+        Check(illumBlockedAlpha && illumRestoredDelta,
+            "Live SARH terminal illumination drops under EMCON Alpha and restores under EMCON Delta");
+
         Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "P";
         Weapons.Doctrine.BdaTracker.ClearAll();
         Weapons.Doctrine.WarfareCommanderState.ClearAll();

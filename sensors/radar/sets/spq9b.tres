@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RadarSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "AN/SPQ-9B · X-Band Sea-Skimmer / Horizon Search"
+ShortName = "AN/SPQ-9B"
+Power = 65.0
+AntennaGain = 34.0
+Losses = 1.5
+ScanPeriod = 2.0
+MaxRange = 55.0
+MinRange = 120.0
+MaxAltitude = 12000.0
+WeatherSensitivity = 0.75
+ClutterRejection = 0.9
+DopplerSpeed = 25.0
+JamResistance = 0.7
+BearingErrorMrad = 3.0
+RangeError = 15.0

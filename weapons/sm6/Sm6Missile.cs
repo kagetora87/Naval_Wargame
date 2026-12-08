@@ -28,6 +28,8 @@ public partial class Sm6Missile : Node3D
     public Sm6VlsLauncher OwnerLauncher;
     public float Seed;
     public bool SarhMode;
+    public bool Illuminated { get; private set; }
+    public bool SarhLostLock { get; private set; }
 
     public float T { get; private set; }
     public string Phase { get; private set; } = "tube";
@@ -36,11 +38,13 @@ public partial class Sm6Missile : Node3D
     public float Flown { get; private set; }
     public bool BoosterSeparated { get; private set; }
     public bool ActiveSeekerOn { get; private set; }
+    public bool BoxLaunched => _boxLaunchDir.HasValue;
     public string Outcome { get; private set; }
 
     private Vector3 _launchPos, _dir = Vector3.Up;
+    private Vector3? _boxLaunchDir;
     private float _psi, _gamma = Mathf.Pi * 0.495f;
-    private float _burnFade = 1f, _endTimer = -1f;
+    private float _burnFade = 1f, _endTimer = -1f, _sarhLossTimer;
     private bool _rolled, _willHit, _resolved, _done;
     private readonly RandomNumberGenerator _rng = new();
 
@@ -53,7 +57,7 @@ public partial class Sm6Missile : Node3D
     public override void _EnterTree() { if (!All.Contains(this)) All.Add(this); }
     public override void _ExitTree() { All.Remove(this); }
 
-    public void Initialize(Vector3 cellPos, Ship launcher, Sm6Settings settings, Track threatTrack, RadarTrack airTrack, float pk, Sm6VlsLauncher owner, float seed, bool sarhMode = false)
+    public void Initialize(Vector3 cellPos, Ship launcher, Sm6Settings settings, Track threatTrack, RadarTrack airTrack, float pk, Sm6VlsLauncher owner, float seed, bool sarhMode = false, Vector3? boxLaunchDir = null)
     {
         Settings = settings ?? Sm6Settings.Load();
         LauncherShip = launcher;
@@ -66,7 +70,11 @@ public partial class Sm6Missile : Node3D
         Seed = seed;
         SarhMode = sarhMode;
         _launchPos = cellPos;
-        Position = cellPos - Vector3.Up * 3.2f;
+        _boxLaunchDir = boxLaunchDir.HasValue && boxLaunchDir.Value.LengthSquared() > 1e-4f
+            ? boxLaunchDir.Value.Normalized()
+            : null;
+        _dir = _boxLaunchDir ?? Vector3.Up;
+        Position = _boxLaunchDir.HasValue ? cellPos - _dir * 1.4f : cellPos - Vector3.Up * 3.2f;
     }
 
     public override void _Ready()
@@ -77,7 +85,10 @@ public partial class Sm6Missile : Node3D
         {
             _model = ps.Instantiate<Node3D>();
             AddChild(_model);
-            _booster = Settings.SingleStage ? null : _model.FindChild("SM6_Booster", true, false) as Node3D;
+            var boosterNode = _model.FindChild("SM6_Booster", true, false) as Node3D;
+            if (Settings.SingleStage && boosterNode != null)
+                boosterNode.Visible = false; // Single-stage Standard Missile (e.g. SM-2MR Block IIIB) has no Mk 72 booster
+            _booster = Settings.SingleStage ? null : boosterNode;
             _exS = (_model.FindChild("Exhaust_Sustainer", true, false) ?? _model.FindChild("Nozzle", true, false)) as Node3D;
             _exB = Settings.SingleStage ? _exS : _model.FindChild("Exhaust_Booster", true, false) as Node3D;
             if (_exS == null) { _exS = new Node3D { Name = "Exhaust_Sustainer", Position = new Vector3(0f, 0f, 1.60f) }; _model.AddChild(_exS); }
@@ -145,7 +156,7 @@ public partial class Sm6Missile : Node3D
             Vector3 flat = (tPos - _launchPos) with { Y = 0f };
             if (flat.LengthSquared() > 1f) _psi = Mathf.Atan2(flat.X, -flat.Z);
         }
-        Orient(Vector3.Up);
+        Orient(_dir);
         Sfx.Play(GetParent() ?? this, Sfx.Launch, _launchPos);
         _flightSfx = Sfx.Play(this, Sfx.Flight, Vector3.Zero, attach: true, fadeIn: 0.6f);
     }
@@ -189,10 +200,20 @@ public partial class Sm6Missile : Node3D
             return;
         }
 
-        // ---- 1. Mk 41 VLS Tube Exit & Vertical Climb to PitchOverAltitude (~60-75 m)
+        // ---- 1. Launch exit: trainable box tube clearance (Mk 29 ESSM) OR Mk 41 VLS vertical climb
         if (Phase == "tube" || Phase == "vertical")
         {
             Speed = Mathf.Min(Speed + s.BoosterAccel * dt, s.MaxSpeed);
+            if (_boxLaunchDir.HasValue)
+            {
+                _dir = _boxLaunchDir.Value;
+                Velocity = _dir * Speed;
+                GlobalPosition += Velocity * dt;
+                Flown += Speed * dt;
+                Orient(_dir);
+                if (T >= 0.30f) Phase = "boost";
+                return;
+            }
             _dir = Vector3.Up;
             Velocity = _dir * Speed;
             GlobalPosition += Velocity * dt;
@@ -236,6 +257,41 @@ public partial class Sm6Missile : Node3D
         // Exact 3D quadratic lead-intercept solution (never extrapolates behind the launcher!)
         float projSpeed = Mathf.Max(Speed, Mathf.Min(s.MaxSpeed * 0.75f, 750f));
         float tGo = SolveInterceptTime(tPos - GlobalPosition, tVel, projSpeed);
+
+        // SARH terminal illumination enforcement: during the final TerminalIllumSeconds window,
+        // the firing ship must keep an unmasked, undamaged illuminator locked onto the target.
+        if (SarhMode && !SarhLostLock && Sensors.Link.CecRules.Load().EnforceHorizonAndChannels && OwnerLauncher != null)
+        {
+            float illumWin = OwnerLauncher.Channels.EffectiveTerminalIllumSeconds;
+            if (tGo <= illumWin)
+            {
+                bool hasIllum = OwnerLauncher.Channels.EnsureTerminalIllumination(this, tPos);
+                Illuminated = hasIllum;
+                if (!hasIllum)
+                {
+                    _sarhLossTimer += dt;
+                    if (_sarhLossTimer >= 0.45f)
+                        SarhLostLock = true;
+                }
+                else
+                {
+                    _sarhLossTimer = 0f;
+                }
+            }
+        }
+
+        if (SarhLostLock)
+        {
+            // Lost terminal illumination: missile flies ballistic and cannot steer onto the target
+            Velocity = _dir * Speed;
+            GlobalPosition += Velocity * dt;
+            Flown += Speed * dt;
+            Orient(_dir);
+            if (Flown > s.MaxRange || GlobalPosition.Y < 0.5f || GlobalPosition.Y > s.MaxAltitude || T > 25f)
+                Resolve("lost illum");
+            return;
+        }
+
         Vector3 interceptPt = tPos + tVel * tGo;
         interceptPt.Y = Mathf.Max(interceptPt.Y, 4f);
         Vector3 wantDir = (interceptPt - GlobalPosition).Normalized();

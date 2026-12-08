@@ -1675,8 +1675,9 @@ public partial class OceanTest : Node3D
                 s.ModelPath = "res://assets/ships/type054b/type054b.gltf";
                 s.Length = 147f; s.Beam = 17.4f; s.Draft = 5.3f;
             }
-            if (_lha && si == LhaIndex)
+            if (si == LhaIndex)
             {
+                s.Name = "USS America (LHA-6)";
                 s.ModelPath = "res://assets/ships/lha/lha.gltf";
                 s.Length = 257.3f; s.Beam = 32.3f; s.Draft = 7.9f;
             }
@@ -1689,13 +1690,22 @@ public partial class OceanTest : Node3D
             s.HullClassPath = si == Lcs2Index ? "res://ships/hulls/lcs2/lcs2_hull.tres" : "res://ships/hulls/placeholder_warship/placeholder_warship_hull.tres";
             s.MobilityPath = si == Lcs2Index
                 ? "res://ships/mobility/lcs2_mobility.tres"
-                : (Ddg51Slots.Contains(si) ? "res://ships/mobility/ddg51_mobility.tres" : "res://ships/mobility/placeholder_warship_mobility.tres");
+                : (si == LhaIndex
+                    ? LhaWeaponSuite.MobilityPath
+                    : (Ddg51Slots.Contains(si) ? "res://ships/mobility/ddg51_mobility.tres" : "res://ships/mobility/placeholder_warship_mobility.tres"));
             s.VisionPath = si == Lcs2Index ? "res://ships/vision/classes/lcs2_vision.tres" : "res://ships/vision/classes/placeholder_warship_vision.tres";
-            s.RadarPath = si == Lcs2Index ? "res://sensors/radar/classes/lcs2_radar.tres" : "res://sensors/radar/classes/placeholder_warship_radar.tres";
+            s.RadarPath = si == Lcs2Index
+                ? "res://sensors/radar/classes/lcs2_radar.tres"
+                : (si == LhaIndex ? LhaWeaponSuite.RadarFitPath : "res://sensors/radar/classes/placeholder_warship_radar.tres");
             AddChild(s);
             s.Prewarm(80f);
             _wakes.AddShip(s);
             _ships.Add(s);
+
+            if (si == LhaIndex)
+            {
+                LhaWeaponSuite.Attach(s, this);
+            }
 
             if (si == Lcs2Index || Ddg51Slots.Contains(si))
             {
@@ -1712,15 +1722,39 @@ public partial class OceanTest : Node3D
             }
             if (Ddg51Slots.Contains(si))
             {
+                // Forward Mk 41 VLS (32 cells): 16x SM-6 Blk IA (ARH), 8x SM-2MR Blk IIIB (SARH), 8x ESSM Blk 1 (SARH)
                 var sm6Vls = new Weapons.Sm6.Sm6VlsLauncher
                 {
                     Name = "Sm6Vls",
                     Ship = s,
                     World = this,
-                    CellCount = 24,
+                    CellStartIndex = 1,
+                    CellCount = 16,
                     SettingsPath = Weapons.Sm6.Sm6Settings.DefaultPath,
                 };
                 s.AddChild(sm6Vls);
+
+                var sm2Vls = new Weapons.Sm6.Sm6VlsLauncher
+                {
+                    Name = "Sm2Vls",
+                    Ship = s,
+                    World = this,
+                    CellStartIndex = 17,
+                    CellCount = 8,
+                    SettingsPath = "res://weapons/sm6/sm2_mr.tres",
+                };
+                s.AddChild(sm2Vls);
+
+                var essmVls = new Weapons.Sm6.Sm6VlsLauncher
+                {
+                    Name = "EssmVls",
+                    Ship = s,
+                    World = this,
+                    CellStartIndex = 25,
+                    CellCount = 8,
+                    SettingsPath = "res://weapons/sm6/essm_blk1.tres",
+                };
+                s.AddChild(essmVls);
 
                 // Aft Mk 41 VLS: 24x BGM-109 Tomahawk Block V (TLAM) in VLS_Aft_Cell_01..24 with opening armored hatches
                 var ddgTlamSettings = ResourceLoader.Exists("res://weapons/tomahawk_settings.tres")

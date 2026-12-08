@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RadarSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "AN/SPS-48G · 3D Air Search"
+ShortName = "AN/SPS-48G"
+Power = 240.0
+AntennaGain = 35.0
+Losses = 2.0
+ScanPeriod = 4.0
+MaxRange = 400.0
+MinRange = 400.0
+MaxAltitude = 30000.0
+WeatherSensitivity = 0.55
+ClutterRejection = 0.65
+DopplerSpeed = 40.0
+JamResistance = 0.6
+BearingErrorMrad = 6.0
+RangeError = 35.0

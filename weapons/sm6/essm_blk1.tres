@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="Sm6Settings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/sm6/Sm6Settings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "ESSM Block 1 (RIM-162 · SARH Medium-Range SAM)"
+ShortName = "ESSM Blk 1"
+Variant = 0
+ModelPath = "res://assets/weapons/essm/essm.gltf"
+WarheadFile = "res://weapons/warheads/sm6_warhead.tres"
+SingleStage = true
+BoosterBurnTime = 4.2
+BoosterSepTime = 999.0
+PitchOverAltitude = 35.0
+BoosterAccel = 165.0
+MaxSpeed = 1350.0
+SustainerAccel = 80.0
+MaxG = 42.0
+MaxRange = 50000.0
+MinRange = 1000.0
+MaxAltitude = 18000.0
+SeekerProfile = 2
+EccmGrade = 0.68
+ActiveSeekerRange = 0.0
+PkAscm = 0.90
+PkAsbm = 0.15
+SalvoInterval = 0.75
+ProximityFuzeRadius = 18.0
