@@ -41,7 +41,7 @@ for name, (x, y, z), kind, yaw, r in SOCKETS:
     z = (deck_z(y) if z is None else z) + 0.1        # seat ring stands 0.1 proud of the deck it sits on
     st.lathe([(r, z - 0.12), (r, z - 0.02), (r - 0.03, z), (0.0, z)], (x, y, 0), "M_Deck", seg=40)
     if kind in ("ak630", "type726_18"):                                  # orange safety circle painted round the seat (ref13)
-        st.lathe([(r + 1.25, z - 0.088), (r + 1.05, z - 0.088)], (x, y, 0), "M_Orange", seg=48)
+        st.lathe([(r + 1.25, z - 0.088), (r + 1.05, z - 0.088)], (x, y, 0), "M_Orange", seg=48, caps=False)   # annulus only, no filled disc
     socket(name, (x, y, z), kind, yaw, ROOT)
 st.build(parent=ROOT)
 
@@ -147,8 +147,14 @@ for dy in (-0.25, 0.25):
         hw_ = 2.5 - 1.4 * (z - 21.25) / 11.25
         mh.box((-(hw_ + 0.1), 23.4 + dy, z), (0.2, 0.05, 0.05), "M_Fit")
 mh.cyl((0.6, 22.1, 31.9), (0.6, 19.6, 33.2), 0.05, "M_Fit", seg=6)  # signal gaff, aft
+yf29 = 28.0 - 3.8 * (29.4 - 21.3) / 11.2
+mh.box((0, yf29 + 0.25, 29.4 - 0.25), (5.6, 0.25, 0.25), "M_Super", bevel=0.04)   # critic 2: 5.6 m yard under the middle platform
+for sx in (-1, 1):
+    mh.box((sx * 2.4, yf29 + 0.25, 29.4 - 0.1), (0.5, 0.3, 0.06), "M_Fit")
+    mh.cyl((sx * 2.4, yf29 + 0.25, 29.4 - 0.4), (sx * 2.4, yf29 + 0.25, 29.4 - 0.9), 0.08, "M_Fit", seg=8)
 mh.build(parent=ROOT)
 mr = Part("Mast_Rails")
+rail(mr, [(-1.1, yf29 + 0.0, 29.46), (-1.1, yf29 + 1.45, 29.46), (1.1, yf29 + 1.45, 29.46), (1.1, yf29 + 0.0, 29.46)], h=1.0, spacing=1.1)
 rail(mr, [(x, y, 32.6) for x, y in oct_ + [oct_[0]]], h=1.0, spacing=1.3)
 lt = Part("Topmast")                                                 # lattice topmast, small top, wind sensors, whip
 for dx, dy in ((-0.35, -0.35), (0.35, -0.35), (0.35, 0.35), (-0.35, 0.35)):
@@ -173,9 +179,9 @@ pd.build(parent=e360, pivot=(0, 24.8, 32.6))
 r360 = empty("Radar360_Rot", (0, 24.8, 34.0), e360)
 ra = Part("Radar360_Array")
 ra.box((0, 24.8, 34.1), (0.5, 0.5, 0.3), "M_Fit", bevel=0.05)
-ra.box((0, 24.95, 35.0), (3.2, 0.32, 1.3), "M_Fit", bevel=0.05, pitch=-12)
-ra.box((0, 25.12, 35.0), (3.05, 0.02, 1.15), "M_FitDark", pitch=-12)
-ra.box((0, 24.85, 35.66), (3.0, 0.2, 0.25), "M_Fit", bevel=0.04)                              # IFF bar on top
+ra.box((0, 24.95, 35.05), (3.8, 0.32, 1.45), "M_Fit", bevel=0.05, pitch=-12)              # critic 2: array read small
+ra.box((0, 25.12, 35.05), (3.65, 0.02, 1.3), "M_FitDark", pitch=-12)
+ra.box((0, 24.82, 35.83), (3.6, 0.2, 0.25), "M_Fit", bevel=0.04)                              # IFF bar on top
 for x in (-1.2, 1.2):
     ra.cyl((x, 24.75, 34.2), (x, 24.85, 34.4), 0.06, "M_Fit", seg=6)
 ra.build(parent=r360, pivot=(0, 24.8, 34.0))
@@ -213,12 +219,17 @@ for s in (-1, 1):                                                   # satcom dom
     dm.lathe([(0.0, -1.15)] + [(1.15 * math.sin(math.radians(a)), -1.15 * math.cos(math.radians(a))) for a in range(15, 180, 15)] + [(0.0, 1.15)],
              (x, y, 19.7), "M_Radome", seg=32)
     for x2, y2 in ((s * 2.2, 10.6), (s * 2.2, 12.7)):               # ESM domes on the mid house roof corners
-        dm.cyl((x2, y2, 20.7), (x2, y2, 21.0), 0.3, "M_Fit", seg=12)
-        dm.dome((x2, y2, 21.0), 0.65, 0.7, "M_Radome", seg=20, skirt=0.15)
+        dm.lathe([(0.5, 20.68), (0.5, 20.78), (0.28, 20.86), (0.24, 21.15), (0.72, 21.2), (0.72, 21.3), (0.0, 21.3)],
+                 (x2, y2, 0), "M_Fit", seg=20)                               # critic 2: domes sat bare on the roof
+        dm.dome((x2, y2, 21.3), 0.62, 0.66, "M_Radome", seg=24, skirt=0.12)
     dm.lathe([(0.0, -0.65)] + [(0.65 * math.sin(math.radians(a)), -0.65 * math.cos(math.radians(a))) for a in range(20, 180, 20)] + [(0.0, 0.65)],
              (s * 6.05, 34.0, 19.0), "M_Radome", seg=20)            # half-recessed ESM domes on the bridge house walls
 # bullet radome on the centreline ahead of the mid house
-dm.lathe([(0.95, TOP_DECK), (0.95, 19.7), (0.8, 20.4), (0.45, 20.8), (0.0, 20.9)], (0, 6.6, 0), "M_Radome", seg=32)
+dm.lathe([(1.1, TOP_DECK - 0.02), (1.1, TOP_DECK + 0.12), (0.78, TOP_DECK + 0.2), (0.72, 18.75), (1.0, 18.8), (1.0, 18.95), (0.0, 18.95)],
+         (0, 6.6, 0), "M_Fit", seg=32)                                      # critic 2: one-piece white capsule read as a primitive
+dm.lathe([(0.9, 18.95), (0.9, 19.75), (0.82, 20.25), (0.62, 20.65), (0.32, 20.88), (0.0, 20.95)], (0, 6.6, 0), "M_Radome", seg=32)
+dm.lathe([(0.915, 19.3), (0.915, 19.36)], (0, 6.6, 0), "M_Fit", seg=32, caps=False)          # seam band
+dm.box((0, 7.33, 18.1), (0.6, 0.06, 0.9), "M_Fit")                                         # access door on the pedestal
 # Type 364 (SR64) dome on the aft house: drum pedestal, railed ring platform, white sphere
 dm.lathe([(1.2, 23.2), (1.2, 24.6), (2.0, 24.6), (2.0, 24.72), (0.0, 24.72)], (0, -23.3, 0), "M_Fit", seg=32)
 dm.lathe([(0.0, -1.6)] + [(1.6 * math.sin(math.radians(a)), -1.6 * math.cos(math.radians(a))) for a in range(12, 180, 12)] + [(0.0, 1.6)],
@@ -226,6 +237,23 @@ dm.lathe([(0.0, -1.6)] + [(1.6 * math.sin(math.radians(a)), -1.6 * math.cos(math
 # aft CIWS director plinth on the flight control roof (MR-123 module fitted in game)
 dm.box((0, -30.2, 21.45), (1.7, 1.7, 1.5), "M_Super", bevel=0.1)                 # plinth for the MR-123 socket (top Z 22.2)
 dm.build(parent=ROOT)
+tg = Part("TopDeck_Gear")                                            # critic 2: 01 deck amidships read empty
+for sx in (-1, 1):
+    for y in (-9.6, -8.6, -7.6):                                    # stores lockers
+        tg.box((sx * 4.6, y, TOP_DECK + 0.55), (0.75, 0.9, 1.1), "M_Fit", bevel=0.04)
+    for y in (16.0, 17.0):
+        tg.box((sx * 4.4, y, TOP_DECK + 0.55), (0.75, 0.9, 1.1), "M_Fit", bevel=0.04)
+    tg.box((sx * 1.9, -6.0, TOP_DECK + 0.6), (1.4, 1.8, 1.2), "M_Super", bevel=0.06)          # vent trunks
+    tg.box((sx * 1.9, -5.075, TOP_DECK + 0.65), (1.1, 0.04, 0.8), "M_Louvre")
+    for x, y in ((sx * 5.4, -2.5), (sx * 3.6, 18.6), (sx * 1.6, -1.0)):                  # mushroom vents
+        tg.lathe([(0.22, TOP_DECK - 0.02), (0.22, TOP_DECK + 0.7), (0.45, TOP_DECK + 0.75), (0.42, TOP_DECK + 0.95), (0.0, TOP_DECK + 1.0)],
+                 (x, y, 0), "M_Fit", seg=16)
+    for y in np.arange(-9.0, 9.0, 1.8):                              # cable tray on short stand-offs, inboard of the CIWS
+        tg.box((sx * 6.0, y, TOP_DECK + 0.12), (0.08, 0.08, 0.24), "M_Fit")
+    tg.box((sx * 6.0, -0.2, TOP_DECK + 0.29), (0.45, 18.4, 0.1), "M_Fit")
+    tg.box((sx * 3.0, 11.65, 19.1), (0.04, 0.9, 1.9) , "M_Fit")                              # doors on the mid house sides
+    tg.box((sx * 1.2, 9.98, 18.6), (0.9, 0.04, 1.9), "M_Fit")
+tg.build(parent=ROOT)
 dr2 = Part("Dome_Rails")
 rail(dr2, [(2.0 * math.cos(math.radians(a)), -23.3 + 2.0 * math.sin(math.radians(a)), 24.72) for a in range(0, 361, 30)], h=0.9, spacing=1.1)
 fine(dr2.build(parent=ROOT))
@@ -345,6 +373,18 @@ cr.cyl((cx - 0.2, cy + 0.1, 15.6), tuple(JB.lerp(JE, 0.22) + Vector((0, 0, -0.4)
 cr.box(tuple(JE + Vector((-0.2, 0, -0.75))), (0.55, 0.5, 0.6), "M_Yellow", bevel=0.05)  # hook block, stowed
 cr.box((-6.1, -36.75, 16.3), (0.7, 0.5, 0.25), "M_Super", bevel=0.03)                    # cradle bracket on the face
 cr.box((-6.1, -36.6, 15.95), (0.35, 0.2, 0.6), "M_Super")
+u = d / L; side = Vector((-u.y, u.x, 0)).normalized()
+for k in (-1, 1):                                                                        # critic 2: sheave head at the tip
+    c0 = JE - u * 0.25 + side * k * 0.37
+    cr.cyl(tuple(c0), tuple(c0 + side * k * 0.08), 0.42, "M_Super", seg=24)
+cr.cyl(tuple(JE - u * 0.25 - side * 0.36), tuple(JE - u * 0.25 + side * 0.36), 0.33, "M_Metal", seg=20)
+cr.cyl(tuple(JE - u * 0.25 + Vector((0, 0, -0.33))), tuple(JE + Vector((-0.2, 0, -0.45))), 0.025, "M_Metal", seg=6)   # hoist wire
+hz = JE - u * 1.6                                                                        # hazard band near the tip
+cr.box(tuple(hz), (1.6, 0.79, 0.84), "M_Hazard", yaw=yaw, roll=-pitch, bevel=0.06)
+for z in np.arange(MAIN_DECK + 0.6, 14.8, 0.35):                                        # ladder up the pedestal, outboard
+    cr.box((cx + 0.86, cy, z), (0.05, 0.5, 0.04), "M_Fit")
+for dy in (-0.25, 0.25):
+    cr.cyl((cx + 0.88, cy + dy, MAIN_DECK + 0.4), (cx + 0.88, cy + dy, 15.0), 0.03, "M_Fit", seg=6)
 cr.build(parent=ROOT)
 # deck tractor parked at the port forward corner of the flight deck (ref13), replaces the cable reel
 tr = Part("Deck_Tractor")

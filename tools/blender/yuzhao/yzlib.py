@@ -254,7 +254,7 @@ class Part:
         if cap1 and r1 > 0:
             f = self.bm.faces.new(vr[1]); f.material_index = mi
 
-    def lathe(self, prof, c, m, seg=24, axis='Z', smooth=True, yaw=0.0, pitch=0.0):
+    def lathe(self, prof, c, m, seg=24, axis='Z', smooth=True, yaw=0.0, pitch=0.0, caps=True):
         """Surface of revolution: prof = [(r, h)] from bottom to top; open ends at r = 0 collapse to a pole."""
         R = rotm(yaw, pitch); c = Vector(c)
         rings = []
@@ -265,7 +265,7 @@ class Part:
                 p = Vector((r * math.cos(t), r * math.sin(t), h)) if axis == 'Z' else Vector((r * math.cos(t), h, r * math.sin(t)))
                 ring.append(c + R @ p)
             rings.append(ring)
-        vr = self.rings(rings, m, closed=True, cap0=prof[0][0] > 0, cap1=prof[-1][0] > 0, smooth=smooth)
+        vr = self.rings(rings, m, closed=True, cap0=caps and prof[0][0] > 0, cap1=caps and prof[-1][0] > 0, smooth=smooth)
         return vr
 
     def tube(self, pts, r, m, seg=6):

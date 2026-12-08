@@ -148,7 +148,7 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
     # faint vertical streaks (weather), mostly downward
     st = blur(rng.random((N, N)) ** 6, 1, axis=1)
     st = blur(st, 40, axis=0) * fbm((N, N), (2, 6), 3)
-    alb *= (1 - np.clip(st * 12, 0, 0.18))[..., None]          # critic 1: paint read as flat plastic
+    alb *= (1 - np.clip(st * 14, 0, 0.2))[..., None]          # critic 1: paint read as flat plastic
     h = (blot - 0.5) * 0.12
     if seams:
         sm = np.maximum(line_mask(xx, 3.6, 2.0, ppu), line_mask(yy, 2.4, 2.0, ppu))
@@ -168,7 +168,7 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
 
 
 # Type 071 colours (spec 10): pale neutral grey, kept under the in-game clip point (~165 sRGB sunlit)
-HULL = (158, 162, 164)
+HULL = (170, 173, 171)                 # critic 2: lighter and warmer (ref14), still under the clip point
 paint_set("paint", HULL)
 paint_set("paintfit", (152, 156, 159), N=512, tile=2.4, seams=False)
 paint_set("radome", (205, 205, 200), N=512, tile=4.0, seams=False, rough0=0.45)
@@ -311,10 +311,10 @@ def side(starboard):
     alb = alb * (1 - wet[..., None] * 0.2) + wet[..., None] * 0.2 * srgb((120, 92, 70))
     # ref14: the hull below ~3.5 m reads a shade darker (spray, grime) than the near-white upper side
     low = np.clip((3.8 - z) / 1.2, 0, 1) * (z > 0.5) * (0.85 + 0.3 * fbm((H, W), (3, 60), 4))
-    alb *= (1 - low * 0.1)[..., None]
+    alb *= (1 - low * 0.14)[..., None]
     stk = blur(rng.random((H, W)) ** 8, 1, axis=1)                       # thin vertical weather streaks
     stk = blur(stk, 30, axis=0) * fbm((H, W), (2, 80), 3) * (z > 0.6)
-    alb *= (1 - np.clip(stk * 14, 0, 0.12))[..., None]
+    alb *= (1 - np.clip(stk * 16, 0, 0.16))[..., None]       # critic 2: weathering invisible at RTS
     alb = alb * (1 - rec[..., None]) + rec[..., None] * srgb((30, 32, 34))
     h = h - rec * 2.0
     # shell door frame groove (Y 40 .. 46, Z 0.3 .. 5.0), hinge lugs
