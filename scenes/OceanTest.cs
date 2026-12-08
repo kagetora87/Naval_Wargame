@@ -46,6 +46,8 @@ public partial class OceanTest : Node3D
     private bool _renhai;
     /// <summary>--lha / --capture-lha / --fps-lha: the big-deck slot becomes the LHA (America class) model.</summary>
     private bool _lha;
+    /// <summary>--yuzhao / --capture-yuzhao / --fps-yuzhao: the big-deck slot becomes the Type 071 Yuzhao LPD.</summary>
+    private bool _yuzhao;
     private const int LhaIndex = 4;
 
     private enum AppMode
@@ -132,6 +134,7 @@ public partial class OceanTest : Node3D
         _type054b = args.Any(a => a == "--type054b" || a == "--capture-type054b" || a == "--fps-type054b");
         _renhai = args.Any(a => a == "--renhai" || a == "--capture-renhai" || a == "--fps-renhai");
         _lha = args.Any(a => a == "--lha" || a == "--capture-lha" || a == "--fps-lha");
+        _yuzhao = args.Any(a => a == "--yuzhao" || a == "--capture-yuzhao" || a == "--fps-yuzhao");
         bool captureTheaterUi = args.Contains("--capture") && args.Contains("theater_moc_ui");
         bool captureAirWingUi = args.Contains("--capture") && args.Contains("air_wing_ato_ui");
         bool captureOpordUi = args.Contains("--capture") && args.Contains("opord_briefing_ui");
@@ -225,6 +228,16 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunLhaCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--fps-yuzhao"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunLcs2Fps(LhaIndex, "yuzhao"); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-yuzhao"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunYuzhaoCapture(); }).CallDeferred();
         }
         else if (args.Contains("--fps-renhai"))
         {
@@ -1723,6 +1736,13 @@ public partial class OceanTest : Node3D
                 s.ModelPath = "res://assets/ships/lha/lha.gltf";
                 s.Length = 257.3f; s.Beam = 32.3f; s.Draft = 7.9f;
             }
+            bool yuzhaoSlot = _yuzhao && si == LhaIndex;   // Type 071 in the big-deck slot: no US suite, hull or radar fit
+            if (yuzhaoSlot)
+            {
+                s.Name = "Type 071 Yuzhao LPD";
+                s.ModelPath = "res://assets/ships/yuzhao/yuzhao.gltf";
+                s.Length = 210f; s.Beam = 28f; s.Draft = 7f;
+            }
             if (si == Lcs2Index)
             {
                 s.ModelPath = "res://assets/ships/lcs2/lcs2.gltf";
@@ -1731,31 +1751,31 @@ public partial class OceanTest : Node3D
             }
             s.HullClassPath = si == Lcs2Index
                 ? "res://ships/hulls/lcs2/lcs2_hull.tres"
-                : (si == LhaIndex ? LhaWeaponSuite.HullClassPath : "res://ships/hulls/placeholder_warship/placeholder_warship_hull.tres");
+                : (si == LhaIndex && !yuzhaoSlot ? LhaWeaponSuite.HullClassPath : "res://ships/hulls/placeholder_warship/placeholder_warship_hull.tres");
             s.MobilityPath = si == Lcs2Index
                 ? "res://ships/mobility/lcs2_mobility.tres"
-                : (si == LhaIndex
+                : (si == LhaIndex && !yuzhaoSlot
                     ? LhaWeaponSuite.MobilityPath
                     : (Ddg51Slots.Contains(si) ? "res://ships/mobility/ddg51_mobility.tres" : "res://ships/mobility/placeholder_warship_mobility.tres"));
             s.VisionPath = si == Lcs2Index ? "res://ships/vision/classes/lcs2_vision.tres" : "res://ships/vision/classes/placeholder_warship_vision.tres";
             s.RadarPath = si == Lcs2Index
                 ? "res://sensors/radar/classes/lcs2_radar.tres"
-                : (si == LhaIndex ? LhaWeaponSuite.RadarFitPath : "res://sensors/radar/classes/placeholder_warship_radar.tres");
+                : (si == LhaIndex && !yuzhaoSlot ? LhaWeaponSuite.RadarFitPath : "res://sensors/radar/classes/placeholder_warship_radar.tres");
             AddChild(s);
             s.Prewarm(80f);
             _wakes.AddShip(s);
             _ships.Add(s);
 
-            if (si == LhaIndex)
+            if (si == LhaIndex && !yuzhaoSlot)
             {
                 LhaWeaponSuite.Attach(s, this);
             }
 
-            if (si == Lcs2Index || Ddg51Slots.Contains(si))
+            if (si == Lcs2Index || Ddg51Slots.Contains(si) || yuzhaoSlot)
             {
                 var helo = new Aircraft.Helicopter
                 {
-                    Name = si == Lcs2Index ? "MH-60R (LCS 2)" : $"MH-60R (DDG-{si + 1})",
+                    Name = si == Lcs2Index ? "MH-60R (LCS 2)" : yuzhaoSlot ? "Helicopter (Type 071)" : $"MH-60R (DDG-{si + 1})",
                     HostShip = s,
                     World = this,
                     Side = s.Side,

@@ -83,7 +83,12 @@ public partial class ModelRig : Node
     private readonly List<(Node3D node, float sign)> _doors = new();
     /// <summary>Hinged covers (X_Cover_N): turn about their local X; open angle from the node's glTF extras
     /// "open_deg" (Blender custom property), else 110 deg outward.</summary>
-    private readonly List<(Node3D node, Basis rest, string group, float openDeg)> _covers = new();
+    /// Extras "win0"/"win1" window the cover's swing inside its group's 0-1 range, as for slides (Yuzhao well gate:
+    /// upper leaf lifts first, lower leaf drops after).
+    private readonly List<(Node3D node, Basis rest, string group, float openDeg, float w0, float w1)> _covers = new();
+    /// <summary>Per-group travel rate (fraction of the 0-1 range per second) from a part's glTF extra "rate";
+    /// groups without one use the name defaults (Elevator 0.07, Hangar/BoatBay 0.12, else 1.5).</summary>
+    private readonly Dictionary<string, float> _groupRates = new();
     /// <summary>Sliding parts (X_Slide_N): move by the extras "slide_m" along local X, "lift_m" along local up and
     /// "fwd_m" along local forward (metres), when the group goes 0 -> 1. Extras "win0"/"win1" set the part of the
     /// group's 0-1 range over which this part moves (default 0-1), so one group can sequence several parts
@@ -143,10 +148,21 @@ public partial class ModelRig : Node
                     string key = nm[..^4];
                     _spinners.Add((c3, SpinRpm.TryGetValue(key, out float r) ? r : 20f, key));
                 }
-                else if (nm.Contains("_Cover_")) { string g = nm[..nm.IndexOf("_Cover_")]; _covers.Add((c3, c3.Basis, g, Extra(c3, "open_deg", 110f))); _groups.TryAdd(g, (0f, 0f)); }
+                else if (nm.Contains("_Cover_"))
+                {
+                    string g = nm[..nm.IndexOf("_Cover_")];
+                    float w0 = Extra(c3, "win0", 0f), w1 = Extra(c3, "win1", 1f);
+                    _covers.Add((c3, c3.Basis, g, Extra(c3, "open_deg", 110f), w0, Mathf.Max(w1, w0 + 1e-3f)));
+                    _groups.TryAdd(g, (0f, 0f));
+                }
                 else if (nm.Contains("_Slide_")) { string g = nm[..nm.IndexOf("_Slide_")]; _slides.Add(SlideOf(c3, g)); _groups.TryAdd(g, (0f, 0f)); }
                 else if (nm.EndsWith("_Roll")) { string g = nm[..^5]; _rolls.Add((c3, g)); _groups.TryAdd(g, (0f, 0f)); }
                 else if (nm.Contains("_Door_")) _doors.Add((c3, nm.EndsWith("_P") ? 1f : -1f));   // hinge on the outboard edge, open up and out
+            }
+            if (c is Node3D r3 && HasExtra(r3, "rate") && (nm.Contains("_Cover_") || nm.Contains("_Slide_") || nm.EndsWith("_Roll")))
+            {
+                string g = nm.Contains("_Cover_") ? nm[..nm.IndexOf("_Cover_")] : nm.Contains("_Slide_") ? nm[..nm.IndexOf("_Slide_")] : nm[..^5];
+                _groupRates[g] = Extra(r3, "rate", 1.5f);
             }
             Scan(c);
         }
@@ -293,7 +309,7 @@ public partial class ModelRig : Node
     {
         if (string.IsNullOrEmpty(coverName)) return false;
         bool found = false;
-        foreach (var (n, _, g, _) in _covers)
+        foreach (var (n, _, _, _, _, _) in _covers)
             if (n.Name == coverName) { found = true; break; }
         if (!found) return false;
         float t = Mathf.Clamp(open01, 0f, 1f);
@@ -305,9 +321,10 @@ public partial class ModelRig : Node
 
     private void ApplyGroups()
     {
-        foreach (var (n, rest, g, deg) in _covers)
+        foreach (var (n, rest, g, deg, w0, w1) in _covers)
         {
-            float v = _coverOverrides.TryGetValue(n.Name, out var ov) ? ov.cur : _groups[g].cur;
+            float v = _coverOverrides.TryGetValue(n.Name, out var ov) ? ov.cur
+                : Mathf.Clamp((_groups[g].cur - w0) / (w1 - w0), 0f, 1f);
             n.Basis = rest * new Basis(Vector3.Right, Mathf.DegToRad(deg * v));
         }
         foreach (var (n, rest, g, travel, w0, w1) in _slides)
@@ -367,7 +384,7 @@ public partial class ModelRig : Node
             var (cur, target) = _groups[g];
             if (cur == target) continue;
             // deck-edge elevators ~14 s per trip, roller doors and hangar cranes ~8 s, cell covers pop open fast
-            float rate = g.StartsWith("Elevator") ? 0.07f : g.StartsWith("Hangar") || g.StartsWith("BoatBay") ? 0.12f : 1.5f;
+            float rate = _groupRates.TryGetValue(g, out float gr) ? gr : g.StartsWith("Elevator") ? 0.07f : g.StartsWith("Hangar") || g.StartsWith("BoatBay") ? 0.12f : 1.5f;
             _groups[g] = (Mathf.MoveToward(cur, target, rate * dt), target);
             moved = true;
         }

@@ -244,6 +244,16 @@ public partial class Helicopter : Node3D
             _spotLocal = new Vector3(0f, 4.9f, 78.0f);
             _doorName = HangarBay == 0 ? "HangarDoor_P" : "HangarDoor_S";
         }
+        else if (mp.Contains("/yuzhao/", StringComparison.OrdinalIgnoreCase))
+        {
+            // Type 071 Yuzhao: one wide hangar on the 10.2 m flight deck with two roll-up doors (port/starboard
+            // halves, Blender X -/+3.3, forward spots at Y -24); bay 0 lifts off from spot 1 (X -1.5, Y -53.7),
+            // bay 1 from spot 2 (X 4.0, Y -89.0)
+            float hx = HangarBay == 0 ? -3.3f : 3.3f;
+            _hangarLocal = new Vector3(hx, 10.3f, 24.0f);
+            _spotLocal = HangarBay == 0 ? new Vector3(-1.5f, 10.3f, 53.7f) : new Vector3(4.0f, 10.3f, 89.0f);
+            _doorName = HangarBay == 0 ? "HangarDoor_P" : "HangarDoor_S";
+        }
         else // LCS-2 Independence default
         {
             float bx = HangarBay == 0 ? -5.0f : 2.5f;

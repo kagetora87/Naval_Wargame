@@ -15,6 +15,14 @@
     { "Id": "plan-545", "ClassId": "type054b", "Navy": "plan", "Prefix": "", "Name": "Luohe", "LocalName": "漯河", "Designation": "FFG", "HullNumber": "545" },
     { "Id": "plan-101", "ClassId": "renhai", "Navy": "plan", "Prefix": "", "Name": "Nanchang", "LocalName": "南昌", "Designation": "DDG", "HullNumber": "101" },
     { "Id": "plan-102", "ClassId": "renhai", "Navy": "plan", "Prefix": "", "Name": "Lhasa", "LocalName": "拉萨", "Designation": "DDG", "HullNumber": "102" },
-    { "Id": "plan-107", "ClassId": "renhai", "Navy": "plan", "Prefix": "", "Name": "Zunyi", "LocalName": "遵义", "Designation": "DDG", "HullNumber": "107" }
+    { "Id": "plan-107", "ClassId": "renhai", "Navy": "plan", "Prefix": "", "Name": "Zunyi", "LocalName": "遵义", "Designation": "DDG", "HullNumber": "107" },
+    { "Id": "plan-998", "ClassId": "yuzhao", "Navy": "plan", "Prefix": "", "Name": "Kunlunshan", "LocalName": "昆仑山", "Designation": "LPD", "HullNumber": "998" },
+    { "Id": "plan-999", "ClassId": "yuzhao", "Navy": "plan", "Prefix": "", "Name": "Jinggangshan", "LocalName": "井冈山", "Designation": "LPD", "HullNumber": "999" },
+    { "Id": "plan-989", "ClassId": "yuzhao", "Navy": "plan", "Prefix": "", "Name": "Changbaishan", "LocalName": "长白山", "Designation": "LPD", "HullNumber": "989" },
+    { "Id": "plan-988", "ClassId": "yuzhao", "Navy": "plan", "Prefix": "", "Name": "Yimengshan", "LocalName": "沂蒙山", "Designation": "LPD", "HullNumber": "988" },
+    { "Id": "plan-980", "ClassId": "yuzhao", "Navy": "plan", "Prefix": "", "Name": "Longhushan", "LocalName": "龙虎山", "Designation": "LPD", "HullNumber": "980" },
+    { "Id": "plan-987", "ClassId": "yuzhao", "Navy": "plan", "Prefix": "", "Name": "Wuzhishan", "LocalName": "五指山", "Designation": "LPD", "HullNumber": "987" },
+    { "Id": "plan-985", "ClassId": "yuzhao", "Navy": "plan", "Prefix": "", "Name": "Qilianshan", "LocalName": "祁连山", "Designation": "LPD", "HullNumber": "985" },
+    { "Id": "plan-986", "ClassId": "yuzhao", "Navy": "plan", "Prefix": "", "Name": "Siguniangshan", "LocalName": "四姑娘山", "Designation": "LPD", "HullNumber": "986" }
   ]
 }
