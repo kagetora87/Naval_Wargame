@@ -34,12 +34,14 @@ G = bpy.data.objects["Aft_Tower"]
 STORE = dict(x=kx(2.6) - 0.15, y0=-23.55, y1=-17.35, z0=D01 - 0.01, z1=D01 + 4.6)
 box_cut(G, "store", -STORE["x"], STORE["x"], STORE["y0"], STORE["y1"], STORE["z0"], STORE["z1"])
 box_cut(G, "store_door", -1.9, 1.9, -23.9, STORE["y0"] + 0.05, STORE["z0"] - 0.05, D01 + 3.9)
-# forward side bays (spec 2.6): 1.2 deep recess through the link block and the main block
+# forward side bays (spec 2.6): recess through the link block and the main block, 3.0 deep since Takeru's
+# 2026-12-08 note that each bay holds a rescue boat (was 1.2 for a stowed ladder)
+BAY_D = 3.0
 for nm in ("Link_Block", "Main_Block"):
     ob = bpy.data.objects[nm]
     for s in (-1, 1):
-        x0, x1 = sorted((s * (hb_de(10.0) - 1.2), s * 9.5))
-        box_cut(ob, "sidebay", x0, x1, 5.5, 14.5, 6.5, 8.8)
+        x0, x1 = sorted((s * (hb_de(8.85) - BAY_D), s * 9.5))
+        box_cut(ob, "sidebay", x0, x1, 4.8, 12.9, 6.5, 8.8)
 
 
 def convexify(ob):
@@ -102,7 +104,7 @@ def tower_rule(f, cur, mw):
 
 def bay_rule(f, cur, mw):
     c = mw @ f.calc_center_median(); n = (mw.to_3x3() @ f.normal).normalized()
-    if 5.45 < c.y < 14.55 and 6.45 < c.z < 8.85 and abs(c.x) > hb_de(10.0) - 1.25 and abs(c.x) < hb_de(c.y) - 0.02:
+    if 4.75 < c.y < 12.95 and 6.45 < c.z < 8.85 and abs(c.x) > hb_de(8.85) - BAY_D - 0.05 and abs(c.x) < hb_de(c.y) - 0.02:
         return "M_Interior"
     return block_rule(f, cur, mw)
 

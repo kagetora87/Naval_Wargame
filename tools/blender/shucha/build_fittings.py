@@ -146,7 +146,7 @@ for k in range(7):                                                      # C fron
 for s in (-1, 1):
     for y in (6.6, 5.2, 2.9, 1.6, -0.6, -2.6, -4.6):                     # C sides, 03 level
         win(bw, bf, Vector((s * (hb_de(y) + 0.008), y, 10.3)), Vector((s, 0, 0)), 0.5, 0.7, m="M_Portal")
-    for y in (4.4, 3.1, 0.3, -1.0, -3.4, -5.4, -9.0, -10.4, -12.6):     # C / C2 sides, 02 level
+    for y in (3.9, 2.7, 0.3, -1.0, -3.4, -5.4, -9.0, -10.4, -12.6):     # C / C2 sides, 02 level (first two clear of the boat bay)
         win(bw, bf, Vector((s * (hb_de(y) + 0.008), y, 7.6)), Vector((s, 0, 0)), 0.5, 0.7, m="M_Portal")
     for y in (19.6, 15.0):                                              # A sides: two rectangular windows
         win(bw, bf, Vector((s * (kx(4.2) + 0.008), y, 7.8)), Vector((s, 0, 0)), 0.6, 0.6, m="M_Portal")
@@ -180,16 +180,63 @@ fine(dr.build(parent=ROOT))
 
 # ================================================================== forward side bays (spec 2.6): recess cut in post.py, stacked panels, frame
 sb = Part("Side_Bay")
+bb = Part("Bay_Boats")
+BAY_D = 3.0                                                             # matches post.py (Takeru 2026-12-08: a rescue boat in each bay)
+BY0, BY1 = 4.8, 12.9                                                    # inside the full-beam link/main blocks (closed fwd end, ref4)
+BYC = (BY0 + BY1) / 2
+
+
+def rescue_boat(part, c, s, L=7.0, B=2.4):
+    """Rescue boat along Y, bow forward: white rigid hull with a hard chine, dark fender band at the sheer (the dark
+    line in ref4), small enclosed wheelhouse with dark windows, grab rail, towing post aft."""
+    c = Vector(c)
+    rings = []
+    for k in range(15):
+        t = k / 14                                                      # 0 = bow, 1 = transom
+        y = c.y + L / 2 - L * t
+        w = B / 2 * (math.sin(math.pi / 2 * min(1.0, 0.08 + t * 2.4)) ** 0.7)
+        keel = 0.0 if t > 0.25 else (0.25 - t) * 1.6                    # forefoot sweeps up to the stem
+        sheer = 0.85 + (0.25 - t) * 0.5 if t < 0.25 else 0.85
+        rings.append([(c.x, y, c.z + keel), (c.x + w * 0.85, y, c.z + max(keel, 0.3)), (c.x + w, y, c.z + max(keel + 0.1, 0.55)),
+                      (c.x + w, y, c.z + sheer), (c.x - w, y, c.z + sheer), (c.x - w, y, c.z + max(keel + 0.1, 0.55)),
+                      (c.x - w * 0.85, y, c.z + max(keel, 0.3))])
+    part.rings(rings, "M_BoatHull")
+    # fender band all round at the sheer
+    sh = [Vector(r[3]) for r in rings] + [Vector(r[4]) for r in reversed(rings)]
+    for p0, p1 in zip(sh, sh[1:] + sh[:1]):
+        part.cyl(p0 - Vector((0, 0, 0.08)), p1 - Vector((0, 0, 0.08)), 0.11, "M_Rubber", seg=8, cap0=False, cap1=False)
+    # enclosed wheelhouse amidships-forward, sloped front, dark windows all round
+    # (the bay is 2.3 m high: keel 6.7, sheer 7.55, cabin roof 8.2, davit trolley above at 8.28)
+    wc = c + Vector((0, 0.4, 0.85))
+    part.box(wc + Vector((0, 0, 0.3)), (1.6, 2.2, 0.6), "M_White", bevel=0.1)
+    part.box(wc + Vector((0, 0, 0.62)), (1.7, 2.3, 0.06), "M_White", bevel=0.02)
+    part.box(wc + Vector((0, 1.11, 0.36)), (1.3, 0.03, 0.3), "M_Glass")
+    for sx in (-1, 1):
+        part.box(wc + Vector((sx * 0.81, 0.2, 0.36)), (0.03, 1.4, 0.28), "M_Glass")
+    # outboard engines at the transom, towing post aft
+    for sx in (-1, 1):
+        part.box(c + Vector((sx * 0.45, -L / 2 - 0.15, 0.75)), (0.45, 0.55, 0.8), "M_FitDark", bevel=0.08)
+    part.cyl(c + Vector((0, -L / 2 + 0.8, 0.85)), c + Vector((0, -L / 2 + 0.8, 1.25)), 0.09, "M_Fit", seg=8)
+
+
 for s in (-1, 1):
-    for k in range(5):                                                  # stowed accommodation ladder / boarding gear: stacked white panels
-        z = 6.75 + k * 0.42
-        sb.box((s * (hb_de(10.0) - 0.75), 10.0, z), (0.7, 8.0 - (k % 2) * 0.4, 0.3), "M_White", bevel=0.05)
-    sb.box((s * (hb_de(10.0) - 0.95), 10.0, 6.55), (1.0, 8.6, 0.1), "M_Interior")
-    for y in (5.5, 14.5):
+    xo = s * hb_de(BYC)                                                # outer hull face at the bay
+    xb = xo - s * (0.35 + 1.2)                                          # boat centreline 0.35 inside the face
+    sb.box((xo - s * BAY_D / 2, BYC, 6.55), (BAY_D - 0.05, BY1 - BY0 - 0.1, 0.1), "M_DeckLight")       # bay floor
+    rescue_boat(bb, (xb, BYC, 6.7), s)
+    for yy in (BYC - 2.4, BYC, BYC + 2.4):                                      # cradle: white chocks on a base beam
+        sb.box((xb, yy, 6.64), (2.2, 0.25, 0.08), "M_White", bevel=0.02)
+        for sx in (-1, 1):
+            sb.box((xb + sx * 0.8, yy, 6.85), (0.25, 0.22, 0.4), "M_White", bevel=0.04)
+    # overhead single-point davit: rail under the ceiling across the bay, trolley and hook over the boat
+    sb.box((xo - s * BAY_D / 2, BYC, 8.62), (BAY_D - 0.1, 0.3, 0.3), "M_FitDark")
+    sb.box((xb, BYC, 8.36), (0.5, 0.5, 0.16), "M_Fit", bevel=0.03)     # trolley, hook hoisted
+    for y in (BY0, BY1):
         sb.box((s * (hb_de(y) - 0.02), y, 7.65), (0.12, 0.15, 2.3), "M_FitDark")
     for z in (6.5, 8.8):
-        sb.box((s * (hb_de(10.0) - 0.02), 10.0, z), (0.12, 9.15, 0.15), "M_FitDark")
+        sb.box((s * (hb_de(BYC) - 0.02), BYC, z), (0.12, BY1 - BY0 + 0.15, 0.15), "M_FitDark")
 sb.build(parent=ROOT)
+bb.build(parent=ROOT)
 
 # ================================================================== wheelhouse roof (spec 3): satcom radome, EO turrets, searchlights, small
 # domes, LED name boards on both sides; fascia above the front windows

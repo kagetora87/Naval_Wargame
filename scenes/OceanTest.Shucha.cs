@@ -53,6 +53,11 @@ public partial class OceanTest
             await Shot($"{tag}_l3_store_inside", C() - f * 26f + up * 8f, YawFrom(f), 6f, -6f);
             rig.SetDeploy("Hangar", 0f, true);
         }
+        if (Want("q"))   // port forward side bay with its rescue boat (Takeru 2026-12-08)
+        {
+            await Shot($"{tag}_q_sidebay_port", C() + f * 8.85f - r * 7f + up * 7.6f, YawFrom(r * 0.92f + f * 0.4f), 18f, -6f);
+            await Shot($"{tag}_q2_sidebay_port_close", C() + f * 8.85f - r * 6f + up * 7.6f, YawFrom(r * 0.8f - f * 0.6f), 9f, -4f);
+        }
         if (Want("p"))   // bow lettering and number (port side), then the helideck from above and astern
         {
             await Shot($"{tag}_p_bow_letters", C() + f * 18f + up * 4f, YawFrom(r * 0.95f - f * 0.3f), 50f, -10f);
