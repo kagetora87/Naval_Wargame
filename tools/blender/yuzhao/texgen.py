@@ -385,9 +385,9 @@ weld = np.maximum(line_mask(xx, 2.4, 2.0, ppu), line_mask(yy, 1.2, 2.0, ppu))
 cleat = (((xx % 0.6) < 0.08) & (((yy + 0.3 * np.floor(xx / 0.6)) % 0.9) < 0.3)).astype(float)
 wetp = np.clip((fbm((N, N), (3, 3), 5) - 0.55) * 4, 0, 1)
 h = weld * 0.6 + cleat * 0.8 + fbm((N, N), (64, 64), 2) * 0.1
-alb *= (1 - weld * 0.05 - wetp * 0.25)[..., None]
+alb *= (1 - weld * 0.05 - wetp * 0.12)[..., None]          # mostly dry: glossy puddles read as sea from astern
 alb = alb * (1 - cleat[..., None] * 0.3) + cleat[..., None] * 0.3 * srgb((110, 112, 110))
-rough = 0.8 - wetp * 0.5
+rough = 0.8 - wetp * 0.2
 save("wellfloor_albedo", alb); save("wellfloor_normal", normal_from_height(h, 3.0), srgb=False); save("wellfloor_orm", orm(rough), srgb=False)
 # timber fender battens, catwalk grating, hazard stripes
 N = 256; ppu = N / 2.4

@@ -341,9 +341,6 @@ mid = (JE + JB) / 2
 yaw = -math.degrees(math.atan2(d.y, d.x))                 # rotm yaw is clockwise; box length runs along X
 pitch = math.degrees(math.asin(d.z / L))
 cr.box(tuple(mid), (L, 0.75, 0.8), "M_Super", yaw=yaw, roll=-pitch, bevel=0.06)
-for k in range(1, 8):                                                                     # side stiffeners on the box jib
-    q = JB.lerp(JE, k / 8)
-    cr.box(tuple(q), (0.08, 0.8, 0.86), "M_Super", yaw=yaw)
 cr.cyl((cx - 0.2, cy + 0.1, 15.6), tuple(JB.lerp(JE, 0.22) + Vector((0, 0, -0.4))), 0.17, "M_Metal", seg=12)   # luffing ram
 cr.box(tuple(JE + Vector((-0.2, 0, -0.75))), (0.55, 0.5, 0.6), "M_Yellow", bevel=0.05)  # hook block, stowed
 cr.box((-6.1, -36.75, 16.3), (0.7, 0.5, 0.25), "M_Super", bevel=0.03)                    # cradle bracket on the face
