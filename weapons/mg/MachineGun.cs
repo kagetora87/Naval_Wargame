@@ -29,6 +29,8 @@ public partial class MachineGun : Node
     public Node World;
     /// <summary>Mount position and facing in the ship model's space (forward = -Z).</summary>
     public Transform3D Mount = Transform3D.Identity;
+    /// <summary>Optional built-in mount node name on the ship model (e.g. "MG_1".."MG_7" on LHA-6) instead of spawning mg.gltf.</summary>
+    public string BuiltInMountName = "";
     /// <summary>+1 starboard, -1 port: the train arc is centred on this side.</summary>
     public float Side = 1f;
     public MachineGunSettings Settings;
@@ -79,7 +81,22 @@ public partial class MachineGun : Node
         Settings ??= MachineGunSettings.Load();
         _rng.Randomize();
         _mag = new Magazine(Settings.MagazinePart);
-        if (GD.Load<PackedScene>(ModelPath) is PackedScene ps && Ship?.Rig?.Model != null)
+        if (!string.IsNullOrEmpty(BuiltInMountName) && Ship?.Rig?.Model != null
+            && Ship.Rig.Model.FindChild(BuiltInMountName, true, false) is Node3D builtIn)
+        {
+            Model = builtIn;
+            Train = builtIn.FindChild($"{BuiltInMountName}_Train", true, false) as Node3D;
+            Elev = builtIn.FindChild($"{BuiltInMountName}_Elev", true, false) as Node3D;
+            Muzzle = builtIn.FindChild($"{BuiltInMountName}_Muzzle", true, false) as Node3D;
+            GunnerSpot = builtIn.FindChild($"{BuiltInMountName}_Gunner", true, false) as Node3D;
+            if (GunnerSpot == null)
+            {
+                // Place gunner standing 0.72 m inboard behind the pintle mount
+                GunnerSpot = new Node3D { Name = $"{BuiltInMountName}_Gunner", Position = new Vector3(-Side * 0.72f, 0f, 0.25f) };
+                builtIn.AddChild(GunnerSpot);
+            }
+        }
+        else if (GD.Load<PackedScene>(ModelPath) is PackedScene ps && Ship?.Rig?.Model != null)
         {
             Model = ps.Instantiate<Node3D>();
             Model.Name = $"MG_Mount_{(Side > 0 ? "S" : "P")}";

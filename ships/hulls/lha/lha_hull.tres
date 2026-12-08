@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HullClassSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullClassSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "LHA-6 America-class"
+Sections = PackedStringArray("lha_1_bow.tres", "lha_2_fwd_hangar.tres", "lha_3_island_mid.tres", "lha_4_machinery.tres", "lha_5_aft_hangar.tres", "lha_6_stern.tres")
+PropulsionSystems = PackedStringArray("GasTurbine_P", "GasTurbine_S", "AuxProp_P", "AuxProp_S", "Shaft_P", "Shaft_S")
+ReserveBuoyancy = 6500.0
+HullHeight = 28.0
+DamageControlTeams = 4
+FireFightRate = 0.03
+BreachRepairRate = 0.06
+SystemRepairTime = 110.0
+PumpRate = 2.8

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ProjectileSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/parts/ProjectileSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Round · 25 mm M792 HEI-T"
+MuzzleVelocity = 1100.0
+Mass = 0.185
+Calibre = 25.0
+FormFactor = 0.28
+SelfDestructTime = 9.0
+SpentSpeed = 0.0
+WarheadFile = "res://weapons/warheads/gun_57mm_he.tres"

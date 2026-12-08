@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HullSectionSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullSectionSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "LHA-6 · 2 Forward Weapons & Hangar"
+From = 0.16
+To = 0.34
+HitPoints = 2400.0
+Armour = 1
+FloodCapacity = 1100.0
+Systems = PackedStringArray("RAM_Fwd", "ESSM_Fwd", "Nulka_P", "Nulka_S", "MG_3", "MG_4")

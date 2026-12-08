@@ -1687,7 +1687,9 @@ public partial class OceanTest : Node3D
                 s.Metal = Weapons.Damage.HullMetal.Aluminium;
                 s.Length = 127.4f; s.Beam = 22f; s.Draft = 4.5f; s.Speed = 12f;
             }
-            s.HullClassPath = si == Lcs2Index ? "res://ships/hulls/lcs2/lcs2_hull.tres" : "res://ships/hulls/placeholder_warship/placeholder_warship_hull.tres";
+            s.HullClassPath = si == Lcs2Index
+                ? "res://ships/hulls/lcs2/lcs2_hull.tres"
+                : (si == LhaIndex ? LhaWeaponSuite.HullClassPath : "res://ships/hulls/placeholder_warship/placeholder_warship_hull.tres");
             s.MobilityPath = si == Lcs2Index
                 ? "res://ships/mobility/lcs2_mobility.tres"
                 : (si == LhaIndex

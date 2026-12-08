@@ -820,7 +820,7 @@ public static class AirbaseSelfTest
 
         // 14. Verify per-hull illuminators (DDG-51=3, Type 054B=4, LHA-6=2), SARH seeker profiles, EMCON illum gate, and LHA-6 suite
         var ffg545 = new Ships.Ship { Name = "FFG-545_Test", Side = 1, ModelPath = "res://assets/ships/type054b/type054b.gltf" };
-        var lha6 = new Ships.Ship { Name = "LHA-6_Test", Side = 0, ModelPath = "res://assets/ships/lha/lha.gltf", MobilityPath = Ships.LhaWeaponSuite.MobilityPath, RadarPath = Ships.LhaWeaponSuite.RadarFitPath };
+        var lha6 = new Ships.Ship { Name = "LHA-6_Test", Side = 0, ModelPath = "res://assets/ships/lha/lha.gltf", HullClassPath = Ships.LhaWeaponSuite.HullClassPath, MobilityPath = Ships.LhaWeaponSuite.MobilityPath, RadarPath = Ships.LhaWeaponSuite.RadarFitPath };
         world.AddChild(ffg545);
         world.AddChild(lha6);
         var lhaSuite = Ships.LhaWeaponSuite.Attach(lha6, world);
@@ -856,6 +856,67 @@ public static class AirbaseSelfTest
         chLha.Release(dummySarhKey);
         Check(illumBlockedAlpha && illumRestoredDelta,
             "Live SARH terminal illumination drops under EMCON Alpha and restores under EMCON Delta");
+
+        // 15. Verify LHA-6 dedicated 6-section hull, 3x Mk 38, 7x crewed .50 cal, flush wheels, 2-ship launch queue, and elevator-to-hangar repair
+        var lhaHull = lha6.Damage?.Hull;
+        Check(lhaHull != null && lhaHull.Sections.Length == 6 && lhaHull.DamageControlTeams == 4 && lhaHull.ReserveBuoyancy >= 6000f,
+            $"LHA-6 dedicated hull model loaded ({lhaHull?.Sections.Length ?? 0} sections, {lhaHull?.DamageControlTeams ?? 0} DC teams, buoyancy={lhaHull?.ReserveBuoyancy:0})");
+
+        int mannedMgs = 0;
+        foreach (var mg in lhaSuite.Mgs) if (mg.Gunner != null) mannedMgs++;
+        Check(lhaSuite.Mk38Guns.Count == 3 && lhaSuite.Mgs.Count == 7 && mannedMgs == 7 && lhaSuite.Crew != null && lhaSuite.Crew.Figures.Count >= 7,
+            $"LHA-6 close-in guns & crew rigged ({lhaSuite.Mk38Guns.Count}x Mk 38 25mm, {lhaSuite.Mgs.Count}x .50 cal, {mannedMgs} Navy gunners)");
+
+        var fd = lhaSuite.FlightDeck;
+        string f35Spot = "";
+        bool f35Ok = fd != null && fd.TryReserveF35bRecoverySpot(out f35Spot, out _);
+        Check(fd != null && fd.Spots.Count == 9 && fd.Embarked.Count == 4 && f35Ok,
+            $"LHA-6 FlightDeck bound ({fd?.Spots.Count ?? 0} spots, {fd?.Embarked.Count ?? 0} embarked MV-22/MH-60R, F-35B hook={f35Spot})");
+
+        float minParkSpacing = float.MaxValue;
+        bool wheelsFlush = true;
+        for (int a = 0; a < fd.Embarked.Count; a++)
+        {
+            var ea = fd.Embarked[a];
+            float expectedY = 20.0f + ea.WheelOffsetY;
+            if (Mathf.Abs(ea.LocalPos.Y - expectedY) > 0.15f) wheelsFlush = false;
+            for (int b = a + 1; b < fd.Embarked.Count; b++)
+            {
+                float d = new Vector2(ea.LocalPos.X - fd.Embarked[b].LocalPos.X, ea.LocalPos.Z - fd.Embarked[b].LocalPos.Z).Length();
+                if (d < minParkSpacing) minParkSpacing = d;
+            }
+        }
+        Check(wheelsFlush && minParkSpacing >= 18f,
+            $"LHA-6 deck stowage has flush wheels and zero clipping (min spacing={minParkSpacing:0.0} m)");
+
+        // Request 3 launches simultaneously -> max 2 active at once; #3 stays queued until a spot frees
+        double prevScale = Engine.TimeScale;
+        Engine.TimeScale = 15.0;
+        fd.RequestLaunch(fd.Embarked[0]); // MV-22 #1 -> Spot_7
+        fd.RequestLaunch(fd.Embarked[1]); // MV-22 #2 -> Spot_9
+        fd.RequestLaunch(fd.Embarked[2]); // MH-60R #1 -> queued until slot opens
+        await WaitGame(tree, 75.0);
+        int launchedCount = 0;
+        foreach (var e in fd.Embarked) if (e.State == Ships.LhaDeckSlotState.Airborne) launchedCount++;
+        Check(launchedCount >= 2,
+            $"LHA-6 concurrent 2-spot warm-up & staggered launch lifted off cleanly ({launchedCount}/3 airborne)");
+
+        // Mark Osprey #1 damaged -> recover -> fold -> taxi to elevator -> descend to hangar bay for repair
+        var osp1 = fd.Embarked[0];
+        fd.MarkDamaged(osp1, true);
+        bool recOk = fd.RecoverAircraft(osp1);
+        await WaitGame(tree, 45.0);
+        bool inHangar = osp1.State == Ships.LhaDeckSlotState.InHangarRepair && osp1.LocalPos.Y < 15.0f;
+        bool repairRaised = false;
+        if (inHangar)
+        {
+            fd.CompleteHangarRepair(osp1);
+            await WaitGame(tree, 12.0);
+            repairRaised = osp1.State == Ships.LhaDeckSlotState.StowedOnDeck && !osp1.IsDamaged && osp1.LocalPos.Y >= 20.0f;
+        }
+        Engine.TimeScale = prevScale;
+        Check(recOk && inHangar && repairRaised,
+            $"LHA-6 damaged aircraft elevator-to-hangar repair round-trip succeeded (final={osp1.State}, Y={osp1.LocalPos.Y:0.0} m)");
 
         Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "P";
         Weapons.Doctrine.BdaTracker.ClearAll();

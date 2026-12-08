@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/parts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Mount · Mk 38 Mod 2 (25 mm M242)"
+RateOfFire = 180.0
+DispersionMrad = 0.8
+AimErrorMrad = 1.5
+AimTolerance = 0.8
+TrainSpeed = 65.0
+ElevSpeed = 55.0
+StowAfter = 10.0
+RestTrain = 0.0
+LimitsFromModel = true
+TrainMin = -150.0
+TrainMax = 150.0
+ElevMin = -15.0
+ElevMax = 45.0

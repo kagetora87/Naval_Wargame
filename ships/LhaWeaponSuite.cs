@@ -1,7 +1,12 @@
+using System.Collections.Generic;
 using Godot;
+using NavalWargame.Crew;
 using NavalWargame.Sensors.Radar;
+using NavalWargame.Water;
 using NavalWargame.Weapons;
 using NavalWargame.Weapons.Ciws;
+using NavalWargame.Weapons.Gun;
+using NavalWargame.Weapons.Mg;
 using NavalWargame.Weapons.Nulka;
 using NavalWargame.Weapons.Sm6;
 
@@ -18,8 +23,10 @@ namespace NavalWargame.Ships;
 public sealed class LhaWeaponSuite
 {
     public const string EssmSettingsPath = "res://weapons/sm6/essm_blk1.tres";
+    public const string Gun25mmSettingsPath = "res://weapons/gun/gun_25mm_settings.tres";
     public const string RadarFitPath = "res://sensors/radar/classes/lha_radar.tres";
     public const string MobilityPath = "res://ships/mobility/lha_mobility.tres";
+    public const string HullClassPath = "res://ships/hulls/lha/lha_hull.tres";
 
     public Sm6VlsLauncher EssmFwd;
     public Sm6VlsLauncher EssmAft;
@@ -27,10 +34,14 @@ public sealed class LhaWeaponSuite
     public PointDefenceLauncher RamAft;
     public CiwsMount CiwsFwd;
     public CiwsMount CiwsAft;
+    public readonly List<NavalGun> Mk38Guns = new();
+    public readonly List<MachineGun> Mgs = new();
+    public ShipCrew Crew;
     public NulkaLauncher Nulka;
     public ShipRadar Radar;
+    public LhaFlightDeckController FlightDeck;
 
-    public static LhaWeaponSuite Attach(Ship ship, Node world)
+    public static LhaWeaponSuite Attach(Ship ship, Node world, Ocean ocean = null)
     {
         var suite = new LhaWeaponSuite();
         if (ship == null) return suite;
@@ -116,7 +127,57 @@ public sealed class LhaWeaponSuite
         };
         ship.AddChild(suite.Nulka);
 
-        // 5. SSDS Radar Suite (AN/SPS-48G + AN/SPQ-9B + AN/SPS-49) if not already attached
+        // 5. 3x Mk 38 Mod 2 25 mm autocannons (Mk38_Aft_C, Mk38_Aft_S, Mk38_Fwd_P)
+        var mk38Settings = ResourceLoader.Exists(Gun25mmSettingsPath)
+            ? GD.Load<NavalGunSettings>(Gun25mmSettingsPath)
+            : NavalGunSettings.Load();
+        foreach (string mk38Mount in new[] { "Mk38_Aft_C", "Mk38_Aft_S", "Mk38_Fwd_P" })
+        {
+            var g = new NavalGun
+            {
+                Name = mk38Mount,
+                Ship = ship,
+                World = world,
+                Mount = mk38Mount,
+                Settings = mk38Settings,
+            };
+            ship.AddChild(g);
+            suite.Mk38Guns.Add(g);
+        }
+
+        // 6. 7x Twin .50 cal mounts (MG_1..7) manned by Navy ShipCrew figures on catwalks & fantail
+        suite.Crew = new ShipCrew
+        {
+            Name = "LhaCrew",
+            Ship = ship,
+            Ocean = ocean ?? ship.Ocean,
+            World = world,
+        };
+        ship.AddChild(suite.Crew);
+
+        var mgSettings = MachineGunSettings.Load();
+        var mgDefs = new (string name, float side)[]
+        {
+            ("MG_1", -1f), ("MG_2", 1f), ("MG_3", -1f), ("MG_4", 1f),
+            ("MG_5", -1f), ("MG_6", 1f), ("MG_7", -1f),
+        };
+        foreach (var (mgName, side) in mgDefs)
+        {
+            var mg = new MachineGun
+            {
+                Name = mgName,
+                Ship = ship,
+                World = world,
+                Side = side,
+                BuiltInMountName = mgName,
+                Settings = mgSettings,
+            };
+            ship.AddChild(mg);
+            suite.Mgs.Add(mg);
+            suite.Crew.ManGun(mg);
+        }
+
+        // 7. SSDS Radar Suite (AN/SPS-48G + AN/SPQ-9B + AN/SPS-49) if not already attached
         ShipRadar existingRadar = null;
         foreach (Node ch in ship.GetChildren())
             if (ch is ShipRadar sr) { existingRadar = sr; break; }
@@ -138,6 +199,15 @@ public sealed class LhaWeaponSuite
         {
             suite.Radar = existingRadar;
         }
+
+        // 8. Flight Deck Coordinator: embarks 2x MV-22B + 2x MH-60R, handles 2-ship launch queue, F-35B STOVL hook & elevator repair cycle
+        suite.FlightDeck = new LhaFlightDeckController
+        {
+            Name = "LhaFlightDeck",
+            Ship = ship,
+            World = world,
+        };
+        ship.AddChild(suite.FlightDeck);
 
         return suite;
     }
