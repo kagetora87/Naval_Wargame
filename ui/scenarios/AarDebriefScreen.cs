@@ -47,6 +47,7 @@ public partial class AarDebriefScreen : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
         ProcessMode = ProcessModeEnum.Always;
+        Theme = S.GetBaseTheme();
         BuildUi();
         if (_report != null)
             Populate();
@@ -85,7 +86,7 @@ public partial class AarDebriefScreen : Control
             CustomMinimumSize = new Vector2(1240, 780),
             MouseFilter = MouseFilterEnum.Stop,
         };
-        frame.AddThemeStyleboxOverride("panel", S.PanelBox(S.Unknown, S.PanelBgDeep, 6, 18));
+        frame.AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 4, 18));
         center.AddChild(frame);
 
         var root = new VBoxContainer();
@@ -98,15 +99,15 @@ public partial class AarDebriefScreen : Control
 
         var leftTop = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         leftTop.AddThemeConstantOverride("separation", 4);
-        leftTop.AddChild(S.MakeLabel("POST-MISSION WAR-COLLEGE TACTICAL DEBRIEF", 11, S.Unknown));
-        _titleLbl = S.MakeLabel("OPERATION SUMMARY", 20, S.TextPrimary);
-        _elapsedLbl = S.MakeLabel("SORTIE DURATION: 00:00", 12, S.TextMuted);
+        leftTop.AddChild(S.MakeSectionHeader($"{S.GameShortTitle}  /  POST-MISSION TACTICAL DEBRIEF", S.CommandCyan));
+        _titleLbl = S.MakeHeading("OPERATION SUMMARY", 22, S.TextPrimary, bold: true);
+        _elapsedLbl = S.MakeMonoLabel("SORTIE DURATION: 00:00", 12, S.TextMuted);
         leftTop.AddChild(_titleLbl);
         leftTop.AddChild(_elapsedLbl);
 
         var badgeRow = new HBoxContainer();
         _resultBadge = new PanelContainer { CustomMinimumSize = new Vector2(160, 32) };
-        _resultLbl = S.MakeLabel("VICTORY", 15, S.HealthGood);
+        _resultLbl = S.MakeHeading("VICTORY", 16, S.StatusReady, bold: true);
         _resultLbl.HorizontalAlignment = HorizontalAlignment.Center;
         _resultLbl.VerticalAlignment = VerticalAlignment.Center;
         _resultBadge.AddChild(_resultLbl);
@@ -115,14 +116,14 @@ public partial class AarDebriefScreen : Control
         topRow.AddChild(leftTop);
 
         _gradeMedallion = new PanelContainer { CustomMinimumSize = new Vector2(170, 108) };
-        _gradeMedallion.AddThemeStyleboxOverride("panel", S.PanelBox(S.HealthGood, S.PanelHeaderBg, 6, 8));
+        _gradeMedallion.AddThemeStyleboxOverride("panel", S.PanelBox(S.StatusReady, S.PanelHeaderBg, 4, 8));
         var medCol = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         medCol.AddThemeConstantOverride("separation", 0);
-        var medHdr = S.MakeLabel("TACTICAL GRADE", 10, S.TextMuted);
+        var medHdr = S.MakeSectionHeader("TACTICAL GRADE", S.TextMuted);
         medHdr.HorizontalAlignment = HorizontalAlignment.Center;
-        _gradeLetterLbl = S.MakeLabel("A", 42, S.HealthGood);
+        _gradeLetterLbl = S.MakeHeading("A", 42, S.StatusReady, bold: true);
         _gradeLetterLbl.HorizontalAlignment = HorizontalAlignment.Center;
-        _gradeScoreLbl = S.MakeLabel("100.0 / 100", 12, S.TextPrimary);
+        _gradeScoreLbl = S.MakeMonoLabel("100.0 / 100", 12, S.TextPrimary, medium: true);
         _gradeScoreLbl.HorizontalAlignment = HorizontalAlignment.Center;
         medCol.AddChild(medHdr);
         medCol.AddChild(_gradeLetterLbl);

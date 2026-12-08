@@ -62,6 +62,7 @@ public partial class OpordBriefingScreen : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
         ProcessMode = ProcessModeEnum.Always;
+        Theme = S.GetBaseTheme();
         BuildUi();
         if (Scenario != null)
             PopulateAllTabs();
@@ -85,7 +86,7 @@ public partial class OpordBriefingScreen : Control
             if (_tabPages[i] != null) _tabPages[i].Visible = active;
             if (_tabButtons[i] != null)
             {
-                _tabButtons[i].AddThemeStyleboxOverride("normal", S.ButtonBox(active ? S.Friendly : S.PanelBorder, active));
+                _tabButtons[i].AddThemeStyleboxOverride("normal", S.ButtonBox(active ? S.CommandCyan : S.StructuralSteel, active));
                 _tabButtons[i].AddThemeColorOverride("font_color", active ? S.TextPrimary : S.TextMuted);
             }
         }
@@ -110,7 +111,7 @@ public partial class OpordBriefingScreen : Control
             CustomMinimumSize = new Vector2(1320, 820),
             MouseFilter = MouseFilterEnum.Stop,
         };
-        frame.AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBgDeep, 6, 16));
+        frame.AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 4, 16));
         center.AddChild(frame);
 
         var root = new VBoxContainer();
@@ -121,13 +122,13 @@ public partial class OpordBriefingScreen : Control
         var hdr = new HBoxContainer();
         hdr.AddThemeConstantOverride("separation", 10);
 
-        var btnBack = S.MakeButton("← SCENARIOS", S.TextMuted);
+        var btnBack = S.MakeNeutralButton("← SCENARIOS");
         btnBack.CustomMinimumSize = new Vector2(118, 34);
         btnBack.Pressed += () => BackRequested?.Invoke();
         hdr.AddChild(btnBack);
 
         _tagBadge = new PanelContainer { CustomMinimumSize = new Vector2(96, 30) };
-        _tagLbl = S.MakeLabel("TAO", 12, S.Friendly);
+        _tagLbl = S.MakeSectionHeader("TAO", S.CommandCyan);
         _tagLbl.HorizontalAlignment = HorizontalAlignment.Center;
         _tagLbl.VerticalAlignment = VerticalAlignment.Center;
         _tagBadge.AddChild(_tagLbl);
@@ -135,8 +136,8 @@ public partial class OpordBriefingScreen : Control
 
         var titleCol = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         titleCol.AddThemeConstantOverride("separation", 1);
-        _titleLbl = S.MakeLabel("OPORD COMMANDER'S BRIEFING", 19, S.TextPrimary);
-        _paceLbl = S.MakeLabel("PRE-H-HOUR OPERATIONAL ORDER", 11, S.RouteCyan);
+        _titleLbl = S.MakeHeading("OPORD COMMANDER'S BRIEFING", 21, S.TextPrimary, bold: true);
+        _paceLbl = S.MakeMonoLabel("PRE-H-HOUR OPERATIONAL ORDER", 11, S.CommandCyan);
         titleCol.AddChild(_titleLbl);
         titleCol.AddChild(_paceLbl);
         hdr.AddChild(titleCol);

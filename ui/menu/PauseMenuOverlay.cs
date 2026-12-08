@@ -46,41 +46,47 @@ public partial class PauseMenuOverlay : CanvasLayer
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(center);
 
-        var card = new PanelContainer { CustomMinimumSize = new Vector2(360, 0) };
-        card.AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBgDeep, 8, 18));
+        var card = new PanelContainer { CustomMinimumSize = new Vector2(380, 0) };
+        card.AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 4, 24));
         center.AddChild(card);
 
         var col = new VBoxContainer();
         col.AddThemeConstantOverride("separation", 10);
         card.AddChild(col);
 
-        var title = S.MakeLabel("GAME PAUSED", 20, S.Friendly);
+        var emblemWrap = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        emblemWrap.AddChild(new Tactical.CwcBrandAssets.EmblemControl(44f));
+        col.AddChild(emblemWrap);
+
+        var title = S.MakeHeading("SIMULATION PAUSED", 22, S.TextPrimary, bold: true);
         title.HorizontalAlignment = HorizontalAlignment.Center;
         col.AddChild(title);
 
-        var sub = S.MakeLabel("SIMULATION PAUSED · PRESS ESC TO RESUME", 10, S.TextMuted);
+        var sub = S.MakeSectionHeader($"{S.GameShortTitle}  /  TACTICAL VIEW", S.TextMuted);
         sub.HorizontalAlignment = HorizontalAlignment.Center;
         col.AddChild(sub);
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
         col.AddChild(S.MakeDivider());
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
 
-        // ---- Main Pause Buttons
+        // ---- Main Pause Buttons (neutral administrative actions; cyan reserved for primary Resume)
         _mainButtons = new VBoxContainer();
         _mainButtons.AddThemeConstantOverride("separation", 8);
         col.AddChild(_mainButtons);
 
-        var btnResume = MakeMenuBtn("RESUME GAME", S.HealthGood, primary: true);
+        var btnResume = MakeMenuBtn("RESUME SIMULATION", active: true);
         btnResume.Pressed += CloseAndResume;
         _mainButtons.AddChild(btnResume);
 
-        var btnSave = MakeMenuBtn("SAVE GAME", S.RouteCyan);
+        var btnSave = MakeMenuBtn("SAVE GAME");
         btnSave.Pressed += () =>
         {
             string msg = SaveRequested?.Invoke() ?? "Saved.";
-            ShowStatus(msg, S.HealthGood);
+            ShowStatus(msg, S.StatusReady);
         };
         _mainButtons.AddChild(btnSave);
 
-        var btnSaveQuit = MakeMenuBtn("SAVE & QUIT TO DESKTOP", S.Unknown);
+        var btnSaveQuit = MakeMenuBtn("SAVE & EXIT TO DESKTOP");
         btnSaveQuit.Pressed += () =>
         {
             SaveRequested?.Invoke();
@@ -89,7 +95,7 @@ public partial class PauseMenuOverlay : CanvasLayer
         };
         _mainButtons.AddChild(btnSaveQuit);
 
-        var btnSettings = MakeMenuBtn("SETTINGS", S.Friendly);
+        var btnSettings = MakeMenuBtn("SETTINGS");
         btnSettings.Pressed += () =>
         {
             _mainButtons.Visible = false;
@@ -100,7 +106,7 @@ public partial class PauseMenuOverlay : CanvasLayer
 
         _mainButtons.AddChild(S.MakeDivider());
 
-        var btnMainMenu = MakeMenuBtn("RETURN TO MAIN MENU", S.Hostile);
+        var btnMainMenu = MakeMenuBtn("RETURN TO MAIN MENU");
         btnMainMenu.Pressed += () =>
         {
             Visible = false;
@@ -114,13 +120,13 @@ public partial class PauseMenuOverlay : CanvasLayer
         _settingsPanel.AddThemeConstantOverride("separation", 8);
         col.AddChild(_settingsPanel);
 
-        _settingsPanel.AddChild(S.MakeLabel("SETTINGS", 13, S.RouteCyan));
+        _settingsPanel.AddChild(S.MakeSectionHeader("SETTINGS", S.CommandCyan));
 
         var volRow = new HBoxContainer();
         volRow.AddThemeConstantOverride("separation", 8);
-        var volLbl = S.MakeLabel("Music Volume", 11, S.TextPrimary);
+        var volLbl = S.MakeLabel("Music Volume", 12, S.TextPrimary);
         volLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        _musicValLbl = S.MakeLabel("70%", 11, S.RouteCyan);
+        _musicValLbl = S.MakeMonoLabel("70%", 12, S.CommandCyan, medium: true);
         volRow.AddChild(volLbl);
         volRow.AddChild(_musicValLbl);
         _settingsPanel.AddChild(volRow);
@@ -134,22 +140,22 @@ public partial class PauseMenuOverlay : CanvasLayer
         _settingsPanel.AddChild(_musicSlider);
 
         _treesCheck = new CheckBox { Text = "Render Island Forests (Trees)", ButtonPressed = true };
-        _treesCheck.AddThemeFontSizeOverride("font_size", 11);
+        _treesCheck.AddThemeFontSizeOverride("font_size", 12);
         _treesCheck.Toggled += on => _settings.TreesEnabled = on;
         _settingsPanel.AddChild(_treesCheck);
 
         var setBtns = new HBoxContainer();
         setBtns.AddThemeConstantOverride("separation", 8);
-        var btnApply = S.MakeButton("APPLY", S.HealthGood, primary: true);
+        var btnApply = S.MakeSemanticButton("APPLY", S.ButtonKind.Active);
         btnApply.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         btnApply.Pressed += () =>
         {
             SettingsApplied?.Invoke(_settings);
-            ShowStatus("Settings applied.", S.HealthGood);
+            ShowStatus("Settings applied.", S.StatusReady);
             _settingsPanel.Visible = false;
             _mainButtons.Visible = true;
         };
-        var btnBack = S.MakeButton("BACK", S.TextMuted);
+        var btnBack = S.MakeNeutralButton("BACK");
         btnBack.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         btnBack.Pressed += () =>
         {
@@ -160,10 +166,14 @@ public partial class PauseMenuOverlay : CanvasLayer
         setBtns.AddChild(btnBack);
         _settingsPanel.AddChild(setBtns);
 
-        _statusLbl = S.MakeLabel("", 10, S.HealthGood);
+        _statusLbl = S.MakeLabel("", 11, S.StatusReady);
         _statusLbl.HorizontalAlignment = HorizontalAlignment.Center;
         _statusLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(_statusLbl);
+
+        var escCue = S.MakeMonoLabel("ESC  /  RESUME", 10, S.TextDim);
+        escCue.HorizontalAlignment = HorizontalAlignment.Center;
+        col.AddChild(escCue);
     }
 
     public void Open(MainMenuOverlay.UserSettingsData currentSettings)
@@ -213,10 +223,10 @@ public partial class PauseMenuOverlay : CanvasLayer
         _statusLbl.AddThemeColorOverride("font_color", col);
     }
 
-    private static Button MakeMenuBtn(string text, Color accent, bool primary = false)
+    private static Button MakeMenuBtn(string text, bool active = false)
     {
-        var b = S.MakeButton(text, accent, primary);
-        b.CustomMinimumSize = new Vector2(0, 34);
+        var b = S.MakeNeutralButton(text, active);
+        b.CustomMinimumSize = new Vector2(0, 38);
         b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         return b;
     }

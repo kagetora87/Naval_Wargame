@@ -87,95 +87,84 @@ public partial class MainMenuOverlay : CanvasLayer
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
 
-        // Subtle left-side tactical gradient/vignette backing so text is crisp over live ocean/islands
-        var leftPanel = new PanelContainer
+        // Left-side dark atmospheric gradient blending into the live 3D archipelago
+        var grad = new Gradient();
+        grad.Offsets = new[] { 0.0f, 0.56f, 0.82f, 1.0f };
+        grad.Colors = new[]
+        {
+            new Color(S.DeepOcean.R, S.DeepOcean.G, S.DeepOcean.B, 0.96f),
+            new Color(S.DeepOcean.R, S.DeepOcean.G, S.DeepOcean.B, 0.88f),
+            new Color(S.DeepOcean.R, S.DeepOcean.G, S.DeepOcean.B, 0.42f),
+            new Color(S.DeepOcean.R, S.DeepOcean.G, S.DeepOcean.B, 0.00f),
+        };
+        var gradTex = new GradientTexture2D
+        {
+            Gradient = grad,
+            Width = 512,
+            Height = 4,
+            FillFrom = new Vector2(0f, 0.5f),
+            FillTo = new Vector2(1f, 0.5f),
+        };
+        var leftBackdrop = new TextureRect
+        {
+            Name = "MainMenuGradientBackdrop",
+            Texture = gradTex,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        leftBackdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.LeftWide);
+        leftBackdrop.OffsetLeft = 0;
+        leftBackdrop.OffsetRight = 620;
+        leftBackdrop.OffsetTop = 0;
+        leftBackdrop.OffsetBottom = 0;
+        _root.AddChild(leftBackdrop);
+
+        // Left navigation column (open over gradient, no floating box border)
+        var leftColWrap = new Control
         {
             Name = "MainMenuLeftColumn",
             MouseFilter = Control.MouseFilterEnum.Stop,
         };
-        leftPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.LeftWide);
-        leftPanel.OffsetLeft = 48;
-        leftPanel.OffsetRight = 398;
-        leftPanel.OffsetTop = 56;
-        leftPanel.OffsetBottom = -56;
-        leftPanel.AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, new Color(0.03f, 0.055f, 0.085f, 0.88f), 6, 20));
-        _root.AddChild(leftPanel);
+        leftColWrap.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.LeftWide);
+        leftColWrap.OffsetLeft = 56;
+        leftColWrap.OffsetRight = 404;
+        leftColWrap.OffsetTop = 58;
+        leftColWrap.OffsetBottom = -56;
+        _root.AddChild(leftColWrap);
 
         var col = new VBoxContainer();
+        col.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         col.AddThemeConstantOverride("separation", 10);
-        leftPanel.AddChild(col);
+        leftColWrap.AddChild(col);
 
-        // Title Block
-        var titleLbl = S.MakeLabel("NAVAL WARGAME", 28, S.Friendly);
-        var subLbl = S.MakeLabel("LITTORAL COMMAND · EABO THEATRE", 12, S.RouteCyan);
-        col.AddChild(titleLbl);
-        col.AddChild(subLbl);
+        // CWC Brand Lockup (4-node Composite Command emblem + geometric CWC wordmark + subtitle)
+        col.AddChild(Tactical.CwcBrandAssets.CreateLogoLockup(stacked: false, showSubtitle: true));
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
         col.AddChild(S.MakeDivider());
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
 
+        // Primary Menu Navigation
+        AddMenuButton(col, "NEW GAME", active: true, OpenNewGamePanel);
+        AddMenuButton(col, "LOAD GAME", active: false, OpenLoadGamePanel);
+        AddMenuButton(col, "SETTINGS", active: false, () => OpenSettingsPanel(0));
+
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 12) });
+        col.AddChild(S.MakeDivider());
         col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
+        col.AddChild(S.MakeSectionHeader("AUTHORING & WORLD TOOLS", S.TextMuted));
 
-        // Task Force Callsign Prefix selector (e.g. P -> PB, PW, PZ, PQ)
-        col.AddChild(S.MakeLabel("FORCE CALLSIGN PREFIX", 10, S.TextMuted));
-        var pfxRow = new HBoxContainer();
-        pfxRow.AddThemeConstantOverride("separation", 6);
-        var pfxEdit = new LineEdit
-        {
-            Text = Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix,
-            MaxLength = 1,
-            Alignment = HorizontalAlignment.Center,
-            CustomMinimumSize = new Vector2(40f, 28f),
-        };
-        pfxEdit.AddThemeFontSizeOverride("font_size", 14);
-        var pfxPreview = S.MakeLabel("", 11, S.RouteCyan);
-        pfxPreview.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        void RefreshPfxPreview()
-        {
-            string p = Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix;
-            pfxPreview.Text = $"{p}B · {p}W · {p}Z · {p}Q";
-        }
-        RefreshPfxPreview();
-        pfxEdit.TextChanged += txt =>
-        {
-            if (string.IsNullOrWhiteSpace(txt)) return;
-            string clean = Weapons.Doctrine.WarfareCommanderState.SanitizePrefix(txt);
-            Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = clean;
-            if (pfxEdit.Text != clean) { pfxEdit.Text = clean; pfxEdit.CaretColumn = clean.Length; }
-            RefreshPfxPreview();
-        };
-        var btnRandPfx = S.MakeButton("RANDOM", S.Unknown);
-        btnRandPfx.CustomMinimumSize = new Vector2(74f, 28f);
-        btnRandPfx.Pressed += () =>
-        {
-            string r = Weapons.Doctrine.WarfareCommanderState.RandomPrefix();
-            pfxEdit.Text = r;
-            RefreshPfxPreview();
-        };
-        pfxRow.AddChild(pfxEdit);
-        pfxRow.AddChild(pfxPreview);
-        pfxRow.AddChild(btnRandPfx);
-        col.AddChild(pfxRow);
-
-        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
-
-        // Primary Menu Buttons
-        AddMenuButton(col, "NEW GAME", S.HealthGood, primary: true, OpenNewGamePanel);
-        AddMenuButton(col, "LOAD GAME", S.Friendly, primary: false, OpenLoadGamePanel);
-        AddMenuButton(col, "SETTINGS", S.RouteCyan, primary: false, () => OpenSettingsPanel(0));
-
-        col.AddChild(S.MakeDivider());
-        col.AddChild(S.MakeLabel("AUTHORING & WORLD TOOLS", 10, S.TextMuted));
-
-        AddMenuButton(col, "MAP EDITOR", S.HealthGood, primary: false, () =>
+        AddToolLinkButton(col, "Map Editor", () =>
         {
             HideMenu();
             OpenMapEditorRequested?.Invoke();
         });
-        AddMenuButton(col, "SCENARIO EDITOR", S.RouteCyan, primary: false, () =>
+        AddToolLinkButton(col, "Scenario Editor", () =>
         {
             HideMenu();
             OpenScenarioEditorRequested?.Invoke();
         });
-        AddMenuButton(col, "SHIP REGISTRY", S.Friendly, primary: false, () =>
+        AddToolLinkButton(col, "Ship Registry", () =>
         {
             GetNodeOrNull<Tactical.ShipRegistryPanel>("ShipRegistryPanel")?.QueueFree();
             AddChild(new Tactical.ShipRegistryPanel());
@@ -184,15 +173,39 @@ public partial class MainMenuOverlay : CanvasLayer
         col.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
         col.AddChild(S.MakeDivider());
 
-        AddMenuButton(col, "EXIT GAME", S.Hostile, primary: false, () =>
+        var btnExit = S.MakeNeutralButton("EXIT GAME");
+        btnExit.CustomMinimumSize = new Vector2(0, 38);
+        btnExit.Alignment = HorizontalAlignment.Left;
+        btnExit.Pressed += () =>
         {
             CloseSubPanel();
             if (_exitConfirmModal != null) _exitConfirmModal.Visible = true;
-        });
+        };
+        col.AddChild(btnExit);
 
-        var verLbl = S.MakeLabel("ALPHA BUILD · LIVE PROCEDURAL ARCHIPELAGO", 10, S.TextMuted);
-        verLbl.HorizontalAlignment = HorizontalAlignment.Center;
-        col.AddChild(verLbl);
+        // Bottom full-width operational status footer
+        var footer = new PanelContainer
+        {
+            Name = "MainMenuFooter",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        footer.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
+        footer.OffsetTop = -34;
+        footer.OffsetBottom = 0;
+        footer.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(S.DeepOcean.R, S.DeepOcean.G, S.DeepOcean.B, 0.88f),
+            BorderColor = S.Divider,
+            BorderWidthTop = 1,
+            ContentMarginLeft = 24, ContentMarginRight = 24, ContentMarginTop = 6, ContentMarginBottom = 6,
+        });
+        _root.AddChild(footer);
+
+        var footerRow = new HBoxContainer();
+        footerRow.AddChild(S.MakeStatusIndicator("ALPHA BUILD  /  WORLD SIMULATION ACTIVE", S.StatusReady, 10, mono: true));
+        footerRow.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+        footerRow.AddChild(S.MakeMonoLabel($"{S.GameShortTitle}  ·  {S.GameSubtitle}", 10, S.TextMuted));
+        footer.AddChild(footerRow);
 
         // Right-side Dynamic Sub-Panel (New Game / Load Game / Settings)
         _subPanel = new PanelContainer
@@ -202,23 +215,23 @@ public partial class MainMenuOverlay : CanvasLayer
             MouseFilter = Control.MouseFilterEnum.Stop,
         };
         _subPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _subPanel.OffsetLeft = 424;
+        _subPanel.OffsetLeft = 440;
         _subPanel.OffsetRight = -56;
         _subPanel.OffsetTop = 56;
         _subPanel.OffsetBottom = -56;
-        _subPanel.AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, new Color(0.03f, 0.055f, 0.085f, 0.90f), 6, 18));
+        _subPanel.AddThemeStyleboxOverride("panel", S.CardBox(selected: false, bg: new Color(S.DeepOcean.R, S.DeepOcean.G, S.DeepOcean.B, 0.94f)));
         _root.AddChild(_subPanel);
 
         var subRoot = new VBoxContainer();
-        subRoot.AddThemeConstantOverride("separation", 10);
+        subRoot.AddThemeConstantOverride("separation", 12);
         _subPanel.AddChild(subRoot);
 
         var subHdr = new HBoxContainer();
-        _subTitleLbl = S.MakeLabel("SUB-MENU", 18, S.Friendly);
+        _subTitleLbl = S.MakeHeading("SUB-MENU", 20, S.TextPrimary, bold: true);
         subHdr.AddChild(_subTitleLbl);
         subHdr.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        var btnCloseSub = S.MakeButton("CLOSE", S.TextMuted);
-        btnCloseSub.CustomMinimumSize = new Vector2(80, 28);
+        var btnCloseSub = S.MakeNeutralButton("CLOSE");
+        btnCloseSub.CustomMinimumSize = new Vector2(82, 30);
         btnCloseSub.Pressed += CloseSubPanel;
         subHdr.AddChild(btnCloseSub);
         subRoot.AddChild(subHdr);
@@ -248,27 +261,29 @@ public partial class MainMenuOverlay : CanvasLayer
             ZIndex = 60,
         };
         _exitConfirmModal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
-        _exitConfirmModal.OffsetLeft = -210;
-        _exitConfirmModal.OffsetRight = 210;
-        _exitConfirmModal.OffsetTop = -92;
-        _exitConfirmModal.OffsetBottom = 92;
-        _exitConfirmModal.AddThemeStyleboxOverride("panel", S.PanelBox(S.Hostile, S.PanelBgDeep, 6, 16));
+        _exitConfirmModal.OffsetLeft = -220;
+        _exitConfirmModal.OffsetRight = 220;
+        _exitConfirmModal.OffsetTop = -96;
+        _exitConfirmModal.OffsetBottom = 96;
+        _exitConfirmModal.AddThemeStyleboxOverride("panel", S.CardBox(selected: false, bg: S.PanelBgDeep));
         _root.AddChild(_exitConfirmModal);
 
         var col = new VBoxContainer();
         col.AddThemeConstantOverride("separation", 12);
         _exitConfirmModal.AddChild(col);
 
-        col.AddChild(S.MakeLabel("EXIT NAVAL WARGAME?", 16, S.Hostile));
-        col.AddChild(S.MakeLabel("Unsaved scenario or island map edits will be lost. Are you sure you want to quit to desktop?", 12, S.TextPrimary));
+        col.AddChild(S.MakeHeading($"EXIT {S.GameShortTitle}?", 18, S.TextPrimary, bold: true));
+        var msg = S.MakeLabel("Unsaved scenario or island map edits will be lost. Are you sure you want to exit to desktop?", 12, S.TextMuted);
+        msg.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        col.AddChild(msg);
         col.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
 
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         row.AddThemeConstantOverride("separation", 10);
-        var btnCancel = S.MakeButton("CANCEL", S.TextPrimary);
+        var btnCancel = S.MakeNeutralButton("CANCEL");
         btnCancel.CustomMinimumSize = new Vector2(110, 34);
         btnCancel.Pressed += () => _exitConfirmModal.Visible = false;
-        var btnConfirm = S.MakeButton("EXIT TO DESKTOP", S.Hostile, primary: true);
+        var btnConfirm = S.MakeSemanticButton("EXIT TO DESKTOP", S.ButtonKind.Active);
         btnConfirm.CustomMinimumSize = new Vector2(150, 34);
         btnConfirm.Pressed += () => GameQuit.Request(GetTree(), 0);
         row.AddChild(btnCancel);
@@ -276,12 +291,43 @@ public partial class MainMenuOverlay : CanvasLayer
         col.AddChild(row);
     }
 
-    private static Button AddMenuButton(VBoxContainer parent, string text, Color accent, bool primary, Action onPressed)
+    private static Button AddMenuButton(VBoxContainer parent, string text, bool active, Action onPressed)
     {
-        var btn = S.MakeButton(text, accent, primary);
-        btn.CustomMinimumSize = new Vector2(0, 42);
+        var btn = S.MakeNeutralButton($"  {text}", active);
+        btn.CustomMinimumSize = new Vector2(0, 44);
+        btn.Alignment = HorizontalAlignment.Left;
         btn.AddThemeFontSizeOverride("font_size", 14);
+        if (S.FontHeading != null) btn.AddThemeFontOverride("font", S.FontHeading);
         btn.Pressed += onPressed;
+        parent.AddChild(btn);
+        return btn;
+    }
+
+    private static Button AddToolLinkButton(VBoxContainer parent, string text, Action onPressed)
+    {
+        var btn = new Button
+        {
+            Text = $"—  {text}",
+            FocusMode = Control.FocusModeEnum.None,
+            Alignment = HorizontalAlignment.Left,
+            CustomMinimumSize = new Vector2(0, 30),
+        };
+        if (S.FontBody != null) btn.AddThemeFontOverride("font", S.FontBody);
+        btn.AddThemeFontSizeOverride("font_size", 13);
+        btn.AddThemeColorOverride("font_color", S.TextMuted);
+        btn.AddThemeColorOverride("font_hover_color", S.TextPrimary);
+        btn.AddThemeColorOverride("font_pressed_color", S.CommandCyan);
+        var flatIdle = new StyleBoxEmpty();
+        var flatHover = new StyleBoxFlat
+        {
+            BgColor = new Color(S.PanelSurface.R, S.PanelSurface.G, S.PanelSurface.B, 0.55f),
+            CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3,
+            ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 3, ContentMarginBottom = 3,
+        };
+        btn.AddThemeStyleboxOverride("normal", flatIdle);
+        btn.AddThemeStyleboxOverride("hover", flatHover);
+        btn.AddThemeStyleboxOverride("pressed", flatHover);
+        btn.Pressed += () => { Tactical.UiSfx.PlayClick(btn); onPressed?.Invoke(); };
         parent.AddChild(btn);
         return btn;
     }
@@ -306,14 +352,62 @@ public partial class MainMenuOverlay : CanvasLayer
     {
         if (_exitConfirmModal != null) _exitConfirmModal.Visible = false;
         ClearSubBody();
-        _subTitleLbl.Text = "NEW GAME · SELECT MODE";
+        _subTitleLbl.Text = "NEW OPERATION  /  SELECT MODE";
         _subPanel.Visible = true;
+
+        // Task Force Callsign Prefix setup (moved from main front page)
+        var pfxCard = new PanelContainer();
+        pfxCard.AddThemeStyleboxOverride("panel", S.InsetBox(pad: 12));
+        var pfxCol = new VBoxContainer();
+        pfxCol.AddThemeConstantOverride("separation", 6);
+        pfxCol.AddChild(S.MakeSectionHeader("FORCE CALLSIGN PREFIX", S.TextMuted));
+        var pfxRow = new HBoxContainer();
+        pfxRow.AddThemeConstantOverride("separation", 10);
+        var pfxEdit = new LineEdit
+        {
+            Text = Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix,
+            MaxLength = 1,
+            Alignment = HorizontalAlignment.Center,
+            CustomMinimumSize = new Vector2(44f, 30f),
+        };
+        if (S.FontMonoMedium != null) pfxEdit.AddThemeFontOverride("font", S.FontMonoMedium);
+        pfxEdit.AddThemeFontSizeOverride("font_size", 14);
+        var pfxPreview = S.MakeMonoLabel("", 12, S.CommandCyan, medium: true);
+        pfxPreview.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        void RefreshPfxPreview()
+        {
+            string p = Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix;
+            pfxPreview.Text = $"{p}B (CWC)  ·  {p}W (AMDC)  ·  {p}Z (SCC)  ·  {p}Q (IWC)  ·  {p}P (STWC)";
+        }
+        RefreshPfxPreview();
+        pfxEdit.TextChanged += txt =>
+        {
+            if (string.IsNullOrWhiteSpace(txt)) return;
+            string clean = Weapons.Doctrine.WarfareCommanderState.SanitizePrefix(txt);
+            Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = clean;
+            if (pfxEdit.Text != clean) { pfxEdit.Text = clean; pfxEdit.CaretColumn = clean.Length; }
+            RefreshPfxPreview();
+        };
+        var btnRandPfx = S.MakeNeutralButton("RANDOM");
+        btnRandPfx.CustomMinimumSize = new Vector2(84f, 30f);
+        btnRandPfx.Pressed += () =>
+        {
+            string r = Weapons.Doctrine.WarfareCommanderState.RandomPrefix();
+            pfxEdit.Text = r;
+            RefreshPfxPreview();
+        };
+        pfxRow.AddChild(pfxEdit);
+        pfxRow.AddChild(pfxPreview);
+        pfxRow.AddChild(btnRandPfx);
+        pfxCol.AddChild(pfxRow);
+        pfxCard.AddChild(pfxCol);
+        _subBody.AddChild(pfxCard);
 
         AddModeCard(
             "CAMPAIGN",
             "Progressive War-College CWC & EABO Curriculum. Advance through graded operations with persistent task-group readiness and logistics.",
             "START CAMPAIGN",
-            S.HealthGood,
+            S.ButtonKind.Active,
             () =>
             {
                 HideMenu();
@@ -321,10 +415,10 @@ public partial class MainMenuOverlay : CanvasLayer
             });
 
         AddModeCard(
-            "SCENARIO",
+            "SCENARIO COMMAND BROWSER",
             "Browse all curated tactical operations and user-authored scenarios with full OPORD briefings, OOB inspection, and Pre-H-Hour planning.",
             "BROWSE SCENARIOS",
-            S.Friendly,
+            S.ButtonKind.Neutral,
             () =>
             {
                 HideMenu();
@@ -333,18 +427,20 @@ public partial class MainMenuOverlay : CanvasLayer
 
         // Custom Skirmish Card with Seed Picker
         var customCard = new PanelContainer();
-        customCard.AddThemeStyleboxOverride("panel", S.PanelBox(S.RouteCyan, S.PanelBg, 5, 14));
+        customCard.AddThemeStyleboxOverride("panel", S.CardBox(selected: false));
         var cCol = new VBoxContainer();
         cCol.AddThemeConstantOverride("separation", 6);
-        cCol.AddChild(S.MakeLabel("CUSTOM OPERATION", 15, S.RouteCyan));
-        cCol.AddChild(S.MakeLabel("Launch a fresh procedural island chain with your chosen map seed, or jump directly into the Scenario Editor to build a bespoke OOB.", 12, S.TextMuted));
+        cCol.AddChild(S.MakeHeading("CUSTOM OPERATION", 16, S.TextPrimary, bold: true));
+        var cDesc = S.MakeLabel("Launch a fresh procedural island chain with your chosen map seed, or jump directly into the Scenario Editor to build a bespoke OOB.", 12, S.TextMuted);
+        cDesc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        cCol.AddChild(cDesc);
         var cRow = new HBoxContainer();
         cRow.AddThemeConstantOverride("separation", 10);
-        cRow.AddChild(S.MakeLabel("MAP SEED:", 11, S.TextPrimary));
+        cRow.AddChild(S.MakeSectionHeader("MAP SEED", S.TextMuted));
         _customSeedSpin = new SpinBox { MinValue = 1, MaxValue = 9999, Step = 1, Value = 11, CustomMinimumSize = new Vector2(96, 30) };
         cRow.AddChild(_customSeedSpin);
         cRow.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        var btnLaunchCustom = S.MakeButton("LAUNCH CUSTOM SEED", S.RouteCyan, primary: true);
+        var btnLaunchCustom = S.MakeNeutralButton("LAUNCH CUSTOM SEED");
         btnLaunchCustom.CustomMinimumSize = new Vector2(180, 34);
         btnLaunchCustom.Pressed += () =>
         {
@@ -359,9 +455,9 @@ public partial class MainMenuOverlay : CanvasLayer
 
         AddModeCard(
             "DEVELOPMENT SANDBOX",
-            "Original OceanTest proving ground: DDG-51 / LCS-2 task group, Virginia SSN, NMESIS EABO battery, live weapon & sensor hotkeys (F3–F12, F1 tuning).",
-            "LAUNCH DEVELOPMENT",
-            S.Unknown,
+            "OceanTest proving ground: DDG-51 / LCS-2 task group, Virginia SSN, NMESIS EABO battery, live weapon & sensor test tools.",
+            "LAUNCH SANDBOX",
+            S.ButtonKind.Caution,
             () =>
             {
                 HideMenu();
@@ -369,21 +465,21 @@ public partial class MainMenuOverlay : CanvasLayer
             });
     }
 
-    private void AddModeCard(string title, string desc, string btnText, Color accent, Action onLaunch)
+    private void AddModeCard(string title, string desc, string btnText, S.ButtonKind kind, Action onLaunch)
     {
         var card = new PanelContainer();
-        card.AddThemeStyleboxOverride("panel", S.PanelBox(accent, S.PanelBg, 5, 14));
+        card.AddThemeStyleboxOverride("panel", S.CardBox(selected: kind == S.ButtonKind.Active));
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 14);
         var textCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         textCol.AddThemeConstantOverride("separation", 4);
-        textCol.AddChild(S.MakeLabel(title, 15, accent));
+        textCol.AddChild(S.MakeHeading(title, 16, S.TextPrimary, bold: true));
         var descLbl = S.MakeLabel(desc, 12, S.TextMuted);
         descLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         textCol.AddChild(descLbl);
         row.AddChild(textCol);
 
-        var btn = S.MakeButton(btnText, accent, primary: true);
+        var btn = S.MakeSemanticButton(btnText, kind);
         btn.CustomMinimumSize = new Vector2(180, 38);
         btn.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         btn.Pressed += onLaunch;
