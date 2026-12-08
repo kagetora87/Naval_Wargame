@@ -237,8 +237,8 @@ _s.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zwlib import side_x, hb_chine, Y_STERN, Y_BOW, STEP_Y, APEX, HANGAR_FACE, FWD_DECK, FLT_DECK, BOOT_Z, CHINE_Z
 
 # ------------------------------------------------------------------ colours (spec 6)
-HAZE = (186, 189, 201)
-COMP = (190, 190, 200)
+HAZE = (164, 166, 172)                                             # zw2 critic: was (186,189,201), too white/blue at RTS range
+COMP = (166, 167, 173)
 DECKC = (96, 95, 101)
 RED = (150, 12, 10)
 WHITE = (235, 235, 235)
@@ -297,7 +297,7 @@ alb = np.where(band[..., None], srgb((232, 130, 20)), srgb((20, 20, 20))) * (1 +
 save("hazard_albedo", alb); save("hazard_orm", orm(np.full((N, N), 0.8)), srgb=False)
 
 # decks: dark non-skid, light hangar floor
-alb, h, rough, _, _ = nonskid(512, 512, 512 / 4.8, base=(150, 152, 156), lanes=False)
+alb, h, rough, _, _ = nonskid(512, 512, 512 / 4.8, base=(104, 106, 110), lanes=False)   # zw2 critic: hangar over-lit
 save("hangarfloor_albedo", alb); save("hangarfloor_normal", normal_from_height(h, 3.0), srgb=False); save("hangarfloor_orm", orm(rough), srgb=False)
 
 
@@ -333,7 +333,7 @@ wear = np.clip((blot - 0.5) * 3, 0, 1) * (0.6 + 0.4 * fbm((H, W), (30, 60), 3))
 alb = alb * (1 - wear[..., None] * 0.3) + wear[..., None] * 0.3 * srgb((118, 118, 124))    # ref9: mottled wear (zw1: darker overall)
 grime = np.clip((fbm((H, W), (5, 10), 5) - 0.45) * 2.5, 0, 1)
 alb *= (1 - grime * 0.18)[..., None]
-LW = 0.3
+LW = 0.45                                                          # zw2 critic: lines about half the ref9 weight
 mk = np.zeros((H, W))
 box_ = ((np.abs(np.abs(X) - 7.2) < LW / 2) & (Y < -53.0) & (Y > -89.0)) | ((np.abs(Y + 53.0) < LW / 2) | (np.abs(Y + 89.0) < LW / 2)) & (np.abs(X) < 7.2 + LW / 2)
 mk = np.maximum(mk, box_)
@@ -370,7 +370,7 @@ def side(starboard):
     z = ZT - vv / ppu_v
     y = (YS + uu / ppu_u) if starboard else (YB - uu / ppu_u)
     blot = fbm((H, W), (4, 40), 5)
-    alb = np.ones((H, W, 3)) * srgb(HAZE) * (1 + (blot - 0.5) * 0.06)[..., None]
+    alb = np.ones((H, W, 3)) * srgb(HAZE) * (1 + (blot - 0.5) * 0.11)[..., None]       # zw2 critic: faint mottling
     above = z > CHINE_Z + 0.05
     # plating: strakes 2.0 high from the chine, butts every 9 m (staggered by strake), shallow weld grooves
     strake = np.floor((z - CHINE_Z) / 2.0)
@@ -401,7 +401,7 @@ def side(starboard):
     h = h - rim * 0.6 - rec * 1.5
     stk = blur(rng.random((H, W)) ** 8, 1, axis=1)
     stk = blur(stk, 24, axis=0) * fbm((H, W), (2, 80), 3) * above
-    alb *= (1 - np.clip(stk * 12, 0, 0.08))[..., None]
+    alb *= (1 - np.clip(stk * 14, 0, 0.12))[..., None]
     low = np.clip((2.5 - z) / 2.0, 0, 1) * above * (0.85 + 0.3 * fbm((H, W), (3, 60), 4))
     alb *= (1 - low * 0.07)[..., None]
     alb = alb * (1 - rec[..., None]) + rec[..., None] * srgb((18, 18, 20))
@@ -464,7 +464,7 @@ save("transom_albedo", alb); save("transom_normal", normal_from_height(h, 3.0), 
 # ------------------------------------------------------------------ hangar walls / ceiling
 N = 512
 vv, uu = np.mgrid[0:N, 0:N] / N
-alb = np.ones((N, N, 3)) * srgb((170, 172, 176)) * (1 + (fbm((N, N), (8, 8), 4) - 0.5) * 0.06)[..., None]
+alb = np.ones((N, N, 3)) * srgb((112, 114, 118)) * (1 + (fbm((N, N), (8, 8), 4) - 0.5) * 0.06)[..., None]
 pj = np.maximum(line_mask(uu * 2.4, 1.2, 1.0, N / 2.4), line_mask(vv * 2.4, 2.4, 1.0, N / 2.4))
 alb *= (1 - pj * 0.1)[..., None]
 save("hangarwall_albedo", alb); save("hangarwall_normal", normal_from_height(pj * 0.5, 2.0), srgb=False); save("hangarwall_orm", orm(np.full((N, N), 0.6)), srgb=False)
@@ -474,7 +474,7 @@ N = 512; ppu = N / 2.4
 yy, xx = np.mgrid[0:N, 0:N] / ppu
 _s2 = np.sin(((yy / 0.15) % 1.0) * math.pi) ** 0.6
 groove = line_mask(yy, 0.15, 1.3, ppu)
-_a = np.ones((N, N, 3)) * srgb((171, 172, 176)) * (1 + (fbm((N, N), (4, 4), 4) - 0.5) * 0.05)[..., None]
+_a = np.ones((N, N, 3)) * srgb((128, 130, 134)) * (1 + (fbm((N, N), (4, 4), 4) - 0.5) * 0.05)[..., None]
 _a *= (1 - groove * 0.12)[..., None]
 save("shutter_albedo", _a); save("shutter_normal", normal_from_height(_s2 * 0.6, 1.8), srgb=False)
 save("shutter_orm", orm(0.45 + groove * 0.15), srgb=False)
@@ -482,7 +482,7 @@ save("shutter_orm", orm(0.45 + groove * 0.15), srgb=False)
 # ------------------------------------------------------------------ glass (green bridge, blue windows), louvres
 N = 128
 vv, uu = np.mgrid[0:N, 0:N] / N
-alb = np.ones((N, N, 3)) * srgb((5, 83, 60)) * (1 + (1 - vv)[..., None] * 0.3)
+alb = np.ones((N, N, 3)) * srgb((4, 58, 44)) * (1 + (1 - vv)[..., None] * 0.3)   # zw2 critic: darker glassy green
 save("glass_albedo", alb); save("glass_normal", normal_from_height(np.zeros((N, N)), 1.0), srgb=False); save("glass_orm", orm(np.full((N, N), 0.08)), srgb=False)
 alb = np.ones((N, N, 3)) * srgb((104, 126, 157)) * (1 + (1 - vv)[..., None] * 0.25)
 save("glassblue_albedo", alb); save("glassblue_orm", orm(np.full((N, N), 0.3)), srgb=False)

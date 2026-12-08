@@ -37,7 +37,7 @@ def tinted(name, rgb, rough, metal=0.0):
     bpy.data.images.remove(o)
 
 for nm, rgb, r, m in (("black", (26, 26, 26), 0.8, 0.0), ("metal", (95, 95, 95), 0.4, 0.9), ("white", (235, 235, 235), 0.45, 0.0),
-                      ("red", (200, 30, 30), 0.6, 0.0), ("fitdark", (100, 110, 114), 0.55, 0.0), ("interior", (90, 95, 98), 0.8, 0.0),
+                      ("red", (200, 30, 30), 0.6, 0.0), ("fitdark", (100, 110, 114), 0.55, 0.0), ("interior", (52, 54, 57), 0.85, 0.0), ("rubber", (30, 32, 34), 0.75, 0.0), ("boathull", (200, 204, 206), 0.4, 0.0),
                       ("bronze", (176, 140, 60), 0.35, 1.0), ("exhaust", (24, 22, 21), 0.8, 0.3), ("antifoul", (150, 12, 10), 0.75, 0.0),
                       ("yellow", (224, 190, 40), 0.6, 0.0), ("light", (250, 244, 225), 0.3, 0.0), ("portal", (14, 14, 16), 0.9, 0.0)):
     tinted(nm, rgb, r, m)
@@ -75,6 +75,8 @@ MATS = {
     "M_Red": ("red", "paintfit", "box", 2.4, False),
     "M_FitDark": ("fitdark", "paintfit", "box", 2.4, False),
     "M_Interior": ("interior", "paintfit", "box", 2.4, False),
+    "M_Rubber": ("rubber", "paintfit", "box", 2.4, False),
+    "M_BoatHull": ("boathull", "paintfit", "box", 2.4, False),
     "M_Bronze": ("bronze", "paintfit", "box", 2.4, False),
     "M_White": ("white", "paintfit", "box", 2.4, False),
     "M_Yellow": ("yellow", "paintfit", "box", 2.4, False),
@@ -137,7 +139,7 @@ def build_material(mname, spec):
         nt.links.new(nm.outputs['Normal'], bs.inputs['Normal'])
     if mname in ("M_HangarLight", "M_Light"):                      # emissive strip lights (glTF emissive)
         nt.links.new(a.outputs['Color'], bs.inputs['Emission Color'])
-        bs.inputs['Emission Strength'].default_value = 3.0
+        bs.inputs['Emission Strength'].default_value = 1.2 if mname == "M_HangarLight" else 3.0   # zw2 critic: hangar over-lit
     uv2 = nt.nodes.new('ShaderNodeUVMap'); uv2.uv_map = "UV2"
     ao = nt.nodes.new('ShaderNodeTexImage'); ao.image = AO; ao.name = "AO_BAKE"
     nt.links.new(uv2.outputs[0], ao.inputs[0])

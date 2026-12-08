@@ -70,23 +70,39 @@ def slot(part, tree, origin, direction, w, h):
 
 # ================================================================== A: bridge window band, wing windows, doors (spec 2.1)
 fx = Part("Base_Fittings")
-zw = 15.2
+zw = 15.07                                                         # zw2 critic: band top touches the shelf underside (Z 15.55)
 yf = 14.2 - (zw - FWD_DECK) * T10
 yc = 7.5 - (zw - FWD_DECK) * T10
-for k in range(6):                                                 # centre facet: 6 panes 1.2 wide
-    xx = -3.0 + 0.6 + k * 1.2
-    p, n = on_face(fx, "Base_Tier", (xx, yf + 5, zw), (0, -1, 0), 1.1, 0.75, "M_Glass", thick=0.02)   # zw1 critic: near-continuous band
-    plate(fx, p + Vector((0.55, 0, 0)), n, sq(0.1, 0.85), 0.05, "M_FitDark")
+for k in range(6):                                                 # centre facet: 6 panes 1.3 wide at 1.4 pitch (ref7)
+    xx = -3.5 + k * 1.4
+    p, n = on_face(fx, "Base_Tier", (xx, yf + 5, zw), (0, -1, 0), 1.3, 0.9, "M_Glass", thick=0.02)
+    if k < 5:
+        plate(fx, p + Vector((0.7, 0, 0)), n, sq(0.1, 0.95), 0.05, "M_FitDark")
 for s in (-1, 1):
     c0 = Vector((s * 4.4, yf, zw)); c1 = Vector((s * side_x(yc, zw), yc, zw))
     d = (c1 - c0)
-    nrm = Vector((s * d.y, -s * d.x, 0)).normalized() if s > 0 else Vector((-d.y * -1, d.x, 0)).normalized()
     nrm = Vector((d.y, -d.x, 0)).normalized()
     if nrm.y < 0:
         nrm = -nrm
-    for k in range(5):                                             # diagonal facets: 5 panes 0.9 wide
-        q = c0.lerp(c1, 0.12 + 0.17 * k)
-        p, n = on_face(fx, "Base_Tier", q + nrm * 4, -nrm, 0.85, 0.75, "M_Glass", thick=0.02)
+    L = d.length
+    pw = (L * 0.88) / 5                                            # diagonal facets: 5 panes in a near-continuous band
+    for k in range(5):
+        q = c0.lerp(c1, 0.06 + (k + 0.5) * 0.176)
+        # the diagonal facet is twisted (front lean 10 deg meets the side tumblehome), so a flat plate sank in at one
+        # corner and read as a slanted tab (zw2 critic): conform each pane to the facet by ray-casting its corners
+        dn = d.normalized()
+        cs = []
+        for (u, v) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            o = q + dn * (u * (pw - 0.12) / 2) + Vector((0, 0, v * 0.45))
+            hp, hn = hit("Base_Tier", o + nrm * 4, -nrm)
+            cs.append((hp, hn))
+        nav_ = sum((c[1] for c in cs), Vector()).normalized()
+        back = [c[0] + c[1] * 0.03 for c in cs]
+        fx.rings([back, [b_ + nav_ * 0.02 for b_ in back]], "M_Glass")
+        if k < 4:
+            o = q + dn * (pw / 2)
+            hp, hn = hit("Base_Tier", o + nrm * 4, -nrm)
+            plate(fx, hp, hn, sq(0.1, 0.95), 0.05, "M_FitDark")
     # bridge-wing window under the shelf end (2 panes 1.0 x 0.9)
     for k in range(2):
         yy = yc - 1.5 - k * 1.05
@@ -228,10 +244,11 @@ for i in range(NP):
     pp = Part(f"Hangar_Panel_{i + 1:02d}")
     zb = ztop - PH + 0.002
     yb = face_y(zb) + REC
-    pp.rings([[(x, yt, ztop), (x, yb, zb), (x, yb + 0.04, zb), (x, yt + 0.04, ztop)] for x in (-DOOR["x"] - 0.05, DOOR["x"] + 0.05)], "M_Shutter")
+    pp.rings([[(x, yt, ztop), (x, yb, zb), (x, yb + 0.04, zb), (x, yt + 0.04, ztop)] for x in (-DOOR["x"] - 0.05, DOOR["x"] + 0.05)],
+             "M_Hazard" if i >= NP - 2 else "M_Shutter")                # zw2 critic: ~0.9 m hazard band at the door foot (ref9)
     if i == NP - 1:
         pp.box((0, yb + 0.02, zb + 0.06), (2 * DOOR["x"], 0.07, 0.1), "M_Metal")
-    if i == 6:                                                       # flight deck centreline painted up the door
+    if i < NP - 2:                                                   # flight deck centreline painted up the door (whole height, ref9)
         pp.box((0, (yt + yb) / 2 - 0.005, (ztop + zb) / 2), (0.3, 0.02, PH), "M_White", pitch=-12)
     under(pp.build(), e)
 
@@ -288,7 +305,7 @@ for s in (-1, 1):
     for yc in aft_mods:
         module(s, yc, FLT_DECK, 4.2, 0.45, 4)
     # strip filler between the pairs and the raised blocks
-    for (y0, y1, h) in ((-58.5, -68.0, 0.45), (-76.5, -88.0, 0.45), (-88.0, -91.5, 0.9)):
+    for (y0, y1, h) in ((-58.5, -68.0, 0.45), (-76.5, -88.0, 0.45), (-88.0, -91.5, 0.65)):
         yc = (y0 + y1) / 2
         e, t = edge_frame(yc, FLT_DECK)
         inward = Vector((-t.y, t.x)); inward = inward if inward.x < 0 else -inward
@@ -296,7 +313,8 @@ for s in (-1, 1):
         pv.box((s * c2.x, yc, FLT_DECK + h / 2), (2.3, abs(y1 - y0), h), "M_PvlsPanel", bevel=0.05)
     yb = -62.0 if s < 0 else -70.0
     e, t = edge_frame(yb, FLT_DECK)
-    pv.box((s * (e.x - 1.45), yb, FLT_DECK + 0.45 + 0.45), (2.3, 2.5, 0.9), "M_Pvls", bevel=0.05)
+    pv.box((s * (e.x - 1.45), yb, FLT_DECK + 0.45 + 0.15), (2.3, 2.5, 0.3), "M_Pvls", bevel=0.05)   # zw2 critic: low block, not a 1.35 m cuboid
+    pv.box((s * (e.x - 1.45), yb, FLT_DECK + 0.77), (1.9, 2.1, 0.04), "M_PvlsHatch")
 pv.build(parent=ROOT)
 # cell empties: 01-24 fwd port, 25-48 fwd stbd, 49-64 aft port, 65-80 aft stbd (bow to stern)
 fwdP = [c for s, c in cells if s < 0 and c.y > 0]; fwdS = [c for s, c in cells if s > 0 and c.y > 0]
@@ -333,7 +351,7 @@ for s, tag in ((-1, "P"), (1, "S")):
     ring = []
     for zz, xo in ((hz0, BB["xb"]), (hz1, BB["xt"])):
         yy = transom_y(zz)
-        ring.append([(s * xo, yy - 0.02, zz), (0.0 + s * 0.01, yy - 0.02, zz), (s * 0.01, yy + 0.08, zz), (s * xo, yy + 0.08, zz)])
+        ring.append([(s * xo, yy - 0.02, zz), (0.0 + s * 0.01, yy - 0.02, zz), (s * 0.01, yy + 0.25, zz), (s * xo, yy + 0.25, zz)])   # zw2 critic: leaves had no thickness
     lf.rings(ring, "M_Transom")
     under(lf.build(), e)
 bb = Part("Boat_Bay")
@@ -347,6 +365,51 @@ for xx in (-1.2, 1.2):
 bb.box((0, -86.0, 4.9), (0.3, 6.0, 0.08), "M_HangarLight")
 bb.build(parent=ROOT)
 empty("Boat_Bay", (0, -88.0, 1.2), ROOT)
+
+
+def rhib(part, c, L=7.0, B=2.4, tube="M_Rubber"):
+    """7 m RHIB (same build as the Shucha boats): hull rings, tube U loop, console, screen, outboard."""
+    c = Vector(c)
+    rings = []
+    for k in range(11):
+        t = k / 10
+        y = c.y + L / 2 - L * t
+        w = B / 2 - 0.25
+        w *= (math.sin(math.pi * min(1.0, 0.1 + 0.9 * t * 1.6)) ** 0.5) if t < 0.5 else 1.0
+        rings.append([(c.x, y, c.z), (c.x + w, y, c.z + 0.35), (c.x + w, y, c.z + 0.6), (c.x - w, y, c.z + 0.6), (c.x - w, y, c.z + 0.35)])
+    part.rings(rings, "M_BoatHull")
+    tp = []
+    for k in range(25):
+        a = math.pi * k / 24
+        tp.append(Vector((c.x + (B / 2 - 0.25) * math.cos(a), c.y + L / 2 - 1.2 + 1.2 * math.sin(a), c.z + 0.72)))
+    tp = [Vector((c.x + B / 2 - 0.25, c.y - L / 2 + 0.2, c.z + 0.72))] + tp + [Vector((c.x - B / 2 + 0.25, c.y - L / 2 + 0.2, c.z + 0.72))]
+    for a, b in zip(tp[:-1], tp[1:]):
+        part.cyl(a, b, 0.25, tube, seg=10)
+    part.box(c + Vector((0, 0.2, 1.0)), (0.6, 0.6, 0.8), "M_White", bevel=0.08)
+    part.box(c + Vector((0, 0.45, 1.5)), (0.6, 0.05, 0.3), "M_Glass")
+    part.box(c + Vector((0, -L / 2 + 0.05, 0.9)), (0.4, 0.5, 0.8), "M_FitDark", bevel=0.08)
+    part.box(c + Vector((0, -L / 2 - 0.05, 0.2)), (0.12, 0.2, 0.8), "M_FitDark")
+
+
+rb = Part("BoatBay_RHIB")                                           # zw2 critic: open bay was an empty box
+rhib(rb, (0, -88.4, 1.1))
+for yy in (-86.0, -90.5):                                          # cradle chocks on the launch rails
+    for s in (-1, 1):
+        rb.box((s * 1.0, yy, 1.235), (0.5, 0.4, 0.32), "M_Rubber")
+fine(rb.build(parent=ROOT))
+
+# ================================================================== red training-limit arcs round the Mk 46 positions (ref3, ref8)
+rt = bvh("Hangar_Roof")
+ra = Part("Roof_Arcs")
+for s in (-1, 1):
+    for k in range(18):
+        ang = math.radians(185 + k * 10)                               # aft half circle, r 4.0, dashed
+        q = Vector((s * 5.0 + 4.0 * math.cos(ang), -41.5 + 4.0 * math.sin(ang), D_TOP + 3))
+        p_, n_, _, _ = rt.ray_cast(q, Vector((0, 0, -1)), 10.0)
+        if p_ is None or k % 2:
+            continue
+        ra.box(p_ + Vector((0, 0, 0.012)), (0.25, 0.6, 0.024), "M_Red", yaw=-math.degrees(ang))
+ra.build(parent=ROOT)
 
 # ================================================================== sockets (spec 4): no modules exist yet (Takeru)
 socket("AGS_1", (0, 50.0, FWD_DECK), "ags155", 0, ROOT, preview=False)
