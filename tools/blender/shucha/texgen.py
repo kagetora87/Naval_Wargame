@@ -166,9 +166,9 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
         sm = np.maximum(line_mask(xx, 3.6, 2.0, ppu), line_mask(yy, 2.4, 2.0, ppu))
         h -= sm * 0.1                                      # shallow weld groove (raised seams caught the light)
         # dishing between frames ("hungry horse"), very low amplitude
-        dn = dents(xx, yy, 1.2, 0.8, fbm((N, N), (6, 6), 3), amp=0.4 * ppu / 70, seed=7)   # critic 1 (jd1): read flat; refs show strong oil-canning
+        dn = dents(xx, yy, 1.2, 0.8, fbm((N, N), (6, 6), 3), amp=0.12 * ppu / 70, seed=7)   # sh1 critic: refs show flat plating (pillowing read as crumpled foil)
         h += dn
-        alb *= (1 + dn * 0.03 / (0.4 * ppu / 70))[..., None]
+        alb *= (1 + dn * 0.012 / (0.12 * ppu / 70))[..., None]
         alb *= (1 - sm * 0.035)[..., None]
     # orange-peel fine grain
     h += fbm((N, N), (64, 64), 2) * 0.06
@@ -194,7 +194,7 @@ def nonskid(H, W, ppu, base=(62, 64, 66), lanes=True, pj_k=1.0):
     pj = np.maximum(line_mask(xx, 2.4, 1.0, ppu), line_mask(yy, 6.0, 1.0, ppu))
     alb *= (1 - pj * 0.08 * pj_k)[..., None]
     h = grit * 0.35 - pj * 0.6 * pj_k
-    rough = 0.88 - np.clip((blot - 0.6) * 0.8, 0, 0.2)
+    rough = 0.93 - np.clip((blot - 0.6) * 0.5, 0, 0.1)
     return alb, h, rough, xx, yy
 
 
@@ -248,10 +248,10 @@ def dilate(m, r):
 
 
 # CCG colours (spec 6), kept a little under pure white so sunlit faces keep shading in game
-WHITE = (214, 218, 218)
+WHITE = (230, 234, 235)          # sh1 critic: shaded sides read grey; refs are clearly white
 paint_set("paint", WHITE)
 paint_set("soffit", (176, 180, 182), N=512, seams=False)
-paint_set("paintfit", (206, 210, 210), N=512, tile=2.4, seams=False)
+paint_set("paintfit", (232, 236, 236), N=512, tile=2.4, seams=False)
 paint_set("radome", (222, 224, 222), N=512, tile=4.0, seams=False, rough0=0.4)
 paint_set("shell", (150, 154, 156), N=512, tile=2.4, seams=False)
 
@@ -266,7 +266,7 @@ save("shutter_albedo", _a); save("shutter_normal", normal_from_height(_s2, 1.8),
 save("shutter_orm", orm(0.45 + groove * 0.2), srgb=False)
 
 # green non-skid decks (spec 6: (38, 92, 70)); dark scuff lanes
-DECK = (40, 92, 70)
+DECK = (34, 76, 58)              # sh1 critic: sunlit decks washed out to mint; refs ~40,80,63
 N = 1024; ppu = N / 4.8
 alb, h, rough, _, _ = nonskid(N, N, ppu, base=DECK)
 save("deck_albedo", alb); save("deck_normal", normal_from_height(h, 3.0), srgb=False); save("deck_orm", orm(rough), srgb=False)
@@ -285,10 +285,11 @@ r = np.hypot(X, Y - SPY)
 soot = np.clip(1 - np.abs(r - 2.5) / 2.5, 0, 1) * fbm(X.shape, (6, 40), 4)
 alb *= (1 - soot * 0.12)[..., None]
 YEL = (224, 200, 50)
-rings = ((np.abs(r - (11.2 / 2 - 0.15)) < 0.15) | (np.abs(r - (8.4 / 2 - 0.15)) < 0.15)).astype(float)
+HS = 1.15                        # sh1 critic: circles span ~80% of the beam in ref2/ref3
+rings = ((np.abs(r - (11.2 * HS / 2 - 0.15)) < 0.15) | (np.abs(r - (8.4 * HS / 2 - 0.15)) < 0.15)).astype(float)
 paint_marks(alb, rough, blur(rings, 1), YEL)
-disc = (r < 3.65 / 2).astype(float)
-rim = ((r < 3.65 / 2 + 0.1) & (r >= 3.65 / 2)).astype(float)
+disc = (r < 3.65 * HS / 2).astype(float)
+rim = ((r < 3.65 * HS / 2 + 0.1) & (r >= 3.65 * HS / 2)).astype(float)
 paint_marks(alb, rough, blur(rim, 1), YEL)
 paint_marks(alb, rough, blur(disc, 1), (26, 26, 28))
 # "H" and "1301", tops toward the stern (spec 6): letters drawn upright in a box then rotated so up = -Y (down the image)
@@ -298,10 +299,10 @@ def deck_text(mask, cx, cy, char_h):
     # in the image, +v (down) = -Y = toward the stern; a 180 deg turn of the upright mask puts the tops sternwards
     hpx = char_h * ppu; wpx = hpx * mask.shape[1] / mask.shape[0]
     return place((H, W), mask, (cx + FX) * ppu - wpx / 2, (FD0 - cy) * ppu - hpx / 2, wpx, hpx)
-paint_marks(alb, rough, blur(deck_text(hm, 0.0, SPY, 2.0), 1), (232, 232, 228))
-paint_marks(alb, rough, blur(deck_text(nm, 0.0, -43.7 - 0.0, 1.4) * 1.0, 1) * 0 + blur(deck_text(nm, 0.0, -43.7, 1.4), 1), (232, 232, 228))
+paint_marks(alb, rough, blur(deck_text(hm, 0.0, SPY, 2.0 * HS), 1), (232, 232, 228))
+paint_marks(alb, rough, blur(deck_text(nm, 0.0, -44.2, 1.4 * HS), 1), (232, 232, 228))
 td = np.hypot(((X + 0.75) % 1.5) - 0.75, ((Y + 0.75) % 1.5) - 0.75)                   # tie-down grid, 1.5 m
-cup = np.clip((0.05 - td) * ppu, 0, 1) * (r > 1.9)
+cup = np.clip((0.05 - td) * ppu, 0, 1) * (r > 3.65 * HS / 2 + 0.2)
 alb = alb * (1 - cup[..., None] * 0.6) + cup[..., None] * 0.6 * srgb((24, 30, 28)); h -= cup * 1.5
 oil = np.clip(fbm((H, W), (10, 10), 4) - 0.68, 0, 1) * 3 * np.clip(1 - r / 6, 0, 1)
 alb *= (1 - oil[..., None] * 0.3)
@@ -314,7 +315,7 @@ ZT, ZB = 7.6, -5.2
 W, H = 6144, 800
 ppu_u = W / L; ppu_v = H / (ZT - ZB)
 BOOT = 0.2
-RED = (196, 30, 34); BLUE = (28, 44, 120); LBLUE = (36, 62, 140); BLK = (25, 25, 28)
+RED = (196, 30, 34); BLUE = (28, 44, 120); LBLUE = (46, 80, 146); BLK = (25, 25, 28)
 T33 = math.tan(math.radians(33))
 STRIPES = [(BLUE, 0.75), (None, 0.3), (RED, 1.5), (None, 0.5), (BLUE, 0.5), (None, 0.5), (BLUE, 0.5), (None, 0.45), (BLUE, 0.5)]
 ZH_M = dilate(load_mask("ccg_zh"), 3)
@@ -330,9 +331,9 @@ def side(starboard):
     alb = np.ones((H, W, 3)) * srgb(WHITE) * (1 + (blot - 0.5) * 0.05)[..., None]
     # plate grid: strakes 2.2 m, butts 6.5 m, shallow weld grooves; low dishing between 0.6 m frames
     sm = np.maximum(line_mask(y, 6.5, 1.2, ppu_u), line_mask(z - 0.4, 2.2, 1.2, ppu_v) * (z > BOOT + 0.2))
-    dn = dents(y, z - 0.4, 0.6, 0.8, fbm((H, W), (6, 60), 3), amp=0.35, seed=11 + int(starboard)) * (z > BOOT + 0.2)
+    dn = dents(y, z - 0.4, 0.6, 0.8, fbm((H, W), (6, 60), 3), amp=0.1, seed=11 + int(starboard)) * (z > BOOT + 0.2)
     h = -sm * 0.1 + dn + (fbm((H, W), (6, 60), 3) - 0.5) * 0.08
-    alb *= (1 + dn * 0.025 / 0.35)[..., None]
+    alb *= (1 + dn * 0.01 / 0.1)[..., None]
     alb *= (1 - sm * 0.03)[..., None]
     pid = (np.floor(y / 6.5) * 13 + np.floor((z - 0.4) / 2.2)).astype(int)
     alb *= (1 + np.clip(rng.normal(0, 0.012, 4096), -0.025, 0.025)[pid % 4096])[..., None]
@@ -352,9 +353,9 @@ def side(starboard):
         else:
             x0 = (YB - ya) * ppu_u; w = (ya - yb) * ppu_u
         return place((H, W), mask, x0, (ZT - zb) * ppu_v, w, (zb - za) * ppu_v)
-    zh = text(ZH_M, 13.5, 5.2, 2.5, 4.4)
-    en = text(EN_M, 4.1, -14.4, 2.5, 4.4)
-    num = text(NUM_M, 30.0, 25.4, 2.8, 4.8)
+    zh = text(ZH_M, 13.8, 4.7, 2.4, 4.5)          # sh1 critic: ~10% larger
+    en = text(EN_M, 4.2, -17.0, 2.4, 4.5)
+    num = text(NUM_M, 31.0, 25.4, 2.6, 5.0)       # sh1 critic: ~40% of the freeboard
     for m, col in ((zh, LBLUE), (en, LBLUE), (num, BLK)):
         m = blur(m, 1)
         alb = alb * (1 - m[..., None]) + m[..., None] * srgb(col) * (1 + (blot[..., None] - 0.5) * 0.06)
@@ -388,7 +389,7 @@ def side(starboard):
     alb = alb * (1 - rec[..., None]) + rec[..., None] * srgb((22, 24, 26))
     h = h - rec * 1.5 + rimh * 0.8
     red = (z <= BOOT).astype(float)
-    alb = alb * (1 - red[..., None]) + red[..., None] * srgb((122, 32, 30)) * (1 + (blot - 0.5) * 0.12)[..., None]
+    alb = alb * (1 - red[..., None]) + red[..., None] * srgb((108, 26, 24)) * (1 + (blot - 0.5) * 0.12)[..., None]
     scum = np.clip(1 - np.abs(z - BOOT + 0.12) / 0.12, 0, 1) * (0.5 + 0.5 * fbm((H, W), (3, 90), 4))
     alb = alb * (1 - scum[..., None] * 0.25) + scum[..., None] * 0.25 * srgb((170, 150, 120))
     haze = np.clip((-1.5 - z) / 2.0, 0, 1) * fbm((H, W), (3, 30), 4)
@@ -425,7 +426,7 @@ for cx in (-4.0, 4.0):
     wet = np.clip(1 - np.abs(X - cx) / 0.22, 0, 1) * (Z < 3.6) * (Z > 1.0)
     alb = alb * (1 - wet[..., None] * 0.25) + wet[..., None] * 0.25 * srgb((150, 104, 70))
 red = (Z <= BOOT).astype(float)
-alb = alb * (1 - red[..., None]) + red[..., None] * srgb((122, 32, 30))
+alb = alb * (1 - red[..., None]) + red[..., None] * srgb((108, 26, 24))
 rough = 0.45 + (blot - 0.5) * 0.1
 save("transom_albedo", alb); save("transom_normal", normal_from_height(h, 3.0), srgb=False); save("transom_orm", orm(rough), srgb=False)
 
@@ -440,7 +441,7 @@ save("hangarwall_albedo", alb); save("hangarwall_normal", normal_from_height(pj 
 # ------------------------------------------------------------------ glass, louvres, grating, funnel black
 N = 128
 vv, uu = np.mgrid[0:N, 0:N] / N
-alb = np.ones((N, N, 3)) * srgb((34, 52, 50)) * (1 + (1 - vv)[..., None] * 0.35)
+alb = np.ones((N, N, 3)) * srgb((32, 72, 64)) * (1 + (1 - vv)[..., None] * 0.35)   # sh1 critic: green-tinted panes (ref12)
 save("glass_albedo", alb); save("glass_normal", normal_from_height(np.zeros((N, N)), 1.0), srgb=False); save("glass_orm", orm(np.full((N, N), 0.08)), srgb=False)
 N = 256
 vv, uu = np.mgrid[0:N, 0:N] / N
@@ -512,10 +513,12 @@ save("ledboard_albedo", alb); save("ledboard_orm", orm(np.full((H, W), 0.3)), sr
 # fascia: white plate with black characters "中国 · 海警" and a small crest in the gap
 W, H = 1024, 64
 fa = load_mask("fascia")
-cov = place((H, W), fa, 312, 10, 400, 44)
+cov = place((H, W), fa, 222, 5, 580, 54)                   # sh1 critic: characters read small (ref12)
 alb = np.ones((H, W, 3)) * srgb(WHITE)
 alb = alb * (1 - cov[..., None]) + cov[..., None] * srgb((20, 20, 22))
-c_ = (np.hypot(np.mgrid[0:H, 0:W][1] - 512, np.mgrid[0:H, 0:W][0] - 32) < 18)
+_d = np.hypot(np.mgrid[0:H, 0:W][1] - 512, np.mgrid[0:H, 0:W][0] - 32)
+c_ = (_d < 22).astype(float); g_ = ((_d >= 17) & (_d < 22)).astype(float)
 alb = alb * (1 - c_[..., None]) + c_[..., None] * srgb((196, 30, 34))
+alb = alb * (1 - g_[..., None]) + g_[..., None] * srgb((210, 172, 60))      # gold rim of the badge
 save("fascia_albedo", alb); save("fascia_orm", orm(np.full((H, W), 0.45)), srgb=False)
 print("TEXGEN DONE")

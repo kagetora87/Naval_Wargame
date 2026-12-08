@@ -108,7 +108,17 @@ def bay_rule(f, cur, mw):
 
 
 def funnel_rule(f, cur, mw):
-    return "M_Super" if cur == "M_Super" else cur
+    n = (mw.to_3x3() @ f.normal).normalized()
+    if cur == "M_Super" and n.z > 0.7:
+        return "M_FunnelBlack"                     # sh1 critic: top read deck green; refs show a black recessed top
+    return block_rule(f, cur, mw)
+
+
+def roof_white_rule(f, cur, mw):
+    n = (mw.to_3x3() @ f.normal).normalized()
+    if cur == "M_Super" and n.z > 0.7:
+        return "M_Super"                           # sh1 critic: flight control cabin roof is white in ref2
+    return block_rule(f, cur, mw)
 
 
 def deck_slab_rule(f, cur, mw):
@@ -124,8 +134,10 @@ for ob in bpy.data.objects:
     if ob.type != 'MESH' or ob.get("module_preview"):
         continue
     if ob.name in ("Fwd_House", "Deck03", "Fashion_Plates", "Wheelhouse", "Wheelhouse_Roof", "Aft_Block", "Deck02_Aft",
-                   "Funnel_Casing", "Funnel", "Control_Cabin", "Bulwark", "Stern_Portals"):
+                   "Funnel_Casing", "Bulwark", "Stern_Portals"):
         assign(ob, block_rule)
+assign(bpy.data.objects["Funnel"], funnel_rule)
+assign(bpy.data.objects["Control_Cabin"], roof_white_rule)
 for nm in ("Link_Block", "Main_Block"):
     assign(bpy.data.objects[nm], bay_rule)
 assign(G, tower_rule)

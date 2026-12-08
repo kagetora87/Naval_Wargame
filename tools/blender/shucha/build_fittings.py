@@ -117,7 +117,7 @@ T12 = math.tan(math.radians(12))
 WH = kx(5.0)
 gl = Part("Bridge_Glass")
 fr = Part("Window_Frames")
-ZW = 12.8 + 0.4
+ZW = 12.45 + 0.55                                    # sh1 critic: taller panes (ref12)
 fy = 3.6 + T12 * (ZW - D03) - 0.1
 nf = Vector((0, 1, T12)).normalized()
 upf = Vector((0, -T12, 1)).normalized()
@@ -125,15 +125,15 @@ cw = WH - 0.1 - 1.7
 for k in range(7):
     x = -cw + (2 * cw) * (k + 0.5) / 7
     gap = 0.12 if k not in (2, 4) else 0.35
-    win(gl, fr, Vector((x, fy + 0.012, ZW)), nf, (2 * cw) / 7 - gap, 0.8, up=upf)
+    win(gl, fr, Vector((x, fy + 0.012, ZW)), nf, (2 * cw) / 7 - gap, 1.1, up=upf)
 for s in (-1, 1):
     a = Vector((s * (WH - 0.1), fy - 1.7, ZW)); b = Vector((s * cw, fy, ZW))
     t = (b - a).normalized(); n = Vector((s * abs(t.y), abs(t.x), 0)).normalized()
-    win(gl, fr, a.lerp(b, 0.5) + n * 0.012, (n + Vector((0, 0, T12 * 0.7))).normalized(), 1.1, 0.8)
+    win(gl, fr, a.lerp(b, 0.5) + n * 0.012, (n + Vector((0, 0, T12 * 0.7))).normalized(), 1.1, 1.1)
     for y in (2.2, 0.8, -0.3, -1.4):                                    # side windows: one, gap, then three (ref8)
-        win(gl, fr, Vector((s * (WH - 0.1 + 0.012), y, ZW - 0.05)), Vector((s, 0, 0)), 0.95, 0.75)
+        win(gl, fr, Vector((s * (WH - 0.1 + 0.012), y, ZW - 0.05)), Vector((s, 0, 0)), 0.95, 1.0)
 for x in (-1.2, 1.2):
-    win(gl, fr, Vector((x, -3.7 - 0.012, ZW - 0.05)), Vector((0, -1, 0)), 1.0, 0.75)
+    win(gl, fr, Vector((x, -3.7 - 0.012, ZW - 0.05)), Vector((0, -1, 0)), 1.0, 1.0)
 gl.build(parent=ROOT)
 fine(fr.build(parent=ROOT))
 
@@ -319,7 +319,8 @@ for i, x in enumerate((-0.55, 0.55)):
     empty(f"Exhaust_{i + 1}", tuple(p_fwd + d * 1.0 + Vector((x, 0, 0)) + nrm * 0.6), ROOT)
 cr = Part("Crest")
 for s in (-1, 1):
-    plate(cr, Vector((s * (FW + 0.004), -9.7, 14.3)), Vector((s, 0, 0)), sq(1.3, 1.5), 0.01, "M_Crest")
+    plate(cr, Vector((s * (FW + 0.004), -9.7, 14.3)), Vector((s, 0, 0)),
+          [(0.7 * math.cos(2 * math.pi * k / 32), 0.7 * math.sin(2 * math.pi * k / 32)) for k in range(32)], 0.01, "M_Crest")   # sh1 critic: no backing square
 cr.build(parent=ROOT)
 
 
@@ -351,9 +352,19 @@ def lifeboat(part, c, L=5.6, B=2.1, H=2.3):
                 x, y, z = ring[j]
                 ring[j] = (x, y, c.z + (H * 0.38) * (1 + math.sin(a)) * 0.6)
     part.rings(rings, "M_Orange", smooth=True)
-    part.box(c + Vector((0, -L / 2 + 1.1, H * 0.8 + 0.25)), (0.9, 1.0, 0.5), "M_Orange", bevel=0.15)       # helm cupola
+    # sh1 critic: read as a plain pill. Raised helm cupola with a dark window band all round, fender line at the sheer
+    cz = H * 0.8 + 0.3
+    part.box(c + Vector((0, -L / 2 + 1.3, cz)), (1.2, 1.5, 0.75), "M_Orange", bevel=0.18)
+    part.box(c + Vector((0, -L / 2 + 1.3, cz + 0.42)), (0.95, 1.2, 0.12), "M_Orange", bevel=0.05)
+    part.box(c + Vector((0, -L / 2 + 1.3 + 0.76, cz + 0.08)), (0.9, 0.02, 0.26), "M_Glass")
+    part.box(c + Vector((0, -L / 2 + 1.3 - 0.76, cz + 0.08)), (0.9, 0.02, 0.26), "M_Glass")
+    sheer = [rings[k][0] for k in range(13)] + [rings[k][8] for k in reversed(range(13))]
+    for p0, p1 in zip(sheer, sheer[1:] + sheer[:1]):
+        part.cyl(p0, p1, 0.07, "M_FitDark", seg=6, cap0=False, cap1=False)
+    for y in (c.y + 1.4, c.y - 0.1):                                    # boarding hatches on the canopy top
+        part.box(c + Vector((0, y - c.y, H * 0.8 + 0.02)), (0.7, 0.9, 0.06), "M_OrangeDark", bevel=0.02)
     for s in (-1, 1):
-        part.box(c + Vector((s * 0.5, -L / 2 + 1.1, H * 0.8 + 0.35)), (0.02, 0.6, 0.22), "M_Glass")
+        part.box(c + Vector((s * 0.61, -L / 2 + 1.3, cz + 0.08)), (0.02, 1.3, 0.26), "M_Glass")
         for k in range(7):                                              # grab-line loops along the sheer
             y = c.y + L / 2 - 0.8 - k * 0.65
             part.cyl((c.x + s * (B / 2 + 0.02), y - 0.25, c.z + H * 0.33), (c.x + s * (B / 2 + 0.05), y, c.z + H * 0.28), 0.015, "M_Fit", seg=4)
@@ -370,8 +381,9 @@ for s in (-1, 1):
     for yd in (-8.4, -13.0):                                            # hinged davit arms (white) with the hook on the boat ends
         foot = Vector((s * kx(5.9) - s * 0.6, yd, D02))
         top = Vector((xc + s * 0.2, yd, 12.6))
-        bar(lbd, foot, foot + Vector((0, 0, 0.5)), 0.5, 0.35, "M_White")
-        bar(lbd, foot + Vector((0, 0, 0.4)), top, 0.25, 0.3, "M_White", side=Vector((0, 1, 0)))
+        bar(lbd, foot, foot + Vector((0, 0, 0.5)), 1.4, 0.35, "M_White", side=Vector((0, 1, 0)))            # sh1 critic: A-frame davits (ref8/9)
+        for dy in (-0.55, 0.55):
+            bar(lbd, foot + Vector((0, dy, 0.4)), top, 0.18, 0.2, "M_White", side=Vector((0, 1, 0)))
         lbd.cyl(top, Vector((xc, yd + (0.4 if yd > -10 else -0.4), 12.3)), 0.06, "M_White", seg=8)
         lbd.cyl(Vector((xc, yd + (0.4 if yd > -10 else -0.4), 12.3)), Vector((xc, yd + (0.4 if yd > -10 else -0.4), 12.1)), 0.02, "M_Fit", seg=4)
     lbd.box((s * kx(5.9) - s * 0.6, -10.7, D02 + 0.35), (0.6, 0.9, 0.7), "M_White", bevel=0.05)      # winch box
@@ -632,9 +644,9 @@ def panel_rail(part, pts, h=1.0, L=2.0):
                 base_ = (b2 - d * r) if cx else (a2 + d * r)
                 loop.append(base_ + d * (r * math.cos(ang)) + Vector((0, 0, (h - r if cz else 0.05 + r) + r * math.sin(ang))))
         for p0, p1 in zip(loop, loop[1:] + loop[:1]):
-            part.cyl(p0, p1, 0.025, "M_Fit", seg=5, cap0=False, cap1=False)
+            part.cyl(p0, p1, 0.035, "M_Fit", seg=5, cap0=False, cap1=False)
         for z in (0.4, 0.7):
-            part.cyl(a2 + Vector((0, 0, z)), b2 + Vector((0, 0, z)), 0.016, "M_Fit", seg=4, cap0=False, cap1=False)
+            part.cyl(a2 + Vector((0, 0, z)), b2 + Vector((0, 0, z)), 0.022, "M_Fit", seg=4, cap0=False, cap1=False)
         part.cyl(a + Vector((0, 0, 0)), a + Vector((0, 0, 0.1)), 0.03, "M_Fit", seg=5)
 
 

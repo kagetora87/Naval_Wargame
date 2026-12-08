@@ -79,7 +79,7 @@ def wh_plan(z):
 
 
 D = Part("Wheelhouse")
-WB0, WB1 = 12.8 - 0.06, 12.8 + 0.8 + 0.06      # window band (recessed 0.1)
+WB0, WB1 = 12.45 - 0.06, 12.45 + 1.1 + 0.06    # sh1 critic: taller panes      # window band (recessed 0.1)
 zrings(D, [(D03 - 0.02, wh_plan(D03 - 0.02)), (WB0, wh_plan(WB0)), (WB0, offset_poly(wh_plan(WB0), 0.1)),
            (WB1, offset_poly(wh_plan(WB1), 0.1)), (WB1, wh_plan(WB1)), (D04 - 0.2, wh_plan(D04 - 0.2))])
 D.build(parent=ROOT)

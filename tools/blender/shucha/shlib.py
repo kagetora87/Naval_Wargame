@@ -455,10 +455,10 @@ def rail(part, pts, h=1.1, spacing=2.0, m="M_Fit", wires=(0.36, 0.68)):
             seg.append(a.lerp(b, k / n))
     seg.append(Vector(pts[-1]))
     for p in seg:
-        part.cyl(p, p + Vector((0, 0, h)), 0.025, m, seg=4, cap0=False)
+        part.cyl(p, p + Vector((0, 0, h)), 0.032, m, seg=4, cap0=False)   # sh1 critic: rails vanished
     for frac in tuple(wires) + (1.0,):
         for a, b in zip(seg[:-1], seg[1:]):
-            part.cyl(a + Vector((0, 0, h * frac)), b + Vector((0, 0, h * frac)), 0.014 if frac < 1 else 0.022,
+            part.cyl(a + Vector((0, 0, h * frac)), b + Vector((0, 0, h * frac)), 0.02 if frac < 1 else 0.035,
                      m, seg=4, cap0=False, cap1=False)
 
 
