@@ -220,6 +220,16 @@ n boat bay open, p/p2 numbers), `-- --fps-renhai`.
 - Critic lessons: a "seam" across an array was a whip antenna standing in front of it; arrays need to be clearly lighter with a raised frame to read; decks must be about 0.4x the side brightness or the ship reads as one grey mass at RTS range; the flush side plating ends in concave fairings, not vertical edges.
 - Bake cache fix: change detection now works per 3 m cell (`_cell_sig`): a change to a ship-long part (rails, deck fittings) used to dirty every part inside its bounding box (150 of 156 re-baked); now only parts near the changed cells (a moved whip: 6 of 158).
 
+## Eighth ship: Type 056A Jiangdao II (tools/blender/jiangdao)
+
+- Same pipeline as the Luyang III (refs only to a Fable spec, cloud build, PC bakes and captures, 2 Fable critics, sockets). Full PC bake 6.3 min, incremental 4.9 min.
+- Aft "hangar" doors are roll-up shutters onto torpedo bays: `TorpDoor_P/S_Slide_01..12` into a drum housing, fixed triple tubes inside pointing outboard with `Torpedo_{P,S}_Muzzle_n` empties, and a top-hinged hull flap per side (`TorpPort_P/S_Cover_1`, 95 deg). Read the user's description of a space before trusting what a reference picture suggests.
+- Funnel and other tapered blocks: drive the shape and every fitting on it from one function (`funnel_rect(z)`, `funnel_normals()` in jdlib) so a reshape moves the louvres and boxes with it.
+- Window bands: keep the recess face vertical and put the glass on that plane plus 1-2 cm. A leaning recess buried the top half of each pane (critic read them as slits).
+- Plate dishing ("oil-canning"): `dents()` in texgen, one bowl per plate cell, random depth with many near-flat cells, domain-warped. Normal-map slope is per pixel, so amplitude must scale with pixels per metre; at ~70 px/m an amplitude of 0.4 reads as real plating, 1.0 looked quilted.
+- Trap: material rules meant for the transom (by x/z box) also caught bow faces where the hull narrows to the same x, painting a black streak and a stair-stepped dark patch round the bow number. Bound every stern rule in y as well. Before blaming shadows or AO for a dark patch, sample which material and AO texel the faces actually get.
+- Missing modules (empty sockets): type360, tr47c, hpj17 x2, yj83_twin x2, satcom_dome x2. The reused ak176 and HHQ-10 modules differ from this class (refs show the faceted H/PJ-26 76 mm and an 8-cell HHQ-10).
+
 ## Incremental rebuilds (all ships from the Renhai on; Takeru 2026-12-07)
 
 Don't re-bake the whole ship for a local change. `tools/blender/bakecache.py` (shared) does it per part:

@@ -13,8 +13,9 @@ echo "$OUT" | grep -q "TOTAL TRIS" || { echo "run_all failed:"; echo "$OUT" | ta
 # cache in out/ao_cache; AO_FULL=1 forces a full bake)
 TH=$(cat texgen.py jdlib.py | sha1sum | cut -c1-16)
 if [ "$1" != "notex" ] && [ "$(cat tex/.texgen_hash 2>/dev/null)" != "$TH" ]; then
-  run -b --factory-startup --python texgen.py -- "$HERE/tex" 2>&1 | grep -E "DONE|Error|Traceback" || true
-  echo "$TH" > tex/.texgen_hash
+  TG=$(run -b --factory-startup --python texgen.py -- "$HERE/tex" 2>&1); echo "$TG" | grep -E "DONE|Error|Traceback" || true
+  # only mark textures current when texgen finished (a crash used to be skipped silently next run)
+  echo "$TG" | grep -q "TEXGEN DONE" && echo "$TH" > tex/.texgen_hash || { echo "texgen failed:"; echo "$TG" | tail -8; exit 1; }
 else echo "textures unchanged, texgen skipped"; fi
 run -b jiangdao.blend --python finish.py -- "$HERE/out/jiangdao.gltf" ${AO_SIZE:-4096} ${AO_SAMPLES:-64} 2>&1 | grep -E "bakecache|bake device|AO baked|far tris|EXPORTED|Error|Traceback" || true
 A="${INSTALL_TO:-../../../assets/ships/jiangdao}"
