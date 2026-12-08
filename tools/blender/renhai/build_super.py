@@ -53,8 +53,9 @@ def tower_half(z, y_aft, nwall=7, x_side=None):
 
 
 def aft_y(z):
-    """Raked aft end of the flush slab: deck corner Y -11.0, top corner (Z 13.0) Y -6.8."""
-    return -11.0 + (z - 6.6) * 4.2 / 6.4
+    """Aft end of the flush slab, near vertical like the photos (critic 1: the old 33 deg rake caught the sun as a
+    white wedge): deck corner Y -11.0, top corner (Z 13.0) Y -10.2."""
+    return -11.0 + (z - 6.6) * 0.8 / 6.4
 
 
 def lower_half(z):
@@ -177,7 +178,8 @@ def stack(name, y0, y1, hx0, z0, ztop, uy):
     outer_top = rect(y0, y1, hx1)
     wy0 = (y0 + y1) / 2 - 2.0; wy1 = (y0 + y1) / 2 + 2.0
     well = rect(wy0, wy1, 3.5)
-    zrings(p, [(z0, rect(y0, y1, hx0)), (ztop, outer_top)], cap1=False)
+    zb = ztop - 0.6                                   # black band: the casing's top 0.6 m (post.stack_rule, z > 17.15)
+    zrings(p, [(z0, rect(y0, y1, hx0)), (zb, rect(y0, y1, hx0 + (hx1 - hx0) * (zb - z0) / (ztop - z0))), (ztop, outer_top)], cap1=False)
     # roof annulus from the casing edge to the well edge (two rings, bridged), then the well walls and floor
     o = [(x, y, ztop) for x, y in outer_top]; w = [(x, y, ztop) for x, y in well]
     p.rings([o, w], "M_Super", cap0=False, cap1=False)

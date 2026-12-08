@@ -61,7 +61,8 @@ for s in (-1, 1):
     cyl_cut(hull, "moor_tr", (s * 5.2, transom_y(2.6), 2.6), 0.3, 1.4)
     box_cut(hull, "moor_tr_r", s * 5.2 - 0.45, s * 5.2 + 0.45, transom_y(3.4) - 0.5, transom_y(3.4) + 0.5, 3.15, 3.65)
 # port bower anchor pocket
-box_cut(hull, "anchor_pocket", -float(HB_KN(76.0)) - 1.0, -float(HB_KN(76.0)) + 0.5, 75.0, 77.1, 2.5, 4.3)
+# set into the flared plating at Y 79.2 (ref2: forward of the number); inner face 0.35 m inside the plating at mid height
+box_cut(hull, "anchor_pocket", -float(hull_hb(79.2, 4.6)) - 1.0, -float(hull_hb(79.2, 4.6)) + 0.35, 78.4, 80.0, 3.6, 5.6)
 
 
 def assign(ob, rule):

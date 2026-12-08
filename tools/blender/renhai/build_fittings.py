@@ -8,7 +8,7 @@ import json
 import numpy as np
 from mathutils import Vector, Matrix
 import bpy
-from rhlib import Part, empty, deck_z, HB_DE, HB_KN, wall_x, rotm, LEAN, TL, transom_y
+from rhlib import Part, empty, deck_z, HB_DE, HB_KN, wall_x, rotm, LEAN, TL, transom_y, hull_hb
 from mountlib import socket
 
 ROOT = bpy.data.objects["Renhai"]
@@ -81,6 +81,18 @@ def lifeline(part, pts, h=1.1, spacing=2.0):
 # ================================================================== flush arrays and apertures (spec 4)
 # Tower diagonal plane (one plane from the deck to the bridge roof): x + y = 31.7 - 0.2503 (z - 6.9)
 ar = Part("Arrays")
+arf = Part("Array_Frames")
+
+
+def aplate(c, n, poly):
+    """Flush array face 0.03 proud, inside a 6 cm dark frame 0.018 proud (critic 1: the faces vanished into the wall
+    tone at RTS range; ref2/ref3 show a crisp lighter square with a dark edge)."""
+    plate(ar, c, n, poly, 0.03, "M_Array")
+    w = poly[1][0] - poly[0][0]; h = poly[2][1] - poly[1][1]; f = 0.06
+    for cu, cv, fw, fh in ((0, h / 2 + f / 2, w + 2 * f, f), (0, -h / 2 - f / 2, w + 2 * f, f),
+                           (w / 2 + f / 2, 0, f, h), (-w / 2 - f / 2, 0, f, h)):
+        x, y, nn = frame_from_normal(n)
+        plate(arf, Vector(c) + x * cu + y * cv, n, sq(fw, fh), 0.018, "M_FitDark")
 
 
 def on_diag(s, x, z):
@@ -91,24 +103,25 @@ def on_diag(s, x, z):
 for s in (-1, 1):
     n = Vector((s, 1, 0.2503 * math.sqrt(2) / math.sqrt(2) * 1.0)).normalized()
     n = Vector((s * 1.0, 1.0, 0.2503)).normalized()
-    plate(ar, on_diag(s, 4.95, 12.4) + n * 0.002, n, sq(4.6), 0.03, "M_Array")
+    aplate( on_diag(s, 4.95, 12.4) + n * 0.002, n, sq(4.6))
     # aft pair on the shoulders: face line (3.2, 9.0)-(6.9, 12.8) at Z 13, leaning 12 deg, normal at bearing 135/225
     d = math.tan(math.radians(12)) * (16.2 - 13.0) / math.sqrt(2)
     c = Vector((s * (5.05 - d), 10.9 + d, 16.2))
     n2 = Vector((s * 0.7071 * math.cos(math.radians(12)), -0.7071 * math.cos(math.radians(12)), math.sin(math.radians(12))))
-    plate(ar, c + n2 * 0.002, n2, sq(4.6), 0.03, "M_Array")
+    aplate( c + n2 * 0.002, n2, sq(4.6))
 # mast faces: front y = 16.2 - 1.8 t, aft y = 8.4 + 1.3 t, sides x = 3.3 - 1.7 t, t = (z - 18.4) / 9.1
 for z, w, h, tag in ((23.7, 2.0, 2.0, "X"), (26.1, 1.3, 1.5, "Up")):
     t = (z - 18.4) / 9.1
     nf = Vector((0, 9.1, 1.8)).normalized(); na = Vector((0, -9.1, 1.3)).normalized()
-    plate(ar, Vector((0, 16.2 - 1.8 * t + 0.002, z)), nf, sq(w, h), 0.03, "M_Array")
-    plate(ar, Vector((0, 8.4 + 1.3 * t - 0.002, z)), na, sq(w, h), 0.03, "M_Array")
+    aplate( Vector((0, 16.2 - 1.8 * t + 0.002, z)), nf, sq(w, h))
+    aplate( Vector((0, 8.4 + 1.3 * t - 0.002, z)), na, sq(w, h))
     for s in (-1, 1):
         ns = Vector((s * 9.1, 0, 1.7)).normalized()
-        plate(ar, Vector((s * (3.3 - 1.7 * t + 0.002), 12.3, z)), ns, sq(w, h), 0.03, "M_Array")
+        aplate( Vector((s * (3.3 - 1.7 * t + 0.002), 12.3, z)), ns, sq(w, h))
 # front panel on the tower front, above the CIWS house
-plate(ar, Vector((0, 28.1 - T8 * (11.5 - 6.9) + 0.002, 11.5)), Vector((0, 1, T8)).normalized(), sq(3.0), 0.03, "M_Array")
+aplate( Vector((0, 28.1 - T8 * (11.5 - 6.9) + 0.002, 11.5)), Vector((0, 1, T8)).normalized(), sq(3.0))
 ar.build(parent=ROOT)
+arf.build(parent=ROOT)
 
 # ================================================================== mast head (spec 3.2 Mast_Top .. Mast_Pole)
 mh = Part("Mast_Head")
@@ -248,7 +261,19 @@ def vls_field(tag, ycs, ztop, y0, y1):
     plp = [(-4.9, y0), (4.9, y0), (4.9, y1), (-4.9, y1)]
     co = [(-5.35, y0 - 0.45), (5.35, y0 - 0.45), (5.35, y1 + 0.45), (-5.35, y1 + 0.45)]
     pl.rings([[(x, y, min(zb, deck_z(y) - 0.15)) for x, y in co], [(x, y, max(deck_z(y) + 0.04, ztop - 0.25)) for x, y in co],
-              [(x, y, ztop) for x, y in plp]], "M_Deck")
+              [(x, y, ztop) for x, y in plp]], "M_Deck", cap1=False)
+    rows = []
+    for yc in ycs:
+        rows += [yc + 0.85, yc - 0.85]
+    # top plate as a grid with the cell openings left open (critic 1: open lids showed a flat floor)
+    xs = sorted({-4.9, 4.9} | {x + d for x in COLS for d in (-0.38, 0.38)})
+    ys = sorted({y0, y1} | {y + d for y in rows for d in (-0.4, 0.4)})
+    cells = {(round(x, 3), round(y, 3)) for x in COLS for y in rows}
+    for xa, xb in zip(xs[:-1], xs[1:]):
+        for ya, yb in zip(ys[:-1], ys[1:]):
+            if (round((xa + xb) / 2, 3), round((ya + yb) / 2, 3)) in cells:
+                continue
+            pl.face([(xa, ya, ztop), (xb, ya, ztop), (xb, yb, ztop), (xa, yb, ztop)], "M_Deck")
     rows = []
     for yc in ycs:
         pl.box((0, yc, ztop + 0.004), (8.85, 0.7, 0.02), "M_LouvreDark")             # vent strip between the module's rows
@@ -258,8 +283,9 @@ def vls_field(tag, ycs, ztop, y0, y1):
     for y in rows:
         for x in COLS:
             q = [(x - 0.38, y - 0.4), (x + 0.38, y - 0.4), (x + 0.38, y + 0.4), (x - 0.38, y + 0.4)]
-            pl.rings([[(a, b, ztop + 0.002) for a, b in q], [(a, b, ztop - 1.0) for a, b in q]], "M_FitDark", cap0=False, cap1=True)
-            pl.lathe([(0.3, ztop - 1.0), (0.3, ztop - 0.92), (0.0, ztop - 0.9)], (x, y, 0), "M_FitDark", seg=12)
+            pl.rings([[(a, b, ztop) for a, b in q], [(a, b, ztop - 1.0) for a, b in q]], "M_FitDark", cap0=False, cap1=True)
+            # canister top: frangible cover ring and cap 0.35 m down
+            pl.lathe([(0.375, ztop - 0.47), (0.375, ztop - 0.36), (0.32, ztop - 0.34), (0.3, ztop - 0.37), (0.0, ztop - 0.36)], (x, y, 0), "M_VLS", seg=16)
     pl.build(parent=root, pivot=(0, (y0 + y1) / 2, ztop), recalc=False)
     n = 0
     for r, y in enumerate(rows):
@@ -405,11 +431,9 @@ for s, tag in ((-1, "P"), (1, "S")):
         e["lift_m"] = lift; e["win0"] = 0.0; e["win1"] = lift / (BZ1 - BZ0 + 0.06)
         bpy.context.view_layer.update()
         p = Part(f"BoatBay_{tag}_Panel_{i + 1:02d}")
-        prof = []
-        for k in range(5):
-            z0 = ztop - k * ph / 5
-            for f, b in ((0.0, 0.0), (0.2, 0.014), (0.5, 0.02), (0.8, 0.014)):
-                prof.append((z0 - f * ph / 5, b))
+        # flush panel: the slats are in the slathull normal map (critic 1: 0.1 m geometric slats shimmered as moire
+        # at range on the hull-flush door); slat joints line up with the panel edges (5 per panel, v tile 2.4 / 24)
+        prof = [(ztop, 0.0)]
         prof.append((ztop - ph + 0.002, 0.0))
         ring = prof + [(ztop - ph + 0.002, -0.03), (ztop, -0.03)]
         xs = lambda z, d: s * (wall_x(3.0, z) - 0.05 + d)
@@ -436,12 +460,32 @@ def rhib(part, cx, cy, cz, L=8.5, B=2.7):
         zk = cz - 0.55 + 0.35 * max(0, t - 0.6) ** 2 * 4
         rings.append([(cx, y, zk), (cx + hw * 0.7, y, cz - 0.25), (cx + hw, y, cz + 0.25), (cx - hw, y, cz + 0.25), (cx - hw * 0.7, y, cz - 0.25)])
     part.rings(rings, "M_Fit", smooth=True)
+    # one continuous collar tube: aft end of one side, round the bow, aft end of the other side, end cones
+    path = []
+    yb = cy + L / 2 - 1.6; rb = B / 2 - 0.15
+    for k in range(9):
+        path.append(Vector((cx - rb, cy - L / 2 + 0.25 + (yb - cy + L / 2 - 0.25) * k / 8, cz + 0.35)))
+    for k in range(1, 12):
+        a = math.pi - math.pi * k / 12
+        path.append(Vector((cx + rb * math.cos(a), yb + 1.45 * math.sin(a), cz + 0.35 + 0.18 * math.sin(a))))
+    for k in range(9):
+        path.append(Vector((cx + rb, yb - (yb - cy + L / 2 - 0.25) * k / 8, cz + 0.35)))
+    rings = []
+    t_prev = None; nrm = Vector((0, 0, 1))
+    for i, p in enumerate(path):
+        t = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+        sd = t.cross(nrm).normalized(); up_ = sd.cross(t).normalized()
+        rr = 0.3 if 0 < i < len(path) - 1 else 0.22
+        rings.append([p + (sd * math.cos(2 * math.pi * j / 12) + up_ * math.sin(2 * math.pi * j / 12)) * rr for j in range(12)])
+    part.rings(rings, "M_Rubber", smooth=True)
+    # console with windscreen, seat, engine cowl, A-frame
+    part.box((cx, cy + 0.2, cz + 0.55), (0.9, 0.8, 0.7), "M_Fit", bevel=0.1)
+    part.box((cx, cy + 0.62, cz + 1.0), (0.85, 0.05, 0.35), "M_Glass", pitch=-25)
+    part.box((cx, cy - 0.9, cz + 0.45), (0.7, 0.9, 0.5), "M_FitDark", bevel=0.12)
+    part.box((cx, cy - L / 2 + 0.1, cz + 0.55), (0.55, 0.7, 0.75), "M_FitDark", bevel=0.15)
     for s_ in (-1, 1):
-        pts = [(cx + s_ * (B / 2 - 0.15), cy - L / 2 + 0.2 + (L - 0.6) * k / 10, cz + 0.35) for k in range(11)]
-        for a, b in zip(pts[:-1], pts[1:]):
-            part.cyl(a, b, 0.3, "M_Rubber", seg=10)
-    part.box((cx, cy + 0.4, cz + 0.68), (0.8, 0.7, 0.9), "M_Fit", bevel=0.08)
-    part.box((cx, cy - L / 2 - 0.25, cz + 0.2), (0.4, 0.5, 1.1), "M_FitDark", bevel=0.08)
+        part.cyl((cx + s_ * 0.9, cy - L / 2 + 1.0, cz + 0.4), (cx + s_ * 0.35, cy - L / 2 + 1.2, cz + 2.0), 0.04, "M_Metal", seg=6)
+    part.cyl((cx - 0.35, cy - L / 2 + 1.2, cz + 2.0), (cx + 0.35, cy - L / 2 + 1.2, cz + 2.0), 0.04, "M_Metal", seg=6)
 
 
 bt = Part("RHIBs")
@@ -482,7 +526,7 @@ for s in (-1, 1):
         fc.cyl((x, 27.0 - (x * s - 3.6) - 1.0, 7.35), (x, 27.0 - (x * s - 3.6) - 2.3, 7.35), 0.35, "M_White", seg=14)
 # hose reels and lifebuoys on the side deck walls
 for s in (-1, 1):
-    for y, xw in ((-11.0, 5.0 - 0.8 * (8.0 - 6.51) / (15.7 - 6.51)), (-18.0, 5.0 - 0.9 * (8.0 - 6.55) / (17.8 - 6.55)), (-26.0, 5.9 - 0.3 * (8.0 - 6.55) / 3.65)):
+    for y, xw in ((-18.0, 5.0 - 0.9 * (8.0 - 6.55) / (17.8 - 6.55)), (-26.0, 5.9 - 0.3 * (8.0 - 6.55) / 3.65)):
         fc.cyl((s * (xw - 0.02), y, 8.0), (s * (xw + 0.2), y, 8.0), 0.4, "M_Red" if y != -18.0 else "M_Fit", seg=14)
     for y in (16.0, 20.0):
         c = Vector((s * (wall_x(y, 12.0) + 0.02), y, 12.0))
@@ -522,6 +566,51 @@ for s in (-1, 1):
         plate(mw, Vector((s * (x + 0.004), y, 8.6)), Vector((s * 3.65, 0, 0.3)).normalized(), sq(0.8), 0.02, "M_Glass")
 mw.build(parent=ROOT)
 
+# aft house and hangar roof (critic 1, ref7): doors, windows, roof rail, lockers, reels, more whips, hangar face hatches
+ad = Part("AftHouse_Details")
+L1 = 0.26 / 1.85; L2 = 0.31 / 2.25
+
+
+def door(part, c, n, w=0.8, h=1.75):
+    plate(part, c, n, sq(w, h), 0.03, "M_Fit")
+    x, y, nn = frame_from_normal(n)
+    part.box(c + nn * 0.05 + x * (w / 2 - 0.15), (0.06, 0.06, 0.18), "M_Metal")
+    for dv in (-h / 2 + 0.25, h / 2 - 0.25):
+        part.box(c + nn * 0.045 + y * dv - x * (w / 2 - 0.05), (0.05, 0.08, 0.12), "M_Metal")
+
+
+zc = 11.45
+for s in (-1, 1):
+    for yd in (-50.6, -43.0):
+        door(ad, Vector((s * (4.4 - L1 * (zc - 10.55) + 0.004), yd, zc)), Vector((s * 1.85, 0, 0.26)))
+    for k in range(2):                                            # upper house side windows
+        y = -44.8 + k * 1.6; z = 13.6
+        plate(ad, Vector((s * (3.4 - L2 * (z - 12.35) + 0.004), y, z)), Vector((s * 2.25, 0, 0.31)), sq(0.9, 0.7), 0.02, "M_Glass")
+    # hatch doors on the hangar face outer piers
+    plate(ad, Vector((s * 8.35, face_y(6.0) - 0.004, 6.0)), nface, sq(0.85, 1.9), 0.03, "M_Fit")
+door(ad, Vector((2.6, -52.0 + L1 * (zc - 10.55) - 0.004, zc)), Vector((0, -1.85, 0.26)))
+for k in range(4):                                                # upper house aft windows
+    x = -2.1 + k * 1.4; z = 13.6
+    plate(ad, Vector((x, -46.0 + L2 * (z - 12.35) - 0.004, z)), Vector((0, -2.25, 0.31)), sq(0.9, 0.7), 0.02, "M_Glass")
+for x, y in ((-2.6, -60.5), (2.6, -60.5), (-3.2, -55.5), (3.2, -55.5)):  # ready lockers on the hangar roof
+    ad.box((x, y, 10.6 + 0.45), (1.1, 0.7, 0.9), "M_Fit", bevel=0.05)
+    ad.box((x, y - 0.36, 10.6 + 0.55), (0.9, 0.02, 0.6), "M_Metal")
+for x in (-1.6, 1.6):                                             # hose / cable reels
+    ad.cyl((x - 0.35, -53.4, 11.2), (x + 0.35, -53.4, 11.2), 0.45, "M_Fit", seg=16)
+    ad.box((x, -53.4, 10.85), (0.9, 0.5, 0.5), "M_FitDark", bevel=0.04)
+fine(ad.build(parent=ROOT))
+ar2 = Part("AftHouse_Rails")
+r0 = [(-4.0, -51.6), (4.0, -51.6), (4.0, -40.8), (3.6, -40.8)]
+lifeline(ar2, [(x, y, 12.4) for x, y in r0], h=1.0)
+lifeline(ar2, [(-x, y, 12.4) for x, y in r0], h=1.0)
+fine(ar2.build(parent=ROOT))
+wp2 = Part("Whips_Aft")
+for x, y, z, L in ((3.4, -51.0, 12.4, 9), (2.8, -41.2, 14.6, 8)):
+    for s in (-1, 1):
+        wp2.cyl((s * x, y, z), (s * x, y, z + 0.4), 0.12, "M_Fit", seg=8)
+        wp2.cyl((s * x, y, z + 0.4), (s * x, y, z + L), 0.05, "M_Fit", r1=0.02, seg=6)
+fine(wp2.build(parent=ROOT))
+
 # ================================================================== rails and flight deck nets
 rl = Part("Rails")
 for s in (-1, 1):
@@ -549,11 +638,28 @@ for x0, x1 in zip(xs_[:-1], xs_[1:]):
     nt.cyl(a + o, b + o, 0.03, "M_Fit", seg=4)
 fine(nt.build(parent=ROOT))
 
-# stem anchor in its pocket and the port bower anchor
+# stem anchor in its pocket and the port bower anchor (critic 1: the bower now sits in a real pocket in the flared
+# plating forward of the hull number, like ref2; stockless anchor: shank, crown, two flukes, shackle)
 an = Part("Anchors")
-for c, yaw in ((Vector((0, 81.2, 2.9)), 0), (Vector((-float(HB_KN(76.0)) + 0.35, 76.0, 3.3)), -90)):
-    an.box(c + Vector((0, 0, 0.25)), (0.28, 0.3, 1.5), "M_Black", bevel=0.05, yaw=yaw)
-    an.box(c + Vector((0, 0, -0.45)), (1.7, 0.4, 0.45), "M_Black", bevel=0.12, yaw=yaw, taper=(0.55, 1.0))
+
+
+def anchor(part, c, out, lean):
+    """Stowed stockless anchor, crown down; c = shank foot, out = outward horizontal unit, lean = deg from vertical."""
+    up = Vector((0, 0, 1)); ax = (math.cos(math.radians(lean)) * up + math.sin(math.radians(lean)) * out).normalized()
+    side = up.cross(out).normalized()
+    top = c + ax * 1.35
+    part.cyl(c, top, 0.13, "M_Black", r1=0.1, seg=10)                                      # shank
+    part.lathe([(0.0, -0.06), (0.2, -0.06), (0.22, 0.06), (0.0, 0.08)], top + ax * 0.04, "M_Black", seg=12)  # shackle boss
+    part.cyl(c - side * 0.62, c + side * 0.62, 0.17, "M_Black", seg=12)                    # crown
+    for sg in (-1, 1):                                                                        # flukes turned up
+        a = c + side * sg * 0.35
+        b = c + side * sg * 0.78 + ax * 0.75
+        part.cyl(a, b, 0.17, "M_Black", r1=0.05, seg=8)
+
+
+bz = 4.0; by = 79.2
+anchor(an, Vector((0, 81.25, 2.75)), Vector((0, 1, 0)), 0)
+anchor(an, Vector((-(float(hull_hb(by, bz)) - 0.05), by, bz)), Vector((-1, 0, 0)), 33)
 an.build(parent=ROOT)
 
 # spots

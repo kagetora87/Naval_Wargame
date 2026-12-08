@@ -142,7 +142,7 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
     blot = fbm((N, N), (3, 3), 5)
     # per-plate tint
     pid = (np.floor(xx / 3.6) + np.floor(yy / 2.4) * 2).astype(int)
-    tint = np.clip(rng.normal(0, 0.03, 64), -0.05, 0.05)[pid % 64]
+    tint = np.clip(rng.normal(0, 0.01, 64), -0.018, 0.018)[pid % 64]      # critic 1: plates read as tiles
     alb = np.ones((N, N, 3)) * srgb(base_rgb)
     alb *= (1 + (blot - 0.5) * 0.05 + tint)[..., None]
     # faint vertical streaks (weather), mostly downward
@@ -152,10 +152,10 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
     h = (blot - 0.5) * 0.12
     if seams:
         sm = np.maximum(line_mask(xx, 3.6, 2.0, ppu), line_mask(yy, 2.4, 2.0, ppu))
-        h += sm * 0.35
+        h -= sm * 0.1                                      # shallow weld groove (raised seams caught the light)
         # dishing between frames ("hungry horse"), very low amplitude
-        h += (np.cos(xx / 0.6 * math.pi) * 0.5 + 0.5) * 0.08
-        alb *= (1 - sm * 0.02)[..., None]
+        h += (np.cos(xx / 0.6 * math.pi) * 0.5 + 0.5) * 0.05
+        alb *= (1 - sm * 0.035)[..., None]
     # orange-peel fine grain
     h += fbm((N, N), (64, 64), 2) * 0.06
     nrm = normal_from_height(h, 2.5)
@@ -171,7 +171,7 @@ HULL = (160, 165, 169)
 paint_set("paint", HULL)
 paint_set("paintfit", (154, 159, 162), N=512, tile=2.4, seams=False)
 paint_set("radome", (205, 207, 204), N=512, tile=4.0, seams=False, rough0=0.35)
-paint_set("array", (164, 168, 170), N=512, tile=1.6, seams=False, rough0=0.38)
+paint_set("array", (178, 182, 184), N=512, tile=1.6, seams=False, rough0=0.3)   # lighter, smoother than the wall
 paint_set("interiorwall", (196, 199, 194), N=512, tile=2.4, seams=False, rough0=0.6)
 # Dragon Eye faces: smooth square panels, only a fine border line and a faint tile grid in the normal map (no frame)
 N = 512; ppu = N / 1.6
@@ -181,7 +181,16 @@ save("array_normal", normal_from_height(lat * 0.25 + fbm((N, N), (32, 32), 2) * 
 
 # roll-up curtains: paint over steel, slat profile is real geometry; light wear at the edges
 paint_set("slat", (150, 156, 161), N=512, tile=2.4, seams=False, rough0=0.45)
+# boat bay curtain flush with the hull: slats only in the normal map (0.1 m pitch, rounded), faint joint shadow
 paint_set("slathull", HULL, N=512, tile=2.4, seams=False, rough0=0.5)
+N = 512; ppu = N / 2.4
+yy, xx = np.mgrid[0:N, 0:N] / ppu
+ph_ = (yy / 0.1) % 1.0
+slat = np.sin(ph_ * math.pi) ** 0.6
+save("slathull_normal", normal_from_height(slat * 0.9 + fbm((N, N), (32, 32), 2) * 0.05, 1.6), srgb=False)
+_a = np.ones((N, N, 3)) * srgb(HULL) * (1 + (fbm((N, N), (4, 4), 4) - 0.5) * 0.04)[..., None]
+_a *= (1 - line_mask(yy, 0.1, 1.2, ppu) * 0.12)[..., None]
+save("slathull_albedo", _a)
 
 
 def nonskid(H, W, ppu, base=(62, 64, 66), lanes=True):
@@ -189,18 +198,18 @@ def nonskid(H, W, ppu, base=(62, 64, 66), lanes=True):
     grit = fbm((H, W), (max(8, int(H / 4)), max(8, int(W / 4))), 2)
     blot = fbm((H, W), (4, 4), 5)
     alb = np.ones((H, W, 3)) * srgb(base)
-    alb *= (1 + (blot - 0.5) * 0.12 + (grit - 0.5) * 0.14)[..., None]
+    alb *= (1 + (blot - 0.5) * 0.05 + (grit - 0.5) * 0.08)[..., None]        # critic 1: was coarse, asphalt-like
     if lanes:
         lane = (np.floor(xx / 0.9) % 2) * 0.03 + (fbm((H, W), (2, 24), 3) - 0.5) * 0.04
         alb *= (1 + lane)[..., None]
     pj = np.maximum(line_mask(xx, 2.4, 1.0, ppu), line_mask(yy, 6.0, 1.0, ppu))      # panel joints
     alb *= (1 - pj * 0.08)[..., None]
-    h = grit * 1.0 - pj * 0.6
+    h = grit * 0.35 - pj * 0.6
     rough = 0.88 - np.clip((blot - 0.6) * 0.8, 0, 0.2)
     return alb, h, rough, xx, yy
 
 
-DECK = (84, 89, 94)
+DECK = (70, 74, 78)                       # critic 1: darker than the paint, like ref3-5
 N = 1024; ppu = N / 4.8
 alb, h, rough, _, _ = nonskid(N, N, ppu, base=DECK)
 save("deck_albedo", alb); save("deck_normal", normal_from_height(h, 3.0), srgb=False); save("deck_orm", orm(rough), srgb=False)
@@ -244,7 +253,7 @@ save("foredeck_albedo", alb); save("foredeck_normal", normal_from_height(h, 3.0)
 # ------------------------------------------------------------------ flight deck unique map: u = x (-10..10), v = y (-63.6..-90.1)
 W, H = 1024, 1357
 ppu = W / 20.0
-alb, h, rough, xx, yy = nonskid(H, W, ppu, base=(78, 84, 90), lanes=False)
+alb, h, rough, xx, yy = nonskid(H, W, ppu, base=(70, 75, 80), lanes=False)
 X = xx - 10.0; Y = -63.6 - yy
 hb = np.array([float(HB_DE(y)) for y in np.linspace(-63.6, -90.1, H)])[:, None]
 r = np.hypot(X, Y + 78.0)
@@ -292,8 +301,8 @@ def side(starboard):
     blot = fbm((H, W), (4, 40), 5)
     alb = np.ones((H, W, 3)) * srgb(HULL) * (1 + (blot - 0.5) * 0.025)[..., None]
     sm = np.maximum(line_mask(y, 2.4 * 2, 1.2, ppu_u), line_mask(z - 0.9, 2.0, 1.2, ppu_v) * (z > 1.0))
-    h = sm * 0.3 + (np.cos(y / 1.2 * math.pi) * 0.5 + 0.5) * 0.04 * (z > 1.0)
-    alb *= (1 - sm * 0.03)[..., None]
+    h = -sm * 0.1 + (np.cos(y / 1.2 * math.pi) * 0.5 + 0.5) * 0.04 * (z > 1.0)     # seams as faint grooves
+    alb *= (1 - sm * 0.035)[..., None]
     pid = (np.floor(y / 4.8) * 13 + np.floor((z - 0.9) / 2.0)).astype(int)
     alb *= (1 + np.clip(rng.normal(0, 0.008, 4096), -0.016, 0.016)[pid % 4096])[..., None]
     # rectangular ports over the bow mooring ports, scuppers with faint weeps
