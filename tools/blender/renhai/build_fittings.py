@@ -337,7 +337,7 @@ for s, tag in ((-1, "P"), (1, "S")):
         lift = (i + 1) * PH + 0.06
         e = empty(f"HangarDoor_{tag}_Slide_{i + 1:02d}", (0.5 * (xa + xb), curt_y(ztop), ztop), ROOT)
         e.rotation_mode = 'XYZ'; e.rotation_euler = (math.radians(-6), 0, 0)
-        e["lift_m"] = lift; e["win0"] = 0.0; e["win1"] = lift / (HZ1 - HZ0 + 0.06)
+        e["lift_m"] = lift; e["win0"] = 0.0; e["win1"] = lift / (NP * PH + 0.06)
         bpy.context.view_layer.update()
         ob = slat_panel(f"HangarDoor_{tag}_Panel_{i + 1:02d}", xa, xb, ztop, PH - 0.002, 5, curt_y, -1, bottom_bar=(i == NP - 1)).build()
         under(ob, e)
