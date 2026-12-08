@@ -84,7 +84,7 @@ zrings(D, [(D03 - 0.02, wh_plan(D03 - 0.02)), (WB0, wh_plan(WB0)), (WB0, offset_
            (WB1, offset_poly(wh_plan(WB1), 0.1)), (WB1, wh_plan(WB1)), (D04 - 0.2, wh_plan(D04 - 0.2))])
 D.build(parent=ROOT)
 DR = Part("Wheelhouse_Roof")
-slab(DR, offset_poly(wh_plan(D04 - 0.2), -0.2), D04 - 0.2, D04)
+slab(DR, offset_poly(wh_plan(D04 - 0.2), -0.1), D04 - 0.2, D04)        # sh3: 0.2 lip hid the sign from above
 # 0.5 fascia above the front windows, slightly bowed (carries the characters, spec 2.1)
 DR.build(parent=ROOT)
 

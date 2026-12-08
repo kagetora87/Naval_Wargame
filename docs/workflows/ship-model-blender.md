@@ -231,6 +231,17 @@ n boat bay open, p/p2 numbers), `-- --fps-renhai`.
 - FPS (jd3, RTX PC, editor binary): +1.2 ms close, +0.6 ms RTS, +0.3 ms far, all within noise. Final bake 4.3 min incremental.
 - Missing modules (empty sockets): type360, tr47c, hpj17 x2, yj83_twin x2, satcom_dome x2. The reused ak176 and HHQ-10 modules differ from this class (refs show the faceted H/PJ-26 76 mm and an 8-cell HHQ-10).
 
+## Ninth ship: China Coast Guard Shucha II cutter, hull 1301 (tools/blender/shucha)
+
+- Same pipeline as the Jiangdao. No weapons or big sensors, so no sockets: two rigged water monitors (`Monitor_P/S` train/elev/muzzle) and a roll-up store shutter in the aft tower (`Hangar_Slide_01..13`, group "Hangar").
+- Refs disagreed with published figures (13.4 m beam measured vs 15.2 m published): ask once with a decision card, then scale every x with one `kx()` so the plan keeps its shape.
+- Livery text (CJK and Latin) is rendered once in the cloud with PIL (`make_lettering.py` into `tex_src/*.png`, committed); texgen on the PC only loads those masks with bpy, so the PC Blender needs no CJK font or PIL. Hash `tex_src/*.png` into the texgen hash. Downsampled thin glyphs turn pale grey: dilate the mask before placing it.
+- Hull numbers baked into the hull and flight deck textures (CCG style differs from the PLAN decals), so one hull number per model.
+- Material-rule traps: a 48 deg sloped plate (n.z 0.74) passed the "up-facing = deck" test and showed as a green sliver; profile-prism tops (funnel) also went deck green. Give such objects their own rule.
+- Critic 1 found pillowed plating that read as crumpled foil on a white ship: plate dishing amplitude that suits grey warships (0.4) is far too strong for white paint; 0.1-0.12 reads as flat plating with seams.
+- Decals (crest) on a square plate show the square: build the plate in the badge's outline instead.
+- Bakes: full PC bake 5.9 min, incremental 4.4 min (63 of 69 parts changed).
+
 ## Incremental rebuilds (all ships from the Renhai on; Takeru 2026-12-07)
 
 Don't re-bake the whole ship for a local change. `tools/blender/bakecache.py` (shared) does it per part:

@@ -514,14 +514,14 @@ save("ledboard_albedo", alb); save("ledboard_orm", orm(np.full((H, W), 0.3)), sr
 # fascia: white plate with black characters "中国 · 海警" and a small crest in the gap
 W, H = 2048, 128
 fa = dilate(load_mask("fascia")[::2, ::2], 3)              # sh2 critic: strokes read thin and pale -> heavier, near-black
-cov = np.clip(place((H, W), fa, 444, 14, 1160, 100) * 1.4, 0, 1)
+cov = np.clip(place((H, W), fa, 480, 34, 1088, 88) * 1.4, 0, 1)   # sh3: sit low, clear of the roof lip
 alb = np.ones((H, W, 3)) * srgb(WHITE)
 alb = alb * (1 - cov[..., None]) + cov[..., None] * srgb((14, 14, 16))
 # the funnel crest (round badge) in the gap between the characters
 _vv, _uu = np.mgrid[0:H, 0:W]
-_r = 52
-_in = np.hypot(_uu - 1024, _vv - 64) < _r * 0.96
-_cy = np.clip(((_vv - 64 + _r) / (2 * _r) * CREST_ALB.shape[0]).astype(int), 0, CREST_ALB.shape[0] - 1)
+_r = 46
+_in = np.hypot(_uu - 1024, _vv - 78) < _r * 0.96
+_cy = np.clip(((_vv - 78 + _r) / (2 * _r) * CREST_ALB.shape[0]).astype(int), 0, CREST_ALB.shape[0] - 1)
 _cx = np.clip(((_uu - 1024 + _r) / (2 * _r) * CREST_ALB.shape[1]).astype(int), 0, CREST_ALB.shape[1] - 1)
 alb = np.where(_in[..., None], CREST_ALB[_cy, _cx], alb)
 save("fascia_albedo", alb); save("fascia_orm", orm(np.full((H, W), 0.45)), srgb=False)
