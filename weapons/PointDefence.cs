@@ -137,6 +137,18 @@ public partial class PointDefenceLauncher : Node, IDefence
     public bool CanEngage(Track t)
     {
         if (_mount?.Train == null || Ready <= 0 || !Ships.Hulls.DamageSystem.IsUp(Ship, Mount)) return false;
+        // Point-defense (RAM / SeaRAM / HHQ-10) only engages threats actually closing on own ship (CPA <= 1.5 km)
+        Vector3 vFlat = t.Velocity with { Y = 0f };
+        float spd = vFlat.Length();
+        if (spd > 15f)
+        {
+            Vector3 vDir = vFlat / spd;
+            Vector3 rel = (Ship.GlobalPosition - t.Position) with { Y = 0f };
+            float along = rel.Dot(vDir);
+            if (along <= 0f) return false;
+            float cpa = ((Ship.GlobalPosition - (t.Position + vDir * along)) with { Y = 0f }).Length();
+            if (cpa > 1500f) return false;
+        }
         if (CecRules.Load().EnforceHorizonAndChannels)
         {
             if (BlindArcs.IsMasked(Ship, Mount, t.Position, out _)) return false;

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RadarEchoSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarEchoSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "F-35B Lightning II · VLO Stealth Echo"
+ContactName = "F-35B Lightning II"
+CrossSection = 0.005
+Height = 4.3
+AttachTo = ""
+BowOnFactor = 0.6
+GrowTime = 0.0
+TypicalSpeed = 248.0

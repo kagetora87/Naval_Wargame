@@ -29,6 +29,9 @@ public partial class AircraftControlWindow : PanelContainer
 
     public Ship HostShip { get; private set; }
     public Helicopter ActiveHelo { get; private set; }
+    public IFlightDeckController ActiveDeck { get; private set; }
+    public string ActiveTypeTag { get; private set; } = "MH-60R";
+    private object _activeDeckKey;
 
     private Label _titleLbl, _statusLbl, _fuelLbl, _paxLbl, _windWarnLbl, _alertLbl, _buoyLbl;
     private OptionButton _heloOpt;
@@ -65,8 +68,19 @@ public partial class AircraftControlWindow : PanelContainer
         _heloOpt.ItemSelected += idx =>
         {
             UiSfx.PlayClick(this);
-            if (HostShip != null && (int)idx >= 0 && (int)idx < HostShip.EmbarkedHelos.Count)
+            if (ActiveDeck != null)
+            {
+                var items = ActiveDeck.GetEmbarkedAircraft();
+                if ((int)idx >= 0 && (int)idx < items.Count)
+                {
+                    _activeDeckKey = items[(int)idx].Key;
+                    ActiveHelo = items[(int)idx].Helo;
+                }
+            }
+            else if (HostShip != null && (int)idx >= 0 && (int)idx < HostShip.EmbarkedHelos.Count)
+            {
                 ActiveHelo = HostShip.EmbarkedHelos[(int)idx];
+            }
             Refresh();
         };
         var close = S.MakeButton("×", S.TextMuted);
@@ -115,10 +129,22 @@ public partial class AircraftControlWindow : PanelContainer
         deckRow1.AddThemeConstantOverride("separation", 5);
         _btnRollOut = S.MakeButton("ROLL OUT / PREP", S.Friendly);
         _btnRollOut.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _btnRollOut.Pressed += () => { ActiveHelo?.OrderRollOutAndPrep(); UiSfx.PlayMoveConfirm(this); Refresh(); };
+        _btnRollOut.Pressed += () =>
+        {
+            if (ActiveDeck != null) ActiveDeck.OrderRollOutOrPrep(_activeDeckKey);
+            else ActiveHelo?.OrderRollOutAndPrep();
+            UiSfx.PlayMoveConfirm(this);
+            Refresh();
+        };
         _btnLaunch = S.MakeButton("LAUNCH", S.HealthGood, primary: true);
         _btnLaunch.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _btnLaunch.Pressed += () => { ActiveHelo?.OrderLaunch(); UiSfx.PlayMoveConfirm(this); Refresh(); };
+        _btnLaunch.Pressed += () =>
+        {
+            if (ActiveDeck != null) ActiveDeck.OrderLaunch(_activeDeckKey);
+            else ActiveHelo?.OrderLaunch();
+            UiSfx.PlayMoveConfirm(this);
+            Refresh();
+        };
         deckRow1.AddChild(_btnRollOut);
         deckRow1.AddChild(_btnLaunch);
         rightCol.AddChild(deckRow1);
@@ -127,10 +153,22 @@ public partial class AircraftControlWindow : PanelContainer
         deckRow2.AddThemeConstantOverride("separation", 5);
         _btnRecover = S.MakeButton("RECOVER", S.Unknown);
         _btnRecover.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _btnRecover.Pressed += () => { ActiveHelo?.OrderRecover(); UiSfx.PlayMoveConfirm(this); Refresh(); };
+        _btnRecover.Pressed += () =>
+        {
+            if (ActiveDeck != null) ActiveDeck.OrderRecover(_activeDeckKey);
+            else ActiveHelo?.OrderRecover();
+            UiSfx.PlayMoveConfirm(this);
+            Refresh();
+        };
         _btnShutdown = S.MakeButton("SHUTDOWN & STOW", S.TextMuted);
         _btnShutdown.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _btnShutdown.Pressed += () => { ActiveHelo?.OrderShutdownAndStow(); UiSfx.PlayMoveConfirm(this); Refresh(); };
+        _btnShutdown.Pressed += () =>
+        {
+            if (ActiveDeck != null) ActiveDeck.OrderShutdownOrRepair(_activeDeckKey);
+            else ActiveHelo?.OrderShutdownAndStow();
+            UiSfx.PlayMoveConfirm(this);
+            Refresh();
+        };
         deckRow2.AddChild(_btnRecover);
         deckRow2.AddChild(_btnShutdown);
         rightCol.AddChild(deckRow2);
@@ -194,16 +232,41 @@ public partial class AircraftControlWindow : PanelContainer
 
     public void OpenForShip(Ship host, Helicopter preferred = null)
     {
-        if (host == null || !IsInstanceValid(host) || host.EmbarkedHelos.Count == 0) { Close(); return; }
+        if (host == null || !IsInstanceValid(host)) { Close(); return; }
+        ActiveDeck = FlightDeckLocator.FindOn(host);
+        if (ActiveDeck == null && host.EmbarkedHelos.Count == 0) { Close(); return; }
         HostShip = host;
-        ActiveHelo = preferred ?? host.EmbarkedHelos[0];
         _heloOpt.Clear();
         int sel = 0;
-        for (int i = 0; i < host.EmbarkedHelos.Count; i++)
+
+        if (ActiveDeck != null)
         {
-            _heloOpt.AddItem(host.EmbarkedHelos[i].Name);
-            if (host.EmbarkedHelos[i] == ActiveHelo) sel = i;
+            var items = ActiveDeck.GetEmbarkedAircraft();
+            if (items.Count == 0) { Close(); return; }
+            _activeDeckKey = items[0].Key;
+            ActiveHelo = items[0].Helo;
+            for (int i = 0; i < items.Count; i++)
+            {
+                _heloOpt.AddItem(items[i].Label);
+                if (preferred != null && items[i].Helo == preferred)
+                {
+                    sel = i;
+                    _activeDeckKey = items[i].Key;
+                    ActiveHelo = items[i].Helo;
+                }
+            }
         }
+        else
+        {
+            _activeDeckKey = null;
+            ActiveHelo = preferred ?? host.EmbarkedHelos[0];
+            for (int i = 0; i < host.EmbarkedHelos.Count; i++)
+            {
+                _heloOpt.AddItem(host.EmbarkedHelos[i].Name);
+                if (host.EmbarkedHelos[i] == ActiveHelo) sel = i;
+            }
+        }
+
         _heloOpt.Selected = sel;
         Visible = true;
         Refresh();
@@ -218,7 +281,7 @@ public partial class AircraftControlWindow : PanelContainer
     public override void _Process(double delta)
     {
         if (!Visible) return;
-        if (HostShip == null || !IsInstanceValid(HostShip) || ActiveHelo == null || !IsInstanceValid(ActiveHelo))
+        if (HostShip == null || !IsInstanceValid(HostShip) || (ActiveDeck == null && (ActiveHelo == null || !IsInstanceValid(ActiveHelo))))
         {
             Close();
             return;
@@ -229,9 +292,55 @@ public partial class AircraftControlWindow : PanelContainer
 
     private void Refresh()
     {
-        if (HostShip == null || ActiveHelo == null) return;
-        var h = ActiveHelo;
+        if (HostShip == null) return;
         _titleLbl.Text = $"AIRCRAFT CONTROL · {HostShip.Name.ToString().ToUpper()}";
+
+        if (ActiveDeck != null)
+        {
+            var items = ActiveDeck.GetEmbarkedAircraft();
+            if (items.Count == 0) return;
+            FlightDeckAircraftInfo cur = items[0];
+            foreach (var it in items)
+                if (Equals(it.Key, _activeDeckKey)) { cur = it; break; }
+            ActiveHelo = cur.Helo;
+            ActiveTypeTag = cur.TypeTag;
+
+            _statusLbl.Text = cur.StatusText;
+            _statusLbl.AddThemeColorOverride("font_color", cur.IsDamaged ? S.Hostile : cur.IsAirborne ? S.HealthGood : S.RouteCyan);
+            _fuelLbl.Text = cur.FuelText;
+            _paxLbl.Text = cur.CrewOrLoadoutText;
+
+            var deckWind = FlightDeckWind.EvaluateForPlatform(HostShip, cur.TypeTag, cur.Helo?.Settings);
+            if (deckWind.InEnvelope)
+            {
+                _windWarnLbl.Text = $"SAFE {cur.TypeTag} ENVELOPE (±{deckWind.EnvelopeDeg:0}° BOW)";
+                _windWarnLbl.AddThemeColorOverride("font_color", S.HealthGood);
+            }
+            else
+            {
+                _windWarnLbl.Text = $"⚠ DANGER: REL WIND {deckWind.BowSideText} ({deckWind.RelSpeedKn:0} kn)\nOUTSIDE {cur.TypeTag} ±{deckWind.EnvelopeDeg:0}° ENVELOPE!";
+                _windWarnLbl.AddThemeColorOverride("font_color", S.Hostile);
+            }
+
+            _btnRollOut.Disabled = !cur.CanRollOut;
+            _btnLaunch.Disabled = !cur.CanLaunch;
+            _btnRecover.Disabled = !cur.CanRecover;
+            _btnRecover.AddThemeStyleboxOverride("normal", S.ButtonBox(deckWind.InEnvelope ? S.Friendly : S.Hostile, !deckWind.InEnvelope && cur.CanRecover));
+            _btnShutdown.Disabled = !cur.CanShutdownOrRepair;
+            _btnShutdown.Text = cur.IsDamaged ? "COMPLETE REPAIR" : "SHUTDOWN & STOW";
+
+            bool hasBuoys = cur.Helo != null && cur.Helo.IsAirborne && !cur.Helo.Crashed && cur.Helo.SonobuoysRemaining > 0;
+            _buoyLbl.Text = cur.Helo != null ? $"{cur.Helo.SonobuoysRemaining} LEFT" : "N/A";
+            _buoyLbl.AddThemeColorOverride("font_color", cur.Helo != null ? S.Friendly : S.TextMuted);
+            _btnBuoySingle.Disabled = _btnBuoyBarrier.Disabled = _btnBuoyBox.Disabled = !hasBuoys;
+            if (_btnSelectHelo != null) _btnSelectHelo.Disabled = cur.Helo == null;
+            return;
+        }
+
+        if (ActiveHelo == null) return;
+        ActiveTypeTag = "MH-60R";
+        _btnShutdown.Text = "SHUTDOWN & STOW";
+        var h = ActiveHelo;
         _statusLbl.Text = h.MissionStatus;
         _statusLbl.AddThemeColorOverride("font_color", h.Crashed || h.RecoveryWindDanger ? S.Hostile : h.State == HeloState.OnDeckReady ? S.HealthGood : S.RouteCyan);
         _fuelLbl.Text = h.FuelReadout;
@@ -278,8 +387,8 @@ public partial class AircraftControlWindow : PanelContainer
             DrawRect(rect, new Color(0.020f, 0.036f, 0.055f, 0.96f), true);
             DrawRect(rect, S.Divider, false, 1f);
 
-            if (_win.HostShip == null || _win.ActiveHelo == null) return;
-            var wind = FlightDeckWind.Evaluate(_win.HostShip, _win.ActiveHelo.Settings);
+            if (_win.HostShip == null) return;
+            var wind = FlightDeckWind.EvaluateForPlatform(_win.HostShip, _win.ActiveTypeTag, _win.ActiveHelo?.Settings);
             Font font = ThemeDB.FallbackFont;
 
             Vector2 c = new(rect.Size.X * 0.5f, rect.Size.Y * 0.41f);

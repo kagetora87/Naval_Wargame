@@ -870,8 +870,8 @@ public static class AirbaseSelfTest
         var fd = lhaSuite.FlightDeck;
         string f35Spot = "";
         bool f35Ok = fd != null && fd.TryReserveF35bRecoverySpot(out f35Spot, out _);
-        Check(fd != null && fd.Spots.Count == 9 && fd.Embarked.Count == 4 && f35Ok,
-            $"LHA-6 FlightDeck bound ({fd?.Spots.Count ?? 0} spots, {fd?.Embarked.Count ?? 0} embarked MV-22/MH-60R, F-35B hook={f35Spot})");
+        Check(fd != null && fd.Spots.Count == 9 && fd.Embarked.Count == 6 && f35Ok,
+            $"LHA-6 FlightDeck bound ({fd?.Spots.Count ?? 0} spots, {fd?.Embarked.Count ?? 0} embarked MV-22/F-35B/MH-60R, F-35B hook={f35Spot})");
 
         float minParkSpacing = float.MaxValue;
         bool wheelsFlush = true;
@@ -917,6 +917,35 @@ public static class AirbaseSelfTest
         Engine.TimeScale = prevScale;
         Check(recOk && inHangar && repairRaised,
             $"LHA-6 damaged aircraft elevator-to-hangar repair round-trip succeeded (final={osp1.State}, Y={osp1.LocalPos.Y:0.0} m)");
+
+        // 16. Verify F-35B STOVL: short expeditionary runway clearance, internal bay AIM-120D launch, rolling STO launch & sideways port-to-starboard VL landing
+        var f35Entry = fd.Embarked[2]; // VMFA-121 Lightning 1 (CAP)
+        var f35 = f35Entry.Lightning;
+        var f35Echo = ResourceLoader.Load<Sensors.Radar.RadarEchoSettings>("res://sensors/radar/echoes/f35b_echo.tres");
+        Check(f35 != null && f35.MinRunwayLengthM <= 300f && f35Echo != null && f35Echo.CrossSection <= 0.01f && f35.Aim120Ready == 4,
+            $"F-35B configured for VLO stealth & short airfields (RCS={f35Echo?.CrossSection:0.000} m^2, minRwy={f35?.MinRunwayLengthM:0} m, AIM-120D={f35?.Aim120Ready})");
+
+        Engine.TimeScale = 15.0;
+        fd.RequestLaunch(f35Entry);
+        await WaitGame(tree, 55.0);
+        bool f35Launched = f35Entry.State == Ships.LhaDeckSlotState.Airborne;
+        var dummyBandit = new Aircraft.Aircraft { Name = "Bandit_F35_Test", Side = 1, Position = f35.GlobalPosition + Vector3.Forward * 35000f + Vector3.Up * 3000f };
+        world.AddChild(dummyBandit);
+        var aim120 = f35.FireInternalAim120(dummyBandit);
+        bool bayFired = aim120 != null && f35.Aim120Ready == 3 && f35.BayDoors01 > 0.5f;
+        if (GodotObject.IsInstanceValid(aim120)) aim120.QueueFree();
+        if (GodotObject.IsInstanceValid(dummyBandit)) dummyBandit.QueueFree();
+
+        bool vlStarted = fd.RecoverAircraft(f35Entry);
+        bool startedPortSideways = vlStarted && f35Entry.State == Ships.LhaDeckSlotState.VlPortHoverSlideIn && f35Entry.LocalPos.X < -20f && Mathf.Abs(f35Entry.LocalYawRad) < 0.05f;
+        await WaitGame(tree, 65.0);
+        bool vlLandedAndStowed = f35Entry.State == Ships.LhaDeckSlotState.StowedOnDeck && Mathf.Abs(f35Entry.LocalPos.Y - 21.72f) < 0.15f;
+        Engine.TimeScale = prevScale;
+
+        Check(f35Launched && bayFired,
+            $"F-35B rolling STO tram-line takeoff & internal bay AIM-120D launch succeeded (launched={f35Launched}, bayFired={bayFired})");
+        Check(startedPortSideways && vlLandedAndStowed,
+            $"F-35B sideways port-to-starboard VL landing at stern & stowage succeeded (sideways={startedPortSideways}, final={f35Entry.State}, Y={f35Entry.LocalPos.Y:0.00} m)");
 
         Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "P";
         Weapons.Doctrine.BdaTracker.ClearAll();

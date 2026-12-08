@@ -1528,8 +1528,9 @@ public partial class OwnShipConsole : PanelContainer
             }
         }
 
-        _btnAircraft.Visible = sh.EmbarkedHelos.Count > 0;
-        _btnAircraft.Text = sh.EmbarkedHelos.Count > 0 ? $"AIRCRAFT ({sh.EmbarkedHelos.Count})" : "AIRCRAFT";
+        int embarkedCount = FlightDeckLocator.EmbarkedCountOn(sh);
+        _btnAircraft.Visible = embarkedCount > 0;
+        _btnAircraft.Text = embarkedCount > 0 ? $"AIRCRAFT ({embarkedCount})" : "AIRCRAFT";
         HullState state = sh.Damage?.State;
 
         _nameLbl.Text = sh.Record != null ? sh.DisplayName.ToUpperInvariant() : sh.Name;

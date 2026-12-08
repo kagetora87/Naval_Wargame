@@ -18,8 +18,12 @@ public enum LhaDeckSlotState
     QueuedForLaunch,
     TaxiingToSpot,
     WarmingUp,
+    OnSpotReady,
+    StoRollingTakeoff,
     Launching,
     Airborne,
+    VlPortHoverSlideIn,
+    VlVerticalDescent,
     RecoveringToSpot,
     TaxiingToStow,
     TaxiingToElevator,
@@ -37,11 +41,12 @@ public enum LhaDeckSlotState
 ///   - Enforces single-file taxi mutex, pairwise separation, up to 2 simultaneous warm-up &amp; back-to-back launches,
 ///     and automatic elevator-to-hangar (<c>Elevator_P/S</c> -&gt; <c>Hangar_Park_1..10</c>) repair routing for damaged returnees.
 /// </summary>
-public partial class LhaFlightDeckController : Node
+public partial class LhaFlightDeckController : Node, IFlightDeckController
 {
     /// <summary>Exact measured wheel-bottom offsets so tires sit flush on Z=20.0 flight deck and Z=10.5 hangar deck.</summary>
     public const float Mv22WheelDeckOffsetY = 2.45f;
     public const float Mh60rWheelDeckOffsetY = 0.00f;
+    public const float F35bWheelDeckOffsetY = 1.72f;
     public const int MaxConcurrentLaunches = 2;
     public const float WarmupDurationSec = 6.0f;
     public const float MinLaunchStaggerSec = 4.0f;
@@ -58,6 +63,7 @@ public partial class LhaFlightDeckController : Node
         public Node3D AircraftNode;
         public Helicopter Helo => AircraftNode as Helicopter;
         public Mv22Aircraft Osprey => AircraftNode as Mv22Aircraft;
+        public F35bAircraft Lightning => AircraftNode as F35bAircraft;
         public float WheelOffsetY;
         public float ClearanceRadiusM;
         public string StowSpotName;
@@ -65,11 +71,15 @@ public partial class LhaFlightDeckController : Node
         public string HangarBayName;
         public string AssignedElevator; // "P" or "S"
         public LhaDeckSlotState State = LhaDeckSlotState.StowedOnDeck;
+        public bool AutoLaunchWhenReady;
         public bool IsDamaged;
         public Vector3 LocalPos;
         public float LocalYawRad;
         public float Fold01 = 1f;
         public float RotorRpm01;
+        public float StovlDoors01;
+        public float NozzleDeg;
+        public float StoRollSpeed;
         public float StateTimer;
         public readonly Queue<Vector3> TaxiPath = new();
     }
@@ -85,10 +95,104 @@ public partial class LhaFlightDeckController : Node
     private readonly Dictionary<string, float> _elevatorSlide = new() { ["P"] = 0f, ["S"] = 0f };
     private DeckAircraftEntry _taxiMutexOwner;
     private float _launchStaggerCooldown;
+    private Vector3 _stoStartMidLocal = new(-9.5f, 20.0f, 60.0f);
+    private Vector3 _stoEndLocal = new(-9.5f, 20.0f, -128.5f);
 
-    private static readonly string[] Mv22LaunchSpots = { "Spot_7", "Spot_9", "Spot_5" };
-    private static readonly string[] Mh60LaunchSpots = { "Spot_2", "Spot_4", "Spot_6", "Spot_8" };
-    private static readonly string[] F35bRecoverySpots = { "Spot_7", "Spot_9" };
+    private static readonly string[] Mv22LaunchSpots = { "Spot_9", "Spot_7", "Spot_5" };
+    private static readonly string[] Mh60LaunchSpots = { "Spot_9", "Spot_8", "Spot_6", "Spot_4", "Spot_2" };
+    private static readonly string[] F35bRecoverySpots = { "Spot_9", "Spot_7" };
+
+    public int EmbarkedCount => Embarked.Count;
+
+    public IReadOnlyList<FlightDeckAircraftInfo> GetEmbarkedAircraft()
+    {
+        var list = new List<FlightDeckAircraftInfo>(Embarked.Count);
+        foreach (var e in Embarked)
+        {
+            string tag = e.Kind switch
+            {
+                LhaAircraftKind.F35bStovl => "F-35B",
+                LhaAircraftKind.Mv22b => "MV-22B",
+                _ => "MH-60R",
+            };
+            string status = e.State switch
+            {
+                LhaDeckSlotState.StowedOnDeck => $"STOWED ({e.StowSpotName})",
+                LhaDeckSlotState.QueuedForLaunch => e.AutoLaunchWhenReady ? "QUEUED FOR LAUNCH" : "QUEUED FOR ROLL OUT",
+                LhaDeckSlotState.TaxiingToSpot => e.Kind == LhaAircraftKind.F35bStovl ? "TAXIING TO STO TRAM LINE" : $"TAXIING TO {e.ActiveSpotName}",
+                LhaDeckSlotState.WarmingUp => e.Kind == LhaAircraftKind.F35bStovl ? $"STOVL WARM-UP ({e.NozzleDeg:0}°)" : $"WARMING UP ({e.ActiveSpotName})",
+                LhaDeckSlotState.OnSpotReady => e.Kind == LhaAircraftKind.F35bStovl ? "READY ON STO TRAM LINE" : $"READY ON {e.ActiveSpotName}",
+                LhaDeckSlotState.StoRollingTakeoff => $"STO ROLLING TAKEOFF ({e.StoRollSpeed * 1.94384f:0} kn)",
+                LhaDeckSlotState.Launching => "LAUNCHING",
+                LhaDeckSlotState.Airborne => e.Helo != null ? e.Helo.MissionStatus : (e.Lightning != null ? e.Lightning.MissionStatus : (e.Osprey != null ? e.Osprey.MissionStatus : "AIRBORNE")),
+                LhaDeckSlotState.VlPortHoverSlideIn => $"VL PORT SIDEWAYS SLIDE -> {e.ActiveSpotName}",
+                LhaDeckSlotState.VlVerticalDescent => $"VL VERTICAL TOUCHDOWN ({e.ActiveSpotName})",
+                LhaDeckSlotState.RecoveringToSpot => $"RECOVERING ({e.ActiveSpotName})",
+                LhaDeckSlotState.TaxiingToStow => $"TAXIING TO STOW ({e.StowSpotName})",
+                LhaDeckSlotState.TaxiingToElevator => $"DAMAGED · TAXIING TO ELEVATOR {e.AssignedElevator}",
+                LhaDeckSlotState.ElevatorDescending => $"ELEVATOR {e.AssignedElevator} DESCENDING TO HANGAR",
+                LhaDeckSlotState.InHangarRepair => $"IN HANGAR REPAIR ({e.HangarBayName ?? "BAY"})",
+                LhaDeckSlotState.ElevatorAscending => $"ELEVATOR {e.AssignedElevator} ASCENDING TO DECK",
+                _ => e.State.ToString(),
+            };
+            string fuel = e.Helo != null
+                ? e.Helo.FuelReadout
+                : (e.AircraftNode is Aircraft.Aircraft ac && ac.Fuel != null
+                    ? $"FUEL {ac.Fuel.TotalFuelKg:0} kg"
+                    : "FUEL 100%");
+            string crewOrLoadout = e.Kind switch
+            {
+                LhaAircraftKind.F35bStovl => e.Lightning?.Loadout?.PylonWeaponName ?? $"{e.Lightning?.Aim120Ready ?? 4}x AIM-120D",
+                LhaAircraftKind.Mv22b => "2 CREW · 24 PAX / EABO CARGO",
+                _ => e.Helo != null ? $"{e.Helo.Settings.CrewCount} CREW · ASW / ASuW" : "MH-60R",
+            };
+            bool canRollOut = e.State == LhaDeckSlotState.StowedOnDeck && !e.IsDamaged;
+            bool canLaunch = (e.State == LhaDeckSlotState.OnSpotReady || e.State == LhaDeckSlotState.StowedOnDeck) && !e.IsDamaged;
+            bool canRecover = e.State == LhaDeckSlotState.Airborne;
+            bool canStowOrRepair = e.State is LhaDeckSlotState.QueuedForLaunch or LhaDeckSlotState.OnSpotReady or LhaDeckSlotState.InHangarRepair;
+            list.Add(new FlightDeckAircraftInfo(
+                Key: e,
+                Label: $"[{tag}] {e.Callsign}",
+                TypeTag: tag,
+                StatusText: status,
+                FuelText: fuel,
+                CrewOrLoadoutText: crewOrLoadout,
+                CanRollOut: canRollOut,
+                CanLaunch: canLaunch,
+                CanRecover: canRecover,
+                CanShutdownOrRepair: canStowOrRepair,
+                IsAirborne: e.State == LhaDeckSlotState.Airborne,
+                IsDamaged: e.IsDamaged,
+                Helo: e.Helo,
+                AircraftNode: e.AircraftNode));
+        }
+        return list;
+    }
+
+    public bool OrderRollOutOrPrep(object key) => key is DeckAircraftEntry e && RequestRollOutAndPrep(e);
+    public bool OrderLaunch(object key) => key is DeckAircraftEntry e && RequestLaunch(e);
+    public bool OrderRecover(object key) => key is DeckAircraftEntry e && RecoverAircraft(e);
+
+    public bool OrderShutdownOrRepair(object key)
+    {
+        if (key is not DeckAircraftEntry e) return false;
+        if (e.State == LhaDeckSlotState.InHangarRepair)
+            return CompleteHangarRepair(e);
+        if (e.State == LhaDeckSlotState.QueuedForLaunch)
+        {
+            e.AutoLaunchWhenReady = false;
+            e.State = LhaDeckSlotState.StowedOnDeck;
+            return true;
+        }
+        if (e.State == LhaDeckSlotState.OnSpotReady)
+        {
+            e.AutoLaunchWhenReady = false;
+            e.StateTimer = 1.0f;
+            e.State = LhaDeckSlotState.RecoveringToSpot;
+            return true;
+        }
+        return false;
+    }
 
     public int ActiveLaunchCount
     {
@@ -96,7 +200,7 @@ public partial class LhaFlightDeckController : Node
         {
             int n = 0;
             foreach (var e in Embarked)
-                if (e.State is LhaDeckSlotState.TaxiingToSpot or LhaDeckSlotState.WarmingUp or LhaDeckSlotState.Launching)
+                if (e.State is LhaDeckSlotState.TaxiingToSpot or LhaDeckSlotState.WarmingUp or LhaDeckSlotState.OnSpotReady or LhaDeckSlotState.StoRollingTakeoff or LhaDeckSlotState.Launching)
                     n++;
             return n;
         }
@@ -134,19 +238,59 @@ public partial class LhaFlightDeckController : Node
         for (int i = 1; i <= 5; i++) AddIfFound(ParkSpots, $"Park_Street_{i}", 0f);
         for (int i = 1; i <= 4; i++) AddIfFound(ParkSpots, $"Park_Aft_S_{i}", Mathf.DegToRad(15f));
         for (int i = 1; i <= 10; i++) AddIfFound(HangarBays, $"Hangar_Park_{i}", 0f);
+        if (model.FindChild("Lane_STO_Start_Mid", true, false) is Node3D stoStart)
+            _stoStartMidLocal = (inv * stoStart.GlobalTransform).Origin;
+        if (model.FindChild("Lane_STO_End", true, false) is Node3D stoEnd)
+            _stoEndLocal = (inv * stoEnd.GlobalTransform).Origin;
     }
 
     private void EmbarkDefaultAirDetachment()
     {
         if (World == null || Ship == null) return;
 
-        // 2x MV-22B Ospreys stowed folded on starboard bow row (Park_Bow_S_1, Park_Bow_S_3 for generous clearance)
+        // 2x MV-22B Ospreys stowed folded on starboard bow row (Park_Bow_S_1, Park_Bow_S_3)
         SpawnEmbarkedMv22("VMM-263 Osprey 1", "Park_Bow_S_1");
         SpawnEmbarkedMv22("VMM-263 Osprey 2", "Park_Bow_S_3");
 
-        // 2x MH-60R Seahawks stowed folded along island street (Park_Street_1, Park_Street_3 for generous clearance)
+        // 2x F-35B Lightning II stowed on starboard bow row (Park_Bow_S_5, Park_Bow_S_7)
+        SpawnEmbarkedF35b("VMFA-121 Lightning 1", "Park_Bow_S_5", "res://aircraft/loadouts/f35b_cap.tres");
+        SpawnEmbarkedF35b("VMFA-121 Lightning 2", "Park_Bow_S_7", "res://aircraft/loadouts/f35b_maritime_strike.tres");
+
+        // 2x MH-60R Seahawks stowed folded along island street (Park_Street_1, Park_Street_3)
         SpawnEmbarkedMh60r("HSM-71 Seahawk 1", "Park_Street_1");
         SpawnEmbarkedMh60r("HSM-71 Seahawk 2", "Park_Street_3");
+    }
+
+    private void SpawnEmbarkedF35b(string callsign, string parkName, string loadoutPath)
+    {
+        var (pos, yaw) = GetParkPose(parkName, new Vector3(10.5f, 20.0f, -65f), Mathf.DegToRad(90f));
+        var f35 = new F35bAircraft
+        {
+            Name = callsign,
+            Side = Ship.Side,
+            DeckControlled = true,
+            LoadoutPath = loadoutPath,
+        };
+        World.AddChild(f35);
+
+        var entry = new DeckAircraftEntry
+        {
+            Callsign = callsign,
+            Kind = LhaAircraftKind.F35bStovl,
+            AircraftNode = f35,
+            WheelOffsetY = F35bWheelDeckOffsetY,
+            ClearanceRadiusM = 11.0f,
+            StowSpotName = parkName,
+            State = LhaDeckSlotState.StowedOnDeck,
+            LocalPos = pos with { Y = pos.Y + F35bWheelDeckOffsetY },
+            LocalYawRad = yaw,
+            Fold01 = 0f,
+            RotorRpm01 = 0f,
+            StovlDoors01 = 0f,
+            NozzleDeg = 0f,
+        };
+        Embarked.Add(entry);
+        ApplyEntryPose(entry);
     }
 
     private void SpawnEmbarkedMv22(string callsign, string parkName)
@@ -234,11 +378,32 @@ public partial class LhaFlightDeckController : Node
         return false;
     }
 
-    /// <summary>Queues an embarked MV-22B or MH-60R for launch (up to 2 concurrent active launch spots).</summary>
-    public bool RequestLaunch(DeckAircraftEntry entry)
+    /// <summary>Rolls out and warms up an embarked aircraft onto the furthest-out free spot, then holds ready (does NOT auto-launch).</summary>
+    public bool RequestRollOutAndPrep(DeckAircraftEntry entry)
     {
         if (entry == null || entry.IsDamaged) return false;
         if (entry.State != LhaDeckSlotState.StowedOnDeck) return false;
+        entry.AutoLaunchWhenReady = false;
+        entry.State = LhaDeckSlotState.QueuedForLaunch;
+        return true;
+    }
+
+    /// <summary>Launches an aircraft that is ready on spot, or queues rollout + warm-up + launch if stowed.</summary>
+    public bool RequestLaunch(DeckAircraftEntry entry)
+    {
+        if (entry == null || entry.IsDamaged) return false;
+        if (entry.State == LhaDeckSlotState.OnSpotReady)
+        {
+            entry.AutoLaunchWhenReady = true;
+            return true;
+        }
+        if (entry.State == LhaDeckSlotState.WarmingUp || entry.State == LhaDeckSlotState.TaxiingToSpot || entry.State == LhaDeckSlotState.QueuedForLaunch)
+        {
+            entry.AutoLaunchWhenReady = true;
+            return true;
+        }
+        if (entry.State != LhaDeckSlotState.StowedOnDeck) return false;
+        entry.AutoLaunchWhenReady = true;
         entry.State = LhaDeckSlotState.QueuedForLaunch;
         return true;
     }
@@ -250,9 +415,10 @@ public partial class LhaFlightDeckController : Node
         entry.IsDamaged = damaged;
         if (entry.Helo != null) entry.Helo.IsDamaged = damaged;
         if (entry.Osprey != null) entry.Osprey.IsDamaged = damaged;
+        if (entry.Lightning != null) entry.Lightning.IsDamaged = damaged;
     }
 
-    /// <summary>Recovers an airborne aircraft back onto an appropriate active spot (and routes to elevator->hangar if damaged).</summary>
+    /// <summary>Recovers an airborne aircraft back onto an appropriate active spot (F-35B uses sideways port-to-starboard VL at stern).</summary>
     public bool RecoverAircraft(DeckAircraftEntry entry)
     {
         if (entry == null || entry.State != LhaDeckSlotState.Airborne) return false;
@@ -261,6 +427,22 @@ public partial class LhaFlightDeckController : Node
 
         entry.ActiveSpotName = spot;
         var (sp, sy) = Spots[spot];
+        if (entry.Kind == LhaAircraftKind.F35bStovl)
+        {
+            // Authentic USMC F-35B VL: establish hover off the PORT side of the stern abreast Spot 7/9,
+            // nose pointing forward, then slide SIDEWAYS to starboard across the deck edge onto the pad!
+            var fs = entry.Lightning?.FighterSettings ?? F35bSettings.Load();
+            entry.LocalPos = new Vector3(fs.VlPortHoverOffsetX, sp.Y + fs.VlHoverHeightAboveDeck + entry.WheelOffsetY, sp.Z);
+            entry.LocalYawRad = 0f; // Nose parallel to ship bow!
+            entry.StovlDoors01 = 1f;
+            entry.NozzleDeg = fs.VlNozzleDeg;
+            entry.RotorRpm01 = 0.85f;
+            entry.State = LhaDeckSlotState.VlPortHoverSlideIn;
+            if (entry.Lightning != null) entry.Lightning.DeckControlled = true;
+            ApplyEntryPose(entry);
+            return true;
+        }
+
         entry.LocalPos = sp with { Y = sp.Y + entry.WheelOffsetY };
         entry.LocalYawRad = sy;
         entry.Fold01 = 0f;
@@ -282,6 +464,7 @@ public partial class LhaFlightDeckController : Node
         entry.IsDamaged = false;
         if (entry.Helo != null) entry.Helo.IsDamaged = false;
         if (entry.Osprey != null) entry.Osprey.IsDamaged = false;
+        if (entry.Lightning != null) entry.Lightning.IsDamaged = false;
         if (!string.IsNullOrEmpty(entry.HangarBayName))
         {
             _reservedHangars.Remove(entry.HangarBayName);
@@ -295,7 +478,12 @@ public partial class LhaFlightDeckController : Node
 
     private string ReserveFreeLaunchSpot(DeckAircraftEntry entry)
     {
-        string[] list = entry.Kind == LhaAircraftKind.Mv22b ? Mv22LaunchSpots : Mh60LaunchSpots;
+        string[] list = entry.Kind switch
+        {
+            LhaAircraftKind.Mv22b => Mv22LaunchSpots,
+            LhaAircraftKind.F35bStovl => F35bRecoverySpots,
+            _ => Mh60LaunchSpots,
+        };
         foreach (string s in list)
         {
             if (!_reservedSpots.ContainsKey(s) && Spots.ContainsKey(s))
@@ -365,7 +553,8 @@ public partial class LhaFlightDeckController : Node
                 if (string.IsNullOrEmpty(spot)) break;
                 e.ActiveSpotName = spot;
                 _taxiMutexOwner = e;
-                BuildDeckTaxiPath(e, Spots[spot].Pos);
+                Vector3 targetLaunchPos = e.Kind == LhaAircraftKind.F35bStovl ? _stoStartMidLocal : Spots[spot].Pos;
+                BuildDeckTaxiPath(e, targetLaunchPos);
                 e.State = LhaDeckSlotState.TaxiingToSpot;
                 break;
 
@@ -373,29 +562,115 @@ public partial class LhaFlightDeckController : Node
                 if (StepTaxi(e, dt))
                 {
                     if (_taxiMutexOwner == e) _taxiMutexOwner = null;
-                    e.LocalYawRad = Spots[e.ActiveSpotName].YawRad;
+                    e.LocalYawRad = e.Kind == LhaAircraftKind.F35bStovl ? 0f : Spots[e.ActiveSpotName].YawRad;
                     e.State = LhaDeckSlotState.WarmingUp;
                     e.StateTimer = WarmupDurationSec;
                 }
                 break;
 
             case LhaDeckSlotState.WarmingUp:
+                if (e.Kind == LhaAircraftKind.F35bStovl)
+                {
+                    var fs = e.Lightning?.FighterSettings ?? F35bSettings.Load();
+                    e.StovlDoors01 = Mathf.MoveToward(e.StovlDoors01, 1f, dt * 0.55f);
+                    e.NozzleDeg = Mathf.MoveToward(e.NozzleDeg, fs.StoNozzleDeg, dt * 25f);
+                    e.RotorRpm01 = Mathf.MoveToward(e.RotorRpm01, 1f, dt * 0.45f);
+                    e.StateTimer -= dt;
+                    if (e.StateTimer <= 0f && e.StovlDoors01 >= 0.98f)
+                        e.State = LhaDeckSlotState.OnSpotReady;
+                    break;
+                }
                 e.Fold01 = Mathf.MoveToward(e.Fold01, 0f, dt * 0.45f);
                 e.RotorRpm01 = Mathf.MoveToward(e.RotorRpm01, 1f, dt * 0.35f);
                 e.StateTimer -= dt;
-                if (e.StateTimer <= 0f && e.Fold01 <= 0.02f && e.RotorRpm01 >= 0.98f && _launchStaggerCooldown <= 0f)
+                if (e.StateTimer <= 0f && e.Fold01 <= 0.02f && e.RotorRpm01 >= 0.98f)
+                    e.State = LhaDeckSlotState.OnSpotReady;
+                break;
+
+            case LhaDeckSlotState.OnSpotReady:
+                // Hold hot & ready on active spot until the player explicitly orders LAUNCH (or AutoLaunchWhenReady is true)
+                e.RotorRpm01 = 1f;
+                if (e.AutoLaunchWhenReady && _launchStaggerCooldown <= 0f)
                 {
                     _launchStaggerCooldown = MinLaunchStaggerSec;
+                    e.AutoLaunchWhenReady = false;
+                    if (e.Kind == LhaAircraftKind.F35bStovl)
+                    {
+                        e.StoRollSpeed = 4f;
+                        e.State = LhaDeckSlotState.StoRollingTakeoff;
+                    }
+                    else
+                    {
+                        e.State = LhaDeckSlotState.Launching;
+                        LaunchNow(e);
+                    }
+                }
+                break;
+
+            case LhaDeckSlotState.StoRollingTakeoff:
+            {
+                var fs = e.Lightning?.FighterSettings ?? F35bSettings.Load();
+                e.StoRollSpeed = Mathf.Min(e.StoRollSpeed + fs.StoRollAccel * dt, fs.StoLiftoffSpeed);
+                e.LocalPos = new Vector3(_stoEndLocal.X, _stoEndLocal.Y + e.WheelOffsetY, e.LocalPos.Z - e.StoRollSpeed * dt);
+                e.LocalYawRad = 0f;
+                e.RotorRpm01 = 1f;
+                if (e.LocalPos.Z <= _stoEndLocal.Z + 2f)
+                {
                     e.State = LhaDeckSlotState.Launching;
                     LaunchNow(e);
                 }
                 break;
+            }
+
+            case LhaDeckSlotState.VlPortHoverSlideIn:
+            {
+                // Sideways lateral slide from port off-deck hover onto Spot 7 / Spot 9 (nose stays pointed forward!)
+                var fs = e.Lightning?.FighterSettings ?? F35bSettings.Load();
+                var (sp, _) = Spots[e.ActiveSpotName];
+                e.LocalYawRad = 0f;
+                e.StovlDoors01 = 1f;
+                e.NozzleDeg = fs.VlNozzleDeg;
+                e.RotorRpm01 = 0.85f;
+                float nextX = Mathf.MoveToward(e.LocalPos.X, sp.X, fs.VlSlideSpeed * dt);
+                e.LocalPos = new Vector3(nextX, sp.Y + fs.VlHoverHeightAboveDeck + e.WheelOffsetY, sp.Z);
+                if (Mathf.Abs(nextX - sp.X) <= 0.12f)
+                    e.State = LhaDeckSlotState.VlVerticalDescent;
+                break;
+            }
+
+            case LhaDeckSlotState.VlVerticalDescent:
+            {
+                var fs = e.Lightning?.FighterSettings ?? F35bSettings.Load();
+                var (sp, _) = Spots[e.ActiveSpotName];
+                float targetY = sp.Y + e.WheelOffsetY;
+                float nextY = Mathf.MoveToward(e.LocalPos.Y, targetY, fs.VlDescentSpeed * dt);
+                e.LocalPos = new Vector3(sp.X, nextY, sp.Z);
+                e.LocalYawRad = 0f;
+                e.StovlDoors01 = 1f;
+                e.NozzleDeg = fs.VlNozzleDeg;
+                e.RotorRpm01 = 0.75f;
+                if (Mathf.Abs(nextY - targetY) <= 0.05f)
+                {
+                    e.StateTimer = 1.2f;
+                    e.State = LhaDeckSlotState.RecoveringToSpot;
+                }
+                break;
+            }
 
             case LhaDeckSlotState.RecoveringToSpot:
                 e.RotorRpm01 = Mathf.MoveToward(e.RotorRpm01, 0f, dt * 0.45f);
-                e.Fold01 = Mathf.MoveToward(e.Fold01, 1f, dt * 0.45f);
+                if (e.Kind == LhaAircraftKind.F35bStovl)
+                {
+                    e.StovlDoors01 = Mathf.MoveToward(e.StovlDoors01, 0f, dt * 0.65f);
+                    e.NozzleDeg = Mathf.MoveToward(e.NozzleDeg, 0f, dt * 45f);
+                    e.Fold01 = 1f; // F-35B has no wing fold; ready once STOVL doors close
+                }
+                else
+                {
+                    e.Fold01 = Mathf.MoveToward(e.Fold01, 1f, dt * 0.45f);
+                }
                 e.StateTimer -= dt;
-                if (e.StateTimer <= 0f && e.Fold01 >= 0.95f)
+                if (e.StateTimer <= 0f && e.Fold01 >= 0.95f && e.StovlDoors01 <= 0.05f)
                 {
                     if (e.IsDamaged)
                     {
@@ -492,6 +767,8 @@ public partial class LhaFlightDeckController : Node
             e.Helo.ReleaseFromExternalDeckLaunch();
         else if (e.Osprey != null)
             e.Osprey.ReleaseFromDeckLaunch(Ship.CurrentHeadingDeg);
+        else if (e.Lightning != null)
+            e.Lightning.ReleaseFromStoLiftoff(Ship.CurrentHeadingDeg, e.StoRollSpeed);
     }
 
     private void ReleaseActiveSpot(DeckAircraftEntry e)
@@ -559,5 +836,7 @@ public partial class LhaFlightDeckController : Node
             e.Helo.SetExternalDeckPose(e.LocalPos, e.LocalYawRad, e.Fold01, e.RotorRpm01);
         else if (e.Osprey != null)
             e.Osprey.SetDeckPose(Ship, e.LocalPos, e.LocalYawRad, e.RotorRpm01, nacelleTilt01: e.Fold01 > 0.2f ? 1f : 0f, fold01: e.Fold01);
+        else if (e.Lightning != null)
+            e.Lightning.SetDeckStovlPose(Ship, e.LocalPos, e.LocalYawRad, e.StovlDoors01, e.NozzleDeg, e.RotorRpm01, gearDown: true);
     }
 }

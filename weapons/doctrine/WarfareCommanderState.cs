@@ -766,7 +766,9 @@ public sealed class WarfareCommanderState
     public bool CanAutoEngageSurfaceTrack(RadarTrack t)
     {
         if (t == null || !t.Live || t.Category != TrackCategory.Surface) return false;
-        if (t.Echo?.Body is Ship sh && (!GodotObject.IsInstanceValid(sh) || sh.Sunk || sh.Side == Side)) return false;
+        // Never auto-engage stationary non-vessel maritime landmarks (offshore oil platforms, buoys, lighthouses)
+        if (t.Echo?.Body is not Ship sh) return false;
+        if (!GodotObject.IsInstanceValid(sh) || sh.Sunk || sh.Side == Side) return false;
         if (!BdaTracker.IsTargetStillThreat(Side, t)) return false;
 
         var (tier, isFriendly, hostileAct, forceAuth) = ClassifyAirTrack(t);
