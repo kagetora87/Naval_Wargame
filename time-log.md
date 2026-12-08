@@ -269,3 +269,11 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-08 | Model Type 056A Jiangdao II | PC round jd3 (bake 4.3 min + texgen fix, captures, FPS) | 20 |
 | 2026-12-08 | Model Type 056A Jiangdao II | Workflow write-up, build.sh texgen-hash fix, report | 12 |
 | 2026-12-08 | Model Type 056A Jiangdao II | Mount paint matched to host ship (ModelRig runtime retone), PC on/off captures on 5 ships + mounts | 35 |
+| 2026-12-08 | Model CCG Shucha II cutter | Refs (12), web check, Fable spec, beam decision card | 12 |
+| 2026-12-08 | Model CCG Shucha II cutter | Blender build (hull, superstructure, fittings, shutter, monitors), CJK livery masks, textures, cloud preview, capture/FPS modes | 23 |
+| 2026-12-08 | Model CCG Shucha II cutter | PC round sh1 (full bake 5.9 min, import, 17 captures) + staging | 19 |
+| 2026-12-08 | Model CCG Shucha II cutter | Critic round 1 (Fable, close) + fixes (plating, deck green, bridge panes, funnel top, crest, lifeboats, rails, lettering, helipad) | 13 |
+| 2026-12-08 | Model CCG Shucha II cutter | PC round sh2 (bake 4.4 min, import 7.6 min, captures) | 25 |
+| 2026-12-08 | Model CCG Shucha II cutter | Critic round 2 (Fable, close) + fixes (bridge sign, glass, lifeboat colour, port RHIB, slope material) | 8 |
+| 2026-12-08 | Model CCG Shucha II cutter | PC round sh3 (bake, captures, FPS) + sign/roof-lip fix + sh4 check | 30 |
+| 2026-12-08 | Model CCG Shucha II cutter | Workflow write-up, time log, report | 10 |
