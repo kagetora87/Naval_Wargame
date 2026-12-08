@@ -8,7 +8,7 @@ import math
 import numpy as np
 import bpy
 from mathutils import Vector, Matrix
-from lhalib import (Part, empty, fine, rail, rotm, round_rect, hull_hb, ELEV_S_Y, ELEV_P_Y, ELEV_X0, ELEV_X1, Z_FD, HANGAR_Z)
+from lhalib import (Part, empty, fine, rail, rotm, round_rect, hull_hb, ELEV_S_Y, ELEV_P_Y, ELEV_X0, ELEV_X1, Z_FD, HANGAR_Z, Z_FAN, Z_GAL)
 
 ROOT = bpy.data.objects["LHA"]
 # RAM, ESSM, Phalanx and Mk 38 are swappable mount modules (tools/blender/mounts, docs/workflows/mount-modules.md):
@@ -58,8 +58,8 @@ socket("ESSM_Fwd", (13.5, 22.66, 24.0), "essm", yaw=0, parent=ROOT)
 socket("CIWS_Fwd", (10.6, 5.2, 33.75), "ciws", yaw=0, parent=ROOT)
 # ---- stern (lha_stern_spec 2): ESSM on the gallery balcony plinth, RAM on the port-quarter sponson, CIWS at the
 # starboard bulwark notch of the open fantail, Mk 38s on the fantail
-socket("ESSM_Aft", (0.0, -126.8, 17.4), "essm", yaw=180, parent=ROOT)       # on the balcony bump: clear of the deck overhang at any train/elevation
-socket("RAM_Aft", (-14.5, -125.65, 17.1), "ram", yaw=-90, parent=ROOT)   # RAM module swing 2.14 m: aft bulwark 2.17 m, deck lip clear
+socket("ESSM_Aft", (0.0, -126.8, Z_GAL), "essm", yaw=180, parent=ROOT)       # on the balcony bump: clear of the deck overhang at any train/elevation
+socket("RAM_Aft", (-14.5, -125.65, Z_GAL), "ram", yaw=-90, parent=ROOT)   # RAM module swing 2.14 m: aft bulwark 2.17 m, deck lip clear
 socket("CIWS_Aft", (11.8, -127.2, 14.0), "ciws", yaw=135, parent=ROOT)
 socket("Mk38_Aft_C", (0.0, -127.2, 14.0), "mk38", yaw=180, parent=ROOT)
 socket("Mk38_Aft_S", (6.0, -127.6, 14.0), "mk38", yaw=145, parent=ROOT)
@@ -71,7 +71,7 @@ pp.build(parent=ROOT)
 socket("Mk38_Fwd_P", (-20.0, 96.0, 18.55), "mk38", yaw=-85, parent=ROOT)
 # twin .50 cal mounts on catwalk platforms (built facing the bow; StowYaw turns them outboard)
 for i, (x, y, z) in enumerate(((-19.1, 116.0, 18.55), (19.1, 116.0, 18.55), (-19.1, 40.0, 18.55), (19.1, 70.0, 18.55),
-                               (-19.1, -76.0, 18.55), (19.1, -100.0, 18.55), (-5.0, -124.6, 17.1))):
+                               (-19.1, -76.0, 18.55), (19.1, -100.0, 18.55), (-5.0, -124.6, Z_GAL))):
     mg("MG_%d" % (i + 1), (x, y, z))
 
 
@@ -260,7 +260,7 @@ for k in range(6):
 mo.lathe([(0.35, -0.06), (0.35, 0.06), (0.22, 0.06), (0.22, -0.06)], (-2.5, -128.45, 14.9), "M_Orange" if False else "M_Red", seg=14, axis='Y')
 fine(mo.build(parent=ROOT))
 fr = Part("Fantail_Rails")
-ZF, ZG = 14.0, 17.1
+ZF, ZG = Z_FAN, Z_GAL
 for x0, x1 in ((-12.9, -10.6), (-5.1, 5.1)):
     rail(fr, [(x0 + 0.06, -128.4, ZF), (x1 - 0.06, -128.4, ZF)], h=1.05, spacing=1.2)
 rail(fr, [(10.4, -129.0, ZF), (13.1, -129.0, ZF)], h=0.9, spacing=1.0)            # CIWS notch

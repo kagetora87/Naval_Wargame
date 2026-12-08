@@ -10,7 +10,7 @@ LIMITS = {   # name: (train_min, train_max, elev_min, elev_max, stow_yaw) = ship
     "ESSM_Fwd": (-140, 140, -5, 85, 0),
     "CIWS_Fwd": (-150, 150, -20, 80, 0),
     "ESSM_Aft": (-80, 80, -5, 80, 0),
-    "RAM_Aft": (-135, 135, -10, 80, 0),
+    "RAM_Aft": (-120, 120, -10, 80, 0),
     "CIWS_Aft": (-65, 65, -10, 80, 0),
     "Mk38_Aft_C": (-85, 85, 0, 40, 0),
     "Mk38_Aft_S": (-55, 55, 0, 40, 0),

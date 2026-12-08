@@ -158,8 +158,8 @@ for s in (-1, 1):
 fs.build(parent=ROOT)
 
 # ---- stern (lha_stern_spec.md): a staircase under the trimmed flight deck (Y -123.5): stern bulkhead at Y -123
-# (the hull cut face, post.py), upper gallery balcony Z 17.1 carrying the aft ESSM, fantail Z 14.0 open to the sky
-# at its starboard end (aft CIWS), port-quarter RAM sponson Z 17.1 on two lightened plate knees, starboard quarter
+# (the hull cut face, post.py), upper gallery balcony Z 17.0 carrying the aft ESSM, fantail Z 14.0 open to the sky
+# at its starboard end (aft CIWS), port-quarter RAM sponson Z 17.0 on two lightened plate knees, starboard quarter
 # sponson Z 17.0 on tube struts. Nothing is open into the hull: the old two-storey hollow box is gone.
 st = Part("Stern_Galleries")
 YT = -126.5
@@ -196,7 +196,7 @@ st.box((11.75, -128.75, ZF - 0.15), (2.7, 0.6, 0.3), "M_Hull")                 #
 st.box((0.0, -128.7, 13.25), (10.2, 0.4, 0.3), "M_Hull")                     # centre ledge under the rail opening
 for k in range(11):
     st.box((-5.0 + k, -128.62, 13.0), (0.08, 0.3, 0.3), "M_Hull")
-# upper gallery balcony (Z 17.1): port part 2.5 m deep, centre/starboard part 4 m deep; knees underneath
+# upper gallery balcony (Z 17.0; the aft ESSM module stands straight on it, box tops just under the deck edge): port part 2.5 m deep, centre/starboard part 4 m deep; knees underneath
 ESSM_C, BUMP_R = (0.0, -126.8), 1.25          # aft ESSM sits on a rounded bump of the balcony, clear of the deck overhang
 _a0 = math.asin((-127.0 - ESSM_C[1]) / BUMP_R)   # angle where the bump meets the straight edge at Y -127
 bump = [(ESSM_C[0] + BUMP_R * math.cos(t), ESSM_C[1] + BUMP_R * math.sin(t)) for t in np.linspace(_a0, -math.pi - _a0, 17)]
@@ -210,12 +210,11 @@ for x in (-6.0, -2.2, 1.8, 5.6):              # clear of the doors and lockers b
     yo = -125.3 if x < -3.6 else -126.8
     st.rings([[(x - 0.06, YB, ZG - 0.35), (x - 0.06, yo, ZG - 0.35), (x - 0.06, YB, ZG - 2.2)],
               [(x + 0.06, YB, ZG - 0.35), (x + 0.06, yo, ZG - 0.35), (x + 0.06, YB, ZG - 2.2)]], "M_Hull")
-st.lathe([(1.0, -0.02), (1.0, 0.3), (0.0, 0.3)], (ESSM_C[0], ESSM_C[1], ZG), "M_Hull", seg=24)   # ESSM plinth (module flange r 0.95)
 st.box((7.6, (YB - 124.0) / 2, ZG - 0.175), (1.0, YB + 124.0 + 0.02, 0.35), "M_Hull")   # ladder landing, starboard end
 # equipment house on the port end of the gallery (joins the RAM sponson)
 st.box((-8.65, -124.5, ZG + 1.15), (3.3, 3.0, 2.3), "M_Super", bevel=0.12)
 st.box((-8.65, -126.02, ZG + 1.2), (2.4, 0.06, 1.6), "M_FitDark")
-# port-quarter RAM sponson (Z 17.1): 10.2 x 5 m, overhangs the side shell 5 m; plate knees (post.py cuts the holes)
+# port-quarter RAM sponson (Z 17.0): 10.2 x 5 m, overhangs the side shell 5 m; plate knees (post.py cuts the holes)
 ram_poly = round_rect(-20.5, -10.3, -128.0, YB + 0.02, 0.5)
 slab(ram_poly, ZG - 0.35, ZG)
 st.rings([[(x, -128.0 + 0.3, ZG - 1.2) for x in (-20.2, -15.9)] + [(-15.9, -128.0 + 0.3, ZG - 0.35), (-20.2, -128.0 + 0.3, ZG - 0.35)],

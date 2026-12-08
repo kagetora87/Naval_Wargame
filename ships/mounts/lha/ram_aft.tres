@@ -6,8 +6,8 @@
 script = ExtResource("1")
 DisplayName = "LHA · Aft RAM launcher (Mk 49)"
 MountName = "RAM_Aft"
-TrainMin = -135.0
-TrainMax = 135.0
+TrainMin = -120.0
+TrainMax = 120.0
 StowYaw = 0.0
 TrainSpeed = 60.0
 ElevMin = -10.0
