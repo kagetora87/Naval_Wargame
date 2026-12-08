@@ -496,3 +496,20 @@ def a_side_end(z):
     for _ in range(16):
         y = yf - (wall_x(y, z) - A_CX) * T40
     return wall_x(y, z), y
+
+# funnel: one continuous truncated pyramid from the well deck to the lip (critic 1, ref4/8/12); black paint above FUN_BLACK
+FUN_TOP, FUN_BLACK, FUN_Z0 = 13.8, 10.6, WELL_DECK - 0.05
+FUN_B, FUN_T = (-8.6, 0.25, 3.1), (-5.9, -0.6, 1.9)     # (y aft, y fwd, half width) at base / lip
+
+
+def funnel_rect(z):
+    t = (z - FUN_Z0) / (FUN_TOP - FUN_Z0)
+    return tuple(a + (b - a) * t for a, b in zip(FUN_B, FUN_T))
+
+
+def funnel_normals():
+    """outward normals (side +x, aft -y, front +y) of the funnel faces"""
+    H = FUN_TOP - FUN_Z0
+    from mathutils import Vector as V
+    return (V((H, 0, FUN_B[2] - FUN_T[2])).normalized(), V((0, -H, FUN_T[0] - FUN_B[0])).normalized(),
+            V((0, H, FUN_B[1] - FUN_T[1])).normalized())

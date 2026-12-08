@@ -103,6 +103,8 @@ def aft_rule(f, cur):
         return "M_BayWall" if abs(n.z) < 0.7 else ("M_Interior" if n.z < 0 else "M_DeckLight")
     if n.y > 0.9 and abs(c.y - B["y1"]) < 0.05 and abs(c.x) < B["x1"] + 0.05 and c.z < B["z1"]:
         return "M_BayWall"
+    if n.y < -0.9 and abs(c.y - BULKHEAD) < 0.06:
+        return "M_Bulkhead"                                   # aft bulkhead painted darker than the hull (critic 1, ref1/3/5)
     return block_rule(f, cur)
 
 

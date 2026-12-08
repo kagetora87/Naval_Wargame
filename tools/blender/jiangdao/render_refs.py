@@ -46,6 +46,10 @@ SHOTS = {
     "ref7_stern": ((0.0, -120.0, 22.0), (0.0, -30.0, 3.0), 60),
     "ref12_port_quarter": ((-130.0, -140.0, 45.0), (0.0, -2.0, 3.0), 50),
     "ref3_aft_closeup": ((28.0, -52.0, 22.0), (0.0, -24.0, 7.0), 35),
+    # close checks (critic 1): bow knuckle under the bridge, funnel, aft fins
+    "near_bridge_stbd": ((22.0, 48.0, 13.0), (3.0, 20.0, 5.0), 35),
+    "near_funnel": ((26.0, 8.0, 16.0), (0.0, -3.5, 10.0), 35),
+    "near_aft_fin": ((16.0, -42.0, 11.0), (4.0, -24.0, 6.5), 35),
 }
 # orthographic: starboard profile and plan (bow up)
 ORTHO = {

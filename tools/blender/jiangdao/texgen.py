@@ -76,6 +76,17 @@ def orm(rough, metal=0.0, ao=None):
     H, W = rough.shape
     return np.stack([np.ones((H, W)) if ao is None else ao, rough, np.full((H, W), metal) if np.isscalar(metal) else metal], -1)
 
+
+def dents(u, v, cw, ch, warp, amp=1.0, seed=0):
+    """Oil-canning: one shallow bowl per plate cell between frames/longitudinals (cw x ch metres), random depth,
+    domain-warped so the grid does not read. Returns height in normal_from_height units (~1 = 4-5 deg max slope at 70 px/m)."""
+    r = np.random.default_rng(seed)
+    uu = u / cw + (warp - 0.5) * 0.35; vv = v / ch + (warp - 0.5) * 0.25
+    iu = np.floor(uu).astype(int); iv = np.floor(vv).astype(int)
+    fu = uu - iu; fv = vv - iv
+    depth = r.uniform(0.35, 1.3, 8192)[(iu * 131 + iv * 17) % 8192]
+    return -amp * depth * (np.sin(fu * math.pi) * np.sin(fv * math.pi)) ** 0.8
+
 # ------------------------------------------------------------------ text masks rendered by Blender
 def text_mask(txt, size_px, font_scale=1.0):
     sc = bpy.data.scenes.new("txt")
@@ -142,7 +153,7 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
     blot = fbm((N, N), (3, 3), 5)
     # per-plate tint
     pid = (np.floor(xx / 3.6) + np.floor(yy / 2.4) * 2).astype(int)
-    tint = np.clip(rng.normal(0, 0.016, 64), -0.028, 0.028)[pid % 64]      # critic 1: plates read as tiles
+    tint = np.clip(rng.normal(0, 0.024, 64), -0.04, 0.04)[pid % 64]      # critic 1: plates read as tiles
     alb = np.ones((N, N, 3)) * srgb(base_rgb)
     alb *= (1 + (blot - 0.5) * 0.13 + tint)[..., None]        # critic 1: mid-scale tone that survives RTS range
     # faint vertical streaks (weather), mostly downward
@@ -154,7 +165,9 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
         sm = np.maximum(line_mask(xx, 3.6, 2.0, ppu), line_mask(yy, 2.4, 2.0, ppu))
         h -= sm * 0.1                                      # shallow weld groove (raised seams caught the light)
         # dishing between frames ("hungry horse"), very low amplitude
-        h += (np.cos(xx / 0.6 * math.pi) * 0.5 + 0.5) * 0.05
+        dn = dents(xx, yy, 1.2, 0.8, fbm((N, N), (6, 6), 3), amp=ppu / 70, seed=7)   # critic 1 (jd1): read flat; refs show strong oil-canning
+        h += dn
+        alb *= (1 + dn * 0.03 / (ppu / 70))[..., None]
         alb *= (1 - sm * 0.035)[..., None]
     # orange-peel fine grain
     h += fbm((N, N), (64, 64), 2) * 0.06
@@ -170,6 +183,7 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
 # Type 056A colours (spec 7): cool light grey, kept under the in-game clip point (~160-165 sRGB sunlit)
 HULL = (150, 154, 157)
 paint_set("paint", HULL)
+paint_set("bulkhead", (112, 116, 120), N=512, seams=False)   # aft bulkhead a shade darker (critic 1, ref3)
 paint_set("paintfit", (144, 150, 154), N=512, tile=2.4, seams=False)
 paint_set("radome", (188, 190, 188), N=512, tile=4.0, seams=False, rough0=0.4)
 paint_set("array", (186, 189, 187), N=512, tile=1.6, seams=False, rough0=0.36)   # critic 2: distinctly lighter off-white panel   # a shade lighter, smoother than the wall
@@ -332,10 +346,12 @@ def side(starboard):
     # strakes 2.4 m high, plates 6 m long; shallow weld grooves; dishing between 0.6 m frames (spec 7, refs show it strongly)
     sm = np.maximum(line_mask(y, 6.0, 1.2, ppu_u), line_mask(z - 0.6, 2.4, 1.2, ppu_v) * (z > BOOT + 0.2))
     dish = (np.cos(y / 0.6 * math.pi) * 0.5 + 0.5) * (np.cos((z - 0.6) / 2.4 * math.pi * 2) * 0.5 + 0.5)
-    h = -sm * 0.1 + dish * 0.09 * (z > BOOT + 0.2) + (fbm((H, W), (6, 60), 3) - 0.5) * 0.08
+    dn = dents(y, z - 0.6, 1.2, 0.8, fbm((H, W), (6, 60), 3), amp=1.0, seed=11 + int(starboard)) * (z > BOOT + 0.2)
+    h = -sm * 0.1 + dn + (fbm((H, W), (6, 60), 3) - 0.5) * 0.08       # critic 1 (jd1): oil-canning was invisible (slope < 1 deg)
+    alb *= (1 + dn * 0.03)[..., None]
     alb *= (1 - sm * 0.035)[..., None]
     pid = (np.floor(y / 6.0) * 13 + np.floor((z - 0.6) / 2.4)).astype(int)
-    alb *= (1 + np.clip(rng.normal(0, 0.014, 4096), -0.028, 0.028)[pid % 4096])[..., None]
+    alb *= (1 + np.clip(rng.normal(0, 0.022, 4096), -0.04, 0.04)[pid % 4096])[..., None]
     rec = np.zeros((H, W)); wet = np.zeros((H, W))
     drip = fbm((H, W), (8, 400), 3)
     for yc in (-40.0, -32.0, -25.0, -14.0, -6.0, 4.0, 11.0, 30.0, 36.0):                  # scuppers with faint weeps
@@ -417,7 +433,8 @@ vv, uu = np.mgrid[0:N, 0:N] / N
 sl = (vv * 6) % 1.0
 h = np.where(sl < 0.75, sl / 0.75, (1 - sl) / 0.25)
 alb = np.ones((N, N, 3)) * srgb((104, 110, 114)) * (0.62 + 0.5 * h)[..., None]   # grilles in the wall paint, shadowed slots
-save("louvre_albedo", alb); save("louvre_normal", normal_from_height(h, 6.0), srgb=False); save("louvre_orm", orm(np.full((N, N), 0.6), 0.3), srgb=False)
+save("louvre_albedo", alb); save("louvredark_albedo", np.ones((N, N, 3)) * srgb((30, 30, 32)) * (0.55 + 0.6 * h)[..., None])   # critic 1: funnel-top louvres are black-on-black (ref4)
+save("louvre_normal", normal_from_height(h, 6.0), srgb=False); save("louvre_orm", orm(np.full((N, N), 0.6), 0.3), srgb=False)
 N = 256
 grid = np.maximum(line_mask(np.mgrid[0:N, 0:N][1] / N, 1 / 8, 3.0, N), line_mask(np.mgrid[0:N, 0:N][0] / N, 1 / 8, 3.0, N))
 save("net_albedo", np.ones((N, N, 3)) * srgb((140, 144, 146)), alpha=grid)

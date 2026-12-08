@@ -16,7 +16,7 @@ from mountlib import socket
 
 ROOT = bpy.data.objects["Jiangdao"]
 T8 = math.tan(math.radians(8))
-FUN_TOP = 13.8
+from jdlib import FUN_TOP
 
 
 def door(part, c, n, w=0.7, h=1.9, m="M_Fit"):
@@ -105,11 +105,11 @@ def navradar(name, base, bar_len=1.8, post=0.5):
     fine(q.build(parent=rot, pivot=Vector(base) + Vector((0, 0, post + 0.24))))
 
 
-# ================================================================== pilothouse glazing (spec 5): band Z 8.65 .. 9.62
+# ================================================================== pilothouse glazing (spec 5): band Z 8.25 .. 9.62 (critic 1: taller panes, ref10)
 PB = [(-3.9, 14.5), (3.9, 14.5), (3.4, 19.5), (2.2, 22.2), (-2.2, 22.2), (-3.4, 19.5)]
 from jdlib import offset_poly
-ZG = 9.13
-band = offset_poly(PB, T8 * (8.65 - BRIDGE_DECK) + 0.14)
+ZG = 8.92
+band = offset_poly(PB, T8 * (8.25 - BRIDGE_DECK) + 0.14)
 gl = Part("Bridge_Glass")
 fr_ = Part("Bridge_Window_Frames")
 
@@ -127,18 +127,18 @@ def seg_windows(a, b, nwin, w, h, z=ZG):
     t = (b - a); L = t.length; t.normalize()
     n = Vector((t.y, -t.x, 0)).normalized()                          # outward for a CCW ring
     for k in range(nwin):
-        window(a.lerp(b, (k + 0.5) / nwin) + n * 0.004, n, min(w, L / nwin - 0.18), h)
+        window(a.lerp(b, (k + 0.5) / nwin) + n * 0.015, n, min(w, L / nwin - 0.18), h)
 
 
-seg_windows(band[3], band[4], 5, 0.9, 0.85)                           # front
-seg_windows(band[2], band[3], 1, 0.9, 0.85)                           # starboard corner facet
-seg_windows(band[4], band[5], 1, 0.9, 0.85)
+seg_windows(band[3], band[4], 5, 1.05, 1.18)                           # front
+seg_windows(band[2], band[3], 1, 1.05, 1.18)                           # starboard corner facet
+seg_windows(band[4], band[5], 1, 1.05, 1.18)
 for s in (-1, 1):                                                       # 2 on each side forward of the door
     a = band[2] if s > 0 else band[5]
     b = band[1] if s > 0 else band[0]
     aa = Vector(a); bb = Vector(b); d = (bb - aa).normalized()
     p0 = aa + d * 0.8; p1 = aa + d * 2.9
-    seg_windows(p0 if s > 0 else p1, p1 if s > 0 else p0, 2, 0.9, 0.85)
+    seg_windows(p0 if s > 0 else p1, p1 if s > 0 else p0, 2, 1.05, 1.18)
 gl.build(parent=ROOT)
 fine(fr_.build(parent=ROOT))
 
@@ -192,11 +192,12 @@ for s in (-1, 1):
               "M_Louvre" if k % 3 == 1 else "M_Fit")
     for k in range(4):
         y = -6.0 + k * 1.4; z = WELL_DECK + 1.3 + (k % 2) * 0.8
-        hx = 3.0 - (z - WELL_DECK) * 0.6 / 4.4
-        plate(wb, Vector((s * (hx + 0.004), y, z)), Vector((s * 4.4, 0, 0.6)).normalized(), sq(0.55, 0.5), 0.07,
+        from jdlib import funnel_rect, funnel_normals
+        hx = funnel_rect(z)[2]; _n = funnel_normals()[0]
+        plate(wb, Vector((s * (hx + 0.004), y, z)), Vector((s * _n.x, 0, _n.z)), sq(0.55, 0.5), 0.07,
               "M_Louvre" if k == 1 else "M_Fit")
-    wb.cyl((s * 2.75, -1.6, WELL_DECK), (s * 2.75, -1.6, WELL_DECK + 0.75), 0.13, "M_Red", seg=10)
-    wb.lathe([(0.13, 0), (0.08, 0.1), (0.0, 0.12)], (s * 2.75, -1.6, WELL_DECK + 0.75), "M_Red", seg=10)
+    wb.cyl((s * 2.0, 0.7, WELL_DECK), (s * 2.0, 0.7, WELL_DECK + 0.75), 0.13, "M_Red", seg=10)
+    wb.lathe([(0.13, 0), (0.08, 0.1), (0.0, 0.12)], (s * 2.0, 0.7, WELL_DECK + 0.75), "M_Red", seg=10)
     for k in range(3):
         z = A_BASE + 0.9 + k * 0.9
         y = a_front_y(z) + 0.004
@@ -286,7 +287,7 @@ for s in (-1, 1):
     for k in range(7):
         a = Vector((s * (0.8 + 0.4 * k), 7.9, YZ - 0.15))
         b = Vector((s * (1.4 + 0.25 * k), 2.0 - 0.3 * k, WELL_DECK + 1.2))
-        hl.cyl(a, b, 0.012, "M_Black", seg=3, cap0=False, cap1=False)
+        hl.cyl(a, b, 0.02, "M_Black", seg=4, cap0=False, cap1=False)   # critic 1: 12 mm lines aliased into beads
     hl.box((s * 2.3, 0.6, WELL_DECK + 0.6), (0.9, 1.5, 0.12), "M_Fit")
 fine(hl.build(parent=ROOT))
 navradar("NavRadar_P", (-2.4, 7.9, YZ + 0.03), 1.8, 0.35)
@@ -295,21 +296,22 @@ navradar("NavRadar_Aft", (0, -14.5, 12.0), 2.6, 0.4)
 
 # ================================================================== funnel: louvres, uptakes, emitters (spec 5)
 fl = Part("Funnel_Louvres")
+from jdlib import funnel_rect, funnel_normals
+nS, nA, nF = funnel_normals()
 for s in (-1, 1):
+    ns = Vector((s * nS.x, nS.y, nS.z))
     for k in range(2):
         for j in range(2):
-            y = -4.85 + k * 2.6; z = 11.45 + j * 1.25
-            hx = 2.38 - (z - 10.6) * 0.28 / 3.2
-            plate(fl, Vector((s * (hx + 0.004), y, z)), Vector((s * 3.2, 0, 0.28)).normalized(), sq(1.2, 0.9), 0.03, "M_LouvreDark")
-    plate(fl, Vector((s * (2.798 + 0.004), -3.4, 8.2)), Vector((s * 2.4, 0, 0.22)).normalized(), sq(0.6, 1.6), 0.03, "M_Louvre")
-na = Vector((0, -3.2, 0.25)).normalized()
+            y = -4.75 + k * 2.5; z = 11.45 + j * 1.25
+            hx = funnel_rect(z)[2]
+            plate(fl, Vector((s * (hx + 0.004), y, z)), ns, sq(1.2, 0.9), 0.03, "M_LouvreDark")
+    plate(fl, Vector((s * (funnel_rect(8.2)[2] + 0.004), -3.4, 8.2)), ns, sq(0.6, 1.6), 0.03, "M_Louvre")
 for x in (-0.6, 0.6):
-    plate(fl, Vector((x, -6.125 - 0.004, 12.2)), na, sq(1.1, 0.9), 0.02, "M_Portal")
-    plate(fl, Vector((x, -6.21 - 0.004, 11.1)), na, sq(1.1, 0.9), 0.03, "M_LouvreDark")
-nag = Vector((0, -2.2, 1.05)).normalized()
+    plate(fl, Vector((x, funnel_rect(12.2)[0] - 0.004, 12.2)), nA, sq(1.1, 0.9), 0.02, "M_Portal")
+    plate(fl, Vector((x, funnel_rect(11.1)[0] - 0.004, 11.1)), nA, sq(1.1, 0.9), 0.03, "M_LouvreDark")
 for k in range(4):
     x = -1.65 + k * 1.1
-    plate(fl, Vector((x, -6.92 - 0.004, 9.2)), nag, sq(0.85, 1.6), 0.03, "M_Louvre")
+    plate(fl, Vector((x, funnel_rect(9.2)[0] - 0.004, 9.2)), nA, sq(0.85, 1.6), 0.03, "M_Louvre")
 fl.build(parent=ROOT)
 up = Part("Funnel_Uptakes")
 for x in (-0.8, 0.8):
@@ -395,21 +397,28 @@ nb = Vector((0, -1, 0))
 BY = BULKHEAD - 0.004
 for x in (-0.65, 0.65):
     plate(bf, Vector((x, BY, 7.05)), nb, sq(1.15, 0.9), 0.03, "M_Glass")
-    plate(bf, Vector((x, BY, 7.6)), nb, sq(1.3, 0.12), 0.25, "M_Super")          # visor strip
+    plate(bf, Vector((x, BY, 7.6)), nb, sq(1.3, 0.12), 0.25, "M_Bulkhead")          # visor strip
     for cu, cv, fw, fh in ((0, 0.47, 1.25, 0.06), (0, -0.47, 1.25, 0.06), (0.6, 0, 0.06, 0.9), (-0.6, 0, 0.06, 0.9)):
-        plate(bf, Vector((x + cu, BY, 7.05 + cv)), nb, sq(fw, fh), 0.06, "M_Super")
+        plate(bf, Vector((x + cu, BY, 7.05 + cv)), nb, sq(fw, fh), 0.06, "M_Bulkhead")
 for s in (-1, 1):
     xc = s * (TDOOR["x0"] + TDOOR["x1"]) / 2; w = TDOOR["x1"] - TDOOR["x0"]
     for cu, cv, fw, fh in ((0, TDOOR["z1"] + 0.06, w + 0.24, 0.12), (w / 2 + 0.06, -0.0, 0.12, TDOOR["z1"] - TDOOR["z0"]),
                            (-w / 2 - 0.06, 0, 0.12, TDOOR["z1"] - TDOOR["z0"])):
-        plate(bf, Vector((xc + cu, BY, (TDOOR["z0"] + TDOOR["z1"]) / 2 + cv if cv == 0 else cv)), nb, sq(fw, fh), 0.1, "M_Super")
-    bf.box((s * 4.45, BY - 0.12, 7.9), (0.22, 0.22, 0.18), "M_LampRed")            # top-corner red lights
-    bf.box((s * 1.35, BY - 0.12, 6.4), (0.25, 0.2, 0.3), "M_LampRed")
+        plate(bf, Vector((xc + cu, BY, (TDOOR["z0"] + TDOOR["z1"]) / 2 + cv if cv == 0 else cv)), nb, sq(fw, fh), 0.1, "M_Bulkhead")
+    bf.box((s * 4.45, BY - 0.12, 7.9), (0.22, 0.22, 0.18), "M_Red", bevel=0.02)     # top-corner red alarm boxes (unlit, critic 1)
+    bf.box((s * 1.35, BY - 0.12, 6.4), (0.25, 0.2, 0.3), "M_Red", bevel=0.02)
+    bf.box((s * 1.6, BY - 0.12, 7.75), (0.3, 0.2, 0.25), "M_Red", bevel=0.02)       # hose boxes (ref3)
+    bf.box((s * 4.45, BY - 0.1, 5.75), (0.4, 0.16, 0.35), "M_Fit", bevel=0.03)
+    bf.box((s * 1.4, BY - 0.08, 6.9), (0.2, 0.12, 0.26), "M_Fit", bevel=0.02)      # junction boxes / sockets
+    bf.cyl((s * 1.25, BY, 5.95), (s * 1.25, BY, 7.6), 0.03, "M_Fit", seg=6)         # conduit
     bf.box((s * 1.35, BY - 0.1, 5.85), (0.35, 0.18, 0.45), "M_Fit", bevel=0.03)     # junction boxes
     bf.box((s * 4.45, BY - 0.1, 6.2), (0.3, 0.18, 0.5), "M_Fit", bevel=0.03)
     bf.cyl((s * 4.45, BY, 7.4), (s * 4.45, BY - 0.35, 7.4), 0.03, "M_Fit", seg=6)  # camera arm
     bf.box((s * 4.45, BY - 0.42, 7.35), (0.14, 0.22, 0.12), "M_Black")
 bf.box((0, BY - 0.06, 8.15), (5.8, 0.1, 0.12), "M_Metal")                         # cable tray
+bf.cyl((0.0, BY, 7.85), (0.0, BY - 0.32, 7.85), 0.05, "M_Fit", seg=8)                 # loudhailer horn on its arm (ref3)
+bf.cyl((0.0, BY - 0.32, 7.85), (0.0, BY - 0.36, 7.7), 0.04, "M_Fit", seg=8)
+bf.cyl((0.0, BY - 0.36, 7.68), (0.0, BY - 0.62, 7.6), 0.05, "M_Red", r1=0.16, seg=16, cap1=False)
 fine(bf.build(parent=ROOT))
 
 # light sill gear: floodlights, slatted light boxes, red horn (spec 6, block I)
@@ -460,15 +469,37 @@ for s, tag in ((-1, "P"), (1, "S")):
         tb.box((s * (B["x0"] + B["x1"]) / 2, y, B["z1"] - 0.1), (B["x1"] - B["x0"], 0.14, 0.2), "M_Interior")
     tl.box((s * 2.6, -19.0, B["z1"] - 0.05), (0.15, 1.6, 0.06), "M_HangarLight")
     tb.box((s * (B["x0"] + 0.3), -17.5, 6.2), (0.6, 0.5, 1.3), "M_Fit", bevel=0.04)        # control box, end wall
-    tb.cyl((s * (B["x0"] - 0.02), -18.5, 7.0), (s * (B["x0"] + 0.2), -18.5, 7.0), 0.35, "M_Red", seg=14)   # hose reel
+    # hose reel on a wall bracket (critic 1: was a bare red disc): flanged drum, wound hose, nozzle
+    hx0 = s * (B["x0"] + 0.02)
+    tb.box((hx0 + s * 0.04, -18.5, 7.0), (0.08, 0.5, 0.5), "M_Fit", bevel=0.02)
+    tb.cyl((hx0 + s * 0.08, -18.5, 7.0), (hx0 + s * 0.12, -18.5, 7.0), 0.36, "M_Red", seg=20)
+    tb.cyl((hx0 + s * 0.12, -18.5, 7.0), (hx0 + s * 0.30, -18.5, 7.0), 0.27, "M_Rubber", seg=20)
+    tb.cyl((hx0 + s * 0.30, -18.5, 7.0), (hx0 + s * 0.34, -18.5, 7.0), 0.36, "M_Red", seg=20)
+    tb.cyl((hx0 + s * 0.34, -18.5, 7.0), (hx0 + s * 0.40, -18.5, 7.0), 0.06, "M_Metal", seg=10)
+    tb.tube([Vector((hx0 + s * 0.2, -18.5, 6.73)), Vector((hx0 + s * 0.25, -18.2, 6.4)), Vector((hx0 + s * 0.25, -18.1, 6.1))], 0.035, "M_Rubber", seg=6)
     # fixed triple 324 mm tubes on a pedestal, pointing straight outboard; mouths 0.3 m inside the shell
     xi, xo = TUBE["x"] - 1.35, wall_x(TUBE["y"], TUBE["z"]) - 0.3
-    tt.cyl((s * TUBE["x"], TUBE["y"], B["z0"]), (s * TUBE["x"], TUBE["y"], 5.95), 0.35, "M_Fit", seg=16)
-    tt.box((s * TUBE["x"], TUBE["y"], 6.0), (1.0, 0.9, 0.12), "M_Fit")
+    # turntable base: bolted foot ring, pedestal, bearing ring, cradle plate with saddles (critic 1: was a bare post)
+    tt.lathe([(0.62, B["z0"]), (0.62, B["z0"] + 0.06), (0.4, B["z0"] + 0.08), (0.3, B["z0"] + 0.25), (0.3, 5.75),
+              (0.48, 5.78), (0.48, 5.9), (0.0, 5.9)], (s * TUBE["x"], TUBE["y"], 0), "M_Fit", seg=24)
+    for k in range(8):
+        a_ = k * math.pi / 4
+        tt.cyl((s * TUBE["x"] + 0.54 * math.cos(a_), TUBE["y"] + 0.54 * math.sin(a_), B["z0"] + 0.06),
+               (s * TUBE["x"] + 0.54 * math.cos(a_), TUBE["y"] + 0.54 * math.sin(a_), B["z0"] + 0.1), 0.03, "M_Metal", seg=6)
+    tt.box((s * TUBE["x"], TUBE["y"], 5.96), (1.5, 0.9, 0.12), "M_Fit", bevel=0.02)
+    for xs in (TUBE["x"] - 1.0, TUBE["x"] - 0.1, TUBE["x"] + 0.8):          # saddles under the lower pair
+        tt.box((s * xs, TUBE["y"], 6.12), (0.1, 0.86, 0.2), "M_Fit")
+    for xs in (xi + 0.12, xo - 0.15):                                         # tie frames round the three tubes
+        tt.box((s * xs, TUBE["y"], 6.5), (0.06, 0.92, 0.12), "M_Fit")
+        tt.box((s * xs, TUBE["y"], 6.96), (0.06, 0.94, 0.1), "M_Fit")
+        for dy in (-0.44, 0.44):
+            tt.box((s * xs, TUBE["y"] + dy, 6.6), (0.06, 0.06, 0.85), "M_Fit", roll=0.0)
     for k, (dy, dz) in enumerate(((-0.22, 0.32), (0.22, 0.32), (0.0, 0.7))):
         a = Vector((s * xi, TUBE["y"] + dy, 6.0 + dz)); b = Vector((s * xo, TUBE["y"] + dy, 6.0 + dz))
         tt.cyl(a, b, 0.2, "M_TubeGreen", seg=16, cap1=False)
         tt.cyl(b - Vector((s * 0.05, 0, 0)), b - Vector((s * 0.045, 0, 0)), 0.199, "M_Black", seg=16)
+        tt.cyl(b - Vector((s * 0.12, 0, 0)), b, 0.235, "M_TubeGreen", seg=20, cap0=True, cap1=False)       # muzzle flange
+        tt.cyl(a + Vector((s * 0.02, 0, 0)), a + Vector((s * 0.16, 0, 0)), 0.235, "M_TubeGreen", seg=20)     # breech ring
         tt.lathe([(0.2, 0.0), (0.14, 0.12), (0.0, 0.16)], a, "M_TubeGreen", seg=16, axis='Y', yaw=90 * s + 180)
         for f in (0.25, 0.7):
             p = a.lerp(b, f)
@@ -557,12 +588,13 @@ for s in (-1, 1):
     for y in (37.0, 31.0, 25.6):
         x = s * (wall_x(y, deck_z(y)) - 0.75)
         for dy in (-0.3, 0.3):
-            fc.lathe([(0.17, -0.03), (0.17, 0.5), (0.23, 0.55), (0.23, 0.62), (0.0, 0.62)], (x, y + dy, deck_z(y)), "M_Black", seg=12)
-        fc.box((x, y, deck_z(y) + 0.02), (0.5, 1.1, 0.05), "M_Black")
+            fc.lathe([(0.17, -0.03), (0.17, 0.5), (0.23, 0.55), (0.23, 0.62), (0.0, 0.62)], (x, y + dy, deck_z(y)), "M_FitDark", seg=12)
+        fc.box((x, y, deck_z(y) + 0.02), (0.5, 1.1, 0.05), "M_FitDark", bevel=0.015)   # critic 1: grey bitts on base plates
     for y in (-26.6, -43.2):                                     # flight deck corner bollards
         x = s * (wall_x(y, FLIGHT_DECK) - 0.6)
         for dy in (-0.25, 0.25):
-            fc.lathe([(0.14, -0.03), (0.14, 0.4), (0.19, 0.45), (0.19, 0.5), (0.0, 0.5)], (x, y + dy, FLIGHT_DECK), "M_Black", seg=12)
+            fc.lathe([(0.14, -0.03), (0.14, 0.4), (0.19, 0.45), (0.19, 0.5), (0.0, 0.5)], (x, y + dy, FLIGHT_DECK), "M_FitDark", seg=12)
+        fc.box((x, y, FLIGHT_DECK + 0.02), (0.42, 0.95, 0.05), "M_FitDark", bevel=0.015)
     plate(fc, Vector((s * (wall_x(35.0, deck_z(35.0) + 0.55) - 0.15 - 0.004), 35.0, deck_z(35.0) + 0.55)), Vector((-s, 0, TL)).normalized(), sq(0.9, 0.7), 0.03, "M_Grille")
 # capstan, chain, stopper, deck pipe (ref10)
 cy, cx = 34.5, -0.6
@@ -603,7 +635,7 @@ fine(fc.build(parent=ROOT))
 # ================================================================== flight deck nets (spec 6): frames 2 m long, raised
 nt = Part("FlightDeck_Nets")
 for s in (-1, 1):
-    ys = np.arange(-26.2, -44.5, -2.03)
+    ys = np.arange(-27.2, -44.5, -2.03)   # clear of the side-fin toe (critic 1)
     for y0, y1 in zip(ys[:-1], ys[1:]):
         xa = hb_de(y0) - 0.03; xb = hb_de(y1) - 0.03
         a = Vector((s * xa, y0 - 0.02, FLIGHT_DECK)); b = Vector((s * xb, y1 + 0.02, FLIGHT_DECK)); o = Vector((s * 0.12, 0, 1.0))

@@ -63,7 +63,7 @@ public partial class OceanTest
         if (Want("p"))   // hull numbers: bow and flight deck
         {
             foreach (var d in s.Markings?.Decals ?? Enumerable.Empty<Decal>()) GD.Print($"jiangdao mark {d.Name} at {d.GlobalPosition}");
-            await Shot($"{tag}_p_bow_number", C() + f * 34f + up * 2f, YawFrom(r * 0.95f - f * 0.3f), 30f, -6f);
+            await Shot($"{tag}_p_bow_number", C() + f * 34f + up * 3f, YawFrom(r * 0.95f - f * 0.3f), 32f, -14f);   // higher: jd1 shot was hidden by spray
             await Shot($"{tag}_p2_deck_number", C() - f * 40f + up * 5f, YawFrom(f), 28f, -45f);
         }
         _rig.HoldFocusY = false;

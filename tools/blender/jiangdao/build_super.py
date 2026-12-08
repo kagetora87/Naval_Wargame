@@ -44,10 +44,10 @@ A.build(parent=ROOT)
 # ------------------------------------------------------------------ B: pilothouse (window band recessed, eyebrow)
 PB = [(-3.9, 14.5), (3.9, 14.5), (3.4, 19.5), (2.2, 22.2), (-2.2, 22.2), (-3.4, 19.5)]
 T8 = math.tan(math.radians(8))
-B0, BW0, BW1 = BRIDGE_DECK - 0.02, 8.65, 9.62
+B0, BW0, BW1 = BRIDGE_DECK - 0.02, 8.25, 9.62   # critic 1: windows ~1.2 m tall (ref10)
 B = Part("Pilothouse")
 zrings(B, [(B0, PB), (BW0, offset_poly(PB, T8 * (BW0 - B0))), (BW0, offset_poly(PB, T8 * (BW0 - B0) + 0.14)),
-           (BW1, offset_poly(PB, T8 * (BW0 - B0) + 0.05)), (BW1, offset_poly(PB, T8 * (BW1 - B0) - 0.16)),
+           (BW1, offset_poly(PB, T8 * (BW0 - B0) + 0.14)), (BW1, offset_poly(PB, T8 * (BW1 - B0) - 0.16)),
            (PILOT_ROOF, offset_poly(PB, T8 * (BW1 - B0) - 0.16))])
 B.build(parent=ROOT)
 
@@ -57,17 +57,19 @@ zrings(C, [(WELL_DECK - 0.05, crect(5.5, 14.5, 2.6, 0.4)), (12.3, crect(6.3, 14.
 zrings(C, [(12.25, crect(6.3, 11.0, 1.45, 0.3)), (16.8, crect(6.8, 9.0, 0.9, 0.2))])
 C.build(parent=ROOT)
 
-# ------------------------------------------------------------------ E: funnel, black top 3 m, open top with two uptakes
-FUN_TOP = 13.8
+# ------------------------------------------------------------------ E: funnel, one taper, black top (split at FUN_BLACK), open top
+from jdlib import FUN_TOP, FUN_BLACK, FUN_Z0, funnel_rect
+fr_ = lambda z: rect(*funnel_rect(z))
 E = Part("Funnel")
-zrings(E, [(WELL_DECK - 0.05, rect(-8.6, 0.2, 3.0)), (AFT_ROOF, rect(-7.3, 0.0, 2.78)), (10.6, rect(-6.25, -0.42, 2.38))])
+zrings(E, [(FUN_Z0, fr_(FUN_Z0)), (AFT_ROOF, fr_(AFT_ROOF)), (FUN_BLACK, fr_(FUN_BLACK))])
 E.build(parent=ROOT)
 EB = Part("Funnel_Black")
-zrings(EB, [(10.6, rect(-6.25, -0.42, 2.38)), (FUN_TOP, rect(-6.0, -0.5, 2.1))], m="M_FunnelBlack", cap1=False)
-o = [(x, y, FUN_TOP) for x, y in rect(-6.0, -0.5, 2.1)]
-w = [(x, y, FUN_TOP) for x, y in rect(-5.85, -0.65, 1.95)]
+zrings(EB, [(FUN_BLACK, fr_(FUN_BLACK)), (FUN_TOP, fr_(FUN_TOP))], m="M_FunnelBlack", cap1=False)
+y0, y1, hx = funnel_rect(FUN_TOP)
+o = [(x, y, FUN_TOP) for x, y in rect(y0, y1, hx)]
+w = [(x, y, FUN_TOP) for x, y in rect(y0 + 0.15, y1 - 0.15, hx - 0.15)]
 EB.rings([o, w], "M_FunnelBlack", cap0=False, cap1=False)
-EB.rings([w, [(x, y, FUN_TOP - 1.2) for x, y in rect(-5.85, -0.65, 1.95)]], "M_FunnelTop", cap0=False, cap1=True)
+EB.rings([w, [(x, y, FUN_TOP - 1.2) for x, y, _ in w]], "M_FunnelTop", cap0=False, cap1=True)
 EB.build(parent=ROOT)
 
 # ------------------------------------------------------------------ F: aft deckhouse (flush sides, vertical end faces)
@@ -81,13 +83,15 @@ zrings(F, [(FLIGHT_DECK - 0.05, fr(FLIGHT_DECK - 0.05)), (AFT_ROOF, fr(AFT_ROOF)
 F.build(parent=ROOT)
 
 # ------------------------------------------------------------------ G: side fins sweeping down to the flight deck
+FIN_L = 4.6
 G = Part("Side_Fins")
 for s in (-1, 1):
     rings = []
-    ys = [BULKHEAD + 0.02] + [BULKHEAD - 3.5 * k / 12 for k in range(1, 13)]
+    ys = [BULKHEAD + 0.02] + [BULKHEAD - FIN_L * (k / 20) ** 1.6 for k in range(1, 21)]
     for y in ys:
-        u = min(1.0, max(0.0, (BULKHEAD - y) / 3.5))
-        zt = AFT_ROOF - 3.1 * (1 - math.sqrt(max(0.0, 1 - u * u)))
+        u = min(1.0, max(0.0, (BULKHEAD - y) / FIN_L))
+        # concave sweep (critic 1, ref1/3/5/12): steep at the roof, flaring out to a toe along the deck edge
+        zt = FLIGHT_DECK + (AFT_ROOF - FLIGHT_DECK) * (1 - math.sqrt(max(0.0, 1 - (1 - u) ** 2)))
         zt = max(zt, FLIGHT_DECK + 0.03)
         xo = wall_x(y, zt); xb = wall_x(y, FLIGHT_DECK - 0.05)
         ring = [(xb, y, FLIGHT_DECK - 0.05), (xo, y, zt), (xo - 0.15, y, zt), (xb - 0.15, y, FLIGHT_DECK - 0.05)]
