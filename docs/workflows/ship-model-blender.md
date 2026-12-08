@@ -197,3 +197,22 @@ n boat bay open, p/p2 numbers), `-- --fps-renhai`.
   from the knuckle half-breadth, or they float off a flared bow. Keep them forward of the hull number.
 - **Open the VLS top.** Build the plinth top as a grid with the cell openings left out, or the open lids show
   a flat floor.
+
+## Incremental rebuilds (all ships from the Renhai on; Takeru 2026-12-07)
+
+Don't re-bake the whole ship for a local change. `tools/blender/bakecache.py` (shared) does it per part:
+- `layout_uv2(meshes, size, cache)` gives every mesh a fixed square tile in the UV2 atlas (sized by surface area)
+  and stores the layout and each part's UV2 islands in `out/ao_cache/`. Unchanged parts reuse their islands,
+  so one part's edit never moves the others.
+- `bake_ao(meshes, image, cache, distance)` reloads the last raw AO, clears and re-bakes only parts whose
+  geometry hash changed plus parts within the AO distance of a change (their shading changes too); all parts
+  still occlude. `AO_FULL=1` or deleting `out/ao_cache` forces a full bake; a part that outgrows its tile gets
+  free space or triggers one full re-layout.
+- `build.sh` skips texgen when `texgen.py` and the lib are unchanged (`tex/.texgen_hash`) and quotes the
+  Blender path (`C:/Program Files/...` works).
+- Bakes run on Takeru's PC GPU (rule 13), and the cache lives there in the capture worktree
+  (`D:\Naval Wargame-deepseek\tools\blender\<ship>\out\ao_cache`), so keep building in that folder. The
+  first build after adopting it is a full bake; measured in the cloud: full layout + bake ~10 min, a
+  one-part change 9 s (4 of 208 parts re-baked).
+- To adopt it in an older ship: replace the global smart_project/pack_islands UV2 step and the `object.bake`
+  call in its `finish.py` with the two calls above (see `tools/blender/renhai/finish.py`).

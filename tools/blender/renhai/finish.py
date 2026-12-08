@@ -193,16 +193,11 @@ for ob in meshes:
     me.uv_layers.new(name="UV2")
     me.uv_layers.active = me.uv_layers["UV2"]
 
-# ------------------------------------------------------------------ UV2: one packed atlas for all meshes
-bpy.ops.object.select_all(action='DESELECT')
-for ob in meshes:
-    ob.select_set(True)
-bpy.context.view_layer.objects.active = meshes[0]
-bpy.ops.object.mode_set(mode='EDIT')
-bpy.ops.mesh.select_all(action='SELECT')
-bpy.ops.uv.smart_project(angle_limit=math.radians(50), island_margin=0.001, area_weight=0.0, scale_to_bounds=False)
-bpy.ops.uv.pack_islands(margin=0.001, rotate=True)
-bpy.ops.object.mode_set(mode='OBJECT')
+# ------------------------------------------------------------------ UV2: stable per-part tiles (tools/blender/bakecache.py)
+sys.path.insert(0, os.path.join(HERE, ".."))
+import bakecache
+CACHE = os.path.join(HERE, "out", "ao_cache")
+bakecache.layout_uv2(meshes, AO_SIZE, CACHE, full=os.environ.get("AO_FULL") == "1")
 for ob in meshes:
     ob.data.uv_layers.active = ob.data.uv_layers["UVMap"]
     ob.data.uv_layers["UVMap"].active_render = True
@@ -229,13 +224,7 @@ except Exception as e:
     print("gpu setup", e)
 sc.world = sc.world or bpy.data.worlds.new("World")
 sc.render.bake.margin = 4
-bpy.ops.object.select_all(action='DESELECT')
-for ob in meshes:
-    ob.select_set(True)
-bpy.context.view_layer.objects.active = meshes[0]
-sc.world.light_settings.distance = 3.0
-bpy.ops.object.bake(type='AO', uv_layer="UV2", use_clear=True, margin=4)
-a = np.array(AO.pixels[:], dtype=np.float32).reshape(-1, 4)
+a = bakecache.bake_ao(meshes, AO, CACHE, distance=3.0, margin=4)      # only changed parts and their neighbours
 a[:, :3] = 0.35 + 0.65 * a[:, :3]
 AO.pixels.foreach_set(a.ravel()); AO.update()
 AO.filepath_raw = os.path.join(TEX, "renhai_ao.png"); AO.file_format = 'PNG'; AO.save()
