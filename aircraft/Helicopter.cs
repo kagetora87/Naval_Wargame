@@ -252,6 +252,14 @@ public partial class Helicopter : Node3D
             _spotLocal = new Vector3(0f, 5.6f, 68.3f);
             _doorName = "HangarDoor";
         }
+        else if (mp.Contains("/zumwalt/", StringComparison.OrdinalIgnoreCase))
+        {
+            // DDG-1000 Zumwalt: one centreline hangar (floor Z 7.5, Blender Y -46 .. -34.5) behind a roll-up door,
+            // landing circle at Y -62
+            _hangarLocal = new Vector3(0f, 7.55f, 40.0f);
+            _spotLocal = new Vector3(0f, 7.55f, 62.0f);
+            _doorName = "Hangar";
+        }
         else if (mp.Contains("/yuzhao/", StringComparison.OrdinalIgnoreCase))
         {
             // Type 071 Yuzhao: one wide hangar on the 10.2 m flight deck with two roll-up doors (port/starboard

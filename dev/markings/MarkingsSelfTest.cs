@@ -30,6 +30,7 @@ public static class MarkingsSelfTest
         ("lcs2", "res://assets/ships/lcs2/lcs2.gltf"),
         ("type054b", "res://assets/ships/type054b/type054b.gltf"),
         ("shucha", "res://assets/ships/shucha/shucha.gltf"),
+        ("zumwalt", "res://assets/ships/zumwalt/zumwalt.gltf"),
     };
 
     /// <summary>Distance to the first triangle along a model-space ray, over the target hull meshes only or over every mesh.</summary>

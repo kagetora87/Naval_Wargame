@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="ClassMarkingLayout" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/markings/ClassMarkingLayout.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Hull markings · DDG-1000 Zumwalt"
+TargetMeshes = PackedStringArray("Hull")
+FadeDistance = 1400.0
+PixelsPerMetre = 90.0
+ProjectionDepth = 0.5
+BowEnabled = true
+BowKind = 0
+BowStation = 69.3
+BowHeight = 5.6
+BowCharHeight = 3.4
+BowMaxWidth = 7.5
+BowScheme = 1
+QuarterEnabled = true
+QuarterKind = 0
+QuarterStation = -88.0
+QuarterHeight = 5.4
+QuarterCharHeight = 2.2
+QuarterMaxWidth = 5.0
+QuarterScheme = 1
+TransomEnabled = true
+TransomKind = 1
+TransomHeight = 6.7
+TransomLateral = 0.0
+TransomCharHeight = 0.4
+TransomMaxWidth = 2.8
+TransomScheme = 3
+DeckEnabled = false
+DeckKind = 0
+DeckStation = -69.0
+DeckLateral = 0.0
+DeckCharHeight = 2.0
+DeckMaxWidth = 4.5
+DeckScheme = 2

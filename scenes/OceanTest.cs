@@ -50,6 +50,8 @@ public partial class OceanTest : Node3D
     private bool _jiangdao;
     /// <summary>--shucha / --capture-shucha / --fps-shucha: ship 0 becomes the China Coast Guard Shucha II cutter (hull 1301).</summary>
     private bool _shucha;
+    /// <summary>--zumwalt / --capture-zumwalt / --fps-zumwalt: ship 0 becomes USS Zumwalt (DDG-1000) with its MH-60R, no Burke suite.</summary>
+    private bool _zumwalt;
     /// <summary>--lha / --capture-lha / --fps-lha: the big-deck slot becomes the LHA (America class) model.</summary>
     private bool _lha;
     /// <summary>--yuzhao / --capture-yuzhao / --fps-yuzhao: the big-deck slot becomes the Type 071 Yuzhao LPD.</summary>
@@ -142,6 +144,7 @@ public partial class OceanTest : Node3D
         _luyang3 = args.Any(a => a == "--luyang3" || a == "--capture-luyang3" || a == "--fps-luyang3");
         _jiangdao = args.Any(a => a == "--jiangdao" || a == "--capture-jiangdao" || a == "--fps-jiangdao");
         _shucha = args.Any(a => a == "--shucha" || a == "--capture-shucha" || a == "--fps-shucha");
+        _zumwalt = args.Any(a => a == "--zumwalt" || a == "--capture-zumwalt" || a == "--fps-zumwalt");
         _lha = args.Any(a => a == "--lha" || a == "--capture-lha" || a == "--fps-lha");
         _yuzhao = args.Any(a => a == "--yuzhao" || a == "--capture-yuzhao" || a == "--fps-yuzhao");
         bool captureTheaterUi = args.Contains("--capture") && args.Contains("theater_moc_ui");
@@ -247,6 +250,16 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunYuzhaoCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--fps-zumwalt"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunLcs2Fps(Ddg51Index, "zumwalt"); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-zumwalt"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunZumwaltCapture(); }).CallDeferred();
         }
         else if (args.Contains("--fps-shucha"))
         {
@@ -1789,6 +1802,12 @@ public partial class OceanTest : Node3D
                 s.ModelPath = "res://assets/ships/shucha/shucha.gltf";
                 s.Length = 98f; s.Beam = 15.2f; s.Draft = 5.0f;
             }
+            if (_zumwalt && si == Ddg51Index)   // DDG-1000: PVLS and AGS/Mk 46 sockets, no Burke weapon suite; keeps its MH-60R
+            {
+                s.Name = "USS Zumwalt (DDG-1000)";
+                s.ModelPath = "res://assets/ships/zumwalt/zumwalt.gltf";
+                s.Length = 185.9f; s.Beam = 24.6f; s.Draft = 8.4f;
+            }
             if (si == LhaIndex)
             {
                 s.Name = "USS America (LHA-6)";
@@ -1845,7 +1864,7 @@ public partial class OceanTest : Node3D
             }
             // US weapon suite only on the Burkes: with --renhai / --luyang3 the DDG slot carries a Chinese destroyer, whose
             // CIWS_Fwd socket holds the Type 1130 module (a CiwsMount here would hide it and fit a Phalanx)
-            if (Ddg51Slots.Contains(si) && !((_renhai || _luyang3 || _jiangdao || _shucha) && si == Ddg51Index))
+            if (Ddg51Slots.Contains(si) && !((_renhai || _luyang3 || _jiangdao || _shucha || _zumwalt) && si == Ddg51Index))
             {
                 // Forward Mk 41 VLS (32 cells): 16x SM-6 Blk IA (ARH), 8x SM-2MR Blk IIIB (SARH), 8x ESSM Blk 1 (SARH)
                 var sm6Vls = new Weapons.Sm6.Sm6VlsLauncher
