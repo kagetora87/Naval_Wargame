@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b5r3ice6y2b7v"
+path.bptc="res://.godot/imported/pvlspanel_albedo.png-ba1293a7cf0ccf99ee32791798897ee0.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/pvlspanel_albedo.png"
+dest_files=["res://.godot/imported/pvlspanel_albedo.png-ba1293a7cf0ccf99ee32791798897ee0.bptc.ctex"]
 
 [params]
 

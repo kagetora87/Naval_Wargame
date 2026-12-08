@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bvoolc7kt2b2c"
+path.bptc="res://.godot/imported/pvlspanel_normal.png-e0d6fd0ee2c1f57ab2f62074d1fe449f.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/pvlspanel_normal.png"
+dest_files=["res://.godot/imported/pvlspanel_normal.png-e0d6fd0ee2c1f57ab2f62074d1fe449f.bptc.ctex"]
 
 [params]
 
