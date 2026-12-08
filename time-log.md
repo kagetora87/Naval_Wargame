@@ -279,3 +279,10 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-08 | Model CCG Shucha II cutter | Workflow write-up, time log, report | 10 |
 | 2026-12-08 | Model CCG Shucha II cutter | Hull number moved from baked texture to markings registry (NumberSlant, ccg style, shucha layout) + PC sh5 check | 25 |
 | 2026-12-08 | Model CCG Shucha II cutter | Side bay rescue boat: Fable research, deeper bay + 7 m boat, PC sh6 (full 5.3 min bake, atlas overflow) + bakecache smaller-tile fix | 55 |
+| 2026-12-08 | Model USS Zumwalt DDG-1000 | Refs (13), Fable spec, Blender build (tumblehome loft, sonar dome, deckhouse, hangar + roll-up door, PVLS, boat bay), textures, game modes, helo hangar, markings | 33 |
+| 2026-12-08 | Model USS Zumwalt DDG-1000 | PC round zw1 (bake 3.5 min, import, 20 captures; waited ~35 min for Remote Control approval first) | 14 |
+| 2026-12-08 | Model USS Zumwalt DDG-1000 | Critic round 1 (Fable, close) + fixes (helo clipping door, buttresses, fascia, tiles, hull grid, windows, decks, PVLS fillers, stern seam) | 6 |
+| 2026-12-08 | Model USS Zumwalt DDG-1000 | PC round zw2 (bake 2.7 min, captures) | 15 |
+| 2026-12-08 | Model USS Zumwalt DDG-1000 | Critic round 2 (Fable, close) + fixes (paint tone, bridge band conformed to facets, door, hangar light, RHIB, deck blocks, roof arcs) | 11 |
+| 2026-12-08 | Model USS Zumwalt DDG-1000 | PC round zw3 (bake 3.2 min, import, captures, FPS) + BC7 import fix | 16 |
+| 2026-12-08 | Model USS Zumwalt DDG-1000 | Workflow write-up, time log, report | 10 |

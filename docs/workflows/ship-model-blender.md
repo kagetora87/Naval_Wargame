@@ -260,3 +260,15 @@ Don't re-bake the whole ship for a local change. `tools/blender/bakecache.py` (s
   one-part change 9 s (4 of 208 parts re-baked).
 - To adopt it in an older ship: replace the global smart_project/pack_islands UV2 step and the `object.bake`
   call in its `finish.py` with the two calls above (see `tools/blender/renhai/finish.py`).
+
+## Tenth ship: USS Zumwalt DDG-1000 (tools/blender/zumwalt)
+
+- Same pipeline as the Shucha (refs only to a Fable spec, cloud build, PC bakes and captures, 2 Fable critics, sockets). Whole job about 1 h 45 min; PC bakes 2.7-3.5 min.
+- Tumblehome hull: one loft with the side leaning in above the chine (`side_x(y, z)`), a smooth-max sonar dome (k 0.9, 24 bottom points) so the bulb has no steps, and x clamped to at least 3 cm so the mirrored halves never meet in zero-area faces at the knife stem (they rendered black).
+- Hangar door on a leaning face: tilt the `Hangar_Slide_NN` empties to the face angle (`rotm(pitch=-12)`) and cut a header cavity for the rolled panels, or every panel hits the block in the sweep. Size the hangar from the parked helicopter (Helicopter.cs hangar point), not from the refs: the folded MH-60R stuck through the closed door until the hangar ran 5 m further forward.
+- Window bands on twisted facets: where a leaning front meets a tumblehome side, the corner facets are not planar, so a flat plate sinks in at one corner and reads as a slanted tab. Ray-cast each pane's four corners and build the pane from the hits (`build_fittings.py`, bridge band).
+- Tone: a near-white haze grey read far whiter than the other ships at RTS height. Check the RTS capture next to other ships, not only the close-ups.
+- .import trap: ORM textures copied from a template with `compress/mode=0` stay uncompressed and Godot rewrites them to S3TC on the PC. Check every new .import has `compress/mode=2` and `high_quality=true`.
+- Empty sockets for Takeru: `AGS_1/2` (kind `ags155`), `Mk46_P/S` (kind `mk46`).
+- FPS (zw3, RTX PC): under 1 ms at close, RTS and far (noise).
+
