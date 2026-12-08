@@ -42,6 +42,30 @@ def _geom_hash(ob):
     return h.hexdigest(), (w.min(0).tolist(), w.max(0).tolist()) if n else ([0, 0, 0], [0, 0, 0])
 
 
+CELL_M = 3.0     # world grid for change detection (m): a part is re-baked only near the cells whose geometry changed
+
+
+def _cell_sig(ob):
+    """{"i,j,k": short hash of the part's world vertices in that CELL_M cube}. Lets a change to one end of a
+    ship-long part (rails, deck fittings) dirty only its neighbours there, not every part inside its bounding box."""
+    me = ob.data
+    n = len(me.vertices)
+    if not n:
+        return {}
+    co = np.empty(n * 3, dtype=np.float64)
+    me.vertices.foreach_get("co", co)
+    mw = np.array(ob.matrix_world)
+    w = np.round(co.reshape(-1, 3) @ mw[:3, :3].T + mw[:3, 3], 3)
+    c = np.floor(w / CELL_M).astype(np.int64)
+    keys, inv = np.unique(c, axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    order = np.lexsort((w[:, 2], w[:, 1], w[:, 0], inv))
+    w, inv = w[order], inv[order]
+    cuts = np.searchsorted(inv, np.arange(len(keys) + 1))
+    return {"%d,%d,%d" % tuple(k): hashlib.sha1(w[cuts[i]:cuts[i + 1]].astype(np.float32).tobytes()).hexdigest()[:10]
+            for i, k in enumerate(keys)}
+
+
 def _area(ob):
     mw = ob.matrix_world
     bm = bmesh.new(); bm.from_mesh(ob.data); bm.transform(mw)
@@ -166,21 +190,34 @@ def layout_uv2(meshes, size, cache, full=False):
         np.savez(f, hash=info[ob.name][0], rect=np.array(tiles[ob.name]), uv=a)
     print("bakecache: UV2 reused for %d of %d parts" % (reused, len(meshes)))
     # dirty set: changed / new / moved tiles, plus neighbours of anything changed or removed
-    changed_boxes, dirty = [], set()
+    # changed region: per CELL_M cell where a changed part's vertices differ (old states without cells fall back to
+    # the part's bounding box, which for ship-long parts dirtied nearly everything)
+    cells = {ob.name: _cell_sig(ob) for ob in meshes}
+    changed_boxes, changed_cells, dirty = [], set(), set()
     for ob in meshes:
         h, box = info[ob.name]
         t = old["parts"].get(ob.name) if old else None
         if not t or t["hash"] != h or t["rect"] != tiles[ob.name]:
-            dirty.add(ob.name); changed_boxes.append(box)
-            if t:
-                changed_boxes.append(t["box"])
+            dirty.add(ob.name)
+            if t and "cells" in t:
+                a, b = t["cells"], cells[ob.name]
+                changed_cells |= {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
+            elif t:
+                changed_boxes += [box, t["box"]]
+            else:
+                changed_cells |= set(cells[ob.name])           # new part: its own cells
     if old:
         for name, t in old["parts"].items():
             if name not in info:
-                changed_boxes.append(t["box"])
+                if "cells" in t:
+                    changed_cells |= set(t["cells"])
+                else:
+                    changed_boxes.append(t["box"])
     state = {"size": size, "scale": scale,
-             "parts": {ob.name: {"rect": tiles[ob.name], "hash": info[ob.name][0], "box": info[ob.name][1]} for ob in meshes},
-             "dirty": sorted(dirty), "changed_boxes": changed_boxes, "full": old is None}
+             "parts": {ob.name: {"rect": tiles[ob.name], "hash": info[ob.name][0], "box": info[ob.name][1],
+                                 "cells": cells[ob.name]} for ob in meshes},
+             "dirty": sorted(dirty), "changed_boxes": changed_boxes, "changed_cells": sorted(changed_cells),
+             "full": old is None}
     with open(os.path.join(cache, "layout.pending.json"), "w") as f:
         json.dump(state, f)
     return state
@@ -205,7 +242,16 @@ def bake_ao(meshes, image, cache, distance=3.0, margin=4):
         dirty = names
         base = np.ones((size * size, 4), dtype=np.float32)
     else:
-        dirty = set(st["dirty"]) | {n for n in names if _near(st["parts"][n]["box"], st["changed_boxes"], distance)}
+        r = int(math.ceil(distance / CELL_M))
+        hot = set()
+        for k in st.get("changed_cells", []):                  # changed cells dilated by the AO distance
+            i, j, l = map(int, k.split(","))
+            hot |= {(i + a, j + b, l + c) for a in range(-r, r + 1) for b in range(-r, r + 1) for c in range(-r, r + 1)}
+        def near_cells(n):
+            return any(tuple(map(int, k.split(","))) in hot for k in st["parts"][n].get("cells", {}))
+        dirty = set(st["dirty"]) | {n for n in names
+                                    if _near(st["parts"][n]["box"], st["changed_boxes"], distance) or near_cells(n)}
+        print("bakecache: %d changed cells" % len(st.get("changed_cells", [])))
         prev = bpy.data.images.load(raw_p)
         prev.colorspace_settings.name = 'Non-Color'
         base = np.array(prev.pixels[:], dtype=np.float32).reshape(-1, 4)
