@@ -9,8 +9,8 @@
 #      when it is new, or when it sits within the AO distance of a part that changed or was removed.
 #   3. Bake: the previous raw AO (<cache>/ao_raw.png) is loaded, the dirty tiles are cleared to white, and Cycles
 #      bakes only the selected dirty parts (all parts still occlude). The raw result is cached again.
-# A part that grew past its tile gets a new tile in free space; if nothing fits, the layout is rebuilt and the
-# whole ship bakes once. Delete <cache> (or pass full=True) to force a full bake.
+# A part that grew past its tile gets a new tile in free space, at a lower texel density if it must (down to 40%);
+# only if even that does not fit is the layout rebuilt and the whole ship baked once. Delete <cache> (or pass full=True) to force a full bake.
 #
 # Use from a ship's finish.py:
 #     import bakecache
@@ -153,10 +153,18 @@ def layout_uv2(meshes, size, cache, full=False):
         for ob in sorted(meshes, key=lambda o: -areas[o.name]):
             if ob.name in tiles:
                 continue
+            # a new or grown part takes free space; if none is big enough, give it a smaller tile (down to 40% of the
+            # texel density) before rebuilding the whole layout (Shucha sh6: a new boat part forced a full re-bake)
+            k = 1.0
             r = grid.find(_side(areas[ob.name], scale))
+            while r is None and k > 0.4:
+                k *= 0.85
+                r = grid.find(_side(areas[ob.name], scale * k))
             if r is None:
                 relayout = True
                 break
+            if k < 1.0:
+                print("bakecache: %s packed at %d%% texel density to keep the layout" % (ob.name, round(k * 100)))
             tiles[ob.name] = r; grid.mark(r)
     if relayout:
         print("bakecache: fresh atlas layout (full bake)")
