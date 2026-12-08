@@ -63,6 +63,7 @@ MATS = {
     "M_Pvls": ("pvls", "pvls", "box", 2.4, False),
     "M_PvlsHatch": ("pvlshatch", "pvlshatch", "box", 0.95, False),
     "M_Hazard": ("hazard", None, "box", 1.0, False),
+    "M_PvlsPanel": ("pvlspanel", "pvlspanel", "box", 2.1, False),
     "M_Glass": ("glass", "glass", "glass", 1.5, False),
     "M_GlassBlue": ("glassblue", "glass", "glass", 1.5, False),
     "M_Radome": ("radome", "radome", "box", 4.0, False),

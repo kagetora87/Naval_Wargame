@@ -70,13 +70,13 @@ def slot(part, tree, origin, direction, w, h):
 
 # ================================================================== A: bridge window band, wing windows, doors (spec 2.1)
 fx = Part("Base_Fittings")
-zw = 15.25
+zw = 15.2
 yf = 14.2 - (zw - FWD_DECK) * T10
 yc = 7.5 - (zw - FWD_DECK) * T10
 for k in range(6):                                                 # centre facet: 6 panes 1.2 wide
     xx = -3.0 + 0.6 + k * 1.2
-    p, n = on_face(fx, "Base_Tier", (xx, yf + 5, zw), (0, -1, 0), 1.1, 0.5, "M_Glass", thick=0.02)
-    plate(fx, p + Vector((0.55, 0, 0)), n, sq(0.1, 0.6), 0.05, "M_FitDark")
+    p, n = on_face(fx, "Base_Tier", (xx, yf + 5, zw), (0, -1, 0), 1.1, 0.75, "M_Glass", thick=0.02)   # zw1 critic: near-continuous band
+    plate(fx, p + Vector((0.55, 0, 0)), n, sq(0.1, 0.85), 0.05, "M_FitDark")
 for s in (-1, 1):
     c0 = Vector((s * 4.4, yf, zw)); c1 = Vector((s * side_x(yc, zw), yc, zw))
     d = (c1 - c0)
@@ -86,7 +86,7 @@ for s in (-1, 1):
         nrm = -nrm
     for k in range(5):                                             # diagonal facets: 5 panes 0.9 wide
         q = c0.lerp(c1, 0.12 + 0.17 * k)
-        p, n = on_face(fx, "Base_Tier", q + nrm * 4, -nrm, 0.82, 0.5, "M_Glass", thick=0.02)
+        p, n = on_face(fx, "Base_Tier", q + nrm * 4, -nrm, 0.85, 0.75, "M_Glass", thick=0.02)
     # bridge-wing window under the shelf end (2 panes 1.0 x 0.9)
     for k in range(2):
         yy = yc - 1.5 - k * 1.05
@@ -196,12 +196,14 @@ DOOR = dict(x=3.9, z0=FLT_DECK, z1=13.5)
 REC = 0.5
 hf = Part("Hangar_Face")
 # buttresses either side of the recess (plain sloped), fascia box with a dark light panel above the door
-for s in (-1, 1):
-    hf.box((s * 4.65, face_y(10.5) - 0.2, 10.5), (0.7, 0.6, 6.0), "M_Composite", pitch=-12)
+for s in (-1, 1):                                                  # zw1 critic: broad sloped buttresses (ref9)
+    zb0, zb1 = FLT_DECK, 13.4
+    hf.rings([[(s * xb, face_y(zb0) + 0.05, zb0), (s * xb, face_y(zb0) - 1.4, zb0), (s * xb, face_y(zb1) + 0.05, zb1)]
+              for xb in (4.3, 5.5)], "M_Composite")
 fb = Vector((0, face_y(13.95) - 0.35, 13.95))
 hf.box(fb, (4.0, 0.7, 0.9), "M_Composite", pitch=-12)
 hf.box(fb + Vector((0, -0.36, 0)), (2.6, 0.04, 0.4), "M_FitDark", pitch=-12)
-hf.box(fb + Vector((0, -0.37, 0)), (2.4, 0.04, 0.25), "M_Light", pitch=-12)
+hf.box(fb + Vector((0, -0.37, 0)), (2.4, 0.04, 0.25), "M_Portal", pitch=-12)   # zw1 critic: dark recessed panel, not lit
 # helicopter control window under a sloped visor (stbd), black slit, port dark panel, small dark boxes
 p, n = on_face(hf, "Hangar_Block", (6.4, -60, 12.2), (0, 1, 0), 1.9, 1.0, "M_Glass", thick=0.03)
 hf.box(p + Vector((0, -0.45, 0.6)), (2.3, 0.9, 0.1), "M_Composite", pitch=-30)
@@ -210,7 +212,7 @@ framed(hf, "Hangar_Block", (-6.3, -60, 11.8), (0, 1, 0), 1.0, 1.0, "M_FitDark", 
 for s in (-1, 1):
     on_face(hf, "Hangar_Block", (s * 6.0, -60, 8.3), (0, 1, 0), 0.3, 0.3, "M_FitDark", thick=0.25)
 # hazard strip on the deck in front of the door (yellow/black, flush plate)
-hf.box((0, face_y(FLT_DECK) - 0.45, FLT_DECK + 0.01), (8.6, 0.7, 0.02), "M_Hazard")
+hf.box((0, face_y(FLT_DECK) - 0.45, FLT_DECK + 0.025), (8.6, 0.7, 0.05), "M_Hazard")
 # header box inside, over the opening (the rolled door stacks into it)
 hf.box((0, face_y(13.8) + REC + 0.45, 13.8), (2 * DOOR["x"] + 0.4, 0.6, 0.55), "M_HangarWall", pitch=-12)
 hf.build(parent=ROOT)
@@ -236,14 +238,14 @@ for i in range(NP):
 # hangar interior: light strips, stowage, tie-downs are in the floor texture
 hi = Part("Hangar_Interior")
 for xx in (-4.0, 0.0, 4.0):
-    hi.box((xx, -40.0, 12.95), (0.25, 9.0, 0.1), "M_HangarLight")
+    hi.box((xx, -37.5, 12.95), (0.25, 13.0, 0.1), "M_HangarLight")
 for s in (-1, 1):
     for k in range(3):
         hi.box((s * 6.55, -38.5, FLT_DECK + 0.8 + k * 1.2), (0.8, 6.0, 0.05), "M_Metal")
     hi.box((s * 6.9, -38.5, FLT_DECK + 2.0), (0.06, 6.0, 3.0), "M_Metal")
     hi.box((s * 6.5, -36.5, FLT_DECK + 0.5), (0.7, 1.4, 1.0), "M_Yellow")
 hi.build(parent=ROOT)
-spot = empty("Hangar_Park", (0, -40.0, FLT_DECK), ROOT)
+spot = empty("Hangar_Park", (0, -37.5, FLT_DECK), ROOT)
 
 # ================================================================== PVLS strips and cell hatches (spec 3)
 pv = Part("PVLS")
@@ -291,7 +293,7 @@ for s in (-1, 1):
         e, t = edge_frame(yc, FLT_DECK)
         inward = Vector((-t.y, t.x)); inward = inward if inward.x < 0 else -inward
         c2 = e + inward * 1.45
-        pv.box((s * c2.x, yc, FLT_DECK + h / 2), (2.3, abs(y1 - y0), h), "M_Pvls", bevel=0.05)
+        pv.box((s * c2.x, yc, FLT_DECK + h / 2), (2.3, abs(y1 - y0), h), "M_PvlsPanel", bevel=0.05)
     yb = -62.0 if s < 0 else -70.0
     e, t = edge_frame(yb, FLT_DECK)
     pv.box((s * (e.x - 1.45), yb, FLT_DECK + 0.45 + 0.45), (2.3, 2.5, 0.9), "M_Pvls", bevel=0.05)
@@ -335,6 +337,11 @@ for s, tag in ((-1, "P"), (1, "S")):
     lf.rings(ring, "M_Transom")
     under(lf.build(), e)
 bb = Part("Boat_Bay")
+for (xa, za), (xb_, zb_) in (((-BB["xb"], BB["z0"]), (BB["xb"], BB["z0"])), ((-BB["xt"], BB["z1"]), (BB["xt"], BB["z1"])),
+                              ((-BB["xb"], BB["z0"]), (-BB["xt"], BB["z1"])), ((BB["xb"], BB["z0"]), (BB["xt"], BB["z1"]))):
+    a_ = Vector((xa, transom_y(za) - 0.03, za)); b_ = Vector((xb_, transom_y(zb_) - 0.03, zb_))
+    bb.cyl(a_, b_, 0.06, "M_Black", seg=6)                            # zw1 critic: door outline invisible when closed
+bb.cyl(Vector((0, transom_y(BB["z0"]) - 0.03, BB["z0"])), Vector((0, transom_y(BB["z1"]) - 0.03, BB["z1"])), 0.04, "M_Black", seg=6)
 for xx in (-1.2, 1.2):
     bb.box((xx, -88.5, 1.0), (0.3, 7.0, 0.15), "M_Metal")
 bb.box((0, -86.0, 4.9), (0.3, 6.0, 0.08), "M_HangarLight")

@@ -39,8 +39,11 @@ def box(name, x0, x1, y0, y1, z0, z1):
 
 # ---- hangar (spec 2.6, 5): interior 14 wide x 5.5 high, recess 0.5 deep (8.6 wide at the deck, 7.9 at the head), door opening
 D = bpy.data.objects["Hangar_Block"]
-HANG = dict(x=7.0, y0=-46.0, y1=-34.5, z0=FLT_DECK - 0.1, z1=13.0)
+# zw1 critic: the folded MH-60R stuck through the closed door; the hangar now runs forward under the base tier to Y -29
+HANG = dict(x=7.0, y0=-46.0, y1=-29.0, z0=FLT_DECK - 0.1, z1=13.0)
 apply_cut(D, box("hangar", -HANG["x"], HANG["x"], HANG["y0"], HANG["y1"], HANG["z0"], HANG["z1"]))
+apply_cut(bpy.data.objects["Hull"], box("hangar_h", -HANG["x"], HANG["x"], STEP_Y - 0.5, HANG["y1"], FLT_DECK, FWD_DECK + 0.3))
+apply_cut(bpy.data.objects["Base_Tier"], box("hangar_a", -HANG["x"], HANG["x"], STEP_Y - 0.5, HANG["y1"], FWD_DECK - 0.2, HANG["z1"]))
 REC = 0.5
 z0, z1 = FLT_DECK - 0.1, 13.5
 rec = cutter_verts("recess", [(-4.3, face_y(z0) - 2, z0), (4.3, face_y(z0) - 2, z0), (4.3, face_y(z0) + REC, z0), (-4.3, face_y(z0) + REC, z0),
@@ -96,6 +99,9 @@ def hull_rule(f, cur, mw):
         return "M_Interior"
     if n.y < -0.8 and c.y < -91.0:
         return "M_Transom"
+    inside = abs(c.x) < HANG["x"] + 0.02 and HANG["y0"] < c.y < HANG["y1"] + 0.02 and c.z < HANG["z1"]
+    if inside and c.z < FWD_DECK + 0.3:
+        return "M_HangarFloor" if n.z > 0.7 else ("M_HangarCeiling" if n.z < -0.7 else "M_HangarWall")
     if n.z > 0.7 and c.z > 5.0:
         if c.y > STEP_Y:
             return "M_Foredeck"
@@ -135,6 +141,8 @@ assign(C, upper_rule)
 
 def base_rule(f, cur, mw):
     c, n = cn(f, mw)
+    if abs(c.x) < HANG["x"] + 0.02 and c.y < HANG["y1"] + 0.02 and c.z < HANG["z1"] + 0.02:
+        return "M_HangarWall" if abs(n.z) < 0.7 else ("M_HangarCeiling" if n.z < 0 else "M_HangarFloor")
     if n.z > 0.7:
         return "M_RoofTop"
     if n.z < -0.7:

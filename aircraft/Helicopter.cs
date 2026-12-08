@@ -254,9 +254,9 @@ public partial class Helicopter : Node3D
         }
         else if (mp.Contains("/zumwalt/", StringComparison.OrdinalIgnoreCase))
         {
-            // DDG-1000 Zumwalt: one centreline hangar (floor Z 7.5, Blender Y -46 .. -34.5) behind a roll-up door,
+            // DDG-1000 Zumwalt: one centreline hangar (floor Z 7.5, Blender Y -46 .. -29) behind a roll-up door,
             // landing circle at Y -62
-            _hangarLocal = new Vector3(0f, 7.55f, 40.0f);
+            _hangarLocal = new Vector3(0f, 7.55f, 37.5f);
             _spotLocal = new Vector3(0f, 7.55f, 62.0f);
             _doorName = "Hangar";
         }

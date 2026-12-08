@@ -148,7 +148,7 @@ def stamp(dst, mask, cx, cy, w, h):
 
 
 # ------------------------------------------------------------------ 1. painted aluminium (tile 7.2 m)
-def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
+def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55, streak_k=1.0, blot_k=1.0):
     ppu = N / tile
     yy, xx = np.mgrid[0:N, 0:N] / ppu
     blot = fbm((N, N), (3, 3), 5)
@@ -156,11 +156,11 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
     pid = (np.floor(xx / 3.6) + np.floor(yy / 2.4) * 2).astype(int)
     tint = np.clip(rng.normal(0, 0.024, 64), -0.04, 0.04)[pid % 64]      # critic 1: plates read as tiles
     alb = np.ones((N, N, 3)) * srgb(base_rgb)
-    alb *= (1 + (blot - 0.5) * 0.13 + tint)[..., None]        # critic 1: mid-scale tone that survives RTS range
+    alb *= (1 + ((blot - 0.5) * 0.13 + tint) * blot_k)[..., None]        # critic 1: mid-scale tone that survives RTS range
     # faint vertical streaks (weather), mostly downward
     st = blur(rng.random((N, N)) ** 6, 1, axis=1)
     st = blur(st, 40, axis=0) * fbm((N, N), (2, 6), 3)
-    alb *= (1 - np.clip(st * 14, 0, 0.2))[..., None]          # critic 1: paint read as flat plastic
+    alb *= (1 - np.clip(st * 14, 0, 0.2) * streak_k)[..., None]          # critic 1: paint read as flat plastic
     h = (blot - 0.5) * 0.12
     if seams:
         sm = np.maximum(line_mask(xx, 3.6, 2.0, ppu), line_mask(yy, 2.4, 2.0, ppu))
@@ -244,7 +244,7 @@ RED = (150, 12, 10)
 WHITE = (235, 235, 235)
 MRED = (200, 30, 30)
 
-paint_set("paint", HAZE)                                            # base tier, shelf (smooth hull paint)
+paint_set("paint", HAZE, streak_k=0.35, blot_k=0.4)                  # base tier, shelf: zw1 critic, same haze grey as the hull
 paint_set("soffit", (150, 152, 160), N=512, seams=False)
 paint_set("paintfit", (176, 178, 188), N=512, tile=2.4, seams=False)
 paint_set("radome", (240, 240, 240), N=512, tile=4.0, seams=False, rough0=0.4)
@@ -260,14 +260,14 @@ row = np.floor(yy / 0.7)
 xs = xx + (row % 2) * 0.8
 joint = np.maximum(line_mask(yy, 0.7, 1.6, ppu), line_mask(xs, 1.6, 1.6, ppu))
 tid = (np.floor(xs / 1.6) * 7 + row * 13).astype(int)
-tint = np.clip(rng.normal(0, 0.012, 4096), -0.025, 0.025)[tid % 4096]
+tint = np.clip(rng.normal(0, 0.022, 4096), -0.045, 0.045)[tid % 4096]    # zw1 critic: tiles read from RTS height
 blot = fbm((N, N), (3, 3), 5)
 alb = np.ones((N, N, 3)) * srgb(COMP) * (1 + (blot - 0.5) * 0.08 + tint)[..., None]
-alb *= (1 - joint * 0.06)[..., None]
+alb *= (1 - joint * 0.10)[..., None]
 st = blur(blur(rng.random((N, N)) ** 6, 1, axis=1), 40, axis=0) * fbm((N, N), (2, 6), 3)
 alb *= (1 - np.clip(st * 12, 0, 0.12))[..., None]
-h = -joint * 0.5 + (blot - 0.5) * 0.1 + fbm((N, N), (64, 64), 2) * 0.05
-save("composite_albedo", alb); save("composite_normal", normal_from_height(h, 2.0), srgb=False)
+h = -joint * 0.8 + (blot - 0.5) * 0.1 + fbm((N, N), (64, 64), 2) * 0.05
+save("composite_albedo", alb); save("composite_normal", normal_from_height(h, 3.0), srgb=False)
 save("composite_orm", orm(0.55 + (blot - 0.5) * 0.1 + joint * 0.05), srgb=False)
 
 # PVLS hatch: frame lines, hinge bars
@@ -279,6 +279,15 @@ alb = np.ones((N, N, 3)) * srgb((70, 71, 76)) * (1 + (fbm((N, N), (4, 4), 4) - 0
 alb *= (1 - fr * 0.4)[..., None]
 save("pvlshatch_albedo", alb); save("pvlshatch_normal", normal_from_height(-fr * 0.8 + hin * 0.6, 2.0), srgb=False)
 save("pvlshatch_orm", orm(0.75 + fr * 0.1), srgb=False)
+
+# PVLS strip panels (fillers between modules): hatch-sized panel seams, bolted edges (zw1 critic: featureless slabs)
+N = 512; ppu = N / 2.1
+yy, xx = np.mgrid[0:N, 0:N] / ppu
+fr = np.maximum(line_mask(xx, 1.05, 2, ppu), line_mask(yy, 1.05, 2, ppu))
+alb = np.ones((N, N, 3)) * srgb((60, 61, 66)) * (1 + (fbm((N, N), (4, 4), 4) - 0.5) * 0.12)[..., None]
+alb *= (1 - fr * 0.35)[..., None]
+save("pvlspanel_albedo", alb); save("pvlspanel_normal", normal_from_height(-fr * 0.8, 2.0), srgb=False)
+save("pvlspanel_orm", orm(0.78 + fr * 0.08), srgb=False)
 
 # hazard strip: yellow/black diagonal bands
 N = 256
@@ -302,26 +311,28 @@ def arc_dash(X, Y, cx, cy, R, w, dash=1.2, gap=0.8):
 # ------------------------------------------------------------------ foredeck unique map: u = x (-12.5 .. 12.5), v = y (STEP_Y .. APEX)
 FWX = 12.5
 W = 1024; ppu = W / (2 * FWX); H = int((APEX - STEP_Y) * ppu)
-alb, h, rough, xx, yy = nonskid(H, W, ppu, base=DECKC, lanes=False, pj_k=0.5)
+alb, h, rough, xx, yy = nonskid(H, W, ppu, base=(84, 83, 89), lanes=False, pj_k=0.5)
 X = xx - FWX; Y = APEX - yy
 blot = fbm((H, W), (6, 24), 5)
 wear = np.clip((blot - 0.55) * 3, 0, 1)
-alb *= (1 + wear * 0.12)[..., None]
+alb *= (1 + wear * 0.08 - np.clip((fbm((H, W), (5, 20), 5) - 0.45) * 2.5, 0, 1) * 0.15)[..., None]
 for cy in (50.0, 27.0):                                            # AGS training arcs (red dashed, radius 7.2)
-    paint_marks(alb, rough, blur(arc_dash(X, Y, 0.0, cy, 7.2, 0.15), 1), MRED)
+    paint_marks(alb, rough, blur(arc_dash(X, Y, 0.0, cy, 7.2, 0.25), 1), MRED)
 td = np.hypot(((X + 1.1) % 2.2) - 1.1, ((Y + 1.1) % 2.2) - 1.1)
-cup = np.clip((0.06 - td) * ppu, 0, 1)
+cup = np.clip((0.09 - td) * ppu, 0, 1)
 alb *= (1 - cup * 0.5)[..., None]; h -= cup * 1.2
 save("foredeck_albedo", alb); save("foredeck_normal", normal_from_height(h, 3.0), srgb=False); save("foredeck_orm", orm(rough), srgb=False)
 
 # ------------------------------------------------------------------ flight deck unique map: u = x (-11.5 .. 11.5), v = y (HANGAR_FACE .. Y_STERN)
 FX = 11.5
 W = 1024; ppu = W / (2 * FX); H = int((HANGAR_FACE - Y_STERN) * ppu)
-alb, h, rough, xx, yy = nonskid(H, W, ppu, base=(88, 88, 94), lanes=False, pj_k=0.4)
+alb, h, rough, xx, yy = nonskid(H, W, ppu, base=(80, 80, 86), lanes=False, pj_k=0.4)
 X = xx - FX; Y = HANGAR_FACE - yy
 blot = fbm((H, W), (8, 16), 5)
 wear = np.clip((blot - 0.5) * 3, 0, 1) * (0.6 + 0.4 * fbm((H, W), (30, 60), 3))
-alb = alb * (1 - wear[..., None] * 0.35) + wear[..., None] * 0.35 * srgb((140, 140, 146))   # ref9: strong mottled wear
+alb = alb * (1 - wear[..., None] * 0.3) + wear[..., None] * 0.3 * srgb((118, 118, 124))    # ref9: mottled wear (zw1: darker overall)
+grime = np.clip((fbm((H, W), (5, 10), 5) - 0.45) * 2.5, 0, 1)
+alb *= (1 - grime * 0.18)[..., None]
 LW = 0.3
 mk = np.zeros((H, W))
 box_ = ((np.abs(np.abs(X) - 7.2) < LW / 2) & (Y < -53.0) & (Y > -89.0)) | ((np.abs(Y + 53.0) < LW / 2) | (np.abs(Y + 89.0) < LW / 2)) & (np.abs(X) < 7.2 + LW / 2)
@@ -335,11 +346,11 @@ for yl in (-62.0, -78.0):                                          # athwartship
     tick = (np.abs(((X + 0.55) % 1.1) - 0.55) < 0.1) & (Y < yl) & (Y > yl - 0.7) & (np.abs(X) < 7.0)
     mk = np.maximum(mk, line | tick)
 for yl in (-58.0, -66.0, -74.0):                                   # stubs from each deck edge
-    mk = np.maximum(mk, (np.abs(Y - yl) < LW / 2) & (np.abs(X) > 8.2) & (np.abs(X) < 11.2))
+    mk = np.maximum(mk, (np.abs(Y - yl) < LW / 2) & (np.abs(X) > 7.2) & (np.abs(X) < 8.6))   # stubs out to the PVLS strips
 mk = blur(mk.astype(float), 1)
 paint_marks(alb, rough, mk, WHITE)
 td = np.hypot(((X + 1.1) % 2.2) - 1.1, ((Y + 1.1) % 2.2) - 1.1)
-cup = np.clip((0.07 - td) * ppu, 0, 1) * (mk < 0.3)
+cup = np.clip((0.1 - td) * ppu, 0, 1) * (mk < 0.3)
 alb = alb * (1 - cup[..., None] * 0.6) + cup[..., None] * 0.6 * srgb((30, 30, 34)); h -= cup * 1.5
 for s in (-1, 1):                                                  # Mk 46 arcs are on the hangar roof; red markers here
     pass
@@ -364,9 +375,8 @@ def side(starboard):
     # plating: strakes 2.0 high from the chine, butts every 9 m (staggered by strake), shallow weld grooves
     strake = np.floor((z - CHINE_Z) / 2.0)
     sm = np.maximum(line_mask(y + (strake % 2) * 4.5, 9.0, 1.2, ppu_u), line_mask(z - CHINE_Z, 2.0, 1.2, ppu_v)) * above
-    dn = dents(y, z - CHINE_Z, 0.7, 1.0, fbm((H, W), (6, 60), 3), amp=0.1, seed=11 + int(starboard)) * above
+    dn = np.zeros((H, W))                                            # zw1 critic: dishing read as a grid of light squares
     h = -sm * 0.12 + dn + (fbm((H, W), (6, 60), 3) - 0.5) * 0.08
-    alb *= (1 + dn * 0.01 / 0.1)[..., None]
     alb *= (1 - sm * 0.035)[..., None]
     pid = (np.floor((y + (strake % 2) * 4.5) / 9.0) * 13 + strake).astype(int)
     alb *= (1 + np.clip(rng.normal(0, 0.014, 4096), -0.03, 0.03)[pid % 4096] * above)[..., None]
@@ -427,8 +437,10 @@ vv, uu = np.mgrid[0:H, 0:W]
 X = TW - uu / ppu; Z = 7.5 - vv / ppu
 blot = fbm((H, W), (4, 16), 4)
 alb = np.ones((H, W, 3)) * srgb(HAZE) * (1 + (blot - 0.5) * 0.05)[..., None]
-sm = np.maximum(line_mask(X, 2.2, 1.4, ppu), line_mask(Z - CHINE_Z, 2.0, 1.4, ppu)) * (Z > CHINE_Z)
-h = -sm * 0.3; alb *= (1 - sm * 0.05)[..., None]
+sm = np.maximum(line_mask(X + 4.5 * (np.floor((Z - CHINE_Z) / 2.0) % 2), 9.0, 1.2, ppu), line_mask(Z - CHINE_Z, 2.0, 1.2, ppu)) * (Z > CHINE_Z)
+h = -sm * 0.15; alb *= (1 - sm * 0.03)[..., None]                    # zw1 critic: strakes + butts, not tiles
+st = blur(blur(rng.random((H, W)) ** 8, 1, axis=1), 20, axis=0) * fbm((H, W), (2, 40), 3)
+alb *= (1 - np.clip(st * 12, 0, 0.08))[..., None]
 rim = np.zeros((H, W)); rec = np.zeros((H, W))
 for (xc, zc, w_, h_) in ((-4.5, 4.8, 1.8, 1.1), (5.5, 6.0, 1.8, 1.1)):
     dx = np.abs(X - xc) - w_ / 2; dz = np.abs(Z - zc) - h_ / 2
@@ -473,7 +485,7 @@ vv, uu = np.mgrid[0:N, 0:N] / N
 alb = np.ones((N, N, 3)) * srgb((5, 83, 60)) * (1 + (1 - vv)[..., None] * 0.3)
 save("glass_albedo", alb); save("glass_normal", normal_from_height(np.zeros((N, N)), 1.0), srgb=False); save("glass_orm", orm(np.full((N, N), 0.08)), srgb=False)
 alb = np.ones((N, N, 3)) * srgb((104, 126, 157)) * (1 + (1 - vv)[..., None] * 0.25)
-save("glassblue_albedo", alb); save("glassblue_orm", orm(np.full((N, N), 0.08)), srgb=False)
+save("glassblue_albedo", alb); save("glassblue_orm", orm(np.full((N, N), 0.3)), srgb=False)
 N = 256
 vv, uu = np.mgrid[0:N, 0:N] / N
 sl = (vv * 6) % 1.0
