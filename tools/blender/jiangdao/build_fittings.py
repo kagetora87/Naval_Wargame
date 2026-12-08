@@ -108,7 +108,7 @@ def navradar(name, base, bar_len=1.8, post=0.5):
 # ================================================================== pilothouse glazing (spec 5): band Z 8.25 .. 9.62 (critic 1: taller panes, ref10)
 PB = [(-3.9, 14.5), (3.9, 14.5), (3.4, 19.5), (2.2, 22.2), (-2.2, 22.2), (-3.4, 19.5)]
 from jdlib import offset_poly
-ZG = 8.92
+ZG = 8.82
 band = offset_poly(PB, T8 * (8.25 - BRIDGE_DECK) + 0.14)
 gl = Part("Bridge_Glass")
 fr_ = Part("Bridge_Window_Frames")
@@ -130,23 +130,23 @@ def seg_windows(a, b, nwin, w, h, z=ZG):
         window(a.lerp(b, (k + 0.5) / nwin) + n * 0.015, n, min(w, L / nwin - 0.18), h)
 
 
-seg_windows(band[3], band[4], 5, 1.05, 1.18)                           # front
-seg_windows(band[2], band[3], 1, 1.05, 1.18)                           # starboard corner facet
-seg_windows(band[4], band[5], 1, 1.05, 1.18)
+seg_windows(band[3], band[4], 5, 1.3, 1.0)                           # front
+seg_windows(band[2], band[3], 1, 1.3, 1.0)                           # starboard corner facet
+seg_windows(band[4], band[5], 1, 1.3, 1.0)
 for s in (-1, 1):                                                       # 2 on each side forward of the door
     a = band[2] if s > 0 else band[5]
     b = band[1] if s > 0 else band[0]
     aa = Vector(a); bb = Vector(b); d = (bb - aa).normalized()
     p0 = aa + d * 0.8; p1 = aa + d * 2.9
-    seg_windows(p0 if s > 0 else p1, p1 if s > 0 else p0, 2, 1.05, 1.18)
+    seg_windows(p0 if s > 0 else p1, p1 if s > 0 else p0, 2, 1.3, 1.0)
 gl.build(parent=ROOT)
 fine(fr_.build(parent=ROOT))
 
 # eyebrow over the window band
 eb = Part("Bridge_Eyebrow")
-top = offset_poly(PB, T8 * (9.62 - BRIDGE_DECK) - 0.16)
-eb.rings([[(x, y, 9.62) for x, y in top], [(x, y, 9.62) for x, y in offset_poly(top, -0.12)],
-          [(x, y, 9.5) for x, y in offset_poly(top, -0.12)]], "M_Super", cap0=False, cap1=False)
+top = offset_poly(PB, T8 * (9.4 - BRIDGE_DECK) - 0.16)
+eb.rings([[(x, y, 9.4) for x, y in top], [(x, y, 9.4) for x, y in offset_poly(top, -0.12)],
+          [(x, y, 9.28) for x, y in offset_poly(top, -0.12)]], "M_Super", cap0=False, cap1=False)
 eb.build(parent=ROOT)
 
 # ================================================================== doors, ladders, wall gear on the bridge and tower
@@ -278,6 +278,13 @@ for z, w in ((19.6, 1.2), (21.8, 0.9)):
     for s in (-1, 1):
         pm.cyl(c + Vector((s * (w / 2 - 0.1), 0.15, 0.04)), c + Vector((s * (w / 2 - 0.1), 0.15, 0.3)), 0.06, "M_LampRed" if s < 0 else "M_LampGreen", seg=8)
         pm.cyl(c + Vector((s * 0.3, -0.15, 0.04)), c + Vector((s * 0.3, -0.15, 0.45)), 0.1, "M_Radome", seg=10)
+for z, w in ((18.4, 1.6), (20.7, 1.1), (22.7, 0.7)):                    # stepped crosstrees with stubs and lamps (critic 2, ref2/ref8)
+    c = pa.lerp(pb, (z - 16.8) / 6.7)
+    bar(pm, c + Vector((-w / 2, 0, 0)), c + Vector((w / 2, 0, 0)), 0.08, 0.08, "M_Super", side=Vector((0, 1, 0)))
+    for s_ in (-1, 1):
+        pm.cyl(c + Vector((s_ * (w / 2 - 0.05), 0, 0.04)), c + Vector((s_ * (w / 2 - 0.05), 0, 0.7)), 0.02, "M_Fit", seg=5)
+    pm.box(c + Vector((0, 0.2, -0.15)), (0.18, 0.12, 0.18), "M_Red")
+    pm.box(c + Vector((0, -0.16, 0)), (0.25, 0.06, 0.9), "M_Fit")              # ladder strip
 pm.cyl(pb, pb + Vector((0, 0, 2.0)), 0.04, "M_Fit", r1=0.015, seg=6)
 pm.cyl(pb + Vector((0, 0, -0.05)), pb + Vector((0, 0, 0.2)), 0.1, "M_Light", seg=8)
 fine(pm.build(parent=ROOT))
@@ -286,8 +293,8 @@ hl = Part("Halyards")
 for s in (-1, 1):
     for k in range(7):
         a = Vector((s * (0.8 + 0.4 * k), 7.9, YZ - 0.15))
-        b = Vector((s * (1.4 + 0.25 * k), 2.0 - 0.3 * k, WELL_DECK + 1.2))
-        hl.cyl(a, b, 0.02, "M_Black", seg=4, cap0=False, cap1=False)   # critic 1: 12 mm lines aliased into beads
+        b = Vector((s * (0.95 * (0.8 + 0.4 * k)), 2.0 - 0.12 * k, WELL_DECK + 1.2))   # critic 2: near-parallel sheet, not a fan
+        hl.cyl(a, b, 0.02, "M_FitDark", seg=4, cap0=False, cap1=False)   # critic 1: 12 mm lines aliased into beads
     hl.box((s * 2.3, 0.6, WELL_DECK + 0.6), (0.9, 1.5, 0.12), "M_Fit")
 fine(hl.build(parent=ROOT))
 navradar("NavRadar_P", (-2.4, 7.9, YZ + 0.03), 1.8, 0.35)
@@ -388,7 +395,7 @@ for k in range(3):
 for k in range(2):
     raft(lr, wall_x(5.0, WELL_DECK) - 0.75, 4.3 + k * 1.4, WELL_DECK)
 lifebuoy(lr, Vector((2.2 + 0.03, 11.5, WELL_DECK + 1.6)), Vector((1, 0, 0.16)).normalized())
-lifebuoy(lr, Vector((-3.2, BULKHEAD - 0.004, 7.0)), Vector((0, -1, 0)))
+# (critic 2: no lifebuoy on the bulkhead - it hung over the port shutter opening)
 fine(lr.build(parent=ROOT))
 
 # ================================================================== aft bulkhead: windows, torpedo shutter frames, clutter
@@ -428,7 +435,7 @@ for s in (-1, 1):
     ls.cyl((s * 3.0, BULKHEAD + 0.3, AFT_ROOF + 0.85), (s * 3.0, BULKHEAD - 0.05, AFT_ROOF + 0.85), 0.16, "M_Fit", seg=12)
     ls.cyl((s * 3.0, BULKHEAD - 0.05, AFT_ROOF + 0.85), (s * 3.0, BULKHEAD - 0.07, AFT_ROOF + 0.85), 0.13, "M_Light", seg=12)
     ls.box((s * 1.4, BULKHEAD + 0.15, AFT_ROOF + 1.05), (0.8, 0.5, 1.1), "M_Fit", bevel=0.04)
-    plate(ls, Vector((s * 1.4, BULKHEAD - 0.1 - 0.004, AFT_ROOF + 1.05)), nb, sq(0.65, 0.95), 0.02, "M_LouvreDark")
+    plate(ls, Vector((s * 1.4, BULKHEAD - 0.1 - 0.004, AFT_ROOF + 1.05)), nb, sq(0.65, 0.95), 0.02, "M_Louvre")   # light grey vent stacks (ref3)
 ls.box((0, BULKHEAD - 0.05, AFT_ROOF + 0.62), (0.25, 0.35, 0.25), "M_Red", taper=(1.4, 1.0))
 fine(ls.build(parent=ROOT))
 
@@ -573,10 +580,16 @@ tr.box((-1.75, ty + 0.5, 1.75), (0.5, 0.6, 0.45), "M_Yellow")
 for xc in (1.5, 3.2):
     plate(tr, Vector((xc, transom_y(4.07) - 0.002, 4.07)), Vector((0, -1, 0)), sq(1.35, 0.95), 0.03, "M_Super")
     plate(tr, Vector((xc, transom_y(4.07) - 0.025, 4.07)), Vector((0, -1, 0)), sq(1.2, 0.82), 0.02, "M_Grille")
-for x, z in ((-3.6, 3.0), (-0.3, 4.0)):
-    plate(tr, Vector((x, transom_y(z) - 0.004, z)), Vector((0, -1, 0)), sq(0.6, 0.35), 0.05, "M_Black")
-tr.cyl((0, -44.3, FLIGHT_DECK), (0, -44.3, FLIGHT_DECK + 2.5), 0.05, "M_Fit", r1=0.03, seg=6)       # ensign staff
-tr.cyl((0, -44.3, FLIGHT_DECK + 2.5), (0, -44.3, FLIGHT_DECK + 2.62), 0.07, "M_Light", seg=8)
+from jdlib import round_rect
+for x, z in ((-3.6, 3.0), (-0.3, 4.0)):                                  # fairleads: dark opening in a raised rounded frame (critic 2)
+    ty_ = transom_y(z)
+    plate(tr, Vector((x, ty_ - 0.004, z)), Vector((0, -1, 0)), sq(0.62, 0.38), 0.01, "M_Portal")
+    outer = round_rect(-0.38, 0.38, -0.26, 0.26, 0.1); inner = round_rect(-0.3, 0.3, -0.18, 0.18, 0.06)
+    fo = [Vector((x - u, ty_ - 0.08, z + v)) for u, v in outer]; fi = [Vector((x - u, ty_ - 0.08, z + v)) for u, v in inner]
+    tr.rings([[p + Vector((0, 0.08, 0)) for p in fo], fo, fi, [p + Vector((0, 0.08, 0)) for p in fi]], "M_FitDark", closed=True, cap0=False, cap1=False)
+# stern light: small lens on a bracket at the transom top (critic 2: the centreline staff stood in the flight deck)
+tr.box((0.0, transom_y(FLIGHT_DECK) - 0.1, FLIGHT_DECK - 0.15), (0.12, 0.2, 0.06), "M_Fit")
+tr.cyl((0.0, transom_y(FLIGHT_DECK) - 0.16, FLIGHT_DECK - 0.12), (0.0, transom_y(FLIGHT_DECK) - 0.16, FLIGHT_DECK - 0.02), 0.06, "M_Light", seg=10)
 fine(tr.build(parent=ROOT))
 
 # ================================================================== forecastle: bulwark stiffeners, capstan + chain, bollards, vents

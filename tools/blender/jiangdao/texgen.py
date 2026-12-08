@@ -81,10 +81,10 @@ def dents(u, v, cw, ch, warp, amp=1.0, seed=0):
     """Oil-canning: one shallow bowl per plate cell between frames/longitudinals (cw x ch metres), random depth,
     domain-warped so the grid does not read. Returns height in normal_from_height units (~1 = 4-5 deg max slope at 70 px/m)."""
     r = np.random.default_rng(seed)
-    uu = u / cw + (warp - 0.5) * 0.35; vv = v / ch + (warp - 0.5) * 0.25
+    uu = u / cw + (warp - 0.5) * 0.7; vv = v / ch + (warp - 0.5) * 0.5
     iu = np.floor(uu).astype(int); iv = np.floor(vv).astype(int)
     fu = uu - iu; fv = vv - iv
-    depth = r.uniform(0.35, 1.3, 8192)[(iu * 131 + iv * 17) % 8192]
+    depth = r.uniform(0.0, 1.0, 8192) ** 1.5 * 1.4   # many near-flat plates, a few deep ones (jd2: grid read as quilting)[(iu * 131 + iv * 17) % 8192]
     return -amp * depth * (np.sin(fu * math.pi) * np.sin(fv * math.pi)) ** 0.8
 
 # ------------------------------------------------------------------ text masks rendered by Blender
@@ -165,9 +165,9 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
         sm = np.maximum(line_mask(xx, 3.6, 2.0, ppu), line_mask(yy, 2.4, 2.0, ppu))
         h -= sm * 0.1                                      # shallow weld groove (raised seams caught the light)
         # dishing between frames ("hungry horse"), very low amplitude
-        dn = dents(xx, yy, 1.2, 0.8, fbm((N, N), (6, 6), 3), amp=ppu / 70, seed=7)   # critic 1 (jd1): read flat; refs show strong oil-canning
+        dn = dents(xx, yy, 1.2, 0.8, fbm((N, N), (6, 6), 3), amp=0.4 * ppu / 70, seed=7)   # critic 1 (jd1): read flat; refs show strong oil-canning
         h += dn
-        alb *= (1 + dn * 0.03 / (ppu / 70))[..., None]
+        alb *= (1 + dn * 0.03 / (0.4 * ppu / 70))[..., None]
         alb *= (1 - sm * 0.035)[..., None]
     # orange-peel fine grain
     h += fbm((N, N), (64, 64), 2) * 0.06
@@ -183,7 +183,7 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
 # Type 056A colours (spec 7): cool light grey, kept under the in-game clip point (~160-165 sRGB sunlit)
 HULL = (150, 154, 157)
 paint_set("paint", HULL)
-paint_set("bulkhead", (112, 116, 120), N=512, seams=False)   # aft bulkhead a shade darker (critic 1, ref3)
+paint_set("bulkhead", (96, 100, 105), N=512, seams=False)   # aft bulkhead a shade darker (critic 1, ref3)
 paint_set("paintfit", (144, 150, 154), N=512, tile=2.4, seams=False)
 paint_set("radome", (188, 190, 188), N=512, tile=4.0, seams=False, rough0=0.4)
 paint_set("array", (186, 189, 187), N=512, tile=1.6, seams=False, rough0=0.36)   # critic 2: distinctly lighter off-white panel   # a shade lighter, smoother than the wall
@@ -298,7 +298,8 @@ X = xx - FX; Y = FY1 - yy
 for xc, yc, rr in ((-0.6, 34.5, 1.4), (-0.3, 37.6, 0.9), (0.0, 41.2, 1.0)):    # rust stains round capstan, stopper, deck pipe
     r = np.clip(1 - np.hypot(X - xc, (Y - yc) * 0.7) / rr, 0, 1) * fbm(X.shape, (40, 40), 3)
     alb = alb * (1 - r[..., None] * 0.4) + r[..., None] * 0.4 * srgb((110, 66, 40))
-walk = np.clip(1 - np.abs(np.abs(X) - 2.0) / 0.6, 0, 1) * (Y < 30) * 0.5                   # worn walk paths to the gun
+walk = np.clip(1 - np.abs(np.abs(X) - 2.0) / 0.6, 0, 1) * (Y < 30) * 0.5
+paint_marks(alb, rough, blur((np.abs(np.hypot(X, Y - 28.0) - 3.1) < 0.15).astype(float), 1), (217, 162, 30))   # gun swing circle (ref10)                   # worn walk paths to the gun
 alb *= (1 + walk[..., None] * 0.08); rough -= walk * 0.08
 save("foredeck_albedo", alb); save("foredeck_normal", normal_from_height(h, 3.0), srgb=False); save("foredeck_orm", orm(rough), srgb=False)
 
@@ -346,9 +347,9 @@ def side(starboard):
     # strakes 2.4 m high, plates 6 m long; shallow weld grooves; dishing between 0.6 m frames (spec 7, refs show it strongly)
     sm = np.maximum(line_mask(y, 6.0, 1.2, ppu_u), line_mask(z - 0.6, 2.4, 1.2, ppu_v) * (z > BOOT + 0.2))
     dish = (np.cos(y / 0.6 * math.pi) * 0.5 + 0.5) * (np.cos((z - 0.6) / 2.4 * math.pi * 2) * 0.5 + 0.5)
-    dn = dents(y, z - 0.6, 1.2, 0.8, fbm((H, W), (6, 60), 3), amp=1.0, seed=11 + int(starboard)) * (z > BOOT + 0.2)
+    dn = dents(y, z - 0.6, 1.2, 0.8, fbm((H, W), (6, 60), 3), amp=0.4, seed=11 + int(starboard)) * (z > BOOT + 0.2)
     h = -sm * 0.1 + dn + (fbm((H, W), (6, 60), 3) - 0.5) * 0.08       # critic 1 (jd1): oil-canning was invisible (slope < 1 deg)
-    alb *= (1 + dn * 0.03)[..., None]
+    alb *= (1 + dn * 0.03 / 0.4)[..., None]
     alb *= (1 - sm * 0.035)[..., None]
     pid = (np.floor(y / 6.0) * 13 + np.floor((z - 0.6) / 2.4)).astype(int)
     alb *= (1 + np.clip(rng.normal(0, 0.022, 4096), -0.04, 0.04)[pid % 4096])[..., None]
@@ -401,6 +402,8 @@ alb = np.ones((H, W, 3)) * srgb(HULL) * (1 + (blot - 0.5) * 0.03)[..., None]
 h = np.zeros((H, W))
 sm = np.maximum(line_mask(X, 2.4, 1.2, ppu), line_mask(Z - 0.6, 2.4, 1.2, ppu) * (Z > 0.5))
 h -= sm * 0.1; alb *= (1 - sm * 0.03)[..., None]
+_dn = dents(X, Z - 0.6, 1.2, 0.8, fbm((H, W), (6, 12), 3), amp=0.4 * ppu / 70, seed=23) * (Z > BOOT + 0.2)   # same plating as the sides (critic 2)
+h += _dn; alb *= (1 + _dn * 0.03 / (0.4 * ppu / 70))[..., None]
 for cx in (-1.75,):                                                                    # frame round the VDS opening
     fr = ((np.abs(np.abs(X - cx) - 0.9) < 0.05) & (np.abs(Z - 3.0) < 1.65)) | ((np.abs(np.abs(Z - 3.0) - 1.65) < 0.05) & (np.abs(X - cx) < 0.9))
     h += fr * 1.0; alb *= (1 - fr * 0.25)[..., None]

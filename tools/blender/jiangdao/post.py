@@ -67,9 +67,11 @@ def assign(ob, rule):
 
 def hull_rule(f, cur):
     c = f.calc_center_median(); n = f.normal
-    if -2.65 < c.x < -0.85 and c.y > -44.45 and 1.35 < c.z < 4.65:
+    # transom-only rules: c.y must be at the stern (jd1/jd2 bug: without the upper bound they painted bow faces
+    # where the hull narrows to these x values -> black streak and dark stair-step patch around the bow number)
+    if -2.65 < c.x < -0.85 and -44.45 < c.y < -41.9 and 1.35 < c.z < 4.65:
         return "M_Interior"                                               # VDS recess
-    if -4.35 < c.x < -3.0 and c.y > -44.45 and 3.55 < c.z < 4.6:
+    if -4.35 < c.x < -3.0 and -44.45 < c.y < -43.0 and 3.55 < c.z < 4.6:
         return "M_Portal"
     if n.y < -0.85 and abs(c.y - transom_y(c.z)) < 0.12:
         return "M_Transom"

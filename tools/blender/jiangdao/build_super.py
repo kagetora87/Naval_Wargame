@@ -44,7 +44,7 @@ A.build(parent=ROOT)
 # ------------------------------------------------------------------ B: pilothouse (window band recessed, eyebrow)
 PB = [(-3.9, 14.5), (3.9, 14.5), (3.4, 19.5), (2.2, 22.2), (-2.2, 22.2), (-3.4, 19.5)]
 T8 = math.tan(math.radians(8))
-B0, BW0, BW1 = BRIDGE_DECK - 0.02, 8.25, 9.62   # critic 1: windows ~1.2 m tall (ref10)
+B0, BW0, BW1 = BRIDGE_DECK - 0.02, 8.25, 9.4   # critic 1: windows ~1.2 m tall (ref10)
 B = Part("Pilothouse")
 zrings(B, [(B0, PB), (BW0, offset_poly(PB, T8 * (BW0 - B0))), (BW0, offset_poly(PB, T8 * (BW0 - B0) + 0.14)),
            (BW1, offset_poly(PB, T8 * (BW0 - B0) + 0.14)), (BW1, offset_poly(PB, T8 * (BW1 - B0) - 0.16)),
