@@ -419,7 +419,7 @@ rb = Part("RHIB_Boats")
 rc = Part("RHIB_Cradles")
 for s in (-1, 1):
     xc = s * kx(5.3)
-    rhib(rb, (xc, -20.5, MAIN + 0.55), tube="M_Rubber" if s > 0 else "M_RubberGrey")
+    rhib(rb, (xc, -20.5, MAIN + 0.55), tube="M_Rubber")                     # sh2 critic: ref4 port boat has dark tubes too
     for yy in (-19.0, -22.0):                                           # cradle
         rc.box((xc, yy, MAIN + 0.27), (1.6, 0.25, 0.54), "M_White")
     # knuckle-boom crane at the forward end of the well, boom folded aft over the boat

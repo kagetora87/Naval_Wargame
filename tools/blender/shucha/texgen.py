@@ -441,7 +441,7 @@ save("hangarwall_albedo", alb); save("hangarwall_normal", normal_from_height(pj 
 # ------------------------------------------------------------------ glass, louvres, grating, funnel black
 N = 128
 vv, uu = np.mgrid[0:N, 0:N] / N
-alb = np.ones((N, N, 3)) * srgb((32, 72, 64)) * (1 + (1 - vv)[..., None] * 0.35)   # sh1 critic: green-tinted panes (ref12)
+alb = np.ones((N, N, 3)) * srgb((22, 46, 42)) * (1 + (1 - vv)[..., None] * 0.3)   # sh1 critic: green-tinted panes (ref12)
 save("glass_albedo", alb); save("glass_normal", normal_from_height(np.zeros((N, N)), 1.0), srgb=False); save("glass_orm", orm(np.full((N, N), 0.08)), srgb=False)
 N = 256
 vv, uu = np.mgrid[0:N, 0:N] / N
@@ -499,6 +499,7 @@ gold = (np.abs(np.abs(X) - 0.0) < 0.025) & (Y > -0.25) & (Y < 0.12) | (np.abs(Y 
 for cx, cy in ((0.0, 0.2), (-0.13, 0.16), (0.13, 0.16)):
     gold = gold | (np.hypot(X - cx, Y - cy) < 0.035)
 alb = alb * (1 - gold[..., None]) + gold[..., None] * srgb((232, 190, 60))
+CREST_ALB = alb.copy()
 save("crest_albedo", alb); save("crest_orm", orm(np.full((N, N), 0.45)), srgb=False)
 # LED board: black panel, red dot-matrix characters
 W, H = 1024, 100
@@ -511,14 +512,17 @@ lit = (cov > 0.4) * dots
 alb = alb * (1 - lit[..., None]) + lit[..., None] * srgb((240, 30, 24))
 save("ledboard_albedo", alb); save("ledboard_orm", orm(np.full((H, W), 0.3)), srgb=False)
 # fascia: white plate with black characters "中国 · 海警" and a small crest in the gap
-W, H = 1024, 64
-fa = load_mask("fascia")
-cov = place((H, W), fa, 222, 5, 580, 54)                   # sh1 critic: characters read small (ref12)
+W, H = 2048, 128
+fa = dilate(load_mask("fascia")[::2, ::2], 3)              # sh2 critic: strokes read thin and pale -> heavier, near-black
+cov = np.clip(place((H, W), fa, 444, 14, 1160, 100) * 1.4, 0, 1)
 alb = np.ones((H, W, 3)) * srgb(WHITE)
-alb = alb * (1 - cov[..., None]) + cov[..., None] * srgb((20, 20, 22))
-_d = np.hypot(np.mgrid[0:H, 0:W][1] - 512, np.mgrid[0:H, 0:W][0] - 32)
-c_ = (_d < 22).astype(float); g_ = ((_d >= 17) & (_d < 22)).astype(float)
-alb = alb * (1 - c_[..., None]) + c_[..., None] * srgb((196, 30, 34))
-alb = alb * (1 - g_[..., None]) + g_[..., None] * srgb((210, 172, 60))      # gold rim of the badge
+alb = alb * (1 - cov[..., None]) + cov[..., None] * srgb((14, 14, 16))
+# the funnel crest (round badge) in the gap between the characters
+_vv, _uu = np.mgrid[0:H, 0:W]
+_r = 52
+_in = np.hypot(_uu - 1024, _vv - 64) < _r * 0.96
+_cy = np.clip(((_vv - 64 + _r) / (2 * _r) * CREST_ALB.shape[0]).astype(int), 0, CREST_ALB.shape[0] - 1)
+_cx = np.clip(((_uu - 1024 + _r) / (2 * _r) * CREST_ALB.shape[1]).astype(int), 0, CREST_ALB.shape[1] - 1)
+alb = np.where(_in[..., None], CREST_ALB[_cy, _cx], alb)
 save("fascia_albedo", alb); save("fascia_orm", orm(np.full((H, W), 0.45)), srgb=False)
 print("TEXGEN DONE")

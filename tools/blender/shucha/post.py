@@ -133,10 +133,18 @@ def deck_slab_rule(f, cur, mw):
 for ob in bpy.data.objects:
     if ob.type != 'MESH' or ob.get("module_preview"):
         continue
-    if ob.name in ("Fwd_House", "Deck03", "Fashion_Plates", "Wheelhouse", "Wheelhouse_Roof", "Aft_Block", "Deck02_Aft",
+    if ob.name in ("Fwd_House", "Deck03", "Wheelhouse", "Wheelhouse_Roof", "Aft_Block", "Deck02_Aft",
                    "Funnel_Casing", "Bulwark", "Stern_Portals"):
         assign(ob, block_rule)
 assign(bpy.data.objects["Funnel"], funnel_rule)
+
+
+def plate_rule(f, cur, mw):
+    n = (mw.to_3x3() @ f.normal).normalized()
+    return "M_Soffit" if cur == "M_Super" and n.z < -0.7 else cur   # sh2 critic: 48 deg sloped face read as a green sliver
+
+
+assign(bpy.data.objects["Fashion_Plates"], plate_rule)
 assign(bpy.data.objects["Control_Cabin"], roof_white_rule)
 for nm in ("Link_Block", "Main_Block"):
     assign(bpy.data.objects[nm], bay_rule)
