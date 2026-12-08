@@ -234,3 +234,13 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-07 | Rebuild RAM, ESSM, Mk 38 (+CIWS) as swappable mounts | Final PC captures pcm5 + DDG FPS (on/off within noise), FLIR hood fix + pcm6, workflow doc, report page | 20 |
 | 2026-12-07 | Model LHA America class | Swap to mount modules: merge apqaq1 (ModelRig conflict), sockets for 9 mounts, clearances for real-size modules (aft ESSM bump, RAM/Mk38 nudges, CIWS elev), sweep/geom clean, bake, capture shots q/r | 75 |
 | 2026-12-07 | Model LHA America class | PC capture r10 + report update | 10 |
+| 2026-12-07 | Model Type 055 Renhai | Copy Takeru's refs (12 images) | 2 |
+| 2026-12-07 | Model Type 055 Renhai | Fable 5.2 design spec (hull stations, flush square Dragon Eye, not-a-Burke guard, sockets, roll-up hangars) | 22 |
+| 2026-12-07 | Model Type 055 Renhai | Blender build scripts: hull, flush tower, mast, wells, hangars, roll-up doors, VLS 64+48, 7 sockets, capture mode, markings | 21 |
+| 2026-12-07 | Model Type 055 Renhai | First full build (textures, preview AO, far LOD, BC7 install) | 6 |
+| 2026-12-07 | Model Type 055 Renhai | PC capture rc1 + pull; merge main (Gemini mounts) | 16 |
+| 2026-12-07 | Model Type 055 Renhai | Critic round 1 (Fable, close) + fixes + rebuild | 17 |
+| 2026-12-07 | Model Type 055 Renhai | PC capture rc2 (Gemini mounts fitted) + pull | 8 |
+| 2026-12-07 | Model Type 055 Renhai | Critic round 2 (Fable, close) + fixes | 5 |
+| 2026-12-07 | Model Type 055 Renhai | PC final build (OptiX AO 4096/64, 16 min) + capture rc3 + FPS, pull and commit assets | 30 |
+| 2026-12-07 | Model Type 055 Renhai | Incremental builds: bakecache.py (per-part AO re-bake, UV2 cache), texgen skip, docs | 27 |
