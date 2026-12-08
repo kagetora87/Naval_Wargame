@@ -42,6 +42,8 @@ public partial class OceanTest : Node3D
     private bool _ddg51;
     /// <summary>--type054b / --capture-type054b / --fps-type054b: ship 0 becomes the Type 054B (Jiangkai III) model.</summary>
     private bool _type054b;
+    /// <summary>--renhai / --capture-renhai / --fps-renhai: ship 0 becomes the Type 055 Renhai model.</summary>
+    private bool _renhai;
     /// <summary>--lha / --capture-lha / --fps-lha: the big-deck slot becomes the LHA (America class) model.</summary>
     private bool _lha;
     private const int LhaIndex = 4;
@@ -128,6 +130,7 @@ public partial class OceanTest : Node3D
         string[] args = OS.GetCmdlineUserArgs();
         _ddg51 = args.Any(a => a == "--ddg51" || a == "--capture-ddg51" || a == "--fps-ddg51" || a == "--capture-mounts");
         _type054b = args.Any(a => a == "--type054b" || a == "--capture-type054b" || a == "--fps-type054b");
+        _renhai = args.Any(a => a == "--renhai" || a == "--capture-renhai" || a == "--fps-renhai");
         _lha = args.Any(a => a == "--lha" || a == "--capture-lha" || a == "--fps-lha");
         bool captureTheaterUi = args.Contains("--capture") && args.Contains("theater_moc_ui");
         bool captureAirWingUi = args.Contains("--capture") && args.Contains("air_wing_ato_ui");
@@ -222,6 +225,16 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunLhaCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--fps-renhai"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunLcs2Fps(Ddg51Index, "renhai"); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-renhai"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunRenhaiCapture(); }).CallDeferred();
         }
         else if (args.Contains("--fps-type054b"))
         {
@@ -1699,6 +1712,11 @@ public partial class OceanTest : Node3D
                 s.ModelPath = "res://assets/ships/type054b/type054b.gltf";
                 s.Length = 147f; s.Beam = 17.4f; s.Draft = 5.3f;
             }
+            if (_renhai && si == Ddg51Index)
+            {
+                s.ModelPath = "res://assets/ships/renhai/renhai.gltf";
+                s.Length = 180f; s.Beam = 20.4f; s.Draft = 5.9f;
+            }
             if (si == LhaIndex)
             {
                 s.Name = "USS America (LHA-6)";
@@ -1746,7 +1764,9 @@ public partial class OceanTest : Node3D
                 s.EmbarkedHelos.Add(helo);
                 AddChild(helo);
             }
-            if (Ddg51Slots.Contains(si))
+            // US weapon suite only on the Burkes: with --renhai the DDG slot carries the Type 055, whose CIWS_Fwd socket
+            // holds the Type 1130 module (a CiwsMount here would hide it and fit a Phalanx)
+            if (Ddg51Slots.Contains(si) && !(_renhai && si == Ddg51Index))
             {
                 // Forward Mk 41 VLS (32 cells): 16x SM-6 Blk IA (ARH), 8x SM-2MR Blk IIIB (SARH), 8x ESSM Blk 1 (SARH)
                 var sm6Vls = new Weapons.Sm6.Sm6VlsLauncher

@@ -367,7 +367,7 @@ public partial class ModelRig : Node
             var (cur, target) = _groups[g];
             if (cur == target) continue;
             // deck-edge elevators ~14 s per trip, roller doors and hangar cranes ~8 s, cell covers pop open fast
-            float rate = g.StartsWith("Elevator") ? 0.07f : g.StartsWith("Hangar") ? 0.12f : 1.5f;
+            float rate = g.StartsWith("Elevator") ? 0.07f : g.StartsWith("Hangar") || g.StartsWith("BoatBay") ? 0.12f : 1.5f;
             _groups[g] = (Mathf.MoveToward(cur, target, rate * dt), target);
             moved = true;
         }

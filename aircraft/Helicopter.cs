@@ -235,6 +235,15 @@ public partial class Helicopter : Node3D
             _spotLocal = new Vector3(0f, 5.11f, 61.0f);
             _doorName = "Hangar";
         }
+        else if (mp.Contains("renhai", StringComparison.OrdinalIgnoreCase))
+        {
+            // Type 055 Renhai: two hangars side by side (floor Z 4.8, Blender X -/+4.4, Y -54) with roll-up doors,
+            // flight deck circle at Y -78
+            float hx = HangarBay == 0 ? -4.4f : 4.4f;
+            _hangarLocal = new Vector3(hx, 4.9f, 54.0f);
+            _spotLocal = new Vector3(0f, 4.9f, 78.0f);
+            _doorName = HangarBay == 0 ? "HangarDoor_P" : "HangarDoor_S";
+        }
         else // LCS-2 Independence default
         {
             float bx = HangarBay == 0 ? -5.0f : 2.5f;

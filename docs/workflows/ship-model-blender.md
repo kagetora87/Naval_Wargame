@@ -168,3 +168,51 @@ p = hull numbers), `-- --fps-lha`. Mount files in `ships/mounts/lha/`.
   reversed twin face becomes a same-facing duplicate after `recalc_face_normals` (z-fighting).
 - **Island numeral.** `ClassMarkingLayout` gained an Island group (port face, by station and height); list
   the island mesh in `TargetMeshes`.
+
+## Fifth ship: Type 055 Renhai (tools/blender/renhai)
+
+Same pipeline; `rhlib.py` holds the 24-station hull table (half-breadths at waterline, knuckle and deck edge,
+knuckle height, keel), `wall_x(y, z)` for the flush side that carries up from the hull into the superstructure,
+and the deck height table. Run: `BLENDER=... AO_SIZE=4096 AO_SAMPLES=64 ./build.sh` (final bake on Takeru's PC
+GPU with Blender 5.3; cloud `python3 ../bpy_cli.py` with AO 2048/8 for previews only). Game: `-- --renhai`
+(destroyer slot), `-- --capture-renhai <tag>` (SHOTS a..p; l0-l3 hangars 0/50/100%/inside, m/m2 VLS open,
+n boat bay open, p/p2 numbers), `-- --fps-renhai`.
+
+- **Weapons made elsewhere go in as sockets.** When Takeru makes a weapon himself (Gemini here: H/PJ-38,
+  Type 1130, HHQ-10, Type 726), the ship gets only `Socket_<Name>` empties (mountlib.socket, kind = the module
+  folder in `ships/mounts/kinds`) at the schematic's positions, plus a seat ring. Merge main before captures so
+  the modules fill in.
+- **Roll-up doors.** The curtain is split into horizontal panels; each panel is an `X_Slide_*` with `lift_m` =
+  its distance to the top and a `win1` so the lowest panel moves over the whole 0-1 range and the top one only
+  at the start. The panels rise into a closed drum housing (excluded from the sweep check against the panels).
+  Keep the panels flat and put the slats in a normal map: 0.1 m geometric slats shimmer (moire) at range.
+  Groups `Hangar*` / `BoatBay*` move at 0.12/s.
+- **Flush faces must still read.** Flush square arrays vanish into the wall at RTS range unless they are a
+  shade lighter and smoother than the paint and sit in a thin dark frame (6 cm, a little less proud).
+- **Sloped faces catch the sun.** A face tilted toward the sky (here a 33-degree rake at the end of the slab)
+  renders near-white in game. Keep bulkheads near vertical unless the reference shows a slope.
+- **Seams as grooves.** Raised weld lines in the normal map read as light tile lines; use shallow grooves and
+  a slightly darker albedo line, and keep the per-plate tint under about 1%.
+- **Anchor pockets follow the flare.** Place pockets and anchors from `hull_hb(y, z)` at their own height, not
+  from the knuckle half-breadth, or they float off a flared bow. Keep them forward of the hull number.
+- **Open the VLS top.** Build the plinth top as a grid with the cell openings left out, or the open lids show
+  a flat floor.
+
+## Incremental rebuilds (all ships from the Renhai on; Takeru 2026-12-07)
+
+Don't re-bake the whole ship for a local change. `tools/blender/bakecache.py` (shared) does it per part:
+- `layout_uv2(meshes, size, cache)` gives every mesh a fixed square tile in the UV2 atlas (sized by surface area)
+  and stores the layout and each part's UV2 islands in `out/ao_cache/`. Unchanged parts reuse their islands,
+  so one part's edit never moves the others.
+- `bake_ao(meshes, image, cache, distance)` reloads the last raw AO, clears and re-bakes only parts whose
+  geometry hash changed plus parts within the AO distance of a change (their shading changes too); all parts
+  still occlude. `AO_FULL=1` or deleting `out/ao_cache` forces a full bake; a part that outgrows its tile gets
+  free space or triggers one full re-layout.
+- `build.sh` skips texgen when `texgen.py` and the lib are unchanged (`tex/.texgen_hash`) and quotes the
+  Blender path (`C:/Program Files/...` works).
+- Bakes run on Takeru's PC GPU (rule 13), and the cache lives there in the capture worktree
+  (`D:\Naval Wargame-deepseek\tools\blender\<ship>\out\ao_cache`), so keep building in that folder. The
+  first build after adopting it is a full bake; measured in the cloud: full layout + bake ~10 min, a
+  one-part change 9 s (4 of 208 parts re-baked).
+- To adopt it in an older ship: replace the global smart_project/pack_islands UV2 step and the `object.bake`
+  call in its `finish.py` with the two calls above (see `tools/blender/renhai/finish.py`).
