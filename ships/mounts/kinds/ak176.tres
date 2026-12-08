@@ -4,12 +4,12 @@
 
 [resource]
 script = ExtResource("1")
-DisplayName = "Module default · H/PJ-13 (AK-630 type) 30 mm CIWS (module not built yet)"
+DisplayName = "Module default · AK-176M 76 mm gun"
 MountName = ""
-TrainMin = -170.0
-TrainMax = 170.0
+TrainMin = -160.0
+TrainMax = 160.0
 StowYaw = 0.0
-TrainSpeed = 120.0
-ElevMin = -20.0
-ElevMax = 85.0
-ElevSpeed = 100.0
+TrainSpeed = 30.0
+ElevMin = -10.0
+ElevMax = 80.0
+ElevSpeed = 25.0

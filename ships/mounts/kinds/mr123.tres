@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Module default · MR-123 Bass Tilt fire-control director"
+MountName = ""
+TrainMin = -170.0
+TrainMax = 170.0
+StowYaw = 0.0
+TrainSpeed = 60.0
+ElevMin = -10.0
+ElevMax = 85.0
+ElevSpeed = 40.0

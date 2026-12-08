@@ -18,24 +18,29 @@ ROOT = bpy.data.objects["Yuzhao"]
 YA = HANGAR_FACE
 
 # ================================================================== mount sockets (spec 8): seats only, modules fitted in game
-# kinds: hpj26 = H/PJ-26 76 mm (no module yet), hpj13 = H/PJ-13 30 mm six-barrel CIWS (no module yet),
-# type726 = Type 726-4 decoy launcher (existing module, 726-4A look, stands in for the 18-tube launcher)
+# kinds = Takeru's modules (assets/mounts/<kind>): ak176 76 mm, ak630 30 mm CIWS, type726_18 Type 726-4 decoy
+# launcher, mr123 CIWS fire-control radar, kolonka1 optical backup director
 SOCKETS = [
-    ("Gun_Fwd", (0.0, 65.0, 14.1), "hpj26", 0, 2.4),
-    ("CIWS_FP", (-9.3, 3.0, TOP_DECK), "hpj13", 270, 1.5),
-    ("CIWS_FS", (9.3, 3.0, TOP_DECK), "hpj13", 90, 1.5),
-    ("CIWS_AP", (-9.3, -33.4, TOP_DECK), "hpj13", 270, 1.5),
-    ("CIWS_AS", (9.3, -33.4, TOP_DECK), "hpj13", 90, 1.5),
-    ("Decoy_P1", (-10.6, 67.0, None), "type726", 270, 0.8),
-    ("Decoy_S1", (10.6, 67.0, None), "type726", 90, 0.8),
-    ("Decoy_P2", (-10.9, 14.5, TOP_DECK), "type726", 270, 0.8),
-    ("Decoy_S2", (10.9, 14.5, TOP_DECK), "type726", 90, 0.8),
+    ("Gun_Fwd", (0.0, 65.0, 14.1), "ak176", 0, 2.4),
+    ("CIWS_FP", (-9.3, 3.0, TOP_DECK), "ak630", 270, 1.5),
+    ("CIWS_FS", (9.3, 3.0, TOP_DECK), "ak630", 90, 1.5),
+    ("CIWS_AP", (-9.3, -33.4, TOP_DECK), "ak630", 270, 1.5),
+    ("CIWS_AS", (9.3, -33.4, TOP_DECK), "ak630", 90, 1.5),
+    ("Decoy_P1", (-10.6, 67.0, None), "type726_18", 270, 0.8),
+    ("Decoy_S1", (10.6, 67.0, None), "type726_18", 90, 0.8),
+    ("Decoy_P2", (-10.9, 14.5, TOP_DECK), "type726_18", 270, 0.8),
+    ("Decoy_S2", (10.9, 14.5, TOP_DECK), "type726_18", 90, 0.8),
+    # CIWS directors (Takeru's modules 2026-12-07): MR-123 radar + Kolonka-1 optical backup for each CIWS pair
+    ("Director_Fwd", (0.0, 2.6, TOP_DECK), "mr123", 0, 1.1),
+    ("Kolonka_Fwd", (2.7, 2.6, TOP_DECK), "kolonka1", 0, 0.45),
+    ("Director_Aft", (0.0, -30.2, 22.2), "mr123", 180, 1.1),
+    ("Kolonka_Aft", (2.9, -31.6, 20.7), "kolonka1", 180, 0.45),
 ]
 st = Part("Mount_Seats")
 for name, (x, y, z), kind, yaw, r in SOCKETS:
     z = (deck_z(y) if z is None else z) + 0.1        # seat ring stands 0.1 proud of the deck it sits on
     st.lathe([(r, z - 0.12), (r, z - 0.02), (r - 0.03, z), (0.0, z)], (x, y, 0), "M_Deck", seg=40)
-    if kind != "hpj26":                                                  # orange safety circle painted round the seat (ref13)
+    if kind in ("ak630", "type726_18"):                                  # orange safety circle painted round the seat (ref13)
         st.lathe([(r + 1.25, z - 0.088), (r + 1.05, z - 0.088)], (x, y, 0), "M_Orange", seg=48)
     socket(name, (x, y, z), kind, yaw, ROOT)
 st.build(parent=ROOT)
@@ -218,10 +223,8 @@ dm.lathe([(0.95, TOP_DECK), (0.95, 19.7), (0.8, 20.4), (0.45, 20.8), (0.0, 20.9)
 dm.lathe([(1.2, 23.2), (1.2, 24.6), (2.0, 24.6), (2.0, 24.72), (0.0, 24.72)], (0, -23.3, 0), "M_Fit", seg=32)
 dm.lathe([(0.0, -1.6)] + [(1.6 * math.sin(math.radians(a)), -1.6 * math.cos(math.radians(a))) for a in range(12, 180, 12)] + [(0.0, 1.6)],
          (0, -23.3, 26.25), "M_Radome", seg=40)
-# aft CIWS fire-control director (TR47C family) on the flight control roof
-dm.lathe([(0.8, 20.7), (0.8, 23.4), (0.6, 23.6), (0.0, 23.6)], (0, -30.2, 0), "M_Fit", seg=24)
-dm.box((0, -30.2, 23.95), (1.3, 1.0, 0.7), "M_Fit", bevel=0.12)
-dm.lathe([(0.0, -0.05), (0.5, 0.0), (0.52, 0.15), (0.0, 0.2)], (0, -30.75, 24.0), "M_Radome", seg=20, axis='Y', yaw=180)
+# aft CIWS director plinth on the flight control roof (MR-123 module fitted in game)
+dm.box((0, -30.2, 21.45), (1.7, 1.7, 1.5), "M_Super", bevel=0.1)                 # plinth for the MR-123 socket (top Z 22.2)
 dm.build(parent=ROOT)
 dr2 = Part("Dome_Rails")
 rail(dr2, [(2.0 * math.cos(math.radians(a)), -23.3 + 2.0 * math.sin(math.radians(a)), 24.72) for a in range(0, 361, 30)], h=0.9, spacing=1.1)
