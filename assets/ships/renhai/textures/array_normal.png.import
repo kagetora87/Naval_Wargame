@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b1eavrpef6vat"
+path.bptc="res://.godot/imported/array_normal.png-c3161491dc57886128a44f646e570a9e.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/renhai/textures/array_normal.png"
+dest_files=["res://.godot/imported/array_normal.png-c3161491dc57886128a44f646e570a9e.bptc.ctex"]
 
 [params]
 

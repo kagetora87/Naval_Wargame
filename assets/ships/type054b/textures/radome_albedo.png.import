@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://2aceemscigbf"
+path.bptc="res://.godot/imported/radome_albedo.png-e7381eb16341b0ee6d36145011e8c683.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/type054b/textures/radome_albedo.png"
+dest_files=["res://.godot/imported/radome_albedo.png-e7381eb16341b0ee6d36145011e8c683.bptc.ctex"]
 
 [params]
 

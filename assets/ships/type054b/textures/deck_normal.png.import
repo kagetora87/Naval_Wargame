@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://disrptcee6d0u"
+path.bptc="res://.godot/imported/deck_normal.png-8ca6d465d90101a71d7ecf7f061c2b8f.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/type054b/textures/deck_normal.png"
+dest_files=["res://.godot/imported/deck_normal.png-8ca6d465d90101a71d7ecf7f061c2b8f.bptc.ctex"]
 
 [params]
 

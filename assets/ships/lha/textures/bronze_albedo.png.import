@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bup0wmbj7fjlq"
+path.bptc="res://.godot/imported/bronze_albedo.png-de88ad1b271c7f30815fec697efc51bc.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/bronze_albedo.png"
+dest_files=["res://.godot/imported/bronze_albedo.png-de88ad1b271c7f30815fec697efc51bc.bptc.ctex"]
 
 [params]
 

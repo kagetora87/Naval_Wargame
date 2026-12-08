@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://spf8daur6ur8"
+path.bptc="res://.godot/imported/radome_orm.png-ecb3719dfc6c6bc921d86a1d15572d1a.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/type054b/textures/radome_orm.png"
+dest_files=["res://.godot/imported/radome_orm.png-ecb3719dfc6c6bc921d86a1d15572d1a.bptc.ctex"]
 
 [params]
 

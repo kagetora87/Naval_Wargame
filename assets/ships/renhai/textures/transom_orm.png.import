@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://xk0yefdfw80d"
+path.bptc="res://.godot/imported/transom_orm.png-8bc67acf739136f7e76c4d02cc97e19e.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/renhai/textures/transom_orm.png"
+dest_files=["res://.godot/imported/transom_orm.png-8bc67acf739136f7e76c4d02cc97e19e.bptc.ctex"]
 
 [params]
 

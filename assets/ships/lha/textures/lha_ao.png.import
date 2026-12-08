@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://okrgdwpigh35"
+path.bptc="res://.godot/imported/lha_ao.png-c75b5f0ef6a9509412b478c3d8474717.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/lha_ao.png"
+dest_files=["res://.godot/imported/lha_ao.png-c75b5f0ef6a9509412b478c3d8474717.bptc.ctex"]
 
 [params]
 

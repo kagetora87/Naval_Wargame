@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d0y3hvdqaa010"
+path.bptc="res://.godot/imported/liftdeck_normal.png-9f51321a61a82bf66fa0697996ec1304.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/liftdeck_normal.png"
+dest_files=["res://.godot/imported/liftdeck_normal.png-9f51321a61a82bf66fa0697996ec1304.bptc.ctex"]
 
 [params]
 

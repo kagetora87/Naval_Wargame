@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dn8do8tbwjfgv"
+path.bptc="res://.godot/imported/gunblack_albedo.png-947efae59dc02bfa13265f49e5fcabd5.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/gunblack_albedo.png"
+dest_files=["res://.godot/imported/gunblack_albedo.png-947efae59dc02bfa13265f49e5fcabd5.bptc.ctex"]
 
 [params]
 

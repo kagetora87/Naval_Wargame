@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bx7i6n55crhce"
+path.bptc="res://.godot/imported/hangardeck_albedo.png-9bf84b10ba451cbcff3507e5457c25e8.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/hangardeck_albedo.png"
+dest_files=["res://.godot/imported/hangardeck_albedo.png-9bf84b10ba451cbcff3507e5457c25e8.bptc.ctex"]
 
 [params]
 

@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bomkhjatr5lme"
+path.bptc="res://.godot/imported/renhai_ao.png-b91f158a7aeaabe9f9ddac57810f0527.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/renhai/textures/renhai_ao.png"
+dest_files=["res://.godot/imported/renhai_ao.png-b91f158a7aeaabe9f9ddac57810f0527.bptc.ctex"]
 
 [params]
 

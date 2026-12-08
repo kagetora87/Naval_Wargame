@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dlqnbmor1laql"
+path.bptc="res://.godot/imported/liftdeck_albedo.png-7ad8a61fcec71ee9dae841175abd1945.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/liftdeck_albedo.png"
+dest_files=["res://.godot/imported/liftdeck_albedo.png-7ad8a61fcec71ee9dae841175abd1945.bptc.ctex"]
 
 [params]
 

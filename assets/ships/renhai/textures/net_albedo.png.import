@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://7t84mdh42o2f"
+path.bptc="res://.godot/imported/net_albedo.png-257dd9e034e2f35c51a50a07fe564e30.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/renhai/textures/net_albedo.png"
+dest_files=["res://.godot/imported/net_albedo.png-257dd9e034e2f35c51a50a07fe564e30.bptc.ctex"]
 
 [params]
 

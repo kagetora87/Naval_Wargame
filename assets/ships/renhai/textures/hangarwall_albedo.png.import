@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dyqftpfnnwuwr"
+path.bptc="res://.godot/imported/hangarwall_albedo.png-df16374a083ab80179f996d502930304.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/renhai/textures/hangarwall_albedo.png"
+dest_files=["res://.godot/imported/hangarwall_albedo.png-df16374a083ab80179f996d502930304.bptc.ctex"]
 
 [params]
 

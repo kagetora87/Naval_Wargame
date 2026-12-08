@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cqcrlh4krdu8"
+path.bptc="res://.godot/imported/flightdeck_albedo.png-8fc9f91e5053fdbca0d4a3841daa7dea.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/type054b/textures/flightdeck_albedo.png"
+dest_files=["res://.godot/imported/flightdeck_albedo.png-8fc9f91e5053fdbca0d4a3841daa7dea.bptc.ctex"]
 
 [params]
 

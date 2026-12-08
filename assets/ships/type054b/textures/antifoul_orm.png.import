@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://f8e4p8yl18tx"
+path.bptc="res://.godot/imported/antifoul_orm.png-dafa6530c33953f5ca99e6c216776b0d.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/type054b/textures/antifoul_orm.png"
+dest_files=["res://.godot/imported/antifoul_orm.png-dafa6530c33953f5ca99e6c216776b0d.bptc.ctex"]
 
 [params]
 

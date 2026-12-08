@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c3yxnkenjnh78"
+path.bptc="res://.godot/imported/slathull_albedo.png-6cd27dde20bbc81650f93f8148664629.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/renhai/textures/slathull_albedo.png"
+dest_files=["res://.godot/imported/slathull_albedo.png-6cd27dde20bbc81650f93f8148664629.bptc.ctex"]
 
 [params]
 

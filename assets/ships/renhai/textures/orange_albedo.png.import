@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cp311nfmge827"
+path.bptc="res://.godot/imported/orange_albedo.png-e1e20998d416c799428810017f6986be.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/renhai/textures/orange_albedo.png"
+dest_files=["res://.godot/imported/orange_albedo.png-e1e20998d416c799428810017f6986be.bptc.ctex"]
 
 [params]
 

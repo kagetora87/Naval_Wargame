@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://p445bqve3tpx"
+path.bptc="res://.godot/imported/slathull_normal.png-888488629b0167015fe9ecfa3f0ce734.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/renhai/textures/slathull_normal.png"
+dest_files=["res://.godot/imported/slathull_normal.png-888488629b0167015fe9ecfa3f0ce734.bptc.ctex"]
 
 [params]
 

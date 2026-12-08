@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ce4yqxofjdxwk"
+path.bptc="res://.godot/imported/yellow_orm.png-51482841dfbc54c54ccc7a2d3b8f64f0.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/yellow_orm.png"
+dest_files=["res://.godot/imported/yellow_orm.png-51482841dfbc54c54ccc7a2d3b8f64f0.bptc.ctex"]
 
 [params]
 

@@ -3,6 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://cwluko70qgrao"
+path="res://.godot/imported/renhai.gltf-a7be0e7df45aaad67f721c0e760fb50e.scn"
+
+[deps]
+
+source_file="res://assets/ships/renhai/renhai.gltf"
+dest_files=["res://.godot/imported/renhai.gltf-a7be0e7df45aaad67f721c0e760fb50e.scn"]
 
 [params]
 

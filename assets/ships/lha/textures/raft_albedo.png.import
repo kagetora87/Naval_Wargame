@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://iugraef0frqe"
+path.bptc="res://.godot/imported/raft_albedo.png-12c2d7ed10012043a1ca933c6219bda4.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/raft_albedo.png"
+dest_files=["res://.godot/imported/raft_albedo.png-12c2d7ed10012043a1ca933c6219bda4.bptc.ctex"]
 
 [params]
 

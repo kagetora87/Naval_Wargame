@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cwkih6exx0o07"
+path.bptc="res://.godot/imported/rubber_orm.png-599c3e6925fc7759e586df6199751e8e.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/rubber_orm.png"
+dest_files=["res://.godot/imported/rubber_orm.png-599c3e6925fc7759e586df6199751e8e.bptc.ctex"]
 
 [params]
 

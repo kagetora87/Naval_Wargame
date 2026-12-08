@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cph8dusn0vhds"
+path.bptc="res://.godot/imported/hangarover_albedo.png-7f1fe6634b000999be2be96e67c90a9c.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/hangarover_albedo.png"
+dest_files=["res://.godot/imported/hangarover_albedo.png-7f1fe6634b000999be2be96e67c90a9c.bptc.ctex"]
 
 [params]
 

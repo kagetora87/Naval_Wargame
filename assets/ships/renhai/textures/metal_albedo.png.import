@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://fck21okv501m"
+path.bptc="res://.godot/imported/metal_albedo.png-04a34cf514cd51a23666c6c535e82898.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/renhai/textures/metal_albedo.png"
+dest_files=["res://.godot/imported/metal_albedo.png-04a34cf514cd51a23666c6c535e82898.bptc.ctex"]
 
 [params]
 

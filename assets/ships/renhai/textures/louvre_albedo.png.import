@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ct645drs1r7q3"
+path.bptc="res://.godot/imported/louvre_albedo.png-90d901b1182c65ec7f745925505d8f56.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/renhai/textures/louvre_albedo.png"
+dest_files=["res://.godot/imported/louvre_albedo.png-90d901b1182c65ec7f745925505d8f56.bptc.ctex"]
 
 [params]
 

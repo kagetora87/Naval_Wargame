@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bxy3fs56ixxew"
+path.bptc="res://.godot/imported/bronze_orm.png-797f18c927c70effcdac01bdb0aa58a7.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/type054b/textures/bronze_orm.png"
+dest_files=["res://.godot/imported/bronze_orm.png-797f18c927c70effcdac01bdb0aa58a7.bptc.ctex"]
 
 [params]
 

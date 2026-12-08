@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://divy2yppucxfl"
+path.bptc="res://.godot/imported/liftdeck_orm.png-1517f25470e79a6344498b5ad0669b18.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/liftdeck_orm.png"
+dest_files=["res://.godot/imported/liftdeck_orm.png-1517f25470e79a6344498b5ad0669b18.bptc.ctex"]
 
 [params]
 

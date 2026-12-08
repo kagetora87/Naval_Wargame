@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bv4ls6r6uejvo"
+path.bptc="res://.godot/imported/hull_normal.png-2e5c2a18bfb6af5b335814cb092b902c.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/type054b/textures/hull_normal.png"
+dest_files=["res://.godot/imported/hull_normal.png-2e5c2a18bfb6af5b335814cb092b902c.bptc.ctex"]
 
 [params]
 

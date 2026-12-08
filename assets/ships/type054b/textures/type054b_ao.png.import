@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bwebj3v7qv2nn"
+path.bptc="res://.godot/imported/type054b_ao.png-710a169ce0d68bca2cc4d6112d10c8d5.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/type054b/textures/type054b_ao.png"
+dest_files=["res://.godot/imported/type054b_ao.png-710a169ce0d68bca2cc4d6112d10c8d5.bptc.ctex"]
 
 [params]
 

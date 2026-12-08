@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bque82lo7nvd1"
+path.bptc="res://.godot/imported/fitdark_albedo.png-ece3a1f99b4a30e46b940db5809b7cfd.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/renhai/textures/fitdark_albedo.png"
+dest_files=["res://.godot/imported/fitdark_albedo.png-ece3a1f99b4a30e46b940db5809b7cfd.bptc.ctex"]
 
 [params]
 

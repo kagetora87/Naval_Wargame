@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bqoi1xde1v512"
+path.bptc="res://.godot/imported/hangarwall_normal.png-f53af1da802fb38d4551ca2aafbc7696.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/renhai/textures/hangarwall_normal.png"
+dest_files=["res://.godot/imported/hangarwall_normal.png-f53af1da802fb38d4551ca2aafbc7696.bptc.ctex"]
 
 [params]
 

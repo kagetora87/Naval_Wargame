@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://jnebiarukas2"
+path.bptc="res://.godot/imported/type054b_ao-deck_orm.png-fa7a8a776956efd71bff7910c1c9af2d.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/type054b/textures/type054b_ao-deck_orm.png"
+dest_files=["res://.godot/imported/type054b_ao-deck_orm.png-fa7a8a776956efd71bff7910c1c9af2d.bptc.ctex"]
 
 [params]
 

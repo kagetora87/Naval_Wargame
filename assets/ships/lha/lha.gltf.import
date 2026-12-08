@@ -3,6 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://cabkbq6ot681w"
+path="res://.godot/imported/lha.gltf-162ebb949f3f6716ef8b646d09f39788.scn"
+
+[deps]
+
+source_file="res://assets/ships/lha/lha.gltf"
+dest_files=["res://.godot/imported/lha.gltf-162ebb949f3f6716ef8b646d09f39788.scn"]
 
 [params]
 

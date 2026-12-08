@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dgy7mv5vp88x1"
+path.bptc="res://.godot/imported/array_albedo.png-5298006558eeb883ea03d5609b8ed5af.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/renhai/textures/array_albedo.png"
+dest_files=["res://.godot/imported/array_albedo.png-5298006558eeb883ea03d5609b8ed5af.bptc.ctex"]
 
 [params]
 

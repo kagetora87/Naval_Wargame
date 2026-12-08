@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dfm3ppmsrxxw4"
+path.bptc="res://.godot/imported/exhaust_albedo.png-c644d3d212b762b7c38bd4c79c361772.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/type054b/textures/exhaust_albedo.png"
+dest_files=["res://.godot/imported/exhaust_albedo.png-c644d3d212b762b7c38bd4c79c361772.bptc.ctex"]
 
 [params]
 

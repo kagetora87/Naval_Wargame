@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ddlu46r0v0o0p"
+path.bptc="res://.godot/imported/antifoul_albedo.png-6fa4209e89a534ee1cb7cb2baaa43a04.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/antifoul_albedo.png"
+dest_files=["res://.godot/imported/antifoul_albedo.png-6fa4209e89a534ee1cb7cb2baaa43a04.bptc.ctex"]
 
 [params]
 

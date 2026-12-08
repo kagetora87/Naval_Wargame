@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bxquvlhltib8v"
+path.bptc="res://.godot/imported/emblem_albedo.png-2acb0e1b1bc496807920d5cec1fac183.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/emblem_albedo.png"
+dest_files=["res://.godot/imported/emblem_albedo.png-2acb0e1b1bc496807920d5cec1fac183.bptc.ctex"]
 
 [params]
 

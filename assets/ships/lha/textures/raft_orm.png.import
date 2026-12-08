@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cflwmadgmdop1"
+path.bptc="res://.godot/imported/raft_orm.png-860feb34e5068cae5188c6ba8eda9f08.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/raft_orm.png"
+dest_files=["res://.godot/imported/raft_orm.png-860feb34e5068cae5188c6ba8eda9f08.bptc.ctex"]
 
 [params]
 

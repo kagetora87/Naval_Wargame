@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://djvbt727udqfn"
+path.bptc="res://.godot/imported/hangarover_orm.png-8939062c8baff82fe3f8971cb84b91f0.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/lha/textures/hangarover_orm.png"
+dest_files=["res://.godot/imported/hangarover_orm.png-8939062c8baff82fe3f8971cb84b91f0.bptc.ctex"]
 
 [params]
 

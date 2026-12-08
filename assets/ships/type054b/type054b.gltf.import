@@ -3,6 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://won3b1kd1mg1"
+path="res://.godot/imported/type054b.gltf-fa495f5e7d108b322e51617cb948e854.scn"
+
+[deps]
+
+source_file="res://assets/ships/type054b/type054b.gltf"
+dest_files=["res://.godot/imported/type054b.gltf-fa495f5e7d108b322e51617cb948e854.scn"]
 
 [params]
 
