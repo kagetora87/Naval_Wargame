@@ -12,6 +12,9 @@
     { "Id": "lcs-6", "ClassId": "lcs2", "Navy": "usn", "Prefix": "USS", "Name": "Jackson", "LocalName": "", "Designation": "LCS", "HullNumber": "6" },
     { "Id": "lha-6", "ClassId": "lha", "Navy": "usn", "Prefix": "USS", "Name": "America", "LocalName": "", "Designation": "LHA", "HullNumber": "6" },
     { "Id": "lha-7", "ClassId": "lha", "Navy": "usn", "Prefix": "USS", "Name": "Tripoli", "LocalName": "", "Designation": "LHA", "HullNumber": "7" },
-    { "Id": "plan-545", "ClassId": "type054b", "Navy": "plan", "Prefix": "", "Name": "Luohe", "LocalName": "漯河", "Designation": "FFG", "HullNumber": "545" }
+    { "Id": "plan-545", "ClassId": "type054b", "Navy": "plan", "Prefix": "", "Name": "Luohe", "LocalName": "漯河", "Designation": "FFG", "HullNumber": "545" },
+    { "Id": "plan-101", "ClassId": "renhai", "Navy": "plan", "Prefix": "", "Name": "Nanchang", "LocalName": "南昌", "Designation": "DDG", "HullNumber": "101" },
+    { "Id": "plan-102", "ClassId": "renhai", "Navy": "plan", "Prefix": "", "Name": "Lhasa", "LocalName": "拉萨", "Designation": "DDG", "HullNumber": "102" },
+    { "Id": "plan-107", "ClassId": "renhai", "Navy": "plan", "Prefix": "", "Name": "Zunyi", "LocalName": "遵义", "Designation": "DDG", "HullNumber": "107" }
   ]
 }
