@@ -746,65 +746,70 @@ def build_spq9b():
             ]
             add_tube_path(bm_r, pts, r=0.018, segs=10, mat_idx=3)
 
-    # SMOOTH CONTINUOUS CONVEX RADOME WITH MOLDED PERIMETER FILLET BEZEL (ZERO centerline shading seam!)
+    # SYMMETRICAL BACK-TO-BACK DUAL-FACE CONVEX RADOMES (+Y AND -Y) + SYMMETRICAL 7-TIER CONNECTING LOUVERS!
     W_rad, H_rad = 2.02, 1.78
     z_bot = 0.60
-    n_u, n_v = 24, 18  # Smooth high-res dome
-    rad_grid = []
-    for iv in range(n_v + 1):
-        vf = iv / n_v
-        z = z_bot + H_rad * vf
-        hw = (W_rad * 0.5) * (1.0 - 0.10 * vf) + 0.03
-        y_lean = 0.26 - 0.22 * (vf ** 1.30)
-        row = []
-        for iu in range(n_u + 1):
-            uf = -1.0 + 2.0 * iu / n_u
-            x = hw * uf
-            # Smooth C2-continuous bulge (zero centerline crease!) + rounded perimeter bevel fillet
-            bulge = 0.025 + 0.185 * (math.cos(uf * math.pi * 0.5) ** 0.55) * (math.sin(vf * math.pi) ** 0.55)
-            row.append(bm_r.verts.new(Vector((x, y_lean + bulge, z))))
-        rad_grid.append(row)
-    for iv in range(n_v):
-        for iu in range(n_u):
-            f = bm_r.faces.new((rad_grid[iv][iu], rad_grid[iv][iu + 1], rad_grid[iv + 1][iu + 1], rad_grid[iv + 1][iu]))
-            f.material_index = 1
+    n_u, n_v = 24, 18
+    for sgn_y in (1, -1):
+        rad_grid = []
+        for iv in range(n_v + 1):
+            vf = iv / n_v
+            z = z_bot + H_rad * vf
+            hw = (W_rad * 0.5) * (1.0 - 0.12 * vf) + 0.03
+            # Symmetrical inward taper toward top on BOTH front (+Y) and rear (-Y) faces!
+            y_face = sgn_y * (0.44 - 0.22 * (vf ** 1.25))
+            row = []
+            for iu in range(n_u + 1):
+                uf = -1.0 + 2.0 * iu / n_u
+                x = hw * uf
+                bulge = sgn_y * (0.025 + 0.185 * (math.cos(uf * math.pi * 0.5) ** 0.55) * (math.sin(vf * math.pi) ** 0.55))
+                row.append(bm_r.verts.new(Vector((x, y_face + bulge, z))))
+            rad_grid.append(row)
+        for iv in range(n_v):
+            for iu in range(n_u):
+                verts_f = ((rad_grid[iv][iu], rad_grid[iv][iu + 1], rad_grid[iv + 1][iu + 1], rad_grid[iv + 1][iu])
+                           if sgn_y > 0 else
+                           (rad_grid[iv][iu + 1], rad_grid[iv][iu], rad_grid[iv + 1][iu], rad_grid[iv + 1][iu + 1]))
+                f = bm_r.faces.new(verts_f)
+                f.material_index = 1
+                f.smooth = True
+        # Chamfered perimeter bezel flange blending inward into the symmetrical connecting louver center!
+        rim_pts = (rad_grid[0] + [rad_grid[iv][-1] for iv in range(1, n_v + 1)] +
+                   list(reversed(rad_grid[-1]))[1:] + [rad_grid[iv][0] for iv in range(n_v - 1, -1, -1)])
+        rim_back = [bm_r.verts.new(v.co + Vector((0.0, -sgn_y * 0.075, 0.0))) for v in rim_pts]
+        for k in range(len(rim_pts) - 1):
+            verts_r = ((rim_pts[k], rim_back[k], rim_back[k + 1], rim_pts[k + 1])
+                       if sgn_y > 0 else
+                       (rim_back[k], rim_pts[k], rim_pts[k + 1], rim_back[k + 1]))
+            f = bm_r.faces.new(verts_r)
+            f.material_index = 0
             f.smooth = True
-    # Chamfered perimeter side-fastened bezel frame blending cleanly into the louver housing
-    rim_pts = (rad_grid[0] + [rad_grid[iv][-1] for iv in range(1, n_v + 1)] +
-               list(reversed(rad_grid[-1]))[1:] + [rad_grid[iv][0] for iv in range(n_v - 1, -1, -1)])
-    rim_back = [bm_r.verts.new(v.co + Vector((0.0, -0.075, 0.0))) for v in rim_pts]
-    for k in range(len(rim_pts) - 1):
-        f = bm_r.faces.new((rim_pts[k], rim_back[k], rim_back[k + 1], rim_pts[k + 1]))
-        f.material_index = 0
-        f.smooth = True
 
-    # 7 STEEPER, SHALLOWER OPEN-ENDED HORIZONTAL LOUVER HOODS + DARK INTAKE UNDERCUTS (exact SPQ-9/images.jpg!)
-    # Recessed dark inner louver plenum core strictly tucked inside the 7 tapered louver hoods!
-    add_box(bm_r, (0.0, -0.06, z_bot + H_rad * 0.45), (W_rad * 0.80, 0.22, H_rad * 0.84), bevel=0.02, mat_idx=4)
+    # Symmetrical recessed dark inner plenum core centered cleanly at Y=0 between both radomes
+    add_box(bm_r, (0.0, 0.0, z_bot + H_rad * 0.48), (W_rad * 0.86, 0.42, H_rad * 0.88), bevel=0.02, mat_idx=4)
+
+    # 7 SYMMETRICAL OPEN-ENDED HORIZONTAL LOUVER HOODS CONNECTING FRONT & REAR RADOMES!
     n_tiers = 7
     for ti in range(n_tiers):
         vf0 = ti / n_tiers
         vf1 = (ti + 1) / n_tiers
         z0 = z_bot + H_rad * vf0
         z1 = z_bot + H_rad * vf1
-        hw0 = (W_rad * 0.5) * (1.0 - 0.10 * vf0) + 0.03
-        hw1 = (W_rad * 0.5) * (1.0 - 0.10 * vf1) + 0.015
-        # Shallower, steeper aerodynamic louver hoods (yb = -0.64 at base -> -0.22 at top!)
-        yb0 = -0.64 + 0.42 * vf0
-        yb1 = -0.64 + 0.42 * vf1 + 0.07
-        yf0 = 0.21 - 0.22 * (vf0 ** 1.30)
-        yf1 = 0.21 - 0.22 * (vf1 ** 1.30)
+        hw0 = (W_rad * 0.5) * (1.0 - 0.12 * vf0) + 0.045  # stepped overhang on BOTH left & right sides!
+        hw1 = (W_rad * 0.5) * (1.0 - 0.12 * vf1) + 0.015
+        hy0 = 0.40 - 0.21 * (vf0 ** 1.25)
+        hy1 = 0.40 - 0.21 * (vf1 ** 1.25)
         r_bot = [
-            bm_r.verts.new(Vector((-hw0, yb0, z0 + 0.025))),  # Open undercut gap beneath each hood!
-            bm_r.verts.new(Vector(( hw0, yb0, z0 + 0.025))),
-            bm_r.verts.new(Vector(( hw0, yf0, z0 + 0.025))),
-            bm_r.verts.new(Vector((-hw0, yf0, z0 + 0.025))),
+            bm_r.verts.new(Vector((-hw0, -hy0, z0 + 0.024))),
+            bm_r.verts.new(Vector(( hw0, -hy0, z0 + 0.024))),
+            bm_r.verts.new(Vector(( hw0,  hy0, z0 + 0.024))),
+            bm_r.verts.new(Vector((-hw0,  hy0, z0 + 0.024))),
         ]
         r_top = [
-            bm_r.verts.new(Vector((-hw1, yb1, z1))),
-            bm_r.verts.new(Vector(( hw1, yb1, z1))),
-            bm_r.verts.new(Vector(( hw1, yf1, z1))),
-            bm_r.verts.new(Vector((-hw1, yf1, z1))),
+            bm_r.verts.new(Vector((-hw1, -hy1, z1))),
+            bm_r.verts.new(Vector(( hw1, -hy1, z1))),
+            bm_r.verts.new(Vector(( hw1,  hy1, z1))),
+            bm_r.verts.new(Vector((-hw1,  hy1, z1))),
         ]
         for k in range(4):
             kn = (k + 1) % 4
