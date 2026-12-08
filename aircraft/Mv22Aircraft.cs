@@ -47,6 +47,7 @@ public partial class Mv22Aircraft : Aircraft
     /// <summary>0.0 = flight spread, 1.0 = blades folded back, nacelles horizontal, wing rotated 90° inline along fuselage.</summary>
     public float Fold01 { get; private set; }
     private float _deckRotorRpm01;
+    private float _launchClearAltY;
 
     /// <summary>Places this MV-22B flush on an LHA-6 deck or elevator (wheels grounded via +2.45 m gear offset).</summary>
     public void SetDeckPose(Ships.Ship hostShip, Vector3 modelLocalPos, float yawLocalRad, float rotorRpm01, float nacelleTilt01 = 0f, float fold01 = 0f)
@@ -66,7 +67,7 @@ public partial class Mv22Aircraft : Aircraft
         ApplyOspreyRigPose();
     }
 
-    /// <summary>Releases this MV-22B from LHA-6 deck control into vertical liftoff and tiltrotor cruise.</summary>
+    /// <summary>Releases this MV-22B from LHA-6 deck control into vertical liftoff, gradual nacelle conversion, and cruise.</summary>
     public void ReleaseFromDeckLaunch(float headingDeg)
     {
         DeckControlled = false;
@@ -76,8 +77,9 @@ public partial class Mv22Aircraft : Aircraft
         _gearDown01 = 1f;
         FlightMode = Mv22FlightMode.Cruise;
         HeadingDeg = headingDeg;
-        GlobalPosition += Vector3.Up * 3.5f;
-        Speed = 14f;
+        _launchClearAltY = GlobalPosition.Y + 35f;
+        GlobalPosition += Vector3.Up * 2.5f;
+        Speed = 6f;
         AltitudeOverrideM = TiltrotorSettings.CruiseAltitude;
         ApplyOspreyRigPose();
     }
@@ -501,8 +503,20 @@ public partial class Mv22Aircraft : Aircraft
             RecomputeFuelThresholds();
         }
 
-        // Smooth tiltrotor nacelle conversion
-        float tiltStep = dt / Mathf.Max(ts.NacelleTiltDuration, 0.25f);
+        // Hold vertical helicopter climb until clearing deck height (+35 m), then convert nacelles gradually over ~10 s
+        if (_launchClearAltY > 0f && GlobalPosition.Y < _launchClearAltY)
+        {
+            targetTilt01 = 0f;
+            targetSpeed = Mathf.Min(targetSpeed, ts.HoverSpeed);
+            wantGearDown = true;
+        }
+        else
+        {
+            _launchClearAltY = 0f;
+        }
+
+        // Smooth tiltrotor nacelle conversion (~10 s full 0 -> 90 deg conversion)
+        float tiltStep = dt / Mathf.Max(ts.NacelleTiltDuration, 10.0f);
         NacelleTilt01 = Mathf.MoveToward(NacelleTilt01, targetTilt01, tiltStep);
 
         // Smooth turn and bank (reduced bank in helicopter mode)
@@ -514,9 +528,11 @@ public partial class Mv22Aircraft : Aircraft
         float targetBank = targetSpeed < 2f ? 0f : Mathf.Clamp(err * ts.BankPerHeadingError, -maxBankHere, maxBankHere);
         BankDeg = Mathf.MoveToward(BankDeg, targetBank, ts.RollRate * dt);
 
-        // Velocity/position update with precise hover station-keeping near pads
-        float accelRate = Mathf.Max(ts.SpeedChangeRate, s.SpeedChangeRate);
-        Speed = Mathf.MoveToward(Speed, targetSpeed, accelRate * dt);
+        // Cap airspeed smoothly by nacelle tilt angle so Ospreys accelerate realistically through conversion instead of jumping to >200 kn!
+        float maxAllowedForTilt = Mathf.Lerp(ts.HoverSpeed * 1.35f, CruiseSpeed, NacelleTilt01 * NacelleTilt01);
+        float cappedTargetSpeed = Mathf.Min(targetSpeed, maxAllowedForTilt);
+        float accelRate = NacelleTilt01 < 0.9f ? 6.0f : Mathf.Min(ts.SpeedChangeRate, 10.0f);
+        Speed = Mathf.MoveToward(Speed, cappedTargetSpeed, accelRate * dt);
 
         Vector3 pos = GlobalPosition;
         if (hoverStationTarget is Vector3 hst && NacelleTilt01 < 0.45f)

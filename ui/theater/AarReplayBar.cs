@@ -44,9 +44,9 @@ public partial class AarReplayBar : PanelContainer
         GrowVertical = GrowDirection.Begin;
         OffsetLeft = -BarWidth * 0.5f;
         OffsetRight = BarWidth * 0.5f;
-        OffsetBottom = -12f;
+        OffsetBottom = -34f;
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", S.PanelBox(S.Unknown, S.PanelBgDeep, 5, 8));
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 3, 10));
 
         var root = new VBoxContainer();
         root.AddThemeConstantOverride("separation", 5);
@@ -55,20 +55,20 @@ public partial class AarReplayBar : PanelContainer
         // Row 1: Header + CIC/GOD View toggle + close
         var hdr = new HBoxContainer();
         hdr.AddThemeConstantOverride("separation", 8);
-        var title = S.MakeLabel("AAR REPLAY", 12, S.Unknown);
-        _statusLbl = S.MakeLabel("No replay loaded", 11, S.TextMuted);
+        var title = S.MakeHeading("AAR REPLAY", 14, S.TextPrimary, bold: true);
+        _statusLbl = S.MakeMonoLabel("No replay loaded", 11, S.TextMuted);
         _statusLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
-        _btnViewToggle = S.MakeButton("CIC VIEW", S.Friendly, primary: true);
-        _btnViewToggle.CustomMinimumSize = new Vector2(96, 22);
+        _btnViewToggle = S.MakeSemanticButton("CIC VIEW", S.ButtonKind.Active);
+        _btnViewToggle.CustomMinimumSize = new Vector2(96, 24);
         _btnViewToggle.Pressed += ToggleViewMode;
 
-        var btnLoadLive = S.MakeButton("LIVE SNAP", S.RouteCyan);
-        btnLoadLive.CustomMinimumSize = new Vector2(82, 22);
+        var btnLoadLive = S.MakeNeutralButton("LIVE SNAP");
+        btnLoadLive.CustomMinimumSize = new Vector2(82, 24);
         btnLoadLive.Pressed += LoadFromLiveRecorder;
 
-        var btnClose = S.MakeButton("×", S.TextMuted);
-        btnClose.CustomMinimumSize = new Vector2(24, 22);
+        var btnClose = S.MakeNeutralButton("×");
+        btnClose.CustomMinimumSize = new Vector2(24, 24);
         btnClose.Pressed += () => { IsPlaying = false; Visible = false; };
 
         hdr.AddChild(title);

@@ -299,7 +299,7 @@ public partial class Helicopter : Node3D
         ApplyArticulation(0f);
     }
 
-    /// <summary>Releases this MH-60R from external deck control directly into airborne liftoff from its current launch spot.</summary>
+    /// <summary>Releases this MH-60R from external deck control into liftoff and an immediate departure orbit around the host ship.</summary>
     public void ReleaseFromExternalDeckLaunch()
     {
         ExternalDeckControlled = false;
@@ -307,9 +307,26 @@ public partial class Helicopter : Node3D
         RotorRpm01 = 1f;
         DetachToWorld();
         State = HeloState.Airborne;
-        OrderedAltitude = Mathf.Max(OrderedAltitude, 120f);
-        GlobalPosition += Vector3.Up * 3.0f;
-        Speed = 12f;
+        OrderedAltitude = Mathf.Max(OrderedAltitude, 140f);
+        OrderedSpeedKnots = Mathf.Max(OrderedSpeedKnots, Settings.CruiseSpeedKnots);
+        GlobalPosition += Vector3.Up * 3.5f;
+        Speed = 10f;
+        // Depart cleanly off the port bow and enter a ship-escort patrol orbit so the helo never hovers over the spot
+        Vector3 anchor = HostShip != null && IsInstanceValid(HostShip) ? HostShip.GlobalPosition with { Y = 0f } : GlobalPosition with { Y = 0f };
+        Vector3 fwd = Forward with { Y = 0f };
+        if (fwd.LengthSquared() < 0.01f) fwd = Vector3.Forward;
+        Vector3 port = new(-fwd.Z, 0f, fwd.X);
+        MoveWaypoints.Clear();
+        MoveWaypoints.Add(anchor + fwd * 650f + port * 500f);
+        float r = 1600f;
+        PatrolCorners = new[]
+        {
+            anchor + new Vector3(-r, 0f, -r),
+            anchor + new Vector3( r, 0f, -r),
+            anchor + new Vector3( r, 0f,  r),
+            anchor + new Vector3(-r, 0f,  r),
+        };
+        PatrolIndex = 0;
         ApplyArticulation(0f);
     }
 
@@ -938,7 +955,13 @@ public partial class Helicopter : Node3D
 
     private void StepRollingOut(float dt)
     {
-        _deckLocalPos = _deckLocalPos.MoveToward(_spotLocal, Settings.RolloutSpeed * dt);
+        // L-shaped rollout out of hangar bay: roll STRAIGHT aft through the doorway first (at _hangarLocal.X),
+        // then translate laterally to the center flight-deck spot so blades/fuselage never clip the hangar bulkhead!
+        float clearZ = Mathf.Min(_spotLocal.Z, _hangarLocal.Z + 11.5f);
+        Vector3 target = Mathf.Abs(_deckLocalPos.X - _hangarLocal.X) < 0.25f && _deckLocalPos.Z < clearZ - 0.1f
+            ? new Vector3(_hangarLocal.X, _spotLocal.Y, clearZ)
+            : _spotLocal;
+        _deckLocalPos = _deckLocalPos.MoveToward(target, Settings.RolloutSpeed * dt);
         if (_deckLocalPos.DistanceTo(_spotLocal) < 0.08f)
         {
             _deckLocalPos = _spotLocal;
@@ -1189,7 +1212,12 @@ public partial class Helicopter : Node3D
 
     private void StepStowing(float dt)
     {
-        _deckLocalPos = _deckLocalPos.MoveToward(_hangarLocal, Settings.RolloutSpeed * dt);
+        // Reverse L-shaped stow path: align laterally in front of the hangar doorway first, then roll straight in!
+        float clearZ = Mathf.Min(_spotLocal.Z, _hangarLocal.Z + 11.5f);
+        Vector3 target = Mathf.Abs(_deckLocalPos.X - _hangarLocal.X) > 0.15f && _deckLocalPos.Z > clearZ - 0.5f
+            ? new Vector3(_hangarLocal.X, _hangarLocal.Y, clearZ)
+            : _hangarLocal;
+        _deckLocalPos = _deckLocalPos.MoveToward(target, Settings.RolloutSpeed * dt);
         if (_deckLocalPos.DistanceTo(_hangarLocal) < 0.08f)
         {
             _deckLocalPos = _hangarLocal;

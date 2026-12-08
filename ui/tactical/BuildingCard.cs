@@ -67,7 +67,7 @@ public partial class BuildingCard : PanelContainer
         MouseFilter = MouseFilterEnum.Stop;
         ZIndex = 30;
         ApplyLayoutAnchor();
-        AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBgDeep, 6, 12));
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 3, 12));
         BuildUi();
     }
 
@@ -179,7 +179,7 @@ public partial class BuildingCard : PanelContainer
         SelectedPowerPreferHv = isHv;
 
         ApplyLayoutAnchor();
-        AddThemeStyleboxOverride("panel", S.PanelBox(S.RouteCyan, S.PanelBgDeep, 6, 12));
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 3, 12));
 
         string assetId = isHv ? "power_tower_hv" : "power_pole_dist";
         var entry = IslandAssetCatalog.Resolve(assetId);

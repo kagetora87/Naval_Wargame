@@ -102,9 +102,12 @@ public static class TrackFiles
         {
             _next[side] = _next.GetValueOrDefault(side) + 1;
             float ang = RadarModel.Rng.RandfRange(0f, Mathf.Tau);
+            bool isStaticLandmark = echo != null && echo.Ship == null && echo.Side < 0
+                && echo.Body is not Weapons.Missile && echo.Body is not Aircraft.Aircraft && echo.Body is not Aircraft.Helicopter;
             t = new RadarTrack
             {
                 Number = _next[side], Side = side, Echo = echo, State = TrackState.Tentative, Position = measured with { Y = 0f },
+                Disposition = isStaticLandmark ? TrackDisposition.Neutral : TrackDisposition.Unknown,
                 Error = error, Quality = q * Mathf.Clamp(rules.QualitySmoothing, 0.05f, 1f), Opened = Now, LastUpdate = Now,
                 TqBiasDir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)),
             };

@@ -100,10 +100,47 @@ public static class FlightDeckWind
 
     public static FlightDeckWindReport Evaluate(Ship hostShip, Mh60rSettings settings = null)
     {
-        settings ??= Mh60rSettings.Load();
-        ComputeRelativeWind(hostShip, out float trueFromDeg, out float trueSpeedKn, out float relFromWorldDeg, out float relOffBow, out float relSpeedKn, out _, out bool listLocked);
-        bool inEnv = !listLocked && Mathf.Abs(relOffBow) <= settings.RecoveryWindMaxOffBowDeg && relSpeedKn <= settings.RecoveryMaxRelWindKn;
-        return new FlightDeckWindReport(trueFromDeg, trueSpeedKn, relFromWorldDeg, relOffBow, relSpeedKn, settings.RecoveryWindMaxOffBowDeg, inEnv);
+        return EvaluateForPlatform(hostShip, "MH-60R", settings);
+    }
+
+    /// <summary>
+    /// Evaluates ship-class &amp; aircraft-specific flight-deck wind envelopes (SHOL / STOVL) for every aviation-capable ship:
+    ///   - LHA-6 + F-35B STOVL: ±20° off bow, 10–45 kn relative WOD
+    ///   - LHA-6 + MV-22B / MH-60R: ±30° off bow, 0–45 kn relative wind
+    ///   - DDG-51 / Type 054B / LCS-2 + MH-60R: ±25° off bow, 0–40 kn relative wind
+    /// </summary>
+    public static FlightDeckWindReport EvaluateForPlatform(Ship hostShip, string aircraftTypeTag = "MH-60R", Mh60rSettings heloFallback = null)
+    {
+        ComputeRelativeWind(hostShip, out float trueFromDeg, out float trueSpeedKn, out float relFromWorldDeg, out float relOffBow, out float relSpeedKn, out float headwindKn, out bool listLocked);
+        string mp = hostShip?.ModelPath ?? "";
+        bool isLha = mp.Contains("lha", System.StringComparison.OrdinalIgnoreCase);
+        bool isF35 = !string.IsNullOrEmpty(aircraftTypeTag) && aircraftTypeTag.Contains("F-35", System.StringComparison.OrdinalIgnoreCase);
+
+        float maxOffBowDeg;
+        float minWodKn = 0f;
+        float maxRelKn;
+        if (isLha && isF35)
+        {
+            maxOffBowDeg = 20f;
+            minWodKn = 10f;
+            maxRelKn = 45f;
+        }
+        else if (isLha)
+        {
+            maxOffBowDeg = 30f;
+            maxRelKn = 45f;
+        }
+        else
+        {
+            maxOffBowDeg = heloFallback != null ? Mathf.Max(heloFallback.RecoveryWindMaxOffBowDeg, 25f) : 25f;
+            maxRelKn = heloFallback != null ? heloFallback.RecoveryMaxRelWindKn : 40f;
+        }
+
+        bool inEnv = !listLocked
+            && Mathf.Abs(relOffBow) <= maxOffBowDeg
+            && headwindKn >= minWodKn
+            && relSpeedKn <= maxRelKn;
+        return new FlightDeckWindReport(trueFromDeg, trueSpeedKn, relFromWorldDeg, relOffBow, relSpeedKn, maxOffBowDeg, inEnv);
     }
 
     public static CarrierWodReport EvaluateCarrier(Ship hostShip, float minWodKnots, float maxOffBowDeg, float maxWodKnots)

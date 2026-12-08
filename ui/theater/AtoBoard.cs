@@ -49,10 +49,10 @@ public partial class AtoBoard : PanelContainer
         GrowVertical = GrowDirection.Begin;
         OffsetLeft = 14f;
         OffsetRight = 14f + DrawerWidth;
-        OffsetTop = -240f;
-        OffsetBottom = -14f;
+        OffsetTop = -260f;
+        OffsetBottom = -34f;
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBgDeep, 5, 8));
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 3, 10));
 
         var root = new VBoxContainer();
         root.AddThemeConstantOverride("separation", 5);
@@ -60,12 +60,12 @@ public partial class AtoBoard : PanelContainer
 
         // ---- Header
         var hdr = new HBoxContainer();
-        hdr.AddThemeConstantOverride("separation", 6);
-        var title = S.MakeLabel("ATO · AIR TASKING ORDER", 12, S.Friendly);
+        hdr.AddThemeConstantOverride("separation", 8);
+        var title = S.MakeHeading("ATO  ·  AIR TASKING ORDER", 14, S.TextPrimary, bold: true);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _countBadge = S.MakeLabel("0 ORBITS", 10, S.RouteCyan);
-        _btnCollapse = S.MakeButton("−", S.TextMuted);
-        _btnCollapse.CustomMinimumSize = new Vector2(24, 20);
+        _countBadge = S.MakeMonoLabel("0 ORBITS", 10, S.CommandCyan, medium: true);
+        _btnCollapse = S.MakeNeutralButton("−");
+        _btnCollapse.CustomMinimumSize = new Vector2(24, 22);
         _btnCollapse.Pressed += ToggleCollapse;
 
         hdr.AddChild(title);

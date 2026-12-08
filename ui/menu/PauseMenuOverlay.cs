@@ -23,6 +23,8 @@ public partial class PauseMenuOverlay : CanvasLayer
     private Label _statusLbl;
     private HSlider _musicSlider;
     private Label _musicValLbl;
+    private HSlider _uiScaleSlider;
+    private Label _uiScaleValLbl;
     private CheckBox _treesCheck;
     private MainMenuOverlay.UserSettingsData _settings = new();
 
@@ -139,6 +141,23 @@ public partial class PauseMenuOverlay : CanvasLayer
         };
         _settingsPanel.AddChild(_musicSlider);
 
+        var scaleRow = new HBoxContainer();
+        scaleRow.AddThemeConstantOverride("separation", 8);
+        var scaleLbl = S.MakeLabel("UI Scale", 12, S.TextPrimary);
+        scaleLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _uiScaleValLbl = S.MakeMonoLabel("115%", 12, S.CommandCyan, medium: true);
+        scaleRow.AddChild(scaleLbl);
+        scaleRow.AddChild(_uiScaleValLbl);
+        _settingsPanel.AddChild(scaleRow);
+
+        _uiScaleSlider = new HSlider { MinValue = 0.85, MaxValue = 1.30, Step = 0.05, Value = 1.15, CustomMinimumSize = new Vector2(0, 20) };
+        _uiScaleSlider.ValueChanged += v =>
+        {
+            _settings.UiScale = Mathf.Clamp((float)v, 0.85f, 1.30f);
+            _uiScaleValLbl.Text = $"{Mathf.RoundToInt(_settings.UiScale * 100f)}%";
+        };
+        _settingsPanel.AddChild(_uiScaleSlider);
+
         _treesCheck = new CheckBox { Text = "Render Island Forests (Trees)", ButtonPressed = true };
         _treesCheck.AddThemeFontSizeOverride("font_size", 12);
         _treesCheck.Toggled += on => _settings.TreesEnabled = on;
@@ -183,6 +202,8 @@ public partial class PauseMenuOverlay : CanvasLayer
             _settings = currentSettings;
             if (_musicSlider != null) _musicSlider.Value = currentSettings.MusicVolume;
             if (_musicValLbl != null) _musicValLbl.Text = $"{Mathf.RoundToInt(currentSettings.MusicVolume * 100f)}%";
+            if (_uiScaleSlider != null) _uiScaleSlider.Value = Mathf.Clamp(currentSettings.UiScale, 0.85f, 1.30f);
+            if (_uiScaleValLbl != null) _uiScaleValLbl.Text = $"{Mathf.RoundToInt(Mathf.Clamp(currentSettings.UiScale, 0.85f, 1.30f) * 100f)}%";
             if (_treesCheck != null) _treesCheck.ButtonPressed = currentSettings.TreesEnabled;
         }
         _mainButtons.Visible = true;

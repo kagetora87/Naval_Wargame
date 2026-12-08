@@ -1021,7 +1021,8 @@ public partial class NtdsOverlay : Control
             if (!Project(sm6.GlobalPosition, out Vector2 pt)) continue;
             Color sc = sm6.LaunchSide == playerSide ? S.RouteCyan : S.Hostile;
             DrawPolyline(new[] { pt + new Vector2(0, -6), pt + new Vector2(5, 5), pt + new Vector2(-5, 5), pt + new Vector2(0, -6) }, sc, 1.5f, true);
-            DrawString(font, pt + new Vector2(8, 3), $"SM-6 M{sm6.Speed / 340f:0.0}", HorizontalAlignment.Left, -1, 9, sc);
+            string samTag = !string.IsNullOrEmpty(sm6.Settings?.ShortName) ? sm6.Settings.ShortName : "SAM";
+            DrawString(font, pt + new Vector2(8, 3), $"{samTag} M{sm6.Speed / 340f:0.0}", HorizontalAlignment.Left, -1, 9, sc);
         }
 
         // 4. Radar tracks held by player's side (fade tracks the selected unit cannot see via own sensor or Link 16)

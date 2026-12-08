@@ -42,23 +42,25 @@ public partial class MocDashboard : PanelContainer
         OffsetRight = DrawerWidth * 0.5f;
         OffsetTop = 46f;
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBgDeep, 5, 8));
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 3, 10));
 
         var root = new VBoxContainer();
         root.AddThemeConstantOverride("separation", 5);
         AddChild(root);
 
-        // ---- Header strip
+        // ---- Header strip (JFMCC / MOC theater command motif)
         var hdr = new HBoxContainer();
         hdr.AddThemeConstantOverride("separation", 8);
-        var title = S.MakeLabel("MOC · THEATER PLANNER", 12, S.Friendly);
+        var jfmccIcon = new CwcBrandAssets.LevelIconControl(CwcBrandAssets.CommandLevel.Jfmcc, 20f);
+        var title = S.MakeHeading("MOC  ·  THEATER PLANNER", 14, S.TextPrimary, bold: true);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
-        _modeBadge = S.MakeLabel("COMPRESSED", 10, S.Unknown);
-        _btnCollapse = S.MakeButton("−", S.TextMuted);
-        _btnCollapse.CustomMinimumSize = new Vector2(24, 20);
+        _modeBadge = S.MakeMonoLabel("COMPRESSED", 10, S.CommandCyan, medium: true);
+        _btnCollapse = S.MakeNeutralButton("−");
+        _btnCollapse.CustomMinimumSize = new Vector2(24, 22);
         _btnCollapse.Pressed += ToggleCollapse;
 
+        hdr.AddChild(jfmccIcon);
         hdr.AddChild(title);
         hdr.AddChild(_modeBadge);
         hdr.AddChild(_btnCollapse);

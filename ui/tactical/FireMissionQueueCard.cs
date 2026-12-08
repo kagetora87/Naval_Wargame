@@ -42,7 +42,7 @@ public partial class FireMissionQueueCard : PanelContainer
         OffsetLeft = OffsetRight - CardWidth;
         OffsetTop = 14f;
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", S.PanelBox(S.Unknown, S.PanelBg, 5, 8));
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBg, 3, 8));
 
         var root = new VBoxContainer();
         root.AddThemeConstantOverride("separation", 6);

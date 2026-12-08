@@ -43,7 +43,7 @@ public partial class MassOrdersPanel : PanelContainer
         OffsetRight = -14f;
         OffsetTop = 14f;
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBg, 5, 10));
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBg, 3, 10));
 
         var root = new VBoxContainer();
         root.AddThemeConstantOverride("separation", 6);
