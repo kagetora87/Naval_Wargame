@@ -198,6 +198,19 @@ n boat bay open, p/p2 numbers), `-- --fps-renhai`.
 - **Open the VLS top.** Build the plinth top as a grid with the cell openings left out, or the open lids show
   a flat floor.
 
+## Sixth ship: Type 071 Yuzhao LPD (tools/blender/yuzhao)
+
+- Same pipeline as the Renhai (bakecache, PC bakes, sockets for Takeru's weapon modules). PC round = build.sh + import twice + capture; incremental bakes took 21 s to 5.5 min vs 7.3 min full.
+- Well deck: `WellGate_Cover_Upper/_Lower` covers with `win0`/`win1` windows of one 0-1 group and a per-group `rate` extra (ModelRig reads both). Landing craft get spot/lane empties only (`WellDeck_Spot_n`, `Lane_Well_n`).
+- Open water inside a hull: add a `WaterMask_*` empty with extras `half_x`, `half_up`, `half_fwd`. ModelRig registers it in `Ocean.DryVolumes` and the ocean shader discards inside (max 8 boxes nearest the camera).
+- Plan views: check which edge of a top-plan reference is starboard before placing side gear (ref13's top edge was starboard).
+- Traps found here:
+  - New texture `.import` files must be copied from a path-less template. Copying one with `uid=`, `path=` and `source_file=` lines gave six textures the same UID, so Godot drew the wrong texture (solid yellow rings).
+  - `lathe()` caps a 2-point annulus into a filled disc; pass `caps=False` for painted rings.
+  - Material rules keyed on a room's box (hangar, boat bay) also catch the outer wall's boolean-cut triangles. Exclude faces that face out of the room, or the wall shows triangles in a second paint.
+  - Hard-edge rule: measure the area of the whole flat region, not each triangle.
+- FPS (yz6, RTX PC): +1.5 ms close (~10%), under 1 ms at RTS and far (noise).
+
 ## Incremental rebuilds (all ships from the Renhai on; Takeru 2026-12-07)
 
 Don't re-bake the whole ship for a local change. `tools/blender/bakecache.py` (shared) does it per part:

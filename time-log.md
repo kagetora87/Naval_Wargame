@@ -244,3 +244,11 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-07 | Model Type 055 Renhai | Critic round 2 (Fable, close) + fixes | 5 |
 | 2026-12-07 | Model Type 055 Renhai | PC final build (OptiX AO 4096/64, 16 min) + capture rc3 + FPS, pull and commit assets | 30 |
 | 2026-12-07 | Model Type 055 Renhai | Incremental builds: bakecache.py (per-part AO re-bake, UV2 cache), texgen skip, docs | 27 |
+| 2026-12-07 | Model Type 071 Yuzhao | Refs + Fable design spec + layout card (808 model) | 18 |
+| 2026-12-07 | Model Type 071 Yuzhao | Blender build: hull, well deck + gate rig, roll-up hangar doors, fittings, sockets, test modes, helo, markings | 29 |
+| 2026-12-07 | Model Type 071 Yuzhao | PC round yz1 (full bake 4096/64 7.3 min + captures) | 19 |
+| 2026-12-07 | Model Type 071 Yuzhao | Critic round 1 (Fable, not yet) + fixes incl. ocean dry-volume mask for the well | 18 |
+| 2026-12-07 | Model Type 071 Yuzhao | Fit Takeru's modules (ak176, ak630, type726_18, mr123, kolonka1) + PC rounds yz2/yz3 | 28 |
+| 2026-12-07 | Model Type 071 Yuzhao | Critic round 2 (Fable, close) + fixes (wrong-UID .import files, rings, domes, crane, mast, 01 deck, hull tone) | 11 |
+| 2026-12-07 | Model Type 071 Yuzhao | PC rounds yz4/yz5 (incremental bakes 5.5 / 2.7 min) | 12 |
+| 2026-12-07 | Model Type 071 Yuzhao | Hangar-top fixes (lattice jib, outer face material) + PC yz6 (21 s bake) + captures + FPS | 17 |
