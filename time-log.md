@@ -252,3 +252,11 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-07 | Model Type 071 Yuzhao | Critic round 2 (Fable, close) + fixes (wrong-UID .import files, rings, domes, crane, mast, 01 deck, hull tone) | 11 |
 | 2026-12-07 | Model Type 071 Yuzhao | PC rounds yz4/yz5 (incremental bakes 5.5 / 2.7 min) | 12 |
 | 2026-12-07 | Model Type 071 Yuzhao | Hangar-top fixes (lattice jib, outer face material) + PC yz6 (21 s bake) + captures + FPS | 17 |
+| 2026-12-07 | Model Type 052D Luyang III | Permissions up front, refs, Fable spec, Blender build (hull, superstructure, roll-up hangar door, boat bays, torpedo doors, sockets), textures, cloud preview, capture mode, markings | 36 |
+| 2026-12-07 | Model Type 052D Luyang III | PC round ly1 (full bake 13.7 min, sweep, import, 21 captures) | 18 |
+| 2026-12-07 | Model Type 052D Luyang III | Critic round 1 (Fable, close) + fixes (arrays, whip, paint, mast detail, RHIB, bow number, flight deck) | 14 |
+| 2026-12-07 | Model Type 052D Luyang III | PC round ly2 (bake 9.5 min, captures) | 13 |
+| 2026-12-07 | Model Type 052D Luyang III | Critic round 2 (Fable, close) + fixes (side fairings, ridge roof, darker decks, framed arrays) | 11 |
+| 2026-12-07 | Model Type 052D Luyang III | bakecache per-cell change detection (cloud test: 6 of 158 parts re-baked) | 4 |
+| 2026-12-08 | Model Type 052D Luyang III | Paused overnight on a PC .import file conflict (Takeru's OK at 5:34 AM PT); not counted | 0 |
+| 2026-12-08 | Model Type 052D Luyang III | PC round ly3 (bake 9.5 min, captures, FPS) + report | 14 |
