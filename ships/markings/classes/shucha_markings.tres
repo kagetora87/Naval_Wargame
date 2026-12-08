@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 DisplayName = "Hull markings · China Coast Guard Shucha II"
-TargetMeshes = PackedStringArray("Hull")
+TargetMeshes = PackedStringArray("Hull", "Flight_Deck")
 FadeDistance = 1400.0
 PixelsPerMetre = 90.0
 ProjectionDepth = 0.5
