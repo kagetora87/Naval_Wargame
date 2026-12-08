@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c2dy8itok7w63"
+path.bptc="res://.godot/imported/rubbergrey_albedo.png-c3e16b2f5e751544632397a3c8330344.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/rubbergrey_albedo.png"
+dest_files=["res://.godot/imported/rubbergrey_albedo.png-c3e16b2f5e751544632397a3c8330344.bptc.ctex"]
 
 [params]
 

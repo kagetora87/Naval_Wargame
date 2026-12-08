@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c2ymui7aueykn"
+path.bptc="res://.godot/imported/louvre_normal.png-c26fe25afca5a851b9dfcb0d14a08766.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/louvre_normal.png"
+dest_files=["res://.godot/imported/louvre_normal.png-c26fe25afca5a851b9dfcb0d14a08766.bptc.ctex"]
 
 [params]
 

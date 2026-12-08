@@ -3,8 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://0hsts7p1rsnr"
+path="res://.godot/imported/shucha.gltf-e4507e9cfd678e35107b08df9a6785b4.scn"
 
+[deps]
 
+source_file="res://assets/ships/shucha/shucha.gltf"
+dest_files=["res://.godot/imported/shucha.gltf-e4507e9cfd678e35107b08df9a6785b4.scn"]
 
 [params]
 

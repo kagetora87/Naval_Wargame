@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b123rc63d17k6"
+path.bptc="res://.godot/imported/metal_orm.png-49d859e912c23ee7fd5ed36a4b0e054a.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/metal_orm.png"
+dest_files=["res://.godot/imported/metal_orm.png-49d859e912c23ee7fd5ed36a4b0e054a.bptc.ctex"]
 
 [params]
 

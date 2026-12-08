@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dd1cj3sryf08d"
+path.bptc="res://.godot/imported/shutter_albedo.png-790dc7f31636d82baaaa154272e5c50a.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/shutter_albedo.png"
+dest_files=["res://.godot/imported/shutter_albedo.png-790dc7f31636d82baaaa154272e5c50a.bptc.ctex"]
 
 [params]
 

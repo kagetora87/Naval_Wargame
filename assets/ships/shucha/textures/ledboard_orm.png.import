@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://3vehai7ylliu"
+path.bptc="res://.godot/imported/ledboard_orm.png-56161f47f494662dfff19c57a6c9ab9b.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/ledboard_orm.png"
+dest_files=["res://.godot/imported/ledboard_orm.png-56161f47f494662dfff19c57a6c9ab9b.bptc.ctex"]
 
 [params]
 

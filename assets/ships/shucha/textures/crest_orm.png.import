@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dcrhjnqdr47jk"
+path.bptc="res://.godot/imported/crest_orm.png-e27db936d97db4e219bde8d16a38a7f9.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/crest_orm.png"
+dest_files=["res://.godot/imported/crest_orm.png-e27db936d97db4e219bde8d16a38a7f9.bptc.ctex"]
 
 [params]
 

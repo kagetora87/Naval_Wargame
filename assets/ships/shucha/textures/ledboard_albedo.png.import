@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bq5u3jl7k8ixh"
+path.bptc="res://.godot/imported/ledboard_albedo.png-dd2387f3369a036840ad7d3459b91ad6.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/ledboard_albedo.png"
+dest_files=["res://.godot/imported/ledboard_albedo.png-dd2387f3369a036840ad7d3459b91ad6.bptc.ctex"]
 
 [params]
 

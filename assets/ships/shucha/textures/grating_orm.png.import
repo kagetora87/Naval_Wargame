@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://pxas1jgcvedl"
+path.bptc="res://.godot/imported/grating_orm.png-45cd0a338417a35f726e61c633323d79.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/grating_orm.png"
+dest_files=["res://.godot/imported/grating_orm.png-45cd0a338417a35f726e61c633323d79.bptc.ctex"]
 
 [params]
 

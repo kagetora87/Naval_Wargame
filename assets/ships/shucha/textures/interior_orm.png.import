@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cpsw55btmmbmx"
+path.bptc="res://.godot/imported/interior_orm.png-46341c8f0733772d1c2d4e6415c565eb.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/interior_orm.png"
+dest_files=["res://.godot/imported/interior_orm.png-46341c8f0733772d1c2d4e6415c565eb.bptc.ctex"]
 
 [params]
 

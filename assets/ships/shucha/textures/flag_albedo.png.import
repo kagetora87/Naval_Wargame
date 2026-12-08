@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cmvbi3mku626c"
+path.bptc="res://.godot/imported/flag_albedo.png-113d2bb1138f21ca4d556ecb1ebaae8a.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/flag_albedo.png"
+dest_files=["res://.godot/imported/flag_albedo.png-113d2bb1138f21ca4d556ecb1ebaae8a.bptc.ctex"]
 
 [params]
 

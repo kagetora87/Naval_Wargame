@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://u1hjrlxhh880"
+path.bptc="res://.godot/imported/shell_albedo.png-800700e78e18c9d74925762d255473f4.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/shell_albedo.png"
+dest_files=["res://.godot/imported/shell_albedo.png-800700e78e18c9d74925762d255473f4.bptc.ctex"]
 
 [params]
 

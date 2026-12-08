@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c38q2lhhvko4k"
+path.bptc="res://.godot/imported/orangedark_orm.png-7c1680ab9c9ca707a497cd1b0f5f6489.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/orangedark_orm.png"
+dest_files=["res://.godot/imported/orangedark_orm.png-7c1680ab9c9ca707a497cd1b0f5f6489.bptc.ctex"]
 
 [params]
 

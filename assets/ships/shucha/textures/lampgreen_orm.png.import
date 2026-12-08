@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://do6en5m4rolxv"
+path.bptc="res://.godot/imported/lampgreen_orm.png-d520ae37c8dfe3e0b72b8758fe60b9e4.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/lampgreen_orm.png"
+dest_files=["res://.godot/imported/lampgreen_orm.png-d520ae37c8dfe3e0b72b8758fe60b9e4.bptc.ctex"]
 
 [params]
 

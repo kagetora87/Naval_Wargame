@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://fg87c5tvmri0"
+path.bptc="res://.godot/imported/flag_orm.png-9b672c7eae1eed8b8b38eaa28501f7ac.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/flag_orm.png"
+dest_files=["res://.godot/imported/flag_orm.png-9b672c7eae1eed8b8b38eaa28501f7ac.bptc.ctex"]
 
 [params]
 

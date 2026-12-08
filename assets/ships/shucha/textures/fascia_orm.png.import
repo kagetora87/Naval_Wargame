@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://uw2uu60vkr71"
+path.bptc="res://.godot/imported/fascia_orm.png-c253969bc1edd6c41c3d0fa53c6143c2.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/fascia_orm.png"
+dest_files=["res://.godot/imported/fascia_orm.png-c253969bc1edd6c41c3d0fa53c6143c2.bptc.ctex"]
 
 [params]
 

@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bfktyues7w6i5"
+path.bptc="res://.godot/imported/lampgreen_albedo.png-9c8f61a88e7ece0931eed9bc419f396c.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/lampgreen_albedo.png"
+dest_files=["res://.godot/imported/lampgreen_albedo.png-9c8f61a88e7ece0931eed9bc419f396c.bptc.ctex"]
 
 [params]
 

@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cb5cw1erh0g05"
+path.bptc="res://.godot/imported/boathull_orm.png-e6296873a8310109e2d81f4ec3e1d294.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/boathull_orm.png"
+dest_files=["res://.godot/imported/boathull_orm.png-e6296873a8310109e2d81f4ec3e1d294.bptc.ctex"]
 
 [params]
 

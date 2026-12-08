@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://yi5qgwo165lx"
+path.bptc="res://.godot/imported/funnelblack_orm.png-2d312ff1f1e02fded5d1d33fd258ff83.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/funnelblack_orm.png"
+dest_files=["res://.godot/imported/funnelblack_orm.png-2d312ff1f1e02fded5d1d33fd258ff83.bptc.ctex"]
 
 [params]
 

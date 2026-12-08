@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dqwwv25ribmw5"
+path.bptc="res://.godot/imported/fascia_albedo.png-4e22d8b999d796d936ff8ec62da9ea8a.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/fascia_albedo.png"
+dest_files=["res://.godot/imported/fascia_albedo.png-4e22d8b999d796d936ff8ec62da9ea8a.bptc.ctex"]
 
 [params]
 

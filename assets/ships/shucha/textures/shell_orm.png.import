@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://crpghic7qgipp"
+path.bptc="res://.godot/imported/shell_orm.png-20212fca9d242284c1ebc9f0bf9135f5.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/shell_orm.png"
+dest_files=["res://.godot/imported/shell_orm.png-20212fca9d242284c1ebc9f0bf9135f5.bptc.ctex"]
 
 [params]
 

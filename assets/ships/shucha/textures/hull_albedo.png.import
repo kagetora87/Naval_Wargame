@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dg6fgn4ud2yg4"
+path.bptc="res://.godot/imported/hull_albedo.png-892cde9374ac8c4ff6c795734d7e6fb7.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/hull_albedo.png"
+dest_files=["res://.godot/imported/hull_albedo.png-892cde9374ac8c4ff6c795734d7e6fb7.bptc.ctex"]
 
 [params]
 

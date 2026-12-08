@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dto8dcnl45oae"
+path.bptc="res://.godot/imported/rubbergrey_orm.png-4363dd964c3ce80c839b41b35936d00c.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/rubbergrey_orm.png"
+dest_files=["res://.godot/imported/rubbergrey_orm.png-4363dd964c3ce80c839b41b35936d00c.bptc.ctex"]
 
 [params]
 

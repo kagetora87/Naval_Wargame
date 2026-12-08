@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bk5m2u1f58l6m"
+path.bptc="res://.godot/imported/decklight_albedo.png-03569dbe9d80f9242cf1478010434e5c.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/decklight_albedo.png"
+dest_files=["res://.godot/imported/decklight_albedo.png-03569dbe9d80f9242cf1478010434e5c.bptc.ctex"]
 
 [params]
 

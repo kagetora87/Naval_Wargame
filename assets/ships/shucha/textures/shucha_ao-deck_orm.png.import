@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dl6n3ewxidvyo"
+path.bptc="res://.godot/imported/shucha_ao-deck_orm.png-015d5bc920d4aacbe0d750aaa7c2e2f7.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/shucha_ao-deck_orm.png"
+dest_files=["res://.godot/imported/shucha_ao-deck_orm.png-015d5bc920d4aacbe0d750aaa7c2e2f7.bptc.ctex"]
 
 [params]
 

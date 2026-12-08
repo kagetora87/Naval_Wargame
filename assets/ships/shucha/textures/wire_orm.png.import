@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c23dxtemc1nob"
+path.bptc="res://.godot/imported/wire_orm.png-120be88057925ea95ef806a600cba1a0.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/wire_orm.png"
+dest_files=["res://.godot/imported/wire_orm.png-120be88057925ea95ef806a600cba1a0.bptc.ctex"]
 
 [params]
 

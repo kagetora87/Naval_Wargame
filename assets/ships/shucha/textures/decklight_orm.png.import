@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://drhrv2bhlmj3j"
+path.bptc="res://.godot/imported/decklight_orm.png-61088841b8a77a2d17c0f636595a03e7.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/decklight_orm.png"
+dest_files=["res://.godot/imported/decklight_orm.png-61088841b8a77a2d17c0f636595a03e7.bptc.ctex"]
 
 [params]
 

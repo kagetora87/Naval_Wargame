@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dwpjteuvctt2r"
+path.bptc="res://.godot/imported/rubber_albedo.png-eeb7426201d4199b3895cd6ba06a12e2.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/rubber_albedo.png"
+dest_files=["res://.godot/imported/rubber_albedo.png-eeb7426201d4199b3895cd6ba06a12e2.bptc.ctex"]
 
 [params]
 

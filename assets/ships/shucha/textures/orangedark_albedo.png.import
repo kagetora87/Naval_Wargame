@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c25qaa0pnxe17"
+path.bptc="res://.godot/imported/orangedark_albedo.png-9e3f73de46bef713fc039e3bd3c3185b.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/orangedark_albedo.png"
+dest_files=["res://.godot/imported/orangedark_albedo.png-9e3f73de46bef713fc039e3bd3c3185b.bptc.ctex"]
 
 [params]
 

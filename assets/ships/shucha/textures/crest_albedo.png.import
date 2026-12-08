@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://li3a7fjsadfl"
+path.bptc="res://.godot/imported/crest_albedo.png-54bbdcbafd7ce6f4205915a56b595d1f.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/crest_albedo.png"
+dest_files=["res://.godot/imported/crest_albedo.png-54bbdcbafd7ce6f4205915a56b595d1f.bptc.ctex"]
 
 [params]
 

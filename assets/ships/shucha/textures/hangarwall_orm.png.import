@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ct7cfpkuw6bp1"
+path.bptc="res://.godot/imported/hangarwall_orm.png-7c7ae29914778e42e85c0ef428c7e8c4.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/hangarwall_orm.png"
+dest_files=["res://.godot/imported/hangarwall_orm.png-7c7ae29914778e42e85c0ef428c7e8c4.bptc.ctex"]
 
 [params]
 

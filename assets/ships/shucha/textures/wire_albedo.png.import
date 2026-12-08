@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cqhopmw88fd4y"
+path.bptc="res://.godot/imported/wire_albedo.png-1703d54b84c0ad4ee2afdc17c02a0d9a.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/wire_albedo.png"
+dest_files=["res://.godot/imported/wire_albedo.png-1703d54b84c0ad4ee2afdc17c02a0d9a.bptc.ctex"]
 
 [params]
 

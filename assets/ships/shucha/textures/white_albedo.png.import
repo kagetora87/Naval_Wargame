@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://chciaqvemu74e"
+path.bptc="res://.godot/imported/white_albedo.png-ddf6cb9781b00213b5feb1956cfa6422.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/white_albedo.png"
+dest_files=["res://.godot/imported/white_albedo.png-ddf6cb9781b00213b5feb1956cfa6422.bptc.ctex"]
 
 [params]
 

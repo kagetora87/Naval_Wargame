@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://401igp3xdb8v"
+path.bptc="res://.godot/imported/fitdark_orm.png-d4fd44cc2a46ff670db87346c47a1a27.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/fitdark_orm.png"
+dest_files=["res://.godot/imported/fitdark_orm.png-d4fd44cc2a46ff670db87346c47a1a27.bptc.ctex"]
 
 [params]
 

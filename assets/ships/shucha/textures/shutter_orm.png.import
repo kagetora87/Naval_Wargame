@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://jtpqwdhhjdyv"
+path.bptc="res://.godot/imported/shutter_orm.png-453414b8fddcd9721e98d2a9b0410ca1.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/shucha/textures/shutter_orm.png"
+dest_files=["res://.godot/imported/shutter_orm.png-453414b8fddcd9721e98d2a9b0410ca1.bptc.ctex"]
 
 [params]
 
