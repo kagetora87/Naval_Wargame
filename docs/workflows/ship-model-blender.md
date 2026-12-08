@@ -211,6 +211,15 @@ n boat bay open, p/p2 numbers), `-- --fps-renhai`.
   - Hard-edge rule: measure the area of the whole flat region, not each triangle.
 - FPS (yz6, RTX PC): +1.5 ms close (~10%), under 1 ms at RTS and far (noise).
 
+## Seventh ship: Type 052D Luyang III (tools/blender/luyang3)
+
+- Same pipeline as the Yuzhao (Fable spec from refs only, cloud build, PC bakes and captures, 2 Fable critics, sockets). Full PC bake 13.7 min (AO 4096/64).
+- Hull: one constant-topology loft of station sections; the side above the knuckle is a flush wall (`wall_x`, 8 deg lean) that the bridge block, forward base and hangar block reuse, so the superstructure sides are the hull plating carried up. Check the profile with an orthographic render against the flat profile ref (`render_refs.py ortho_port`) before trusting a critic's height reading from a perspective capture.
+- Roll-up hangar door like the Renhai (16 `HangarDoor_Slide_NN` panels into a drum); the drum needs a cavity cut in the upper hangar block or every panel hits it in the sweep.
+- Missing large sensors/weapons are sockets with a kind that has no module yet (`type366`, `type344`, `type364`, `type517`, `yu7_triple`): the game logs "no model yet" and skips them, ready for Takeru's modules. `mountlib.fit_preview` now imports a module's glTF when it has no .blend (Gemini modules), so the sweep covers them.
+- Critic lessons: a "seam" across an array was a whip antenna standing in front of it; arrays need to be clearly lighter with a raised frame to read; decks must be about 0.4x the side brightness or the ship reads as one grey mass at RTS range; the flush side plating ends in concave fairings, not vertical edges.
+- Bake cache fix: change detection now works per 3 m cell (`_cell_sig`): a change to a ship-long part (rails, deck fittings) used to dirty every part inside its bounding box (150 of 156 re-baked); now only parts near the changed cells (a moved whip: 6 of 158).
+
 ## Incremental rebuilds (all ships from the Renhai on; Takeru 2026-12-07)
 
 Don't re-bake the whole ship for a local change. `tools/blender/bakecache.py` (shared) does it per part:
@@ -218,7 +227,7 @@ Don't re-bake the whole ship for a local change. `tools/blender/bakecache.py` (s
   and stores the layout and each part's UV2 islands in `out/ao_cache/`. Unchanged parts reuse their islands,
   so one part's edit never moves the others.
 - `bake_ao(meshes, image, cache, distance)` reloads the last raw AO, clears and re-bakes only parts whose
-  geometry hash changed plus parts within the AO distance of a change (their shading changes too); all parts
+  geometry hash changed plus parts with vertices within the AO distance of a changed 3 m cell (their shading changes too); all parts
   still occlude. `AO_FULL=1` or deleting `out/ao_cache` forces a full bake; a part that outgrows its tile gets
   free space or triggers one full re-layout.
 - `build.sh` skips texgen when `texgen.py` and the lib are unchanged (`tex/.texgen_hash`) and quotes the
