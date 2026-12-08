@@ -277,3 +277,5 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-08 | Model CCG Shucha II cutter | Critic round 2 (Fable, close) + fixes (bridge sign, glass, lifeboat colour, port RHIB, slope material) | 8 |
 | 2026-12-08 | Model CCG Shucha II cutter | PC round sh3 (bake, captures, FPS) + sign/roof-lip fix + sh4 check | 30 |
 | 2026-12-08 | Model CCG Shucha II cutter | Workflow write-up, time log, report | 10 |
+| 2026-12-08 | Model CCG Shucha II cutter | Hull number moved from baked texture to markings registry (NumberSlant, ccg style, shucha layout) + PC sh5 check | 25 |
+| 2026-12-08 | Model CCG Shucha II cutter | Side bay rescue boat: Fable research, deeper bay + 7 m boat, PC sh6 (full 5.3 min bake, atlas overflow) + bakecache smaller-tile fix | 55 |
