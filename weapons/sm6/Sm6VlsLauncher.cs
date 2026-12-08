@@ -144,6 +144,70 @@ public partial class Sm6VlsLauncher : Node, IDefence
         return isBallistic ? Settings.PkAsbm : Settings.PkAscm;
     }
 
+    /// <summary>
+    /// Real-world fire-control threat-geometry &amp; Doppler crossing-shot filter:
+    ///   - Self-defense ships (non-AAD, e.g., Type 054B or LHA ESSM) only engage threats actually inbound to OWN ship (CPA &lt;= 2.5 km).
+    ///   - Area Air Defense (AAD) ships (DDG-51 / designated AAD escorts) engage threats inbound to own ship OR any friendly ship (CPA &lt;= 3.0 km).
+    ///   - Rejects high-aspect crossing shots inside the pulse-Doppler notch (|v_radial| &lt; 45 m/s or &gt; 75° beam crossing when not threatening own ship).
+    /// </summary>
+    public bool PassesFireControlGeometry(IThreat th)
+    {
+        if (Ship == null || !IsInstanceValid(Ship) || th == null || !th.ThreatAlive) return false;
+        Vector3 v = th.ThreatVelocity with { Y = 0f };
+        float spd = v.Length();
+        if (spd < 15f) return true; // Hovering / very slow or steep vertical terminal target
+        Vector3 vDir = v / spd;
+
+        // 1. Own-ship CPA & closing check
+        if (IsInboundToPoint(th.ThreatPosition, vDir, Ship.GlobalPosition, maxCpaM: 2500f, out float ownCpa))
+            return true;
+
+        // 2. Determine whether this ship performs Area Air Defense for consorts
+        bool isAadCapable = (Ship.ModelPath?.Contains("ddg51", StringComparison.OrdinalIgnoreCase) ?? false)
+            || MaxRange >= 100000f;
+        if (!isAadCapable)
+            return false; // Point/local-defense ship: do NOT shoot at missiles passing by toward unrelated targets!
+
+        // 3. Check if threat is genuinely inbound to any friendly ship in the defended task force
+        bool threatensFriendly = false;
+        foreach (var fr in Ship.All)
+        {
+            if (fr == null || !IsInstanceValid(fr) || fr.Sunk || fr.Side != Ship.Side || fr == Ship) continue;
+            if (IsInboundToPoint(th.ThreatPosition, vDir, fr.GlobalPosition, maxCpaM: 3000f, out _))
+            {
+                threatensFriendly = true;
+                break;
+            }
+        }
+        if (!threatensFriendly) return false;
+
+        // 4. Pulse-Doppler crossing-shot notch filter: avoid extreme beam-crossing shots with low radial velocity
+        Vector3 toOwn = (Ship.GlobalPosition - th.ThreatPosition) with { Y = 0f };
+        float dist = toOwn.Length();
+        if (dist > 1f)
+        {
+            float radialSpd = Mathf.Abs(v.Dot(toOwn / dist));
+            float cosAspect = Mathf.Abs(vDir.Dot(toOwn / dist)); // 1 = head-on/tail-on, 0 = 90° beam crossing
+            if (ownCpa > 3500f && (radialSpd < 45f || cosAspect < 0.26f)) // > ~75° crossing aspect
+                return false;
+        }
+        return true;
+    }
+
+    private static bool IsInboundToPoint(Vector3 threatPos, Vector3 threatDirFlat, Vector3 targetPos, float maxCpaM, out float cpaM)
+    {
+        Vector3 rel = (targetPos - threatPos) with { Y = 0f };
+        float along = rel.Dot(threatDirFlat);
+        if (along <= 0f)
+        {
+            cpaM = rel.Length();
+            return false; // Moving away from target
+        }
+        Vector3 closest = threatPos + threatDirFlat * along;
+        cpaM = ((targetPos - closest) with { Y = 0f }).Length();
+        return cpaM <= maxCpaM;
+    }
+
     public bool CanEngage(Track t)
     {
         if (Ship == null || Ship.Sunk || Ready <= 0 || t == null || !t.Alive) return false;
@@ -152,6 +216,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
         if (TargetMode == Sm6TargetMode.AscmOnly && asbm) return false;
         if (TargetMode == Sm6TargetMode.AsbmSbtOnly && !asbm) return false;
         if (!Ships.Orders.AawcSectorDoctrine.Covers(Ship, t.Threat)) return false;
+        if (t.Threat != null && !PassesFireControlGeometry(t.Threat)) return false;
         return t.Range >= MinRange && t.Range <= MaxRange;
     }
 

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="AircraftLoadout" format=3]
+
+[ext_resource type="Script" path="res://aircraft/loadouts/AircraftLoadout.cs" id="1_f35cap"]
+
+[resource]
+script = ExtResource("1_f35cap")
+PylonWeaponName = "4x AIM-120D AMRAAM (Internal Stealth)"
+DisplayName = "Loadout · F-35B Stealth CAP"
+Role = 0
+AircraftType = "F-35B"
+ModelPath = "res://assets/aircraft/f35b/f35b.gltf"
+AircraftSettingsPath = "res://aircraft/p8_settings.tres"
+EmptyWeightKg = 14700.0
+InternalFuelKg = 6125.0
+ExternalFuelKg = 0.0
+DropTankDryKg = 0.0
+DropTankDragFactor = 0.0
+OrdnanceKg = 640.0
+OffloadFuelKg = 0.0
+CruiseBurnKgPerMin = 48.0
+AfterburnerMultiplier = 4.0
+TransitSpeedKn = 480.0
+DashSpeedKn = 1050.0
+ReserveFuelMargin = 0.15
+MinRunwayLengthM = 250.0
+ParksOnOutdoorTarmac = false
+PylonWeaponModelPath = ""
+PylonWeaponCount = 4
+DropTankModelPath = ""
+HasEwPod = false
+AewRadarOverridePath = "res://sensors/radar/sets/apg81.tres"

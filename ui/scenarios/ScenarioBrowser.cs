@@ -81,8 +81,8 @@ public partial class ScenarioBrowser : Control
 
         var frame = new PanelContainer
         {
-            CustomMinimumSize = new Vector2(1240, 760),
-            Size = new Vector2(1240, 760),
+            CustomMinimumSize = new Vector2(1180, 720),
+            Size = new Vector2(1180, 720),
             MouseFilter = MouseFilterEnum.Stop,
             ClipContents = true,
         };
@@ -132,7 +132,7 @@ public partial class ScenarioBrowser : Control
         bodyMargin.AddChild(split);
 
         // Left Column: Command Curriculum List
-        var leftCol = new VBoxContainer { CustomMinimumSize = new Vector2(490, 0), SizeFlagsVertical = SizeFlags.ExpandFill };
+        var leftCol = new VBoxContainer { CustomMinimumSize = new Vector2(450, 0), SizeFlagsVertical = SizeFlags.ExpandFill };
         leftCol.AddThemeConstantOverride("separation", 8);
         split.AddChild(leftCol);
 
@@ -158,7 +158,7 @@ public partial class ScenarioBrowser : Control
         split.AddChild(vDiv);
 
         // Right Column: Operational Area Preview & Briefing Folder Details
-        var rightCol = new VBoxContainer { CustomMinimumSize = new Vector2(680, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+        var rightCol = new VBoxContainer { CustomMinimumSize = new Vector2(650, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         rightCol.AddThemeConstantOverride("separation", 12);
         split.AddChild(rightCol);
 
@@ -167,7 +167,7 @@ public partial class ScenarioBrowser : Control
         mapFrame.AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.DeepOcean, 3, 0));
         var mapCol = new VBoxContainer();
         mapCol.AddThemeConstantOverride("separation", 0);
-        _schematic = new OperationalSchematicControl { CustomMinimumSize = new Vector2(0, 215), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _schematic = new OperationalSchematicControl { CustomMinimumSize = new Vector2(0, 195), SizeFlagsHorizontal = SizeFlags.ExpandFill };
         mapCol.AddChild(_schematic);
 
         var mapCapBar = new PanelContainer();

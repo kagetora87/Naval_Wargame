@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="F35bSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://aircraft/F35bSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "F-35B Lightning II (STOVL)"
+CruiseSpeed = 248.0
+DashSpeed = 540.0
+SpeedChangeRate = 42.0
+CruiseAltitude = 4500.0
+MaxAltitude = 15000.0
+ClimbRate = 75.0
+TurnRate = 38.0
+MaxBank = 62.0
+BankPerHeadingError = 1.4
+RollRate = 110.0
+MinRunwayLengthM = 250.0
+WheelOffsetY = 1.72
+StoNozzleDeg = 50.0
+VlNozzleDeg = 90.0
+StoRollAccel = 11.5
+StoLiftoffSpeed = 56.0
+VlPortHoverOffsetX = -30.0
+VlHoverHeightAboveDeck = 14.0
+VlSlideSpeed = 5.5
+VlDescentSpeed = 2.6
+RadarFile = "res://sensors/radar/sets/apg81.tres"
+EchoFile = "res://sensors/radar/echoes/f35b_echo.tres"
+AamFile = "res://weapons/aam/aim120d.tres"
+AntiShipWeaponFile = "res://weapons/nsm_settings.tres"
+RadarOnAtStart = true
+ModelPath = "res://assets/aircraft/f35b/f35b.gltf"
+FarModelDistance = 4500.0

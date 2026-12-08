@@ -4,12 +4,12 @@
 
 [resource]
 script = ExtResource("1")
-DisplayName = "Module default · H/PJ-26 76 mm naval gun (module not built yet)"
+DisplayName = "Module default · Kolonka-1 optical backup director"
 MountName = ""
-TrainMin = -160.0
-TrainMax = 160.0
+TrainMin = -170.0
+TrainMax = 170.0
 StowYaw = 0.0
-TrainSpeed = 30.0
+TrainSpeed = 60.0
 ElevMin = -10.0
-ElevMax = 80.0
-ElevSpeed = 25.0
+ElevMax = 85.0
+ElevSpeed = 40.0
