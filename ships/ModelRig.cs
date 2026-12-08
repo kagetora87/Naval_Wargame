@@ -109,6 +109,7 @@ public partial class ModelRig : Node
         Scan(Model);
         foreach (var m in Mounts.Values) Apply(m);
         SetupMaterials(Model);
+        foreach (var socket in Mounts_.MountModules.FindSockets(Model)) MatchMountPaint(socket);
         SetupLods(Model);
         foreach (Node3D e in FindAll(Model, n => n.Name.ToString().StartsWith("Exhaust_")))
             AddSmoke(e);
@@ -263,6 +264,7 @@ public partial class ModelRig : Node
         FitSocket(socket, kind);
         Scan(socket);
         SetupMaterials(socket);
+        MatchMountPaint(socket);
         SetupLods(socket);
         if (Mounts.TryGetValue(mountName, out var m))
         {
@@ -427,6 +429,84 @@ public partial class ModelRig : Node
                 if (mi.Mesh.SurfaceGetMaterial(s) is BaseMaterial3D m && seen.Add(m))
                     GD.Print($"mat {m.ResourceName} ({m.GetClass()}): alb={m.AlbedoTexture?.ResourcePath} rough={m.RoughnessTexture?.ResourcePath}/{m.RoughnessTextureChannel} ao={m.AOEnabled}:{m.AOTexture?.ResourcePath} uv2={m.AOOnUV2} transp={m.Transparency}");
         }
+    }
+
+    // ---------------------------------------------------------------- mount paint matched to the ship
+    /// <summary>Modules are shared between ships and made apart from them, so their paint rarely matches the hull
+    /// (Gemini modules came out 30-60% brighter than the PLAN ships). Every module material whose name contains
+    /// "Paint" gets a per-instance copy whose albedo colour is scaled so its mean albedo equals the ship's own
+    /// superstructure paint (material M_Super). Module texture detail, normals, roughness and AO are kept.</summary>
+    private static readonly Dictionary<Texture2D, Color> MeanCache = new();
+    private Color? _shipPaint;
+    public static bool MatchPaint = System.Environment.GetEnvironmentVariable("MOUNT_PAINT") != "0";   // MOUNT_PAINT=0: off, for before/after captures
+
+    private static Color MeanAlbedo(StandardMaterial3D m)
+    {
+        Color c = m.AlbedoColor;
+        if (m.AlbedoTexture is not Texture2D t) return c;
+        if (!MeanCache.TryGetValue(t, out Color mean))
+        {
+            mean = new Color(0.5f, 0.5f, 0.5f);
+            Image img = t.GetImage();
+            if (img != null)
+            {
+                img = (Image)img.Duplicate();
+                if (img.IsCompressed()) img.Decompress();
+                img.Resize(16, 16, Image.Interpolation.Bilinear);
+                float r = 0, g = 0, b = 0;
+                for (int y = 0; y < 16; y++)
+                    for (int x = 0; x < 16; x++) { Color p = img.GetPixel(x, y); r += p.R; g += p.G; b += p.B; }
+                mean = new Color(r / 256f, g / 256f, b / 256f);
+            }
+            MeanCache[t] = mean;
+        }
+        return new Color(mean.R * c.R, mean.G * c.G, mean.B * c.B);
+    }
+
+    private Color? ShipPaint()
+    {
+        if (_shipPaint != null) return _shipPaint;
+        foreach (Node3D n in FindAll(Model, x => x is MeshInstance3D))
+        {
+            var mi = (MeshInstance3D)n;
+            if (IsInSocket(mi)) continue;
+            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+                if (mi.Mesh.SurfaceGetMaterial(s) is StandardMaterial3D m && m.ResourceName == "M_Super")
+                    return _shipPaint = MeanAlbedo(m);
+        }
+        return null;
+    }
+
+    private bool IsInSocket(Node n)
+    {
+        for (Node p = n; p != null && p != Model; p = p.GetParent())
+            if (p.Name.ToString().StartsWith(Mounts_.MountModules.SocketPrefix)) return true;
+        return false;
+    }
+
+    private void MatchMountPaint(Node3D socket)
+    {
+        if (!MatchPaint || ShipPaint() is not Color ship) return;
+        var meshes = new List<MeshInstance3D>();
+        foreach (Node3D n in FindAll(socket, x => x is MeshInstance3D)) meshes.Add((MeshInstance3D)n);
+        // one ratio per module, from its main paint (name ending in "Paint"); applied to every *Paint* material so
+        // darker trims (M_PaintDark, M_PaintEO) keep their tone relative to the main paint
+        Color? main = null;
+        foreach (var mi in meshes)
+            for (int s = 0; s < mi.Mesh.GetSurfaceCount() && main == null; s++)
+                if (mi.Mesh.SurfaceGetMaterial(s) is StandardMaterial3D m && m.ResourceName.EndsWith("Paint"))
+                    main = MeanAlbedo(m);
+        if (main is not Color mod) return;
+        static float K(float a, float b) => Mathf.Clamp(a / Mathf.Max(b, 0.02f), 0.35f, 1.3f);
+        var ratio = new Color(K(ship.R, mod.R), K(ship.G, mod.G), K(ship.B, mod.B));
+        foreach (var mi in meshes)
+            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+            {
+                if (mi.Mesh.SurfaceGetMaterial(s) is not StandardMaterial3D m || !m.ResourceName.Contains("Paint")) continue;
+                var copy = (StandardMaterial3D)m.Duplicate();
+                copy.AlbedoColor = new Color(m.AlbedoColor.R * ratio.R, m.AlbedoColor.G * ratio.G, m.AlbedoColor.B * ratio.B, m.AlbedoColor.A);
+                mi.SetSurfaceOverrideMaterial(s, copy);
+            }
     }
 
     private static readonly HashSet<Material> Fixed = new();
