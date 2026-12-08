@@ -260,3 +260,11 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-07 | Model Type 052D Luyang III | bakecache per-cell change detection (cloud test: 6 of 158 parts re-baked) | 4 |
 | 2026-12-08 | Model Type 052D Luyang III | Paused overnight on a PC .import file conflict (Takeru's OK at 5:34 AM PT); not counted | 0 |
 | 2026-12-08 | Model Type 052D Luyang III | PC round ly3 (bake 9.5 min, captures, FPS) + report | 14 |
+| 2026-12-08 | Model Type 056A Jiangdao II | Permissions, refs (13), Fable spec | 15 |
+| 2026-12-08 | Model Type 056A Jiangdao II | Blender build (hull, superstructure, torpedo shutters + bays + hull flaps, sockets), textures, cloud preview, capture mode, markings, registry | 27 |
+| 2026-12-08 | Model Type 056A Jiangdao II | PC round jd1 (full bake 6.3 min, import, 18 captures) + staging/review | 25 |
+| 2026-12-08 | Model Type 056A Jiangdao II | Critic round 1 (Fable, not yet) + fixes (funnel, bridge panes, aft fins, bulkhead, plate dishing, tube mounts) | 28 |
+| 2026-12-08 | Model Type 056A Jiangdao II | PC round jd2 (bake 4.9 min, captures) | 12 |
+| 2026-12-08 | Model Type 056A Jiangdao II | Critic round 2 (Fable, close) + fixes (stern material-rule bug on the bow, dishing 40%, windows, mast, halyards, transom) | 10 |
+| 2026-12-08 | Model Type 056A Jiangdao II | PC round jd3 (bake 4.3 min + texgen fix, captures, FPS) | 20 |
+| 2026-12-08 | Model Type 056A Jiangdao II | Workflow write-up, build.sh texgen-hash fix, report | 12 |

@@ -228,6 +228,7 @@ n boat bay open, p/p2 numbers), `-- --fps-renhai`.
 - Window bands: keep the recess face vertical and put the glass on that plane plus 1-2 cm. A leaning recess buried the top half of each pane (critic read them as slits).
 - Plate dishing ("oil-canning"): `dents()` in texgen, one bowl per plate cell, random depth with many near-flat cells, domain-warped. Normal-map slope is per pixel, so amplitude must scale with pixels per metre; at ~70 px/m an amplitude of 0.4 reads as real plating, 1.0 looked quilted.
 - Trap: material rules meant for the transom (by x/z box) also caught bow faces where the hull narrows to the same x, painting a black streak and a stair-stepped dark patch round the bow number. Bound every stern rule in y as well. Before blaming shadows or AO for a dark patch, sample which material and AO texel the faces actually get.
+- FPS (jd3, RTX PC, editor binary): +1.2 ms close, +0.6 ms RTS, +0.3 ms far, all within noise. Final bake 4.3 min incremental.
 - Missing modules (empty sockets): type360, tr47c, hpj17 x2, yj83_twin x2, satcom_dome x2. The reused ak176 and HHQ-10 modules differ from this class (refs show the faceted H/PJ-26 76 mm and an 8-cell HHQ-10).
 
 ## Incremental rebuilds (all ships from the Renhai on; Takeru 2026-12-07)
