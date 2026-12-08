@@ -558,6 +558,6 @@ public partial class LhaFlightDeckController : Node
         if (e.Helo != null)
             e.Helo.SetExternalDeckPose(e.LocalPos, e.LocalYawRad, e.Fold01, e.RotorRpm01);
         else if (e.Osprey != null)
-            e.Osprey.SetDeckPose(Ship, e.LocalPos, e.LocalYawRad, e.RotorRpm01, nacelleTilt01: 0f);
+            e.Osprey.SetDeckPose(Ship, e.LocalPos, e.LocalYawRad, e.RotorRpm01, nacelleTilt01: e.Fold01 > 0.2f ? 1f : 0f, fold01: e.Fold01);
     }
 }

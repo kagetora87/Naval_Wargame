@@ -44,14 +44,17 @@ public partial class Mv22Aircraft : Aircraft
     public bool DeckControlled;
     /// <summary>Hook for damaged aircraft repair routing into LHA-6 hangar bay.</summary>
     public bool IsDamaged;
+    /// <summary>0.0 = flight spread, 1.0 = blades folded back, nacelles horizontal, wing rotated 90° inline along fuselage.</summary>
+    public float Fold01 { get; private set; }
     private float _deckRotorRpm01;
 
     /// <summary>Places this MV-22B flush on an LHA-6 deck or elevator (wheels grounded via +2.45 m gear offset).</summary>
-    public void SetDeckPose(Ships.Ship hostShip, Vector3 modelLocalPos, float yawLocalRad, float rotorRpm01, float nacelleTilt01 = 0f)
+    public void SetDeckPose(Ships.Ship hostShip, Vector3 modelLocalPos, float yawLocalRad, float rotorRpm01, float nacelleTilt01 = 0f, float fold01 = 0f)
     {
         DeckControlled = true;
         _deckRotorRpm01 = Mathf.Clamp(rotorRpm01, 0f, 1f);
-        NacelleTilt01 = Mathf.Clamp(nacelleTilt01, 0f, 1f);
+        Fold01 = Mathf.Clamp(fold01, 0f, 1f);
+        NacelleTilt01 = Mathf.Clamp(Mathf.Lerp(nacelleTilt01, 1f, Fold01), 0f, 1f);
         _gearDown01 = 1f;
         Speed = 0f;
         var host = (Node3D)hostShip?.Rig?.Model ?? hostShip;
@@ -67,6 +70,7 @@ public partial class Mv22Aircraft : Aircraft
     public void ReleaseFromDeckLaunch(float headingDeg)
     {
         DeckControlled = false;
+        Fold01 = 0f;
         _deckRotorRpm01 = 1f;
         NacelleTilt01 = 0f;
         _gearDown01 = 1f;
@@ -143,7 +147,11 @@ public partial class Mv22Aircraft : Aircraft
         }
     }
 
-    private Node3D _nacelleL, _nacelleR, _rotorL, _rotorR;
+    private Node3D _wingPivot, _nacelleL, _nacelleR, _rotorL, _rotorR;
+    private readonly Node3D[] _bladesL = new Node3D[3];
+    private readonly Node3D[] _bladesR = new Node3D[3];
+    private readonly float[] _bladesLRestYaw = new float[3];
+    private readonly float[] _bladesRRestYaw = new float[3];
     private Node3D _gearNose, _gearMainL, _gearMainR, _rampLower, _doorUpper;
     private Vector3 _gearNoseRestPos, _gearMainLRestPos, _gearMainRRestPos;
     private Vector3 _rampLowerRestRot, _doorUpperRestRot;
@@ -201,10 +209,18 @@ public partial class Mv22Aircraft : Aircraft
     private void BindOspreyNodes()
     {
         if (Model == null || !IsInstanceValid(Model)) return;
+        _wingPivot = Model.FindChild("Wing_Pivot", true, false) as Node3D;
         _nacelleL = Model.FindChild("Nacelle_L", true, false) as Node3D;
         _nacelleR = Model.FindChild("Nacelle_R", true, false) as Node3D;
         _rotorL = Model.FindChild("Rotor_Hub_L", true, false) as Node3D;
         _rotorR = Model.FindChild("Rotor_Hub_R", true, false) as Node3D;
+        for (int i = 0; i < 3; i++)
+        {
+            _bladesL[i] = Model.FindChild($"Blade_L_{i}", true, false) as Node3D;
+            _bladesR[i] = Model.FindChild($"Blade_R_{i}", true, false) as Node3D;
+            if (_bladesL[i] != null) _bladesLRestYaw[i] = _bladesL[i].Rotation.Y;
+            if (_bladesR[i] != null) _bladesRRestYaw[i] = _bladesR[i].Rotation.Y;
+        }
         _gearNose = Model.FindChild("Gear_Nose", true, false) as Node3D;
         _gearMainL = Model.FindChild("Gear_Main_L", true, false) as Node3D;
         _gearMainR = Model.FindChild("Gear_Main_R", true, false) as Node3D;
@@ -653,6 +669,10 @@ public partial class Mv22Aircraft : Aircraft
 
     private void ApplyOspreyRigPose()
     {
+        // Wing stowage rotation: 0 deg flight spread -> -90 deg inline over fuselage when stowed
+        if (_wingPivot != null && IsInstanceValid(_wingPivot))
+            _wingPivot.Rotation = new Vector3(0f, Mathf.Lerp(0f, Mathf.DegToRad(-90f), Fold01), 0f);
+
         float tiltRad = -Mathf.DegToRad(90f * NacelleTilt01);
         if (_nacelleL != null && IsInstanceValid(_nacelleL))
             _nacelleL.Rotation = new Vector3(tiltRad, 0f, 0f);
@@ -660,9 +680,19 @@ public partial class Mv22Aircraft : Aircraft
             _nacelleR.Rotation = new Vector3(tiltRad, 0f, 0f);
 
         if (_rotorL != null && IsInstanceValid(_rotorL))
-            _rotorL.Rotation = new Vector3(0f, _rotorSpinRad, 0f);
+            _rotorL.Rotation = new Vector3(0f, Fold01 > 0.05f ? 0f : _rotorSpinRad, 0f);
         if (_rotorR != null && IsInstanceValid(_rotorR))
-            _rotorR.Rotation = new Vector3(0f, -_rotorSpinRad, 0f);
+            _rotorR.Rotation = new Vector3(0f, Fold01 > 0.05f ? 0f : -_rotorSpinRad, 0f);
+
+        // Blade fold: sweep all 6 proprotor blades cleanly back along the nacelles (-Y of hub)
+        float bladeFoldZ = Mathf.Lerp(0f, Mathf.DegToRad(-86f), Fold01);
+        for (int i = 0; i < 3; i++)
+        {
+            if (_bladesL[i] != null && IsInstanceValid(_bladesL[i]))
+                _bladesL[i].Rotation = new Vector3(0f, Mathf.Lerp(_bladesLRestYaw[i], 0f, Fold01), bladeFoldZ);
+            if (_bladesR[i] != null && IsInstanceValid(_bladesR[i]))
+                _bladesR[i].Rotation = new Vector3(0f, Mathf.Lerp(_bladesRRestYaw[i], Mathf.Pi, Fold01), bladeFoldZ);
+        }
 
         float retract = 1f - _gearDown01;
         if (_gearNose != null && IsInstanceValid(_gearNose))

@@ -209,6 +209,88 @@ public sealed class LhaWeaponSuite
         };
         ship.AddChild(suite.FlightDeck);
 
+        // 9. Runtime radar geometry fixes (no Blender re-bake required):
+        //    - SPS48_Rot: flip tilt +30 deg around X so the planar array leans BACK 15 deg looking skyward
+        //    - SPQ9B_Rot: replace flat slab mesh with authentic cylindrical domed AN/SPQ-9B radome drum
+        ApplyRadarGeometryFixes(ship);
+
         return suite;
+    }
+
+    private static StandardMaterial3D _spqRadomeMat, _spqPedestalMat, _spqBandMat;
+
+    private static void ApplyRadarGeometryFixes(Ship ship)
+    {
+        if (DisplayServer.GetName() == "headless") return;
+        var model = ship?.Rig?.Model as Node3D;
+        if (model == null) return;
+
+        // 1. AN/SPS-48G: re-host its mesh under a centered +30 deg X-pitch pivot so -15 deg forward tilt becomes +15 deg skyward tilt
+        if (model.FindChild("SPS48_Rot", true, false) is MeshInstance3D sps48
+            && sps48.Mesh != null
+            && sps48.FindChild("SPS48_TiltFix", false, false) == null)
+        {
+            var pivot = new Node3D
+            {
+                Name = "SPS48_TiltFix",
+                Position = new Vector3(0f, 3.4f, 0f),
+                Rotation = new Vector3(Mathf.DegToRad(30f), 0f, 0f),
+            };
+            var fixedMesh = new MeshInstance3D
+            {
+                Name = "SPS48_ArrayMesh",
+                Mesh = sps48.Mesh,
+                Position = new Vector3(0f, -3.4f, 0f),
+            };
+            for (int s = 0; s < sps48.GetSurfaceOverrideMaterialCount(); s++)
+                fixedMesh.SetSurfaceOverrideMaterial(s, sps48.GetSurfaceOverrideMaterial(s));
+            pivot.AddChild(fixedMesh);
+            sps48.Mesh = null;
+            sps48.AddChild(pivot);
+        }
+
+        // 2. AN/SPQ-9B: replace thin slab with cylindrical domed radome drum (2.1 m dia x 1.35 m drum + dome cap)
+        if (model.FindChild("SPQ9B_Rot", true, false) is MeshInstance3D spq9b
+            && spq9b.FindChild("SPQ9B_RadomeDrum", false, false) == null)
+        {
+            _spqRadomeMat ??= new StandardMaterial3D { AlbedoColor = new Color(0.86f, 0.87f, 0.88f), Roughness = 0.42f, Metallic = 0.05f };
+            _spqPedestalMat ??= new StandardMaterial3D { AlbedoColor = new Color(0.46f, 0.49f, 0.52f), Roughness = 0.65f, Metallic = 0.25f };
+            _spqBandMat ??= new StandardMaterial3D { AlbedoColor = new Color(0.28f, 0.30f, 0.33f), Roughness = 0.55f, Metallic = 0.20f };
+
+            spq9b.Mesh = null;
+
+            var pedestal = new MeshInstance3D
+            {
+                Name = "SPQ9B_Pedestal",
+                Mesh = new CylinderMesh { TopRadius = 0.48f, BottomRadius = 0.58f, Height = 0.62f, RadialSegments = 16 },
+                MaterialOverride = _spqPedestalMat,
+                Position = new Vector3(0f, 0.31f, 0f),
+            };
+            var drum = new MeshInstance3D
+            {
+                Name = "SPQ9B_RadomeDrum",
+                Mesh = new CylinderMesh { TopRadius = 1.05f, BottomRadius = 1.05f, Height = 1.25f, RadialSegments = 24 },
+                MaterialOverride = _spqRadomeMat,
+                Position = new Vector3(0f, 1.22f, 0f),
+            };
+            var dome = new MeshInstance3D
+            {
+                Name = "SPQ9B_RadomeCap",
+                Mesh = new SphereMesh { Radius = 1.05f, Height = 0.72f, RadialSegments = 24, Rings = 10 },
+                MaterialOverride = _spqRadomeMat,
+                Position = new Vector3(0f, 1.84f, 0f),
+            };
+            var band = new MeshInstance3D
+            {
+                Name = "SPQ9B_Band",
+                Mesh = new CylinderMesh { TopRadius = 1.065f, BottomRadius = 1.065f, Height = 0.14f, RadialSegments = 24 },
+                MaterialOverride = _spqBandMat,
+                Position = new Vector3(0f, 0.65f, 0f),
+            };
+            spq9b.AddChild(pedestal);
+            spq9b.AddChild(drum);
+            spq9b.AddChild(dome);
+            spq9b.AddChild(band);
+        }
     }
 }
