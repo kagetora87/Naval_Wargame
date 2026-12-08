@@ -1,30 +1,25 @@
 r"""
-AAA Modular F-35B Lightning II (STOVL) — PASS 3 AAA POLISH
+AAA Modular F-35B Lightning II (STOVL) — PASS 6 UNIFIED BLENDED SURFACE + ORTHO VERIFICATION
 Target: D:\Naval Wargame\assets\aircraft\f35b\f35b.gltf
 
-Pass 3 Fixes (addressing ALL 13 P0/P1/P2 findings from Critic Pass 2):
-  1. 100% UNIFIED Have Glass V (FS 36170) PBR skin across fuselage, wings, tails, intakes, doors & pylons
-     (fixed sRGB-vs-Linear color mismatch that caused 4 discordant shades of grey in Pass 2!).
-  2. 100% FLUSH Closed LiftFan & AuxInlet Doors: lowered circular LiftFan bellmouth strictly below closed
-     door skin (ZERO ring poke-through!), conformed LiftFan_Door & AuxInlet_Door_L/R outer skins to the exact
-     fuselage dorsal spine curvature, added white inner liners + structural ribs + 24 dense LiftFan rotor blades.
-  3. 100% FLUSH Enameled Glass Canopy & AAA Cockpit Interior (Critic Pass 2 Cockpit Fail -> AAA Pass!):
-     - Tucked forward hinge yoke strictly inside nose bay (ZERO exterior pin poke-through!).
-     - Blended aft canopy skirt tangentially into F-35B raised dorsal humpback (ZERO rear saddle dip!).
-     - Smooth-shaded nose-to-sill transition (ZERO shading crease/patch!), crisp dark graphite bezel,
-       36-segment smooth internal arch bow anchored cleanly to inner side rails, rich dark gold-bronze ITO glass.
-     - Dark charcoal (#14171B) cockpit tub, cohesive sculpted Martin-Baker US16E ejection seat (seamless
-       pan -> backrest -> high headbox filling aft canopy + shoulder bolsters, harness, canopy breakers,
-       yellow/black ejection handle), arched anti-glare hood over glowing 20"x8" dual-MFD PCD, detailed
-       side consoles with HOTAS sidestick & STOVL throttle.
-  4. Authentic STOVL Hover Suite: outboard-hinged gullwing AuxInlet doors with white inner liners, open dorsal
-     LiftFan door with inner ribs & actuators, 3-segment curved 3BSD swivel duct with open aft ventral doors,
-     forward ventral LiftFan exhaust doors/louvers, and boxed-in white weapons bay cavities with racks.
-  5. Twin Faceted Tailbooms + Dual-Layer 3BSD Sawtooth Nozzle: outer serrated RAM shroud collar, 15 thick
-     sawtooth petals with bright ceramic thermal inner liners, recessed turbine/flameholder cone.
-  6. Crisp Pure-NumPy Low-Vis USMC Markings (star-and-bar roundel, MARINES, VMFA-121, RESCUE chevrons),
-     blended DSI intakes with deep throats, pointed ogive radome, larger faceted EOTS chin prism,
-     detailed spoked landing gear + sawtooth doors, and swept stealth underwing pylons + wingtip rails.
+Pass 6 Architectural Breakthrough (addressing ALL 4 user silhouette points + Critic Pass 5):
+  1. Unified Blended Lifting-Body Fuselage + Flush Upper Wing Plane:
+     - Lowered/flattened mid-aft fuselage shoulder and raised wing roots cleanly into the upper fuselage
+       shoulder (Z_wing_root_top = +0.44 m blending smoothly out of Z_spine = +0.82 m) so the upper fuselage
+       deck flows 100% continuously & flush into the upper wing surfaces (ZERO vertical wall step!).
+  2. True Stealth-Aligned Horizontal Stabilators (FORWARD-Swept Trailing Edge!):
+     - Leading edge sweeps back ~27 deg (Y=-4.80 -> -5.95), trailing edge sweeps FORWARD ~10 deg
+       (Y=-7.10 -> -6.68, parallel to main wing TE!), with a clean clipped 0.73 m tip chord.
+  3. True F-35B Chopped-Back Horseshoe Canopy:
+     - Replaced teardrop sin(t*pi) crown with authentic F-35B high-backed profile: sleek ~27 deg windscreen
+       rising to Z=1.12 m, staying HIGH (Z=0.94 m) into the raised LiftFan spine, terminating at the back
+       in a wide, near-vertical U-arched rear frame right behind the pilot's headrest (ref7/ref9!).
+  4. True Rounded-Arch Curved LiftFan_Door Scoop Shell + Compact Butterfly Aux Doors:
+     - LiftFan_Door is now a deeply arched, rounded-front horseshoe scoop shell (NOT a flat rectangular plank!),
+       and AuxInlet_Door_L/R are compact outward-folding butterfly flaps (~50 deg open) over a recessed bay.
+  5. Added Orthographic Top-Down (f35b_ortho_top.png) & Side-Profile (f35b_ortho_side.png) blueprint renders
+     + fixed aft MARINES / nose decal aspect ratio, crisp geometric RAM borders, prominent EOTS chin prism,
+     and visible metallic flameholder inside the 3BSD nozzle.
 """
 
 import os
@@ -43,7 +38,6 @@ os.makedirs(TEX_DIR, exist_ok=True)
 
 
 def srgb_to_lin(c):
-    """Exact sRGB -> Linear conversion so solid materials match sRGB image textures 100% identically."""
     return tuple(((v / 12.92) if v <= 0.04045 else (((v + 0.055) / 1.055) ** 2.4)) for v in c)
 
 
@@ -83,7 +77,7 @@ def value_noise_2d(h, w, cell, seed=0):
             (grid[yi[:, None] + 1, xi[None, :]] * (1 - xf) + grid[yi[:, None] + 1, xi[None, :] + 1] * xf) * yf)
 
 
-def height_to_normal(height, strength=1.5):
+def height_to_normal(height, strength=1.8):
     gx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 0.5 * strength
     gy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 0.5 * strength
     nz = np.ones_like(height)
@@ -92,57 +86,83 @@ def height_to_normal(height, strength=1.5):
     return nrm * 0.5 + 0.5
 
 
-# --- PURE-NUMPY 5x7 BITMAP FONT FOR CRISP USMC MARKINGS (MARINES / VMFA-121 / 01) ---
-FONT_5X7 = {
-    'A': ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-    'E': ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
-    'F': ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
-    'I': ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
-    'M': ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
-    'N': ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
-    'R': ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
-    'S': ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
-    'V': ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
-    'K': ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
-    '0': ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
-    '1': ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-    '2': ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
-    '-': ["00000", "00000", "00000", "11111", "00000", "00000", "00000"],
-    ' ': ["00000", "00000", "00000", "00000", "00000", "00000", "00000"],
+STROKE_FONT = {
+    'A': [((0.0, 1.0), (0.5, 0.0)), ((0.5, 0.0), (1.0, 1.0)), ((0.2, 0.65), (0.8, 0.65))],
+    'C': [((0.95, 0.15), (0.2, 0.15)), ((0.2, 0.15), (0.05, 0.3)), ((0.05, 0.3), (0.05, 0.7)),
+          ((0.05, 0.7), (0.2, 0.85)), ((0.2, 0.85), (0.95, 0.85))],
+    'E': [((0.9, 0.05), (0.1, 0.05)), ((0.1, 0.05), (0.1, 0.95)), ((0.1, 0.5), (0.75, 0.5)), ((0.1, 0.95), (0.9, 0.95))],
+    'F': [((0.9, 0.05), (0.1, 0.05)), ((0.1, 0.05), (0.1, 0.95)), ((0.1, 0.5), (0.75, 0.5))],
+    'I': [((0.2, 0.05), (0.8, 0.05)), ((0.5, 0.05), (0.5, 0.95)), ((0.2, 0.95), (0.8, 0.95))],
+    'K': [((0.1, 0.05), (0.1, 0.95)), ((0.9, 0.05), (0.15, 0.52)), ((0.30, 0.44), (0.92, 0.95))],
+    'M': [((0.05, 0.95), (0.05, 0.05)), ((0.05, 0.05), (0.5, 0.62)), ((0.5, 0.62), (0.95, 0.05)), ((0.95, 0.05), (0.95, 0.95))],
+    'N': [((0.1, 0.95), (0.1, 0.05)), ((0.1, 0.05), (0.9, 0.95)), ((0.9, 0.95), (0.9, 0.05))],
+    'R': [((0.1, 0.95), (0.1, 0.05)), ((0.1, 0.05), (0.78, 0.05)), ((0.78, 0.05), (0.9, 0.25)),
+          ((0.9, 0.25), (0.78, 0.50)), ((0.78, 0.50), (0.1, 0.50)), ((0.50, 0.50), (0.92, 0.95))],
+    'S': [((0.9, 0.12), (0.2, 0.05)), ((0.2, 0.05), (0.08, 0.25)), ((0.08, 0.25), (0.2, 0.48)),
+          ((0.2, 0.48), (0.82, 0.52)), ((0.82, 0.52), (0.92, 0.75)), ((0.92, 0.75), (0.78, 0.95)), ((0.78, 0.95), (0.1, 0.88))],
+    'U': [((0.1, 0.05), (0.1, 0.80)), ((0.1, 0.80), (0.3, 0.95)), ((0.3, 0.95), (0.7, 0.95)),
+          ((0.7, 0.95), (0.9, 0.80)), ((0.9, 0.80), (0.9, 0.05))],
+    'V': [((0.05, 0.05), (0.5, 0.95)), ((0.5, 0.95), (0.95, 0.05))],
+    '0': [((0.25, 0.05), (0.75, 0.05)), ((0.75, 0.05), (0.9, 0.25)), ((0.9, 0.25), (0.9, 0.75)),
+          ((0.9, 0.75), (0.75, 0.95)), ((0.75, 0.95), (0.25, 0.95)), ((0.25, 0.95), (0.1, 0.75)),
+          ((0.1, 0.75), (0.1, 0.25)), ((0.1, 0.25), (0.25, 0.05))],
+    '1': [((0.25, 0.20), (0.52, 0.05)), ((0.52, 0.05), (0.52, 0.95)), ((0.22, 0.95), (0.82, 0.95))],
+    '2': [((0.12, 0.22), (0.30, 0.05)), ((0.30, 0.05), (0.75, 0.05)), ((0.75, 0.05), (0.90, 0.25)),
+          ((0.90, 0.25), (0.10, 0.95)), ((0.10, 0.95), (0.92, 0.95))],
+    '-': [((0.15, 0.50), (0.85, 0.50))],
+    ' ': [],
 }
 
 
-def draw_text_np(img, text, r0, c0, scale, color, alpha=1.0):
-    h, w, _ = img.shape
-    cx = c0
-    for ch in text:
-        g = FONT_5X7.get(ch.upper(), FONT_5X7[' '])
-        for rr, row in enumerate(g):
-            for cc, bit in enumerate(row):
-                if bit == '1':
-                    ra, rb = max(0, r0 + rr * scale), min(h, r0 + (rr + 1) * scale)
-                    ca, cb = max(0, cx + cc * scale), min(w, cx + (cc + 1) * scale)
-                    if ra < rb and ca < cb:
-                        img[ra:rb, ca:cb] = img[ra:rb, ca:cb] * (1.0 - alpha) + np.array(color) * alpha
-        cx += 6 * scale
+def draw_aa_segment(img, x0, y0, x1, y1, thickness, color, alpha=1.0):
+    h, w = img.shape[:2]
+    pad = int(thickness + 3)
+    c_min, c_max = max(0, int(min(x0, x1) - pad)), min(w, int(max(x0, x1) + pad + 1))
+    r_min, r_max = max(0, int(min(y0, y1) - pad)), min(h, int(max(y0, y1) + pad + 1))
+    if c_min >= c_max or r_min >= r_max:
+        return
+    yy, xx = np.mgrid[r_min:r_max, c_min:c_max].astype(np.float32)
+    dx, dy = x1 - x0, y1 - y0
+    l2 = dx * dx + dy * dy + 1e-8
+    t = np.clip(((xx - x0) * dx + (yy - y0) * dy) / l2, 0.0, 1.0)
+    dist = np.sqrt((xx - (x0 + t * dx)) ** 2 + (yy - (y0 + t * dy)) ** 2)
+    cov = np.clip(thickness * 0.5 + 0.75 - dist, 0.0, 1.0) * alpha
+    col3 = np.array(color[:3], dtype=np.float32)
+    if img.shape[2] == 4:
+        img[r_min:r_max, c_min:c_max, :3] = img[r_min:r_max, c_min:c_max, :3] * (1.0 - cov[:, :, None]) + col3 * cov[:, :, None]
+        img[r_min:r_max, c_min:c_max, 3] = np.maximum(img[r_min:r_max, c_min:c_max, 3], cov)
+    else:
+        img[r_min:r_max, c_min:c_max] = img[r_min:r_max, c_min:c_max] * (1.0 - cov[:, :, None]) + col3 * cov[:, :, None]
 
 
-def draw_us_roundel_np(alb, rc, cc, rad_px, color_bar, color_bg):
-    """Draws a crisp low-vis US military star-and-bar national insignia on the wing/fuselage."""
-    h, w, _ = alb.shape
-    # Outer bars
-    bh = max(4, int(rad_px * 0.34))
-    bw = int(rad_px * 1.95)
-    alb[max(0, rc - bh):min(h, rc + bh), max(0, cc - bw):min(w, cc + bw)] = color_bar
-    # Inner horizontal stripe cutout
+def draw_vector_text(img, text, r0, c0, char_h, char_w, thickness, color, alpha=1.0, spacing=1.28):
+    cx = float(c0)
+    for ch in text.upper():
+        for (ax, ay), (bx, by) in STROKE_FONT.get(ch, []):
+            draw_aa_segment(img, cx + ax * char_w, r0 + ay * char_h,
+                            cx + bx * char_w, r0 + by * char_h, thickness, color, alpha)
+        cx += char_w * spacing
+
+
+def draw_us_roundel_aa(alb, rc, cc, rad_px, color_bar, color_bg):
+    h, w = alb.shape[:2]
+    c_bar = np.array(color_bar, dtype=np.float32)
+    c_bg = np.array(color_bg, dtype=np.float32)
+    bh = max(4, int(rad_px * 0.36))
+    bw = int(rad_px * 2.05)
+    alb[max(0, rc - bh):min(h, rc + bh), max(0, cc - bw):min(w, cc + bw), :3] = c_bar
+    if alb.shape[2] == 4:
+        alb[max(0, rc - bh):min(h, rc + bh), max(0, cc - bw):min(w, cc + bw), 3] = 1.0
     bh2 = max(2, int(rad_px * 0.14))
-    alb[max(0, rc - bh2):min(h, rc + bh2), max(0, cc - bw + 3):min(w, cc + bw - 3)] = color_bg
-    # Center circle
+    alb[max(0, rc - bh2):min(h, rc + bh2), max(0, cc - bw + 3):min(w, cc + bw - 3), :3] = c_bg
     yy, xx = np.ogrid[:h, :w]
     d2 = (yy - rc) ** 2 + (xx - cc) ** 2
-    alb[d2 <= rad_px ** 2] = color_bar
-    alb[d2 <= (rad_px * 0.84) ** 2] = color_bg
-    # 5-pointed star inside circle
+    mask_o = d2 <= rad_px ** 2
+    mask_i = d2 <= (rad_px * 0.84) ** 2
+    alb[mask_o, :3] = c_bar
+    if alb.shape[2] == 4:
+        alb[mask_o, 3] = 1.0
+    alb[mask_i, :3] = c_bg
     pts = []
     for i in range(10):
         ang = -math.pi * 0.5 + i * math.pi / 5.0
@@ -152,117 +172,137 @@ def draw_us_roundel_np(alb, rc, cc, rad_px, color_bar, color_bg):
     c_min, c_max = max(0, int(cc - rad_px)), min(w, int(cc + rad_px + 1))
     gy, gx = np.mgrid[r_min:r_max, c_min:c_max]
     inside = np.zeros_like(gx, dtype=bool)
-    n = len(pts)
-    for i in range(n):
+    for i in range(len(pts)):
         x1, y1 = pts[i]
-        x2, y2 = pts[(i + 1) % n]
-        cond = ((y1 > gy) != (y2 > gy)) & (gx < (x2 - x1) * (gy - y1) / ((y2 - y1) + 1e-9) + x1)
-        inside ^= cond
-    alb[r_min:r_max, c_min:c_max][inside] = color_bar
+        x2, y2 = pts[(i + 1) % len(pts)]
+        inside ^= ((y1 > gy) != (y2 > gy)) & (gx < (x2 - x1) * (gy - y1) / ((y2 - y1) + 1e-9) + x1)
+    alb[r_min:r_max, c_min:c_max, :3][inside] = c_bar
 
 
-# Unified Have Glass V sRGB palette (matched 100% between image texture & solid material!)
-HGV_SRGB = (0.315, 0.332, 0.354)      # Authentic FS 36170 Have Glass V dark gunmetal-slate
-RAM_SRGB = (0.465, 0.482, 0.504)      # Authentic FS 36270 light-grey sawtooth RAM tape
-MARK_SRGB = (0.495, 0.512, 0.534)     # Subtle low-vis USMC tactical stencil grey
-RADOME_SRGB = (0.285, 0.300, 0.320)   # Slightly darker matte nose radome
+HGV_SRGB    = (0.295, 0.312, 0.334)
+RAM_SRGB    = (0.460, 0.478, 0.500)
+MARK_SRGB   = (0.565, 0.582, 0.605)
+RADOME_SRGB = (0.265, 0.280, 0.300)
 
 
 def generate_f35b_textures():
-    """
-    2048x2048 Have Glass V PBR stealth skin with crisp FS 36270 sawtooth RAM borders,
-    subtle panel roughness breakup, and low-vis USMC wing star-and-bar roundel.
-    """
-    S = 2048
-    nc = value_noise_2d(S, S, 160, seed=811)
-    nm = value_noise_2d(S, S, 42, seed=812)
-    nf = value_noise_2d(S, S, 8, seed=813)
+    """4096x4096 Metallic Have Glass V PBR skin with crisp rectilinear RAM panels, forward-swept stabilator RAM & proper decal aspect ratios."""
+    S = 4096
+    nc = value_noise_2d(S, S, 260, seed=911)
+    nm = value_noise_2d(S, S, 64, seed=912)
+    nf = value_noise_2d(S, S, 12, seed=913)
 
     base = np.array(HGV_SRGB, dtype=np.float32)
     ram_tape = np.array(RAM_SRGB, dtype=np.float32)
     alb = np.ones((S, S, 3), dtype=np.float32) * base
-    alb += (nc[:, :, None] - 0.5) * 0.026 + (nm[:, :, None] - 0.5) * 0.014 + (nf[:, :, None] - 0.5) * 0.005
+    alb += (nc[:, :, None] - 0.5) * 0.028 + (nm[:, :, None] - 0.5) * 0.014 + (nf[:, :, None] - 0.5) * 0.005
 
-    height = np.ones((S, S), dtype=np.float32) * 0.5 + (nm - 0.5) * 0.012 + (nf - 0.5) * 0.006
-    ao = np.ones((S, S), dtype=np.float32) * (0.97 + (nc - 0.5) * 0.04)
-    rough = np.ones((S, S), dtype=np.float32) * 0.44 + (nc - 0.5) * 0.12 + (nm - 0.5) * 0.04
-    metal = np.ones((S, S), dtype=np.float32) * 0.30
+    height = np.ones((S, S), dtype=np.float32) * 0.5 + (nm - 0.5) * 0.014 + (nf - 0.5) * 0.006
+    ao = np.ones((S, S), dtype=np.float32) * (0.96 + (nc - 0.5) * 0.05)
+    rough = np.ones((S, S), dtype=np.float32) * 0.39 + (nc - 0.5) * 0.10 + (nm - 0.5) * 0.04
+    metal = np.ones((S, S), dtype=np.float32) * 0.43 + (nc - 0.5) * 0.06
 
-    def x_to_c(xm): return int(np.clip((xm + 5.60) / 11.20 * S, 0, S - 1))
-    def y_to_r(ym): return int(np.clip((1.0 - (ym + 7.60) / 15.80) * S, 0, S - 1))
+    def x_to_c(xm): return (xm + 5.60) / 11.20 * S
+    def y_to_r(ym): return (1.0 - (ym + 7.60) / 15.20) * S
 
-    def draw_ram_line(x0, y0, x1, y1, half_w_px=5, sawtooth=False, zig_amp=5.0, dark_seam=True):
+    def shade_panel_rect(x0, y0, x1, y1, d_alb=0.0, d_rough=0.0, d_metal=0.0):
+        c0, c1 = int(np.clip(min(x_to_c(x0), x_to_c(x1)), 0, S)), int(np.clip(max(x_to_c(x0), x_to_c(x1)), 0, S))
+        r0, r1 = int(np.clip(min(y_to_r(y0), y_to_r(y1)), 0, S)), int(np.clip(max(y_to_r(y0), y_to_r(y1)), 0, S))
+        alb[r0:r1, c0:c1] += d_alb
+        rough[r0:r1, c0:c1] += d_rough
+        metal[r0:r1, c0:c1] += d_metal
+
+    for sgn in (-1, 1):
+        shade_panel_rect(sgn * 1.42, -3.1, sgn * 5.4,  1.6, d_alb=-0.040, d_rough=0.09, d_metal=-0.03)
+        shade_panel_rect(sgn * 1.55, -2.2, sgn * 4.9, -1.6, d_alb=-0.012, d_rough=-0.02, d_metal=0.03)
+        shade_panel_rect(sgn * 0.85, -7.3, sgn * 3.4, -4.7, d_alb=-0.036, d_rough=0.08, d_metal=-0.03)
+        shade_panel_rect(sgn * 0.10, -4.6, sgn * 0.9, -0.7, d_alb= 0.008, d_rough=-0.03, d_metal=0.05)
+
+    def draw_ram_tape(x0, y0, x1, y1, width_m=0.044, sawtooth=False, tooth_len_m=0.18, tooth_amp_m=0.018, dark_seam=True):
         c0, r0 = x_to_c(x0), y_to_r(y0)
         c1, r1 = x_to_c(x1), y_to_r(y1)
-        steps = max(2, int(math.hypot(c1 - c0, r1 - r0) * 1.4))
+        dist_m = math.hypot(x1 - x0, y1 - y0)
+        if dist_m < 1e-4:
+            return
+        px_per_m = S / 11.20
+        half_w = max(2, int(width_m * 0.5 * px_per_m))
         ang = math.atan2(r1 - r0, c1 - c0) + math.pi * 0.5
-        ca, sa = math.cos(ang), math.sin(ang)
+        nx, ny = math.cos(ang), math.sin(ang)
+        steps = max(4, int(math.hypot(c1 - c0, r1 - r0) * 1.2))
+        amp_px = tooth_amp_m * px_per_m
         for s in range(steps + 1):
             t = s / steps
             cc = c0 + (c1 - c0) * t
             rr = r0 + (r1 - r0) * t
             if sawtooth:
-                # Crisp triangular sawtooth wave (authentic F-35 stealth tape!)
-                phase = (s * 0.085) % 1.0
+                phase = ((t * dist_m) / tooth_len_m) % 1.0
+                # Crisp rectilinear stepped/sawtooth F-35 stealth tape (NOT wavy worms!)
                 tri = (phase * 4.0 - 1.0) if phase < 0.5 else (3.0 - phase * 4.0)
-                cc += ca * tri * zig_amp
-                rr += sa * tri * zig_amp
+                cc += nx * tri * amp_px
+                rr += ny * tri * amp_px
             ci, ri = int(cc), int(rr)
-            r_a, r_b = max(0, ri - half_w_px), min(S, ri + half_w_px + 1)
-            c_a, c_b = max(0, ci - half_w_px), min(S, ci + half_w_px + 1)
-            alb[r_a:r_b, c_a:c_b] = ram_tape + (nm[r_a:r_b, c_a:c_b, None] - 0.5) * 0.012
-            rough[r_a:r_b, c_a:c_b] = 0.52
-            metal[r_a:r_b, c_a:c_b] = 0.18
-            height[r_a:r_b, c_a:c_b] = 0.54
+            ra, rb = max(0, ri - half_w), min(S, ri + half_w + 1)
+            ca, cb = max(0, ci - half_w), min(S, ci + half_w + 1)
+            alb[ra:rb, ca:cb] = ram_tape + (nm[ra:rb, ca:cb, None] - 0.5) * 0.010
+            rough[ra:rb, ca:cb] = 0.50
+            metal[ra:rb, ca:cb] = 0.22
+            height[ra:rb, ca:cb] = 0.55
             if dark_seam:
-                # Crisp dark hairline panel seam down center of RAM border
-                alb[max(0, ri - 1):min(S, ri + 1), max(0, ci - 1):min(S, ci + 1)] = base * 0.62
-                height[max(0, ri - 1):min(S, ri + 1), max(0, ci - 1):min(S, ci + 1)] = 0.40
+                sra, srb = max(0, ri - 2), min(S, ri + 2)
+                sca, scb = max(0, ci - 2), min(S, ci + 2)
+                alb[sra:srb, sca:scb] = base * 0.52
+                height[sra:srb, sca:scb] = 0.36
+                ao[sra:srb, sca:scb] = 0.72
 
-    # 1. Crisp sawtooth radome collar around nose (Y = +6.05 m, ref1!)
-    draw_ram_line(-0.85, 6.05, 0.85, 6.05, half_w_px=5, sawtooth=True, zig_amp=5.5)
-
-    # 2. Dorsal LiftFan, AuxInlet, Engine Bay, AAR & Wing/Stabilator sawtooth RAM lines (ref1/ref2/ref7!)
+    # 1. Crisp sawtooth radome collar (Y = +5.75 m)
+    draw_ram_tape(-0.92, 5.75, 0.92, 5.75, width_m=0.048, sawtooth=True, tooth_len_m=0.22, tooth_amp_m=0.024)
     for sgn in (-1, 1):
-        # LiftFan & AuxInlet door longitudinal borders
-        draw_ram_line(sgn * 0.66, 2.24, sgn * 0.66, -0.58, half_w_px=5, sawtooth=True, zig_amp=4.0)
-        # Dorsal engine bay access panel grid (Y = -0.70..-4.30)
-        draw_ram_line(sgn * 0.94, -0.70, sgn * 0.94, -4.30, half_w_px=5, sawtooth=True, zig_amp=4.5)
-        draw_ram_line(sgn * 0.44, -0.70, sgn * 0.44, -4.30, half_w_px=3, sawtooth=False)
-        # Wing leading/trailing RAM edge bands + control surface hinge seams (ref1/ref2!)
-        draw_ram_line(sgn * 1.32,  1.50, sgn * 5.30, -1.18, half_w_px=6, sawtooth=False, dark_seam=False)
-        draw_ram_line(sgn * 1.32, -2.96, sgn * 5.26, -2.08, half_w_px=5, sawtooth=False, dark_seam=False)
-        draw_ram_line(sgn * 1.48, -2.14, sgn * 5.10, -1.66, half_w_px=4, sawtooth=False, dark_seam=True)  # flaperon
-        draw_ram_line(sgn * 1.58,  0.84, sgn * 5.15, -1.36, half_w_px=4, sawtooth=False, dark_seam=True)  # LEF
-        # Mid-wing stealth RAM chevrons (ref1/ref2!)
-        draw_ram_line(sgn * 2.15,  0.35, sgn * 2.15, -2.10, half_w_px=4, sawtooth=True, zig_amp=4.0)
-        draw_ram_line(sgn * 3.45, -0.42, sgn * 3.45, -1.92, half_w_px=4, sawtooth=True, zig_amp=3.5)
-        # Stabilator RAM perimeter bands (ref2!)
-        draw_ram_line(sgn * 1.12, -4.22, sgn * 3.26, -5.84, half_w_px=5, sawtooth=False, dark_seam=False)
-        draw_ram_line(sgn * 1.16, -6.36, sgn * 3.24, -6.58, half_w_px=4, sawtooth=False, dark_seam=False)
+        draw_ram_tape(sgn * 0.40, 5.75, sgn * 0.80, 5.15, width_m=0.034, sawtooth=False, dark_seam=True)
 
-    # Crosswise dorsal LiftFan, AuxInlet, AAR & engine-bay RAM borders
-    for yb, xw in ((2.24, 0.66), (0.78, 0.66), (-0.58, 0.66), (-1.45, 0.44), (-2.15, 0.94), (-3.25, 0.94), (-4.30, 0.94)):
-        draw_ram_line(-xw, yb, xw, yb, half_w_px=4, sawtooth=True, zig_amp=4.0)
-    # Centerline AuxInlet split seam
-    draw_ram_line(0.0, 0.78, 0.0, -0.58, half_w_px=3, sawtooth=False, dark_seam=True)
-    # Subtle dorsal AAR aerial refueling slipway box (ref2/ref7)
-    draw_ram_line(-0.22, -0.90, 0.22, -0.90, half_w_px=3, sawtooth=False)
-    draw_ram_line(-0.22, -1.45, 0.22, -1.45, half_w_px=3, sawtooth=False)
+    # 2. Dorsal LiftFan horseshoe, AuxInlet & LERX RAM borders
+    draw_ram_tape(-0.66, 0.85, 0.66, 0.85, width_m=0.044, sawtooth=False, dark_seam=True)
+    draw_ram_tape(-0.66, -0.45, 0.66, -0.45, width_m=0.044, sawtooth=False, dark_seam=True)
+    draw_ram_tape(0.0, 0.85, 0.0, -0.45, width_m=0.028, sawtooth=False, dark_seam=True)
+    for sgn in (-1, 1):
+        draw_ram_tape(sgn * 0.66, 2.25, sgn * 0.66, -0.45, width_m=0.044, sawtooth=True, tooth_len_m=0.18, tooth_amp_m=0.016)
+        draw_ram_tape(sgn * 0.66, 2.15, sgn * 1.42, 1.50, width_m=0.040, sawtooth=True, tooth_len_m=0.18, tooth_amp_m=0.016)
+        draw_ram_tape(sgn * 0.68, 0.50, sgn * 1.48, 0.15, width_m=0.036, sawtooth=False, dark_seam=True)
 
-    # Low-vis US Star-and-Bar roundel on port upper wing (X = -3.30, Y = -1.05, ref1/ref2!)
-    draw_us_roundel_np(alb, y_to_r(-1.05), x_to_c(-3.30), rad_px=36,
-                       color_bar=np.array(MARK_SRGB, dtype=np.float32),
-                       color_bg=base)
+    # 3. Crisp Nested Rectilinear Dorsal Engine-Bay Hatches (ref9!)
+    for sgn in (-1, 1):
+        draw_ram_tape(sgn * 0.94, -0.65, sgn * 0.94, -4.55, width_m=0.044, sawtooth=True, tooth_len_m=0.20, tooth_amp_m=0.018)
+        draw_ram_tape(sgn * 0.56, -0.85, sgn * 0.56, -4.35, width_m=0.034, sawtooth=False, dark_seam=True)
+        draw_ram_tape(sgn * 0.22, -0.85, sgn * 0.22, -4.35, width_m=0.034, sawtooth=False, dark_seam=True)
+        for yb in (-1.30, -2.00, -2.70, -3.40, -4.10):
+            draw_ram_tape(sgn * 0.22, yb, sgn * 0.94, yb, width_m=0.038, sawtooth=False, dark_seam=True)
+        for y_a, y_b in ((-1.52, -1.86), (-2.92, -3.26)):
+            draw_ram_tape(sgn * 0.34, y_a, sgn * 0.80, y_a, width_m=0.026, sawtooth=False)
+            draw_ram_tape(sgn * 0.34, y_b, sgn * 0.80, y_b, width_m=0.026, sawtooth=False)
+    for yb in (-0.65, -2.35, -3.75, -4.55):
+        draw_ram_tape(-0.94, yb, 0.94, yb, width_m=0.044, sawtooth=False, dark_seam=True)
+    draw_ram_tape(-0.82, -5.35, 0.82, -5.35, width_m=0.044, sawtooth=True, tooth_len_m=0.18, tooth_amp_m=0.018)
 
-    # Slightly darker matte nose radome cone (Y > +6.05 m)
-    r_rad = y_to_r(6.05)
+    # 4. Wing & Forward-Swept-TE Stabilator Dual-Tone RAM Borders + Control-Surface Hinge Grooves
+    for sgn in (-1, 1):
+        draw_ram_tape(sgn * 1.25,  1.54, sgn * 5.30, -1.18, width_m=0.078, sawtooth=False, dark_seam=False)
+        draw_ram_tape(sgn * 1.25, -2.98, sgn * 5.28, -2.06, width_m=0.066, sawtooth=False, dark_seam=False)
+        draw_ram_tape(sgn * 1.48, -2.14, sgn * 5.12, -1.66, width_m=0.036, sawtooth=False, dark_seam=True)
+        draw_ram_tape(sgn * 1.56,  0.86, sgn * 5.16, -1.36, width_m=0.036, sawtooth=False, dark_seam=True)
+        draw_ram_tape(sgn * 2.15,  0.30, sgn * 2.15, -2.12, width_m=0.038, sawtooth=False, dark_seam=True)
+        draw_ram_tape(sgn * 3.35, -0.45, sgn * 3.35, -1.94, width_m=0.036, sawtooth=False, dark_seam=True)
+        draw_ram_tape(sgn * 2.15, -0.95, sgn * 3.35, -1.25, width_m=0.030, sawtooth=False, dark_seam=True)
+        # Forward-swept-TE horizontal stabilator RAM borders (root -4.80..-7.10, tip -5.95..-6.68!)
+        draw_ram_tape(sgn * 0.86, -4.80, sgn * 3.32, -5.95, width_m=0.070, sawtooth=False, dark_seam=False)
+        draw_ram_tape(sgn * 0.86, -7.10, sgn * 3.32, -6.68, width_m=0.062, sawtooth=False, dark_seam=False)
+        draw_ram_tape(sgn * 3.30, -5.95, sgn * 3.30, -6.68, width_m=0.056, sawtooth=False, dark_seam=False)
+
+    r_rad = int(np.clip(y_to_r(5.75), 0, S))
     alb[:r_rad, :] = np.array(RADOME_SRGB, dtype=np.float32) + (nm[:r_rad, :, None] - 0.5) * 0.012
-    rough[:r_rad, :] = 0.50
-    metal[:r_rad, :] = 0.14
+    rough[:r_rad, :] = 0.48
+    metal[:r_rad, :] = 0.16
 
-    orm = np.stack([np.clip(ao, 0, 1), np.clip(rough, 0.18, 0.90), np.clip(metal, 0, 1)], axis=-1)
-    nrm = height_to_normal(height, 1.5)
+    orm = np.stack([np.clip(ao, 0, 1), np.clip(rough, 0.20, 0.90), np.clip(metal, 0, 1)], axis=-1)
+    nrm = height_to_normal(height, 1.8)
     p_alb = os.path.join(TEX_DIR, "f35b_skin_albedo.png")
     p_nrm = os.path.join(TEX_DIR, "f35b_skin_normal.png")
     p_orm = os.path.join(TEX_DIR, "f35b_skin_orm.png")
@@ -270,52 +310,69 @@ def generate_f35b_textures():
     save_np_png(nrm, p_nrm, False)
     save_np_png(orm, p_orm, False)
 
-    # Dedicated crisp 512x512 Vertical Tail & Side Marking Decal Texture (VMFA-121 / MARINES / VK-01 + RAM border!)
-    T = 512
-    tn = value_noise_2d(T, T, 32, seed=821)
-    t_alb = np.ones((T, T, 3), dtype=np.float32) * base + (tn[:, :, None] - 0.5) * 0.020
-    # Light-grey FS 36270 RAM border around tail leading/trailing/tip edges & rudder seam
-    t_alb[:, :28] = ram_tape
-    t_alb[:, -24:] = ram_tape
-    t_alb[:26, :] = ram_tape
-    t_alb[:, int(T * 0.68):int(T * 0.68) + 8] = ram_tape  # rudder hinge RAM line
-    t_alb[:, int(T * 0.68) + 3:int(T * 0.68) + 5] = base * 0.55  # rudder gap
-    # Crisp low-vis USMC VMFA-121 / MARINES / VK-01 markings!
-    draw_text_np(t_alb, "VK", 88, 125, scale=11, color=MARK_SRGB, alpha=0.92)
-    draw_text_np(t_alb, "MARINES", 240, 62, scale=6, color=MARK_SRGB, alpha=0.90)
-    draw_text_np(t_alb, "VMFA-121", 310, 64, scale=5, color=MARK_SRGB, alpha=0.88)
-    draw_text_np(t_alb, "01", 375, 145, scale=8, color=MARK_SRGB, alpha=0.90)
-    p_tail = os.path.join(TEX_DIR, "f35b_tail_albedo.png")
-    save_np_png(t_alb, p_tail, True)
+    # --- 1024x1024 OUTBOARD & CLEAN INBOARD VERTICAL TAIL TEXTURES ---
+    T = 1024
+    tn = value_noise_2d(T, T, 56, seed=921)
+    t_in = np.ones((T, T, 3), dtype=np.float32) * base + (tn[:, :, None] - 0.5) * 0.022
+    t_in[:, :54] = ram_tape
+    t_in[:, -46:] = ram_tape
+    t_in[:48, :] = ram_tape
+    r_col = int(T * 0.66)
+    t_in[:, r_col:r_col + 18] = ram_tape
+    t_in[:, r_col + 7:r_col + 11] = base * 0.48
+    p_tail_in = os.path.join(TEX_DIR, "f35b_tail_inboard.png")
+    save_np_png(t_in, p_tail_in, True)
 
-    # Dedicated 512x256 Glowing 20"x8" Panoramic Cockpit Display (PCD / Dual MFD) Texture!
+    t_out = t_in.copy()
+    draw_vector_text(t_out, "VK", 210, 210, char_h=150, char_w=95, thickness=18, color=MARK_SRGB, alpha=0.92)
+    draw_vector_text(t_out, "MARINES", 470, 115, char_h=72, char_w=42, thickness=9, color=MARK_SRGB, alpha=0.90)
+    draw_vector_text(t_out, "VMFA-121", 585, 118, char_h=58, char_w=34, thickness=7.5, color=MARK_SRGB, alpha=0.88)
+    draw_vector_text(t_out, "01", 700, 255, char_h=105, char_w=64, thickness=14, color=MARK_SRGB, alpha=0.92)
+    p_tail_out = os.path.join(TEX_DIR, "f35b_tail_albedo.png")
+    save_np_png(t_out, p_tail_out, True)
+
+    # --- 1024x512 TRANSPARENT FUSELAGE-SIDE MARKINGS (True 1:1 Aspect Ratio — ZERO vertical squashing!) ---
+    dh, dw = 512, 1024
+    dec = np.zeros((dh, dw, 4), dtype=np.float32)
+    # Zone 1 (u=0.00..0.33, 338x512 px mapped to 1.15m x 0.44m -> compensate taller char_h so 1:1 in 3D!)
+    draw_us_roundel_aa(dec, rc=315, cc=165, rad_px=58, color_bar=MARK_SRGB, color_bg=HGV_SRGB)
+    draw_vector_text(dec, "RESCUE", 95, 48, char_h=72, char_w=19, thickness=5.5, color=MARK_SRGB, alpha=0.92)
+    draw_aa_segment(dec, 44, 182, 205, 182, 5.5, MARK_SRGB, 0.90)
+    draw_aa_segment(dec, 272, 95, 308, 185, 5.0, MARK_SRGB, 0.92)
+    draw_aa_segment(dec, 308, 185, 236, 185, 5.0, MARK_SRGB, 0.92)
+    draw_aa_segment(dec, 236, 185, 272, 95, 5.0, MARK_SRGB, 0.92)
+    # Zone 2 (u=0.35..0.67): Intake flank — VMFA-121 ONLY
+    draw_vector_text(dec, "VMFA-121", 190, 372, char_h=115, char_w=28, thickness=8.0, color=MARK_SRGB, alpha=0.92)
+    # Zone 3 (u=0.69..1.00): Aft flank — MARINES ONLY (compensated aspect ratio -> crisp tall letters!)
+    draw_vector_text(dec, "MARINES", 190, 722, char_h=125, char_w=31, thickness=8.5, color=MARK_SRGB, alpha=0.92)
+    p_decal = os.path.join(TEX_DIR, "f35b_side_decals.png")
+    save_np_png(dec, p_decal, True)
+
+    # --- 512x256 20"x8" PANORAMIC COCKPIT DISPLAY (PCD) ---
     ph, pw = 256, 512
-    pcd = np.ones((ph, pw, 3), dtype=np.float32) * np.array([0.02, 0.04, 0.04], dtype=np.float32)
-    # Left & right MFD borders + horizon/radar tactical symbology
-    c_em = np.array([0.08, 0.85, 0.52], dtype=np.float32)
-    c_cy = np.array([0.12, 0.65, 0.92], dtype=np.float32)
-    c_am = np.array([0.92, 0.68, 0.12], dtype=np.float32)
+    pcd = np.ones((ph, pw, 3), dtype=np.float32) * np.array([0.02, 0.035, 0.04], dtype=np.float32)
+    c_em = np.array([0.10, 0.78, 0.50], dtype=np.float32)
+    c_cy = np.array([0.14, 0.62, 0.88], dtype=np.float32)
+    c_am = np.array([0.90, 0.65, 0.14], dtype=np.float32)
     pcd[12:16, 14:pw-14] = c_em * 0.55
     pcd[ph-16:ph-12, 14:pw-14] = c_em * 0.55
     pcd[12:ph-12, 14:18] = c_em * 0.55
     pcd[12:ph-12, pw-18:pw-14] = c_em * 0.55
-    pcd[12:ph-12, pw//2-2:pw//2+2] = c_em * 0.65  # center split
-    # Left screen: artificial horizon + pitch ladder
+    pcd[12:ph-12, pw//2-2:pw//2+2] = c_em * 0.65
     pcd[ph//2-1:ph//2+2, 34:pw//2-22] = c_cy
     for dy in (-44, -22, 22, 44):
-        pcd[ph//2+dy-1:ph//2+dy+1, 88:pw//2-76] = c_em * 0.85
-    # Right screen: radar sweep rings + target contacts
+        pcd[ph//2+dy-1:ph//2+dy+1, 88:pw//2-76] = c_em * 0.80
     yy, xx = np.ogrid[:ph, :pw]
     rc_r, cc_r = ph // 2 + 12, int(pw * 0.75)
     dist = np.sqrt((yy - rc_r) ** 2 + (xx - cc_r) ** 2)
     for rad in (28, 56, 84):
-        pcd[np.abs(dist - rad) < 1.5] = c_em * 0.75
+        pcd[np.abs(dist - rad) < 1.5] = c_em * 0.70
     pcd[rc_r-35:rc_r-27, cc_r+20:cc_r+28] = c_am
     pcd[rc_r-55:rc_r-47, cc_r-32:cc_r-24] = c_am
     p_pcd = os.path.join(TEX_DIR, "f35b_pcd_display.png")
     save_np_png(pcd, p_pcd, True)
 
-    return p_alb, p_nrm, p_orm, p_tail, p_pcd
+    return p_alb, p_nrm, p_orm, p_tail_out, p_tail_in, p_decal, p_pcd
 
 
 def get_or_create_ao_group():
@@ -328,7 +385,7 @@ def get_or_create_ao_group():
     return ng
 
 
-def make_tex_mat(name, p_alb, p_nrm, p_orm, nrm_strength=0.72):
+def make_tex_mat(name, p_alb, p_nrm, p_orm, nrm_strength=0.82):
     m = bpy.data.materials.new(name)
     nt = m.node_tree
     nt.nodes.clear()
@@ -363,7 +420,7 @@ def make_tex_mat(name, p_alb, p_nrm, p_orm, nrm_strength=0.72):
     return m
 
 
-def make_simple_tex_mat(name, p_alb, rough=0.44, metal=0.30, emis_strength=0.0):
+def make_simple_tex_mat(name, p_alb, rough=0.39, metal=0.43, emis_strength=0.0, use_alpha=False):
     m = bpy.data.materials.new(name)
     nt = m.node_tree
     nt.nodes.clear()
@@ -376,6 +433,10 @@ def make_simple_tex_mat(name, p_alb, rough=0.44, metal=0.30, emis_strength=0.0):
     t_alb.image = bpy.data.images.load(p_alb, check_existing=True)
     t_alb.image.colorspace_settings.name = 'sRGB'
     nt.links.new(t_alb.outputs["Color"], bsdf.inputs["Base Color"])
+    if use_alpha:
+        nt.links.new(t_alb.outputs["Alpha"], bsdf.inputs["Alpha"])
+        if hasattr(m, "blend_method"):
+            m.blend_method = 'BLEND'
     if emis_strength > 0.0 and "Emission Color" in bsdf.inputs:
         nt.links.new(t_alb.outputs["Color"], bsdf.inputs["Emission Color"])
         bsdf.inputs["Emission Strength"].default_value = emis_strength
@@ -385,8 +446,7 @@ def make_simple_tex_mat(name, p_alb, rough=0.44, metal=0.30, emis_strength=0.0):
     return m
 
 
-def make_solid_mat(name, col_srgb, rough=0.44, metal=0.30, alpha=1.0, coat=0.0, ior=1.50, emis_srgb=None):
-    """Takes sRGB color tuples and converts them cleanly to Linear so they match PNG textures identically!"""
+def make_solid_mat(name, col_srgb, rough=0.39, metal=0.43, alpha=1.0, coat=0.0, ior=1.50, emis_srgb=None):
     m = bpy.data.materials.new(name)
     b = m.node_tree.nodes.get("Principled BSDF")
     b.inputs["Base Color"].default_value = (*srgb_to_lin(col_srgb), 1.0)
@@ -401,10 +461,10 @@ def make_solid_mat(name, col_srgb, rough=0.44, metal=0.30, alpha=1.0, coat=0.0, 
     if coat > 0.0 and "Coat Weight" in b.inputs:
         b.inputs["Coat Weight"].default_value = coat
         b.inputs["Coat Roughness"].default_value = 0.012
-        b.inputs["Coat IOR"].default_value = 1.75
+        b.inputs["Coat IOR"].default_value = 1.78
     if emis_srgb is not None and "Emission Color" in b.inputs:
         b.inputs["Emission Color"].default_value = (*srgb_to_lin(emis_srgb), 1.0)
-        b.inputs["Emission Strength"].default_value = 2.2
+        b.inputs["Emission Strength"].default_value = 2.0
     return m
 
 
@@ -445,13 +505,42 @@ def add_cylinder(bm, p0, p1, r0, r1, segs=24, mat_idx=0, cap_ends=True):
         bm.faces.new(ring1).material_index = mat_idx
 
 
-def add_sculpted_tire(bm, center, radius, half_width, mat_tire=6, mat_hub=4, mat_brake=2):
-    """Builds a real contoured aircraft tire with recessed spoked metallic hub & lug details."""
+def add_swept_ribbon_arch(bm, pts, width_y=0.056, thick_r=0.024, mat_idx=17):
+    rings = []
+    n = len(pts)
+    for i, p in enumerate(pts):
+        tang = (pts[min(n - 1, i + 1)] - pts[max(0, i - 1)]).normalized()
+        side = Vector((0, 1, 0))
+        norm = tang.cross(side).normalized()
+        if norm.z < 0 and abs(p.x) < 0.25:
+            norm = -norm
+        hy, hr = width_y * 0.5, thick_r * 0.5
+        prof = [
+            p + side * hy + norm * (hr * 0.6),
+            p + side * (hy * 0.6) + norm * hr,
+            p - side * (hy * 0.6) + norm * hr,
+            p - side * hy + norm * (hr * 0.6),
+            p - side * hy - norm * (hr * 0.6),
+            p - side * (hy * 0.6) - norm * hr,
+            p + side * (hy * 0.6) - norm * hr,
+            p + side * hy - norm * (hr * 0.6),
+        ]
+        rings.append([bm.verts.new(v) for v in prof])
+    for i in range(n - 1):
+        ra, rb = rings[i], rings[i + 1]
+        for k in range(8):
+            kn = (k + 1) % 8
+            f = bm.faces.new((ra[k], ra[kn], rb[kn], rb[k]))
+            f.material_index = mat_idx
+            f.smooth = True
+
+
+def add_sculpted_tire(bm, center, radius, half_width, mat_tire=6, mat_hub=18, mat_brake=2):
     cx, cy, cz = center
-    segs_a = 28
+    segs_a = 30
     prof = [
         (0.0,               0.0,             mat_hub),
-        (half_width * 0.68, radius * 0.46,   mat_hub),
+        (half_width * 0.66, radius * 0.48,   mat_hub),
         (half_width * 0.78, radius * 0.56,   mat_brake),
         (half_width * 0.96, radius * 0.72,   mat_tire),
         (half_width * 1.00, radius * 0.92,   mat_tire),
@@ -460,7 +549,7 @@ def add_sculpted_tire(bm, center, radius, half_width, mat_tire=6, mat_hub=4, mat
         (-half_width * 1.00, radius * 0.92,  mat_tire),
         (-half_width * 0.96, radius * 0.72,  mat_tire),
         (-half_width * 0.78, radius * 0.56,  mat_brake),
-        (-half_width * 0.68, radius * 0.46,  mat_hub),
+        (-half_width * 0.66, radius * 0.48,  mat_hub),
         (0.0,               0.0,             mat_hub),
     ]
     rings = []
@@ -478,19 +567,18 @@ def add_sculpted_tire(bm, center, radius, half_width, mat_tire=6, mat_hub=4, mat
             f.smooth = True
     bm.faces.new(list(reversed(rings[0]))).material_index = mat_hub
     bm.faces.new(rings[-1]).material_index = mat_hub
-    # Recessed dark wheel hub spokes/lugs on both sides so wheels never read as flat white discs
     for sgn_x in (-1, 1):
-        add_cylinder(bm, (cx + sgn_x * half_width * 0.65, cy, cz),
-                     (cx + sgn_x * half_width * 0.78, cy, cz),
-                     radius * 0.16, radius * 0.12, segs=12, mat_idx=mat_brake)
-        for sp in range(6):
-            sa = 2.0 * math.pi * sp / 6.0
-            add_cylinder(bm, (cx + sgn_x * half_width * 0.66, cy + radius * 0.30 * math.cos(sa), cz + radius * 0.30 * math.sin(sa)),
-                         (cx + sgn_x * half_width * 0.74, cy + radius * 0.30 * math.cos(sa), cz + radius * 0.30 * math.sin(sa)),
-                         radius * 0.055, radius * 0.055, segs=8, mat_idx=mat_brake)
+        add_cylinder(bm, (cx + sgn_x * half_width * 0.62, cy, cz),
+                     (cx + sgn_x * half_width * 0.76, cy, cz),
+                     radius * 0.16, radius * 0.11, segs=12, mat_idx=mat_brake)
+        for sp in range(8):
+            sa = 2.0 * math.pi * sp / 8.0
+            add_cylinder(bm, (cx + sgn_x * half_width * 0.64, cy + radius * 0.31 * math.cos(sa), cz + radius * 0.31 * math.sin(sa)),
+                         (cx + sgn_x * half_width * 0.72, cy + radius * 0.31 * math.cos(sa), cz + radius * 0.31 * math.sin(sa)),
+                         radius * 0.042, radius * 0.042, segs=8, mat_idx=mat_brake)
 
 
-def add_beveled_box(bm, center, size, bevel=0.008, mat_idx=0, rot_euler=None):
+def add_beveled_box(bm, center, size, bevel=0.008, mat_idx=0, rot_euler=None, segs=2):
     ret = bmesh.ops.create_cube(bm, size=1.0)
     verts = ret["verts"]
     sx, sy, sz = size
@@ -500,11 +588,13 @@ def add_beveled_box(bm, center, size, bevel=0.008, mat_idx=0, rot_euler=None):
         v.co = (rot_m @ Vector((v.co.x * sx, v.co.y * sy, v.co.z * sz))) + Vector((cx, cy, cz))
     for f in {f for v in verts for f in v.link_faces}:
         f.material_index = mat_idx
+        f.smooth = True
     edges = list({e for v in verts for e in v.link_edges})
     if bevel > 0.0:
-        res = bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=2, affect='EDGES', clamp_overlap=True)
+        res = bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=segs, affect='EDGES', clamp_overlap=True)
         for f in res.get("faces", []):
             f.material_index = mat_idx
+            f.smooth = True
 
 
 def add_planar_uv(bm):
@@ -513,12 +603,12 @@ def add_planar_uv(bm):
         for loop in f.loops:
             co = loop.vert.co
             u = (co.x + 5.60) / 11.20
-            v = (co.y + 7.60) / 15.80
+            v = (co.y + 7.60) / 15.20
             loop[uv_layer].uv = (u, v)
 
 
 def finalize_obj(bm, name, mats, parent=None, loc=(0, 0, 0), rot=(0, 0, 0),
-                 split_sharp_angle=38.0, use_planar_uv=True):
+                 split_sharp_angle=48.0, use_planar_uv=True):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if use_planar_uv:
         add_planar_uv(bm)
@@ -541,25 +631,35 @@ def finalize_obj(bm, name, mats, parent=None, loc=(0, 0, 0), rot=(0, 0, 0),
     return obj
 
 
-# --- SHARED PARAMETRIC COCKPIT SILL CURVE (guarantees 100% FLUSH Canopy <-> Fuselage fit, ZERO rear saddle!) ---
+# --- TRUE F-35B CHOPPED-BACK HIGH-SPINE CANOPY CURVE (ref7 & ref9 — NO teardrop taper!) ---
 def cockpit_sill(t):
     """
-    t in [0..1] from sleek forward windscreen nose (Y=+5.05) to aft canopy turtledeck blend (Y=+2.28).
-    Returns (y, half_width, z_sill, z_crown) blending tangentially into F-35B's raised dorsal spine (Z=0.90 m)!
+    t in [0..1] from sleek forward windscreen nose (Y=+5.10) to wide near-vertical rear arch (Y=+2.42).
+    Unlike a teardrop canopy, the F-35B canopy STAYS HIGH (z_crown=0.92 at t=1.0) and WIDE (hw=0.56 at t=1.0)
+    right into the raised LiftFan dorsal hump!
     """
-    y = 5.05 - 2.77 * t
-    hw = 0.012 + 0.515 * math.pow(max(0.0, math.sin(t * math.pi)), 0.58)
-    # Rises smoothly from Z=0.45 at windscreen nose to Z=0.895 at aft turtledeck (matches spine Z=0.90!)
-    z_sill = 0.45 + 0.445 * math.pow(t, 0.92) - 0.020 * math.sin(t * math.pi)
-    # Sleek F-35B bubble crown peaking around t=0.42 (Z~1.21 m) then fairing smoothly into Z=0.90 dorsal hump!
-    bubble = math.pow(max(0.0, math.sin(t * math.pi)), 0.72) * (1.0 + 0.24 * (1.0 - t))
-    z_crown = z_sill + 0.49 * bubble
+    y = 5.10 - 2.68 * t
+    # Sleek triangular-raked nose widening rapidly to 1.28 m shoulders & STAYING WIDE (1.12 m) at the rear arch!
+    if t < 0.48:
+        hw = 0.055 + 0.595 * math.pow(math.sin((t / 0.48) * math.pi * 0.5), 0.72)
+    else:
+        u = (t - 0.48) / 0.52
+        hw = 0.650 - 0.095 * (u * u)  # Stays wide (0.555 m half-width!) all the way to the rear LiftFan bulkhead!
+    z_sill = 0.40 + 0.34 * math.pow(t, 0.85)  # Rises smoothly from Z=0.40 at nose to Z=0.74 at rear sill
+    # Crown rises at ~27 deg windscreen rake to Z=1.10 at t=0.46, then STAYS HIGH to Z=0.93 at rear arch (t=1.0)!
+    if t < 0.46:
+        u = t / 0.46
+        z_crown = z_sill + 0.53 * math.pow(math.sin(u * math.pi * 0.5), 0.78)
+    else:
+        u = (t - 0.46) / 0.54
+        # Gentle flat crown sloping smoothly from Z=1.10 -> Z=0.92 flush with LiftFan door crown!
+        z_crown = (1.10 * (1.0 - u) + 0.92 * u) + 0.035 * math.sin(u * math.pi)
     return y, hw, z_sill, z_crown
 
 
 def build_airfoil_surface(bm, root_le, root_te, tip_le, tip_te, root_t, tip_t,
-                          mat_idx=0, n_span=6, up_vec=None, set_local_uv=False):
-    """Builds a smooth supersonic biconvex stealth wing, tail, or stabilator surface with optional [0..1] UVs."""
+                          mat_idx=0, n_span=6, up_vec=None, set_local_uv=False,
+                          mat_idx_neg=None, flip_u_pos=True):
     up = Vector((0, 0, 1)) if up_vec is None else up_vec.normalized()
     uv_layer = bm.loops.layers.uv.verify() if set_local_uv else None
     rings = []
@@ -587,223 +687,230 @@ def build_airfoil_surface(bm, root_le, root_te, tip_le, tip_te, root_t, tip_t,
         for k in range(8):
             kn = (k + 1) % 8
             face = bm.faces.new((ra[k], ra[kn], rb[kn], rb[k]))
-            face.material_index = mat_idx
+            face.material_index = (mat_idx_neg if (mat_idx_neg is not None and k >= 4) else mat_idx)
             face.smooth = True
             if set_local_uv:
-                # Flip U on opposite face of vertical tail so text (MARINES / VMFA-121) reads left-to-right on BOTH sides!
-                if k < 4:
+                if (k < 4) == flip_u_pos:
                     u0, u1 = 1.0 - u_fracs[k], 1.0 - u_fracs[kn]
                 else:
                     u0, u1 = u_fracs[k], u_fracs[kn]
                 uvs = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
                 for lp, uv in zip(face.loops, uvs):
                     lp[uv_layer].uv = uv
-    bm.faces.new(rings[-1]).material_index = mat_idx
-    bm.faces.new(list(reversed(rings[0]))).material_index = mat_idx
+    bm.faces.new(rings[-1]).material_index = mat_idx_neg if mat_idx_neg is not None else mat_idx
+    bm.faces.new(list(reversed(rings[0]))).material_index = mat_idx_neg if mat_idx_neg is not None else mat_idx
 
 
 def build_f35b():
     reset_scene()
-    p_alb, p_nrm, p_orm, p_tail, p_pcd = generate_f35b_textures()
+    p_alb, p_nrm, p_orm, p_tail_out, p_tail_in, p_decal, p_pcd = generate_f35b_textures()
 
-    # 0: Unified Have Glass V Textured Skin (FS 36170 + FS 36270 sawtooth RAM + wing roundel)
-    m_skin     = make_tex_mat("Mat_F35B_Skin", p_alb, p_nrm, p_orm, nrm_strength=0.72)
-    # 1: 100% COLOR-MATCHED Have Glass V Solid (converted sRGB->Linear so ZERO color mismatch!)
-    m_hgv      = make_solid_mat("Mat_F35B_HaveGlassSolid", HGV_SRGB, rough=0.44, metal=0.30)
-    # 2: Dark anodized titanium / frame metal
-    m_dark     = make_solid_mat("Mat_F35B_DarkMetal", (0.20, 0.21, 0.23), rough=0.38, metal=0.80)
-    # 3: Deep matte cavity black (intake throats, liftfan duct, afterburner core)
+    m_skin     = make_tex_mat("Mat_F35B_Skin", p_alb, p_nrm, p_orm, nrm_strength=0.82)
+    m_hgv      = make_solid_mat("Mat_F35B_HaveGlassSolid", HGV_SRGB, rough=0.39, metal=0.43)
+    m_dark     = make_solid_mat("Mat_F35B_DarkMetal", (0.20, 0.21, 0.23), rough=0.36, metal=0.82)
     m_cavity   = make_solid_mat("Mat_F35B_DeepCavity", (0.04, 0.042, 0.048), rough=0.92, metal=0.10)
-    # 4: Gloss-satin white structural bay interior & gear struts
-    m_baywhite = make_solid_mat("Mat_F35B_BayWhite", (0.86, 0.87, 0.88), rough=0.36, metal=0.08)
-    # 5: Polished oleo chrome piston
+    m_baywhite = make_solid_mat("Mat_F35B_BayWhite", (0.85, 0.86, 0.87), rough=0.36, metal=0.08)
     m_chrome   = make_solid_mat("Mat_F35B_OleoChrome", (0.88, 0.90, 0.92), rough=0.08, metal=0.96)
-    # 6: Aircraft tire rubber
-    m_tire     = make_solid_mat("Mat_F35B_TireRubber", (0.14, 0.145, 0.155), rough=0.82, metal=0.04)
-    # 7: Dark titanium exhaust nozzle exterior
-    m_nozzle   = make_solid_mat("Mat_F35B_TitaniumNozzle", (0.26, 0.27, 0.29), rough=0.28, metal=0.90)
-    # 8: Rich dark smoky gold-bronze ITO enameled glass canopy (Coat IOR 1.75, high Fresnel!)
-    m_glass    = make_solid_mat("Mat_F35B_EnameledGlass", (0.34, 0.25, 0.13), rough=0.018, metal=0.28, alpha=0.58, coat=1.0, ior=1.56)
-    # 9: Faceted sapphire-amber EOTS chin prism glass
-    m_eots     = make_solid_mat("Mat_F35B_EotsGlass", (0.48, 0.32, 0.16), rough=0.025, metal=0.45, coat=1.0, ior=1.68)
-    # 10: Matte dark-charcoal cockpit tub, glareshield & US16E ejection seat (#14171B!)
-    m_cockpit  = make_solid_mat("Mat_F35B_CockpitDark", (0.12, 0.13, 0.145), rough=0.76, metal=0.12)
-    # 11: Glowing 20"x8" Panoramic Cockpit Display (PCD / Dual MFD)
-    m_pcd      = make_simple_tex_mat("Mat_F35B_GlassDisplay", p_pcd, rough=0.08, metal=0.15, emis_strength=1.8)
-    # 12: Low-vis green-yellow slimelight formation strip & taxi lamp
+    m_tire     = make_solid_mat("Mat_F35B_TireRubber", (0.19, 0.20, 0.215), rough=0.78, metal=0.04)
+    m_nozzle   = make_solid_mat("Mat_F35B_TitaniumNozzle", (0.26, 0.27, 0.29), rough=0.28, metal=0.88)
+    m_glass    = make_solid_mat("Mat_F35B_EnameledGlass", (0.35, 0.30, 0.23), rough=0.014, metal=0.22, alpha=0.36, coat=1.0, ior=1.56)
+    m_eots     = make_solid_mat("Mat_F35B_EotsGlass", (0.50, 0.34, 0.16), rough=0.025, metal=0.48, coat=1.0, ior=1.68)
+    m_cockpit  = make_solid_mat("Mat_F35B_CockpitDark", (0.20, 0.22, 0.245), rough=0.68, metal=0.16)
+    m_pcd      = make_simple_tex_mat("Mat_F35B_GlassDisplay", p_pcd, rough=0.08, metal=0.15, emis_strength=1.6)
     m_slime    = make_solid_mat("Mat_F35B_SlimeLight", (0.76, 0.85, 0.62), rough=0.28, metal=0.08, emis_srgb=(0.55, 0.64, 0.42))
-    # 13: Iconic US16E yellow-black ejection pull handle
     m_ejhandle = make_solid_mat("Mat_F35B_EjectYellow", (0.94, 0.76, 0.08), rough=0.35, metal=0.10)
-    # 14: Vertical Tail textured with VMFA-121 / MARINES / VK-01 + RAM borders
-    m_tail     = make_simple_tex_mat("Mat_F35B_TailUSMC", p_tail, rough=0.44, metal=0.30)
-    # 15: Light-grey/white ceramic thermal liner inside 3BSD exhaust nozzle petals (ref2/ref4!)
-    m_ceramic  = make_solid_mat("Mat_F35B_CeramicLiner", (0.74, 0.74, 0.72), rough=0.68, metal=0.05)
-    # 16: Olive-drab US16E seat harness & dark graphite canopy bezel
-    m_harness  = make_solid_mat("Mat_F35B_HarnessOlive", (0.28, 0.30, 0.24), rough=0.80, metal=0.05)
-    # 17: Crisp dark-graphite composite canopy sill frame bezel
-    m_bezel    = make_solid_mat("Mat_F35B_CanopyBezel", (0.18, 0.19, 0.21), rough=0.34, metal=0.28)
+    m_tail_out = make_simple_tex_mat("Mat_F35B_TailOutboard", p_tail_out, rough=0.39, metal=0.43)
+    m_ceramic  = make_solid_mat("Mat_F35B_CeramicLiner", (0.36, 0.37, 0.39), rough=0.56, metal=0.32)
+    m_harness  = make_solid_mat("Mat_F35B_HarnessOlive", (0.32, 0.34, 0.27), rough=0.76, metal=0.05)
+    m_bezel    = make_solid_mat("Mat_F35B_CanopyBezel", (0.23, 0.245, 0.265), rough=0.38, metal=0.30)
+    m_wheelhub = make_solid_mat("Mat_F35B_WheelHub", (0.58, 0.60, 0.63), rough=0.32, metal=0.78)
+    m_decal    = make_simple_tex_mat("Mat_F35B_SideDecals", p_decal, rough=0.42, metal=0.28, use_alpha=True)
+    m_tail_in  = make_simple_tex_mat("Mat_F35B_TailInboard", p_tail_in, rough=0.39, metal=0.43)
 
     all_mats = [m_skin, m_hgv, m_dark, m_cavity, m_baywhite, m_chrome, m_tire, m_nozzle,
-                m_glass, m_eots, m_cockpit, m_pcd, m_slime, m_ejhandle, m_tail, m_ceramic, m_harness, m_bezel]
+                m_glass, m_eots, m_cockpit, m_pcd, m_slime, m_ejhandle, m_tail_out, m_ceramic,
+                m_harness, m_bezel, m_wheelhub, m_decal, m_tail_in]
     root = make_empty("F35B", loc=(0, 0, 0), size=0.45)
 
     # =========================================================================
-    # 1. SMOOTH BLENDED CHINED STEALTH FUSELAGE + TAILBOOMS + WINGS + PYLONS (F35B_Airframe)
+    # 1. UNIFIED BLENDED LIFTING-BODY FUSELAGE (gentle continuous upper slope -> FLUSH wings!)
     # =========================================================================
     bm = bmesh.new()
 
     def fuse_station(y, hw_c, z_c, hw_t, z_t, hw_b, z_b):
+        # 24-vert smooth blended lifting-body cross-section:
+        # Upper deck slopes GENTLY from spine (0, z_t) out to high wing-chine (hw_c, z_c) — ZERO vertical cliff!
         return [
             ( 0.00,       y, z_t),
-            ( hw_t*0.55,  y, z_t - 0.015),
-            ( hw_t,       y, z_t - 0.045),
-            ( hw_c*0.80,  y, z_c + (z_t - z_c)*0.55),
-            ( hw_c,       y, z_c),                         # crisp stealth chine!
-            ( hw_c*0.86,  y, z_c - (z_c - z_b)*0.45),
-            ( hw_b*1.12,  y, z_b + 0.08),
-            ( hw_b*0.60,  y, z_b + 0.02),
-            ( 0.00,       y, z_b),
-            (-hw_b*0.60,  y, z_b + 0.02),
-            (-hw_b*1.12,  y, z_b + 0.08),
-            (-hw_c*0.86,  y, z_c - (z_c - z_b)*0.45),
-            (-hw_c,       y, z_c),                         # crisp stealth chine!
-            (-hw_c*0.80,  y, z_c + (z_t - z_c)*0.55),
-            (-hw_t,       y, z_t - 0.045),
-            (-hw_t*0.55,  y, z_t - 0.015),
+            ( hw_t*0.38,  y, z_t - 0.008),
+            ( hw_t*0.72,  y, z_t - 0.024),
+            ( hw_t,       y, z_t - 0.052),                                 # 3: upper spine shoulder
+            ( hw_t + (hw_c - hw_t)*0.38, y, z_c + (z_t - z_c)*0.56),       # 4: gentle blended LERX deck!
+            ( hw_t + (hw_c - hw_t)*0.74, y, z_c + (z_t - z_c)*0.22),       # 5: flush wing-root plane!
+            ( hw_c,       y, z_c),                                         # 6: crisp stealth chine / wing plane!
+            ( hw_c*0.92,  y, z_c - (z_c - z_b)*0.34),
+            ( hw_c*0.80,  y, z_c - (z_c - z_b)*0.64),
+            ( hw_b*1.08,  y, z_b + 0.07),
+            ( hw_b*0.74,  y, z_b + 0.025),
+            ( hw_b*0.36,  y, z_b + 0.006),
+            ( 0.00,       y, z_b),                                         # 12: belly centerline
+            (-hw_b*0.36,  y, z_b + 0.006),
+            (-hw_b*0.74,  y, z_b + 0.025),
+            (-hw_b*1.08,  y, z_b + 0.07),
+            (-hw_c*0.80,  y, z_c - (z_c - z_b)*0.64),
+            (-hw_c*0.92,  y, z_c - (z_c - z_b)*0.34),
+            (-hw_c,       y, z_c),                                         # 18: crisp stealth chine / wing plane!
+            (-(hw_t + (hw_c - hw_t)*0.74), y, z_c + (z_t - z_c)*0.22),
+            (-(hw_t + (hw_c - hw_t)*0.38), y, z_c + (z_t - z_c)*0.56),
+            (-hw_t,       y, z_t - 0.052),                                 # 21: upper spine shoulder
+            (-hw_t*0.72,  y, z_t - 0.024),
+            (-hw_t*0.38,  y, z_t - 0.008),
         ]
 
-    # 21 smooth stations: pointed ogive nose tip (no boxy stub!), seamless cockpit-to-spine transition!
+    # Raised chine/wing plane (z_c = 0.34..0.38 m) & lower blended dorsal spine (z_t = 0.80..0.92 m) -> 100% FLUSH wings!
     f_specs = [
-        ( 8.20, 0.004, 0.02, 0.003, 0.023, 0.003, 0.017),  # 0: Sharp pointed ogive nose tip
-        ( 7.82, 0.16,  0.02, 0.08,  0.11,  0.08, -0.08),   # 1
-        ( 7.32, 0.39,  0.03, 0.19,  0.21,  0.19, -0.19),   # 2
-        ( 6.65, 0.64,  0.04, 0.32,  0.32,  0.33, -0.32),   # 3
-        ( 5.88, 0.84,  0.06, 0.41,  0.40,  0.44, -0.42),   # 4
-        ( 5.42, 0.92,  0.07, 0.44,  0.44,  0.49, -0.46),   # 5: Pre-windscreen transition (smooths nose deck!)
-        ( 5.05, 0.97,  0.08, 0.46,  0.46,  0.52, -0.48),   # 6: Windscreen nose (t=0)
-        ( 4.36, 1.05,  0.10, 0.55,  0.57,  0.60, -0.54),   # 7: Cockpit fwd (t=0.25)
-        ( 3.66, 1.15,  0.12, 0.59,  0.68,  0.68, -0.60),   # 8: Cockpit mid (t=0.50)
-        ( 2.97, 1.29,  0.14, 0.58,  0.79,  0.76, -0.65),   # 9: Cockpit aft (t=0.75)
-        ( 2.28, 1.44,  0.16, 0.62,  0.90,  0.86, -0.68),   # 10: Aft canopy -> dorsal humpback (tangential Z=0.90!)
-        ( 1.55, 1.52,  0.18, 0.72,  0.92,  0.92, -0.72),   # 11: LiftFan center
-        ( 0.78, 1.52,  0.18, 0.72,  0.92,  0.92, -0.72),   # 12: LiftFan rear hinge / AuxInlet fwd
-        ( 0.08, 1.50,  0.18, 0.72,  0.90,  0.92, -0.72),   # 13: AuxInlet center
-        (-0.62, 1.48,  0.17, 0.72,  0.88,  0.92, -0.70),   # 14: AuxInlet rear
-        (-2.10, 1.44,  0.16, 0.72,  0.82,  0.88, -0.66),   # 15: Aft wing root
-        (-3.55, 1.38,  0.14, 0.68,  0.74,  0.80, -0.56),   # 16: Twin tailboom start
-        (-4.85, 1.24,  0.10, 0.60,  0.62,  0.68, -0.44),   # 17: Engine nacelle taper
-        (-5.68, 0.90,  0.06, 0.50,  0.54,  0.54, -0.42),   # 18: Pre-nozzle fairing
-        (-6.05, 0.60,  0.04, 0.44,  0.50,  0.44, -0.42),   # 19: 3BSD nozzle collar
+        ( 7.35, 0.048, -0.02, 0.032,  0.018, 0.032, -0.052), # 0: Rounded blunt ogive nose cap
+        ( 7.16, 0.25,  -0.01, 0.14,   0.11,  0.14,  -0.13),  # 1
+        ( 6.82, 0.49,   0.01, 0.27,   0.22,  0.27,  -0.23),  # 2
+        ( 6.36, 0.72,   0.04, 0.39,   0.31,  0.39,  -0.33),  # 3
+        ( 5.82, 0.90,   0.08, 0.47,   0.37,  0.48,  -0.42),  # 4: Radome collar seam
+        ( 5.45, 0.99,   0.11, 0.51,   0.40,  0.53,  -0.46),  # 5
+        ( 5.10, 1.05,   0.14, 0.54,   0.42,  0.56,  -0.48),  # 6: Windscreen nose (t=0)
+        ( 4.43, 1.14,   0.19, 0.65,   0.52,  0.63,  -0.54),  # 7: Cockpit fwd
+        ( 3.76, 1.26,   0.25, 0.70,   0.62,  0.70,  -0.60),  # 8: Cockpit mid
+        ( 3.09, 1.38,   0.30, 0.70,   0.71,  0.78,  -0.65),  # 9: Cockpit aft
+        ( 2.42, 1.50,   0.34, 0.66,   0.92,  0.86,  -0.68),  # 10: Rear canopy arch -> raised LiftFan hump!
+        ( 1.64, 1.56,   0.36, 0.68,   0.90,  0.92,  -0.70),  # 11: LiftFan center
+        ( 0.85, 1.56,   0.36, 0.68,   0.86,  0.92,  -0.70),  # 12: LiftFan rear hinge / AuxInlet fwd
+        ( 0.20, 1.54,   0.35, 0.68,   0.83,  0.92,  -0.70),  # 13: AuxInlet center
+        (-0.45, 1.52,   0.34, 0.68,   0.80,  0.92,  -0.68),  # 14: AuxInlet rear
+        (-2.05, 1.48,   0.32, 0.68,   0.75,  0.88,  -0.64),  # 15: Aft wing root (wing sits FLUSH at Z=0.32!)
+        (-3.55, 1.36,   0.28, 0.64,   0.68,  0.80,  -0.54),  # 16: Aft fuselage
+        (-4.80, 1.22,   0.24, 0.58,   0.58,  0.68,  -0.42),  # 17: Stabilator LE root
+        (-5.65, 0.90,   0.18, 0.50,   0.52,  0.54,  -0.40),  # 18: Pre-nozzle fairing
+        (-6.00, 0.60,   0.12, 0.44,   0.48,  0.44,  -0.40),  # 19: 3BSD nozzle collar
     ]
 
     f_rings = [[bm.verts.new(Vector(p)) for p in fuse_station(*sp)] for sp in f_specs]
     for s_i in range(len(f_rings) - 1):
         ra, rb = f_rings[s_i], f_rings[s_i + 1]
         in_cockpit = (6 <= s_i < 10)
-        in_liftfan = (10 <= s_i < 12)  # Open dorsal bay strictly over circular LiftFan duct
-        in_aux     = (12 <= s_i < 14)  # Open dorsal bay strictly under twin gullwing AuxInlet doors
-        in_bombbay = (11 <= s_i < 15)  # Open ventral center for internal weapons bay
-        for k in range(16):
-            kn = (k + 1) % 16
-            if (in_cockpit or in_liftfan or in_aux) and k in (0, 1, 14, 15):
+        in_liftfan = (10 <= s_i < 12)
+        in_aux     = (12 <= s_i < 14)
+        in_bombbay = (11 <= s_i < 15)
+        for k in range(24):
+            kn = (k + 1) % 24
+            if (in_cockpit or in_liftfan or in_aux) and k in (0, 1, 2, 21, 22, 23):
                 continue
-            if in_bombbay and k in (7, 8):
+            if in_bombbay and k in (10, 11, 12, 13):
                 continue
             face = bm.faces.new((ra[k], ra[kn], rb[kn], rb[k]))
             face.material_index = 0
             face.smooth = True
-    bm.faces.new(list(reversed(f_rings[0]))).material_index = 0
+    nose_tip_v = bm.verts.new(Vector((0.0, 7.40, -0.02)))
+    for k in range(24):
+        kn = (k + 1) % 24
+        f = bm.faces.new((f_rings[0][kn], f_rings[0][k], nose_tip_v))
+        f.material_index = 0
+        f.smooth = True
 
-    # --- TWIN SCULPTED FACETED TAILBOOMS FLANKING 3BSD NOZZLE (ref2/ref4 — eliminates overhanging tails!) ---
+    # --- FLUSH FAIRED TWIN TAILBOOMS (ZERO protruding shelf!) ---
     for sgn in (-1, 1):
         tb_specs = [
-            (-3.45, sgn * 0.72, sgn * 1.38,  0.64, -0.26),
-            (-4.75, sgn * 0.66, sgn * 1.34,  0.52, -0.20),
-            (-5.85, sgn * 0.62, sgn * 1.20,  0.34, -0.14),
-            (-6.55, sgn * 0.64, sgn * 0.92,  0.14, -0.06),
+            (-3.55, sgn * 0.66, sgn * 1.24,  0.42, -0.18),
+            (-4.75, sgn * 0.64, sgn * 1.18,  0.40, -0.16),
+            (-5.85, sgn * 0.60, sgn * 1.06,  0.32, -0.12),
+            (-6.85, sgn * 0.60, sgn * 0.80,  0.18, -0.02),
         ]
         tb_rings = []
         for yt, xi, xo, zt, zb in tb_specs:
             xm = (xi + xo) * 0.5
-            pts = [(xi, yt, zt), (xm, yt, zt + 0.04), (xo, yt, (zt + zb) * 0.52),
-                   (xm, yt, zb), (xi, yt, zb + 0.04)]
+            zm = (zt + zb) * 0.5
+            pts = [
+                (xi, yt, zt), (xm, yt, zt + 0.03), (xo, yt, zm + 0.04), (xo, yt, zm - 0.04),
+                (xm, yt, zb - 0.02), (xi, yt, zb), (xi, yt, zm - 0.04), (xi, yt, zm + 0.04),
+            ]
             if sgn < 0:
                 pts = list(reversed(pts))
             tb_rings.append([bm.verts.new(Vector(p)) for p in pts])
         for s_i in range(len(tb_rings) - 1):
             ra, rb = tb_rings[s_i], tb_rings[s_i + 1]
-            for k in range(5):
-                kn = (k + 1) % 5
+            for k in range(8):
+                kn = (k + 1) % 8
                 f = bm.faces.new((ra[k], ra[kn], rb[kn], rb[k]))
-                f.material_index = 1
+                f.material_index = 0
                 f.smooth = True
-        bm.faces.new(tb_rings[-1]).material_index = 1
+        tb_tip = bm.verts.new(Vector((sgn * 0.70, -7.08, 0.08)))
+        for k in range(8):
+            kn = (k + 1) % 8
+            f = bm.faces.new((tb_rings[-1][k], tb_rings[-1][kn], tb_tip))
+            f.material_index = 0
+            f.smooth = True
 
-    # --- REAL RECESSED DARK-CHARCOAL COCKPIT TUB + 100% FLUSH COAMING RIM ---
-    n_c = 24
-    sill_L, sill_R, tub_L, tub_R = [], [], [], []
+    # --- SMOOTH HIGH-RES COCKPIT TUB + BEVELED SILL SEAL FLANGE ---
+    n_c = 32
+    sill_L, sill_R, flange_L, flange_R, tub_L, tub_R = [], [], [], [], [], []
     for i in range(n_c + 1):
         t = i / n_c
         yc, hwc, zsc, _ = cockpit_sill(t)
         sill_L.append(bm.verts.new(Vector((-hwc, yc, zsc))))
         sill_R.append(bm.verts.new(Vector(( hwc, yc, zsc))))
-        tub_L.append(bm.verts.new(Vector((-hwc * 0.84, yc, -0.20))))
-        tub_R.append(bm.verts.new(Vector(( hwc * 0.84, yc, -0.20))))
+        flange_L.append(bm.verts.new(Vector((-hwc * 0.90, yc, zsc - 0.035))))
+        flange_R.append(bm.verts.new(Vector(( hwc * 0.90, yc, zsc - 0.035))))
+        tub_L.append(bm.verts.new(Vector((-hwc * 0.84, yc, -0.18))))
+        tub_R.append(bm.verts.new(Vector(( hwc * 0.84, yc, -0.18))))
     for i in range(n_c):
-        bm.faces.new((sill_R[i], sill_R[i + 1], tub_R[i + 1], tub_R[i])).material_index = 10
-        bm.faces.new((sill_L[i + 1], sill_L[i], tub_L[i], tub_L[i + 1])).material_index = 10
-        bm.faces.new((tub_L[i], tub_R[i], tub_R[i + 1], tub_L[i + 1])).material_index = 10
+        for f_t, mi in ((bm.faces.new((sill_R[i], sill_R[i + 1], flange_R[i + 1], flange_R[i])), 17),
+                        (bm.faces.new((sill_L[i + 1], sill_L[i], flange_L[i], flange_L[i + 1])), 17),
+                        (bm.faces.new((flange_R[i], flange_R[i + 1], tub_R[i + 1], tub_R[i])), 10),
+                        (bm.faces.new((flange_L[i + 1], flange_L[i], tub_L[i], tub_L[i + 1])), 10),
+                        (bm.faces.new((tub_L[i], tub_R[i], tub_R[i + 1], tub_L[i + 1])), 10)):
+            f_t.material_index = mi
+            f_t.smooth = True
     bm.faces.new((sill_L[0], sill_R[0], tub_R[0], tub_L[0])).material_index = 10
     bm.faces.new((sill_R[-1], sill_L[-1], tub_L[-1], tub_R[-1])).material_index = 10
 
-    # Smoothly stitch fuselage outer shoulder (stations 6..10, verts 2 & 14) directly to sill_R / sill_L!
+    # Smoothly stitch fuselage outer shoulder (stations 6..10, verts 3 & 21) to sill_R / sill_L
     for s_i in range(6, 10):
-        i0 = (s_i - 6) * 6
-        for sub in range(6):
-            f0, f1 = sub / 6.0, (sub + 1) / 6.0
-            p_out_R = f_rings[s_i][2] if sub == 0 else bm.verts.new(f_rings[s_i][2].co.lerp(f_rings[s_i + 1][2].co, f0))
-            p_out_L = f_rings[s_i][14] if sub == 0 else bm.verts.new(f_rings[s_i][14].co.lerp(f_rings[s_i + 1][14].co, f0))
-            p_next_R = f_rings[s_i + 1][2] if sub == 5 else bm.verts.new(f_rings[s_i][2].co.lerp(f_rings[s_i + 1][2].co, f1))
-            p_next_L = f_rings[s_i + 1][14] if sub == 5 else bm.verts.new(f_rings[s_i][14].co.lerp(f_rings[s_i + 1][14].co, f1))
+        i0 = (s_i - 6) * 8
+        for sub in range(8):
+            f0, f1 = sub / 8.0, (sub + 1) / 8.0
+            p_out_R = f_rings[s_i][3] if sub == 0 else bm.verts.new(f_rings[s_i][3].co.lerp(f_rings[s_i + 1][3].co, f0))
+            p_out_L = f_rings[s_i][21] if sub == 0 else bm.verts.new(f_rings[s_i][21].co.lerp(f_rings[s_i + 1][21].co, f0))
+            p_next_R = f_rings[s_i + 1][3] if sub == 7 else bm.verts.new(f_rings[s_i][3].co.lerp(f_rings[s_i + 1][3].co, f1))
+            p_next_L = f_rings[s_i + 1][21] if sub == 7 else bm.verts.new(f_rings[s_i][21].co.lerp(f_rings[s_i + 1][21].co, f1))
             for f in (bm.faces.new((p_out_R, p_next_R, sill_R[i0 + sub + 1], sill_R[i0 + sub])),
                       bm.faces.new((p_next_L, p_out_L, sill_L[i0 + sub], sill_L[i0 + sub + 1]))):
                 f.material_index = 0
                 f.smooth = True
-    # Smoothly cap front & aft dorsal triangles at t=0 and t=1 (smooth=True eliminates Pass 2 nose shading patch!)
-    for verts_f in ((f_rings[6][0], f_rings[6][1], f_rings[6][2], sill_R[0]),
-                    (f_rings[6][0], sill_L[0], f_rings[6][14], f_rings[6][15]),
-                    (f_rings[10][0], sill_R[-1], f_rings[10][2], f_rings[10][1]),
-                    (f_rings[10][0], f_rings[10][15], f_rings[10][14], sill_L[-1])):
-        f = bm.faces.new(verts_f)
+    for v_seq in ((f_rings[6][0], f_rings[6][1], f_rings[6][2], f_rings[6][3], sill_R[0]),
+                  (f_rings[6][0], sill_L[0], f_rings[6][21], f_rings[6][22], f_rings[6][23])):
+        f = bm.faces.new(v_seq)
         f.material_index = 0
         f.smooth = True
 
-    # --- AAA COCKPIT INTERIOR: ARCHED GLARESHIELD + 20"x8" DUAL-MFD PCD + CONSOLES + UNIFIED US16E SEAT ---
-    # 1. Contoured Arched Matte-Black Anti-Glare Shroud Hood over instrument panel (NO flat grey box!)
-    shroud_y = [4.92, 4.68, 4.42, 4.26]
+    # --- AAA COCKPIT INTERIOR: CLEAN ARCHED GLARESHIELD + FULL 20"x8" PCD + SCULPTED US16E SEAT ---
     shroud_r = []
-    for yi, hw_s, z_base, z_arc in ((4.92, 0.22, 0.36, 0.42),
-                                    (4.68, 0.34, 0.38, 0.49),
-                                    (4.42, 0.36, 0.38, 0.51),
-                                    (4.26, 0.35, 0.37, 0.50)):
+    for yi, hw_s, z_base, z_arc in ((4.95, 0.24, 0.34, 0.40),
+                                    (4.70, 0.38, 0.36, 0.48),
+                                    (4.44, 0.40, 0.36, 0.50),
+                                    (4.28, 0.39, 0.35, 0.49)):
         row = []
-        for k in range(9):
-            a = math.pi * k / 8.0
+        for k in range(13):
+            a = math.pi * k / 12.0
             row.append(bm.verts.new(Vector((hw_s * math.cos(a), yi, z_base + (z_arc - z_base) * math.sin(a)))))
         shroud_r.append(row)
     for si in range(len(shroud_r) - 1):
-        for k in range(8):
+        for k in range(12):
             f = bm.faces.new((shroud_r[si][k], shroud_r[si][k + 1], shroud_r[si + 1][k + 1], shroud_r[si + 1][k]))
             f.material_index = 10
             f.smooth = True
-    # Instrument panel bulkhead & dark recessed bezel under the arched hood
-    add_beveled_box(bm, (0.0, 4.30, 0.24), (0.64, 0.14, 0.34), bevel=0.014, mat_idx=10)
-    add_beveled_box(bm, (0.0, 4.21, 0.27), (0.54, 0.04, 0.23), bevel=0.008, mat_idx=17, rot_euler=(math.radians(-16), 0, 0))
-    # Wide glowing 20"x8" Panoramic Cockpit Display (PCD) quad with dedicated UV-mapped tactical symbology!
+    add_beveled_box(bm, (0.0, 4.30, 0.24), (0.68, 0.14, 0.34), bevel=0.016, mat_idx=10)
+    add_beveled_box(bm, (0.0, 4.18, 0.30), (0.58, 0.04, 0.24), bevel=0.010, mat_idx=17, rot_euler=(math.radians(-35), 0, 0))
     pcd_uv = bm.loops.layers.uv.verify()
-    pcd_c = Vector((0.0, 4.185, 0.275))
-    pcd_rot = Euler((math.radians(-16), 0, 0), 'XYZ').to_matrix()
-    pw_h, ph_h = 0.245, 0.095
+    pcd_c = Vector((0.0, 4.155, 0.315))
+    pcd_rot = Euler((math.radians(-35), 0, 0), 'XYZ').to_matrix()
+    pw_h, ph_h = 0.26, 0.10
     pv = [bm.verts.new(pcd_c + pcd_rot @ Vector((sx, 0.0, sz)))
           for sx, sz in ((-pw_h, -ph_h), (pw_h, -ph_h), (pw_h, ph_h), (-pw_h, ph_h))]
     f_pcd = bm.faces.new(pv)
@@ -811,97 +918,109 @@ def build_f35b():
     for lp, uv in zip(f_pcd.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
         lp[pcd_uv].uv = uv
 
-    # 2. Detailed Dark-Charcoal Side Consoles + Tactile Switch Banks + HOTAS Sidestick + STOVL Throttle + Pedals
     for sgn in (-1, 1):
-        add_beveled_box(bm, (sgn * 0.36, 3.62, 0.08), (0.18, 1.42, 0.30), bevel=0.014, mat_idx=10)
-        # Angled switch/button panel strips on console tops
-        add_beveled_box(bm, (sgn * 0.35, 3.72, 0.235), (0.12, 1.15, 0.025), bevel=0.004, mat_idx=17,
+        add_beveled_box(bm, (sgn * 0.42, 3.68, 0.08), (0.20, 1.44, 0.30), bevel=0.018, mat_idx=10)
+        add_beveled_box(bm, (sgn * 0.41, 3.78, 0.235), (0.14, 1.18, 0.025), bevel=0.005, mat_idx=17,
                         rot_euler=(0, math.radians(-10 * sgn), 0))
-        add_beveled_box(bm, (sgn * 0.15, 4.28, -0.06), (0.09, 0.04, 0.14), bevel=0.006, mat_idx=2)  # rudder pedals
-    # Right-hand contoured HOTAS sidestick with angled grip
-    add_cylinder(bm, (0.33, 3.84, 0.22), (0.31, 3.88, 0.38), 0.018, 0.022, segs=12, mat_idx=2)
-    add_beveled_box(bm, (0.31, 3.89, 0.38), (0.045, 0.055, 0.050), bevel=0.010, mat_idx=17)
-    # Left-hand STOVL throttle quadrant + grip
-    add_beveled_box(bm, (-0.33, 3.88, 0.26), (0.07, 0.22, 0.045), bevel=0.008, mat_idx=2)
-    add_beveled_box(bm, (-0.32, 3.92, 0.31), (0.09, 0.07, 0.055), bevel=0.012, mat_idx=17)
+        add_beveled_box(bm, (sgn * 0.15, 4.30, -0.06), (0.09, 0.04, 0.14), bevel=0.006, mat_idx=2)
+    add_cylinder(bm, (0.38, 3.88, 0.22), (0.36, 3.92, 0.38), 0.018, 0.022, segs=12, mat_idx=2)
+    add_beveled_box(bm, (0.36, 3.93, 0.39), (0.045, 0.055, 0.055), bevel=0.014, mat_idx=17, segs=3)
+    add_beveled_box(bm, (-0.38, 3.92, 0.26), (0.07, 0.22, 0.045), bevel=0.010, mat_idx=2)
+    add_beveled_box(bm, (-0.37, 3.96, 0.31), (0.09, 0.07, 0.055), bevel=0.016, mat_idx=17, segs=3)
 
-    # 3. COHESIVE SCULPTED MARTIN-BAKER US16E EJECTION SEAT (reclined +16 deg AFT so backrest->headbox is 100% seamless!)
-    # Sized realistically so its dark headbox + canopy breakers fill the aft canopy space cleanly while fitting a pilot!
-    add_beveled_box(bm, (0.0, 3.44, -0.02), (0.44, 0.52, 0.18), bevel=0.028, mat_idx=10)  # seat bucket
-    add_beveled_box(bm, (0.0, 3.46,  0.07), (0.38, 0.44, 0.06), bevel=0.018, mat_idx=16)  # olive seat pan cushion
-    # Continuous sculpted backrest shell + cushion (reclined +16 deg AFT: top tilts toward -Y!) seamlessly meeting headbox!
+    # SCULPTED CURVED MARTIN-BAKER US16E EJECTION SEAT (reclined +16 deg AFT!)
     recline = math.radians(16.0)
-    add_beveled_box(bm, (0.0, 3.16, 0.36), (0.42, 0.16, 0.72), bevel=0.024, mat_idx=10, rot_euler=(recline, 0, 0))
-    add_beveled_box(bm, (0.0, 3.22, 0.38), (0.32, 0.06, 0.62), bevel=0.016, mat_idx=16, rot_euler=(recline, 0, 0))
-    # Seamless contoured US16E headbox & parachute pack aligned along exact +16 deg spine vector (ZERO step/gap!)
-    add_beveled_box(bm, (0.0, 3.04, 0.78), (0.34, 0.20, 0.28), bevel=0.028, mat_idx=10, rot_euler=(recline, 0, 0))
-    add_beveled_box(bm, (0.0, 3.12, 0.80), (0.24, 0.07, 0.18), bevel=0.016, mat_idx=17, rot_euler=(recline, 0, 0))  # headrest pad
+    add_beveled_box(bm, (0.0, 3.50, -0.02), (0.46, 0.52, 0.18), bevel=0.045, mat_idx=10, segs=3)
+    add_beveled_box(bm, (0.0, 3.52,  0.07), (0.38, 0.44, 0.07), bevel=0.028, mat_idx=16, segs=3)
+    add_beveled_box(bm, (0.0, 3.22, 0.36), (0.44, 0.17, 0.72), bevel=0.048, mat_idx=10, rot_euler=(recline, 0, 0), segs=3)
+    for cz_off, cy_off in ((0.22, 3.32), (0.38, 3.27), (0.54, 3.22)):
+        add_beveled_box(bm, (0.0, cy_off, cz_off), (0.34, 0.075, 0.14), bevel=0.028, mat_idx=16, rot_euler=(recline, 0, 0), segs=3)
+    add_beveled_box(bm, (0.0, 3.10, 0.76), (0.36, 0.20, 0.26), bevel=0.068, mat_idx=10, rot_euler=(recline, 0, 0), segs=3)
+    add_beveled_box(bm, (0.0, 3.18, 0.78), (0.24, 0.08, 0.16), bevel=0.032, mat_idx=17, rot_euler=(recline, 0, 0), segs=3)
     for sgn in (-1, 1):
-        # Thigh bolsters, upper shoulder bolsters, harness straps, twin ejection rails & canopy-breaker horns
-        add_beveled_box(bm, (sgn * 0.22, 3.44, 0.09), (0.055, 0.50, 0.22), bevel=0.014, mat_idx=10)
-        add_beveled_box(bm, (sgn * 0.21, 3.17, 0.38), (0.065, 0.19, 0.66), bevel=0.018, mat_idx=10, rot_euler=(recline, 0, 0))
-        add_beveled_box(bm, (sgn * 0.10, 3.24, 0.44), (0.045, 0.03, 0.54), bevel=0.006, mat_idx=16, rot_euler=(recline, 0, 0))  # shoulder harness
-        add_cylinder(bm, (sgn * 0.16, 3.16, -0.18), (sgn * 0.16, 2.84, 0.92), 0.024, 0.024, segs=12, mat_idx=2)  # twin rails parallel to +16 deg recline
-        add_cylinder(bm, (sgn * 0.12, 3.00, 0.90), (sgn * 0.12, 2.97, 0.98), 0.016, 0.007, segs=10, mat_idx=2)   # canopy breakers
-    # Iconic bright yellow-and-black ejection pull loop between pilot's knees!
-    add_beveled_box(bm, (0.0, 3.72, 0.06), (0.11, 0.035, 0.09), bevel=0.010, mat_idx=13)
-    add_beveled_box(bm, (0.0, 3.73, 0.06), (0.05, 0.040, 0.05), bevel=0.004, mat_idx=10)
+        add_beveled_box(bm, (sgn * 0.23, 3.50, 0.09), (0.060, 0.50, 0.22), bevel=0.022, mat_idx=10, segs=3)
+        add_beveled_box(bm, (sgn * 0.22, 3.23, 0.38), (0.070, 0.19, 0.66), bevel=0.026, mat_idx=10, rot_euler=(recline, 0, 0), segs=3)
+        add_beveled_box(bm, (sgn * 0.10, 3.31, 0.44), (0.045, 0.03, 0.54), bevel=0.008, mat_idx=16, rot_euler=(recline, 0, 0))
+        add_beveled_box(bm, (sgn * 0.17, 3.08, 0.36), (0.042, 0.055, 0.94), bevel=0.012, mat_idx=2, rot_euler=(recline, 0, 0))
+    add_beveled_box(bm, (0.0, 3.78, 0.06), (0.11, 0.035, 0.09), bevel=0.012, mat_idx=13)
+    add_beveled_box(bm, (0.0, 3.79, 0.06), (0.05, 0.040, 0.05), bevel=0.006, mat_idx=10)
 
-    # --- RECESSED CIRCULAR LIFTFAN DUCT & BELLMOUTH (strictly BELOW closed door skin Z <= 0.82 m! ZERO poke-through!) ---
-    add_cylinder(bm, (0.0, 1.54, 0.14), (0.0, 1.54, 0.82), 0.58, 0.58, segs=36, mat_idx=3, cap_ends=False)
-    add_cylinder(bm, (0.0, 1.54, 0.12), (0.0, 1.54, 0.18), 0.58, 0.58, segs=36, mat_idx=3)
-    # Recessed white bellmouth lip collar strictly at Z = 0.82 -> 0.78 (10 cm below spine Z=0.92!)
+    # Flush dorsal turtledeck spandrels sealing the rounded horseshoe front corners of LiftFan_Door (ZERO closed-door gap!)
+    # Matches exact LiftFan_Door outer horseshoe arch (Y=1.87..2.42) seamlessly to fuselage shoulders!
+    for sgn in (-1, 1):
+        sp_in, sp_out = [], []
+        for k in range(7):
+            uu = k / 6.0
+            u = 0.65 + 0.35 * uu
+            yp = 0.85 + 1.57 * u
+            hw_arch = 0.64 * math.sqrt(max(0.02, 1.0 - 0.86 * uu * uu))
+            z_arch = 0.86 + 0.06 * u - 0.14 * (hw_arch / 0.68) * (1.0 - math.pow(0.15, 0.65))
+            # Fuselage outer shoulder interpolates from station 11 (Y=1.64) to station 10 (Y=2.42)
+            ff = (yp - 1.64) / (2.42 - 1.64)
+            hw_sh = 0.68 * (1.0 - ff) + 0.66 * ff
+            z_sh = (0.90 - 0.052) * (1.0 - ff) + (0.92 - 0.052) * ff
+            sp_in.append(bm.verts.new(Vector((sgn * hw_arch * 0.96, yp, z_sh + 0.025))))
+            sp_out.append(bm.verts.new(Vector((sgn * hw_sh * 1.02, yp, z_sh))))
+        for k in range(6):
+            verts_sp = (sp_out[k], sp_out[k + 1], sp_in[k + 1], sp_in[k]) if sgn > 0 else (sp_out[k + 1], sp_out[k], sp_in[k], sp_in[k + 1])
+            f_sp = bm.faces.new(verts_sp)
+            f_sp.material_index = 0
+            f_sp.smooth = True
+
+    # --- RECESSED CIRCULAR LIFTFAN DUCT & BELLMOUTH (strictly below closed arched door!) ---
+    add_cylinder(bm, (0.0, 1.62, 0.12), (0.0, 1.62, 0.76), 0.56, 0.56, segs=36, mat_idx=3, cap_ends=False)
+    add_cylinder(bm, (0.0, 1.62, 0.10), (0.0, 1.62, 0.16), 0.56, 0.56, segs=36, mat_idx=3)
     n_lf = 36
-    lf_o = [bm.verts.new(Vector((0.66 * math.cos(2.0 * math.pi * k / n_lf), 1.54 + 0.66 * math.sin(2.0 * math.pi * k / n_lf), 0.82))) for k in range(n_lf)]
-    lf_i = [bm.verts.new(Vector((0.57 * math.cos(2.0 * math.pi * k / n_lf), 1.54 + 0.57 * math.sin(2.0 * math.pi * k / n_lf), 0.78))) for k in range(n_lf)]
+    lf_o = [bm.verts.new(Vector((0.64 * math.cos(2.0 * math.pi * k / n_lf), 1.62 + 0.64 * math.sin(2.0 * math.pi * k / n_lf), 0.76))) for k in range(n_lf)]
+    lf_i = [bm.verts.new(Vector((0.55 * math.cos(2.0 * math.pi * k / n_lf), 1.62 + 0.55 * math.sin(2.0 * math.pi * k / n_lf), 0.72))) for k in range(n_lf)]
     for k in range(n_lf):
         kn = (k + 1) % n_lf
         f = bm.faces.new((lf_o[k], lf_o[kn], lf_i[kn], lf_i[k]))
         f.material_index = 4
         f.smooth = True
-    # Recessed white LiftFan bay perimeter walls & dark AuxInlet plenum floor
-    add_beveled_box(bm, (0.0, 0.08, 0.62), (1.28, 1.36, 0.06), bevel=0.005, mat_idx=3)  # AuxInlet dark plenum floor
+    # Recessed AuxInlet bay plenum cavity underneath the twin butterfly doors!
+    add_beveled_box(bm, (0.0, 0.20, 0.56), (1.24, 1.24, 0.06), bevel=0.005, mat_idx=3)
     for sgn in (-1, 1):
-        add_beveled_box(bm, (sgn * 0.64, 0.82, 0.72), (0.05, 2.86, 0.22), bevel=0.004, mat_idx=4)  # white bay side walls
-    add_beveled_box(bm, (0.0, 2.24, 0.72), (1.28, 0.06, 0.22), bevel=0.004, mat_idx=4)   # fwd LiftFan bulkhead
-    add_beveled_box(bm, (0.0, 0.78, 0.72), (1.28, 0.06, 0.22), bevel=0.004, mat_idx=4)   # divider bulkhead
-    add_beveled_box(bm, (0.0, -0.60, 0.72), (1.28, 0.06, 0.22), bevel=0.004, mat_idx=4)  # aft AuxInlet bulkhead
+        add_beveled_box(bm, (sgn * 0.62, 0.92, 0.66), (0.05, 2.75, 0.22), bevel=0.004, mat_idx=4)
+    add_beveled_box(bm, (0.0, 2.38, 0.66), (1.24, 0.06, 0.22), bevel=0.004, mat_idx=4)
+    add_beveled_box(bm, (0.0, 0.85, 0.66), (1.24, 0.06, 0.22), bevel=0.004, mat_idx=4)
+    add_beveled_box(bm, (0.0, -0.45, 0.66), (1.24, 0.06, 0.22), bevel=0.004, mat_idx=4)
 
-    # --- RECESSED WHITE VENTRAL INTERNAL WEAPONS BAY + BULKHEADS + WEAPON RACKS (ref5!) ---
-    add_beveled_box(bm, (0.0, -0.35, -0.26), (1.36, 3.84, 0.08), bevel=0.005, mat_idx=4)  # bay ceiling
-    add_beveled_box(bm, (0.0, -0.35, -0.47), (0.14, 3.84, 0.40), bevel=0.005, mat_idx=4)  # center keel
+    # --- RECESSED WHITE VENTRAL INTERNAL WEAPONS BAY ---
+    add_beveled_box(bm, (0.0, -0.35, -0.26), (1.36, 3.84, 0.08), bevel=0.005, mat_idx=4)
+    add_beveled_box(bm, (0.0, -0.35, -0.47), (0.14, 3.84, 0.40), bevel=0.005, mat_idx=4)
     for sgn in (-1, 1):
-        add_beveled_box(bm, (sgn * 0.66, -0.35, -0.47), (0.06, 3.84, 0.40), bevel=0.005, mat_idx=4)  # side walls
-        # Internal structural transverse ribs & weapon rack beams inside white bay!
+        add_beveled_box(bm, (sgn * 0.66, -0.35, -0.47), (0.06, 3.84, 0.40), bevel=0.005, mat_idx=4)
         add_beveled_box(bm, (sgn * 0.36, -0.35, -0.36), (0.08, 2.40, 0.08), bevel=0.005, mat_idx=2)
     for yb in (1.52, 0.55, -0.35, -1.25, -2.22):
         add_beveled_box(bm, (0.0, yb, -0.46), (1.32, 0.05, 0.36), bevel=0.004, mat_idx=4)
 
-    # --- PROMINENT FACETED SAPPHIRE-AMBER EOTS CHIN PRISM TURRET (enlarged & sharpened per ref1/ref3/ref6!) ---
-    add_beveled_box(bm, (0.0, 5.88, -0.42), (0.40, 0.72, 0.16), bevel=0.025, mat_idx=1)
+    # --- PROMINENT FACETED SAPPHIRE-AMBER EOTS CHIN PRISM (clearly visible from front 3/4! ref1/ref8) ---
+    add_beveled_box(bm, (0.0, 5.56, -0.46), (0.40, 0.68, 0.16), bevel=0.024, mat_idx=1)
     eots_pts = [
-        Vector((0.0, 6.42, -0.37)), Vector((0.22, 5.90, -0.42)), Vector((-0.22, 5.90, -0.42)),
-        Vector((0.0, 5.94, -0.64)), Vector((0.18, 5.52, -0.44)), Vector((-0.18, 5.52, -0.44)),
+        Vector((0.0, 6.08, -0.42)), Vector((0.23, 5.58, -0.48)), Vector((-0.23, 5.58, -0.48)),
+        Vector((0.0, 5.64, -0.74)), Vector((0.18, 5.18, -0.50)), Vector((-0.18, 5.18, -0.50)),
     ]
     ve = [bm.verts.new(p) for p in eots_pts]
     for f_idx in ((0, 1, 3), (0, 3, 2), (1, 4, 3), (3, 5, 2), (4, 5, 3)):
         bm.faces.new([ve[i] for i in f_idx]).material_index = 9
 
-    # --- BLENDED FORWARD-SWEPT DSI ENGINE INTAKES WITH DEEP DARK S-DUCTS & SMOOTH BUMPS (ref1/ref3/ref8!) ---
+    # --- SCULPTED ORGANIC DSI ENGINE INTAKES WITH PROMINENT TEARDROP COMPRESSION BUMPS ---
     for sgn in (-1, 1):
         dsi_prof = [
-            ( 3.26, sgn * 0.90, sgn * 1.48,  0.26, -0.40),
-            ( 2.84, sgn * 0.94, sgn * 1.56,  0.36, -0.48),
-            ( 1.50, sgn * 0.98, sgn * 1.56,  0.38, -0.52),
-            (-0.45, sgn * 0.96, sgn * 1.44,  0.30, -0.48),
+            ( 3.30, sgn * 0.92, sgn * 1.54,  0.34, -0.38),
+            ( 2.86, sgn * 0.96, sgn * 1.62,  0.42, -0.46),
+            ( 1.50, sgn * 1.00, sgn * 1.62,  0.44, -0.50),
+            (-0.45, sgn * 0.98, sgn * 1.48,  0.38, -0.46),
         ]
         d_rings = []
         for yp, xi, xo, zt, zb in dsi_prof:
             xm = (xi + xo) * 0.52
             pts = [
                 (xi, yp, zt),
-                (xm, yp, zt - 0.04),
-                (xo, yp, zt - 0.18),
+                (xi + (xo - xi)*0.32, yp, zt - 0.015),
+                (xm, yp, zt - 0.045),
+                (xo, yp, zt - 0.16),
                 (xo, yp, zb + 0.14),
                 (xm, yp, zb + 0.02),
                 (xi, yp, zb),
@@ -911,106 +1030,143 @@ def build_f35b():
             d_rings.append([bm.verts.new(Vector(p)) for p in pts])
         for s_i in range(len(d_rings) - 1):
             ra, rb = d_rings[s_i], d_rings[s_i + 1]
-            for k in range(6):
-                kn = (k + 1) % 6
+            for k in range(7):
+                kn = (k + 1) % 7
                 f = bm.faces.new((ra[k], ra[kn], rb[kn], rb[k]))
                 f.material_index = 1
                 f.smooth = True
-        # Deep dark S-duct throat extending 1.6 m inside cowl
-        d_in = [bm.verts.new(v.co + Vector((-sgn * 0.06, -1.60, 0.0))) for v in d_rings[0]]
-        for k in range(6):
-            kn = (k + 1) % 6
+        d_in = [bm.verts.new(v.co + Vector((-sgn * 0.06, -1.65, 0.0))) for v in d_rings[0]]
+        for k in range(7):
+            kn = (k + 1) % 7
             bm.faces.new((d_rings[0][kn], d_rings[0][k], d_in[k], d_in[kn])).material_index = 3
         bm.faces.new(d_in).material_index = 3
-        # Smooth contoured DSI compression bump fairing on inboard intake lip
-        ret_b = bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=12, radius=1.0)
+        ret_b = bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=1.0)
         for v in ret_b["verts"]:
-            v.co = Vector((sgn * (0.96 + v.co.x * 0.15), 2.98 + v.co.y * 0.46, -0.05 + v.co.z * 0.25))
+            v.co = Vector((sgn * (1.08 + v.co.x * 0.22), 3.16 + v.co.y * 0.52, 0.00 + v.co.z * 0.28))
         for f in {f for v in ret_b["verts"] for f in v.link_faces}:
             f.material_index = 1
             f.smooth = True
+        add_beveled_box(bm, (sgn * 1.15, 3.70, 0.30), (0.015, 0.44, 0.030), bevel=0.003, mat_idx=12,
+                        rot_euler=(0, math.radians(-22 * sgn), math.radians(10 * sgn)))
 
-    # --- SHORT-COUPLED TRAPEZOIDAL STEALTH WINGS (blended seamlessly into fuselage chine! ZERO root gap!) ---
+    # --- 100% FLUSH BLENDED WINGS (Z=0.36 -> 0.20, seamless with upper fuselage deck!) + FORWARD-SWEPT-TE STABILATORS! ---
     for sgn in (-1, 1):
-        # Embed wing root at X = +-1.12 inside fuselage chine (hw_c = 1.48) so chine->wing blend has ZERO slot!
-        r_le = Vector((sgn * 1.12,  1.66,  0.14))
-        r_te = Vector((sgn * 1.12, -3.02,  0.10))
-        t_le = Vector((sgn * 5.335, -1.18, 0.04))
-        t_te = Vector((sgn * 5.335, -2.10, 0.04))
+        # Inner root embedded at X=+-0.86, Z=0.46 sloping smoothly through X=+-1.54, Z=0.36 -> wingtip Z=0.20!
+        f_le = Vector((sgn * 0.86,  1.88,  0.46))
+        f_te = Vector((sgn * 0.86, -3.14,  0.40))
+        r_le = Vector((sgn * 1.56,  1.38,  0.36))
+        r_te = Vector((sgn * 1.56, -2.96,  0.32))
+        t_le = Vector((sgn * 5.335, -1.18, 0.20))
+        t_te = Vector((sgn * 5.335, -2.06, 0.20))
         if sgn > 0:
-            build_airfoil_surface(bm, r_le, r_te, t_le, t_te, 0.28, 0.08, mat_idx=0, n_span=6)
+            build_airfoil_surface(bm, f_le, f_te, r_le, r_te, 0.44, 0.26, mat_idx=0, n_span=3)
+            build_airfoil_surface(bm, r_le, r_te, t_le, t_te, 0.26, 0.075, mat_idx=0, n_span=6)
         else:
-            build_airfoil_surface(bm, t_le, t_te, r_le, r_te, 0.08, 0.28, mat_idx=0, n_span=6)
-        # Wingtip AIM-9X launch rail + nav/formation light pod (ref1/ref4/ref7!)
-        add_beveled_box(bm, (sgn * 5.36, -1.56, 0.04), (0.055, 1.18, 0.055), bevel=0.010, mat_idx=1)
-        add_beveled_box(bm, (sgn * 5.39, -1.45, 0.045), (0.025, 0.40, 0.032), bevel=0.005, mat_idx=12)
+            build_airfoil_surface(bm, r_le, r_te, f_le, f_te, 0.26, 0.44, mat_idx=0, n_span=3)
+            build_airfoil_surface(bm, t_le, t_te, r_le, r_te, 0.075, 0.26, mat_idx=0, n_span=6)
 
-        # --- ALL-MOVING TRAPEZOIDAL HORIZONTAL STABILATORS seated solidly into twin tailbooms (ref2/ref4!) ---
-        h_r_le = Vector((sgn * 0.92, -4.15,  0.08))
-        h_r_te = Vector((sgn * 0.92, -6.38,  0.05))
-        h_t_le = Vector((sgn * 3.30, -5.85,  0.02))
-        h_t_te = Vector((sgn * 3.30, -6.62,  0.02))
+        # --- TRUE F-35B FORWARD-SWEPT-TE CLIPPED-DIAMOND HORIZONTAL STABILATORS (ref9 & ref7!) ---
+        # LE sweeps back (-4.80 -> -5.95), TE sweeps FORWARD (-7.10 -> -6.68, parallel to main wing TE!)
+        h_r_le = Vector((sgn * 0.84, -4.80,  0.24))
+        h_r_te = Vector((sgn * 0.84, -7.10,  0.22))
+        h_t_le = Vector((sgn * 3.32, -5.95,  0.18))
+        h_t_te = Vector((sgn * 3.32, -6.68,  0.18))
         if sgn > 0:
             build_airfoil_surface(bm, h_r_le, h_r_te, h_t_le, h_t_te, 0.14, 0.045, mat_idx=0, n_span=4)
         else:
             build_airfoil_surface(bm, h_t_le, h_t_te, h_r_le, h_r_te, 0.045, 0.14, mat_idx=0, n_span=4)
 
-        # --- 6 SWEPT AERODYNAMIC STEALTH UNDER-WING WEAPON PYLONS (color-matched Have Glass V! ref1/ref3/ref6) ---
-        for p_tag, px, py_c, plen, ph in (("In", 2.25, -0.55, 1.75, 0.34),
-                                          ("Mid", 3.35, -1.05, 1.55, 0.30),
-                                          ("Out", 4.35, -1.45, 1.25, 0.25)):
-            p_top_le = Vector((sgn * px, py_c + plen * 0.55,  0.05))
-            p_top_te = Vector((sgn * px, py_c - plen * 0.45,  0.05))
-            p_bot_le = Vector((sgn * px, py_c + plen * 0.32, -ph))
-            p_bot_te = Vector((sgn * px, py_c - plen * 0.48, -ph))
-            build_airfoil_surface(bm, p_top_le, p_top_te, p_bot_le, p_bot_te, 0.10, 0.06,
+        # 6 Sleek under-wing stealth weapon pylons (fully rigged!)
+        for p_tag, px, py_c, plen, ph in (("In", 2.25, -0.55, 1.65, 0.28),
+                                          ("Mid", 3.35, -1.05, 1.45, 0.24),
+                                          ("Out", 4.35, -1.45, 1.15, 0.20)):
+            p_top_le = Vector((sgn * px, py_c + plen * 0.52,  0.24))
+            p_top_te = Vector((sgn * px, py_c - plen * 0.44,  0.24))
+            p_bot_le = Vector((sgn * px, py_c + plen * 0.28,  0.24 - ph))
+            p_bot_te = Vector((sgn * px, py_c - plen * 0.46,  0.24 - ph))
+            build_airfoil_surface(bm, p_top_le, p_top_te, p_bot_le, p_bot_te, 0.085, 0.045,
                                   mat_idx=1, n_span=2, up_vec=Vector((1, 0, 0)))
-            make_empty(f"Pylon_{p_tag}_{'R' if sgn > 0 else 'L'}", loc=(sgn * px, py_c - 0.08, -ph - 0.04), parent=root, size=0.14)
+            make_empty(f"Pylon_{p_tag}_{'R' if sgn > 0 else 'L'}", loc=(sgn * px, py_c - 0.08, 0.24 - ph - 0.04), parent=root, size=0.14)
 
-    # --- OUTER SCALLOPED/SERRATED RAM SHROUD COLLAR OVERLAPPING 3BSD NOZZLE BASE (ref2/ref4!) ---
+    # Outer serrated RAM shroud collar around 3BSD nozzle base
     for sk in range(15):
         sa = 2.0 * math.pi * (sk + 0.5) / 15.0
         ca, sa_s = math.cos(sa), math.sin(sa)
         tx, tz = -sa_s, ca
-        p1 = Vector((0.59 * ca + 0.11 * tx, -5.85, 0.04 + 0.59 * sa_s + 0.11 * tz))
-        p2 = Vector((0.59 * ca - 0.11 * tx, -5.85, 0.04 + 0.59 * sa_s - 0.11 * tz))
-        pt = Vector((0.54 * ca, -6.22, 0.04 + 0.54 * sa_s))
-        pi1 = Vector((0.53 * ca + 0.10 * tx, -5.85, 0.04 + 0.53 * sa_s + 0.10 * tz))
-        pi2 = Vector((0.53 * ca - 0.10 * tx, -5.85, 0.04 + 0.53 * sa_s - 0.10 * tz))
+        p1 = Vector((0.58 * ca + 0.11 * tx, -5.80, 0.08 + 0.58 * sa_s + 0.11 * tz))
+        p2 = Vector((0.58 * ca - 0.11 * tx, -5.80, 0.08 + 0.58 * sa_s - 0.11 * tz))
+        pt = Vector((0.54 * ca, -6.10, 0.08 + 0.54 * sa_s))
+        pi1 = Vector((0.54 * ca + 0.10 * tx, -5.80, 0.08 + 0.54 * sa_s + 0.10 * tz))
+        pi2 = Vector((0.54 * ca - 0.10 * tx, -5.80, 0.08 + 0.54 * sa_s - 0.10 * tz))
         vs = [bm.verts.new(p) for p in (p1, p2, pt, pi1, pi2)]
         bm.faces.new((vs[0], vs[1], vs[2])).material_index = 1
         bm.faces.new((vs[4], vs[3], vs[2])).material_index = 2
         bm.faces.new((vs[0], vs[2], vs[3])).material_index = 1
         bm.faces.new((vs[1], vs[4], vs[2])).material_index = 1
 
-    finalize_obj(bm, "F35B_Airframe", all_mats, parent=root, split_sharp_angle=38.0, use_planar_uv=True)
+    finalize_obj(bm, "F35B_Airframe", all_mats, parent=root, split_sharp_angle=48.0, use_planar_uv=True)
 
-    # --- TWIN OUTWARD-CANTED VERTICAL STABILIZERS (+24 deg OUTWARD \/ cant) WITH CRISP USMC TAIL MARKINGS! ---
+    # --- FLUSH FUSELAGE-SIDE USMC DECALS (True 1:1 Aspect Ratio — ZERO squashing!) ---
+    bm_dec = bmesh.new()
+    dec_uv = bm_dec.loops.layers.uv.verify()
+    for sgn in (-1, 1):
+        # 1. Nose cheek: cleanly centered off lower chine crease
+        p_a = Vector((sgn * 0.96, 5.45, -0.26))
+        p_b = Vector((sgn * 1.12, 4.25, -0.26))
+        p_c = Vector((sgn * 1.15, 4.25,  0.14))
+        p_d = Vector((sgn * 1.00, 5.45,  0.12))
+        verts = [bm_dec.verts.new(p) for p in ((p_b, p_a, p_d, p_c) if sgn > 0 else (p_a, p_b, p_c, p_d))]
+        f = bm_dec.faces.new(verts)
+        f.material_index = 19
+        for lp, uv in zip(f.loops, ((0.0, 0.0), (0.33, 0.0), (0.33, 1.0), (0.0, 1.0))):
+            lp[dec_uv].uv = uv
+        # 2. Intake flank: VMFA-121 ONLY
+        q_a = Vector((sgn * 1.63, 2.55, -0.28))
+        q_b = Vector((sgn * 1.63, 1.15, -0.28))
+        q_c = Vector((sgn * 1.63, 1.15,  0.22))
+        q_d = Vector((sgn * 1.63, 2.55,  0.22))
+        qverts = [bm_dec.verts.new(p) for p in ((q_b, q_a, q_d, q_c) if sgn > 0 else (q_a, q_b, q_c, q_d))]
+        fq = bm_dec.faces.new(qverts)
+        fq.material_index = 19
+        for lp, uv in zip(fq.loops, ((0.35, 0.0), (0.67, 0.0), (0.67, 1.0), (0.35, 1.0))):
+            lp[dec_uv].uv = uv
+        # 3. Aft fuselage flank under stabilator: MARINES ONLY (tall 0.44 m panel -> zero squashing!)
+        r_a = Vector((sgn * 1.33, -3.55, -0.20))
+        r_b = Vector((sgn * 1.23, -4.75, -0.16))
+        r_c = Vector((sgn * 1.21, -4.75,  0.26))
+        r_d = Vector((sgn * 1.31, -3.55,  0.28))
+        rverts = [bm_dec.verts.new(p) for p in ((r_b, r_a, r_d, r_c) if sgn > 0 else (r_a, r_b, r_c, r_d))]
+        fr = bm_dec.faces.new(rverts)
+        fr.material_index = 19
+        for lp, uv in zip(fr.loops, ((0.69, 0.0), (1.00, 0.0), (1.00, 1.0), (0.69, 1.0))):
+            lp[dec_uv].uv = uv
+    finalize_obj(bm_dec, "F35B_SideMarkings", all_mats, parent=root, split_sharp_angle=None, use_planar_uv=False)
+
+    # --- TWIN OUTWARD-CANTED VERTICAL STABILIZERS (Outboard markings ONLY, clean inboard RAM!) ---
     bm_vt = bmesh.new()
     for sgn in (-1, 1):
         cant_ang = math.radians(24.0 * sgn)
         cant_m = Matrix.Rotation(cant_ang, 3, 'Y')
-        # Seated squarely inside the sculpted tailboom root (X = +-0.96, Z = 0.28..0.22)!
-        v_r_le = Vector((sgn * 0.96, -3.65, 0.30))
-        v_r_te = Vector((sgn * 0.96, -5.75, 0.22))
+        v_r_le = Vector((sgn * 0.90, -3.75, 0.34))
+        v_r_te = Vector((sgn * 0.90, -5.85, 0.28))
         v_t_le = v_r_le + cant_m @ Vector((0, -1.35, 2.26))
         v_t_te = v_r_te + cant_m @ Vector((0, -0.38, 2.26))
-        tail_n = cant_m @ Vector((1, 0, 0))
+        tail_n = cant_m @ Vector((sgn, 0, 0))
         build_airfoil_surface(bm_vt, v_r_le, v_r_te, v_t_le, v_t_te, 0.15, 0.055,
-                              mat_idx=14, n_span=5, up_vec=tail_n, set_local_uv=True)
-        # Slimelight formation strip near vertical tail tip (ref1/ref4!)
-        p_sl = v_r_le.lerp(v_t_le, 0.78) + Vector((0, -0.45, 0))
-        add_beveled_box(bm_vt, p_sl + tail_n * (0.042 * sgn), (0.012, 0.42, 0.045), bevel=0.002, mat_idx=12,
+                              mat_idx=14, n_span=5, up_vec=tail_n, set_local_uv=True, mat_idx_neg=20,
+                              flip_u_pos=(sgn > 0))
+        p_sl = v_r_te.lerp(v_t_te, 0.72) + Vector((0, 0.24, 0))
+        add_beveled_box(bm_vt, p_sl + tail_n * 0.042, (0.012, 0.055, 0.44), bevel=0.002, mat_idx=12,
                         rot_euler=(0, cant_ang, 0))
     finalize_obj(bm_vt, "F35B_VerticalTails", all_mats, parent=root, split_sharp_angle=38.0, use_planar_uv=False)
 
     # =========================================================================
-    # 2. 100% FLUSH HIGH-RES ENAMELED GLASS CANOPY (ZERO hinge poke-through, ZERO rear saddle!)
+    # 2. TRUE F-35B CHOPPED-BACK HIGH-SPINE CANOPY (STAYS HIGH into LiftFan arch! ref7/ref9!)
     # =========================================================================
-    hinge_pos = Vector((0.0, 5.05, 0.45))
+    hinge_pos = Vector((0.0, 5.10, 0.40))
     canopy = make_empty("Canopy", loc=hinge_pos, parent=root, size=0.25)
     bm_can = bmesh.new()
-    n_u, n_v = 36, 24
+    n_u, n_v = 40, 28
     can_grid = []
     for iu in range(n_u + 1):
         t = iu / n_u
@@ -1019,108 +1175,116 @@ def build_f35b():
         for iv in range(n_v + 1):
             ang = math.pi * iv / n_v
             x = hwc * math.cos(ang)
-            z = zsc + (zcr - zsc) * math.pow(math.sin(ang), 0.88)
+            z = zsc + (zcr - zsc) * math.pow(max(0.0, math.sin(ang)), 0.60)
             row_v.append(bm_can.verts.new(Vector((x, yc, z)) - hinge_pos))
         can_grid.append(row_v)
     for iu in range(n_u):
         for iv in range(n_v):
             f = bm_can.faces.new((can_grid[iu][iv], can_grid[iu + 1][iv], can_grid[iu + 1][iv + 1], can_grid[iu][iv + 1]))
-            if iu >= n_u - 4:
-                f.material_index = 1   # Flush color-matched Have Glass V aft turtledeck fairing
-            elif iv == 0 or iv == n_v - 1 or iu == 0:
-                f.material_index = 17  # Crisp thin dark-graphite composite canopy sill bezel (ref1/ref8!)
+            # Wide rear U-arched bulkhead frame (iu >= n_u-3) + flush U-shaped sill bezel (iv <= 1 / >= n_v-2)
+            if iu >= n_u - 3 or iv <= 1 or iv >= n_v - 2:
+                f.material_index = 17
             else:
-                f.material_index = 8   # Rich smoky gold-bronze ITO enameled glass!
+                f.material_index = 8
             f.smooth = True
+    # Close the near-vertical rear U-arched canopy bulkhead cleanly (meets the LiftFan door front arch!)
+    rear_c = bm_can.verts.new(Vector((0.0, 2.42, 0.74)) - hinge_pos)
+    for iv in range(n_v):
+        f = bm_can.faces.new((can_grid[-1][iv + 1], can_grid[-1][iv], rear_c))
+        f.material_index = 17
+        f.smooth = True
 
-    # Smooth 36-segment internal canopy arch bow cleanly anchored into inner side sill rails (NO floating rods!)
+    # Continuous smooth-shaded internal canopy arch bow ribbon (ZERO cylinder-segment rings!)
     yc_b, hwc_b, zsc_b, zcr_b = cockpit_sill(0.46)
-    n_bow = 36
-    bow_pts = [Vector((hwc_b * 0.93 * math.cos(math.pi * k / n_bow), yc_b,
-                       zsc_b + (zcr_b - zsc_b) * 0.93 * math.pow(math.sin(math.pi * k / n_bow), 0.88))) - hinge_pos
+    n_bow = 40
+    bow_pts = [Vector((hwc_b * 0.96 * math.cos(math.pi * k / n_bow),
+                       yc_b - 0.08 * math.sin(math.pi * k / n_bow),
+                       zsc_b + (zcr_b - zsc_b) * 0.96 * math.pow(max(0.0, math.sin(math.pi * k / n_bow)), 0.60))) - hinge_pos
                for k in range(n_bow + 1)]
-    for k in range(n_bow):
-        add_cylinder(bm_can, bow_pts[k], bow_pts[k + 1], 0.020, 0.020, segs=12, mat_idx=17, cap_ends=False)
-
-    # Recessed forward clamshell hinge yoke strictly INSIDE the nose sill (ZERO exterior pin protrusion!)
+    add_swept_ribbon_arch(bm_can, bow_pts, width_y=0.056, thick_r=0.024, mat_idx=17)
+    # Recessed twin forward hinge arms inside nose pocket
     for sgn in (-1, 1):
-        add_cylinder(bm_can, (sgn * 0.055, -0.18, -0.04), (sgn * 0.16, -0.58, -0.01), 0.015, 0.015, segs=10, mat_idx=2)
+        add_beveled_box(bm_can, (sgn * 0.08, -0.24, -0.04), (0.032, 0.28, 0.028), bevel=0.006, mat_idx=2)
 
-    finalize_obj(bm_can, "Canopy_Mesh", all_mats, parent=canopy, split_sharp_angle=52.0, use_planar_uv=False)
-    make_empty("Pilot_Seat", loc=(0.0, 3.38, 0.16), parent=root, size=0.22)
-    make_empty("Pilot_Head", loc=(0.0, 3.22, 0.78), parent=root, size=0.14)
+    finalize_obj(bm_can, "Canopy_Mesh", all_mats, parent=canopy, split_sharp_angle=55.0, use_planar_uv=False)
+    make_empty("Pilot_Seat", loc=(0.0, 3.44, 0.16), parent=root, size=0.22)
+    make_empty("Pilot_Head", loc=(0.0, 3.28, 0.78), parent=root, size=0.14)
 
     # =========================================================================
-    # 3. STOVL HOVER SUITE: 100% FLUSH LiftFan Door + 24-Blade Fan + Gullwing AuxInlet Doors + 3BSD Nozzle
+    # 3. TRUE ROUNDED-ARCH CURVED LIFTFAN SCOOP DOOR + COMPACT BUTTERFLY AUX DOORS + 3BSD NOZZLE
     # =========================================================================
-    # 3a. Contoured 100% FLUSH Rear-Hinged Dorsal LiftFan Door (conforms EXACTLY to stations 10..12!)
-    lf_hinge = Vector((0.0, 0.78, 0.92))
+    # 3a. Curved Rounded-Top Horseshoe Scoop LiftFan_Door (matching ref7_f35b_stovl_top.jpg!)
+    lf_hinge = Vector((0.0, 0.85, 0.86))
     lf_door = make_empty("LiftFan_Door", loc=lf_hinge, parent=root, size=0.22)
     bm_lfd = bmesh.new()
-    # Exact dorsal spine profile (dy from Y=0.78 -> Y=2.28: stations 12 -> 11 -> 10)
-    lfd_prof = [
-        (0.00, 0.72,  0.000),  # Y = 0.78, z_t = 0.92
-        (0.77, 0.72,  0.000),  # Y = 1.55, z_t = 0.92
-        (1.50, 0.62, -0.020),  # Y = 2.28, z_t = 0.90
-    ]
-    lfd_rings = []
-    for dy, hw, dz in lfd_prof:
-        pts = [
-            ( 0.00,      dy, dz),
-            ( hw * 0.55, dy, dz - 0.015),
-            ( hw,        dy, dz - 0.045),
-            ( hw * 0.94, dy, dz - 0.070),
-            (-hw * 0.94, dy, dz - 0.070),
-            (-hw,        dy, dz - 0.045),
-            (-hw * 0.55, dy, dz - 0.015),
-        ]
-        lfd_rings.append([bm_lfd.verts.new(Vector(p)) for p in pts])
-    for s_i in range(len(lfd_rings) - 1):
-        ra, rb = lfd_rings[s_i], lfd_rings[s_i + 1]
-        for k in range(7):
-            kn = (k + 1) % 7
-            f = bm_lfd.faces.new((ra[k], ra[kn], rb[kn], rb[k]))
-            f.material_index = 4 if k == 3 else 0
-            f.smooth = True
-    bm_lfd.faces.new(list(reversed(lfd_rings[0]))).material_index = 1
-    bm_lfd.faces.new(lfd_rings[-1]).material_index = 1
-    # Internal structural ribs & contoured fairing on white inner underside of LiftFan_Door (visible in f35b_2! ref7!)
-    for ry in (0.35, 0.75, 1.15):
-        add_beveled_box(bm_lfd, (0.0, ry, -0.080), (1.12, 0.045, 0.035), bevel=0.005, mat_idx=4)
-    for rx in (-0.36, 0.0, 0.36):
-        add_beveled_box(bm_lfd, (rx, 0.75, -0.080), (0.045, 1.25, 0.035), bevel=0.005, mat_idx=4)
-    finalize_obj(bm_lfd, "LiftFan_Door_Mesh", all_mats, parent=lf_door, split_sharp_angle=35.0, use_planar_uv=True)
+    # 8 stations from rear hinge (dy=0.0, Y=0.85) to ROUNDED ARCH FRONT EDGE (dy=1.57, Y=2.42)
+    # Width narrows smoothly along a rounded horseshoe arch at the front so raised door has a CURVED ROUNDED TOP!
+    lfd_rows = []
+    n_lfu, n_lfv = 10, 12
+    for iu in range(n_lfu + 1):
+        u = iu / n_lfu
+        dy = 1.57 * u
+        # Smooth rounded horseshoe front profile (full width 0.68 at hinge -> smoothly rounded arch at u=1.0!)
+        if u < 0.65:
+            hw = 0.68 - 0.04 * (u / 0.65)
+        else:
+            uu = (u - 0.65) / 0.35
+            hw = 0.64 * math.sqrt(max(0.02, 1.0 - 0.86 * uu * uu))
+        # Exact dorsal spine crown height from Y=0.85 (z=0.86 -> dz=0.0) to Y=2.42 (z=0.92 -> dz=+0.06)
+        dz_crown = 0.06 * u
+        dz_side = dz_crown - 0.14 * (hw / 0.68)  # Deeply arched curved tortoise-shell cross-section!
+        outer_row, inner_row = [], []
+        for iv in range(n_lfv + 1):
+            ang = math.pi * iv / n_lfv
+            x = hw * math.cos(ang)
+            z_out = dz_side + (dz_crown - dz_side) * math.pow(max(0.0, math.sin(ang)), 0.65)
+            z_in  = z_out - 0.042
+            outer_row.append(bm_lfd.verts.new(Vector((x, dy, z_out))))
+            inner_row.append(bm_lfd.verts.new(Vector((x * 0.94, dy, z_in))))
+        lfd_rows.append((outer_row, inner_row))
+    for iu in range(n_lfu):
+        o0, i0 = lfd_rows[iu]
+        o1, i1 = lfd_rows[iu + 1]
+        for iv in range(n_lfv):
+            fo = bm_lfd.faces.new((o0[iv], o1[iv], o1[iv + 1], o0[iv + 1]))
+            fo.material_index = 0
+            fo.smooth = True
+            fi = bm_lfd.faces.new((i0[iv + 1], i1[iv + 1], i1[iv], i0[iv]))
+            fi.material_index = 4  # White structural underside
+            fi.smooth = True
+        # Side thickness rim
+        bm_lfd.faces.new((o0[0], i0[0], i1[0], o1[0])).material_index = 4
+        bm_lfd.faces.new((o1[-1], i1[-1], i0[-1], o0[-1])).material_index = 4
+    # Front & rear thickness rims
+    for iv in range(n_lfv):
+        bm_lfd.faces.new((lfd_rows[0][0][iv + 1], lfd_rows[0][1][iv + 1], lfd_rows[0][1][iv], lfd_rows[0][0][iv])).material_index = 4
+        bm_lfd.faces.new((lfd_rows[-1][0][iv], lfd_rows[-1][1][iv], lfd_rows[-1][1][iv + 1], lfd_rows[-1][0][iv + 1])).material_index = 4
+    finalize_obj(bm_lfd, "LiftFan_Door_Mesh", all_mats, parent=lf_door, split_sharp_angle=45.0, use_planar_uv=True)
 
-    # 3b. Dense 24-Blade LiftFan Rotor + Stator Vanes recessed cleanly inside circular duct (ref7!)
-    lf_rotor = make_empty("LiftFan_Blades", loc=(0.0, 1.54, 0.66), parent=root, size=0.20)
+    # 3b. 24-Blade LiftFan Rotor inside recessed circular duct
+    lf_rotor = make_empty("LiftFan_Blades", loc=(0.0, 1.62, 0.62), parent=root, size=0.20)
     bm_lfb = bmesh.new()
     add_cylinder(bm_lfb, (0, 0, -0.10), (0, 0, 0.14), 0.16, 0.08, segs=24, mat_idx=7)
     for bk in range(24):
         ba = 2.0 * math.pi * bk / 24.0
-        add_beveled_box(bm_lfb, (0.35 * math.cos(ba), 0.35 * math.sin(ba), 0.0), (0.42, 0.085, 0.014),
-                        bevel=0.003, mat_idx=7, rot_euler=(math.radians(30), 0, ba))
+        add_beveled_box(bm_lfb, (0.34 * math.cos(ba), 0.34 * math.sin(ba), 0.0), (0.40, 0.085, 0.014),
+                        bevel=0.003, mat_idx=18, rot_euler=(math.radians(30), 0, ba))
     finalize_obj(bm_lfb, "LiftFan_Blades_Mesh", all_mats, parent=lf_rotor, split_sharp_angle=35.0, use_planar_uv=False)
 
-    # 3c. Contoured 100% FLUSH Outboard-Hinged Gullwing Auxiliary Inlet Doors (AuxInlet_Door_L/R, ref7!)
+    # 3c. Compact Outward-Folding Butterfly AuxInlet Doors (matching ref7!)
     aux_doors = []
     for sgn, aname in ((-1, "AuxInlet_Door_L"), (1, "AuxInlet_Door_R")):
-        # Hinged outboard at X = +-0.72, Y = 0.08, Z = 0.855 (exact fuselage spine shoulder!)
-        ad = make_empty(aname, loc=(sgn * 0.72, 0.08, 0.855), parent=root, size=0.16)
+        ad = make_empty(aname, loc=(sgn * 0.66, 0.20, 0.78), parent=root, size=0.16)
         bm_ad = bmesh.new()
-        # Conforms to exact dorsal spine arch from outboard hinge (dx=0, dz=0) to spine centerline (dx=-sgn*0.72, dz=+0.045)
-        ad_prof = [
-            ( 0.70,  0.020),  # Y = +0.78 (z_t=0.92 -> dz=+0.065 at center)
-            ( 0.00,  0.000),  # Y = +0.08 (z_t=0.90 -> dz=+0.045 at center)
-            (-0.70, -0.020),  # Y = -0.62 (z_t=0.88 -> dz=+0.025 at center)
-        ]
+        ad_prof = [(0.62, 0.025), (0.00, 0.000), (-0.62, -0.025)]
         ad_rings = []
         for dy, dzy in ad_prof:
             pts = [
                 ( 0.00,        dy, dzy),
-                (-sgn * 0.32,  dy, dzy + 0.030),
-                (-sgn * 0.71,  dy, dzy + 0.045),
-                (-sgn * 0.71,  dy, dzy + 0.020),
-                (-sgn * 0.04,  dy, dzy - 0.024),
+                (-sgn * 0.30,  dy, dzy + 0.028),
+                (-sgn * 0.65,  dy, dzy + 0.044),
+                (-sgn * 0.65,  dy, dzy + 0.012),
+                (-sgn * 0.04,  dy, dzy - 0.028),
             ]
             if sgn < 0:
                 pts = list(reversed(pts))
@@ -1130,57 +1294,48 @@ def build_f35b():
             for k in range(5):
                 kn = (k + 1) % 5
                 f = bm_ad.faces.new((ra[k], ra[kn], rb[kn], rb[k]))
-                # White inner underside (k == 3), Have Glass V skin on top!
-                f.material_index = 4 if (k == 3 if sgn > 0 else k == 1) else 0
+                f.material_index = 4 if (k == 3 if sgn > 0 else k == 1) else 1
                 f.smooth = True
         bm_ad.faces.new(list(reversed(ad_rings[0]))).material_index = 1
         bm_ad.faces.new(ad_rings[-1]).material_index = 1
-        # White internal ribs strictly on the inner underside of aux door (zero poke-through on outer grey skin!)
-        for ry in (-0.35, 0.0, 0.35):
-            add_beveled_box(bm_ad, (-sgn * 0.36, ry, -0.012), (0.52, 0.032, 0.016), bevel=0.004, mat_idx=4,
-                            rot_euler=(0, math.radians(-3.5 * sgn), 0))
-        finalize_obj(bm_ad, f"{aname}_Mesh", all_mats, parent=ad, split_sharp_angle=35.0, use_planar_uv=True)
+        finalize_obj(bm_ad, f"{aname}_Mesh", all_mats, parent=ad, split_sharp_angle=35.0, use_planar_uv=False)
         aux_doors.append((sgn, ad))
 
-    # 3d. Dual-Layer 15-Petal Sawtooth 3BSD Swivel Nozzle (Titanium Exterior + White Ceramic Thermal Inner Liner! ref2/ref4/ref5)
-    nozzle = make_empty("Nozzle_3BSD", loc=(0.0, -5.85, 0.04), parent=root, size=0.28)
+    # 3d. Sleek Overlapping 15-Petal 3BSD Nozzle + Bright Metallic Recessed Flameholder Core!
+    nozzle = make_empty("Nozzle_3BSD", loc=(0.0, -5.80, 0.08), parent=root, size=0.28)
     bm_nz = bmesh.new()
-    # 3-bearing swivel segmented elbow collars (eliminates rear gap when swiveled +88 deg in STOVL mode!)
     add_cylinder(bm_nz, (0,  0.42, 0), (0,  0.04, 0), 0.56, 0.54, segs=32, mat_idx=7, cap_ends=False)
     add_cylinder(bm_nz, (0,  0.04, 0), (0, -0.34, 0), 0.54, 0.51, segs=32, mat_idx=2, cap_ends=False)
-    add_cylinder(bm_nz, (0, -0.34, 0), (0, -0.74, 0), 0.52, 0.48, segs=36, mat_idx=7, cap_ends=False)
-    # Bright light-grey ceramic thermal inner liner barrel + deep dark recessed turbine/afterburner core!
+    add_cylinder(bm_nz, (0, -0.34, 0), (0, -0.74, 0), 0.51, 0.47, segs=36, mat_idx=7, cap_ends=False)
     add_cylinder(bm_nz, (0, -0.32, 0), (0, -0.74, 0), 0.46, 0.43, segs=32, mat_idx=15, cap_ends=False)
-    add_cylinder(bm_nz, (0,  0.10, 0), (0, -0.34, 0), 0.46, 0.36, segs=24, mat_idx=3)
-    add_cylinder(bm_nz, (0, -0.32, 0), (0, -0.40, 0), 0.25, 0.25, segs=20, mat_idx=7, cap_ends=False)  # flameholder ring
-    add_cylinder(bm_nz, (0, -0.32, 0), (0, -0.46, 0), 0.12, 0.02, segs=16, mat_idx=2)                   # center turbine cone
-    # 15 Thick Triangular Pointed Sawtooth Chevrons: dark titanium outside + bright ceramic liner inside!
+    add_cylinder(bm_nz, (0,  0.05, 0), (0, -0.38, 0), 0.45, 0.36, segs=24, mat_idx=3)
+    add_cylinder(bm_nz, (0, -0.38, 0), (0, -0.48, 0), 0.32, 0.30, segs=24, mat_idx=18, cap_ends=False)
+    add_cylinder(bm_nz, (0, -0.38, 0), (0, -0.56, 0), 0.18, 0.03, segs=18, mat_idx=18)
     for nk in range(15):
         na = 2.0 * math.pi * nk / 15.0
         ca, sa = math.cos(na), math.sin(na)
         tx, tz = -sa, ca
-        p_b1  = Vector((0.485 * ca + 0.095 * tx, -0.72, 0.485 * sa + 0.095 * tz))
-        p_b2  = Vector((0.485 * ca - 0.095 * tx, -0.72, 0.485 * sa - 0.095 * tz))
-        p_tip = Vector((0.440 * ca, -1.04, 0.440 * sa))
-        p_in1 = Vector((0.435 * ca + 0.086 * tx, -0.72, 0.435 * sa + 0.086 * tz))
-        p_in2 = Vector((0.435 * ca - 0.086 * tx, -0.72, 0.435 * sa - 0.086 * tz))
-        p_tin = Vector((0.415 * ca, -1.01, 0.415 * sa))
+        p_b1  = Vector((0.475 * ca + 0.102 * tx, -0.72, 0.475 * sa + 0.102 * tz))
+        p_b2  = Vector((0.475 * ca - 0.102 * tx, -0.72, 0.475 * sa - 0.102 * tz))
+        p_tip = Vector((0.445 * ca, -0.94, 0.445 * sa))
+        p_in1 = Vector((0.438 * ca + 0.095 * tx, -0.72, 0.438 * sa + 0.095 * tz))
+        p_in2 = Vector((0.438 * ca - 0.095 * tx, -0.72, 0.438 * sa - 0.095 * tz))
+        p_tin = Vector((0.422 * ca, -0.92, 0.422 * sa))
         vp = [bm_nz.verts.new(p) for p in (p_b1, p_b2, p_tip, p_in1, p_in2, p_tin)]
-        bm_nz.faces.new((vp[0], vp[1], vp[2])).material_index = 7   # dark titanium exterior
-        bm_nz.faces.new((vp[4], vp[3], vp[5])).material_index = 15  # bright ceramic thermal inner liner!
+        bm_nz.faces.new((vp[0], vp[1], vp[2])).material_index = 7
+        bm_nz.faces.new((vp[4], vp[3], vp[5])).material_index = 15
         bm_nz.faces.new((vp[0], vp[2], vp[5], vp[3])).material_index = 7
         bm_nz.faces.new((vp[1], vp[4], vp[5], vp[2])).material_index = 7
     finalize_obj(bm_nz, "Nozzle_3BSD_Mesh", all_mats, parent=nozzle, split_sharp_angle=35.0, use_planar_uv=False)
-    make_empty("Exhaust_Engine", loc=(0.0, -1.06, 0.0), parent=nozzle, size=0.22)
-    make_empty("Exhaust_LiftFan", loc=(0.0, 1.54, -0.76), parent=root, size=0.22)
+    make_empty("Exhaust_Engine", loc=(0.0, -0.96, 0.0), parent=nozzle, size=0.22)
+    make_empty("Exhaust_LiftFan", loc=(0.0, 1.62, -0.74), parent=root, size=0.22)
 
-    # 3e. Forward Ventral LiftFan Exhaust Doors + Aft Ventral 3BSD Nozzle Bay Doors (ref5!)
     ventral_stovl_doors = []
-    for sgn, vname, vy, vlen in ((-1, "LiftFan_Ventral_L", 1.54, 1.24),
-                                 ( 1, "LiftFan_Ventral_R", 1.54, 1.24),
-                                 (-1, "Nozzle_Bay_Door_L", -5.25, 1.15),
-                                 ( 1, "Nozzle_Bay_Door_R", -5.25, 1.15)):
-        vd = make_empty(vname, loc=(sgn * 0.56, vy, -0.64 if vy > 0 else -0.44), parent=root, size=0.14)
+    for sgn, vname, vy, vlen in ((-1, "LiftFan_Ventral_L", 1.62, 1.15),
+                                 ( 1, "LiftFan_Ventral_R", 1.62, 1.15),
+                                 (-1, "Nozzle_Bay_Door_L", -5.20, 1.08),
+                                 ( 1, "Nozzle_Bay_Door_R", -5.20, 1.08)):
+        vd = make_empty(vname, loc=(sgn * 0.56, vy, -0.62 if vy > 0 else -0.40), parent=root, size=0.14)
         bm_vd = bmesh.new()
         add_beveled_box(bm_vd, (-sgn * 0.26, 0.0, 0.0), (0.52, vlen, 0.032), bevel=0.006, mat_idx=1)
         add_beveled_box(bm_vd, (-sgn * 0.26, 0.0, 0.018), (0.46, vlen * 0.90, 0.016), bevel=0.004, mat_idx=4)
@@ -1188,40 +1343,37 @@ def build_f35b():
         ventral_stovl_doors.append((sgn, vd))
 
     # =========================================================================
-    # 4. SCULPTED RETRACTABLE LANDING GEAR + SAWTOOTH DOORS + VENTRAL WEAPONS BAY
+    # 4. DETAILED RETRACTABLE LANDING GEAR + DOORS + VENTRAL WEAPONS BAY
     # =========================================================================
-    # 4a. Nose Landing Gear (oleo strut, chrome piston, torque scissors, drag brace, bright taxi light, spoked tire!)
-    g_nose = make_empty("Gear_Nose", loc=(0.0, 4.45, -0.46), parent=root, size=0.20)
+    g_nose = make_empty("Gear_Nose", loc=(0.0, 4.35, -0.46), parent=root, size=0.20)
     bm_gn = bmesh.new()
-    add_cylinder(bm_gn, (0, 0, 0.0), (0, -0.05, -0.70), 0.070, 0.062, segs=18, mat_idx=4)
-    add_cylinder(bm_gn, (0, -0.05, -0.70), (0, -0.05, -0.98), 0.044, 0.044, segs=16, mat_idx=5)
-    # Axle fork & collar
+    add_cylinder(bm_gn, (0, 0, 0.0), (0, -0.05, -0.70), 0.074, 0.066, segs=18, mat_idx=4)
+    add_cylinder(bm_gn, (0, -0.05, -0.70), (0, -0.05, -0.98), 0.046, 0.046, segs=16, mat_idx=5)
     add_beveled_box(bm_gn, (0.0, -0.05, -0.72), (0.16, 0.12, 0.06), bevel=0.010, mat_idx=4)
     add_cylinder(bm_gn, (0, -0.05, -0.64), (0, -0.18, -0.78), 0.018, 0.018, segs=8, mat_idx=4)
     add_cylinder(bm_gn, (0, -0.18, -0.78), (0, -0.05, -0.92), 0.018, 0.018, segs=8, mat_idx=4)
     add_cylinder(bm_gn, (0, -0.02, -0.22), (0, -0.52, 0.04), 0.032, 0.032, segs=10, mat_idx=4)
-    add_cylinder(bm_gn, (0, 0.04, -0.44), (0, 0.11, -0.44), 0.054, 0.054, segs=14, mat_idx=12)  # nose taxi/landing light
-    add_sculpted_tire(bm_gn, (0.0, -0.05, -0.98), 0.28, 0.11, mat_tire=6, mat_hub=4, mat_brake=2)
+    add_cylinder(bm_gn, (-0.045, 0.04, -0.44), (-0.045, 0.10, -0.44), 0.038, 0.038, segs=14, mat_idx=12)
+    add_cylinder(bm_gn, ( 0.045, 0.04, -0.44), ( 0.045, 0.10, -0.44), 0.038, 0.038, segs=14, mat_idx=12)
+    add_sculpted_tire(bm_gn, (0.0, -0.05, -0.98), 0.28, 0.11, mat_tire=6, mat_hub=18, mat_brake=2)
     finalize_obj(bm_gn, "Gear_Nose_Mesh", all_mats, parent=g_nose, split_sharp_angle=35.0, use_planar_uv=False)
 
-    # Sculpted sawtooth-edged nose gear door (white inner liner + Have Glass V outer skin)
-    gd_nose = make_empty("Gear_Door_Nose", loc=(0.28, 4.55, -0.48), parent=root, size=0.14)
+    gd_nose = make_empty("Gear_Door_Nose", loc=(0.28, 4.45, -0.48), parent=root, size=0.14)
     bm_gdn = bmesh.new()
-    add_beveled_box(bm_gdn, (0.0, 0.0, -0.22), (0.032, 1.32, 0.42), bevel=0.008, mat_idx=1)
-    add_beveled_box(bm_gdn, (-0.018, 0.0, -0.22), (0.012, 1.22, 0.36), bevel=0.004, mat_idx=4)
+    add_beveled_box(bm_gdn, (0.0, 0.0, -0.22), (0.032, 1.28, 0.42), bevel=0.008, mat_idx=1)
+    add_beveled_box(bm_gdn, (-0.018, 0.0, -0.22), (0.012, 1.18, 0.36), bevel=0.004, mat_idx=4)
     finalize_obj(bm_gdn, "Gear_Door_Nose_Mesh", all_mats, parent=gd_nose, split_sharp_angle=35.0, use_planar_uv=False)
 
-    # 4b. Main Landing Gear + Sawtooth Doors
     for sgn, gname, dname in ((-1, "Gear_Main_L", "Gear_Door_Main_L"), (1, "Gear_Main_R", "Gear_Door_Main_R")):
         gm = make_empty(gname, loc=(sgn * 1.52, -1.65, -0.44), parent=root, size=0.22)
         bm_gm = bmesh.new()
-        add_cylinder(bm_gm, (0, 0, 0.0), (sgn * 0.12, 0.0, -0.66), 0.082, 0.072, segs=18, mat_idx=4)
-        add_cylinder(bm_gm, (sgn * 0.12, 0.0, -0.66), (sgn * 0.12, 0.0, -0.92), 0.052, 0.052, segs=16, mat_idx=5)
+        add_cylinder(bm_gm, (0, 0, 0.0), (sgn * 0.12, 0.0, -0.66), 0.084, 0.074, segs=18, mat_idx=4)
+        add_cylinder(bm_gm, (sgn * 0.12, 0.0, -0.66), (sgn * 0.12, 0.0, -0.92), 0.054, 0.054, segs=16, mat_idx=5)
         add_cylinder(bm_gm, (sgn * 0.04, 0.0, -0.24), (-sgn * 0.45, 0.30, 0.08), 0.036, 0.036, segs=10, mat_idx=4)
         add_cylinder(bm_gm, (sgn * 0.08, 0.0, -0.52), (-sgn * 0.35, -0.22, 0.06), 0.030, 0.030, segs=10, mat_idx=4)
         add_cylinder(bm_gm, (sgn * 0.12, -0.02, -0.62), (sgn * 0.12, -0.18, -0.76), 0.018, 0.018, segs=8, mat_idx=4)
         add_cylinder(bm_gm, (sgn * 0.12, -0.18, -0.76), (sgn * 0.12, -0.02, -0.90), 0.018, 0.018, segs=8, mat_idx=4)
-        add_sculpted_tire(bm_gm, (sgn * 0.18, 0.0, -0.92), 0.36, 0.14, mat_tire=6, mat_hub=4, mat_brake=2)
+        add_sculpted_tire(bm_gm, (sgn * 0.18, 0.0, -0.92), 0.36, 0.14, mat_tire=6, mat_hub=18, mat_brake=2)
         finalize_obj(bm_gm, f"{gname}_Mesh", all_mats, parent=gm, split_sharp_angle=35.0, use_planar_uv=False)
 
         gdm = make_empty(dname, loc=(sgn * 1.68, -1.55, -0.44), parent=root, size=0.14)
@@ -1230,10 +1382,9 @@ def build_f35b():
         add_beveled_box(bm_gdm, (-sgn * 0.018, 0.0, -0.24), (0.012, 1.32, 0.42), bevel=0.004, mat_idx=4)
         finalize_obj(bm_gdm, f"{dname}_Mesh", all_mats, parent=gdm, split_sharp_angle=35.0, use_planar_uv=False)
 
-    # 4c. Ventral Internal Weapons Bay Doors (Bay_Door_L/R) + Internal Pylons
     bay_doors = []
     for sgn, bname in ((-1, "Bay_Door_L"), (1, "Bay_Door_R")):
-        bd = make_empty(bname, loc=(sgn * 0.66, -0.35, -0.68), parent=root, size=0.18)
+        bd = make_empty(bname, loc=(sgn * 0.66, -0.35, -0.66), parent=root, size=0.18)
         bm_bd = bmesh.new()
         add_beveled_box(bm_bd, (-sgn * 0.31, 0.0, 0.0), (0.62, 3.76, 0.036), bevel=0.008, mat_idx=1)
         add_beveled_box(bm_bd, (-sgn * 0.31, 0.0, 0.020), (0.54, 3.60, 0.018), bevel=0.004, mat_idx=4)
@@ -1245,16 +1396,16 @@ def build_f35b():
     # 5. LOW-POLY FAR LOD (F35B_Far)
     # =========================================================================
     bm_far = bmesh.new()
-    add_cylinder(bm_far, (0, 8.20, 0.02), (0, -6.10, 0.04), 0.05, 0.65, segs=8, mat_idx=1)
-    add_beveled_box(bm_far, (0, -0.75, 0.08), (10.60, 2.80, 0.14), bevel=0.02, mat_idx=1)
-    add_beveled_box(bm_far, (0, -5.50, 0.04), (6.50, 1.50, 0.10), bevel=0.02, mat_idx=1)
+    add_cylinder(bm_far, (0, 7.35, 0.0), (0, -6.10, 0.08), 0.05, 0.65, segs=8, mat_idx=1)
+    add_beveled_box(bm_far, (0, -0.75, 0.30), (10.60, 2.80, 0.14), bevel=0.02, mat_idx=1)
+    add_beveled_box(bm_far, (0, -6.00, 0.20), (6.60, 1.50, 0.10), bevel=0.02, mat_idx=1)
     far = finalize_obj(bm_far, "F35B_Far", all_mats, parent=root, split_sharp_angle=None, use_planar_uv=False)
 
     bpy.context.view_layer.update()
     lod0_tris = sum(sum(max(1, len(p.vertices) - 2) for p in o.data.polygons)
                     for o in bpy.data.objects if o.type == 'MESH' and o.name != "F35B_Far")
     far_tris = sum(max(1, len(p.vertices) - 2) for p in far.data.polygons)
-    print(f"[F-35B Pass 3] LOD0={lod0_tris} tris, Far={far_tris} tris")
+    print(f"[F-35B Pass 6] LOD0={lod0_tris} tris, Far={far_tris} tris")
 
     bpy.ops.export_scene.gltf(
         filepath=GLTF_PATH, export_format='GLTF_SEPARATE', export_yup=True,
@@ -1270,7 +1421,7 @@ def render_studio_shots(canopy, lf_door, aux_doors, nozzle, bay_doors, ventral_s
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
     scene.cycles.device = 'CPU'
-    scene.cycles.samples = 52
+    scene.cycles.samples = 48
     scene.cycles.use_denoising = True
     scene.render.resolution_x = 1280
     scene.render.resolution_y = 720
@@ -1280,12 +1431,12 @@ def render_studio_shots(canopy, lf_door, aux_doors, nozzle, bay_doors, ventral_s
     world = bpy.data.worlds.new("StudioWorld")
     scene.world = world
     bg = world.node_tree.nodes.get("Background")
-    bg.inputs["Color"].default_value = (0.76, 0.81, 0.88, 1.0)
-    bg.inputs["Strength"].default_value = 0.92
+    bg.inputs["Color"].default_value = (0.72, 0.77, 0.84, 1.0)
+    bg.inputs["Strength"].default_value = 0.66
 
     bm_fl = bmesh.new()
     add_beveled_box(bm_fl, (0, 0, -1.77), (60.0, 60.0, 0.10), bevel=0.0, mat_idx=0)
-    m_deck = make_solid_mat("StudioDeck", (0.48, 0.50, 0.54), rough=0.76, metal=0.04)
+    m_deck = make_solid_mat("StudioDeck", (0.50, 0.52, 0.56), rough=0.78, metal=0.04)
     finalize_obj(bm_fl, "Studio_Deck", [m_deck], split_sharp_angle=None, use_planar_uv=False)
 
     def add_light(name, loc, rot, energy, size=10.0, col=(1, 1, 1)):
@@ -1298,9 +1449,9 @@ def render_studio_shots(canopy, lf_door, aux_doors, nozzle, bay_doors, ventral_s
         lo.rotation_euler = rot
         bpy.context.collection.objects.link(lo)
 
-    add_light("Key", (14.0, 14.0, 14.0), (math.radians(48), 0, math.radians(135)), 4800, size=10.0, col=(1.0, 0.97, 0.92))
-    add_light("Fill", (-14.0, 8.0, 7.0), (math.radians(68), 0, math.radians(-62)), 2100, size=12.0, col=(0.84, 0.91, 1.0))
-    add_light("Rim", (-6.0, -14.0, 10.0), (math.radians(54), 0, math.radians(-22)), 2500, size=9.0, col=(0.95, 0.98, 1.0))
+    add_light("Key", (14.0, 14.0, 13.0), (math.radians(52), 0, math.radians(135)), 5600, size=9.0, col=(1.0, 0.97, 0.92))
+    add_light("Fill", (-14.0, 8.0, 7.0), (math.radians(68), 0, math.radians(-62)), 2400, size=12.0, col=(0.86, 0.92, 1.0))
+    add_light("Rim", (-6.0, -14.0, 10.0), (math.radians(54), 0, math.radians(-22)), 2900, size=9.0, col=(0.95, 0.98, 1.0))
 
     cam_d = bpy.data.cameras.new("Cam")
     cam_d.lens = 50.0
@@ -1308,40 +1459,47 @@ def render_studio_shots(canopy, lf_door, aux_doors, nozzle, bay_doors, ventral_s
     bpy.context.collection.objects.link(cam)
     scene.camera = cam
 
-    def shoot(cam_pos, target, out_name):
+    def shoot(cam_pos, target, out_name, ortho_scale=None):
+        if ortho_scale is not None:
+            cam_d.type = 'ORTHO'
+            cam_d.ortho_scale = ortho_scale
+        else:
+            cam_d.type = 'PERSP'
+            cam_d.lens = 50.0
         cam.location = Vector(cam_pos)
         cam.rotation_euler = (Vector(target) - cam.location).to_track_quat('-Z', 'Y').to_euler()
         scene.render.filepath = os.path.join(RENDER_DIR, out_name)
         bpy.ops.render.render(write_still=True)
 
-    # 1. FULL UNCROPPED Front-3/4 hero on gear, canopy closed (matches ref1_f35b_front34_top.jpg!)
-    shoot((14.8, 14.0, 6.2), (0.0, 0.4, 0.0), "f35b_1_front34_clean.png")
+    # 0a. ORTHOGRAPHIC TOP-DOWN BLUEPRINT CHECK (full uncropped nose-to-stabilators planform!)
+    shoot((0.0, 0.0, 22.0), (0.0, 0.0, 0.0), "f35b_ortho_top.png", ortho_scale=21.5)
+    # 0b. ORTHOGRAPHIC SIDE-PROFILE BLUEPRINT CHECK (verifies nose, chopped-back canopy, flush wings!)
+    shoot((22.0, 0.0, 0.2), (0.0, 0.0, 0.2), "f35b_ortho_side.png", ortho_scale=17.5)
 
-    # 2. FULL UNCROPPED Rear-3/4 showing twin tailbooms, USMC tails, ceramic-lined sawtooth 3BSD nozzle (ref2/ref4!)
-    shoot((-13.2, -14.5, 5.6), (0.0, -0.6, 0.2), "f35b_3_rear34.png")
+    # 1. FULL UNCROPPED Front-3/4 hero matching ref9_f35b_hero_top34.jpg!
+    shoot((14.0, 13.0, 7.8), (0.0, -0.2, 0.0), "f35b_1_front34_clean.png")
 
-    # 3. TIGHT CLOSE-UP of CLOSED enameled glass canopy & 100% flush sill + flush LiftFan door!
-    shoot((3.7, 5.9, 2.05), (0.0, 3.65, 0.72), "f35b_4_cockpit_closed.png")
+    # 2. FULL UNCROPPED Rear-3/4
+    shoot((-13.2, -14.8, 5.8), (0.0, -0.8, 0.2), "f35b_3_rear34.png")
 
-    # 4. TIGHT CLOSE-UP of OPEN forward-hinged canopy revealing seamless US16E seat, dark tub & glowing dual-MFD PCD!
+    # 3. TIGHT CLOSE-UP of CLOSED chopped-back F-35B canopy & flush LiftFan spine!
+    shoot((3.7, 5.7, 2.05), (0.0, 3.65, 0.72), "f35b_4_cockpit_closed.png")
+
+    # 4. TIGHT CLOSE-UP of OPEN canopy
     canopy.rotation_euler = (math.radians(-48.0), 0, 0)
     bpy.context.view_layer.update()
-    shoot((3.3, 2.2, 2.45), (0.0, 3.85, 0.52), "f35b_5_cockpit_open.png")
+    shoot((3.1, 1.9, 2.55), (0.0, 3.90, 0.48), "f35b_5_cockpit_open.png")
 
-    # 5. FULL STOVL HOVER / LANDING MODE: LiftFan_Door UPWARD +78 deg, outboard gullwing AuxInlet doors UPWARD +72 deg,
-    #    Nozzle_3BSD swiveled DOWNWARD +88 deg, ventral weapons bay & ventral STOVL doors open! (ref5/ref7!)
+    # 5. CLEAN STOVL HOVER / LANDING MODE: Curved rounded-top LiftFan_Door (+70 deg) + compact butterfly Aux Doors (+52 deg)!
     canopy.rotation_euler = (0, 0, 0)
-    lf_door.rotation_euler = (math.radians(78.0), 0, 0)
+    lf_door.rotation_euler = (math.radians(70.0), 0, 0)
     for sgn, ad in aux_doors:
-        # Outboard hinge at X = +-0.72: rotating (+72*sgn) around Y lifts centerline (-sgn*X) UPWARD & OUTWARD!
-        ad.rotation_euler = (0, math.radians(72.0 * sgn), 0)
-    nozzle.rotation_euler = (math.radians(88.0), 0, 0)
-    for sgn, bd in bay_doors:
-        bd.rotation_euler = (0, math.radians(-82.0 * sgn), 0)
+        ad.rotation_euler = (0, math.radians(52.0 * sgn), 0)
+    nozzle.rotation_euler = (math.radians(86.0), 0, 0)
     for sgn, vd in ventral_stovl_doors:
         vd.rotation_euler = (0, math.radians(-80.0 * sgn), 0)
     bpy.context.view_layer.update()
-    shoot((15.4, 10.6, 4.6), (0.0, 0.2, 0.1), "f35b_2_stovl_hover.png")
+    shoot((15.4, 9.8, 4.8), (0.0, -0.4, 0.0), "f35b_2_stovl_hover.png")
 
 
 if __name__ == "__main__":
