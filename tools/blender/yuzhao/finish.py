@@ -41,7 +41,7 @@ for nm, rgb, r, m in (("black", (26, 26, 26), 0.8, 0.0), ("metal", (95, 95, 95),
                       ("bronze", (150, 115, 60), 0.35, 1.0), ("vls", (92, 99, 110), 0.5, 0.1), ("exhaust", (28, 27, 26), 0.75, 0.3),
                       ("rubber", (30, 30, 32), 0.8, 0.0), ("antifoul", (138, 53, 48), 0.7, 0.0), ("gunblack", (30, 30, 32), 0.4, 0.8),
                       ("yellow", (217, 162, 30), 0.6, 0.0), ("orange", (230, 110, 30), 0.6, 0.0), ("light", (250, 244, 225), 0.3, 0.0),
-                      ("portal", (14, 15, 16), 0.9, 0.0), ("lampred", (230, 40, 30), 0.3, 0.0), ("lampgreen", (40, 220, 80), 0.3, 0.0)):
+                      ("portal", (14, 15, 16), 0.9, 0.0), ("soot", (74, 74, 72), 0.85, 0.0), ("lampred", (230, 40, 30), 0.3, 0.0), ("lampgreen", (40, 220, 80), 0.3, 0.0)):
     tinted(nm, rgb, r, m)
 
 # material -> (texture set, normal set, uv mode, tile metres, alpha)
@@ -62,6 +62,7 @@ MATS = {
     "M_Net": ("net", None, "box", 1.5, True),
     "M_VLS": ("vls", "paintfit", "box", 2.4, False),
     "M_Exhaust": ("exhaust", "paintfit", "box", 2.4, False),
+    "M_Soot": ("soot", "paintfit", "box", 2.4, False),
     "M_Rubber": ("rubber", "paintfit", "box", 2.4, False),
     "M_Antifoul": ("antifoul", "paintfit", "box", 2.4, False),
     "M_Black": ("gunblack", "paintfit", "box", 2.4, False),

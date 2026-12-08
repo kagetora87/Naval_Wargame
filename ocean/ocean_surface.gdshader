@@ -15,6 +15,10 @@ uniform sampler2D terrain_height : filter_linear, repeat_disable;
 uniform sampler2D shore_distance : filter_linear, repeat_disable;
 uniform vec4 terrain_rect = vec4(-4000.0, -4000.0, 8000.0, 8000.0); // x, z, size x, size z
 uniform float sea_level = 0.0;
+// Dry volumes (well decks open to the sea): up to 8 boxes, each as 3 rows of the world -> unit-box affine
+// transform (Ocean.cs, from WaterMask_* empties in ship models). The surface is not drawn inside them.
+uniform int dry_count = 0;
+uniform vec4 dry_rows[24];
 
 // Ship wakes rendered top-down into a viewport around the camera.
 uniform sampler2D wake_tex : filter_linear, repeat_disable;
@@ -115,6 +119,13 @@ void fragment() {
 	vec2 xz = v_world_flat.xz;
 	vec3 cam = CAMERA_POSITION_WORLD;
 	vec3 world_pos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	for (int i = 0; i < dry_count; i++) {
+		vec4 wp4 = vec4(world_pos, 1.0);
+		vec3 q = vec3(dot(dry_rows[i * 3], wp4), dot(dry_rows[i * 3 + 1], wp4), dot(dry_rows[i * 3 + 2], wp4));
+		if (all(lessThan(abs(q), vec3(1.0)))) {
+			discard;
+		}
+	}
 	float dist = length(world_pos - cam);
 
 	float depth_here = sea_level - seabed_height(xz);

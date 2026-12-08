@@ -52,6 +52,13 @@ def leaf(name, z0, z1):
         q = a.lerp(b, t) + NIN * (LEAF_T - 0.02)
         p.rings([[q + Vector((x, 0, 0)) - SLOPE * 0.08, q + Vector((x, 0, 0)) + SLOPE * 0.08,
                   q + Vector((x, 0, 0)) + SLOPE * 0.08 + NIN * 0.22, q + Vector((x, 0, 0)) - SLOPE * 0.08 + NIN * 0.22] for x in (-hw + 0.2, hw - 0.2)], "M_GateIn")
+    # outer face: horizontal stiffener ribs (critic 1: blank slab), 0.12 proud, every ~1.2 m up the leaf
+    n_r = max(2, int((b - a).length / 1.2))
+    for k in range(1, n_r):
+        q = a.lerp(b, k / n_r) - NIN * 0.06
+        p.rings([[q + Vector((x, 0, 0)) - SLOPE * 0.09, q + Vector((x, 0, 0)) + SLOPE * 0.09,
+                  q + Vector((x, 0, 0)) + SLOPE * 0.09 + NIN * 0.07, q + Vector((x, 0, 0)) - SLOPE * 0.09 + NIN * 0.07]
+                 for x in (-hw + 0.3, hw - 0.3)], "M_GateOut")
     return p
 
 
@@ -66,6 +73,10 @@ for t in np.linspace(0.08, 0.92, 9):
     q = q + NIN * (LEAF_T + 0.27)                                            # cleats stand on the skin (0.28 face)
     lp.rings([[q + Vector((x, 0, 0)) - SLOPE * 0.05, q + Vector((x, 0, 0)) + SLOPE * 0.05,
                q + Vector((x, 0, 0)) + SLOPE * 0.05 + NIN * 0.06, q + Vector((x, 0, 0)) - SLOPE * 0.05 + NIN * 0.06] for x in (-HX + 0.8, HX - 0.8)], "M_Metal")
+for sx in (-1, 1):                                                       # ramp side curbs (inner face = ramp surface)
+    q0 = a + NIN * (LEAF_T + 0.27) + Vector((sx * (HX - 0.3), 0, 0)); q1 = b + NIN * (LEAF_T + 0.27) + Vector((sx * (HX - 0.3), 0, 0))
+    lp.rings([[q0 + Vector((-0.12, 0, 0)), q1 + Vector((-0.12, 0, 0)), q1 + Vector((-0.12, 0, 0)) + NIN * 0.32, q0 + Vector((-0.12, 0, 0)) + NIN * 0.32],
+              [q0 + Vector((0.12, 0, 0)), q1 + Vector((0.12, 0, 0)), q1 + Vector((0.12, 0, 0)) + NIN * 0.32, q0 + Vector((0.12, 0, 0)) + NIN * 0.32]], "M_Yellow")
 under(lp.build(), e_lo)
 # ---- upper leaf: hinge on the outer face at the opening head; yaw 180 so +rotation swings its lower edge aft and up
 up_h = tpt(Z_HEAD)
@@ -151,3 +162,12 @@ for n, (x, y) in enumerate(((-4.5, -85.0), (4.5, -85.0), (-4.5, -57.0), (4.5, -5
     spot("WellDeck_LCM_%d" % (n + 1), x, y, W["z0"])
     lane("Lane_LCM_%d" % (n + 1), [(x, -150.0, 0.0), (x, -112.0, 0.0), (x, W["y0"], W["z0"]), (x, y, W["z0"])])
 print("well done")
+
+# ---- sea mask: the ocean surface is not drawn inside the dock (ModelRig registers WaterMask_* with Water.Ocean).
+# Box from the transom at the waterline to the dock's forward end, below the keel to the overhead; half sizes in
+# Godot local axes (x = starboard, up, fwd = bow).
+Y_AFT = transom_y(0.0) + 0.05
+wm = empty("WaterMask_Well", (0.0, 0.5 * (Y_AFT + W["y1"]), 2.2), ROOT)
+wm["half_x"] = HX - 0.05
+wm["half_up"] = 6.2
+wm["half_fwd"] = 0.5 * (W["y1"] - Y_AFT)

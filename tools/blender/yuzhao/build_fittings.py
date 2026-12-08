@@ -35,6 +35,8 @@ st = Part("Mount_Seats")
 for name, (x, y, z), kind, yaw, r in SOCKETS:
     z = (deck_z(y) if z is None else z) + 0.1        # seat ring stands 0.1 proud of the deck it sits on
     st.lathe([(r, z - 0.12), (r, z - 0.02), (r - 0.03, z), (0.0, z)], (x, y, 0), "M_Deck", seg=40)
+    if kind != "hpj26":                                                  # orange safety circle painted round the seat (ref13)
+        st.lathe([(r + 1.25, z - 0.088), (r + 1.05, z - 0.088)], (x, y, 0), "M_Orange", seg=48)
     socket(name, (x, y, z), kind, yaw, ROOT)
 st.build(parent=ROOT)
 
@@ -54,7 +56,7 @@ for s, tag in ((-1, "P"), (1, "S")):
         p.rings([[(xa, CY, ztop), (xa, CY, zb), (xa, CY + 0.04, zb), (xa, CY + 0.04, ztop)],
                  [(xb, CY, ztop), (xb, CY, zb), (xb, CY + 0.04, zb), (xb, CY + 0.04, ztop)]], "M_Slat")
         if i == NP - 1:
-            p.box((0.5 * (xa + xb), CY - 0.01, zb + 0.075), (xb - xa - 0.02, 0.08, 0.13), "M_Metal")
+            p.box((0.5 * (xa + xb), CY - 0.01, zb + 0.075), (xb - xa - 0.02, 0.08, 0.13), "M_Hazard")                 # hazard-striped bottom bar
             p.box((0.5 * (xa + xb), CY - 0.01, zb + 0.005), (xb - xa - 0.04, 0.06, 0.02), "M_Rubber")
         under(p.build(), e)
     rl = Part(f"Hangar_Rails_{tag}")                        # guide channels either side of the curtain
@@ -93,7 +95,7 @@ lights.build(parent=ROOT)
 for n, (x, y) in enumerate(((-3.3, -24.0), (3.3, -24.0), (-3.3, -5.0), (3.3, -5.0))):
     spot("Hangar_Spot_%d" % (n + 1), x, y, MAIN_DECK, yaw=180)
 # flight deck spots (spec 6, sides from ref13 read correctly: forward spot to port, aft spot to starboard)
-spot("Spot_1", -1.5, -53.7, MAIN_DECK)
+spot("Spot_1", -4.0, -53.7, MAIN_DECK)                          # ref13: 4.0 m to port
 spot("Spot_2", 4.0, -89.0, MAIN_DECK)
 spot("Lane_Hangar_P_1", -3.3, -45.0, MAIN_DECK, yaw=0); spot("Lane_Hangar_P_2", -3.3, YA - 0.5, MAIN_DECK, yaw=0)
 spot("Lane_Hangar_S_1", 3.3, -45.0, MAIN_DECK, yaw=0); spot("Lane_Hangar_S_2", 3.3, YA - 0.5, MAIN_DECK, yaw=0)
@@ -115,7 +117,7 @@ def navradar(name, base, bar=2.4, post=0.6):
 
 
 mh = Part("Mast_Head")
-oct_ = [(3.0 * math.cos(math.radians(22.5 + 45 * k)), 24.0 + 3.0 * math.sin(math.radians(22.5 + 45 * k))) for k in range(8)]
+oct_ = [(3.6 * math.cos(math.radians(22.5 + 45 * k)), 24.0 + 3.6 * math.sin(math.radians(22.5 + 45 * k))) for k in range(8)]   # 7.2 m top (ref14)
 mh.prism(oct_, 32.4, 32.6, "M_Grating")
 for s in (-1, 1):                                                   # cross-yard with signal blocks
     mh.box((s * 2.55, 23.2, 31.5), (5.1, 0.3, 0.3), "M_Super", bevel=0.05)          # yard runs through the tower
@@ -124,6 +126,22 @@ for z in (27.5, 28.8, 31.0):                                        # horn anten
     yf = 28.0 - 3.8 * (z - 21.3) / 11.2
     mh.box((0, yf + 0.35, z), (0.3, 0.7, 0.15), "M_Fit")
     mh.cyl((0, yf + 0.7, z), (0, yf + 1.25, z), 0.12, "M_Fit", r1=0.28, seg=10)
+for z, w in ((25.6, 2.6), (29.4, 2.2)):                             # stub platforms with equipment boxes, tower front (ref14)
+    yf = 28.0 - 3.8 * (z - 21.3) / 11.2
+    mh.box((0, yf + 0.7, z), (w, 1.5, 0.12), "M_Grating")
+    mh.box((0, yf + 0.5, z - 0.35), (0.25, 1.0, 0.6), "M_Super", pitch=-30)          # knee bracket
+    for sx in (-1, 1):
+        mh.box((sx * (w / 2 - 0.4), yf + 0.85, z + 0.35), (0.5, 0.45, 0.6), "M_Fit", bevel=0.04)
+        mh.cyl((sx * (w / 2 - 0.4), yf + 1.1, z + 0.4), (sx * (w / 2 - 0.4), yf + 1.6, z + 0.4), 0.1, "M_Fit", r1=0.22, seg=10)
+for z in np.arange(21.6, 32.4, 0.35):                                # ladder up the port face of the tower
+    hw_ = 2.5 - 1.4 * (z - 21.25) / 11.25
+    mh.box((-(hw_ + 0.2), 23.4, z), (0.06, 0.5, 0.04), "M_Fit")
+for dy in (-0.25, 0.25):
+    mh.cyl((-(2.5 + 0.2), 23.4 + dy, 21.3), (-(1.1 + 0.2), 23.4 + dy, 32.5), 0.035, "M_Fit", seg=6)
+    for z in (22.0, 27.0, 32.0):                                     # stand-offs
+        hw_ = 2.5 - 1.4 * (z - 21.25) / 11.25
+        mh.box((-(hw_ + 0.1), 23.4 + dy, z), (0.2, 0.05, 0.05), "M_Fit")
+mh.cyl((0.6, 22.1, 31.9), (0.6, 19.6, 33.2), 0.05, "M_Fit", seg=6)  # signal gaff, aft
 mh.build(parent=ROOT)
 mr = Part("Mast_Rails")
 rail(mr, [(x, y, 32.6) for x, y in oct_ + [oct_[0]]], h=1.0, spacing=1.3)
@@ -254,7 +272,9 @@ for s in (-1, 1):
         for k in range(n):
             yy = y + (k - (n - 1) / 2) * 1.3
             xw = wall_x(yy, z)
-            plate(gl, Vector((s * (xw + 0.003), yy, z)), Vector((s * math.cos(math.radians(LEAN)), 0, math.sin(math.radians(LEAN)))), sq(1.0, 0.7), 0.02, "M_Glass")
+            nn = Vector((s * math.cos(math.radians(LEAN)), 0, math.sin(math.radians(LEAN))))
+            plate(gl, Vector((s * (xw + 0.003), yy, z)), nn, sq(0.9, 0.66), 0.02, "M_Fit")          # light frame (critic 1)
+            plate(gl, Vector((s * (xw + 0.018), yy, z)), nn, sq(0.7, 0.5), 0.02, "M_Glass")
     for k in range(5):
         y = -24.5 + k * 2.2
         plate(gl, Vector((s * (3.1 + 0.004), y, 22.65)), Vector((s, 0, 0.02)), sq(1.2, 0.6), 0.02, "M_Glass")
@@ -266,7 +286,9 @@ for s in (-1, 1):
         for k in range(n):
             yy = y + (k - (n - 1) / 2) * 1.3
             xw = hull_hb(yy, 7.3)
-            plate(hw, Vector((s * (xw + 0.003), yy, 7.3)), Vector((s * math.cos(math.radians(LEAN)), 0, math.sin(math.radians(LEAN)))), sq(1.0, 0.7), 0.02, "M_Glass")
+            nn = Vector((s * math.cos(math.radians(LEAN)), 0, math.sin(math.radians(LEAN))))
+            plate(hw, Vector((s * (xw + 0.003), yy, 7.3)), nn, sq(0.9, 0.66), 0.02, "M_Fit")
+            plate(hw, Vector((s * (xw + 0.018), yy, 7.3)), nn, sq(0.7, 0.5), 0.02, "M_Glass")
     for k in range(6):                                              # stern gallery: six square dark openings
         yy = -103.0 + k * 1.95
         xw = hull_hb(yy, 7.8)
@@ -301,20 +323,44 @@ fine(bt.build(parent=ROOT))
 
 # ================================================================== flight deck crane (starboard, static), flagstaff, deck gear
 cr = Part("Deck_Crane")
-cx, cy = 10.3, -38.6
-cr.lathe([(0.9, MAIN_DECK), (0.9, 14.9), (0.75, 15.1), (0.75, 15.6), (0.0, 15.6)], (cx, cy, 0), "M_Super", seg=28)
-cr.box((cx, cy, 16.1), (2.2, 2.4, 1.0), "M_Super", bevel=0.15)                       # slewing head
-# box jib stowed level across the hangar face toward port, above the door openings (doors top out at 15.8)
-cr.box((cx - 6.0, cy - 0.2, 16.75), (12.0, 0.7, 0.7), "M_Super", bevel=0.08)
-for dy in (-0.45, 0.45):
-    cr.cyl((cx - 0.4, cy + dy, 15.7), (cx - 3.0, cy + dy, 16.5), 0.16, "M_Metal", seg=10)    # twin rams
-cr.box((cx - 11.8, cy - 0.2, 16.2), (0.6, 0.6, 0.5), "M_Yellow")                     # hook block
+# ref13: slim pedestal at the starboard forward corner of the flight deck, slewing housing with a cab, box-section jib
+# (~16.5 m) stowed diagonally toward port and slightly forward, above the door openings, resting on a cradle on the
+# hangar face at the port end
+cx, cy = 10.3, -39.8
+cr.lathe([(1.1, MAIN_DECK), (1.1, MAIN_DECK + 0.25), (0.75, MAIN_DECK + 0.45), (0.7, 14.9), (0.95, 15.1), (0.95, 15.35), (0.0, 15.35)], (cx, cy, 0), "M_Super", seg=32)
+cr.box((cx + 0.3, cy - 0.2, 16.0), (2.4, 3.0, 1.3), "M_Super", bevel=0.12, yaw=-11)        # slewing housing
+cr.box((cx + 1.0, cy - 1.4, 16.05), (1.1, 1.0, 1.3), "M_Super", bevel=0.1, yaw=-11)        # cab
+cr.box((cx + 1.0, cy - 1.92, 16.25), (0.9, 0.02, 0.55), "M_Glass", yaw=-11)
+JE = Vector((-6.1, -37.05, 16.95))                                                       # jib tip on the cradle
+JB = Vector((cx - 0.6, cy + 0.1, 16.55))                                                 # foot pin in the housing
+d = JE - JB; L = d.length
+mid = (JE + JB) / 2
+yaw = -math.degrees(math.atan2(d.y, d.x))                 # rotm yaw is clockwise; box length runs along X
+pitch = math.degrees(math.asin(d.z / L))
+cr.box(tuple(mid), (L, 0.75, 0.8), "M_Super", yaw=yaw, roll=-pitch, bevel=0.06)
+for k in range(1, 8):                                                                     # side stiffeners on the box jib
+    q = JB.lerp(JE, k / 8)
+    cr.box(tuple(q), (0.08, 0.8, 0.86), "M_Super", yaw=yaw)
+cr.cyl((cx - 0.2, cy + 0.1, 15.6), tuple(JB.lerp(JE, 0.22) + Vector((0, 0, -0.4))), 0.17, "M_Metal", seg=12)   # luffing ram
+cr.box(tuple(JE + Vector((-0.2, 0, -0.75))), (0.55, 0.5, 0.6), "M_Yellow", bevel=0.05)  # hook block, stowed
+cr.box((-6.1, -36.75, 16.3), (0.7, 0.5, 0.25), "M_Super", bevel=0.03)                    # cradle bracket on the face
+cr.box((-6.1, -36.6, 15.95), (0.35, 0.2, 0.6), "M_Super")
 cr.build(parent=ROOT)
+# deck tractor parked at the port forward corner of the flight deck (ref13), replaces the cable reel
+tr = Part("Deck_Tractor")
+tx, ty = -11.2, -40.6
+tr.box((tx, ty, MAIN_DECK + 0.65), (1.7, 2.9, 0.7), "M_Yellow", bevel=0.1)
+tr.box((tx, ty + 0.6, MAIN_DECK + 1.25), (1.4, 0.9, 0.55), "M_Yellow", bevel=0.08)
+tr.box((tx, ty + 1.07, MAIN_DECK + 1.3), (1.2, 0.02, 0.4), "M_Glass")
+for wx in (-0.8, 0.8):
+    for wy in (-0.95, 0.95):
+        tr.cyl((tx + wx - 0.16, ty + wy, MAIN_DECK + 0.38), (tx + wx + 0.16, ty + wy, MAIN_DECK + 0.38), 0.38, "M_Rubber", seg=16)
+tr.box((tx, ty - 1.6, MAIN_DECK + 0.5), (0.3, 0.5, 0.15), "M_Metal")                    # tow bar lug
+fine(tr.build(parent=ROOT))
 dg = Part("Deck_Gear")
 dg.cyl((0, -104.6, MAIN_DECK), (0, -104.6, MAIN_DECK + 5.0), 0.06, "M_Fit", r1=0.03, seg=6)        # ensign staff
 dg.cyl((-11.5, -38.6, MAIN_DECK), (-11.5, -38.6, MAIN_DECK + 3.0), 0.08, "M_Fit", seg=8)         # light stand
 dg.box((-11.5, -38.6, MAIN_DECK + 3.1), (0.9, 0.3, 0.3), "M_Fit")
-dg.cyl((-11.9, -41.0, MAIN_DECK + 0.6), (-11.1, -41.0, MAIN_DECK + 0.6), 0.55, "M_Yellow", seg=16)  # cable reel
 for y in np.arange(-100.0, YA - 2.0, 6.0):                                                  # deck-edge lights
     for s in (-1, 1):
         dg.box((s * (float(HB_DE(y)) - 0.35), y, MAIN_DECK + 0.03), (0.25, 0.4, 0.08), "M_HangarLight")
@@ -326,12 +372,13 @@ fine(dg.build(parent=ROOT))
 bw = Part("Bulwark")
 for s in (-1, 1):
     pts = []
-    for y in np.arange(77.0, 104.4, 1.0):
+    for y in np.arange(74.0, 104.4, 1.0):
         pts.append(y)
     rings = []
     for y in pts + [104.45]:
         z0 = deck_z(y) - 0.05
         zt = 11.6 + 0.3 * max(0.0, (y - 77.0) / 27.4)
+        zt = z0 + (zt - z0) * min(1.0, max(0.08, (y - 74.0) / 3.5))   # sweeps down into the deck aft (no step)
         xo = float(HB_DE(y)) - 0.004
         xo = max(xo, 0.3)
         rings.append([(s * xo, y, z0), (s * (xo - 0.0), y, zt), (s * max(0.05, xo - 0.2), y, zt), (s * max(0.05, xo - 0.2), y, z0)])
@@ -362,6 +409,24 @@ for s in (-1, 1):
         for dy in (-0.4, 0.4):
             fg.lathe([(0.22, -0.05), (0.22, 0.5), (0.28, 0.55), (0.28, 0.62), (0.0, 0.62)], (x2, y + dy, z + 0.05), "M_Fit", seg=12)
 fg.cyl((0, 104.0, deck_z(104.0)), (0, 104.0, deck_z(104.0) + 5.0), 0.06, "M_Fit", r1=0.03, seg=6)      # jackstaff
+for s in (-1, 1):
+    for y in (70.0, 81.0, 95.5):                                                        # closed fairleads at the edge
+        xe = s * (float(HB_DE(y)) - 0.55)
+        fg.box((xe, y, deck_z(y) + 0.3), (0.5, 1.1, 0.5), "M_Fit", bevel=0.06)
+        fg.box((xe, y, deck_z(y) + 0.3), (0.54, 0.6, 0.22), "M_Black")
+    for y in (72.0, 88.0, 100.0):                                                       # cleats
+        xe = s * (float(HB_DE(y)) - 1.6)
+        fg.box((xe, y, deck_z(y) + 0.12), (0.25, 0.9, 0.12), "M_Fit")
+        for dy in (-0.3, 0.3):
+            fg.cyl((xe, y + dy, deck_z(y)), (xe, y + dy, deck_z(y) + 0.3), 0.09, "M_Fit", seg=8)
+    fg.lathe([(0.6, 0.0), (0.6, 0.15), (0.45, 0.2), (0.42, 0.95), (0.55, 1.0), (0.0, 1.02)], (s * 5.2, 73.5, deck_z(73.5)), "M_Fit", seg=20)  # capstans
+    for k in range(2):                                                                  # white raft drums on cradles
+        y = 75.0 + k * 1.4
+        xr = s * 6.9
+        fg.box((xr, y, deck_z(y) + 0.1), (0.8, 1.2, 0.2), "M_Fit")
+        fg.cyl((xr, y - 0.6, deck_z(y) + 0.55), (xr, y + 0.6, deck_z(y) + 0.55), 0.34, "M_White", seg=14)
+    for y in (82.5, 89.5):                                                              # vent heads
+        fg.lathe([(0.2, 0.0), (0.2, 0.6), (0.38, 0.65), (0.38, 0.8), (0.0, 0.85)], (s * 6.2, y, deck_z(y)), "M_Fit", seg=14)
 fine(fg.build(parent=ROOT))
 
 # anchors stowed in the pockets (spec 9): stockless, crown down, shank along the flare
@@ -427,7 +492,8 @@ for s in (-1, 1):
 fb.build(parent=ROOT)
 
 wp = Part("Whips")
-for x, y, z, L in ((7.4, 22.0, 21.3, 7), (5.6, 46.8, 22.3, 6), (3.0, -26.0, 23.2, 8), (12.0, -5.0, TOP_DECK, 9), (12.0, 38.0, TOP_DECK, 7)):
+for x, y, z, L in ((7.4, 22.0, 21.3, 7), (5.6, 46.8, 22.3, 6), (3.0, -26.0, 23.2, 8), (12.0, -5.0, TOP_DECK, 9), (12.0, 38.0, TOP_DECK, 7),
+                    (11.6, 7.5, TOP_DECK, 10), (11.6, -18.0, TOP_DECK, 9), (11.6, 30.0, TOP_DECK, 8)):
     for s in (-1, 1):
         wp.cyl((s * x, y, z), (s * x, y, z + 0.4), 0.12, "M_Fit", seg=8)
         wp.cyl((s * x, y, z + 0.4), (s * x, y, z + L), 0.05, "M_Fit", r1=0.02, seg=6)
@@ -438,3 +504,16 @@ for s, tag in ((-1, "P"), (1, "S")):
     for k, y in enumerate((-21.0, -14.5)):
         empty(f"Exhaust_{tag}_{k + 1}", (s * 9.8, y, 22.7), ROOT)
 print("fittings done")
+
+# gun house detail (critic 1: plain box): side doors, louvre panels on the raked sides
+gd = Part("GunHouse_Detail")
+for s in (-1, 1):
+    zd = deck_z(56.2)
+    plate(gd, Vector((s * 6.2, 56.2, zd + 1.05)), Vector((s, 0, 0)), sq(0.9, 1.9), 0.04, "M_Fit")
+    gd.box((s * 6.26, 55.85, zd + 1.0), (0.06, 0.08, 0.25), "M_Metal")
+    nrm = Vector((s * 13.0, 3.2, 0)).normalized()
+    for t in (0.35, 0.65):
+        c = Vector((s * 6.2, 58.5, 0)).lerp(Vector((s * 3.0, 71.5, 0)), t)
+        c.z = 12.4
+        plate(gd, c + nrm * 0.005, nrm, sq(1.6, 0.9), 0.03, "M_Louvre")
+fine(gd.build(parent=ROOT))

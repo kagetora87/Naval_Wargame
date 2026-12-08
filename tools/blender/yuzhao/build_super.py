@@ -136,15 +136,15 @@ def funnel(name, s):
     top = [(x, y, 22.5) for x, y in plans[-1][1]]
     cx = sum(x for x, y, z in top) / len(top); cy = sum(y for x, y, z in top) / len(top)
     well = [(cx + (x - cx) * 0.93, cy + (y - cy) * 0.95, 22.5) for x, y, z in top]
-    p.rings([top, well], "M_Exhaust", cap0=False, cap1=False)
-    p.rings([well, [(x, y, 21.9) for x, y, z in well]], "M_Exhaust", cap0=False, cap1=True)
+    p.rings([top, well], "M_Soot", cap0=False, cap1=False)                 # sooted grey well, black uptakes (ref13)
+    p.rings([well, [(x, y, 21.6) for x, y, z in well]], "M_Soot", cap0=False, cap1=True)
     p.build(parent=ROOT)
     up = Part(name + "_Uptakes")
     xm = s * 9.8
     for y in (-21.0, -14.5):
-        up.lathe([(0.95, 21.85), (0.95, 23.1), (0.85, 23.1), (0.85, 22.6), (0.0, 22.6)], (xm, y, 0), "M_Exhaust", seg=28)
+        up.lathe([(1.15, 21.55), (1.15, 23.1), (1.0, 23.1), (1.0, 22.0), (0.0, 22.0)], (xm, y, 0), "M_Exhaust", seg=32)
     for k, y in enumerate((-23.0, -19.0, -17.7, -16.4, -12.5)):
-        up.lathe([(0.35, 21.85), (0.35, 22.95), (0.29, 22.95), (0.29, 22.6), (0.0, 22.6)], (s * (8.0 if k % 2 else 11.3), y, 0), "M_Exhaust", seg=16)
+        up.lathe([(0.35, 21.55), (0.35, 22.95), (0.29, 22.95), (0.29, 22.6), (0.0, 22.6)], (s * (8.0 if k % 2 else 11.3), y, 0), "M_Exhaust", seg=16)
     up.build(parent=ROOT)
 
 

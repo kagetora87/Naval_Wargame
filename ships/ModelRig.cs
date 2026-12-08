@@ -157,7 +157,15 @@ public partial class ModelRig : Node
                 }
                 else if (nm.Contains("_Slide_")) { string g = nm[..nm.IndexOf("_Slide_")]; _slides.Add(SlideOf(c3, g)); _groups.TryAdd(g, (0f, 0f)); }
                 else if (nm.EndsWith("_Roll")) { string g = nm[..^5]; _rolls.Add((c3, g)); _groups.TryAdd(g, (0f, 0f)); }
-                else if (nm.Contains("_Door_")) _doors.Add((c3, nm.EndsWith("_P") ? 1f : -1f));   // hinge on the outboard edge, open up and out
+                else if (nm.Contains("_Door_")) _doors.Add((c3, nm.EndsWith("_P") ? 1f : -1f));
+                else if (nm.StartsWith("WaterMask"))
+                {
+                    // well deck open to the sea: the ocean surface is not drawn inside this box (Water.Ocean.DryVolumes)
+                    c3.SetMeta("half_x", Extra(c3, "half_x", 1f));
+                    c3.SetMeta("half_up", Extra(c3, "half_up", 1f));
+                    c3.SetMeta("half_fwd", Extra(c3, "half_fwd", 1f));
+                    Water.Ocean.DryVolumes.Add(c3);
+                }   // hinge on the outboard edge, open up and out
             }
             if (c is Node3D r3 && HasExtra(r3, "rate") && (nm.Contains("_Cover_") || nm.Contains("_Slide_") || nm.EndsWith("_Roll")))
             {

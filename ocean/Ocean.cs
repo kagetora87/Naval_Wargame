@@ -22,6 +22,12 @@ public partial class Ocean : Node3D
 
     public const string Group = "ocean";
 
+    /// <summary>Boxes where the sea surface is not drawn (a ship's well deck open to the sea). Ship models carry
+    /// them as WaterMask_* empties with glTF extras half_x / half_up / half_fwd (metres, local axes); ModelRig
+    /// registers them here. Up to 8 (nearest the camera) are sent to the shader each frame.</summary>
+    public static readonly System.Collections.Generic.HashSet<Node3D> DryVolumes = new();
+    private readonly Vector4[] _dryRows = new Vector4[24];
+
     private readonly MeshInstance3D _meshInstance = new();
     private float _readbackTimer;
 
@@ -67,11 +73,33 @@ public partial class Ocean : Node3D
             Fft.RequestReadback();
         }
         if (Camera != null) FollowCamera();
+        UpdateDryVolumes();
         if (Sun != null)
         {
             Material.SetShaderParameter("sun_direction", Sun.GlobalTransform.Basis.Z.Normalized());
             Material.SetShaderParameter("sun_color", Sun.LightColor * Sun.LightEnergy);
         }
+    }
+
+    private void UpdateDryVolumes()
+    {
+        DryVolumes.RemoveWhere(n => !IsInstanceValid(n));
+        Vector3 cam = Camera?.GlobalPosition ?? Vector3.Zero;
+        int k = 0;
+        foreach (var n in System.Linq.Enumerable.OrderBy(DryVolumes, n => n.IsInsideTree() ? n.GlobalPosition.DistanceSquaredTo(cam) : float.MaxValue))
+        {
+            if (k == 8 || !n.IsInsideTree() || !n.IsVisibleInTree()) break;
+            Vector3 half = new((float)n.GetMeta("half_x", 1f), (float)n.GetMeta("half_up", 1f), (float)n.GetMeta("half_fwd", 1f));
+            Transform3D g = n.GlobalTransform.Orthonormalized();
+            Transform3D box = new(g.Basis * Basis.FromScale(half), g.Origin);
+            Transform3D inv = box.AffineInverse();
+            Vector3[] rows = { inv.Basis.Row0, inv.Basis.Row1, inv.Basis.Row2 };
+            for (int r = 0; r < 3; r++)
+                _dryRows[k * 3 + r] = new Vector4(rows[r].X, rows[r].Y, rows[r].Z, inv.Origin[r]);
+            k++;
+        }
+        Material.SetShaderParameter("dry_count", k);
+        if (k > 0) Material.SetShaderParameter("dry_rows", _dryRows);
     }
 
     private void FollowCamera()

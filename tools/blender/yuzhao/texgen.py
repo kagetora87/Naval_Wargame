@@ -144,11 +144,11 @@ def paint_set(name, base_rgb, N=1024, tile=7.2, seams=True, rough0=0.55):
     pid = (np.floor(xx / 3.6) + np.floor(yy / 2.4) * 2).astype(int)
     tint = np.clip(rng.normal(0, 0.01, 64), -0.018, 0.018)[pid % 64]      # critic 1: plates read as tiles
     alb = np.ones((N, N, 3)) * srgb(base_rgb)
-    alb *= (1 + (blot - 0.5) * 0.05 + tint)[..., None]
+    alb *= (1 + (blot - 0.5) * 0.08 + tint)[..., None]
     # faint vertical streaks (weather), mostly downward
     st = blur(rng.random((N, N)) ** 6, 1, axis=1)
     st = blur(st, 40, axis=0) * fbm((N, N), (2, 6), 3)
-    alb *= (1 - np.clip(st * 8, 0, 0.12))[..., None]
+    alb *= (1 - np.clip(st * 12, 0, 0.18))[..., None]          # critic 1: paint read as flat plastic
     h = (blot - 0.5) * 0.12
     if seams:
         sm = np.maximum(line_mask(xx, 3.6, 2.0, ppu), line_mask(yy, 2.4, 2.0, ppu))
@@ -187,7 +187,7 @@ save("slat_albedo", _a)
 save("slat_orm", orm(np.full((N, N), 0.5)), srgb=False)
 
 
-def nonskid(H, W, ppu, base=(62, 64, 66), lanes=True):
+def nonskid(H, W, ppu, base=(62, 64, 66), lanes=True, pj_k=1.0):
     yy, xx = np.mgrid[0:H, 0:W] / ppu
     grit = fbm((H, W), (max(8, int(H / 4)), max(8, int(W / 4))), 2)
     blot = fbm((H, W), (4, 4), 5)
@@ -197,8 +197,8 @@ def nonskid(H, W, ppu, base=(62, 64, 66), lanes=True):
         lane = (np.floor(xx / 0.9) % 2) * 0.03 + (fbm((H, W), (2, 24), 3) - 0.5) * 0.04
         alb *= (1 + lane)[..., None]
     pj = np.maximum(line_mask(xx, 2.4, 1.0, ppu), line_mask(yy, 6.0, 1.0, ppu))
-    alb *= (1 - pj * 0.08)[..., None]
-    h = grit * 0.35 - pj * 0.6
+    alb *= (1 - pj * 0.08 * pj_k)[..., None]
+    h = grit * 0.35 - pj * 0.6 * pj_k
     rough = 0.88 - np.clip((blot - 0.6) * 0.8, 0, 0.2)
     return alb, h, rough, xx, yy
 
@@ -240,11 +240,15 @@ save("foredeck_albedo", alb); save("foredeck_normal", normal_from_height(h, 3.0)
 FD0, FD1 = HANGAR_FACE, -105.0
 W, H = 1024, int(1024 * (FD0 - FD1) / 27.0)
 ppu = W / 27.0
-alb, h, rough, xx, yy = nonskid(H, W, ppu, base=(70, 72, 74), lanes=False)
+alb, h, rough, xx, yy = nonskid(H, W, ppu, base=(70, 72, 74), lanes=False, pj_k=0.4)   # critic 1: grid read as tiles
 X = xx - 13.5; Y = FD0 - yy
 hb = np.array([float(HB_DE(y)) for y in np.linspace(FD0, FD1, H)])[:, None]
 mk = np.zeros_like(X, dtype=bool)
-for sx, sy in ((-1.5, -53.7), (4.0, -89.0)):                                      # spots (ref13): circle, diameter line, V
+for sx, sy in ((-4.0, -53.7), (4.0, -89.0)):                                      # tyre and exhaust soot round the spots
+    r = np.hypot(X - sx, Y - sy)
+    soot = np.clip(1 - np.abs(r - 3.2) / 2.6, 0, 1) * fbm(X.shape, (6, 40), 4)
+    alb *= (1 - soot * 0.12)[..., None]
+for sx, sy in ((-4.0, -53.7), (4.0, -89.0)):                                      # spots (ref13): circle, diameter line, V
     r = np.hypot(X - sx, Y - sy)
     mk |= np.abs(r - 3.9) < 0.225
     mk |= (np.abs(X - sx) < 0.15) & (np.abs(Y - sy) < 3.9)
@@ -304,7 +308,13 @@ def side(starboard):
     for yc in (94.5,):                                                              # rust streaks under the hawses
         core = np.clip(1 - np.abs(y - yc) / 0.35, 0, 1) * (z < 4.2) * (z > 0.6) * np.clip(1 - (4.2 - z) / 3.6, 0, 1)
         wet = np.maximum(wet, core * (0.7 + 0.3 * drip))
-    alb = alb * (1 - wet[..., None] * 0.14) + wet[..., None] * 0.14 * srgb((120, 92, 70))
+    alb = alb * (1 - wet[..., None] * 0.2) + wet[..., None] * 0.2 * srgb((120, 92, 70))
+    # ref14: the hull below ~3.5 m reads a shade darker (spray, grime) than the near-white upper side
+    low = np.clip((3.8 - z) / 1.2, 0, 1) * (z > 0.5) * (0.85 + 0.3 * fbm((H, W), (3, 60), 4))
+    alb *= (1 - low * 0.1)[..., None]
+    stk = blur(rng.random((H, W)) ** 8, 1, axis=1)                       # thin vertical weather streaks
+    stk = blur(stk, 30, axis=0) * fbm((H, W), (2, 80), 3) * (z > 0.6)
+    alb *= (1 - np.clip(stk * 14, 0, 0.12))[..., None]
     alb = alb * (1 - rec[..., None]) + rec[..., None] * srgb((30, 32, 34))
     h = h - rec * 2.0
     # shell door frame groove (Y 40 .. 46, Z 0.3 .. 5.0), hinge lugs
@@ -348,7 +358,7 @@ save("transom_albedo", alb); save("transom_normal", normal_from_height(h, 3.0), 
 # ------------------------------------------------------------------ hangar walls: off-white, frame shadows
 N = 512
 vv, uu = np.mgrid[0:N, 0:N] / N
-alb = np.ones((N, N, 3)) * srgb((188, 190, 186)) * (1 + (fbm((N, N), (8, 8), 4) - 0.5) * 0.06)[..., None]
+alb = np.ones((N, N, 3)) * srgb((150, 153, 150)) * (1 + (fbm((N, N), (8, 8), 4) - 0.5) * 0.06)[..., None]   # critic 1: read as outside
 pj = np.maximum(line_mask(uu * 2.4, 1.2, 1.0, N / 2.4), line_mask(vv * 2.4, 2.4, 1.0, N / 2.4))
 alb *= (1 - pj * 0.1)[..., None]
 save("hangarwall_albedo", alb); save("hangarwall_normal", normal_from_height(pj * 0.5, 2.0), srgb=False); save("hangarwall_orm", orm(np.full((N, N), 0.6)), srgb=False)

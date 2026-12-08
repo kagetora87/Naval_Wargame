@@ -176,7 +176,10 @@ def harden(ob, deg):
     bm = bmesh.new(); bm.from_mesh(me); bm.normal_update()
     lim = math.radians(deg)
     for e in bm.edges:
-        e.smooth = (len(e.link_faces) == 2 and e.calc_face_angle(0) < lim)
+        ang = e.calc_face_angle(0) if len(e.link_faces) == 2 else math.pi
+        big = any(f.calc_area() > 6.0 for f in e.link_faces)
+        # big flat panels (decks, walls) stay flat: smoothing them into a small chamfer shades whole triangles (critic 1)
+        e.smooth = ang < lim and not (big and ang > math.radians(3))
     for f in bm.faces:
         f.smooth = True
     bm.to_mesh(me); bm.free()
