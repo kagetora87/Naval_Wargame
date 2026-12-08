@@ -41,6 +41,9 @@ public partial class OceanTest
         if (Want("i")) await Shot($"{tag}_i_far", C(), YawFrom(-f - r * 0.8f), 2600f);
         if (Want("j")) await Shot($"{tag}_j_bridge_mast", C() + f * 32f + up * 24f, YawFrom(-f * 0.6f + r * 0.8f), 75f, -10f);
         if (Want("k")) await Shot($"{tag}_k_stern", C() - f * 100f + up * 6f, YawFrom(f * 0.94f + r * 0.34f), 80f, -8f);
+        if (Want("m")) await Shot($"{tag}_m_gun_fwd", C() + f * 64f + up * 14f, YawFrom(-f * 0.55f + r * 0.83f), 26f, -14f);
+        if (Want("n")) await Shot($"{tag}_n_ciws_fwd_director", C() + f * 2f + up * 18f, YawFrom(-f * 0.3f + r * 0.95f), 30f, -16f);
+        if (Want("o")) await Shot($"{tag}_o_ciws_aft_director", C() - f * 31f + up * 19f, YawFrom(f * 0.5f + r * 0.86f), 32f, -18f);
         if (Want("l"))   // roll-up hangar doors: closed, half, open (hangar seen through), from astern over the flight deck
         {
             Vector3 hf = C() - f * 40f + up * 14f;
