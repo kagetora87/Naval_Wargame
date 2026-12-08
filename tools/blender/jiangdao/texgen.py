@@ -84,7 +84,7 @@ def dents(u, v, cw, ch, warp, amp=1.0, seed=0):
     uu = u / cw + (warp - 0.5) * 0.7; vv = v / ch + (warp - 0.5) * 0.5
     iu = np.floor(uu).astype(int); iv = np.floor(vv).astype(int)
     fu = uu - iu; fv = vv - iv
-    depth = r.uniform(0.0, 1.0, 8192) ** 1.5 * 1.4   # many near-flat plates, a few deep ones (jd2: grid read as quilting)[(iu * 131 + iv * 17) % 8192]
+    depth = (r.uniform(0.0, 1.0, 8192) ** 1.5 * 1.4)[(iu * 131 + iv * 17) % 8192]   # many near-flat plates, a few deep ones (jd2: grid read as quilting)
     return -amp * depth * (np.sin(fu * math.pi) * np.sin(fv * math.pi)) ** 0.8
 
 # ------------------------------------------------------------------ text masks rendered by Blender
