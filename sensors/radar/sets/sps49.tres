@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RadarSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "AN/SPS-49(V)1 · 2D Long-Range Air Search"
+ShortName = "AN/SPS-49"
+Power = 280.0
+AntennaGain = 31.0
+Losses = 2.5
+ScanPeriod = 5.0
+MaxRange = 460.0
+MinRange = 600.0
+MaxAltitude = 32000.0
+WeatherSensitivity = 0.25
+ClutterRejection = 0.45
+DopplerSpeed = 45.0
+JamResistance = 0.55
+BearingErrorMrad = 10.0
+RangeError = 60.0

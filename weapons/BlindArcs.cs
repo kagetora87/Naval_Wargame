@@ -25,6 +25,7 @@ public readonly record struct BlindWedge(float CenterRelDeg, float HalfWidthDeg)
 public static class BlindArcs
 {
     private static readonly string[] DdgSpg62Mounts = { "SPG62_Fwd", "SPG62_Aft_P", "SPG62_Aft_S" };
+    private static readonly string[] LhaMk95Mounts = { "Mk95_Fwd", "Mk95_Aft" };
     private static readonly Dictionary<(ulong ShipId, string Mount), BlindWedge[]> _overrides = new();
 
     /// <summary>Assigns custom relative-bearing blind wedges for a specific ship mount (or clears with null/empty).</summary>
@@ -75,10 +76,12 @@ public static class BlindArcs
             return rules.AftCiwsMaskHalfDeg > 0f ? new[] { new BlindWedge(0f, rules.AftCiwsMaskHalfDeg) } : Array.Empty<BlindWedge>();
         if (mountName.Equals("CIWS_Fwd", StringComparison.OrdinalIgnoreCase))
             return rules.FwdCiwsMaskHalfDeg > 0f ? new[] { new BlindWedge(180f, rules.FwdCiwsMaskHalfDeg) } : Array.Empty<BlindWedge>();
-        if (mountName.Equals("SPG62_Fwd", StringComparison.OrdinalIgnoreCase))
+        if (mountName.Equals("SPG62_Fwd", StringComparison.OrdinalIgnoreCase)
+            || mountName.Equals("Mk95_Fwd", StringComparison.OrdinalIgnoreCase))
             return rules.FwdIlluminatorMaskHalfDeg > 0f ? new[] { new BlindWedge(180f, rules.FwdIlluminatorMaskHalfDeg) } : Array.Empty<BlindWedge>();
         if (mountName.Equals("SPG62_Aft_P", StringComparison.OrdinalIgnoreCase)
-            || mountName.Equals("SPG62_Aft_S", StringComparison.OrdinalIgnoreCase))
+            || mountName.Equals("SPG62_Aft_S", StringComparison.OrdinalIgnoreCase)
+            || mountName.Equals("Mk95_Aft", StringComparison.OrdinalIgnoreCase))
             return rules.AftIlluminatorMaskHalfDeg > 0f ? new[] { new BlindWedge(0f, rules.AftIlluminatorMaskHalfDeg) } : Array.Empty<BlindWedge>();
 
         return Array.Empty<BlindWedge>();
@@ -128,19 +131,62 @@ public static class BlindArcs
         if (maxIlluminators <= 0) return 0;
         if (ship == null || !GodotObject.IsInstanceValid(ship)) return maxIlluminators;
 
-        bool isDdg = (ship.ModelPath?.Contains("ddg51", StringComparison.OrdinalIgnoreCase) ?? false)
-            || (ship.Rig?.Mounts.ContainsKey("SPG62_Fwd") ?? false);
-        if (!isDdg) return maxIlluminators;
-
+        string mp = ship.ModelPath ?? "";
         var rules = CecRules.Load();
-        int clear = 0;
+
+        bool isDdg = mp.Contains("ddg51", StringComparison.OrdinalIgnoreCase)
+            || (ship.Rig?.Mounts.ContainsKey("SPG62_Fwd") ?? false);
+        if (isDdg)
+        {
+            int clear = 0;
+            for (int i = 0; i < DdgSpg62Mounts.Length; i++)
+            {
+                string m = DdgSpg62Mounts[i];
+                if (!DamageSystem.IsUp(ship, m)) continue;
+                if (rules.EnforceBlindArcs && IsMasked(ship, m, targetPos, out _)) continue;
+                clear++;
+            }
+            return Mathf.Min(maxIlluminators, clear);
+        }
+
+        if (mp.Contains("lha", StringComparison.OrdinalIgnoreCase))
+        {
+            int clear = 0;
+            for (int i = 0; i < LhaMk95Mounts.Length; i++)
+            {
+                string m = LhaMk95Mounts[i];
+                if (!DamageSystem.IsUp(ship, m)) continue;
+                if (rules.EnforceBlindArcs && IsMasked(ship, m, targetPos, out _)) continue;
+                clear++;
+            }
+            return Mathf.Min(maxIlluminators, clear);
+        }
+
+        if (mp.Contains("type054b", StringComparison.OrdinalIgnoreCase))
+        {
+            // Type 054B uses 360-degree mast-mounted X-band AESA ICWI channels (tied to mast radar health)
+            return DamageSystem.IsUp(ship, "Radar") ? maxIlluminators : 0;
+        }
+
+        return maxIlluminators;
+    }
+
+    /// <summary>Returns the physical trainable illuminator mount names on <paramref name="ship"/> that can bear on <paramref name="targetPos"/>.</summary>
+    public static void GetClearIlluminatorMounts(Ship ship, Vector3 targetPos, List<string> dst)
+    {
+        dst.Clear();
+        if (ship == null || !GodotObject.IsInstanceValid(ship)) return;
+        string mp = ship.ModelPath ?? "";
+        bool isDdg = mp.Contains("ddg51", StringComparison.OrdinalIgnoreCase)
+            || (ship.Rig?.Mounts.ContainsKey("SPG62_Fwd") ?? false);
+        if (!isDdg) return;
+        var rules = CecRules.Load();
         for (int i = 0; i < DdgSpg62Mounts.Length; i++)
         {
             string m = DdgSpg62Mounts[i];
             if (!DamageSystem.IsUp(ship, m)) continue;
             if (rules.EnforceBlindArcs && IsMasked(ship, m, targetPos, out _)) continue;
-            clear++;
+            dst.Add(m);
         }
-        return Mathf.Min(maxIlluminators, clear);
     }
 }

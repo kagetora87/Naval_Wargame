@@ -135,6 +135,30 @@ public static class EmitterRegistry
                 }
             }
 
+            // 1b. Active SARH terminal fire-control illuminators (SPG-62 / Mk 95 / Type 054B X-Band ICWI)
+            foreach (var ch in FireControlChannels.AllTracked)
+            {
+                if (ch.Ship == null || !GodotObject.IsInstanceValid(ch.Ship) || ch.Ship.Sunk || !ch.Ship.IsInsideTree()) continue;
+                var allocs = ch.ActiveAllocations;
+                for (int ai = 0; ai < allocs.Count; ai++)
+                {
+                    var al = allocs[ai];
+                    if (!al.UsesIlluminator || al.IlluminatedTargetPos is not Vector3 tp) continue;
+                    float bearing = EmconRules.BearingDeg(ch.Ship.GlobalPosition, tp);
+                    _snapshot.Add(new ActiveEmitter(
+                        ch.Ship,
+                        ch.Ship.Side,
+                        ch.Ship.GlobalPosition,
+                        22f,
+                        EmitterBand.FireControlRadar,
+                        12f,
+                        36f,
+                        ch.IlluminatorEmitterId,
+                        bearing,
+                        12f));
+                }
+            }
+
             // 2. Airborne MH-60R APS-153 radars
             var helos = Helicopter.All;
             for (int i = 0; i < helos.Count; i++)

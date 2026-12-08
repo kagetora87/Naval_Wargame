@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="NavalGunSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/gun/NavalGunSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Mk 38 Mod 2 · 25 mm Autocannon"
+ProjectileFile = "res://weapons/parts/projectiles/round_25mm_he.tres"
+MountFile = "res://weapons/parts/mounts/mk38_mount.tres"
+MagazineFile = "res://weapons/parts/magazines/mk38_mag.tres"
+RoundsPerBurst = 8
+MaxRange = 2500.0
+MinRange = 60.0
+BoatFuze = 1
+ShipFuze = 1
+SmallBoatLength = 25.0
+ProximityDistance = 2.0
+FragmentConeAngle = 25.0
+FragmentReach = 6.0
+BurstsToDisableBoat = 4
+HolesPerBurst = 2
+MaxHolesPerBoat = 16
+ShipDamagePerHit = 0.02
+BlastSize = 0.06
+MuzzleFlashSize = 0.45
+MuzzleFlashTime = 0.06
+MuzzleSmoke = 0.12
+ShimmerPixels = 2.0
+ShimmerWidthHead = 0.25
+ShimmerWidthTail = 0.75
+ShimmerMinPixels = 1.0
+ShimmerLife = 0.18
+ShimmerFadeDistance = 1600.0

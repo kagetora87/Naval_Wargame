@@ -40,6 +40,43 @@ public partial class Mv22Aircraft : Aircraft
     public string Mv22SettingsPath = Mv22Settings.DefaultPath;
     public Mv22Settings Mv22SettingsOverride;
     public bool StartInHover;
+    /// <summary>When true, an external flight-deck controller (e.g. LHA-6) drives deck parking, taxi, warm-up, and elevator stowage.</summary>
+    public bool DeckControlled;
+    /// <summary>Hook for damaged aircraft repair routing into LHA-6 hangar bay.</summary>
+    public bool IsDamaged;
+    private float _deckRotorRpm01;
+
+    /// <summary>Places this MV-22B flush on an LHA-6 deck or elevator (wheels grounded via +2.45 m gear offset).</summary>
+    public void SetDeckPose(Ships.Ship hostShip, Vector3 modelLocalPos, float yawLocalRad, float rotorRpm01, float nacelleTilt01 = 0f)
+    {
+        DeckControlled = true;
+        _deckRotorRpm01 = Mathf.Clamp(rotorRpm01, 0f, 1f);
+        NacelleTilt01 = Mathf.Clamp(nacelleTilt01, 0f, 1f);
+        _gearDown01 = 1f;
+        Speed = 0f;
+        var host = (Node3D)hostShip?.Rig?.Model ?? hostShip;
+        if (host != null && IsInstanceValid(host) && host.IsInsideTree())
+        {
+            GlobalTransform = host.GlobalTransform * new Transform3D(new Basis(Vector3.Up, yawLocalRad), modelLocalPos);
+            HeadingDeg = Mathf.PosMod(hostShip.CurrentHeadingDeg - Mathf.RadToDeg(yawLocalRad), 360f);
+        }
+        ApplyOspreyRigPose();
+    }
+
+    /// <summary>Releases this MV-22B from LHA-6 deck control into vertical liftoff and tiltrotor cruise.</summary>
+    public void ReleaseFromDeckLaunch(float headingDeg)
+    {
+        DeckControlled = false;
+        _deckRotorRpm01 = 1f;
+        NacelleTilt01 = 0f;
+        _gearDown01 = 1f;
+        FlightMode = Mv22FlightMode.Cruise;
+        HeadingDeg = headingDeg;
+        GlobalPosition += Vector3.Up * 3.5f;
+        Speed = 14f;
+        AltitudeOverrideM = TiltrotorSettings.CruiseAltitude;
+        ApplyOspreyRigPose();
+    }
 
     public Mv22Settings TiltrotorSettings => Mv22SettingsOverride ?? (_mv22Settings ??= Mv22Settings.Load(Mv22SettingsPath));
     private Mv22Settings _mv22Settings;
@@ -263,6 +300,14 @@ public partial class Mv22Aircraft : Aircraft
 
     protected override bool StepCustomFlightKinematics(float dt)
     {
+        if (DeckControlled)
+        {
+            Speed = 0f;
+            _gearDown01 = 1f;
+            _rotorSpinRad = Mathf.Wrap(_rotorSpinRad + dt * _deckRotorRpm01 * 22f, 0f, Mathf.Tau);
+            ApplyOspreyRigPose();
+            return true;
+        }
         var ts = TiltrotorSettings;
         var s = Settings;
         float desiredHeading = HeadingDeg;

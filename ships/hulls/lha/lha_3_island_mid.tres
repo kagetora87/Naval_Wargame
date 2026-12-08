@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HullSectionSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullSectionSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "LHA-6 · 3 Island, Combat Systems & Sensors"
+From = 0.34
+To = 0.54
+HitPoints = 2800.0
+Armour = 2
+FloodCapacity = 1200.0
+Systems = PackedStringArray("Bridge", "CIWS_Fwd", "SPS48", "SPQ9B", "SPS49", "SLQ32", "Mk95_Fwd", "Link16")

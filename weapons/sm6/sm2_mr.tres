@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="Sm6Settings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/sm6/Sm6Settings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "SM-2MR Block IIIB (RIM-66M · SARH Area SAM)"
+ShortName = "SM-2MR"
+Variant = 0
+ModelPath = "res://assets/weapons/sm6/sm6.gltf"
+WarheadFile = "res://weapons/warheads/sm6_warhead.tres"
+SingleStage = true
+BoosterBurnTime = 5.5
+BoosterSepTime = 999.0
+PitchOverAltitude = 55.0
+BoosterAccel = 140.0
+MaxSpeed = 1150.0
+SustainerAccel = 70.0
+MaxG = 32.0
+MaxRange = 167000.0
+MinRange = 2000.0
+MaxAltitude = 24400.0
+SeekerProfile = 2
+EccmGrade = 0.65
+ActiveSeekerRange = 0.0
+PkAscm = 0.88
+PkAsbm = 0.20
+SalvoInterval = 1.0
+ProximityFuzeRadius = 22.0

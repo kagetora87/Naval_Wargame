@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MobilitySettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mobility/MobilitySettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "LHA-6 America-class · Handling"
+TopSpeed = 22.0
+Acceleration = 0.22
+Deceleration = 0.28
+TurnCircle = 950.0
+RudderTime = 12.0
+TurnSpeedLoss = 0.24
+SeaStatePenaltyFrom = 8
+SpeedLossPerSeaState = 0.08
+TurnCircleGrowthPerSeaState = 0.08
+MinSeaSpeedShare = 0.4

@@ -22,14 +22,19 @@ public partial class Sm6VlsLauncher : Node, IDefence
     public Ship Ship { get; set; }
     public Node World;
     public int CellCount = 24;
-    /// <summary>VLS cell empty prefix on the ship model (e.g. "VLS_Fwd_Cell_" on DDG-51, "VLS_Cell_" on Type 054B).</summary>
+    /// <summary>First 1-based cell index to bind (allows splitting one VLS bay across SM-6 / SM-2MR / ESSM).</summary>
+    public int CellStartIndex = 1;
+    /// <summary>VLS cell empty prefix on the ship model (e.g. "VLS_Fwd_Cell_" on DDG-51, "VLS_Cell_" on Type 054B, "ESSM_Fwd_Muzzle_" on LHA-6).</summary>
     public string CellPrefix = "VLS_Fwd_Cell_";
     /// <summary>Optional VLS lid prefix for rigged hinged lids (e.g. "VLS_Lid_" on Type 054B).</summary>
     public string LidPrefix = "";
+    /// <summary>Optional trainable box-launcher mount name on ModelRig (e.g. "ESSM_Fwd" / "ESSM_Aft" on LHA-6).</summary>
+    public string TrainableMount = "";
     public string SettingsPath = Sm6Settings.DefaultPath;
     public Sm6TargetMode TargetMode = Sm6TargetMode.AutoAllAir;
-    /// <summary>When true, uses semi-active radar homing (SPG-62 terminal illuminators) instead of autonomous ARH.</summary>
+    /// <summary>When true (or when Settings.SeekerProfile is SemiActiveRf), uses terminal SARH illuminators instead of autonomous ARH.</summary>
     public bool SarhMode;
+    public bool EffectiveSarhMode => SarhMode || Settings.SeekerProfile == Ew.SeekerType.SemiActiveRf;
 
     public string DefenceName => Settings.ShortName;
     public float MinRange => Settings.MinRange;
@@ -106,9 +111,10 @@ public partial class Sm6VlsLauncher : Node, IDefence
         if (!All.Contains(this)) All.Add(this);
         _rng.Randomize();
         var model = Ship?.Rig?.Model;
+        bool isBox = !string.IsNullOrEmpty(TrainableMount);
         if (model != null)
         {
-            for (int k = 1; k <= CellCount; k++)
+            for (int k = CellStartIndex; k < CellStartIndex + CellCount; k++)
             {
                 if (model.FindChild($"{CellPrefix}{k:00}", true, false) is Node3D mouth)
                 {
@@ -116,7 +122,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
                     var lid = !string.IsNullOrEmpty(coverName)
                         ? model.FindChild(coverName, true, false) as Node3D
                         : null;
-                    if (lid == null && DisplayServer.GetName() != "headless")
+                    if (lid == null && !isBox && DisplayServer.GetName() != "headless")
                         lid = AttachProceduralMk41Hatch(mouth);
                     _cells.Add(new VlsCell { Index = k, Mouth = mouth, Lid = lid, CoverName = coverName });
                 }
@@ -470,7 +476,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
 
                 _candidates.Add((tr, salvo, viaCec, cueSrc));
                 _waitingThreats.Add(th);
-                ch.EnqueueOrUpdate(th, th, tr.TimeToGo, SarhMode);
+                ch.EnqueueOrUpdate(th, th, tr.TimeToGo, EffectiveSarhMode);
             }
         }
 
@@ -505,11 +511,11 @@ public partial class Sm6VlsLauncher : Node, IDefence
         {
             var ps = _pendingSalvos[0];
             var th = ps.Track.Threat;
-            if (!ch.CanAllocateChannel(SarhMode, ps.Track.TimeToGo, ps.Track.Position, out _))
+            if (!ch.CanAllocateChannel(EffectiveSarhMode, ps.Track.TimeToGo, ps.Track.Position, out _))
             {
                 // Channels saturated: release uncommitted ripple reservation so connected escorts can help.
                 AddCommitted(Ship, th, -ps.RoundsRemaining);
-                ch.EnqueueOrUpdate(th, th, ps.Track.TimeToGo, SarhMode);
+                ch.EnqueueOrUpdate(th, th, ps.Track.TimeToGo, EffectiveSarhMode);
                 _pendingSalvos.RemoveAt(0);
                 return;
             }
@@ -521,7 +527,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
 
             var missile = FireCell(ps.Track, null);
             if (missile != null)
-                ch.TryAllocateOrQueue(missile, th, ps.Track.TimeToGo, SarhMode, out _, out _, ps.Track.Position);
+                ch.TryAllocateOrQueue(missile, th, ps.Track.TimeToGo, EffectiveSarhMode, out _, out _, ps.Track.Position);
             else
                 AddCommitted(Ship, th, -1);
         }
@@ -529,7 +535,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
         {
             var cand = _candidates[0];
             var th = cand.Track.Threat;
-            if (!ch.CanLaunchNow(SarhMode, cand.Track.TimeToGo, cand.Track.Position, out _))
+            if (!ch.CanLaunchNow(EffectiveSarhMode, cand.Track.TimeToGo, cand.Track.Position, out _))
                 return;
 
             ch.RemoveFromQueue(th);
@@ -540,7 +546,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
             var missile = FireCell(cand.Track, null);
             if (missile != null)
             {
-                ch.TryAllocateOrQueue(missile, th, cand.Track.TimeToGo, SarhMode, out _, out _, cand.Track.Position);
+                ch.TryAllocateOrQueue(missile, th, cand.Track.TimeToGo, EffectiveSarhMode, out _, out _, cand.Track.Position);
                 if (cand.Salvo > 1)
                 {
                     _pendingSalvos.Add(new PendingSalvo
@@ -670,7 +676,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
                 return null;
             }
             float tti = estPos.DistanceTo(Ship.GlobalPosition) / Mathf.Max(Settings.MaxSpeed, 500f);
-            if (!Channels.CanLaunchNow(SarhMode, tti, estPos, out string chReason))
+            if (!Channels.CanLaunchNow(EffectiveSarhMode, tti, estPos, out string chReason))
             {
                 GD.Print($"Sm6VlsLauncher: manual launch on {airTrack.Name} denied ({chReason})");
                 return null;
@@ -679,7 +685,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
             LastCueSource = cueSrc;
             var launched = FireCell(null, airTrack);
             if (launched != null)
-                Channels.TryAllocateOrQueue(launched, null, tti, SarhMode, out _, out _, estPos);
+                Channels.TryAllocateOrQueue(launched, null, tti, EffectiveSarhMode, out _, out _, estPos);
             return launched;
         }
         return FireCell(null, airTrack);
@@ -695,6 +701,30 @@ public partial class Sm6VlsLauncher : Node, IDefence
         cell.Fired = true;
         Ready--;
         Fired++;
+
+        bool isBox = !string.IsNullOrEmpty(TrainableMount);
+        Vector3? boxLaunchDir = null;
+        if (isBox && Ship?.Rig != null)
+        {
+            Vector3? aimPos = threatTrack != null && threatTrack.Alive
+                ? threatTrack.Position
+                : (airTrack != null ? TrackFiles.EstimateNow(airTrack) with { Y = 120f } : null);
+            if (aimPos is Vector3 ap)
+            {
+                Vector3 local = Ship.GlobalBasis.Inverse() * (ap - Ship.GlobalPosition);
+                float train = Mathf.Atan2(local.X, -local.Z);
+                float horiz = Mathf.Max(Mathf.Sqrt(local.X * local.X + local.Z * local.Z), 1f);
+                float elev = Mathf.Clamp(Mathf.Atan2(local.Y - 18f, horiz), Mathf.DegToRad(8f), Mathf.DegToRad(62f));
+                Ship.Rig.SetMount(TrainableMount, train, elev, false);
+                Vector3 worldAim = (ap - (cell.Mouth?.GlobalPosition ?? Ship.GlobalPosition)).Normalized();
+                boxLaunchDir = (worldAim with { Y = Mathf.Clamp(worldAim.Y, 0.16f, 0.85f) }).Normalized();
+            }
+            else
+            {
+                boxLaunchDir = (Ship.Forward + Vector3.Up * 0.45f).Normalized();
+            }
+        }
+
         if (!string.IsNullOrEmpty(cell.CoverName) && (Ship?.Rig == null || !Ship.Rig.SetCover(cell.CoverName, 1f)))
         {
             if (cell.Lid != null && IsInstanceValid(cell.Lid))
@@ -710,18 +740,44 @@ public partial class Sm6VlsLauncher : Node, IDefence
             ? cell.Mouth.GlobalPosition
             : Ship.GlobalPosition + Ship.Forward * 38f + Vector3.Up * 7f;
 
-        SpawnMk41VlsLaunchFx(mouthPos);
+        if (boxLaunchDir.HasValue)
+            SpawnBoxSamLaunchFx(mouthPos, boxLaunchDir.Value);
+        else
+            SpawnMk41VlsLaunchFx(mouthPos);
 
         string tag = (Settings.ShortName ?? "SM6").Replace(" ", "_");
         var m = new Sm6Missile { Name = $"{tag}_{Ship.Name}_{cell.Index:00}" };
         float pk = threatTrack != null ? Pk(threatTrack) : Settings.PkAscm;
         // Initialize BEFORE AddChild so _Ready() has the real cell position, ThreatTrack, Settings & azimuth!
-        m.Initialize(mouthPos, Ship, Settings, threatTrack, airTrack, pk, this, _rng.Randf(), SarhMode);
+        m.Initialize(mouthPos, Ship, Settings, threatTrack, airTrack, pk, this, _rng.Randf(), EffectiveSarhMode, boxLaunchDir);
         Node world = World ?? Ship.GetParent();
         world?.AddChild(m);
-        m.GlobalPosition = mouthPos - Vector3.Up * 3.2f;
+        m.GlobalPosition = boxLaunchDir.HasValue ? mouthPos - boxLaunchDir.Value * 1.4f : mouthPos - Vector3.Up * 3.2f;
         Launched?.Invoke(m);
         return m;
+    }
+
+    private void SpawnBoxSamLaunchFx(Vector3 mouthPos, Vector3 launchDir)
+    {
+        if (DisplayServer.GetName() == "headless") return;
+        Node world = World ?? Ship?.GetParent() ?? this;
+        // Tube muzzle flash + forward smoke puff + rear Mk 29 backblast plume!
+        F.Burst(world, new F.Spec
+        {
+            Amount = 14, LifeMin = 0.6f, LifeMax = 1.4f, EmitBox = new Vector3(0.25f, 0.25f, 0.25f),
+            Direction = launchDir, Spread = 38f, SpeedMin = 6f, SpeedMax = 18f,
+            Tau = 0.55f, Wind = F.WindVelocity(0.8f), SizeStart = 0.7f, SizeEnd = 3.2f, Opacity = 0.85f,
+            ColorStart = new Color(0.96f, 0.94f, 0.88f), ColorEnd = new Color(0.82f, 0.83f, 0.85f),
+            Emission = 4.2f, EmissionDecay = 0.22f, EmissionColor = new Color(1f, 0.62f, 0.22f), VisibleRadius = 600f,
+        }, mouthPos);
+        F.Burst(world, new F.Spec
+        {
+            Amount = 18, LifeMin = 1.6f, LifeMax = 3.4f, EmitBox = new Vector3(0.35f, 0.35f, 0.35f),
+            Direction = -launchDir, Spread = 42f, SpeedMin = 8f, SpeedMax = 22f,
+            Tau = 0.65f, Wind = F.WindVelocity(0.8f), SizeStart = 1.0f, SizeEnd = 4.8f, Opacity = 0.88f,
+            ColorStart = new Color(0.90f, 0.88f, 0.84f), ColorEnd = new Color(0.76f, 0.78f, 0.80f),
+            Emission = 3.0f, EmissionDecay = 0.18f, EmissionColor = new Color(1f, 0.52f, 0.18f), VisibleRadius = 650f,
+        }, mouthPos - launchDir * 3.6f);
     }
 
     private static StandardMaterial3D _mk41HatchMat, _mk41ThroatMat;

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_exl0j")
 DisplayName = "CEC / NIFC-CA · Fire-Control & Channels"
-EnforceHorizonAndChannels = false
+EnforceHorizonAndChannels = true
 CecMinLinkShare = 0.5
 DefaultShipRadarHeightM = 20.0
 DatalinkJamResistance = 0.2

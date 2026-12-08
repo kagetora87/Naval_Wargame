@@ -112,7 +112,8 @@ public partial class PointDefenceLauncher : Node, IDefence
         _muzzle = model.FindChild($"{Mount}_Muzzle", true, false) as Node3D;
         for (int k = 1; k <= 64; k++)
         {
-            if (Find(model, $"{Mount}_", k) is not Node3D mouth) break;
+            var mouth = Find(model, $"{Mount}_", k) ?? Find(model, $"{Mount}_Muzzle_", k);
+            if (mouth == null) break;
             var round = Find(model, $"{Mount}_Round_", k);
             var cover = Find(model, $"{Mount}_Cover_", k);
             Cells.Add(new Cell { Index = k, Mouth = mouth, Round = round, Cover = cover, CoverRest = cover?.Basis ?? Basis.Identity });

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HullSectionSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullSectionSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "LHA-6 · 5 Aft High-Bay Hangar & Stbd Elevator"
+From = 0.72
+To = 0.88
+HitPoints = 2400.0
+Armour = 1
+FloodCapacity = 1100.0
+Systems = PackedStringArray("Shaft_P", "Shaft_S", "Elevator_S", "Mk95_Aft", "MG_6")

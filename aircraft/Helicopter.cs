@@ -263,6 +263,46 @@ public partial class Helicopter : Node3D
         _vel = Vector3.Zero;
     }
 
+    /// <summary>When true, an external flight-deck controller (e.g. LHA-6) drives deck parking, taxi, warm-up, and elevator stowage.</summary>
+    public bool ExternalDeckControlled;
+    /// <summary>Hook for damaged aircraft repair routing into LHA-6 hangar bay.</summary>
+    public bool IsDamaged;
+
+    /// <summary>Places this MH-60R flush on an external ship flight deck or elevator with exact local pose, fold, and RPM.</summary>
+    public void SetExternalDeckPose(Vector3 modelLocalPos, float yawLocalRad, float fold01, float rotorRpm01)
+    {
+        ExternalDeckControlled = true;
+        State = HeloState.InHangar;
+        _deckLocalPos = modelLocalPos;
+        Fold01 = Mathf.Clamp(fold01, 0f, 1f);
+        RotorRpm01 = Mathf.Clamp(rotorRpm01, 0f, 1f);
+        Speed = 0f;
+        _vel = Vector3.Zero;
+        var host = HostModelNode;
+        if (host != null && IsInstanceValid(host) && host.IsInsideTree())
+        {
+            GlobalTransform = host.GlobalTransform * new Transform3D(new Basis(Vector3.Up, yawLocalRad), _deckLocalPos);
+            HeadingDeg = HostShip != null && IsInstanceValid(HostShip)
+                ? Mathf.PosMod(HostShip.CurrentHeadingDeg - Mathf.RadToDeg(yawLocalRad), 360f)
+                : HeadingDeg;
+        }
+        ApplyArticulation(0f);
+    }
+
+    /// <summary>Releases this MH-60R from external deck control directly into airborne liftoff from its current launch spot.</summary>
+    public void ReleaseFromExternalDeckLaunch()
+    {
+        ExternalDeckControlled = false;
+        Fold01 = 0f;
+        RotorRpm01 = 1f;
+        DetachToWorld();
+        State = HeloState.Airborne;
+        OrderedAltitude = Mathf.Max(OrderedAltitude, 120f);
+        GlobalPosition += Vector3.Up * 3.0f;
+        Speed = 12f;
+        ApplyArticulation(0f);
+    }
+
     private void SyncTransformToHostDeck()
     {
         var host = HostModelNode;
@@ -769,6 +809,12 @@ public partial class Helicopter : Node3D
     {
         float dt = (float)delta;
         if (State == HeloState.Crashed) return;
+        if (ExternalDeckControlled)
+        {
+            ApplyArticulation(dt);
+            UpdateRotorAudio();
+            return;
+        }
 
         // Execute pending Mk 54 torpedo attack run: maneuver to optimal release standoff & heading, then drop
         if (State == HeloState.Airborne && PendingMk54Track != null)

@@ -72,6 +72,22 @@ public partial class NulkaLauncher : Node, IDefence
     {
         if (Ship == null) return;
         Node3D attachParent = (Node3D)Ship.Rig?.Model ?? Ship;
+
+        // First check if the ship model already carries built-in Mk 53 Nulka muzzles (e.g. LHA-6 Nulka_P_Muzzle_1..4 / Nulka_S_Muzzle_1..4)
+        bool foundBuiltIn = false;
+        foreach (var (prefix, mountName, stbd) in new[] { ("Nulka_P_Muzzle_", "Mk53_Port", false), ("Nulka_S_Muzzle_", "Mk53_Stbd", true) })
+        {
+            for (int k = 1; k <= 4; k++)
+            {
+                if (attachParent.FindChild($"{prefix}{k}", true, false) is Node3D sp)
+                {
+                    Tubes.Add(new Tube { MountName = mountName, Index = k, SpawnNode = sp, Starboard = stbd });
+                    foundBuiltIn = true;
+                }
+            }
+        }
+        if (foundBuiltIn) return;
+
         var s = Settings;
         PackedScene launcherScene = DisplayServer.GetName() != "headless"
             && !string.IsNullOrEmpty(s.LauncherModelPath)

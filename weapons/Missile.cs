@@ -200,6 +200,8 @@ public partial class Missile : Node3D
 
     // model
     private Node3D _model, _wingL, _wingR, _booster, _exB, _exS;
+    private readonly List<(Node3D Node, Quaternion RestRot, Vector3 FoldAxis)> _tailFins = new();
+    private float _wingRestYL = 0.15f;
     private readonly System.Collections.Generic.List<MeshInstance3D> _farMeshes = new();
     private AudioStreamPlayer3D _flightSfx;
     /// <summary>Far LOD never drawn narrower than this angle (rad, ~2.5 px at 1080p): a 0.66 m body is under a
@@ -262,13 +264,30 @@ public partial class Missile : Node3D
             AddChild(_model);
             _wingL = (_model.FindChild("NSM_Wing_L", true, false) ?? _model.FindChild("Wing_L", true, false)) as Node3D;
             _wingR = (_model.FindChild("NSM_Wing_R", true, false) ?? _model.FindChild("Wing_R", true, false)) as Node3D;
-            _booster = _model.FindChild("NSM_Booster", true, false) as Node3D;
+            _booster = (_model.FindChild("NSM_Booster", true, false)
+                ?? _model.FindChild("YJ18_Booster", true, false)
+                ?? _model.FindChild("Booster", true, false)) as Node3D;
             _exB = _model.FindChild("Exhaust_Booster", true, false) as Node3D;
             _exS = _model.FindChild("Exhaust_Sustainer", true, false) as Node3D;
             if (_exB == null) { _exB = new Node3D { Name = "Exhaust_Booster", Position = new Vector3(0f, 0f, 2.75f) }; _model.AddChild(_exB); }
             if (_exS == null) { _exS = new Node3D { Name = "Exhaust_Sustainer", Position = new Vector3(0f, 0f, 2.75f) }; _model.AddChild(_exS); }
             _wingRestL = _wingL?.Quaternion ?? Quaternion.Identity;
             _wingRestR = _wingR?.Quaternion ?? Quaternion.Identity;
+            if (_wingL != null) _wingRestYL = _wingL.Position.Y;
+            _tailFins.Clear();
+            // Optional folding cruciform tail fins (e.g. YJ-18 Fin_1..4: fold flat forward/aft in tube, snap out on deploy)
+            for (int fi = 1; fi <= 4; fi++)
+            {
+                if ((_model.FindChild($"Fin_{fi}", true, false) ?? _model.FindChild($"TailFin_{fi}", true, false)) is Node3D fin)
+                {
+                    // Hinge axis is tangent to the missile body circumference at the fin root (so +82 deg folds fin flush forward along fuselage!)
+                    Vector3 radial = new Vector3(fin.Position.X, fin.Position.Y, 0f);
+                    Vector3 foldAxis = radial.LengthSquared() > 1e-5f
+                        ? radial.Normalized().Cross(Vector3.Forward).Normalized()
+                        : Vector3.Right;
+                    _tailFins.Add((fin, fin.Quaternion, foldAxis));
+                }
+            }
             SetWings(0f);
             foreach (Node n in _model.FindChildren("*", "MeshInstance3D", true, false))
             {
@@ -396,13 +415,17 @@ public partial class Missile : Node3D
 
     private void SetWings(float deploy01)
     {
-        if (_wingL == null || _wingR == null) return;
-        // Wings fold aft over the top of the body (about the hinge's vertical axis); the left one rides 2.5 cm higher.
         float k = 1f - Mathf.SmoothStep(0f, 1f, deploy01);
         float over = deploy01 > 0.85f ? Mathf.Sin((deploy01 - 0.85f) / 0.15f * Mathf.Pi) * 0.06f : 0f;   // small overshoot settle
-        _wingR.Quaternion = new Quaternion(Vector3.Up, -Mathf.Pi * 0.5f * k + over) * _wingRestR;
-        _wingL.Quaternion = new Quaternion(Vector3.Up, Mathf.Pi * 0.5f * k - over) * _wingRestL;
-        _wingL.Position = new Vector3(_wingL.Position.X, 0.15f + 0.025f * k, _wingL.Position.Z);
+        if (_wingL != null && _wingR != null)
+        {
+            // Wings fold aft over the top of the body (about the hinge's vertical axis); the left one rides 2.5 cm higher.
+            _wingR.Quaternion = new Quaternion(Vector3.Up, -Mathf.Pi * 0.5f * k + over) * _wingRestR;
+            _wingL.Quaternion = new Quaternion(Vector3.Up, Mathf.Pi * 0.5f * k - over) * _wingRestL;
+            _wingL.Position = new Vector3(_wingL.Position.X, _wingRestYL + 0.025f * k, _wingL.Position.Z);
+        }
+        foreach (var (fin, rest, axis) in _tailFins)
+            fin.Quaternion = new Quaternion(axis, Mathf.DegToRad(82f) * k) * rest;
     }
 
     private Vector3 DirOf(float psi, float gamma) =>

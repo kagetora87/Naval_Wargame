@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using NavalWargame.Sensors.Emcon;
 using NavalWargame.Sensors.Link;
 using NavalWargame.Ships;
 using NavalWargame.Weapons.Sm6;
@@ -17,11 +18,13 @@ public sealed class ChannelAllocation
     public bool ActiveSeekerOn { get; set; }
     public bool InTerminalSarh { get; set; }
     public bool Released { get; set; }
+    public Vector3? IlluminatedTargetPos { get; set; }
+    public string AssignedMount { get; set; }
 
     /// <summary>True while consuming one midcourse Aegis uplink channel.</summary>
     public bool UsesUplink => !Released && !ActiveSeekerOn && !InTerminalSarh;
 
-    /// <summary>True while consuming one terminal SPG-62 CW illuminator channel.</summary>
+    /// <summary>True while consuming one terminal CW illuminator channel.</summary>
     public bool UsesIlluminator => !Released && SarhMode && InTerminalSarh;
 }
 
@@ -97,20 +100,67 @@ public sealed class FireControlChannels
     private static bool IsDdgShip(Ship ship)
     {
         if (ship == null || !GodotObject.IsInstanceValid(ship)) return true;
+        if (IsType054bShip(ship) || IsLhaShip(ship)) return false;
         if (!string.IsNullOrEmpty(ship.ModelPath) && ship.ModelPath.Contains("ddg51", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (ship.Rig?.Mounts.ContainsKey("SPG62_Fwd") ?? false)
             return true;
         foreach (Node ch in ship.GetChildren())
             if (ch is Sm6VlsLauncher) return true;
         return false;
     }
 
+    private static bool IsType054bShip(Ship ship) =>
+        ship != null && GodotObject.IsInstanceValid(ship) && !string.IsNullOrEmpty(ship.ModelPath)
+        && ship.ModelPath.Contains("type054b", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsLhaShip(Ship ship) =>
+        ship != null && GodotObject.IsInstanceValid(ship) && !string.IsNullOrEmpty(ship.ModelPath)
+        && ship.ModelPath.Contains("lha", StringComparison.OrdinalIgnoreCase);
+
     private bool IsDdg => Ship != null && GodotObject.IsInstanceValid(Ship) ? IsDdgShip(Ship) : _assumeDdgDefaults;
 
-    public int EffectiveMaxTerminalIlluminators =>
-        MaxTerminalIlluminatorsOverride ?? (IsDdg ? CecRules.Load().DdgMaxTerminalIlluminators : CecRules.Load().DefaultMaxTerminalIlluminators);
+    /// <summary>Identifier emitted into ESM/RWR when this ship illuminates a target.</summary>
+    public string IlluminatorEmitterId
+    {
+        get
+        {
+            if (IsType054bShip(Ship)) return "Type 054B X-Band ICWI";
+            if (IsLhaShip(Ship)) return "Mk 95 Illuminator";
+            if (IsDdg) return "AN/SPG-62";
+            return "Fire-Control Illuminator";
+        }
+    }
 
-    public int EffectiveMaxActiveUplinks =>
-        MaxActiveUplinksOverride ?? (IsDdg ? CecRules.Load().DdgMaxActiveUplinks : CecRules.Load().DefaultMaxActiveUplinks);
+    public int EffectiveMaxTerminalIlluminators
+    {
+        get
+        {
+            if (MaxTerminalIlluminatorsOverride.HasValue) return MaxTerminalIlluminatorsOverride.Value;
+            if (IsType054bShip(Ship)) return 4;
+            if (IsLhaShip(Ship)) return 2;
+            if (IsDdg) return CecRules.Load().DdgMaxTerminalIlluminators;
+            return CecRules.Load().DefaultMaxTerminalIlluminators;
+        }
+    }
+
+    public int EffectiveMaxActiveUplinks
+    {
+        get
+        {
+            if (MaxActiveUplinksOverride.HasValue) return MaxActiveUplinksOverride.Value;
+            if (IsType054bShip(Ship)) return 8;
+            if (IsLhaShip(Ship)) return 6;
+            if (IsDdg) return CecRules.Load().DdgMaxActiveUplinks;
+            return CecRules.Load().DefaultMaxActiveUplinks;
+        }
+    }
+
+    /// <summary>Enumerates every currently tracked ship channel table (for ESM/RWR illuminator spikes).</summary>
+    public static IEnumerable<FireControlChannels> AllTracked => _byShip.Values;
+
+    /// <summary>Read-only view of active channel allocations on this ship.</summary>
+    public IReadOnlyList<ChannelAllocation> ActiveAllocations => _active;
 
     public float EffectiveVlsRippleIntervalSec =>
         VlsRippleIntervalSecOverride ?? CecRules.Load().VlsRippleIntervalSec;
@@ -326,15 +376,70 @@ public sealed class FireControlChannels
     }
 
     /// <summary>
+    /// Live in-flight check for a SARH missile entering or inside its terminal illumination window.
+    /// Ensures the launching ship is alive, allowed to emit fire-control radar under EMCON, and has an
+    /// unmasked, undamaged illuminator available to paint <paramref name="targetPos"/>.
+    /// </summary>
+    public bool EnsureTerminalIllumination(object key, Vector3 targetPos)
+    {
+        if (Ship == null || !GodotObject.IsInstanceValid(Ship) || Ship.Sunk) return false;
+        var emcon = EmconController.Resolve(Ship);
+        if (emcon != null && emcon.EffectiveState is EmconState.Alpha or EmconState.Bravo)
+            return false; // Ship fire-control illuminators are silenced under EMCON Alpha/Bravo
+
+        int availIllum = AvailableIlluminatorsFor(targetPos);
+        if (availIllum <= 0) return false;
+
+        ChannelAllocation alloc = null;
+        for (int i = 0; i < _active.Count; i++)
+        {
+            if (Equals(_active[i].Key, key) && !_active[i].Released)
+            {
+                alloc = _active[i];
+                break;
+            }
+        }
+        if (alloc == null) return false;
+
+        if (!alloc.InTerminalSarh)
+        {
+            if (ActiveIlluminators >= availIllum) return false;
+            alloc.InTerminalSarh = true;
+        }
+        else if (ActiveIlluminators > availIllum)
+        {
+            alloc.InTerminalSarh = false;
+            alloc.IlluminatedTargetPos = null;
+            alloc.AssignedMount = null;
+            return false;
+        }
+
+        alloc.IlluminatedTargetPos = targetPos;
+        return true;
+    }
+
+    private readonly List<string> _tmpMounts = new();
+    private readonly HashSet<string> _usedMounts = new();
+
+    /// <summary>
     /// Advances VLS ripple cooldown, syncs live <see cref="Sm6Missile"/> active-seeker / terminal-SARH transitions,
-    /// and prunes completed or destroyed missiles.
+    /// slews physical SPG-62 dishes onto illuminated targets, and prunes completed or destroyed missiles.
     /// </summary>
     public void Step(float dt)
     {
         if (dt > 0f && RippleCooldownRemaining > 0f)
             RippleCooldownRemaining = Mathf.Max(0f, RippleCooldownRemaining - dt);
 
+        bool shipCanEmit = Ship != null && GodotObject.IsInstanceValid(Ship) && !Ship.Sunk;
+        if (shipCanEmit)
+        {
+            var emcon = EmconController.Resolve(Ship);
+            if (emcon != null && emcon.EffectiveState is EmconState.Alpha or EmconState.Bravo)
+                shipCanEmit = false;
+        }
+
         float illumWin = EffectiveTerminalIllumSeconds;
+        _usedMounts.Clear();
         for (int i = _active.Count - 1; i >= 0; i--)
         {
             var a = _active[i];
@@ -351,15 +456,64 @@ public sealed class FireControlChannels
                 if (!a.SarhMode && sm.ActiveSeekerOn)
                     a.ActiveSeekerOn = true;
 
-                if (a.Threat != null && a.Threat.ThreatAlive)
+                Vector3? tPos = a.Threat != null && a.Threat.ThreatAlive
+                    ? a.Threat.ThreatPosition
+                    : (sm.DirectTarget != null && GodotObject.IsInstanceValid(sm.DirectTarget) ? sm.DirectTarget.GlobalPosition : null);
+
+                if (tPos is Vector3 tp)
                 {
-                    float tti = EstimateInterceptTti(sm.GlobalPosition, sm.Speed, a.Threat);
+                    float dist = sm.GlobalPosition.DistanceTo(tp);
+                    float tti = a.Threat != null && a.Threat.ThreatAlive
+                        ? EstimateInterceptTti(sm.GlobalPosition, sm.Speed, a.Threat)
+                        : dist / Mathf.Max(sm.Speed, 200f);
                     a.TimeToImpact = tti;
-                    if (a.SarhMode && !a.InTerminalSarh && tti <= illumWin)
+                    if (a.SarhMode && tti <= illumWin)
                     {
-                        int availIllum = AvailableIlluminatorsFor(a.Threat.ThreatPosition);
-                        if (ActiveIlluminators < availIllum)
-                            a.InTerminalSarh = true;
+                        if (!shipCanEmit)
+                        {
+                            a.InTerminalSarh = false;
+                            a.IlluminatedTargetPos = null;
+                            a.AssignedMount = null;
+                        }
+                        else
+                        {
+                            int availIllum = AvailableIlluminatorsFor(tp);
+                            if (availIllum <= 0)
+                            {
+                                a.InTerminalSarh = false;
+                                a.IlluminatedTargetPos = null;
+                                a.AssignedMount = null;
+                            }
+                            else if (!a.InTerminalSarh && ActiveIlluminators < availIllum)
+                            {
+                                a.InTerminalSarh = true;
+                            }
+                            if (a.InTerminalSarh)
+                                a.IlluminatedTargetPos = tp;
+                        }
+                    }
+                    // Physically slew a clear SPG-62 dish toward the illuminated target on DDG-51
+                    if (a.UsesIlluminator && Ship?.Rig != null && a.IlluminatedTargetPos is Vector3 itp)
+                    {
+                        BlindArcs.GetClearIlluminatorMounts(Ship, itp, _tmpMounts);
+                        string chosen = null;
+                        if (!string.IsNullOrEmpty(a.AssignedMount) && _tmpMounts.Contains(a.AssignedMount) && !_usedMounts.Contains(a.AssignedMount))
+                            chosen = a.AssignedMount;
+                        else
+                        {
+                            for (int mi = 0; mi < _tmpMounts.Count; mi++)
+                                if (!_usedMounts.Contains(_tmpMounts[mi])) { chosen = _tmpMounts[mi]; break; }
+                        }
+                        a.AssignedMount = chosen;
+                        if (!string.IsNullOrEmpty(chosen))
+                        {
+                            _usedMounts.Add(chosen);
+                            Vector3 local = Ship.GlobalBasis.Inverse() * (itp - Ship.GlobalPosition);
+                            float train = Mathf.Atan2(local.X, -local.Z);
+                            float horiz = Mathf.Max(Mathf.Sqrt(local.X * local.X + local.Z * local.Z), 1f);
+                            float elev = Mathf.Atan2(local.Y - 18f, horiz);
+                            Ship.Rig.SetMount(chosen, train, elev, false);
+                        }
                     }
                 }
             }
