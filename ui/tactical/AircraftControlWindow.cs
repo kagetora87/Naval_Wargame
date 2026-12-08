@@ -49,7 +49,7 @@ public partial class AircraftControlWindow : PanelContainer
         OffsetTop = -WinHeight * 0.5f;
         OffsetBottom = WinHeight * 0.5f;
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBgDeep, 6, 10));
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 3, 10));
 
         var root = new VBoxContainer();
         root.AddThemeConstantOverride("separation", 6);

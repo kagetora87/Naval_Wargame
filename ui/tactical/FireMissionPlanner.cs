@@ -76,7 +76,7 @@ public partial class FireMissionPlanner : PanelContainer
         OffsetLeft = -PlannerWidth * 0.5f;
         OffsetRight = PlannerWidth * 0.5f;
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", S.PanelBox(S.Hostile, S.PanelBg, 5, 10));
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBg, 3, 10));
 
         var root = new VBoxContainer();
         root.AddThemeConstantOverride("separation", 5);

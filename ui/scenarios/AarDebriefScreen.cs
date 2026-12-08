@@ -83,7 +83,7 @@ public partial class AarDebriefScreen : Control
 
         var frame = new PanelContainer
         {
-            CustomMinimumSize = new Vector2(1240, 780),
+            CustomMinimumSize = new Vector2(1180, 720),
             MouseFilter = MouseFilterEnum.Stop,
         };
         frame.AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 4, 18));

@@ -26,6 +26,7 @@ public partial class MainMenuOverlay : CanvasLayer
         public bool VSync { get; set; } = true;
         public int MsaaIndex { get; set; } = 1; // 0=Off, 1=2x, 2=4x
         public float RenderScale { get; set; } = 1.0f;
+        public float UiScale { get; set; } = 1.15f;
         public bool TreesEnabled { get; set; } = true;
         public float MasterVolume { get; set; } = 0.85f;
         public float MusicVolume { get; set; } = 0.70f;
@@ -51,6 +52,7 @@ public partial class MainMenuOverlay : CanvasLayer
     private VBoxContainer _subBody;
     private PanelContainer _exitConfirmModal;
     private int _activeSettingsTab;
+    private int _appliedDisplayMode = -1;
     private SpinBox _customSeedSpin;
 
     public override void _Ready()
@@ -87,14 +89,14 @@ public partial class MainMenuOverlay : CanvasLayer
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
 
-        // Left-side dark atmospheric gradient blending into the live 3D archipelago
+        // Left-side dark atmospheric gradient extending cleanly past the menu buttons before feathering into the 3D world
         var grad = new Gradient();
-        grad.Offsets = new[] { 0.0f, 0.56f, 0.82f, 1.0f };
+        grad.Offsets = new[] { 0.0f, 0.62f, 0.84f, 1.0f };
         grad.Colors = new[]
         {
             new Color(S.DeepOcean.R, S.DeepOcean.G, S.DeepOcean.B, 0.96f),
-            new Color(S.DeepOcean.R, S.DeepOcean.G, S.DeepOcean.B, 0.88f),
-            new Color(S.DeepOcean.R, S.DeepOcean.G, S.DeepOcean.B, 0.42f),
+            new Color(S.DeepOcean.R, S.DeepOcean.G, S.DeepOcean.B, 0.92f),
+            new Color(S.DeepOcean.R, S.DeepOcean.G, S.DeepOcean.B, 0.44f),
             new Color(S.DeepOcean.R, S.DeepOcean.G, S.DeepOcean.B, 0.00f),
         };
         var gradTex = new GradientTexture2D
@@ -115,7 +117,7 @@ public partial class MainMenuOverlay : CanvasLayer
         };
         leftBackdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.LeftWide);
         leftBackdrop.OffsetLeft = 0;
-        leftBackdrop.OffsetRight = 620;
+        leftBackdrop.OffsetRight = 760;
         leftBackdrop.OffsetTop = 0;
         leftBackdrop.OffsetBottom = 0;
         _root.AddChild(leftBackdrop);
@@ -138,11 +140,11 @@ public partial class MainMenuOverlay : CanvasLayer
         col.AddThemeConstantOverride("separation", 10);
         leftColWrap.AddChild(col);
 
-        // CWC Brand Lockup (4-node Composite Command emblem + geometric CWC wordmark + subtitle)
-        col.AddChild(Tactical.CwcBrandAssets.CreateLogoLockup(stacked: false, showSubtitle: true));
-        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
-        col.AddChild(S.MakeDivider());
+        // Stacked CWC Brand Lockup (emblem on top, geometric CWC wordmark, full title, divider, subtitle)
+        col.AddChild(Tactical.CwcBrandAssets.CreateLogoLockup(stacked: true, showSubtitle: true));
         col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
+        col.AddChild(S.MakeDivider());
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
 
         // Primary Menu Navigation
         AddMenuButton(col, "NEW GAME", active: true, OpenNewGamePanel);
@@ -641,6 +643,30 @@ public partial class MainMenuOverlay : CanvasLayer
         scaleOpt.ItemSelected += idx => { Settings.RenderScale = idx == 0 ? 0.75f : 1.0f; ApplyAndSaveSettings(); };
         AddSettingRow("3D Render Scale", scaleOpt);
 
+        // UI Scale (85% - 130%, default 115%)
+        var uiScaleRow = new HBoxContainer();
+        uiScaleRow.AddThemeConstantOverride("separation", 10);
+        var uiScaleVal = S.MakeMonoLabel($"{Mathf.RoundToInt(Mathf.Clamp(Settings.UiScale, 0.85f, 1.30f) * 100f)}%", 12, S.CommandCyan, medium: true);
+        uiScaleVal.CustomMinimumSize = new Vector2(48, 0);
+        uiScaleVal.HorizontalAlignment = HorizontalAlignment.Right;
+        var uiScaleSlider = new HSlider
+        {
+            MinValue = 0.85,
+            MaxValue = 1.30,
+            Step = 0.05,
+            Value = Mathf.Clamp(Settings.UiScale, 0.85f, 1.30f),
+            CustomMinimumSize = new Vector2(180, 26),
+        };
+        uiScaleSlider.ValueChanged += v =>
+        {
+            Settings.UiScale = Mathf.Clamp((float)v, 0.85f, 1.30f);
+            uiScaleVal.Text = $"{Mathf.RoundToInt(Settings.UiScale * 100f)}%";
+            ApplyAndSaveSettings();
+        };
+        uiScaleRow.AddChild(uiScaleSlider);
+        uiScaleRow.AddChild(uiScaleVal);
+        AddSettingRow("UI Scale (HUD & Text)", uiScaleRow);
+
         // Island Vegetation
         var treeChk = new CheckButton { ButtonPressed = Settings.TreesEnabled, Text = Settings.TreesEnabled ? "ENABLED" : "DISABLED" };
         treeChk.Toggled += on => { Settings.TreesEnabled = on; treeChk.Text = on ? "ENABLED" : "DISABLED"; ApplyAndSaveSettings(); };
@@ -737,6 +763,39 @@ public partial class MainMenuOverlay : CanvasLayer
         _subBody.AddChild(S.MakeDivider());
     }
 
+    public static void ApplyUiScale(SceneTree tree, float scale)
+    {
+        if (tree?.Root == null) return;
+        bool headless = string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase);
+        if (headless) return;
+
+        float clamped = Mathf.Clamp(scale, 0.85f, 1.30f);
+        if (Mathf.IsEqualApprox(tree.Root.ContentScaleFactor, clamped)) return;
+
+        // Preserve the OS window size and position when scaling UI in Windowed mode so the window never shrinks
+        var mode = DisplayServer.WindowGetMode();
+        Vector2I prevSize = DisplayServer.WindowGetSize();
+        Vector2I prevPos = DisplayServer.WindowGetPosition();
+
+        tree.Root.ContentScaleFactor = clamped;
+
+        if (mode == DisplayServer.WindowMode.Windowed && prevSize.X > 0 && prevSize.Y > 0)
+        {
+            void RestoreWindowRect()
+            {
+                if (DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Windowed) return;
+                if (DisplayServer.WindowGetSize() != prevSize)
+                    DisplayServer.WindowSetSize(prevSize);
+                if (DisplayServer.WindowGetPosition() != prevPos)
+                    DisplayServer.WindowSetPosition(prevPos);
+            }
+            RestoreWindowRect();
+            Callable.From(RestoreWindowRect).CallDeferred();
+        }
+    }
+
+    public void ApplyAndSaveExternalSettings() => ApplyAndSaveSettings();
+
     private void ApplyAndSaveSettings()
     {
         ApplySettingsLive();
@@ -748,13 +807,21 @@ public partial class MainMenuOverlay : CanvasLayer
         bool headless = string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase);
         if (!headless)
         {
-            var winMode = Settings.DisplayMode switch
+            if (_appliedDisplayMode != Settings.DisplayMode)
             {
-                1 => DisplayServer.WindowMode.Fullscreen,
-                2 => DisplayServer.WindowMode.ExclusiveFullscreen,
-                _ => DisplayServer.WindowMode.Windowed,
-            };
-            DisplayServer.WindowSetMode(winMode);
+                var currentMode = DisplayServer.WindowGetMode();
+                var winMode = Settings.DisplayMode switch
+                {
+                    1 => DisplayServer.WindowMode.Fullscreen,
+                    2 => DisplayServer.WindowMode.ExclusiveFullscreen,
+                    _ => DisplayServer.WindowMode.Windowed,
+                };
+                // Don't un-maximize a user-maximized window when DisplayMode is Windowed (0)
+                bool keepMaximized = Settings.DisplayMode == 0 && currentMode == DisplayServer.WindowMode.Maximized;
+                if (!keepMaximized && currentMode != winMode)
+                    DisplayServer.WindowSetMode(winMode);
+                _appliedDisplayMode = Settings.DisplayMode;
+            }
             DisplayServer.WindowSetVsyncMode(Settings.VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
 
             var vp = GetViewport();
@@ -768,6 +835,7 @@ public partial class MainMenuOverlay : CanvasLayer
                 };
                 vp.Scaling3DScale = Mathf.Clamp(Settings.RenderScale, 0.5f, 1.0f);
             }
+            ApplyUiScale(GetTree(), Settings.UiScale);
         }
 
         int masterIdx = AudioServer.GetBusIndex("Master");

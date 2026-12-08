@@ -1893,6 +1893,8 @@ public partial class OceanTest : Node3D
         _pauseMenu.ReturnToMainMenuRequested += EnterMainMenu;
         _pauseMenu.SettingsApplied += settings =>
         {
+            Ui.Menu.MainMenuOverlay.ApplyUiScale(GetTree(), settings.UiScale);
+            _mainMenu?.ApplyAndSaveExternalSettings();
             _music?.SetUserVolume(settings.MusicVolume);
             if (_islands != null && IsInstanceValid(_islands))
             {

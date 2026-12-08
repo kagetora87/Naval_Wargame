@@ -97,7 +97,7 @@ public partial class DoctrineWindow : Control
             Size = new Vector2(MainWidth, MainHeight),
             MouseFilter = MouseFilterEnum.Stop,
         };
-        _mainPanel.AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBg, 6, 12));
+        _mainPanel.AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBg, 3, 12));
         AddChild(_mainPanel);
 
         var root = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -461,7 +461,7 @@ public partial class DoctrineWindow : Control
             MouseFilter = MouseFilterEnum.Stop,
             Visible = false,
         };
-        _customInfoCard.AddThemeStyleboxOverride("panel", S.PanelBox(S.Hostile, S.PanelBg, 5, 10));
+        _customInfoCard.AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBg, 3, 10));
         AddChild(_customInfoCard);
 
         var col = new VBoxContainer();

@@ -48,7 +48,7 @@ public partial class ConvoyLeaderWindow : PanelContainer
         CustomMinimumSize = new Vector2(WinWidth, WinHeight);
         Size = new Vector2(WinWidth, WinHeight);
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", S.PanelBox(S.HealthGood, S.PanelBgDeep, 6, 12));
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 3, 12));
 
         var root = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         root.AddThemeConstantOverride("separation", 8);

@@ -266,22 +266,22 @@ public static partial class CwcBrandAssets
     }
 
     /// <summary>
-    /// Builds a complete CWC logo lockup: Emblem + geometric CWC wordmark + full title + subtitle.
-    /// Set <paramref name="stacked"/> true for centered Pause/Loading cards, or false for the Main Menu header.
+    /// Builds a complete CWC logo lockup: Emblem + geometric CWC wordmark + full title + divider + subtitle.
+    /// Set <paramref name="stacked"/> true for the centered stacked lockup (Main Menu / Pause / Loading).
     /// </summary>
-    public static VBoxContainer CreateLogoLockup(bool stacked = false, bool showSubtitle = true)
+    public static VBoxContainer CreateLogoLockup(bool stacked = true, bool showSubtitle = true)
     {
         var box = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        box.AddThemeConstantOverride("separation", stacked ? 6 : 5);
+        box.AddThemeConstantOverride("separation", stacked ? 7 : 5);
 
         if (stacked)
         {
             var embWrap = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-            embWrap.AddChild(new EmblemControl(52f));
+            embWrap.AddChild(new EmblemControl(70f));
             box.AddChild(embWrap);
 
             var wmWrap = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-            wmWrap.AddChild(new WordmarkControl(140f, 34f));
+            wmWrap.AddChild(new WordmarkControl(220f, 50f));
             box.AddChild(wmWrap);
         }
         else
@@ -296,12 +296,24 @@ public static partial class CwcBrandAssets
             box.AddChild(topRow);
         }
 
-        var fullLbl = S.MakeHeading(S.GameFullTitle, stacked ? 12 : 13, S.TextPrimary);
+        var fullLbl = S.MakeHeading(S.GameFullTitle, stacked ? 13 : 13, S.TextPrimary);
         fullLbl.HorizontalAlignment = stacked ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         box.AddChild(fullLbl);
 
         if (showSubtitle)
         {
+            if (stacked)
+            {
+                var ruleWrap = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+                ruleWrap.AddChild(new ColorRect
+                {
+                    Color = new Color(S.StructuralSteel.R, S.StructuralSteel.G, S.StructuralSteel.B, 0.85f),
+                    CustomMinimumSize = new Vector2(228f, 1f),
+                    MouseFilter = Control.MouseFilterEnum.Ignore,
+                });
+                box.AddChild(ruleWrap);
+            }
+
             var subLbl = S.MakeSectionHeader(S.GameSubtitle, S.CommandCyan);
             subLbl.HorizontalAlignment = stacked ? HorizontalAlignment.Center : HorizontalAlignment.Left;
             box.AddChild(subLbl);

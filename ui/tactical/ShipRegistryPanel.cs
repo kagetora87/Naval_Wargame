@@ -32,7 +32,7 @@ public partial class ShipRegistryPanel : PanelContainer
         AnchorLeft = AnchorRight = 0.5f; AnchorTop = AnchorBottom = 0.5f;
         OffsetLeft = -390; OffsetRight = 390; OffsetTop = -260; OffsetBottom = 260;
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBgDeep, 5, 10));
+        AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 3, 10));
 
         var root = new VBoxContainer();
         root.AddThemeConstantOverride("separation", 6);

@@ -108,7 +108,7 @@ public partial class OpordBriefingScreen : Control
 
         var frame = new PanelContainer
         {
-            CustomMinimumSize = new Vector2(1320, 820),
+            CustomMinimumSize = new Vector2(1220, 740),
             MouseFilter = MouseFilterEnum.Stop,
         };
         frame.AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 4, 16));
