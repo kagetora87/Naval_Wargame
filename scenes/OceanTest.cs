@@ -1740,7 +1740,9 @@ public partial class OceanTest : Node3D
                 s.EmbarkedHelos.Add(helo);
                 AddChild(helo);
             }
-            if (Ddg51Slots.Contains(si))
+            // US weapon suite only on the Burkes: with --renhai the DDG slot carries the Type 055, whose CIWS_Fwd socket
+            // holds the Type 1130 module (a CiwsMount here would hide it and fit a Phalanx)
+            if (Ddg51Slots.Contains(si) && !(_renhai && si == Ddg51Index))
             {
                 // Forward Mk 41 VLS (32 cells): 16x SM-6 Blk IA (ARH), 8x SM-2MR Blk IIIB (SARH), 8x ESSM Blk 1 (SARH)
                 var sm6Vls = new Weapons.Sm6.Sm6VlsLauncher
