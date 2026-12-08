@@ -144,7 +144,8 @@ def block_rule(f, cur):
 
 def main_rule(f, cur):
     c = f.calc_center_median(); n = f.normal
-    if abs(c.x) < H["hx"] + 0.05 and H["y0"] - 0.6 < c.y < H["y1"] + 0.05 and c.z < H["z1"] + 0.05:
+    outer_face = n.y < -0.9 and c.y < H["y0"] - 0.2       # the aft hangar face itself (Takeru yz3: its cut triangles took the wall paint)
+    if abs(c.x) < H["hx"] + 0.05 and H["y0"] - 0.6 < c.y < H["y1"] + 0.05 and c.z < H["z1"] + 0.05 and not outer_face:
         return "M_HangarWall" if abs(n.z) < 0.7 else ("M_Interior" if n.z < 0 else "M_Deck")
     if BOAT["y0"] - 0.05 < c.y < BOAT["y1"] + 0.05 and c.z < BOAT["z1"] + 0.05 and abs(c.x) < wall_x(c.y, c.z) - 0.04:
         return "M_HangarWall" if abs(n.z) < 0.7 else ("M_Interior" if n.z < 0 else "M_Deck")
