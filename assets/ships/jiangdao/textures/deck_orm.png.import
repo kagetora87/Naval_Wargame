@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bdvyswsxu10lm"
+path.bptc="res://.godot/imported/deck_orm.png-50d2bb6b34da37832fb8586a1039dd50.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/deck_orm.png"
+dest_files=["res://.godot/imported/deck_orm.png-50d2bb6b34da37832fb8586a1039dd50.bptc.ctex"]
 
 [params]
 

@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b23x7wwq5b03t"
+path.bptc="res://.godot/imported/funnelblack_normal.png-d17f200d9e79846290769283aa62a8a7.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/funnelblack_normal.png"
+dest_files=["res://.godot/imported/funnelblack_normal.png-d17f200d9e79846290769283aa62a8a7.bptc.ctex"]
 
 [params]
 

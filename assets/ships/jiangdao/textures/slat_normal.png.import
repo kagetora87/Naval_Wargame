@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c2cxo57swfw17"
+path.bptc="res://.godot/imported/slat_normal.png-8015a077971ebb681dbeb1b5f643a40b.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/slat_normal.png"
+dest_files=["res://.godot/imported/slat_normal.png-8015a077971ebb681dbeb1b5f643a40b.bptc.ctex"]
 
 [params]
 

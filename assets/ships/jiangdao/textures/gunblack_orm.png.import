@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dv3atyjvcrmcs"
+path.bptc="res://.godot/imported/gunblack_orm.png-e564bd8a37a9d570f5700738eda95328.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/gunblack_orm.png"
+dest_files=["res://.godot/imported/gunblack_orm.png-e564bd8a37a9d570f5700738eda95328.bptc.ctex"]
 
 [params]
 

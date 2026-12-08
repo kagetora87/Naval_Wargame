@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cm3h8f8hij82j"
+path.bptc="res://.godot/imported/tube_albedo.png-a901354b538b27f83ecfb69bd1f93a63.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/tube_albedo.png"
+dest_files=["res://.godot/imported/tube_albedo.png-a901354b538b27f83ecfb69bd1f93a63.bptc.ctex"]
 
 [params]
 

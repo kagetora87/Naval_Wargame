@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c8eyqver72uuh"
+path.bptc="res://.godot/imported/soot_orm.png-c26543cbd8e703af3504357edff791bd.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/soot_orm.png"
+dest_files=["res://.godot/imported/soot_orm.png-c26543cbd8e703af3504357edff791bd.bptc.ctex"]
 
 [params]
 

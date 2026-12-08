@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dackplfn4ai2v"
+path.bptc="res://.godot/imported/transom_normal.png-1b40dd1b6ed5d61d498f4c5f7534dad1.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/transom_normal.png"
+dest_files=["res://.godot/imported/transom_normal.png-1b40dd1b6ed5d61d498f4c5f7534dad1.bptc.ctex"]
 
 [params]
 

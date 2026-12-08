@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ddgcvhuhgagyt"
+path.bptc="res://.godot/imported/jiangdao_ao.png-b2925341331093c48e5a9fd57a387468.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/jiangdao_ao.png"
+dest_files=["res://.godot/imported/jiangdao_ao.png-b2925341331093c48e5a9fd57a387468.bptc.ctex"]
 
 [params]
 

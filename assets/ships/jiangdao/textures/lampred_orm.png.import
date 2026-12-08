@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bh25lpwqsnbep"
+path.bptc="res://.godot/imported/lampred_orm.png-08611c5ab3f2ce89b317d16fdeb95edc.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/lampred_orm.png"
+dest_files=["res://.godot/imported/lampred_orm.png-08611c5ab3f2ce89b317d16fdeb95edc.bptc.ctex"]
 
 [params]
 

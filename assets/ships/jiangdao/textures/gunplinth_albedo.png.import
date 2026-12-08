@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://duikl6pqlctos"
+path.bptc="res://.godot/imported/gunplinth_albedo.png-b71f5cb0140a6609ca0d7daf514b542f.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/gunplinth_albedo.png"
+dest_files=["res://.godot/imported/gunplinth_albedo.png-b71f5cb0140a6609ca0d7daf514b542f.bptc.ctex"]
 
 [params]
 

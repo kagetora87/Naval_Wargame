@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://u55peww1vhb7"
+path.bptc="res://.godot/imported/bulkhead_orm.png-6a206f1c928459623ee2985d3da962d1.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/bulkhead_orm.png"
+dest_files=["res://.godot/imported/bulkhead_orm.png-6a206f1c928459623ee2985d3da962d1.bptc.ctex"]
 
 [params]
 

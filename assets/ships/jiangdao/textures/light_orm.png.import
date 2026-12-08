@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dwb845lghyclx"
+path.bptc="res://.godot/imported/light_orm.png-78325880e6dc5132cf10825b0ce63c65.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/light_orm.png"
+dest_files=["res://.godot/imported/light_orm.png-78325880e6dc5132cf10825b0ce63c65.bptc.ctex"]
 
 [params]
 

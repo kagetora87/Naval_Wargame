@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ccjyo22ntnite"
+path.bptc="res://.godot/imported/lampred_albedo.png-8f4777c55eb7d48ad3ee8e5b8667656d.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/lampred_albedo.png"
+dest_files=["res://.godot/imported/lampred_albedo.png-8f4777c55eb7d48ad3ee8e5b8667656d.bptc.ctex"]
 
 [params]
 

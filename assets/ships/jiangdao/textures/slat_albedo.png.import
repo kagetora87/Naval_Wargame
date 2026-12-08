@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dsvqhsax86ws6"
+path.bptc="res://.godot/imported/slat_albedo.png-a419f8a0ebd9c4bfaf03f65ac511685f.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/slat_albedo.png"
+dest_files=["res://.godot/imported/slat_albedo.png-a419f8a0ebd9c4bfaf03f65ac511685f.bptc.ctex"]
 
 [params]
 

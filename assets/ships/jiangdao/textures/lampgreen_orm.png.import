@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b8ahdx8lklmq7"
+path.bptc="res://.godot/imported/lampgreen_orm.png-0a01d7bb00dccf77133c48df473e7065.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/lampgreen_orm.png"
+dest_files=["res://.godot/imported/lampgreen_orm.png-0a01d7bb00dccf77133c48df473e7065.bptc.ctex"]
 
 [params]
 

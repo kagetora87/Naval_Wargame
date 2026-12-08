@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d6e36bu84go6"
+path.bptc="res://.godot/imported/funneltop_orm.png-33a5c27446cff4b8bdc41c1f550e61a3.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/funneltop_orm.png"
+dest_files=["res://.godot/imported/funneltop_orm.png-33a5c27446cff4b8bdc41c1f550e61a3.bptc.ctex"]
 
 [params]
 

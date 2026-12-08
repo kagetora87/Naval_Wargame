@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://chrcj5xydlfel"
+path.bptc="res://.godot/imported/tube_orm.png-0cd7a348ae58d50a9d7fba4057b5af06.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/tube_orm.png"
+dest_files=["res://.godot/imported/tube_orm.png-0cd7a348ae58d50a9d7fba4057b5af06.bptc.ctex"]
 
 [params]
 

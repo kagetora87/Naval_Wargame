@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://153eiwc40rl2"
+path.bptc="res://.godot/imported/grille_normal.png-554593cd971b89fd2c94e6a1a3ca21f9.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/grille_normal.png"
+dest_files=["res://.godot/imported/grille_normal.png-554593cd971b89fd2c94e6a1a3ca21f9.bptc.ctex"]
 
 [params]
 

@@ -3,6 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://cwv5dg1d51vnu"
+path="res://.godot/imported/jiangdao.gltf-496e4e1f2c06f510f3ccf24bcd426bfb.scn"
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/jiangdao.gltf"
+dest_files=["res://.godot/imported/jiangdao.gltf-496e4e1f2c06f510f3ccf24bcd426bfb.scn"]
 
 [params]
 

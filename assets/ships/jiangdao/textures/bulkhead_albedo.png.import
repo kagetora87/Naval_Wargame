@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cax3vfn0cnoo7"
+path.bptc="res://.godot/imported/bulkhead_albedo.png-05756610470d505b6f86ef825fea8657.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/bulkhead_albedo.png"
+dest_files=["res://.godot/imported/bulkhead_albedo.png-05756610470d505b6f86ef825fea8657.bptc.ctex"]
 
 [params]
 

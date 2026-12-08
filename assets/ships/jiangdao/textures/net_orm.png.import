@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ddvx0j0ewym3m"
+path.bptc="res://.godot/imported/net_orm.png-0701ba315103d9477e3c58f4051ee705.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/net_orm.png"
+dest_files=["res://.godot/imported/net_orm.png-0701ba315103d9477e3c58f4051ee705.bptc.ctex"]
 
 [params]
 

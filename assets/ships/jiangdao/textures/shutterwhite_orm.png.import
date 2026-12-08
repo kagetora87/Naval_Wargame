@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c7opjr87ke3bn"
+path.bptc="res://.godot/imported/shutterwhite_orm.png-2f039e7c0c92c1f0cbdfd09c83900ff0.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/shutterwhite_orm.png"
+dest_files=["res://.godot/imported/shutterwhite_orm.png-2f039e7c0c92c1f0cbdfd09c83900ff0.bptc.ctex"]
 
 [params]
 

@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bjpoor3rwr3f4"
+path.bptc="res://.godot/imported/paint_albedo.png-1267fa82fdf7214fa3cf5e0c072e2722.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/paint_albedo.png"
+dest_files=["res://.godot/imported/paint_albedo.png-1267fa82fdf7214fa3cf5e0c072e2722.bptc.ctex"]
 
 [params]
 

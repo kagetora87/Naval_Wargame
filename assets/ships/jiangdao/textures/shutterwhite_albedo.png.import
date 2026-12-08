@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c3i4t5cio14cm"
+path.bptc="res://.godot/imported/shutterwhite_albedo.png-464cf7e6158e9688b2414522d1f0900f.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/shutterwhite_albedo.png"
+dest_files=["res://.godot/imported/shutterwhite_albedo.png-464cf7e6158e9688b2414522d1f0900f.bptc.ctex"]
 
 [params]
 

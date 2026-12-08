@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ehp484n1op8n"
+path.bptc="res://.godot/imported/grille_albedo.png-2bb756f8ee98421b7e24ec0cf65a3fc2.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/grille_albedo.png"
+dest_files=["res://.godot/imported/grille_albedo.png-2bb756f8ee98421b7e24ec0cf65a3fc2.bptc.ctex"]
 
 [params]
 

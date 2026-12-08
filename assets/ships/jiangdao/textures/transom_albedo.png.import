@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ct6ks14cwkqrf"
+path.bptc="res://.godot/imported/transom_albedo.png-410161c49a3a281b16e23041cf071c93.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/jiangdao/textures/transom_albedo.png"
+dest_files=["res://.godot/imported/transom_albedo.png-410161c49a3a281b16e23041cf071c93.bptc.ctex"]
 
 [params]
 
