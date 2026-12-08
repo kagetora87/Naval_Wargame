@@ -244,6 +244,14 @@ public partial class Helicopter : Node3D
             _spotLocal = new Vector3(0f, 4.9f, 78.0f);
             _doorName = HangarBay == 0 ? "HangarDoor_P" : "HangarDoor_S";
         }
+        else if (mp.Contains("/luyang3/", StringComparison.OrdinalIgnoreCase))
+        {
+            // Type 052D Luyang III: one centreline hangar (floor Z 5.5, Blender Y -55.5 .. -39.5) behind a roll-up door,
+            // flight deck circle at Y -68.3
+            _hangarLocal = new Vector3(0f, 5.6f, 47.5f);
+            _spotLocal = new Vector3(0f, 5.6f, 68.3f);
+            _doorName = "HangarDoor";
+        }
         else if (mp.Contains("/yuzhao/", StringComparison.OrdinalIgnoreCase))
         {
             // Type 071 Yuzhao: one wide hangar on the 10.2 m flight deck with two roll-up doors (port/starboard

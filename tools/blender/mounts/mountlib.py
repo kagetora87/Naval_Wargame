@@ -346,7 +346,12 @@ def fit_preview(sock, kind, name):
     import os
     path = os.path.join(MOUNTS_DIR, "out", kind, kind + ".blend")
     if not os.path.exists(path):
-        print("socket preview: no built module at", path, "(run tools/blender/mounts/build.sh first)")
+        # modules made elsewhere (Gemini) have no Blender build: preview the installed glTF instead
+        gl = os.path.join(MOUNTS_DIR, "..", "..", "..", "assets", "mounts", kind, kind + ".gltf")
+        if os.path.exists(gl):
+            fit_preview_gltf(sock, kind, name, gl)
+        else:
+            print("socket preview: no module for kind", kind)
         return
     with bpy.data.libraries.load(path, link=False) as (src, dst):
         dst.objects = list(src.objects)
@@ -368,6 +373,27 @@ def fit_preview(sock, kind, name):
             c.matrix_local = mw
         bpy.data.objects.remove(o, do_unlink=True)
     bpy.context.view_layer.update()
+
+
+def fit_preview_gltf(sock, kind, name, path):
+    """Import an installed module glTF under the socket (Y-up glTF -> Blender Z-up handled by the importer); every
+    object is tagged module_preview and renamed MOUNT -> name like fit_preview."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    objs = [o for o in bpy.data.objects if o not in before]
+    for o in objs:
+        o.name = o.name.replace("MOUNT", name)
+        o["module_preview"] = True
+        for c in list(o.users_collection):
+            c.objects.unlink(o)
+        sock.users_collection[0].objects.link(o)
+    for o in [o for o in objs if o.parent is None]:
+        mw = o.matrix_world.copy()
+        o.parent = sock
+        o.matrix_parent_inverse.identity()
+        o.matrix_local = mw
+    bpy.context.view_layer.update()
+    print("socket preview:", kind, "from glTF,", len(objs), "objects")
 
 
 def remove_previews():
