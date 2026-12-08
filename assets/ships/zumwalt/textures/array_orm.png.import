@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://j2jq2pbo5pgu"
+path.bptc="res://.godot/imported/array_orm.png-15e015e1b8ce5d1b0da3a867ad8b1493.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/array_orm.png"
+dest_files=["res://.godot/imported/array_orm.png-15e015e1b8ce5d1b0da3a867ad8b1493.bptc.ctex"]
 
 [params]
 

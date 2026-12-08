@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://chnnbwnjgiwm7"
+path.bptc="res://.godot/imported/interior_albedo.png-2bb3d2bbb3eb061293ec877fede09245.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/interior_albedo.png"
+dest_files=["res://.godot/imported/interior_albedo.png-2bb3d2bbb3eb061293ec877fede09245.bptc.ctex"]
 
 [params]
 

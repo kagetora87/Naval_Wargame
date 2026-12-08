@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ult4df7q132j"
+path.bptc="res://.godot/imported/interior_orm.png-dacf77560c28ef3c35d6ec99fcb48220.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/interior_orm.png"
+dest_files=["res://.godot/imported/interior_orm.png-dacf77560c28ef3c35d6ec99fcb48220.bptc.ctex"]
 
 [params]
 

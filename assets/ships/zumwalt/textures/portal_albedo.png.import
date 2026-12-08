@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dqx2qivy0ystd"
+path.bptc="res://.godot/imported/portal_albedo.png-17f750a99220bb08f88595c808cdcd25.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/portal_albedo.png"
+dest_files=["res://.godot/imported/portal_albedo.png-17f750a99220bb08f88595c808cdcd25.bptc.ctex"]
 
 [params]
 

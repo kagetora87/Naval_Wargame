@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://6ft43kwqhvkq"
+path.bptc="res://.godot/imported/radome_orm.png-6049f3c815c427868aec0b669f982412.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/radome_orm.png"
+dest_files=["res://.godot/imported/radome_orm.png-6049f3c815c427868aec0b669f982412.bptc.ctex"]
 
 [params]
 

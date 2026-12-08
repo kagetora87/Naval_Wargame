@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cjcqlwx8dx1ls"
+path.bptc="res://.godot/imported/glass_normal.png-54255cc26b0e24151deda70a714c28de.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/glass_normal.png"
+dest_files=["res://.godot/imported/glass_normal.png-54255cc26b0e24151deda70a714c28de.bptc.ctex"]
 
 [params]
 

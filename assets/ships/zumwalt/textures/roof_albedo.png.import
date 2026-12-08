@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cxquinwnty2o0"
+path.bptc="res://.godot/imported/roof_albedo.png-693344cdd47f9588bdc82fbacf239cb8.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/roof_albedo.png"
+dest_files=["res://.godot/imported/roof_albedo.png-693344cdd47f9588bdc82fbacf239cb8.bptc.ctex"]
 
 [params]
 

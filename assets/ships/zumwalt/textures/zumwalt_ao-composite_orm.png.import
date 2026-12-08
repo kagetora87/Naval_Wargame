@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://nuqnn0nrqxh4"
+path.bptc="res://.godot/imported/zumwalt_ao-composite_orm.png-8ed458a28483f96597091b60d29860f9.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/zumwalt_ao-composite_orm.png"
+dest_files=["res://.godot/imported/zumwalt_ao-composite_orm.png-8ed458a28483f96597091b60d29860f9.bptc.ctex"]
 
 [params]
 

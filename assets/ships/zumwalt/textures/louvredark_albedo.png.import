@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cvf2wcabbxc31"
+path.bptc="res://.godot/imported/louvredark_albedo.png-269035b6ae80090409445fe67a28d614.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/louvredark_albedo.png"
+dest_files=["res://.godot/imported/louvredark_albedo.png-269035b6ae80090409445fe67a28d614.bptc.ctex"]
 
 [params]
 

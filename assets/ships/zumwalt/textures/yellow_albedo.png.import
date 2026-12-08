@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c8igcygcdqu4r"
+path.bptc="res://.godot/imported/yellow_albedo.png-f11b74b64ec4a9e32381e56de1532606.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/yellow_albedo.png"
+dest_files=["res://.godot/imported/yellow_albedo.png-f11b74b64ec4a9e32381e56de1532606.bptc.ctex"]
 
 [params]
 

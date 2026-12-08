@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cwb2uf6p7p1mh"
+path.bptc="res://.godot/imported/roof_normal.png-f3578e3c2729f6886f365dc6acf678b7.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/roof_normal.png"
+dest_files=["res://.godot/imported/roof_normal.png-f3578e3c2729f6886f365dc6acf678b7.bptc.ctex"]
 
 [params]
 

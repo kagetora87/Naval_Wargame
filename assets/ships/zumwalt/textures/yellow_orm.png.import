@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://53ig1xx7ab8"
+path.bptc="res://.godot/imported/yellow_orm.png-659c6edebe896153bd6c24b0b1bacb92.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/yellow_orm.png"
+dest_files=["res://.godot/imported/yellow_orm.png-659c6edebe896153bd6c24b0b1bacb92.bptc.ctex"]
 
 [params]
 

@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b1wwk2hrrjff3"
+path.bptc="res://.godot/imported/glass_albedo.png-10a9a486042fff1205498b0c789822e7.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/glass_albedo.png"
+dest_files=["res://.godot/imported/glass_albedo.png-10a9a486042fff1205498b0c789822e7.bptc.ctex"]
 
 [params]
 

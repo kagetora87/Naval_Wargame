@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dkescs0q4mdyi"
+path.bptc="res://.godot/imported/hangarfloor_albedo.png-4247c7c3f55adb6ca1ac9bfcf37091dc.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/hangarfloor_albedo.png"
+dest_files=["res://.godot/imported/hangarfloor_albedo.png-4247c7c3f55adb6ca1ac9bfcf37091dc.bptc.ctex"]
 
 [params]
 

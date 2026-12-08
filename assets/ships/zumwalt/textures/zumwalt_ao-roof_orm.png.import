@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://prqxrnpr44of"
+path.bptc="res://.godot/imported/zumwalt_ao-roof_orm.png-7dc8dd220b4bad13b9526766ab2d9843.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/zumwalt_ao-roof_orm.png"
+dest_files=["res://.godot/imported/zumwalt_ao-roof_orm.png-7dc8dd220b4bad13b9526766ab2d9843.bptc.ctex"]
 
 [params]
 

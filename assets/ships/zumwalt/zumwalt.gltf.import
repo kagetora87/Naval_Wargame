@@ -3,6 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://cibyml44cucfk"
+path="res://.godot/imported/zumwalt.gltf-69c40bc2548f55439747b4a58a7a1308.scn"
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/zumwalt.gltf"
+dest_files=["res://.godot/imported/zumwalt.gltf-69c40bc2548f55439747b4a58a7a1308.scn"]
 
 [params]
 

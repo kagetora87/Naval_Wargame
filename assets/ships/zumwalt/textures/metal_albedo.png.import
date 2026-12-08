@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://co1amki42g8n5"
+path.bptc="res://.godot/imported/metal_albedo.png-97434a356a73f8e9254c2e3ca15d9bc0.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/metal_albedo.png"
+dest_files=["res://.godot/imported/metal_albedo.png-97434a356a73f8e9254c2e3ca15d9bc0.bptc.ctex"]
 
 [params]
 

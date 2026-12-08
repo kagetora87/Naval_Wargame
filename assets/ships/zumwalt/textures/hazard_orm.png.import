@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://yykbtft0ybtb"
+path.bptc="res://.godot/imported/hazard_orm.png-5a2c96a2ca61ccf1a3f40a845a312b8f.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/hazard_orm.png"
+dest_files=["res://.godot/imported/hazard_orm.png-5a2c96a2ca61ccf1a3f40a845a312b8f.bptc.ctex"]
 
 [params]
 

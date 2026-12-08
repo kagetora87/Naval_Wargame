@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dfbcy286gbpkf"
+path.bptc="res://.godot/imported/composite_normal.png-c7c398b81923d37a1c152b74be528f38.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/composite_normal.png"
+dest_files=["res://.godot/imported/composite_normal.png-c7c398b81923d37a1c152b74be528f38.bptc.ctex"]
 
 [params]
 

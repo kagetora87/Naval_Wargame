@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bqascwftno0q1"
+path.bptc="res://.godot/imported/hangarfloor_orm.png-6a92448a3ca37cc03669072f51065a24.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/hangarfloor_orm.png"
+dest_files=["res://.godot/imported/hangarfloor_orm.png-6a92448a3ca37cc03669072f51065a24.bptc.ctex"]
 
 [params]
 

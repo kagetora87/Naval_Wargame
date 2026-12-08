@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c4207j0nx68e0"
+path.bptc="res://.godot/imported/pvlshatch_orm.png-39eecc6554ac43aadd38406289236c53.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/pvlshatch_orm.png"
+dest_files=["res://.godot/imported/pvlshatch_orm.png-39eecc6554ac43aadd38406289236c53.bptc.ctex"]
 
 [params]
 

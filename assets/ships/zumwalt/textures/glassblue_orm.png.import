@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dtg7yncsx3w6d"
+path.bptc="res://.godot/imported/glassblue_orm.png-15f320312ee801acbec4d5c8846c9521.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/glassblue_orm.png"
+dest_files=["res://.godot/imported/glassblue_orm.png-15f320312ee801acbec4d5c8846c9521.bptc.ctex"]
 
 [params]
 

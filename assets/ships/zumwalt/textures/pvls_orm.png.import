@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cp2e5pcjmo7xh"
+path.bptc="res://.godot/imported/pvls_orm.png-c9f35bd3dc4b33f641d06e3ea28776cb.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/pvls_orm.png"
+dest_files=["res://.godot/imported/pvls_orm.png-c9f35bd3dc4b33f641d06e3ea28776cb.bptc.ctex"]
 
 [params]
 

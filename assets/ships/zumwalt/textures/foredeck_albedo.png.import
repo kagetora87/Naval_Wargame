@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://pbk2wgw42qis"
+path.bptc="res://.godot/imported/foredeck_albedo.png-711420e64421700da456683e8f76418f.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/zumwalt/textures/foredeck_albedo.png"
+dest_files=["res://.godot/imported/foredeck_albedo.png-711420e64421700da456683e8f76418f.bptc.ctex"]
 
 [params]
 
