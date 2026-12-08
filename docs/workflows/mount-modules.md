@@ -98,3 +98,7 @@ The CIWS already had a gameplay controller (`weapons/ciws/CiwsMount.cs`) that sp
 - **Uncropped same-angle verification renders:** Always frame every reference-comparison render (side, front-3/4, close-up, and
   full-length `+65°` elevation sweep) with generous margin so muzzle tips, rear bustles, and mast heads are never clipped
   before running the two zero-context AAA Visual Critic passes.
+
+## Paint match to the host ship (runtime)
+
+Mount modules ship with one generic paint texture, which is 30–60% brighter than most hull greys. `ModelRig.MatchMountPaint` (called for every socket in `_Ready` and after `SwapMount`) fixes this per instance. It takes the mean albedo of the ship's `M_Super` material and of the module's main `*Paint` material, then scales every module material whose name contains `Paint` by that per-channel ratio (clamped 0.35–1.3). The scaled materials are duplicates applied as surface overrides, so the shared module resources stay untouched. Trims, barrels and rubber keep their own tone. Set `MOUNT_PAINT=0` to switch it off when you need to compare. New modules only have to name their paint materials `...Paint...` and new ships only need an `M_Super` material.

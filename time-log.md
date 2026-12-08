@@ -268,3 +268,4 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-08 | Model Type 056A Jiangdao II | Critic round 2 (Fable, close) + fixes (stern material-rule bug on the bow, dishing 40%, windows, mast, halyards, transom) | 10 |
 | 2026-12-08 | Model Type 056A Jiangdao II | PC round jd3 (bake 4.3 min + texgen fix, captures, FPS) | 20 |
 | 2026-12-08 | Model Type 056A Jiangdao II | Workflow write-up, build.sh texgen-hash fix, report | 12 |
+| 2026-12-08 | Model Type 056A Jiangdao II | Mount paint matched to host ship (ModelRig runtime retone), PC on/off captures on 5 ships + mounts | 35 |
