@@ -48,6 +48,8 @@ public partial class OceanTest : Node3D
     private bool _luyang3;
     /// <summary>--jiangdao / --capture-jiangdao / --fps-jiangdao: ship 0 becomes the Type 056A Jiangdao II corvette model.</summary>
     private bool _jiangdao;
+    /// <summary>--shucha / --capture-shucha / --fps-shucha: ship 0 becomes the China Coast Guard Shucha II cutter (hull 1301).</summary>
+    private bool _shucha;
     /// <summary>--lha / --capture-lha / --fps-lha: the big-deck slot becomes the LHA (America class) model.</summary>
     private bool _lha;
     /// <summary>--yuzhao / --capture-yuzhao / --fps-yuzhao: the big-deck slot becomes the Type 071 Yuzhao LPD.</summary>
@@ -139,6 +141,7 @@ public partial class OceanTest : Node3D
         _renhai = args.Any(a => a == "--renhai" || a == "--capture-renhai" || a == "--fps-renhai");
         _luyang3 = args.Any(a => a == "--luyang3" || a == "--capture-luyang3" || a == "--fps-luyang3");
         _jiangdao = args.Any(a => a == "--jiangdao" || a == "--capture-jiangdao" || a == "--fps-jiangdao");
+        _shucha = args.Any(a => a == "--shucha" || a == "--capture-shucha" || a == "--fps-shucha");
         _lha = args.Any(a => a == "--lha" || a == "--capture-lha" || a == "--fps-lha");
         _yuzhao = args.Any(a => a == "--yuzhao" || a == "--capture-yuzhao" || a == "--fps-yuzhao");
         bool captureTheaterUi = args.Contains("--capture") && args.Contains("theater_moc_ui");
@@ -244,6 +247,16 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunYuzhaoCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--fps-shucha"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunLcs2Fps(Ddg51Index, "shucha"); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-shucha"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunShuchaCapture(); }).CallDeferred();
         }
         else if (args.Contains("--fps-jiangdao"))
         {
@@ -1769,6 +1782,13 @@ public partial class OceanTest : Node3D
                 s.ModelPath = "res://assets/ships/jiangdao/jiangdao.gltf";
                 s.Length = 89f; s.Beam = 11.1f; s.Draft = 4.0f;
             }
+            bool shuchaSlot = _shucha && si == Ddg51Index;   // CCG cutter: hull number baked in, no US suite or helo
+            if (shuchaSlot)
+            {
+                s.Name = "China Coast Guard 1301 (Shucha II)";
+                s.ModelPath = "res://assets/ships/shucha/shucha.gltf";
+                s.Length = 98f; s.Beam = 15.2f; s.Draft = 5.0f;
+            }
             if (si == LhaIndex)
             {
                 s.Name = "USS America (LHA-6)";
@@ -1810,7 +1830,7 @@ public partial class OceanTest : Node3D
                 LhaWeaponSuite.Attach(s, this);
             }
 
-            if ((si == Lcs2Index || Ddg51Slots.Contains(si) || yuzhaoSlot) && !jiangdaoSlot)
+            if ((si == Lcs2Index || Ddg51Slots.Contains(si) || yuzhaoSlot) && !jiangdaoSlot && !shuchaSlot)
             {
                 var helo = new Aircraft.Helicopter
                 {
@@ -1825,7 +1845,7 @@ public partial class OceanTest : Node3D
             }
             // US weapon suite only on the Burkes: with --renhai / --luyang3 the DDG slot carries a Chinese destroyer, whose
             // CIWS_Fwd socket holds the Type 1130 module (a CiwsMount here would hide it and fit a Phalanx)
-            if (Ddg51Slots.Contains(si) && !((_renhai || _luyang3 || _jiangdao) && si == Ddg51Index))
+            if (Ddg51Slots.Contains(si) && !((_renhai || _luyang3 || _jiangdao || _shucha) && si == Ddg51Index))
             {
                 // Forward Mk 41 VLS (32 cells): 16x SM-6 Blk IA (ARH), 8x SM-2MR Blk IIIB (SARH), 8x ESSM Blk 1 (SARH)
                 var sm6Vls = new Weapons.Sm6.Sm6VlsLauncher
