@@ -334,10 +334,7 @@ def slat_panel(name, x0, x1, ztop, h, nslat, plane_y, outward, bottom_bar=False)
     p = Part(name)
     prof = []
     sh = h / nslat
-    for k in range(nslat):
-        z0 = ztop - k * sh
-        for f, b in ((0.0, 0.0), (0.18, 0.018), (0.5, 0.026), (0.82, 0.018)):
-            prof.append((z0 - f * sh, b))
+    prof.append((ztop, 0.0))                 # flat: slats are in the slat normal map (critic 2: moire from above)
     prof.append((ztop - h, 0.0))
     back = [(ztop - h, -0.035), (ztop, -0.035)]
     ring = [(z, d) for z, d in prof] + back
@@ -493,6 +490,28 @@ for s in (-1, 1):
     rhib(bt, s * (wall_x(3.0, 8.0) - 2.0), 2.8, 8.35)
 fine(bt.build(parent=ROOT))
 
+def lifebuoy(part, c, n, R=0.32, r=0.06):
+    """Ring buoy flat against a wall (normal n): torus with red / white quarters (critic 2: read as a ball)."""
+    x, y, nn = frame_from_normal(n)
+    c = Vector(c) + nn * (r + 0.01)
+    for q in range(4):
+        rings = []
+        for k in range(5):
+            a = (q + k / 4) * math.pi / 2 + math.pi / 4
+            ctr = c + (x * math.cos(a) + y * math.sin(a)) * R
+            rad = x * math.cos(a) + y * math.sin(a)
+            rings.append([ctr + (rad * math.cos(b) + nn * math.sin(b)) * r for b in [2 * math.pi * j / 10 for j in range(10)]])
+        part.rings(rings, "M_Red" if q % 2 else "M_White", cap0=False, cap1=False, smooth=True)
+
+
+def door(part, c, n, w=0.8, h=1.75):
+    plate(part, c, n, sq(w, h), 0.03, "M_Fit")
+    x, y, nn = frame_from_normal(n)
+    part.box(c + nn * 0.05 + x * (w / 2 - 0.15), (0.06, 0.06, 0.18), "M_Metal")
+    for dv in (-h / 2 + 0.25, h / 2 - 0.25):
+        part.box(c + nn * 0.045 + y * dv - x * (w / 2 - 0.05), (0.05, 0.08, 0.12), "M_Metal")
+
+
 # ================================================================== decks: fittings, rafts, domes, whips, crane (spec 8)
 fc = Part("Deck_Fittings")
 for x in (-1.6, 1.6):                                            # capstans
@@ -530,7 +549,12 @@ for s in (-1, 1):
         fc.cyl((s * (xw - 0.02), y, 8.0), (s * (xw + 0.2), y, 8.0), 0.4, "M_Red" if y != -18.0 else "M_Fit", seg=14)
     for y in (16.0, 20.0):
         c = Vector((s * (wall_x(y, 12.0) + 0.02), y, 12.0))
-        fc.lathe([(0.25, -0.05), (0.35, 0.0), (0.25, 0.05)], c, "M_Orange", seg=14, yaw=90 if s > 0 else -90, pitch=90)
+        lifebuoy(fc, c, Vector((s, 0, 0)))
+for s in (-1, 1):
+    nd = Vector((s * 1.0, 1.0, 0.2503)).normalized()
+    p0 = Vector((s * 6.3, 31.7 - 0.2503 * (7.85 - 6.9) - 6.3, 7.85))
+    door(fc, p0 + nd * 0.004, nd)
+    lifebuoy(fc, Vector((s * 7.4, 31.7 - 0.2503 * (8.4 - 6.9) - 7.4, 8.4)) + nd * 0.004, nd)
 fine(fc.build(parent=ROOT))
 
 dm = Part("Domes")
@@ -569,14 +593,6 @@ mw.build(parent=ROOT)
 # aft house and hangar roof (critic 1, ref7): doors, windows, roof rail, lockers, reels, more whips, hangar face hatches
 ad = Part("AftHouse_Details")
 L1 = 0.26 / 1.85; L2 = 0.31 / 2.25
-
-
-def door(part, c, n, w=0.8, h=1.75):
-    plate(part, c, n, sq(w, h), 0.03, "M_Fit")
-    x, y, nn = frame_from_normal(n)
-    part.box(c + nn * 0.05 + x * (w / 2 - 0.15), (0.06, 0.06, 0.18), "M_Metal")
-    for dv in (-h / 2 + 0.25, h / 2 - 0.25):
-        part.box(c + nn * 0.045 + y * dv - x * (w / 2 - 0.05), (0.05, 0.08, 0.12), "M_Metal")
 
 
 zc = 11.45

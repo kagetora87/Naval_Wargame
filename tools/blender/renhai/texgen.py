@@ -180,7 +180,14 @@ lat = np.maximum(line_mask(xx, 0.4, 0.8, ppu), line_mask(yy, 0.4, 0.8, ppu))
 save("array_normal", normal_from_height(lat * 0.25 + fbm((N, N), (32, 32), 2) * 0.08, 1.5), srgb=False)
 
 # roll-up curtains: paint over steel, slat profile is real geometry; light wear at the edges
-paint_set("slat", (150, 156, 161), N=512, tile=2.4, seams=False, rough0=0.45)
+paint_set("slat", (112, 117, 122), N=512, tile=2.4, seams=False, rough0=0.45)    # doors darker than the wall (ref6/7)
+N = 512; ppu = N / 2.4
+yy, xx = np.mgrid[0:N, 0:N] / ppu
+_s = np.sin(((yy / 0.1) % 1.0) * math.pi) ** 0.6
+save("slat_normal", normal_from_height(_s * 0.9 + fbm((N, N), (32, 32), 2) * 0.05, 1.6), srgb=False)
+_a = np.ones((N, N, 3)) * srgb((112, 117, 122)) * (1 + (fbm((N, N), (4, 4), 4) - 0.5) * 0.04)[..., None]
+_a *= (1 - line_mask(yy, 0.1, 1.2, ppu) * 0.15)[..., None]
+save("slat_albedo", _a)
 # boat bay curtain flush with the hull: slats only in the normal map (0.1 m pitch, rounded), faint joint shadow
 paint_set("slathull", HULL, N=512, tile=2.4, seams=False, rough0=0.5)
 N = 512; ppu = N / 2.4
