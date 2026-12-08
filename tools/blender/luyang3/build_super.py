@@ -88,7 +88,12 @@ def xloft(name, prof, hx0, lean, z0=UPPER_DECK, m="M_Super"):
     return p
 
 
-up = xloft("Uptake_House", [(3.7, UPPER_DECK - 0.05), (3.7, 11.5), (-3.0, 12.8), (-3.0, UPPER_DECK - 0.05)], 4.5, 6)
+# critic 2: ridge roof running fore-aft, sloping to both sides (ref1, ref2, ref6), not a flat-topped box
+up = Part("Uptake_House")
+EAVE, RIDGE = 11.3, 12.6
+hxu = lambda z: 4.5 - T6 * (z - UPPER_DECK)
+gsec = [(hxu(UPPER_DECK - 0.05), UPPER_DECK - 0.05), (hxu(EAVE), EAVE), (0.0, RIDGE), (-hxu(EAVE), EAVE), (-hxu(UPPER_DECK - 0.05), UPPER_DECK - 0.05)]
+up.rings([[(x, y, z) for x, z in gsec] for y in (3.7, -3.0)], "M_Super")
 up.build(parent=ROOT)
 
 FUN_TOP = 15.2
@@ -168,4 +173,25 @@ for s in (-1, 1):
     wg.rings(rings, "M_Super")
 wg.build(parent=ROOT)
 
+# critic 2: the flush side plating carries on past the bridge and the aft block as thin fairings that sweep down in a
+# concave curve to rail height (ref1, ref6, ref17), instead of stopping at a plain vertical edge
+def side_fairing(name, y_hi, y_lo, z_hi, z_lo=UPPER_DECK + 1.1, n=12):
+    fp = Part(name)
+    for s in (-1, 1):
+        rings = []
+        for k in range(n + 1):
+            u = k / n
+            y = y_hi + (y_lo - y_hi) * u
+            zt = z_lo + (z_hi - z_lo) * (1 - u) ** 2
+            xo = wall_x(y, zt); xb = wall_x(y, UPPER_DECK - 0.05)
+            ring = [(xb, y, UPPER_DECK - 0.05), (xo, y, zt), (xo - 0.3, y, zt), (xb - 0.3, y, UPPER_DECK - 0.05)]
+            if s < 0:
+                ring = [(-x, yy, zz) for x, yy, zz in reversed(ring)]
+            rings.append(ring)
+        fp.rings(rings, "M_Super")
+    fp.build(parent=ROOT)
+
+
+side_fairing("Bridge_Fairing", 9.6, 4.6, 11.0)
+side_fairing("Aft_Fairing", -37.0, -31.0, LOW_TOP)
 print("super done")

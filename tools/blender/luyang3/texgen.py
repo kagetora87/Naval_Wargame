@@ -172,7 +172,7 @@ HULL = (160, 164, 164)            # critic 1: paler, a touch warmer (ref17), sti
 paint_set("paint", HULL)
 paint_set("paintfit", (144, 150, 154), N=512, tile=2.4, seams=False)
 paint_set("radome", (188, 190, 188), N=512, tile=4.0, seams=False, rough0=0.4)
-paint_set("array", (164, 169, 171), N=512, tile=1.6, seams=False, rough0=0.32)   # a shade lighter, smoother than the wall
+paint_set("array", (186, 189, 187), N=512, tile=1.6, seams=False, rough0=0.36)   # critic 2: distinctly lighter off-white panel   # a shade lighter, smoother than the wall
 N = 512; ppu = N / 1.6
 yy, xx = np.mgrid[0:N, 0:N] / ppu
 lat = np.maximum(line_mask(xx, 0.5, 0.8, ppu), line_mask(yy, 0.5, 0.8, ppu))
@@ -221,7 +221,7 @@ def nonskid(H, W, ppu, base=(62, 64, 66), lanes=True, pj_k=1.0):
     return alb, h, rough, xx, yy
 
 
-DECK = (78, 80, 82)
+DECK = (60, 64, 70)            # critic 2: decks read too light against the pale sides (ref11, ref17)
 N = 1024; ppu = N / 4.8
 alb, h, rough, _, _ = nonskid(N, N, ppu, base=DECK)
 save("deck_albedo", alb); save("deck_normal", normal_from_height(h, 3.0), srgb=False); save("deck_orm", orm(rough), srgb=False)

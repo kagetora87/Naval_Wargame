@@ -147,7 +147,7 @@ for ob in bpy.data.objects:
     if ob.type != 'MESH' or ob.get("module_preview"):
         continue
     if ob.name in ("Fwd_Base", "Bridge_Block", "Bridge_Bulwark", "FC_House", "Mast", "Uptake_House", "Funnel", "Radar_House",
-                   "Radar_Tower", "Hangar_Wings"):
+                   "Radar_Tower", "Hangar_Wings", "Bridge_Fairing", "Aft_Fairing"):
         assign(ob, block_rule)
 for ob in (hl, hu):
     assign(ob, hangar_rule)

@@ -76,16 +76,16 @@ arf = Part("Array_Frames")
 def aplate(c, n, size):
     """Flat array face 0.05 proud inside a 6 cm dark frame (Renhai lesson: flush faces vanish at RTS range unless
     they are a shade lighter and smoother and framed)."""
-    plate(ar, c, n, sq(size), 0.05, "M_Array")
-    f = 0.07
+    plate(ar, c, n, sq(size), 0.12, "M_Array")                        # critic 2: 12 cm proud, 0.22 m raised frame in wall paint
+    f = 0.22
     x, y, nn = frame_from_normal(n)
     for cu, cv, fw, fh in ((0, size / 2 + f / 2, size + 2 * f, f), (0, -size / 2 - f / 2, size + 2 * f, f),
                            (size / 2 + f / 2, 0, f, size), (-size / 2 - f / 2, 0, f, size)):
-        plate(arf, Vector(c) + x * cu + y * cv, n, sq(fw, fh), 0.03, "M_FitDark")
+        plate(arf, Vector(c) + x * cu + y * cv, n, sq(fw, fh), 0.16, "M_Super")
 
 
 ZA = 13.65
-AS = 5.0                                                               # critic 1: arrays nearly fill the diagonal (ref17)
+AS = 4.8                                                               # critic 1: arrays nearly fill the diagonal (ref17)
 hb = bridge_half(ZA)
 for s in (-1, 1):
     # forward diagonal: from the front corner to the forward side corner
@@ -667,7 +667,11 @@ for s in (-1, 1):
     # doors on the forward base front chamfers, red lockers
     door(fc, Vector((s * 5.2, 33.2 - T8 * 1.0 - (5.2 - 4.0) - 0.3, 7.95)), Vector((s * 1.0, 1.0, 0)).normalized())
     fc.box((s * 2.4, 33.2 - T8 * 0.7 + 0.2, 7.4), (0.8, 0.35, 1.1), "M_Red", bevel=0.04)
-    door(fc, Vector((s * (wall_x(6.0, 9.75) + 0.004), 6.0, 9.75)), Vector((s * 1.0, 0, T8)).normalized())
+    # critic 2: doorways in the bridge's aft diagonal, inside the well behind the fairing (ref1, ref6)
+    _bh = bridge_half(UPPER_DECK + 0.95)
+    for f_ in (0.35, 0.7):
+        xd = _bh[0][0] + (_bh[1][0] - _bh[0][0]) * f_; yd = _bh[0][1] + (_bh[1][1] - _bh[0][1]) * f_
+        door(fc, Vector((s * xd + s * 0.004, yd - 0.004, UPPER_DECK + 0.95)), Vector((s * 1.0, -1.0, 0)).normalized())
 for x, y, z, L in ((2.9, -54.6, 13.6, 7.0), (5.6, -36.4, 11.1, 9.0), (3.9, 4.2, 12.6, 7.0), (5.4, 29.6, 11.0, 6.0)):      # critic 1: the whip stood in front of the array
     for s in (-1, 1):
         whip(fc, s * x, y, z, L)
@@ -682,7 +686,7 @@ fine(fc.build(parent=ROOT))
 rl = Part("Rails")
 for s in (-1, 1):
     rail(rl, [(s * (hb_de(y) - 0.12), y, deck_z(y) + 0.06) for y in np.arange(33.6, 38.7, 1.6)])               # notch
-    rail(rl, [(s * (hb_de(y) - 0.12), y, UPPER_DECK + 0.06) for y in np.arange(-36.0, 4.6, 3.0)])                # upper deck (not inside the bridge wall)
+    rail(rl, [(s * (hb_de(y) - 0.12), y, UPPER_DECK + 0.06) for y in np.arange(-31.0, 4.6, 2.9)])                 # upper deck, between the two side fairings
     rail(rl, [(s * (wall_x(y, LOW_TOP) - 0.12), y, LOW_TOP) for y in np.linspace(-55.5, -37.4, 7)], h=1.0)       # hangar steps
     rail(rl, [(s * 3.4, -55.5, 13.6), (s * 3.4, -38.2, 13.6)], h=1.0)                                         # hangar roof
     rail(rl, [(s * (wall_x(23.6, 11.0) - 0.12), 23.6, 11.0), (s * (wall_x(29.0, 11.0) - 0.12), 29.0, 11.0)], h=1.0)   # CIWS platform
