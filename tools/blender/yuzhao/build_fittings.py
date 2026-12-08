@@ -368,7 +368,21 @@ d = JE - JB; L = d.length
 mid = (JE + JB) / 2
 yaw = -math.degrees(math.atan2(d.y, d.x))                 # rotm yaw is clockwise; box length runs along X
 pitch = math.degrees(math.asin(d.z / L))
-cr.box(tuple(mid), (L, 0.75, 0.8), "M_Super", yaw=yaw, roll=-pitch, bevel=0.06)
+# Takeru 2026-12-07: the solid box jib read as a ledge across the hangar face -> tapered lattice jib (4 chords + bracing)
+u0 = d / L; s0 = Vector((-u0.y, u0.x, 0)).normalized(); n0 = s0.cross(u0).normalized()
+def jc(t, i, j):                                           # chord point at fraction t, corner (i, j) in {-1, 1}
+    hw = 0.45 - 0.2 * t
+    return JB + d * t + s0 * (i * hw) + n0 * (j * hw)
+NB = 9
+for i, j in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+    cr.cyl(tuple(jc(0.0, i, j)), tuple(jc(0.97, i, j)), 0.075, "M_Super", seg=8)
+for k in range(NB):
+    t0, t1 = 0.03 + 0.92 * k / NB, 0.03 + 0.92 * (k + 1) / NB
+    for i in (-1, 1):                                       # side diagonals (N pattern), top and bottom diagonals
+        cr.cyl(tuple(jc(t0, i, -1)), tuple(jc(t1, i, 1)), 0.04, "M_Super", seg=6)
+    for j in (-1, 1):
+        cr.cyl(tuple(jc(t0, -1, j)), tuple(jc(t1, 1, j)), 0.04, "M_Super", seg=6)
+cr.box(tuple(JB + d * 0.02), (0.6, 0.95, 0.95), "M_Super", yaw=yaw, roll=-pitch, bevel=0.06)     # foot casting
 cr.cyl((cx - 0.2, cy + 0.1, 15.6), tuple(JB.lerp(JE, 0.22) + Vector((0, 0, -0.4))), 0.17, "M_Metal", seg=12)   # luffing ram
 cr.box(tuple(JE + Vector((-0.2, 0, -0.75))), (0.55, 0.5, 0.6), "M_Yellow", bevel=0.05)  # hook block, stowed
 cr.box((-6.1, -36.75, 16.3), (0.7, 0.5, 0.25), "M_Super", bevel=0.03)                    # cradle bracket on the face
@@ -379,8 +393,8 @@ for k in (-1, 1):                                                               
     cr.cyl(tuple(c0), tuple(c0 + side * k * 0.08), 0.42, "M_Super", seg=24)
 cr.cyl(tuple(JE - u * 0.25 - side * 0.36), tuple(JE - u * 0.25 + side * 0.36), 0.33, "M_Metal", seg=20)
 cr.cyl(tuple(JE - u * 0.25 + Vector((0, 0, -0.33))), tuple(JE + Vector((-0.2, 0, -0.45))), 0.025, "M_Metal", seg=6)   # hoist wire
-hz = JE - u * 1.6                                                                        # hazard band near the tip
-cr.box(tuple(hz), (1.6, 0.79, 0.84), "M_Hazard", yaw=yaw, roll=-pitch, bevel=0.06)
+hz = JE - u * 0.9                                                                        # hazard band near the tip
+cr.box(tuple(hz), (1.6, 0.62, 0.62), "M_Hazard", yaw=yaw, roll=-pitch, bevel=0.05)     # boxed tip section, hazard paint
 for z in np.arange(MAIN_DECK + 0.6, 14.8, 0.35):                                        # ladder up the pedestal, outboard
     cr.box((cx + 0.86, cy, z), (0.05, 0.5, 0.04), "M_Fit")
 for dy in (-0.25, 0.25):

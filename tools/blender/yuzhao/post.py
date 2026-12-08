@@ -175,9 +175,24 @@ def harden(ob, deg):
     me = ob.data
     bm = bmesh.new(); bm.from_mesh(me); bm.normal_update()
     lim = math.radians(deg)
+    # area of each flat region (faces joined across edges under 0.5 deg): a boolean-cut wall is many thin triangles,
+    # each under 6 m2, and smoothing their edges shaded whole triangles on the hangar face (Takeru, yz3)
+    bm.faces.ensure_lookup_table()
+    reg = {}; rarea = []
+    for f0 in bm.faces:
+        if f0.index in reg:
+            continue
+        rid = len(rarea); reg[f0.index] = rid; st = [f0]; a = 0.0
+        while st:
+            f = st.pop(); a += f.calc_area()
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g.index not in reg and len(e.link_faces) == 2 and e.calc_face_angle(0) < math.radians(0.5):
+                        reg[g.index] = rid; st.append(g)
+        rarea.append(a)
     for e in bm.edges:
         ang = e.calc_face_angle(0) if len(e.link_faces) == 2 else math.pi
-        big = any(f.calc_area() > 6.0 for f in e.link_faces)
+        big = any(rarea[reg[f.index]] > 6.0 for f in e.link_faces)
         # big flat panels (decks, walls) stay flat: smoothing them into a small chamfer shades whole triangles (critic 1)
         e.smooth = ang < lim and not (big and ang > math.radians(3))
     for f in bm.faces:
