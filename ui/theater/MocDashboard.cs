@@ -40,7 +40,7 @@ public partial class MocDashboard : PanelContainer
         GrowHorizontal = GrowDirection.Both;
         OffsetLeft = -DrawerWidth * 0.5f;
         OffsetRight = DrawerWidth * 0.5f;
-        OffsetTop = 10f;
+        OffsetTop = 46f;
         MouseFilter = MouseFilterEnum.Stop;
         AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBgDeep, 5, 8));
 

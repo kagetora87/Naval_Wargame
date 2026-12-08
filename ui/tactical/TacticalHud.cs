@@ -53,9 +53,18 @@ public partial class TacticalHud : CanvasLayer
     public Scenarios.ScenarioEditor ScenarioEditor { get; private set; }
     public Missions.FlashTrafficBanner FlashTrafficBanner { get; private set; }
     public Missions.InstructorInjectDrawer InstructorDrawer { get; private set; }
-    private Button _instructorToggleBtn;
+    public DebugToolsWindow DebugTools { get; private set; }
     public PanelContainer PreHHourBanner { get; private set; }
     private Label _preHHourTitleLbl;
+
+    // Unified Top Navigation Bar & Bottom Status Strip
+    private Button _navNtdsBtn, _navMocBtn, _navAarBtn, _navAtoBtn, _navCwcBtn, _navScenBtn, _navDebriefBtn, _navDebugBtn;
+    private Button _navPauseBtn;
+    private Label _simClockLbl, _simStateLbl;
+    private PanelContainer _simStateBadge;
+    private Label _footerUnitsLbl, _footerHostilesLbl, _footerModeLbl;
+    private double _simElapsedSec;
+    private float _chromeRefreshAccum;
 
     public event Action<string, World.Scenarios.ScenarioDefinition, World.Campaign.CampaignMode, bool> ScenarioLaunchRequested;
     public event Action MainMenuRequested;
@@ -138,14 +147,6 @@ public partial class TacticalHud : CanvasLayer
         Overlay.Display = DisplayPanel.Settings;
         AddChild(DisplayPanel);
 
-        var ntdsBtn = S.MakeButton("NTDS", S.Friendly);
-        ntdsBtn.Name = "NtdsFilterToggleBtn";
-        ntdsBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        ntdsBtn.Position = new Vector2(14f, 10f);
-        ntdsBtn.CustomMinimumSize = new Vector2(64f, 26f);
-        ntdsBtn.Pressed += () => DisplayPanel.Visible = !DisplayPanel.Visible;
-        AddChild(ntdsBtn);
-
         MocDashboard = new Theater.MocDashboard { Name = "MocDashboard" };
         AddChild(MocDashboard);
 
@@ -168,83 +169,8 @@ public partial class TacticalHud : CanvasLayer
         };
         AddChild(AtoBoard);
 
-        var mocBtn = S.MakeButton("MOC", S.RouteCyan);
-        mocBtn.Name = "MocToggleBtn";
-        mocBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        mocBtn.Position = new Vector2(84f, 10f);
-        mocBtn.CustomMinimumSize = new Vector2(54f, 26f);
-        mocBtn.Pressed += () => MocDashboard.Visible = !MocDashboard.Visible;
-        AddChild(mocBtn);
-
-        var aarBtn = S.MakeButton("AAR", S.Unknown);
-        aarBtn.Name = "AarToggleBtn";
-        aarBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        aarBtn.Position = new Vector2(144f, 10f);
-        aarBtn.CustomMinimumSize = new Vector2(54f, 26f);
-        aarBtn.Pressed += () =>
-        {
-            AarReplayBar.Visible = !AarReplayBar.Visible;
-            if (AarReplayBar.Visible && AarReplayBar.Replay == null)
-                AarReplayBar.LoadFromLiveRecorder();
-        };
-        AddChild(aarBtn);
-
-        var atoBtn = S.MakeButton("ATO", S.Friendly);
-        atoBtn.Name = "AtoToggleBtn";
-        atoBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        atoBtn.Position = new Vector2(204f, 10f);
-        atoBtn.CustomMinimumSize = new Vector2(54f, 26f);
-        atoBtn.Pressed += () =>
-        {
-            AtoBoard.Visible = !AtoBoard.Visible;
-            if (AtoBoard.Visible) AtoBoard.RefreshNow();
-        };
-        AddChild(atoBtn);
-
-        var scenBtn = S.MakeButton("SCENARIOS", S.Friendly);
-        scenBtn.Name = "ScenarioBrowserBtn";
-        scenBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        scenBtn.Position = new Vector2(264f, 10f);
-        scenBtn.CustomMinimumSize = new Vector2(88f, 26f);
-        scenBtn.Pressed += () =>
-        {
-            OpordBriefing.Visible = false;
-            AarDebrief.Visible = false;
-            ScenarioBrowser.Visible = !ScenarioBrowser.Visible;
-            if (ScenarioBrowser.Visible) ScenarioBrowser.RefreshCatalog();
-        };
-        AddChild(scenBtn);
-
-        var debriefBtn = S.MakeButton("DEBRIEF", S.Unknown);
-        debriefBtn.Name = "DebriefToggleBtn";
-        debriefBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        debriefBtn.Position = new Vector2(358f, 10f);
-        debriefBtn.CustomMinimumSize = new Vector2(74f, 26f);
-        debriefBtn.Pressed += OpenCurrentDebrief;
-        AddChild(debriefBtn);
-
-        var editorBtn = S.MakeButton("EDITOR", S.RouteCyan);
-        editorBtn.Name = "ScenarioEditorBtn";
-        editorBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        editorBtn.Position = new Vector2(438f, 10f);
-        editorBtn.CustomMinimumSize = new Vector2(72f, 26f);
-        editorBtn.Pressed += () =>
-        {
-            ScenarioBrowser.Visible = false;
-            OpordBriefing.Visible = false;
-            AarDebrief.Visible = false;
-            ScenarioEditor.Camera = CameraRig?.Camera;
-            ScenarioEditor.Visible = !ScenarioEditor.Visible;
-        };
-        AddChild(editorBtn);
-
-        var menuBtn = S.MakeButton("MENU", S.Unknown);
-        menuBtn.Name = "MainMenuReturnBtn";
-        menuBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        menuBtn.Position = new Vector2(516f, 10f);
-        menuBtn.CustomMinimumSize = new Vector2(64f, 26f);
-        menuBtn.Pressed += () => MainMenuRequested?.Invoke();
-        AddChild(menuBtn);
+        // ---- Unified Top Navigation Bar & Bottom Status Strip
+        BuildTopNavAndFooter();
 
         WarfareCommander = new WarfareCommanderWindow { Name = "WarfareCommanderWindow" };
         WarfareCommander.AirTrackSelected += tr =>
@@ -353,52 +279,42 @@ public partial class TacticalHud : CanvasLayer
         };
         AddChild(WarfareCommander);
 
-        var cwcBtn = S.MakeButton("CWC", S.RouteCyan);
-        cwcBtn.Name = "CwcToggleBtn";
-        cwcBtn.TooltipText = "Warfare Commander Menu (CWC / AMDC / SCC / IWC / STWC) [F5]";
-        cwcBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        cwcBtn.Position = new Vector2(586f, 10f);
-        cwcBtn.CustomMinimumSize = new Vector2(58f, 26f);
-        cwcBtn.Pressed += () => WarfareCommander.ToggleMenu();
-        AddChild(cwcBtn);
-
-        var act054Btn = S.MakeButton("054B: PASSIVE", S.TextMuted);
-        act054Btn.Name = "Activate054bDebugBtn";
-        act054Btn.TooltipText = "Debug: Toggle hostile Type 054B (Jiangkai III) offensive anti-ship attack authorization";
-        act054Btn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        act054Btn.Position = new Vector2(650f, 10f);
-        act054Btn.CustomMinimumSize = new Vector2(112f, 26f);
-        act054Btn.Pressed += () =>
+        // Developer-only Debug Tools Window (opened via yellow DEBUG button to the right of DEBRIEF)
+        DebugTools = new DebugToolsWindow { Name = "DebugToolsWindow" };
+        DebugTools.Hooks.Toggle054bOffensive = () =>
         {
             var redCwc = Weapons.Doctrine.WarfareCommanderState.ForSide(1);
             bool nowActive = redCwc.AsuwWeaponsPolicy == Weapons.Doctrine.RoeState.WeaponsHold;
             redCwc.AsuwWeaponsPolicy = nowActive ? Weapons.Doctrine.RoeState.WeaponsFree : Weapons.Doctrine.RoeState.WeaponsHold;
-            redCwc.StrikePolicy = Weapons.Doctrine.StrikeReleasePolicy.StrikeHold; // Strictly anti-ship only, never land-attack
-            act054Btn.Text = nowActive ? "054B: ACTIVE!" : "054B: PASSIVE";
-            act054Btn.AddThemeStyleboxOverride("normal", S.ButtonBox(nowActive ? S.Hostile : S.TextMuted, nowActive));
+            redCwc.StrikePolicy = Weapons.Doctrine.StrikeReleasePolicy.StrikeHold;
             FlashTrafficBanner?.PushMessage(
                 "DEBUG · HOSTILE TYPE 054B JIANGKAI III",
                 nowActive
                     ? "PLAN Luohe (FFG-545) ACTIVATED — authorized to launch YJ-83J anti-ship attacks if it detects your task force."
                     : "PLAN Luohe (FFG-545) set back to PASSIVE (ASuW Weapons Hold).",
                 nowActive ? World.Missions.FlashSeverity.Warning : World.Missions.FlashSeverity.Info);
+            return nowActive;
         };
-        AddChild(act054Btn);
-
-        _instructorToggleBtn = S.MakeButton("INSTRUCTOR", S.Unknown);
-        _instructorToggleBtn.Name = "InstructorToggleBtn";
-        _instructorToggleBtn.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-        _instructorToggleBtn.Position = new Vector2(768f, 10f);
-        _instructorToggleBtn.CustomMinimumSize = new Vector2(96f, 26f);
-        _instructorToggleBtn.Visible = World.Campaign.CampaignRules.Load().Mode == World.Campaign.CampaignMode.RealisticTraining;
-        _instructorToggleBtn.Pressed += () =>
+        DebugTools.Hooks.Get054bOffensive = () =>
+            Weapons.Doctrine.WarfareCommanderState.ForSide(1).AsuwWeaponsPolicy != Weapons.Doctrine.RoeState.WeaponsHold;
+        DebugTools.Hooks.OpenInstructorDrawer = () =>
         {
             if (InstructorDrawer == null) return;
             InstructorDrawer.Camera = CameraRig?.Camera;
             InstructorDrawer.Visible = !InstructorDrawer.Visible;
             if (InstructorDrawer.Visible) InstructorDrawer.RefreshInjects();
         };
-        AddChild(_instructorToggleBtn);
+        DebugTools.Hooks.OpenScenarioEditor = () =>
+        {
+            ScenarioBrowser.Visible = false;
+            OpordBriefing.Visible = false;
+            AarDebrief.Visible = false;
+            ScenarioEditor.Camera = CameraRig?.Camera;
+            ScenarioEditor.Visible = !ScenarioEditor.Visible;
+        };
+        DebugTools.Hooks.OpenTuningScreen = () =>
+            GetTree()?.Root?.GetNodeOrNull<Dev.Tuning.TuningScreen>("Tuning")?.SetOpen(true);
+        AddChild(DebugTools);
 
         ContactCard = new ContactCard
         {
@@ -646,8 +562,278 @@ public partial class TacticalHud : CanvasLayer
 
     public override void _Process(double delta)
     {
-        if (GetTree()?.Paused == true) return;
+        bool paused = GetTree()?.Paused == true;
+        if (!paused)
+            _simElapsedSec += delta;
+
+        _chromeRefreshAccum += (float)delta;
+        if (_chromeRefreshAccum >= 0.25f)
+        {
+            _chromeRefreshAccum = 0f;
+            RefreshTopNavAndFooter(paused);
+        }
+
+        if (paused) return;
         Weapons.Strike.TotScheduler.Shared.Tick((float)delta, GetTree()?.CurrentScene);
+    }
+
+    private void BuildTopNavAndFooter()
+    {
+        // ---- Persistent Top Navigation Bar (38px)
+        var topBar = new PanelContainer
+        {
+            Name = "TopNavBar",
+            MouseFilter = Control.MouseFilterEnum.Stop,
+        };
+        topBar.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
+        topBar.OffsetTop = 0;
+        topBar.OffsetBottom = 38;
+        topBar.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(S.DeepOcean.R, S.DeepOcean.G, S.DeepOcean.B, 0.94f),
+            BorderColor = S.PanelBorder,
+            BorderWidthBottom = 1,
+            ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 4, ContentMarginBottom = 4,
+        });
+        AddChild(topBar);
+
+        var topRow = new HBoxContainer();
+        topRow.AddThemeConstantOverride("separation", 6);
+        topBar.AddChild(topRow);
+
+        // Brand emblem + CWC wordmark
+        var embWrap = new CenterContainer { CustomMinimumSize = new Vector2(22, 26) };
+        embWrap.AddChild(new CwcBrandAssets.EmblemControl(20f));
+        topRow.AddChild(embWrap);
+        var brandLbl = S.MakeHeading(S.GameShortTitle, 16, S.TextPrimary, bold: true);
+        brandLbl.VerticalAlignment = VerticalAlignment.Center;
+        topRow.AddChild(brandLbl);
+
+        topRow.AddChild(MakeNavDivider());
+
+        // Primary tactical navigation tabs
+        _navNtdsBtn = MakeTopNavButton("NTDS", () => DisplayPanel.Visible = !DisplayPanel.Visible);
+        _navNtdsBtn.Name = "NtdsFilterToggleBtn";
+        topRow.AddChild(_navNtdsBtn);
+
+        _navMocBtn = MakeTopNavButton("MOC", () => MocDashboard.Visible = !MocDashboard.Visible);
+        _navMocBtn.Name = "MocToggleBtn";
+        topRow.AddChild(_navMocBtn);
+
+        _navAarBtn = MakeTopNavButton("AAR", () =>
+        {
+            AarReplayBar.Visible = !AarReplayBar.Visible;
+            if (AarReplayBar.Visible && AarReplayBar.Replay == null)
+                AarReplayBar.LoadFromLiveRecorder();
+        });
+        _navAarBtn.Name = "AarToggleBtn";
+        topRow.AddChild(_navAarBtn);
+
+        _navAtoBtn = MakeTopNavButton("ATO", () =>
+        {
+            AtoBoard.Visible = !AtoBoard.Visible;
+            if (AtoBoard.Visible) AtoBoard.RefreshNow();
+        });
+        _navAtoBtn.Name = "AtoToggleBtn";
+        topRow.AddChild(_navAtoBtn);
+
+        _navCwcBtn = MakeTopNavButton("CWC", () => WarfareCommander?.ToggleMenu());
+        _navCwcBtn.Name = "CwcToggleBtn";
+        _navCwcBtn.TooltipText = "Warfare Commander Menu (CWC / AMDC / SCC / IWC / STWC) [F5]";
+        topRow.AddChild(_navCwcBtn);
+
+        _navScenBtn = MakeTopNavButton("SCENARIOS", () =>
+        {
+            OpordBriefing.Visible = false;
+            AarDebrief.Visible = false;
+            ScenarioBrowser.Visible = !ScenarioBrowser.Visible;
+            if (ScenarioBrowser.Visible) ScenarioBrowser.RefreshCatalog();
+        });
+        _navScenBtn.Name = "ScenarioBrowserBtn";
+        topRow.AddChild(_navScenBtn);
+
+        _navDebriefBtn = MakeTopNavButton("DEBRIEF", OpenCurrentDebrief);
+        _navDebriefBtn.Name = "DebriefToggleBtn";
+        topRow.AddChild(_navDebriefBtn);
+
+        // Developer-only yellow DEBUG button to the right of DEBRIEF (auto-stripped in shipping builds)
+        if (OS.IsDebugBuild())
+        {
+            topRow.AddChild(MakeNavDivider());
+            _navDebugBtn = MakeTopNavButton("DEBUG", () =>
+            {
+                if (DebugTools == null) return;
+                DebugTools.Visible = !DebugTools.Visible;
+                if (DebugTools.Visible) DebugTools.RefreshState();
+            }, isDebugAmber: true);
+            _navDebugBtn.Name = "DebugToolsToggleBtn";
+            _navDebugBtn.TooltipText = "Developer Debug & Sandbox Tools (stripped in release builds)";
+            topRow.AddChild(_navDebugBtn);
+        }
+
+        // Right-side simulation clock, status badge, pause toggle & Menu
+        topRow.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+
+        var clockCol = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        clockCol.AddThemeConstantOverride("separation", -2);
+        var simCap = S.MakeSectionHeader("SIMULATION", S.TextDim);
+        simCap.AddThemeFontSizeOverride("font_size", 8);
+        simCap.HorizontalAlignment = HorizontalAlignment.Right;
+        _simClockLbl = S.MakeMonoLabel("00:00:00", 12, S.TextPrimary, medium: true);
+        _simClockLbl.HorizontalAlignment = HorizontalAlignment.Right;
+        clockCol.AddChild(simCap);
+        clockCol.AddChild(_simClockLbl);
+        topRow.AddChild(clockCol);
+
+        _simStateBadge = new PanelContainer { CustomMinimumSize = new Vector2(74, 24) };
+        _simStateBadge.AddThemeStyleboxOverride("panel", S.ButtonBox(S.StatusReady, filled: true));
+        _simStateLbl = S.MakeMonoLabel("RUNNING", 10, S.StatusReady, medium: true);
+        _simStateLbl.HorizontalAlignment = HorizontalAlignment.Center;
+        _simStateLbl.VerticalAlignment = VerticalAlignment.Center;
+        _simStateBadge.AddChild(_simStateLbl);
+        topRow.AddChild(_simStateBadge);
+
+        _navPauseBtn = S.MakeNeutralButton("||");
+        _navPauseBtn.CustomMinimumSize = new Vector2(30, 26);
+        _navPauseBtn.TooltipText = "Toggle Simulation Pause";
+        _navPauseBtn.Pressed += () =>
+        {
+            var tree = GetTree();
+            if (tree != null) tree.Paused = !tree.Paused;
+            RefreshTopNavAndFooter(tree?.Paused == true);
+        };
+        topRow.AddChild(_navPauseBtn);
+
+        var menuBtn = S.MakeNeutralButton("MENU");
+        menuBtn.Name = "MainMenuReturnBtn";
+        menuBtn.CustomMinimumSize = new Vector2(60, 26);
+        menuBtn.TooltipText = "Pause Menu [Esc]";
+        menuBtn.Pressed += () => MainMenuRequested?.Invoke();
+        topRow.AddChild(menuBtn);
+
+        // ---- Thin Bottom Tactical Status Strip (26px)
+        var footerBar = new PanelContainer
+        {
+            Name = "TacticalFooterBar",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        footerBar.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
+        footerBar.OffsetTop = -26;
+        footerBar.OffsetBottom = 0;
+        footerBar.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(S.DeepOcean.R, S.DeepOcean.G, S.DeepOcean.B, 0.90f),
+            BorderColor = S.PanelBorder,
+            BorderWidthTop = 1,
+            ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 3, ContentMarginBottom = 3,
+        });
+        AddChild(footerBar);
+
+        var footRow = new HBoxContainer();
+        footRow.AddThemeConstantOverride("separation", 16);
+        footRow.AddChild(S.MakeStatusIndicator("BLUE FORCE", S.CommandCyan, 10, mono: true));
+        _footerUnitsLbl = S.MakeMonoLabel("0 units", 10, S.TextPrimary);
+        footRow.AddChild(_footerUnitsLbl);
+        _footerHostilesLbl = S.MakeMonoLabel("0 active hostile tracks", 10, S.TextMuted);
+        footRow.AddChild(_footerHostilesLbl);
+        footRow.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+        _footerModeLbl = S.MakeMonoLabel("TACTICAL VIEW", 10, S.TextDim);
+        footRow.AddChild(_footerModeLbl);
+        footerBar.AddChild(footRow);
+    }
+
+    private static ColorRect MakeNavDivider() => new()
+    {
+        Color = S.Divider,
+        CustomMinimumSize = new Vector2(1, 18),
+        SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+        MouseFilter = Control.MouseFilterEnum.Ignore,
+    };
+
+    private static Button MakeTopNavButton(string text, Action onPressed, bool isDebugAmber = false)
+    {
+        var btn = new Button
+        {
+            Text = text,
+            FocusMode = Control.FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(54, 28),
+        };
+        if (S.FontHeading != null) btn.AddThemeFontOverride("font", S.FontHeading);
+        btn.AddThemeFontSizeOverride("font_size", 12);
+        ApplyNavTabStyle(btn, active: false, isDebugAmber);
+        btn.Pressed += () => { UiSfx.PlayClick(btn); onPressed?.Invoke(); };
+        return btn;
+    }
+
+    private static void ApplyNavTabStyle(Button btn, bool active, bool isDebugAmber = false)
+    {
+        if (btn == null) return;
+        Color accent = isDebugAmber ? S.CautionAmber : S.CommandCyan;
+        btn.AddThemeColorOverride("font_color", active ? S.TextPrimary : (isDebugAmber ? S.CautionAmber : S.TextMuted));
+        btn.AddThemeColorOverride("font_hover_color", isDebugAmber ? S.CautionAmber : Colors.White);
+
+        var normal = new StyleBoxFlat
+        {
+            BgColor = active
+                ? new Color(accent.R * 0.16f + 0.04f, accent.G * 0.16f + 0.07f, accent.B * 0.16f + 0.10f, 0.90f)
+                : Colors.Transparent,
+            BorderColor = active ? accent : Colors.Transparent,
+            BorderWidthBottom = active ? 2 : 0,
+            ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 4, ContentMarginBottom = 4,
+        };
+        var hover = new StyleBoxFlat
+        {
+            BgColor = new Color(S.PanelSurface.R, S.PanelSurface.G, S.PanelSurface.B, 0.72f),
+            BorderColor = new Color(accent.R, accent.G, accent.B, 0.55f),
+            BorderWidthBottom = 2,
+            ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 4, ContentMarginBottom = 4,
+        };
+        btn.AddThemeStyleboxOverride("normal", normal);
+        btn.AddThemeStyleboxOverride("hover", hover);
+        btn.AddThemeStyleboxOverride("pressed", hover);
+    }
+
+    private void RefreshTopNavAndFooter(bool paused)
+    {
+        if (_simClockLbl != null)
+        {
+            var ts = TimeSpan.FromSeconds(_simElapsedSec);
+            _simClockLbl.Text = $"{(int)ts.TotalHours:00}:{ts.Minutes:00}:{ts.Seconds:00}";
+        }
+        if (_simStateLbl != null && _simStateBadge != null)
+        {
+            _simStateLbl.Text = paused ? "PAUSED" : "RUNNING";
+            Color sc = paused ? S.CautionAmber : S.StatusReady;
+            _simStateLbl.AddThemeColorOverride("font_color", sc);
+            _simStateBadge.AddThemeStyleboxOverride("panel", S.ButtonBox(sc, filled: true));
+        }
+        if (_navPauseBtn != null)
+            _navPauseBtn.Text = paused ? "▶" : "||";
+
+        ApplyNavTabStyle(_navNtdsBtn, DisplayPanel?.Visible == true);
+        ApplyNavTabStyle(_navMocBtn, MocDashboard?.Visible == true);
+        ApplyNavTabStyle(_navAarBtn, AarReplayBar?.Visible == true);
+        ApplyNavTabStyle(_navAtoBtn, AtoBoard?.Visible == true);
+        ApplyNavTabStyle(_navCwcBtn, WarfareCommander?.IsMenuOpen == true);
+        ApplyNavTabStyle(_navScenBtn, ScenarioBrowser?.Visible == true);
+        ApplyNavTabStyle(_navDebriefBtn, AarDebrief?.Visible == true);
+        if (_navDebugBtn != null)
+            ApplyNavTabStyle(_navDebugBtn, DebugTools?.Visible == true, isDebugAmber: true);
+
+        if (_footerUnitsLbl != null && _footerHostilesLbl != null)
+        {
+            int playerSide = VisionRules.Load().PlayerSide;
+            int blueUnits = Weapons.Doctrine.WarfareCommanderState.ForSide(playerSide).GetFriendlyShips().Count;
+            int hostiles = 0;
+            foreach (var tr in TrackFiles.Of(playerSide))
+            {
+                if (tr != null && tr.Live && tr.Disposition == TrackDisposition.Hostile)
+                    hostiles++;
+            }
+            _footerUnitsLbl.Text = $"{blueUnits} unit{(blueUnits == 1 ? "" : "s")}";
+            _footerHostilesLbl.Text = $"{hostiles} active hostile track{(hostiles == 1 ? "" : "s")}";
+            _footerHostilesLbl.AddThemeColorOverride("font_color", hostiles > 0 ? S.AlertRed : S.TextMuted);
+        }
     }
 
     public void SelectOwnShip(Ship ship)

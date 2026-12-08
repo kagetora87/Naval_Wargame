@@ -234,60 +234,84 @@ public partial class WarfareCommanderWindow : Control
             CustomMinimumSize = new Vector2(540f, 620f),
             MouseFilter = MouseFilterEnum.Stop,
         };
-        _mainPanel.AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBgDeep, 10, 12));
+        _mainPanel.AddThemeStyleboxOverride("panel", S.PanelBox(S.PanelBorder, S.PanelBgDeep, 4, 0));
         _mainPanel.AnchorLeft = 0f;
         _mainPanel.AnchorTop = 0f;
         _mainPanel.OffsetLeft = 16f;
-        _mainPanel.OffsetTop = 58f;
+        _mainPanel.OffsetTop = 48f;
         _mainPanel.OffsetRight = 566f;
         _mainPanel.OffsetBottom = 710f;
         AddChild(_mainPanel);
 
-        var root = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-        root.AddThemeConstantOverride("separation", 6);
-        _mainPanel.AddChild(root);
+        var outer = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+        outer.AddThemeConstantOverride("separation", 0);
+        _mainPanel.AddChild(outer);
 
-        // Header + Close
-        var hdr = new HBoxContainer();
-        hdr.AddThemeConstantOverride("separation", 6);
-        root.AddChild(hdr);
-
-        var title = MakeLbl("WARFARE COMMANDER (CWC)", 13, S.Friendly);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        hdr.AddChild(title);
-
-        var closeBtn = S.MakeButton("✕", S.Hostile);
-        closeBtn.CustomMinimumSize = new Vector2(28, 24);
+        // Draggable Maritime Command System Header Bar
+        var closeBtn = S.MakeNeutralButton("×");
+        closeBtn.CustomMinimumSize = new Vector2(28, 26);
         closeBtn.Pressed += CloseMenu;
-        hdr.AddChild(closeBtn);
-        S.MakeDraggable(_mainPanel, hdr);
 
-        // Tab Bar: _B (CWC) | _W (AMDC) | _Z (SCC)
+        var hdrBar = new PanelContainer();
+        hdrBar.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = S.PanelHeaderBg,
+            BorderColor = S.Divider,
+            BorderWidthBottom = 1,
+            ContentMarginLeft = 12, ContentMarginRight = 10, ContentMarginTop = 8, ContentMarginBottom = 8,
+        });
+        var hdr = new HBoxContainer();
+        hdr.AddThemeConstantOverride("separation", 10);
+        var embWrap = new CenterContainer { CustomMinimumSize = new Vector2(28, 28) };
+        embWrap.AddChild(new CwcBrandAssets.EmblemControl(26f));
+        hdr.AddChild(embWrap);
+        var titleCol = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        titleCol.AddThemeConstantOverride("separation", 1);
+        titleCol.AddChild(S.MakeSectionHeader("TASK GROUP COMMAND  /  CWC", S.CommandCyan));
+        titleCol.AddChild(S.MakeHeading("Composite Warfare Commander", 18, S.TextPrimary, bold: true));
+        hdr.AddChild(titleCol);
+        hdr.AddChild(closeBtn);
+        hdrBar.AddChild(hdr);
+        S.MakeDraggable(_mainPanel, hdrBar);
+        outer.AddChild(hdrBar);
+
+        var bodyMargin = new MarginContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        bodyMargin.AddThemeConstantOverride("margin_left", 12);
+        bodyMargin.AddThemeConstantOverride("margin_right", 12);
+        bodyMargin.AddThemeConstantOverride("margin_top", 10);
+        bodyMargin.AddThemeConstantOverride("margin_bottom", 12);
+        outer.AddChild(bodyMargin);
+
+        var root = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsVertical = SizeFlags.ExpandFill };
+        root.AddThemeConstantOverride("separation", 8);
+        bodyMargin.AddChild(root);
+
+        // Tab Bar: PB (CWC) | PW (AMDC) | PZ (SCC) | PQ (IWC) | PP (STWC) — neutral chrome, cyan active state
         var tabBar = new HBoxContainer();
         tabBar.AddThemeConstantOverride("separation", 4);
         root.AddChild(tabBar);
 
-        _tabBBtn = S.MakeButton("_B  CWC", S.Friendly);
+        _tabBBtn = S.MakeNeutralButton("_B  CWC", active: true);
         _tabBBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _tabBBtn.Pressed += () => SelectTab(TabKind.BravoCwc);
         tabBar.AddChild(_tabBBtn);
 
-        _tabWBtn = S.MakeButton("_W  AMDC (AAW)", S.RouteCyan);
+        _tabWBtn = S.MakeNeutralButton("_W  AMDC");
         _tabWBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _tabWBtn.Pressed += () => SelectTab(TabKind.WhiskeyAmdc);
         tabBar.AddChild(_tabWBtn);
 
-        _tabZBtn = S.MakeButton("PZ  SCC", S.Unknown);
+        _tabZBtn = S.MakeNeutralButton("PZ  SCC");
         _tabZBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _tabZBtn.Pressed += () => SelectTab(TabKind.ZuluScc);
         tabBar.AddChild(_tabZBtn);
 
-        _tabQBtn = S.MakeButton("PQ  IWC", S.Neutral);
+        _tabQBtn = S.MakeNeutralButton("PQ  IWC");
         _tabQBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _tabQBtn.Pressed += () => SelectTab(TabKind.QuebecIwc);
         tabBar.AddChild(_tabQBtn);
 
-        _tabPBtn = S.MakeButton("PP  STWC", S.Hostile);
+        _tabPBtn = S.MakeNeutralButton("PP  STWC");
         _tabPBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _tabPBtn.Pressed += () => SelectTab(TabKind.PapaStwc);
         tabBar.AddChild(_tabPBtn);
@@ -323,19 +347,25 @@ public partial class WarfareCommanderWindow : Control
     private Control BuildBravoTab()
     {
         var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        box.AddThemeConstantOverride("separation", 8);
+        box.AddThemeConstantOverride("separation", 10);
 
-        _bHeaderLbl = MakeLbl("PB · COMPOSITE WARFARE COMMANDER (CWC)", 12, S.Friendly);
+        _bHeaderLbl = S.MakeSectionHeader("PB  ·  COMPOSITE WARFARE COMMANDER (CWC)", S.CommandCyan);
         box.AddChild(_bHeaderLbl);
-        var desc = MakeLbl("Overall force commander. Designate the CWC Flagship and High Value Unit (HVU) anchoring defense zones.", 10, S.TextMuted);
+        var desc = MakeLbl("Overall force commander. Designate the CWC Flagship and High Value Unit (HVU) anchoring defense zones.", 11, S.TextMuted);
         desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         box.AddChild(desc);
 
-        // Flagship & HVU selectors
+        // Command Designation card
+        var desigCard = new PanelContainer();
+        desigCard.AddThemeStyleboxOverride("panel", S.InsetBox(pad: 10));
+        var desigCol = new VBoxContainer();
+        desigCol.AddThemeConstantOverride("separation", 6);
+        desigCol.AddChild(S.MakeSectionHeader("COMMAND DESIGNATION", S.TextMuted));
+
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation", 8);
         grid.AddThemeConstantOverride("v_separation", 6);
-        box.AddChild(grid);
+        desigCol.AddChild(grid);
 
         _bFlagshipLbl = MakeLbl("CWC Flagship (PB):", 11, S.TextPrimary);
         grid.AddChild(_bFlagshipLbl);
@@ -360,10 +390,11 @@ public partial class WarfareCommanderWindow : Control
             RefreshAll();
         };
         grid.AddChild(_bHvuOpt);
+        desigCard.AddChild(desigCol);
+        box.AddChild(desigCard);
 
-        box.AddChild(MakeRule());
-        box.AddChild(MakeLbl("ACCEPTABLE LEVEL OF RISK (ALR)", 11, S.Unknown));
-        _bAlrBtn = S.MakeButton("ALR: STANDARD (AIRCRAFT AVOID HOSTILE SAMs)", S.HealthGood);
+        box.AddChild(S.MakeSectionHeader("ACCEPTABLE LEVEL OF RISK (ALR)", S.TextMuted));
+        _bAlrBtn = S.MakeSemanticButton("ALR: STANDARD (AIRCRAFT AVOID HOSTILE SAMs)", S.ButtonKind.Ready);
         _bAlrBtn.Pressed += () =>
         {
             var cwc = WarfareCommanderState.ForSide(Side);
@@ -376,49 +407,78 @@ public partial class WarfareCommanderWindow : Control
         box.AddChild(_bAlrBtn);
 
         box.AddChild(MakeRule());
-        box.AddChild(MakeLbl("SUBORDINATE WARFARE COMMANDERS", 11, S.RouteCyan));
+        box.AddChild(S.MakeSectionHeader("SUBORDINATE WARFARE COMMANDERS", S.TextMuted));
 
+        // Clean neutral subordinate commander cards (no red/green/amber role colors)
+        var wCard = new PanelContainer();
+        wCard.AddThemeStyleboxOverride("panel", S.InsetBox(pad: 8));
+        var wCol = new VBoxContainer();
+        wCol.AddThemeConstantOverride("separation", 4);
         _bAmdcSummaryLbl = MakeLbl("_W (AMDC): —", 11, S.TextPrimary);
         _bAmdcSummaryLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        box.AddChild(_bAmdcSummaryLbl);
-
-        _bAadSummaryLbl = MakeLbl("_W Area Air Defense: —", 11, S.TextPrimary);
+        wCol.AddChild(_bAmdcSummaryLbl);
+        _bAadSummaryLbl = MakeLbl("_W Area Air Defense: —", 11, S.TextMuted);
         _bAadSummaryLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        box.AddChild(_bAadSummaryLbl);
-
-        _bOpenWBtn = S.MakeButton("OPEN PW (AMDC) COMMAND MENU →", S.RouteCyan);
+        wCol.AddChild(_bAadSummaryLbl);
+        _bOpenWBtn = S.MakeNeutralButton("OPEN PW (AMDC) COMMAND MENU  ›");
+        _bOpenWBtn.Alignment = HorizontalAlignment.Left;
         _bOpenWBtn.Pressed += () => SelectTab(TabKind.WhiskeyAmdc);
-        box.AddChild(_bOpenWBtn);
+        wCol.AddChild(_bOpenWBtn);
+        wCard.AddChild(wCol);
+        box.AddChild(wCard);
 
+        var zCard = new PanelContainer();
+        zCard.AddThemeStyleboxOverride("panel", S.InsetBox(pad: 8));
+        var zCol = new VBoxContainer();
+        zCol.AddThemeConstantOverride("separation", 4);
         _bSccSummaryLbl = MakeLbl("PZ (SCC): —", 11, S.TextPrimary);
         _bSccSummaryLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        box.AddChild(_bSccSummaryLbl);
-
-        _bOpenZBtn = S.MakeButton("OPEN PZ (SCC) COMMAND MENU →", S.Unknown);
+        zCol.AddChild(_bSccSummaryLbl);
+        _bOpenZBtn = S.MakeNeutralButton("OPEN PZ (SCC) COMMAND MENU  ›");
+        _bOpenZBtn.Alignment = HorizontalAlignment.Left;
         _bOpenZBtn.Pressed += () => SelectTab(TabKind.ZuluScc);
-        box.AddChild(_bOpenZBtn);
+        zCol.AddChild(_bOpenZBtn);
+        zCard.AddChild(zCol);
+        box.AddChild(zCard);
 
+        var qCard = new PanelContainer();
+        qCard.AddThemeStyleboxOverride("panel", S.InsetBox(pad: 8));
+        var qCol = new VBoxContainer();
+        qCol.AddThemeConstantOverride("separation", 4);
         _bIwcSummaryLbl = MakeLbl("PQ (IWC): —", 11, S.TextPrimary);
         _bIwcSummaryLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        box.AddChild(_bIwcSummaryLbl);
-
-        _bOpenQBtn = S.MakeButton("OPEN PQ (IWC) COMMAND MENU →", S.Neutral);
+        qCol.AddChild(_bIwcSummaryLbl);
+        _bOpenQBtn = S.MakeNeutralButton("OPEN PQ (IWC) COMMAND MENU  ›");
+        _bOpenQBtn.Alignment = HorizontalAlignment.Left;
         _bOpenQBtn.Pressed += () => SelectTab(TabKind.QuebecIwc);
-        box.AddChild(_bOpenQBtn);
+        qCol.AddChild(_bOpenQBtn);
+        qCard.AddChild(qCol);
+        box.AddChild(qCard);
 
+        var pCard = new PanelContainer();
+        pCard.AddThemeStyleboxOverride("panel", S.InsetBox(pad: 8));
+        var pCol = new VBoxContainer();
+        pCol.AddThemeConstantOverride("separation", 4);
         _bStwcSummaryLbl = MakeLbl("PP (STWC): —", 11, S.TextPrimary);
         _bStwcSummaryLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        box.AddChild(_bStwcSummaryLbl);
-
-        _bOpenPBtn = S.MakeButton("OPEN PP (STWC) COMMAND MENU →", S.Hostile);
+        pCol.AddChild(_bStwcSummaryLbl);
+        _bOpenPBtn = S.MakeNeutralButton("OPEN PP (STWC) COMMAND MENU  ›");
+        _bOpenPBtn.Alignment = HorizontalAlignment.Left;
         _bOpenPBtn.Pressed += () => SelectTab(TabKind.PapaStwc);
-        box.AddChild(_bOpenPBtn);
+        pCol.AddChild(_bOpenPBtn);
+        pCard.AddChild(pCol);
+        box.AddChild(pCard);
 
-        box.AddChild(MakeRule());
-        box.AddChild(MakeLbl("FORCE READINESS SNAPSHOT", 11, S.Friendly));
-        _bReadinessLbl = MakeLbl("—", 11, S.TextPrimary);
+        var readyCard = new PanelContainer();
+        readyCard.AddThemeStyleboxOverride("panel", S.InsetBox(pad: 10));
+        var readyCol = new VBoxContainer();
+        readyCol.AddThemeConstantOverride("separation", 4);
+        readyCol.AddChild(S.MakeSectionHeader("FORCE READINESS", S.TextMuted));
+        _bReadinessLbl = S.MakeMonoLabel("—", 11, S.TextPrimary);
         _bReadinessLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        box.AddChild(_bReadinessLbl);
+        readyCol.AddChild(_bReadinessLbl);
+        readyCard.AddChild(readyCol);
+        box.AddChild(readyCard);
 
         return box;
     }
@@ -1674,11 +1734,11 @@ public partial class WarfareCommanderWindow : Control
         _tabQContent.Visible = tab == TabKind.QuebecIwc;
         _tabPContent.Visible = tab == TabKind.PapaStwc;
 
-        StyleTabBtn(_tabBBtn, tab == TabKind.BravoCwc, S.Friendly);
-        StyleTabBtn(_tabWBtn, tab == TabKind.WhiskeyAmdc, S.RouteCyan);
-        StyleTabBtn(_tabZBtn, tab == TabKind.ZuluScc, S.Unknown);
-        StyleTabBtn(_tabQBtn, tab == TabKind.QuebecIwc, S.Neutral);
-        StyleTabBtn(_tabPBtn, tab == TabKind.PapaStwc, S.Hostile);
+        StyleTabBtn(_tabBBtn, tab == TabKind.BravoCwc, S.CommandCyan);
+        StyleTabBtn(_tabWBtn, tab == TabKind.WhiskeyAmdc, S.CommandCyan);
+        StyleTabBtn(_tabZBtn, tab == TabKind.ZuluScc, S.CommandCyan);
+        StyleTabBtn(_tabQBtn, tab == TabKind.QuebecIwc, S.CommandCyan);
+        StyleTabBtn(_tabPBtn, tab == TabKind.PapaStwc, S.CommandCyan);
 
         if (_mainPanel.Visible) RefreshAll();
     }

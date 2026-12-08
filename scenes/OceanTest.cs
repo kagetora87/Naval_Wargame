@@ -143,7 +143,7 @@ public partial class OceanTest : Node3D
         if (!startOnMainMenu)
             SpawnDevelopmentSandbox();
 
-        _hud = new Label { Position = new Vector2(16, 12), Visible = !startOnMainMenu };
+        _hud = new Label { Position = new Vector2(16, 48), Visible = false };
         _hud.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.9f));
         _hud.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.7f));
         _hud.AddThemeConstantOverride("outline_size", 4);
@@ -168,6 +168,7 @@ public partial class OceanTest : Node3D
                 LaunchScenarioDefinition(def, mode);
             _tacticalHud.MainMenuRequested += OpenPauseMenu;
             AddChild(_tacticalHud);
+            WireDebugToolsHooks();
             _tacticalHud.ScenarioEditor.RegenerateMapRequested += RegenerateIslands;
             if (_ships.Count > 0)
                 _tacticalHud.SelectOwnShip(_ships[0]);
@@ -441,6 +442,29 @@ public partial class OceanTest : Node3D
             _ships[i].TargetSpeed = _fleetKnots * Knot * rel;
             if (instant) _ships[i].Speed = _ships[i].TargetSpeed;
         }
+    }
+
+    private void WireDebugToolsHooks()
+    {
+        if (_tacticalHud?.DebugTools == null) return;
+        var h = _tacticalHud.DebugTools.Hooks;
+        h.AdjustFleetSpeedKnots = delta => SetFleetSpeed(_fleetKnots + delta, false);
+        h.GetFleetSpeedKnots = () => _fleetKnots;
+        h.SpawnInboundSlow = () => SpawnInbound(false);
+        h.SpawnInboundFast = () => SpawnInbound(true);
+        h.ToggleTargetDefence = ToggleTargetDefence;
+        h.ToggleOwnPointDefence = ToggleOwnPointDefence;
+        h.FireNsm = () => FireNsm(GD.Randf());
+        h.FireLightMissileBoat = () => FireLightMissile(false);
+        h.FireLightMissileShip = () => FireLightMissile(true);
+        h.FireGunBoat = () => FireGun(false);
+        h.FireGunShip = () => FireGun(true);
+        h.FireMachineGuns = FireMgs;
+        h.TriggerTestBlast = () => TestBlast();
+        h.SetOceanDebugView = idx => SetDebugView(Mathf.Clamp(idx, 0, 2));
+        h.TriggerBowSplash = () => NearestShip(_rig.Focus)?.Spray.Splash(0.8f);
+        h.SetLegacyTelemetryVisible = on => { if (_hud != null) _hud.Visible = on; };
+        h.GetLegacyTelemetryVisible = () => _hud?.Visible == true;
     }
 
     private Ship NearestShip(Vector3 p)
@@ -1987,7 +2011,7 @@ public partial class OceanTest : Node3D
             GD.PushError($"LaunchDevelopmentSandbox error: {ex}");
         }
 
-        if (_hud != null) _hud.Visible = true;
+        if (_hud != null) _hud.Visible = false;
         if (_tacticalHud != null)
         {
             _tacticalHud.Visible = true;

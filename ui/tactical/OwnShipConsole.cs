@@ -133,7 +133,7 @@ public partial class OwnShipConsole : PanelContainer
         GrowHorizontal = GrowDirection.Begin;
         OffsetLeft = -ConsoleWidth - 14f;
         OffsetRight = -14f;
-        OffsetTop = 8f;
+        OffsetTop = 46f;
         MouseFilter = MouseFilterEnum.Stop;
         AddThemeStyleboxOverride("panel", S.PanelBox(S.Friendly, S.PanelBg, 5, 8));
 
