@@ -72,8 +72,8 @@ void fragment() {
 	float young = 1.0 - smoothstep(0.0, core_time, x);
 	float t = clamp(tex.r + heat_bias + v_var * 0.3 + core_boost * young * centre * smoothstep(0.02, 0.2, tex.a), 0.0, 1.0);
 	// cool parts are soot: below ~0.3 the flame dies to black with only thin glowing cracks, never a dull red blob
-	t *= smoothstep(0.18, 0.34, t);
-	float hot = smoothstep(0.2, 0.45, t);
+	t *= smoothstep(0.28, 0.42, t);
+	float hot = smoothstep(0.3, 0.5, t);
 	ALBEDO = soot_color * COLOR.rgb * (1.0 - hot);
 	ROUGHNESS = 1.0;
 	// mid temperatures stay moderate (saturated orange), the hottest cores go far past the glow threshold

@@ -54,7 +54,7 @@ public partial class SeaFoam : MeshInstance3D
                 	float streak = vn(vec2(a * 14.0, r * 2.0 + seed));
                 	float mottle = vn(c * 6.0 + seed) * 0.6 + vn(c * 17.0 - seed) * 0.4;
                 	float patch = smoothstep(front + 0.02, front - 0.25, rr) * smoothstep(0.25, 0.75, mottle) * (0.6 + 0.4 * streak);
-                	float foam = (ring * 0.9 + patch * 0.5) * strength * fade;
+                	float foam = (ring * 0.9 + patch * 0.7) * strength * fade;
                 	// G: the ocean turns churn above ~0.2 into solid white water, so a filled disc of churn read as a flat white
                 	// plate. Keep a faint calm slick over the whole area and put the churn only in the mottled patch.
                 	float slick = smoothstep(min(front * 1.35, 1.0), front * 0.8, rr) * 0.07 * fade + patch * churn * 0.3 * fade;

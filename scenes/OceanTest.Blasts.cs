@@ -60,6 +60,8 @@ public partial class OceanTest
         else if (part == "flicker")
         {
             // smoke-over-smoke flicker: two big blasts, then a slow orbit with every frame saved (A/B with FX_OLD_SORT=1)
+            _rig.SetView(c + Vector3.Up * 50f, YawTo(side + f * 0.2f), 420f, -12f);
+            await WaitFrames(2);
             Explosion.Visual(this, c + f * 10f + side * 20f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.Massive, secondary: false);
             Explosion.Visual(this, c - f * 35f + side * 20f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.VeryHeavy, secondary: false);
             float t0 = _gameT;
@@ -72,6 +74,20 @@ public partial class OceanTest
                 await WaitFrames(1);
                 GetViewport().GetTexture().GetImage().SavePng($"res://captures/{tag}_flicker_{mode}_{k:00}.png");
             }
+        }
+        else if (part == "offscreen")
+        {
+            // does a blast that goes off out of view play while unseen? Camera faces away at detonation, turns after 3 s.
+            // A/B: FX_BURST_CULL=1 (tight visibility boxes) vs default (bursts always process)
+            string mode = Weapons.Fx.Fx.BurstCull ? "cull" : "always";
+            _rig.SetView(c - side * 600f, YawTo(-side), 300f, -10f);
+            await WaitFrames(2);
+            Explosion.Visual(this, c + side * 20f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.Heavy, secondary: false);
+            float t0 = _gameT;
+            await UntilGame(t0 + 3f);
+            await NsmShot($"{tag}_offscreen_{mode}_T3", c + Vector3.Up * 20f, YawTo(side + f * 0.3f), 260f, -8f);
+            await WaitFrames(15);
+            await NsmShot($"{tag}_offscreen_{mode}_T3.5", c + Vector3.Up * 20f, YawTo(side + f * 0.3f), 260f, -8f);
         }
         else if (part == "ladder")
         {
