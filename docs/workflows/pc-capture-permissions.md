@@ -1,0 +1,84 @@
+# PC capture runs without permission prompts
+
+How Remote Control (RC) capture rounds on Takeru's PC run without stopping for
+permission prompts, without loosening safety anywhere else.
+
+## Why the PC kept prompting
+
+1. **RC sessions started in the wrong folder.** Only `D:\Naval Wargame` was set
+   up as a Remote Control folder, so every RC session started there and then
+   worked in `D:\Naval Wargame-deepseek`. That folder was outside the session's
+   working directory, so file writes and commands there needed approval, and
+   the session did not read any settings from it.
+2. **Auto mode's safety check sees Godot runs, kills and pushes as risky** when
+   they are written as free-form commands (long exe paths, env vars, `taskkill`,
+   `git push --force` to a new branch).
+3. **A thread loses its folder tools while Remote Control is on.** Requesting or
+   running an RC session turns that thread's PC folder tools off ("a permissions
+   deny rule now blocks this tool"). A session that merely finishes its work is
+   still "on". Fix: call `stop_remote_control` when the PC round is done. The
+   folder tools come back on the thread's next turn (not the same turn),
+   verified 2026-12-08.
+
+## The fix
+
+- `D:\Naval Wargame-deepseek` is its own Remote Control folder (Claude desktop
+  app > Settings > Claude Code > Remote Control > Add folder). RC capture
+  sessions start there: `start_remote_control` with folder
+  `D:\Naval Wargame-deepseek`.
+- That folder has `.claude\settings.local.json` (copy of
+  [pc-capture-permissions/settings.local.json](pc-capture-permissions/settings.local.json)).
+  On Windows Claude Code reads the local settings file from the folder the
+  session starts in, so it applies only to sessions started in the capture
+  folder. It is untracked, so branch checkouts never change it.
+  - **Allowed without asking:** `git fetch origin`, checkout/switch of
+    `claude/*` branches, `git stash push`, read-only git, `dotnet build`, the two
+    scripts below, and edits under `captures\`.
+  - **Still asks Takeru:** any other `git push`, `git merge`, `git commit`,
+    `git reset`.
+  - **Never:** `git clean`, dropping/clearing stashes, removing worktrees,
+    editing `.claude\` (also a protected path), reading `~/.ssh` or the
+    ElevenLabs key.
+  - Anything not listed goes to auto mode's normal check as before.
+- Two fixed scripts in `D:\Naval Wargame-deepseek\.claude\capture-tools\`
+  (copies of the ones in [pc-capture-permissions/](pc-capture-permissions/)).
+  `.claude\` is a protected path, so Claude cannot quietly change them:
+  - `capture-run.ps1 -Tag <t> -Env "A=1;B=2" -GameArgs "--capture-x t" [-OutDir sub\dir] [-TimeoutSec 120] [-Headless]`
+    runs the mono Godot exe at 1920x1080, `--fixed-fps 30`, with a hard
+    time-out (max 180 s) that ends the game's process tree, saves the log to
+    `captures\logs\`, prints ERROR lines, and optionally moves `<Tag>_*.png`
+    into `captures\<OutDir>\`. It refuses `--script`, editor and export flags.
+  - `push-captures.ps1 -Name <topic> -From captures\a,captures\b` pushes only
+    image/log files from under `captures\` to the branch `captures/<topic>`,
+    using a temporary index, so the working tree, the index and the checked-out
+    branch are untouched. It cannot push code, `main` or `claude/*`.
+- Both are run exactly as
+  `powershell -NoProfile -ExecutionPolicy Bypass -File .claude\capture-tools\<script>.ps1 ...`
+  so the allow rules match. Put that exact form in RC briefs.
+
+## RC brief template
+
+> Work only in D:\Naval Wargame-deepseek (standing capture folder, Takeru's rule
+> 14b). `git fetch origin <branch>`; `git checkout -B <branch> FETCH_HEAD`;
+> `dotnet build`. Then run
+> `powershell -NoProfile -ExecutionPolicy Bypass -File .claude\capture-tools\capture-run.ps1 -Tag <t> -Env "<VARS>" -GameArgs "<args>" -OutDir <topic>\<t>`
+> and, if this thread pulls by branch,
+> `powershell -NoProfile -ExecutionPolicy Bypass -File .claude\capture-tools\push-captures.ps1 -Name <topic> -From captures\<topic>\<t>`.
+> Report the script output. Do not run Godot, taskkill or git push any other way.
+
+## Pulling the captures into the cloud thread
+
+- Default (rule 14a): after the RC round reports, call `stop_remote_control`,
+  end the turn, then on the next turn stage the files from
+  `D:\Naval Wargame-deepseek\captures\...` with read-only folder access.
+- Fallback, only with Takeru's OK (rule 14a says no PC pushes) - by branch: `git fetch origin captures/<topic> && git archive FETCH_HEAD captures/<topic>/<t> | tar -x -C <dir>`
+  (same pattern as `terrain-captures`).
+
+## Installing or updating on the PC
+
+Copy `settings.local.json` to `D:\Naval Wargame-deepseek\.claude\` and the two
+scripts to `D:\Naval Wargame-deepseek\.claude\capture-tools\`. Takeru has to
+place `settings.local.json` himself: remote folder tools refuse writes into
+`.claude`, and Claude on the PC won't write its own allow-list even when asked.
+It can copy the scripts (one prompt). Installed 2026-12-08; the capture folder
+was added as a Remote Control folder the same night.

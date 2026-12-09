@@ -286,3 +286,5 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-08 | Model USS Zumwalt DDG-1000 | Critic round 2 (Fable, close) + fixes (paint tone, bridge band conformed to facets, door, hangar light, RHIB, deck blocks, roof arcs) | 11 |
 | 2026-12-08 | Model USS Zumwalt DDG-1000 | PC round zw3 (bake 3.2 min, import, captures, FPS) + BC7 import fix | 16 |
 | 2026-12-08 | Model USS Zumwalt DDG-1000 | Workflow write-up, time log, report | 10 |
+| 2026-12-08 | Stop PC permission prompts for captures | Docs research, cause finding, allow-list + capture/push scripts, workflow write-up | 6 |
+| 2026-12-08 | Stop PC permission prompts for captures | PC install (RC copy of scripts, checks) + doc update | 8 |
