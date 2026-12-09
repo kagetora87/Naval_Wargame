@@ -212,7 +212,7 @@ public partial class Explosion : Node3D
             ColorStart = new Color(0.17f, 0.15f, 0.13f).Lerp(new Color(0.34f, 0.31f, 0.28f), Mathf.Clamp(1f - z, 0f, 0.8f)),
             ColorEnd = new Color(0.42f, 0.39f, 0.36f).Lerp(new Color(0.58f, 0.56f, 0.53f), Mathf.Clamp(1f - z, 0f, 0.8f)),
             Emission = 2.5f, EmissionDecay = 0.45f, EmissionCore = 0.6f, EmissionColor = new Color(1f, 0.35f, 0.08f),
-            Roundness = 0.2f, Translucency = 0.1f, Density = 1.3f, VisibleRadius = 260f, EmitTime = 0.35f * zt, SoftDistance = 3f * z,
+            Roundness = 0.2f, Translucency = 0.1f, Density = 1.3f, VisibleRadius = 260f, EmitTime = 0.35f * zt, SoftDistance = 3f * z, SixWay = Tier == ShipBlastTier.Massive,
         }, p + vent * 4f * z, up, "Billow");
 
         // shock ring on the water
@@ -417,7 +417,7 @@ public partial class Explosion : Node3D
             SpeedMin = v * 0.3f, SpeedMax = v * 0.7f, Tau = 0.8f, Wind = F.WindVelocity(0.9f), RiseStart = 5f * zr, RiseEnd = 2f * zr, Swirl = 1.2f,
             SizeStart = 6f * zr, SizeEnd = 22f * zr, SizeRand = 0.35f, GrowthPow = 2.4f, FadeIn = 0.15f, FadeOut = 0.4f, Opacity = 0.95f,
             ColorStart = new Color(0.14f, 0.13f, 0.12f), ColorEnd = new Color(0.4f, 0.38f, 0.36f), Emission = 1.3f, EmissionDecay = 0.45f, EmissionCore = 0.9f,
-            Roundness = 0.2f, Translucency = 0.1f, Density = 1.3f, VisibleRadius = 260f, EmitTime = 0.2f, SoftDistance = 2.5f,
+            Roundness = 0.2f, Translucency = 0.1f, Density = 1.3f, VisibleRadius = 260f, EmitTime = 0.2f, SoftDistance = 2.5f, SixWay = true,
         }, exit, b, "BlowoutSmoke");
         if (exit.Y < 9f) BlastFx.Sheet(world, exit with { Y = 0f }, dirOut, len * 1.2f, 7f + 4f * zr);
     }
@@ -434,7 +434,7 @@ public partial class Explosion : Node3D
                 Spread = 75f, SpeedMin = 5f * z, SpeedMax = 13f * z, Tau = 2f, Wind = F.WindVelocity(0.9f), RiseStart = 7f * zr, RiseEnd = 2f * zr, Swirl = 1.5f,
                 Entrain = 4f * z, SizeStart = 13f * z, SizeEnd = 38f * z, SizeRand = 0.3f, GrowthPow = 2.5f, FadeIn = 0.2f, FadeOut = 0.35f, Opacity = 1f,
                 ColorStart = new Color(0.13f, 0.12f, 0.11f), ColorEnd = new Color(0.38f, 0.36f, 0.34f), Emission = 1.3f, EmissionDecay = 0.6f, EmissionCore = 0.92f,
-                EmissionColor = new Color(1f, 0.5f, 0.16f), Roundness = 0.2f, Translucency = 0.1f, Density = 1.3f, VisibleRadius = 400f, EmitTime = 0.5f, SoftDistance = 3f * z,
+                EmissionColor = new Color(1f, 0.5f, 0.16f), Roundness = 0.2f, Translucency = 0.1f, Density = 1.3f, VisibleRadius = 400f, EmitTime = 0.5f, SoftDistance = 3f * z, SixWay = true,
             }, at, default, "MushroomHead");
             F.Burst(world, new F.Spec
             {
@@ -463,7 +463,7 @@ public partial class Explosion : Node3D
             Tau = 0.85f, Wind = F.WindVelocity(0.9f), RiseStart = 8f, RiseEnd = 3f, Swirl = 1.5f, Turb = 2.5f, TurbScale = 20f, Entrain = 2f,
             SizeStart = 10f, SizeEnd = 34f, SizeRand = 0.35f, GrowthPow = 2.4f, FadeIn = 0.25f, FadeOut = 0.35f, Opacity = 1f,
             ColorStart = new Color(0.12f, 0.11f, 0.1f), ColorEnd = new Color(0.38f, 0.36f, 0.34f), Emission = 1.4f, EmissionDecay = 0.5f, EmissionCore = 0.9f,
-            EmissionColor = new Color(1f, 0.5f, 0.16f), Roundness = 0.2f, Translucency = 0.1f, Density = 1.3f, VisibleRadius = 500f, EmitTime = 0.7f, SoftDistance = 3f,
+            EmissionColor = new Color(1f, 0.5f, 0.16f), Roundness = 0.2f, Translucency = 0.1f, Density = 1.3f, VisibleRadius = 500f, EmitTime = 0.7f, SoftDistance = 3f, SixWay = true,
         }, p + Vector3.Up * 5f, up, "VentStem");
         F.Burst(world, new F.Spec
         {

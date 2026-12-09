@@ -1,0 +1,329 @@
+"""Six-way-lit simulated smoke flipbook for the explosion billows (Takeru 2026-12-08: "more 3D" like the AAA ref).
+
+Simulates one burst of fire + smoke with Mantaflow, renders 64 frames with Cycles from one orthographic camera in
+three passes, and packs two 8x8 atlases:
+  smoke6_a.png  R = lit from the right, G = from the top, B = from the front (camera side), A = opacity
+  smoke6_b.png  R = lit from the left,  G = from the bottom, B = from behind (light through the puff), A = flame glow
+The game shader (weapons/fx/fx_smoke6.gdshader) mixes the six maps by where each light is, so a billboard shades
+like a real volume: the far side of a lobe goes dark, thin edges glow when the sun is behind, flame lights from inside.
+
+Run (PC Blender, GPU):   blender -b -P tools/fx/smoke6/smoke6.py -- --res 128 --cell 256 --samples 64 --gpu
+Cloud smoke test:        python3 tools/blender/bpy_cli.py -P tools/fx/smoke6/smoke6.py -- --res 40 --cell 64 --samples 8
+Outputs to assets/effects/ (or --out DIR). Work files go to --work (default /tmp/smoke6 or %TEMP%\\smoke6).
+"""
+import argparse, math, os, sys, tempfile, time
+
+import bpy
+import numpy as np
+
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+ap = argparse.ArgumentParser()
+ap.add_argument("--res", type=int, default=128)          # Mantaflow domain resolution (longest side)
+ap.add_argument("--cell", type=int, default=256)         # pixels per flipbook frame
+ap.add_argument("--samples", type=int, default=64)
+ap.add_argument("--gpu", action="store_true")
+ap.add_argument("--seed", type=int, default=3)
+ap.add_argument("--out", default=None)
+ap.add_argument("--work", default=os.path.join(tempfile.gettempdir(), "smoke6"))
+ap.add_argument("--skip-bake", action="store_true")      # reuse the Mantaflow cache in --work
+ap.add_argument("--fake", action="store_true")           # no Mantaflow (broken in the pip bpy module): procedural
+                                                         # noise puff, to test the lighting passes and packing only
+args = ap.parse_args(argv)
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+OUT = args.out or os.path.join(REPO, "assets", "effects")
+os.makedirs(args.work, exist_ok=True)
+GRID = 8
+FRAMES = GRID * GRID
+SIM_END = 100
+t0 = time.time()
+
+
+def log(msg):
+    print(f"[smoke6 {time.time() - t0:6.1f}s] {msg}", flush=True)
+
+
+# ---------------------------------------------------------------- scene
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scn = bpy.context.scene
+scn.frame_start, scn.frame_end = 1, SIM_END
+scn.render.fps = 30
+
+# domain: 4 wide x 4 deep x 5 tall (Blender units), burst source low in the middle
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 2.5))
+dom = bpy.context.object
+dom.name = "Domain"
+dom.scale = (4, 4, 5)
+bpy.ops.object.transform_apply(scale=True)
+dmod = None
+if not args.fake:
+    dmod = dom.modifiers.new("Fluid", "FLUID")
+    dmod.fluid_type = "DOMAIN"
+    d = dmod.domain_settings
+    d.domain_type = "GAS"
+    d.resolution_max = args.res
+    d.cache_directory = os.path.join(args.work, "cache")
+    d.cache_type = "ALL"
+    d.cache_frame_start, d.cache_frame_end = 1, SIM_END
+    d.cache_data_format = "OPENVDB"
+    d.use_adaptive_domain = False
+    d.alpha = 0.6              # density buoyancy (sinks a little)
+    d.beta = 1.6               # heat buoyancy (hot gas rises, rolls into a mushroom)
+    d.vorticity = 0.35         # curls -> cauliflower lobes
+    d.use_dissolve_smoke = True
+    d.dissolve_speed = 70
+    d.use_dissolve_smoke_log = True
+    d.burning_rate = 0.9
+    d.flame_smoke = 1.4
+    d.flame_vorticity = 0.6
+    d.flame_ignition = 1.25
+    d.flame_max_temp = 1.9
+    d.use_noise = False
+    for side in ("front", "back", "left", "right", "top", "bottom"):
+        setattr(d, f"use_collision_border_{side}", False)
+
+
+# lumpy burst source: a displaced sphere so the blast is not a perfect ball
+bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=0.38, location=(0, 0, 1.0))
+src = bpy.context.object
+src.name = "Burst"
+tex = bpy.data.textures.new("BurstNoise", "CLOUDS")
+tex.noise_scale = 0.25
+disp = src.modifiers.new("Lumps", "DISPLACE")
+disp.texture = tex
+disp.strength = 0.22
+fmod = None
+if not args.fake:
+    fmod = src.modifiers.new("Fluid", "FLUID")
+    fmod.fluid_type = "FLOW"
+    f = fmod.flow_settings
+    f.flow_type = "BOTH"
+    f.flow_behavior = "INFLOW"
+    f.flow_source = "MESH"
+    f.surface_distance = 0.5
+    f.fuel_amount = 1.6
+    f.temperature = 2.2
+    f.density = 1.0
+    f.smoke_color = (1, 1, 1)
+    f.use_initial_velocity = True
+    f.velocity_normal = 2.6    # blown outward
+    f.velocity_random = 0.8
+    f.velocity_coord = (0, 0, 1.2)
+    f.use_texture = True
+    f.noise_texture = tex
+    f.texture_map_type = "AUTO"
+    f.texture_size = 1.4
+    # a short burst: inflow on for 7 frames, then the gas lives on its own
+    f.use_inflow = True
+    f.keyframe_insert("use_inflow", frame=7)
+    f.use_inflow = False
+    f.keyframe_insert("use_inflow", frame=8)
+src.hide_render = True
+
+if not args.fake and not args.skip_bake:
+    log(f"baking Mantaflow res {args.res}, {SIM_END} frames")
+    with bpy.context.temp_override(object=dom, active_object=dom, selected_objects=[dom]):
+        bpy.ops.fluid.free_all()
+        bpy.ops.fluid.bake_all()
+    log("bake done")
+
+# ---------------------------------------------------------------- volume material
+mat = bpy.data.materials.new("SmokeVol")
+mat.use_nodes = True
+nt = mat.node_tree
+for n in list(nt.nodes):
+    nt.nodes.remove(n)
+outn = nt.nodes.new("ShaderNodeOutputMaterial")
+vol = nt.nodes.new("ShaderNodeVolumePrincipled")
+dens = nt.nodes.new("ShaderNodeAttribute"); dens.attribute_name = "density"
+flame = nt.nodes.new("ShaderNodeAttribute"); flame.attribute_name = "flame"
+dmul = nt.nodes.new("ShaderNodeMath"); dmul.operation = "MULTIPLY"; dmul.inputs[1].default_value = 9.0
+emul = nt.nodes.new("ShaderNodeMath"); emul.operation = "MULTIPLY"; emul.inputs[1].default_value = 0.0
+dsum = nt.nodes.new("ShaderNodeMath"); dsum.operation = "ADD"   # flame also counts as a little density
+fdm = nt.nodes.new("ShaderNodeMath"); fdm.operation = "MULTIPLY"; fdm.inputs[1].default_value = 1.5
+nt.links.new(dens.outputs["Fac"], dsum.inputs[0])
+nt.links.new(flame.outputs["Fac"], fdm.inputs[0])
+nt.links.new(fdm.outputs[0], dsum.inputs[1])
+nt.links.new(dsum.outputs[0], dmul.inputs[0])
+nt.links.new(dmul.outputs[0], vol.inputs["Density"])
+nt.links.new(flame.outputs["Fac"], emul.inputs[0])
+nt.links.new(emul.outputs[0], vol.inputs["Emission Strength"])
+vol.inputs["Color"].default_value = (1, 1, 1, 1)
+vol.inputs["Absorption Color"].default_value = (0, 0, 0, 1)
+vol.inputs["Anisotropy"].default_value = 0.25          # a little forward scatter: bright rims with the sun behind
+vol.inputs["Emission Color"].default_value = (1, 1, 1, 1)
+vol.inputs["Blackbody Intensity"].default_value = 0.0
+nt.links.new(vol.outputs["Volume"], outn.inputs["Volume"])
+if args.fake:
+    # expanding, rising noise ball standing in for the sim: density/flame from object-space noise
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    noise = nt.nodes.new("ShaderNodeTexNoise"); noise.noise_dimensions = "4D"
+    noise.inputs["Scale"].default_value = 1.6; noise.inputs["Detail"].default_value = 6
+    fcur = noise.inputs["W"].driver_add("default_value"); fcur.driver.expression = "frame * 0.03"
+    cen = nt.nodes.new("ShaderNodeVectorMath"); cen.operation = "DISTANCE"
+    cdrv = cen.inputs[1].driver_add("default_value", 2); cdrv.driver.expression = "1.0 + frame * 0.02"
+    rad = nt.nodes.new("ShaderNodeMath"); rad.operation = "DIVIDE"
+    rdrv = rad.inputs[1].driver_add("default_value"); rdrv.driver.expression = "0.4 + frame * 0.016"
+    nt.links.new(geo.outputs["Position"], cen.inputs[0])
+    nt.links.new(cen.outputs["Value"], rad.inputs[0])
+    nt.links.new(geo.outputs["Position"], noise.inputs["Vector"])
+    shape = nt.nodes.new("ShaderNodeMath"); shape.operation = "SUBTRACT"
+    nt.links.new(noise.outputs["Fac"], shape.inputs[0]); nt.links.new(rad.outputs[0], shape.inputs[1])
+    sc = nt.nodes.new("ShaderNodeMath"); sc.operation = "MULTIPLY"; sc.use_clamp = True; sc.inputs[1].default_value = 3.0
+    nt.links.new(shape.outputs[0], sc.inputs[0])
+    shp2 = nt.nodes.new("ShaderNodeMath"); shp2.operation = "ADD"; shp2.inputs[1].default_value = 0.45
+    nt.links.new(shape.outputs[0], shp2.inputs[0])
+    nt.links.new(sc.outputs[0], dsum.inputs[0])
+    fl = nt.nodes.new("ShaderNodeMath"); fl.operation = "MULTIPLY"; fl.use_clamp = True
+    fdrv = fl.inputs[1].driver_add("default_value"); fdrv.driver.expression = "max(0, 4 - frame * 0.08)"
+    flc = nt.nodes.new("ShaderNodeMath"); flc.operation = "SUBTRACT"; flc.inputs[1].default_value = 0.2
+    nt.links.new(shape.outputs[0], flc.inputs[0]); nt.links.new(flc.outputs[0], fl.inputs[0])
+    nt.links.new(fl.outputs[0], fdm.inputs[0]); nt.links.new(fl.outputs[0], emul.inputs[0])
+dom.data.materials.clear()
+dom.data.materials.append(mat)
+EMIT_GAIN = emul.inputs[1]
+
+# ---------------------------------------------------------------- camera + render
+cam_data = bpy.data.cameras.new("Cam")
+cam_data.type = "ORTHO"
+cam_data.ortho_scale = 4.4
+cam = bpy.data.objects.new("Cam", cam_data)
+scn.collection.objects.link(cam)
+cam.location = (0, -20, 2.45)
+cam.rotation_euler = (math.radians(90), 0, 0)
+scn.camera = cam
+
+r = scn.render
+r.engine = "CYCLES"
+r.resolution_x = r.resolution_y = args.cell
+r.resolution_percentage = 100
+r.film_transparent = True
+r.image_settings.file_format = "OPEN_EXR"
+r.image_settings.color_depth = "32"
+r.image_settings.color_mode = "RGBA"
+cy = scn.cycles
+cy.samples = args.samples
+cy.use_denoising = args.samples >= 32
+cy.volume_bounces = 4
+cy.max_bounces = 4
+cy.transparent_max_bounces = 8
+cy.volume_step_rate = 1.0
+if args.gpu:
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"):
+        try:
+            prefs.compute_device_type = kind
+            prefs.get_devices()
+            if any(dv.type == kind for dv in prefs.devices):
+                for dv in prefs.devices:
+                    dv.use = dv.type == kind
+                cy.device = "GPU"
+                log(f"GPU {kind}")
+                break
+        except TypeError:
+            continue
+scn.view_settings.view_transform = "Standard"
+scn.view_settings.look = "None"
+scn.view_settings.exposure = 0.0
+scn.view_settings.gamma = 1.0
+
+world = bpy.data.worlds.new("Black")
+world.use_nodes = True
+world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.0
+scn.world = world
+
+
+def sun(name, color, rot):
+    ld = bpy.data.lights.new(name, "SUN")
+    ld.color = color
+    ld.energy = 3.0
+    ld.angle = math.radians(4)
+    ob = bpy.data.objects.new(name, ld)
+    scn.collection.objects.link(ob)
+    ob.rotation_euler = rot
+    return ob
+
+
+# A sun's light travels along its local -Z. Camera looks along +Y (world), image right = +X, image up = +Z.
+R90 = math.radians(90)
+LIGHTS = {
+    "right":  ((1, 0, 0), (0, R90, 0)),        # light comes from +X (travels -X)
+    "top":    ((0, 1, 0), (0, 0, 0)),          # from +Z
+    "front":  ((0, 0, 1), (R90, 0, 0)),        # from -Y (camera side)
+    "left":   ((1, 0, 0), (0, -R90, 0)),       # from -X
+    "bottom": ((0, 1, 0), (math.pi, 0, 0)),    # from -Z
+    "back":   ((0, 0, 1), (-R90, 0, 0)),       # from +Y (behind the puff)
+}
+suns = {k: sun(k, c, rot) for k, (c, rot) in LIGHTS.items()}
+
+
+def pass_setup(which):
+    for k, ob in suns.items():
+        ob.hide_render = which == "emit" or k not in PASSES[which]
+    EMIT_GAIN.default_value = 6.0 if which == "emit" else 0.0
+
+
+PASSES = {"a": ("right", "top", "front"), "b": ("left", "bottom", "back"), "emit": ()}
+
+# ease: more frames early where the burst changes fastest
+u = np.linspace(0, 1, FRAMES)
+sim_frames = np.round(4 + (SIM_END - 8) * u ** 1.35).astype(int)
+
+
+def render_pass(which):
+    pass_setup(which)
+    imgs = []
+    for i, fr in enumerate(sim_frames):
+        scn.frame_set(int(fr))
+        path = os.path.join(args.work, f"{which}_{i:02d}.exr")
+        r.filepath = path
+        bpy.ops.render.render(write_still=True)
+        img = bpy.data.images.load(path, check_existing=False)
+        px = np.array(img.pixels[:], dtype=np.float32).reshape(args.cell, args.cell, 4)[::-1]   # top row first
+        bpy.data.images.remove(img)
+        imgs.append(px)
+        if i % 8 == 0:
+            log(f"pass {which} frame {i}/{FRAMES} (sim {fr})")
+    return imgs
+
+
+A = render_pass("a")
+B = render_pass("b")
+E = render_pass("emit")
+
+
+def atlas(chans):
+    """chans: list over frames of (cell, cell, 4) float arrays in 0..1 -> 8x8 uint8 atlas."""
+    n = args.cell
+    out = np.zeros((GRID * n, GRID * n, 4), np.float32)
+    for i, px in enumerate(chans):
+        y, x = divmod(i, GRID)
+        out[y * n:(y + 1) * n, x * n:(x + 1) * n] = px
+    return (np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)
+
+
+# normalise the lighting maps together so the brightest lit side reaches ~1 (keeps the six maps comparable)
+lit_max = max(float(np.percentile(np.concatenate([p[..., :3].ravel() for p in A + B]), 99.7)), 1e-4)
+emit_max = max(float(np.percentile(np.concatenate([p[..., :3].max(-1).ravel() for p in E]), 99.8)), 1e-4)
+log(f"lit max {lit_max:.3f} emit max {emit_max:.3f}")
+fa, fb = [], []
+for a, b, e in zip(A, B, E):
+    alpha = a[..., 3]
+    un = lambda c: c / np.maximum(alpha, 0.03)          # straight (un-premultiplied) light: the shader multiplies by alpha
+    fa.append(np.dstack([un(a[..., 0]) / lit_max, un(a[..., 1]) / lit_max, un(a[..., 2]) / lit_max, alpha]))
+    glow = un(e[..., :3].max(-1)) / emit_max
+    fb.append(np.dstack([un(b[..., 0]) / lit_max, un(b[..., 1]) / lit_max, un(b[..., 2]) / lit_max, glow]))
+
+os.makedirs(OUT, exist_ok=True)
+for name, frames in (("smoke6_a.png", fa), ("smoke6_b.png", fb)):
+    px = atlas(frames)
+    h, w = px.shape[:2]
+    im = bpy.data.images.new(name, w, h, alpha=True)
+    im.alpha_mode = "STRAIGHT"
+    im.colorspace_settings.name = "Non-Color"            # data maps, not colours
+    im.pixels.foreach_set((px[::-1].astype(np.float32) / 255.0).ravel())
+    im.filepath_raw = os.path.join(OUT, name)
+    im.file_format = "PNG"
+    im.save()
+    log(f"wrote {os.path.join(OUT, name)}")
+log("done")

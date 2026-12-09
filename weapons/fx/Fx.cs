@@ -67,6 +67,9 @@ public static partial class Fx
         public Draw Draw = Draw.Smoke;
         // draw-material parameters
         public float Emission, EmissionDecay = 0.5f, EmissionCore;
+        /// <summary>Big explosion smoke: draw with the simulated six-way-lit flipbook (fx_smoke6) when
+        /// <see cref="SixWayOn"/> is set. The flipbook holds the puff's own growth, so the card stays near full size.</summary>
+        public bool SixWay;
         public Color EmissionColor = new(1f, 0.45f, 0.12f);
         public float Roundness = 0.45f, Translucency = 0.35f, Density = 1f, SoftDistance = 2f, MinAngle = 0.0025f;
         public float Heat = 9f, HeatBias;
@@ -112,6 +115,13 @@ public static partial class Fx
 
     /// <summary>FX_DEBUG_TINT=1: smoke emitters tinted by type (=2: each emitter its own hue), with emitter create/free
     /// frames in the log. For hunting effects that pop or flicker (docs/workflows/explosion-effects.md).</summary>
+    /// <summary>Six-way smoke for specs that ask for it (FX_SIXWAY=0 off). Test runs flip it between blasts for A/B.</summary>
+    public static bool SixWayOn = System.Environment.GetEnvironmentVariable("FX_SIXWAY") != "0"
+        && ResourceLoader.Exists("res://assets/effects/smoke6_a.png");
+    private static Shader _smoke6;
+    private static Texture2D _six_a, _six_b;
+    private static bool UseSixWay(Spec s) => s.SixWay && SixWayOn && s.Draw == Draw.Smoke;
+
     public static readonly bool DebugTint = (System.Environment.GetEnvironmentVariable("FX_DEBUG_TINT") ?? "") != "";
     public static readonly bool TintPerEmitter = System.Environment.GetEnvironmentVariable("FX_DEBUG_TINT") == "2";
     private static int _tintN;
@@ -139,8 +149,9 @@ public static partial class Fx
         proc.SetShaderParameter("turb", s.Turb);
         proc.SetShaderParameter("turb_scale", s.TurbScale);
         proc.SetShaderParameter("entrain", s.Entrain);
-        proc.SetShaderParameter("size_start", s.SizeStart);
-        proc.SetShaderParameter("size_end", s.SizeEnd);
+        // the simulated puff grows inside its frame (about 0.25 -> 1 of the card), so the card starts near full size
+        proc.SetShaderParameter("size_start", UseSixWay(s) ? s.SizeEnd * 1.15f : s.SizeStart);
+        proc.SetShaderParameter("size_end", UseSixWay(s) ? s.SizeEnd * 1.35f : s.SizeEnd);
         proc.SetShaderParameter("size_rand", s.SizeRand);
         proc.SetShaderParameter("growth_pow", s.GrowthPow);
         proc.SetShaderParameter("fade_in", s.FadeIn);
@@ -228,6 +239,17 @@ public static partial class Fx
                 m.SetShaderParameter("solid", s.Solid);
                 m.SetShaderParameter("roundness", s.Roundness);
                 m.SetShaderParameter("translucency", s.Translucency);
+                m.SetShaderParameter("soft_distance", s.SoftDistance);
+                m.SetShaderParameter("min_angle", s.MinAngle);
+                break;
+            case Draw.Smoke when UseSixWay(s):
+                m = new ShaderMaterial { Shader = _smoke6 ??= GD.Load<Shader>("res://weapons/fx/fx_smoke6.gdshader") };
+                m.SetShaderParameter("map_a", _six_a ??= GD.Load<Texture2D>("res://assets/effects/smoke6_a.png"));
+                m.SetShaderParameter("map_b", _six_b ??= GD.Load<Texture2D>("res://assets/effects/smoke6_b.png"));
+                m.SetShaderParameter("emission", s.Emission);
+                m.SetShaderParameter("emission_decay", s.EmissionDecay);
+                m.SetShaderParameter("emission_color", s.EmissionColor);
+                m.SetShaderParameter("density", s.Density);
                 m.SetShaderParameter("soft_distance", s.SoftDistance);
                 m.SetShaderParameter("min_angle", s.MinAngle);
                 break;

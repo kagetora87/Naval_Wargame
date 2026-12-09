@@ -63,6 +63,24 @@ public partial class OceanTest
                 else await Wait(t0 + 12f, 6f);
             }
         }
+        else if (part == "sixway")
+        {
+            // simulated six-way-lit smoke vs the painted-normal atlas on the Massive blast. One mode per launch
+            // (FX_SIXWAY=0 old, unset new) with identical timing and framing; two camera sides so one looks into the sun.
+            string mode = NavalWargame.Weapons.Fx.Fx.SixWayOn ? "new" : "old";
+            Vector3 hit = c - f * 20f + side * 20f + Vector3.Up * 4.5f;
+            Explosion.Visual(this, hit, into, tg, ShipBlastTier.Massive, secondary: false);
+            float t0 = _gameT;
+            Vector3 focus = c - f * 20f + side * 6f + Vector3.Up * 34f;
+            foreach (float st in new[] { 0.45f, 1.0f, 2.0f, 4f, 7f })
+            {
+                await UntilGame(t0 + st);
+                await NsmShot($"{tag}_six_{mode}_T{st:0.00}_a", focus, YawTo(side + f * 0.35f), 220f, -8f);
+                await NsmShot($"{tag}_six_{mode}_T{st:0.00}_b", focus, YawTo(side - f * 0.9f), 220f, -8f);
+            }
+            await UntilGame(t0 + 9f);
+            await NsmShot($"{tag}_six_{mode}_T9_rts", c, YawTo(side + f * 0.6f), 520f, -32f);
+        }
         else if (part == "flicker")
         {
             // smoke-over-smoke flicker: two big blasts, then a slow orbit with every frame saved (FX_DEBUG_TINT=1|2 tints smoke by type/emitter)
@@ -144,7 +162,11 @@ public partial class OceanTest
                 {
                     await WaitFrames(1);
                     ulong now = Time.GetTicksUsec();
-                    worst = Math.Max(worst, (now - last) / 1000.0);
+                    double ms = (now - last) / 1000.0;
+                    worst = Math.Max(worst, ms);
+                    // where a stall sits: its frame after the window start, and the main-thread process time of that frame
+                    if (ms > 60.0) GD.Print($"blast-spike {label} frame {n} at {(now - t0u) / 1000.0:0} ms: {ms:0.0} ms, process {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms, " +
+                        $"objects {Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame)}, draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}");
                     last = now;
                     cpu += Performance.GetMonitor(Performance.Monitor.TimeProcess); n++;
                 }
@@ -152,16 +174,24 @@ public partial class OceanTest
                 return $"{label} {frame:0.00} ms (worst {worst:0.0}, cpu {cpu / Math.Max(n, 1) * 1000:0.00})";
             }
             string before = await Window("before", 3f);
+            // the C# cost of spawning each part (the stall might be on the main thread before anything draws)
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             Explosion.Visual(this, c + side * 20f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.Massive, secondary: false);
+            double tMassive = sw.Elapsed.TotalMilliseconds; sw.Restart();
             BlastFx.Underwater(this, c + side * 300f + f * 120f, UnderwaterBlastKind.Shallow);
+            double tUw = sw.Elapsed.TotalMilliseconds; sw.Restart();
             for (int k = 0; k < 4; k++) BlastFx.Splash(this, c + side * (260f + 15f * k) - f * (100f + 20f * k), SplashTier.Heavy, 0.5f, -side);
+            GD.Print($"blast-spawn first: massive {tMassive:0.0} ms, underwater {tUw:0.0} ms, splashes {sw.Elapsed.TotalMilliseconds:0.0} ms");
             string early = await Window("0-3s", 3f);
             string late = await Window("3-8s", 5f);
             // the same scene again: its worst frame shows what is left once everything has been drawn once
+            sw.Restart();
             Explosion.Visual(this, c + side * 20f - f * 30f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.Massive, secondary: false);
+            tMassive = sw.Elapsed.TotalMilliseconds; sw.Restart();
             BlastFx.Underwater(this, c + side * 300f - f * 60f, UnderwaterBlastKind.Shallow);
+            GD.Print($"blast-spawn again: massive {tMassive:0.0} ms, underwater {sw.Elapsed.TotalMilliseconds:0.0} ms");
             string again = await Window("again 0-3s", 3f);
-            GD.Print($"blast-fps {view} prewarm={(System.Environment.GetEnvironmentVariable("FX_PREWARM") == "0" ? "off" : "on")}: {before}, {early}, {late}, {again}");
+            GD.Print($"blast-fps {view} prewarm={(System.Environment.GetEnvironmentVariable("FX_PREWARM") == "0" ? "off" : "on")} sixway={(NavalWargame.Weapons.Fx.Fx.SixWayOn ? "on" : "off")}: {before}, {early}, {late}, {again}");
             GD.Print($"adapter: {RenderingServer.GetVideoAdapterName()}");
         }
         else if (part == "splash")

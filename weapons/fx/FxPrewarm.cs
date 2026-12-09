@@ -46,6 +46,7 @@ public partial class FxPrewarm : Node
             if (d == Fx.Draw.Spark || d == Fx.Draw.Water) s.AlignVelocity = true;
             Fx.Burst(world, s, at, default, "Prewarm" + d);
         }
+        { var s6 = Base(Fx.Draw.Smoke); s6.SixWay = true; Fx.Burst(world, s6, at, default, "PrewarmSmoke6"); }
         // the trail path (per-frame stepping) and the smoke emission branch use the same shaders; the mesh effects
         // have their own: shock ring (main camera) and sea foam (wake viewport)
         var ring = new ShockRing { Scale = Vector3.One * 0.01f };
