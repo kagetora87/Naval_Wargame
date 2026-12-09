@@ -288,3 +288,17 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-08 | Model USS Zumwalt DDG-1000 | Workflow write-up, time log, report | 10 |
 | 2026-12-08 | Stop PC permission prompts for captures | Docs research, cause finding, allow-list + capture/push scripts, workflow write-up | 6 |
 | 2026-12-08 | Stop PC permission prompts for captures | PC install (RC copy of scripts, checks) + doc update | 8 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Design spec (Fable), refs, build ship blast tiers, underwater blasts, splashes, water sprite shader, sea foam | 27 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | PC rounds b1-b2 + underwater fall-back fix + critic 1 (Fable) + billowing spray mass | 24 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Critic 2 (Fable) + fixes (fireball core, foam plate, U2 billow, splash skirt) + PC rounds b3-b4 | 19 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Red smoke patches, off-screen A/B, PC round b5 (incl. waiting for upload OK) | 28 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Smoke flicker hunt: PC rounds b6-b11, tint/log tooling, fresh-agent review; cause = interpolated atlas frame varying | 48 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Confirm on cleaned build + final captures (b12) + FPS (b13) | 11 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Workflow write-up, time log, report page | 15 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Preload (FxPrewarm) + PC A/B b14 | 22 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Six-way smoke pipeline: Blender Mantaflow + 6-way Cycles bake script, atlas packer, fx_smoke6 shader, switch, cloud --fake tests (Mantaflow broken in pip bpy) | 48 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Big-blast stall hunt: spawn/spike/stall logging, FX_PROFILE, PC rounds b15-b20; causes = per-hole stencil shader compiles + scorch ray cost | 45 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Six-way smoke look iterations b15-b22 (PC bakes 3-13 min each), 2 Fable critic passes | 95 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Six-way smoke rounds b25-b31: framing, fire timing, card size, early orange, card-edge rings | 120 |
+| 2026-12-09 | Bigger explosions (blast tiers, underwater, splashes) | Repeat-blast hitch: probe, bisect, staggered burst (b32-b37) | 95 |
+| 2026-12-09 | Bigger explosions (blast tiers, underwater, splashes) | Smoke hybrid (old detail + six-way light) and debris flicker fix (b37-b41) | 50 |

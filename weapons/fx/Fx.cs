@@ -11,14 +11,18 @@ namespace NavalWargame.Weapons.Fx;
 /// </summary>
 public static partial class Fx
 {
-    public enum Draw { Smoke, Fireball, Spark, Glow }
+    public enum Draw { Smoke, Fireball, Spark, Glow, Water }
 
-    private static Shader _proc, _smoke, _fire, _spark, _flame;
-    private static Texture2D _smokeAtlas, _flipbook, _noise;
+    /// <summary>Frame groups of the water atlas (tools/fx/watergen.py).</summary>
+    public enum WaterFrames { Jet = 0, Body = 4, Drops = 8, Mist = 12 }
+
+    private static Shader _proc, _smoke, _fire, _spark, _flame, _water;
+    private static Texture2D _smokeAtlas, _flipbook, _noise, _waterAtlas;
     private static QuadMesh _quad;
 
     public static Shader ProcShader => _proc ??= GD.Load<Shader>("res://weapons/fx/fx_particles.gdshader");
     public static Texture2D SmokeAtlas => _smokeAtlas ??= GD.Load<Texture2D>("res://assets/effects/smoke_atlas.png");
+    public static Texture2D WaterAtlas => _waterAtlas ??= GD.Load<Texture2D>("res://assets/effects/water_atlas.png");
     public static Texture2D Flipbook => _flipbook ??= GD.Load<Texture2D>("res://assets/effects/fire_flipbook.png");
 
     public static Texture2D Noise => _noise ??= new NoiseTexture2D
@@ -58,14 +62,22 @@ public static partial class Fx
         public bool AlignVelocity;
         public float Stretch = 0.03f;
         public float FloorY = -1000f;
+        /// <summary>Extra horizontal speed (m/s) outward from the emitter centre: base surge rings.</summary>
+        public float Radial;
         public Draw Draw = Draw.Smoke;
         // draw-material parameters
         public float Emission, EmissionDecay = 0.5f, EmissionCore;
+        /// <summary>Big explosion smoke: draw with the simulated six-way-lit flipbook (fx_smoke6) when
+        /// <see cref="SixWayOn"/> is set. The flipbook holds the puff's own growth, so the card stays near full size.</summary>
+        public bool SixWay;
         public Color EmissionColor = new(1f, 0.45f, 0.12f);
         public float Roundness = 0.45f, Translucency = 0.35f, Density = 1f, SoftDistance = 2f, MinAngle = 0.0025f;
         public float Heat = 9f, HeatBias;
         public float Intensity = 6f, CoolTime = 0.8f, Flicker;
         public Color HotColor = new(1f, 0.85f, 0.55f), ColdColor = new(0.9f, 0.22f, 0.03f);
+        // water draw (Draw.Water): atlas frame group, erosion over life, edge softness, solidity
+        public WaterFrames WaterFrames = WaterFrames.Jet;
+        public float Erode = 0.6f, Edge = 0.18f, Solid = 0.7f;
         public float VisibleRadius = 120f;
         /// <summary>Godot only simulates GPU particles whose box passes camera culling, so a long-lived source
         /// nobody has looked at yet has emitted nothing and a column appears from scratch when the camera pans
@@ -101,8 +113,29 @@ public static partial class Fx
         public void ResetTrail() => _hasLast = false;
     }
 
+    /// <summary>FX_DEBUG_TINT=1: smoke emitters tinted by type (=2: each emitter its own hue), with emitter create/free
+    /// frames in the log. For hunting effects that pop or flicker (docs/workflows/explosion-effects.md).</summary>
+    /// <summary>Six-way smoke for specs that ask for it (FX_SIXWAY=0 off). Test runs flip it between blasts for A/B.</summary>
+    public static bool SixWayOn = System.Environment.GetEnvironmentVariable("FX_SIXWAY") != "0"
+        && ResourceLoader.Exists("res://assets/effects/smoke6_a.png");
+    private static Shader _smoke6;
+    private static Texture2D _six_a, _six_b;
+    /// <summary>Six-way light on the old atlas's puff shapes (FX_SIX_DETAIL=0: the pure simulated puffs).</summary>
+    public static bool SixWayDetail = System.Environment.GetEnvironmentVariable("FX_SIX_DETAIL") != "0";
+    private static bool UseSixWay(Spec s) => s.SixWay && SixWayOn && s.Draw == Draw.Smoke;
+
+    /// <summary>Emitters built so far (profiling).</summary>
+    public static int MadeCount;
+
+    public static readonly bool DebugTint = (System.Environment.GetEnvironmentVariable("FX_DEBUG_TINT") ?? "") != "";
+    public static readonly bool TintPerEmitter = System.Environment.GetEnvironmentVariable("FX_DEBUG_TINT") == "2";
+    private static int _tintN;
+    private static readonly System.Collections.Generic.HashSet<string> _tinted = new();
+
     public static Emitter Make(Spec s, string name = "Fx")
     {
+        MadeCount++;
+        FrameProbe.Made(name);
         var proc = new ShaderMaterial { Shader = ProcShader };
         proc.SetShaderParameter("emit_box", s.EmitBox);
         proc.SetShaderParameter("emit_sphere", s.EmitSphere);
@@ -123,20 +156,38 @@ public static partial class Fx
         proc.SetShaderParameter("turb", s.Turb);
         proc.SetShaderParameter("turb_scale", s.TurbScale);
         proc.SetShaderParameter("entrain", s.Entrain);
-        proc.SetShaderParameter("size_start", s.SizeStart);
-        proc.SetShaderParameter("size_end", s.SizeEnd);
-        proc.SetShaderParameter("size_rand", s.SizeRand);
+        // the simulated puff grows inside its frame, so the card starts near full size (b16 at 1.15/1.35 drew it ~1.7x the
+        // old smoke; b23 frames the body tightly, so the puff fills most of the card). Start near the old size: at 0.45 of
+        // the end size (b26) the early puffs were ~1.7x the old ones and hid the fireball at 1-2 s
+        // with the old atlas detail on top (SixWayDetail) the puffs are the old ones again: the old sizes, more spread
+        // between them and a slower roll, so alike puffs don't turn in place (Takeru 2026-12-09)
+        bool six = UseSixWay(s), sixOld = six && SixWayDetail;
+        proc.SetShaderParameter("size_start", six && !sixOld ? s.SizeStart * 1.2f : s.SizeStart);
+        proc.SetShaderParameter("size_end", six && !sixOld ? s.SizeEnd * 0.7f : s.SizeEnd);
+        proc.SetShaderParameter("size_rand", sixOld ? Mathf.Min(s.SizeRand + 0.25f, 0.7f) : s.SizeRand);
         proc.SetShaderParameter("growth_pow", s.GrowthPow);
         proc.SetShaderParameter("fade_in", s.FadeIn);
         proc.SetShaderParameter("fade_out", s.FadeOut);
         proc.SetShaderParameter("opacity", s.Opacity);
-        proc.SetShaderParameter("color_start", s.ColorStart);
-        proc.SetShaderParameter("color_end", s.ColorEnd);
+        Color c0 = s.ColorStart, c1 = s.ColorEnd;
+        if (DebugTint && s.Draw == Draw.Smoke)
+        {
+            // FX_DEBUG_TINT=1: each smoke emitter type in its own hue, to tell which one drops out in the flicker frames
+            uint hsh = 2166136261u; foreach (char ch in name) hsh = (hsh ^ ch) * 16777619u;   // stable across runs (string.GetHashCode is not)
+            float hue = (hsh % 997u) / 997f;
+            if (TintPerEmitter) hue = (_tintN++ * 0.618034f) % 1f;
+            c0 = c1 = Color.FromHsv(hue, 0.85f, 0.9f);
+            if (TintPerEmitter) GD.Print($"fx-tint {name} #{_tintN} hue={hue:0.000} frame={Engine.GetProcessFrames()}");
+            else if (_tinted.Add(name)) GD.Print($"fx-tint {name} hue={hue:0.000}");
+        }
+        proc.SetShaderParameter("color_start", c0);
+        proc.SetShaderParameter("color_end", c1);
         proc.SetShaderParameter("frames", s.Draw == Draw.Smoke ? 16f : 4f);
-        proc.SetShaderParameter("spin", s.Spin);
+        proc.SetShaderParameter("spin", sixOld ? s.Spin * 0.35f : s.Spin);
         proc.SetShaderParameter("align_velocity", s.AlignVelocity);
         proc.SetShaderParameter("stretch", s.Stretch);
         proc.SetShaderParameter("floor_y", s.FloorY);
+        proc.SetShaderParameter("radial", s.Radial);
 
         ShaderMaterial draw = DrawMaterial(s);
         _quad ??= new QuadMesh { Size = Vector2.One };
@@ -146,7 +197,9 @@ public static partial class Fx
         {
             Name = name,
             Amount = s.Amount,
-            Lifetime = s.LifeMax,
+            // a one-shot emitter stops at the end of its first cycle and Godot drops the particles still due to restart
+            // then: give the cycle room for the emission spread so late-emitted particles live their full life
+            Lifetime = s.LifeMax + (s.OneShot ? s.LifeMax * (1f - s.Explosiveness) : 0f),
             OneShot = s.OneShot,
             Explosiveness = s.Explosiveness,
             ProcessMaterial = proc,
@@ -188,6 +241,33 @@ public static partial class Fx
                 m.SetShaderParameter("flicker", s.Flicker);
                 m.SetShaderParameter("min_angle", s.MinAngle);
                 break;
+            case Draw.Water:
+                m = new ShaderMaterial { Shader = _water ??= GD.Load<Shader>("res://weapons/fx/fx_water.gdshader") };
+                m.SetShaderParameter("atlas", WaterAtlas);
+                m.SetShaderParameter("frame_first", (float)(int)s.WaterFrames);
+                m.SetShaderParameter("aligned", s.AlignVelocity);
+                m.SetShaderParameter("erode", s.Erode);
+                m.SetShaderParameter("edge", s.Edge);
+                m.SetShaderParameter("solid", s.Solid);
+                m.SetShaderParameter("roundness", s.Roundness);
+                m.SetShaderParameter("translucency", s.Translucency);
+                m.SetShaderParameter("soft_distance", s.SoftDistance);
+                m.SetShaderParameter("min_angle", s.MinAngle);
+                break;
+            case Draw.Smoke when UseSixWay(s):
+                m = new ShaderMaterial { Shader = _smoke6 ??= GD.Load<Shader>("res://weapons/fx/fx_smoke6.gdshader") };
+                m.SetShaderParameter("map_a", _six_a ??= GD.Load<Texture2D>("res://assets/effects/smoke6_a.png"));
+                m.SetShaderParameter("map_b", _six_b ??= GD.Load<Texture2D>("res://assets/effects/smoke6_b.png"));
+                m.SetShaderParameter("atlas", SmokeAtlas);
+                m.SetShaderParameter("detail", SixWayDetail ? 1f : 0f);
+                m.SetShaderParameter("emission", s.Emission);
+                m.SetShaderParameter("emission_decay", s.EmissionDecay);
+                m.SetShaderParameter("emission_core", s.EmissionCore);
+                m.SetShaderParameter("emission_color", s.EmissionColor);
+                m.SetShaderParameter("density", s.Density * 1.4f);   // the sim's soft edges read thinner than the atlas puffs (b17 RTS)
+                m.SetShaderParameter("soft_distance", s.SoftDistance);
+                m.SetShaderParameter("min_angle", s.MinAngle);
+                break;
             default:
                 m = new ShaderMaterial { Shader = _smoke ??= GD.Load<Shader>("res://weapons/fx/fx_smoke.gdshader") };
                 m.SetShaderParameter("atlas", SmokeAtlas);
@@ -203,8 +283,14 @@ public static partial class Fx
                 break;
         }
         m.RenderPriority = 2;   // after the ocean
+        // glowing embers and sparks after every smoke card: sorted among them by centre point, a small glowing fragment
+        // falling through a big smoke puff swapped in front / behind from frame to frame and flickered (Takeru
+        // 2026-12-09). Additive, so drawing it last only adds its light. FX_GLOW_TOP=0 = the old order (A/B).
+        if ((s.Draw == Draw.Spark || s.Draw == Draw.Glow) && GlowOnTop) m.RenderPriority = 3;
         return m;
     }
+
+    public static readonly bool GlowOnTop = System.Environment.GetEnvironmentVariable("FX_GLOW_TOP") != "0";
 
     /// <summary>Fires a one-shot burst emitter at a world point and frees it after its life.</summary>
     public static Emitter Burst(Node parent, Spec s, Vector3 at, Basis basis = default, string name = "Burst")
@@ -213,6 +299,7 @@ public static partial class Fx
         float emit = s.EmitTime >= 0f ? s.EmitTime : Mathf.Min(0.1f * s.LifeMax, 0.25f);
         s.Explosiveness = Mathf.Clamp(1f - emit / Mathf.Max(s.LifeMax, 0.01f), 0f, 1f);
         var e = Make(s, name);
+        if (DebugTint) GD.Print($"fx-burst {name} frame={Engine.GetProcessFrames()} amount={s.Amount}");
         parent.AddChild(e);
         e.GlobalTransform = new Transform3D(basis == default ? Basis.Identity : basis, at);
         e.Restart();
@@ -221,10 +308,23 @@ public static partial class Fx
         return e;
     }
 
+    /// <summary>Runs an action after a delay in game time (pauses with the game). Skipped if the world is gone.</summary>
+    public static void After(Node world, float seconds, System.Action a)
+    {
+        if (seconds <= 0f) { a(); return; }
+        var t = world.GetTree().CreateTimer(seconds, false);
+        t.Timeout += () => { if (GodotObject.IsInstanceValid(world)) a(); };
+    }
+
     public static void FreeAfter(Node n, float seconds)
     {
         var t = n.GetTree().CreateTimer(seconds, false);
-        t.Timeout += () => { if (GodotObject.IsInstanceValid(n)) n.QueueFree(); };
+        t.Timeout += () =>
+        {
+            if (!GodotObject.IsInstanceValid(n)) return;
+            if (DebugTint) GD.Print($"fx-free {n.Name} frame={Engine.GetProcessFrames()}");
+            n.QueueFree();
+        };
     }
 
     // ---------------------------------------------------------------- flame cone

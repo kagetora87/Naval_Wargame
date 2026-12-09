@@ -58,6 +58,34 @@ public static class HullProbe
         return t;
     }
 
+    /// <summary>One mesh prepared for many rays (scorch sheets cast ~1,500): triangle tree and transforms looked up once.</summary>
+    public readonly struct Prepared
+    {
+        public readonly MeshInstance3D Mesh;
+        public readonly TriangleMesh Tri;
+        public readonly Transform3D Xf, Inv;
+        public readonly Basis NormalBasis;
+        public Prepared(MeshInstance3D mi)
+        {
+            Mesh = mi; Tri = HullProbe.Tri(mi.Mesh); Xf = mi.GlobalTransform; Inv = Xf.AffineInverse();
+            NormalBasis = Xf.Basis.Inverse().Transposed();
+        }
+    }
+
+    /// <summary>Ray against one prepared mesh (world space in and out).</summary>
+    public static Hit Ray(in Prepared pm, Vector3 from, Vector3 dir, float maxDist)
+    {
+        if (pm.Tri == null) return default;
+        dir = dir.Normalized();
+        var r = pm.Tri.IntersectRay(pm.Inv * from, (pm.Inv.Basis * dir).Normalized());
+        if (r == null || r.Count == 0) return default;
+        Vector3 p = pm.Xf * (Vector3)r["position"];
+        if ((p - from).Length() >= maxDist) return default;
+        Vector3 n = (pm.NormalBasis * (Vector3)r["normal"]).Normalized();
+        if (n.Dot(dir) > 0f) n = -n;
+        return new Hit { Point = p, Normal = n, Mesh = pm.Mesh, Ok = true };
+    }
+
     /// <summary>Nearest hit along a world ray (direction need not be normalised), within maxDist.</summary>
     public static Hit Ray(Ship ship, Vector3 from, Vector3 dir, float maxDist = 400f, MeshInstance3D only = null)
     {

@@ -41,6 +41,7 @@ uniform float spin = 0.3;                      // rad/s max
 uniform bool align_velocity = false;           // sparks: Y axis along velocity, stretched
 uniform float stretch = 0.03;                  // s of motion per unit of length
 uniform float floor_y = -1000.0;               // kill below (water surface for debris spray)
+uniform float radial = 0.0;                    // extra horizontal speed outward from the emitter centre (base surge rings)
 
 float hash(uint n) {
 	n = (n << 13u) ^ n;
@@ -68,6 +69,11 @@ void start() {
 	vec3 vd = normalize(dir * cos(ang) + (t * cos(phi) + b * sin(phi)) * sin(ang));
 	float spd = mix(speed_min, speed_max, hash(s + 7u));
 	VELOCITY = vd * spd + emitter_velocity * inherit;
+	if (radial != 0.0) {
+		vec3 h = mat3(EMISSION_TRANSFORM) * vec3(p.x, 0.0, p.z);
+		h.y = 0.0;
+		VELOCITY += (length(h) > 1e-3 ? normalize(h) : vec3(1.0, 0.0, 0.0)) * radial * mix(0.75, 1.0, hash(s + 17u));
+	}
 	CUSTOM.x = hash(s + 8u) * 6.2831853;
 	CUSTOM.y = 0.0;
 	CUSTOM.z = floor(hash(s + 9u) * frames);

@@ -328,7 +328,7 @@ public partial class NavalGun : Node
                 float f = p0.Y / Mathf.Max(p0.Y - s.Pos.Y, 1e-4f);
                 Vector3 at = p0 + seg * f;
                 s.Done = true; s.End = at;
-                GunFx.SeaSplash(World, at);
+                GunFx.SeaSplash(World, at, SplashTier.Small, seg);
                 Blasts.Report(World, at, Settings.BlastSize * 0.6f, null, Settings.Warhead);
                 if (Debug && t != null) GD.Print($"gun-debug splash t={s.T:0.00} at {at} boat now {t.GlobalPosition} off {(at - t.GlobalPosition)}");
                 Missed?.Invoke(s, t, at);

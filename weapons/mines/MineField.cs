@@ -282,6 +282,12 @@ public partial class MineField : Node3D
     {
         Vector3 blastPos = new(victim.GlobalPosition.X, -2.5f, victim.GlobalPosition.Z);
         Blasts.Report(World ?? GetParent(), blastPos, s.WarheadExplosionUnits);
+        if (DisplayServer.GetName() != "headless")
+        {
+            // graphics: the under-keel eruption (the damage goes through Blasts.Report above)
+            BlastFx.Underwater(World ?? GetParent(), blastPos, UnderwaterBlastKind.Shallow, 0.3f);
+            Sfx.Play(World ?? GetParent(), Sfx.TorpedoDetonation, blastPos with { Y = 0.5f });
+        }
         MineDetonated?.Invoke(this, mine, victim);
     }
 

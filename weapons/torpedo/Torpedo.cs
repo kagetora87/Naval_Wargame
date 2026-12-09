@@ -270,17 +270,16 @@ public partial class Torpedo : Node3D
         Sfx.Play(GetParent(), Sfx.TorpedoDetonation, surfPos);
         if (target is Submarine sub && sub.CurrentDepthMeters > 4f)
         {
-            // Realistic underwater torpedo detonation: massive water geyser plume at surface, NO underwater fire/smoke!
-            Splash.Water(GetParent(), surfPos, 2.8f);
-            Splash.Water(GetParent(), surfPos + new Vector3(4.5f, 0f, -3.5f), 2.1f);
+            // underwater hit on a submarine: water eruption only (no fire or smoke)
+            BlastFx.Underwater(GetParent(), surfPos, sub.CurrentDepthMeters > 25f ? UnderwaterBlastKind.Deep : UnderwaterBlastKind.Shallow);
             sub.OnTorpedoHit(this);
         }
         else
         {
-            // Surface ship under-keel detonation: giant water plume + hull blast
-            Splash.Water(GetParent(), surfPos, 2.4f);
+            // surface ship, under-keel: the eruption round the hull, and a fire burst inside the water mass
+            BlastFx.Underwater(GetParent(), surfPos, UnderwaterBlastKind.Shallow);
             Vector3 hitPos = new(GlobalPosition.X, -2f, GlobalPosition.Z);
-            Explosion.At(GetParent(), hitPos, Forward, target, warhead: Settings.Warhead);
+            Explosion.At(GetParent(), hitPos, Forward, target, warhead: Settings.Warhead, tier: ShipBlastTier.Medium);
         }
         QueueFree();
     }

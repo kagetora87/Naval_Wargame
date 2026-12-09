@@ -25,7 +25,7 @@ uniform float keep_dist = 650.0;
 uniform float keep_min = 0.02;
 
 varying float v_glint;
-varying float v_frame;
+varying flat float v_frame;
 
 float h1(float n) { return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
 
