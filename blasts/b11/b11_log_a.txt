@@ -1,0 +1,1534 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4060 Laptop GPU
+
+terrain: loaded cache C:/Users/kaget/AppData/Roaming/Godot/app_userdata/Naval Wargame/terrain_cache_v13_s11.bin
+terrain ready in 626 ms
+terrain generated in 2311 ms
+forest: 204460 trees, 4533 model cells, 215 impostor cells
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9597
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9597
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9597
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9597
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9615
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9615
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9615
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9615
+ModelRig: 3 mounts, 3 spinners, 2 doors, 19 covers, 0 sliding doors, 2 roller doors, 6 smoke emitters
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9647
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9647
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9647
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9647
+ModelRig: 17 mounts, 6 spinners, 2 doors, 8 covers, 16 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on USS America (LHA-6)
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on USS America (LHA-6)
+PointDefenceLauncher RAM_Fwd: 21 cells on USS America (LHA-6), mount found
+PointDefenceLauncher RAM_Aft: 21 cells on USS America (LHA-6), mount found
+NavalGun Mk 38 Mod 2 · 25 mm Autocannon on USS America (LHA-6): mount found, muzzle MISSING, barrel axis (0, 0, -1)
+NavalGun Mk 38 Mod 2 · 25 mm Autocannon on USS America (LHA-6): mount found, muzzle MISSING, barrel axis (0, 0, -1)
+NavalGun Mk 38 Mod 2 · 25 mm Autocannon on USS America (LHA-6): mount found, muzzle MISSING, barrel axis (0, 0, -1)
+MachineGun Machine gun on USS America (LHA-6) port: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) starboard: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) port: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) starboard: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) port: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) starboard: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) port: model ok, train True, elev True, muzzle True
+WARNING: Adding 'SPS48_ModularBase' as child to 'SPS48' will make owner 'sps48' inconsistent. Consider unsetting the owner beforehand.
+   at: add_child (scene/main/node.cpp:1728)
+   C# backtrace (most recent call first):
+       [0] void Godot.NativeCalls.godot_icall_3_912(nint, nint, nint, Godot.NativeInterop.godot_bool, int) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/NativeCalls.cs:8061)
+       [1] void Godot.Node.AddChild(Godot.Node, bool, Godot.Node+InternalMode) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:848)
+       [2] Godot.Node3D NavalWargame.Ships.LhaWeaponSuite.SubstituteModularRadar(Godot.Node3D, string, string, string) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:265)
+       [3] void NavalWargame.Ships.LhaWeaponSuite.ApplyRadarGeometryFixes(NavalWargame.Ships.Ship) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:238)
+       [4] NavalWargame.Ships.LhaWeaponSuite NavalWargame.Ships.LhaWeaponSuite.Attach(NavalWargame.Ships.Ship, Godot.Node, NavalWargame.Water.Ocean) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:213)
+       [5] void NavalWargame.Scenes.OceanTest.SpawnDevelopmentSandbox() (D:\Naval Wargame-deepseek\scenes\OceanTest.cs:1855)
+       [6] void NavalWargame.Scenes.OceanTest._Ready() (D:\Naval Wargame-deepseek\scenes\OceanTest.cs:163)
+       [7] bool Godot.Node.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:2660)
+       [8] bool Godot.Node3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node3D.cs:1127)
+       [9] bool NavalWargame.Scenes.OceanTest.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (D:\Naval Wargame-deepseek\.godot\mono\temp\obj\Debug\Godot.SourceGenerators\Godot.SourceGenerators.ScriptMethodsGenerator\NavalWargame.Scenes.OceanTest_ScriptMethods.generated.cs:510)
+       [10] Godot.NativeInterop.godot_bool Godot.Bridge.CSharpInstanceBridge.Call(nint, Godot.NativeInterop.godot_string_name*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant_call_error*, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/CSharpInstanceBridge.cs:24)
+WARNING: Adding 'SPS48_ModularRot' as child to 'SPS48_Rot' will make owner 'sps48' inconsistent. Consider unsetting the owner beforehand.
+   at: add_child (scene/main/node.cpp:1728)
+   C# backtrace (most recent call first):
+       [0] void Godot.NativeCalls.godot_icall_3_912(nint, nint, nint, Godot.NativeInterop.godot_bool, int) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/NativeCalls.cs:8061)
+       [1] void Godot.Node.AddChild(Godot.Node, bool, Godot.Node+InternalMode) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:848)
+       [2] Godot.Node3D NavalWargame.Ships.LhaWeaponSuite.SubstituteModularRadar(Godot.Node3D, string, string, string) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:273)
+       [3] void NavalWargame.Ships.LhaWeaponSuite.ApplyRadarGeometryFixes(NavalWargame.Ships.Ship) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:238)
+       [4] NavalWargame.Ships.LhaWeaponSuite NavalWargame.Ships.LhaWeaponSuite.Attach(NavalWargame.Ships.Ship, Godot.Node, NavalWargame.Water.Ocean) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:213)
+       [5] void NavalWargame.Scenes.OceanTest.SpawnDevelopmentSandbox() (D:\Naval Wargame-deepseek\scenes\OceanTest.cs:1855)
+       [6] void NavalWargame.Scenes.OceanTest._Ready() (D:\Naval Wargame-deepseek\scenes\OceanTest.cs:163)
+       [7] bool Godot.Node.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:2660)
+       [8] bool Godot.Node3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node3D.cs:1127)
+       [9] bool NavalWargame.Scenes.OceanTest.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (D:\Naval Wargame-deepseek\.godot\mono\temp\obj\Debug\Godot.SourceGenerators\Godot.SourceGenerators.ScriptMethodsGenerator\NavalWargame.Scenes.OceanTest_ScriptMethods.generated.cs:510)
+       [10] Godot.NativeInterop.godot_bool Godot.Bridge.CSharpInstanceBridge.Call(nint, Godot.NativeInterop.godot_string_name*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant_call_error*, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/CSharpInstanceBridge.cs:24)
+WARNING: Adding 'SPS49_ModularBase' as child to 'SPS49' will make owner 'sps49' inconsistent. Consider unsetting the owner beforehand.
+   at: add_child (scene/main/node.cpp:1728)
+   C# backtrace (most recent call first):
+       [0] void Godot.NativeCalls.godot_icall_3_912(nint, nint, nint, Godot.NativeInterop.godot_bool, int) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/NativeCalls.cs:8061)
+       [1] void Godot.Node.AddChild(Godot.Node, bool, Godot.Node+InternalMode) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:848)
+       [2] Godot.Node3D NavalWargame.Ships.LhaWeaponSuite.SubstituteModularRadar(Godot.Node3D, string, string, string) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:265)
+       [3] void NavalWargame.Ships.LhaWeaponSuite.ApplyRadarGeometryFixes(NavalWargame.Ships.Ship) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:239)
+       [4] NavalWargame.Ships.LhaWeaponSuite NavalWargame.Ships.LhaWeaponSuite.Attach(NavalWargame.Ships.Ship, Godot.Node, NavalWargame.Water.Ocean) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:213)
+       [5] void NavalWargame.Scenes.OceanTest.SpawnDevelopmentSandbox() (D:\Naval Wargame-deepseek\scenes\OceanTest.cs:1855)
+       [6] void NavalWargame.Scenes.OceanTest._Ready() (D:\Naval Wargame-deepseek\scenes\OceanTest.cs:163)
+       [7] bool Godot.Node.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:2660)
+       [8] bool Godot.Node3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node3D.cs:1127)
+       [9] bool NavalWargame.Scenes.OceanTest.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (D:\Naval Wargame-deepseek\.godot\mono\temp\obj\Debug\Godot.SourceGenerators\Godot.SourceGenerators.ScriptMethodsGenerator\NavalWargame.Scenes.OceanTest_ScriptMethods.generated.cs:510)
+       [10] Godot.NativeInterop.godot_bool Godot.Bridge.CSharpInstanceBridge.Call(nint, Godot.NativeInterop.godot_string_name*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant_call_error*, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/CSharpInstanceBridge.cs:24)
+WARNING: Adding 'SPS49_ModularRot' as child to 'SPS49_Rot' will make owner 'sps49' inconsistent. Consider unsetting the owner beforehand.
+   at: add_child (scene/main/node.cpp:1728)
+   C# backtrace (most recent call first):
+       [0] void Godot.NativeCalls.godot_icall_3_912(nint, nint, nint, Godot.NativeInterop.godot_bool, int) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/NativeCalls.cs:8061)
+       [1] void Godot.Node.AddChild(Godot.Node, bool, Godot.Node+InternalMode) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:848)
+       [2] Godot.Node3D NavalWargame.Ships.LhaWeaponSuite.SubstituteModularRadar(Godot.Node3D, string, string, string) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:273)
+       [3] void NavalWargame.Ships.LhaWeaponSuite.ApplyRadarGeometryFixes(NavalWargame.Ships.Ship) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:239)
+       [4] NavalWargame.Ships.LhaWeaponSuite NavalWargame.Ships.LhaWeaponSuite.Attach(NavalWargame.Ships.Ship, Godot.Node, NavalWargame.Water.Ocean) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:213)
+       [5] void NavalWargame.Scenes.OceanTest.SpawnDevelopmentSandbox() (D:\Naval Wargame-deepseek\scenes\OceanTest.cs:1855)
+       [6] void NavalWargame.Scenes.OceanTest._Ready() (D:\Naval Wargame-deepseek\scenes\OceanTest.cs:163)
+       [7] bool Godot.Node.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:2660)
+       [8] bool Godot.Node3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node3D.cs:1127)
+       [9] bool NavalWargame.Scenes.OceanTest.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (D:\Naval Wargame-deepseek\.godot\mono\temp\obj\Debug\Godot.SourceGenerators\Godot.SourceGenerators.ScriptMethodsGenerator\NavalWargame.Scenes.OceanTest_ScriptMethods.generated.cs:510)
+       [10] Godot.NativeInterop.godot_bool Godot.Bridge.CSharpInstanceBridge.Call(nint, Godot.NativeInterop.godot_string_name*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant_call_error*, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/CSharpInstanceBridge.cs:24)
+WARNING: Adding 'SPQ9B_ModularBase' as child to 'SPQ9B' will make owner 'spq9b' inconsistent. Consider unsetting the owner beforehand.
+   at: add_child (scene/main/node.cpp:1728)
+   C# backtrace (most recent call first):
+       [0] void Godot.NativeCalls.godot_icall_3_912(nint, nint, nint, Godot.NativeInterop.godot_bool, int) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/NativeCalls.cs:8061)
+       [1] void Godot.Node.AddChild(Godot.Node, bool, Godot.Node+InternalMode) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:848)
+       [2] Godot.Node3D NavalWargame.Ships.LhaWeaponSuite.SubstituteModularRadar(Godot.Node3D, string, string, string) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:265)
+       [3] void NavalWargame.Ships.LhaWeaponSuite.ApplyRadarGeometryFixes(NavalWargame.Ships.Ship) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:240)
+       [4] NavalWargame.Ships.LhaWeaponSuite NavalWargame.Ships.LhaWeaponSuite.Attach(NavalWargame.Ships.Ship, Godot.Node, NavalWargame.Water.Ocean) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:213)
+       [5] void NavalWargame.Scenes.OceanTest.SpawnDevelopmentSandbox() (D:\Naval Wargame-deepseek\scenes\OceanTest.cs:1855)
+       [6] void NavalWargame.Scenes.OceanTest._Ready() (D:\Naval Wargame-deepseek\scenes\OceanTest.cs:163)
+       [7] bool Godot.Node.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:2660)
+       [8] bool Godot.Node3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node3D.cs:1127)
+       [9] bool NavalWargame.Scenes.OceanTest.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (D:\Naval Wargame-deepseek\.godot\mono\temp\obj\Debug\Godot.SourceGenerators\Godot.SourceGenerators.ScriptMethodsGenerator\NavalWargame.Scenes.OceanTest_ScriptMethods.generated.cs:510)
+       [10] Godot.NativeInterop.godot_bool Godot.Bridge.CSharpInstanceBridge.Call(nint, Godot.NativeInterop.godot_string_name*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant_call_error*, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/CSharpInstanceBridge.cs:24)
+WARNING: Adding 'SPQ9B_ModularRot' as child to 'SPQ9B_Rot' will make owner 'spq9b' inconsistent. Consider unsetting the owner beforehand.
+   at: add_child (scene/main/node.cpp:1728)
+   C# backtrace (most recent call first):
+       [0] void Godot.NativeCalls.godot_icall_3_912(nint, nint, nint, Godot.NativeInterop.godot_bool, int) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/NativeCalls.cs:8061)
+       [1] void Godot.Node.AddChild(Godot.Node, bool, Godot.Node+InternalMode) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:848)
+       [2] Godot.Node3D NavalWargame.Ships.LhaWeaponSuite.SubstituteModularRadar(Godot.Node3D, string, string, string) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:273)
+       [3] void NavalWargame.Ships.LhaWeaponSuite.ApplyRadarGeometryFixes(NavalWargame.Ships.Ship) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:240)
+       [4] NavalWargame.Ships.LhaWeaponSuite NavalWargame.Ships.LhaWeaponSuite.Attach(NavalWargame.Ships.Ship, Godot.Node, NavalWargame.Water.Ocean) (D:\Naval Wargame-deepseek\ships\LhaWeaponSuite.cs:213)
+       [5] void NavalWargame.Scenes.OceanTest.SpawnDevelopmentSandbox() (D:\Naval Wargame-deepseek\scenes\OceanTest.cs:1855)
+       [6] void NavalWargame.Scenes.OceanTest._Ready() (D:\Naval Wargame-deepseek\scenes\OceanTest.cs:163)
+       [7] bool Godot.Node.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:2660)
+       [8] bool Godot.Node3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node3D.cs:1127)
+       [9] bool NavalWargame.Scenes.OceanTest.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (D:\Naval Wargame-deepseek\.godot\mono\temp\obj\Debug\Godot.SourceGenerators\Godot.SourceGenerators.ScriptMethodsGenerator\NavalWargame.Scenes.OceanTest_ScriptMethods.generated.cs:510)
+       [10] Godot.NativeInterop.godot_bool Godot.Bridge.CSharpInstanceBridge.Call(nint, Godot.NativeInterop.godot_string_name*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant_call_error*, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/CSharpInstanceBridge.cs:24)
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9718
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9718
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9718
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9718
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9736
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9736
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9736
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9736
+NsmLauncher: 8 cells on @Node3D@9633
+ModelRig: 8 mounts, 3 spinners, 0 doors, 36 covers, 4 sliding doors, 0 roller doors, 4 smoke emitters
+NavalGun H/PJ-87 100 mm Gun on PLAN Luohe (FFG-545 · Type 054B): mount found, muzzle found, barrel axis (0, 0, -1)
+Sm6VlsLauncher (HHQ-16B): 32 Mk 41 cells on PLAN Luohe (FFG-545 · Type 054B)
+PointDefenceLauncher HHQ-10: 24 cells on PLAN Luohe (FFG-545 · Type 054B), mount found
+NsmLauncher (YJ-83J quad-box): 8 cells on PLAN Luohe (FFG-545 · Type 054B)
+ChaffLauncher: 48 tubes on PLAN Luohe (FFG-545 · Type 054B)
+ModelRig: 7 mounts, 2 spinners, 0 doors, 112 covers, 32 sliding doors, 0 roller doors, 4 smoke emitters
+NavalGun H/PJ-38 · 130 mm/70 Naval Gun on PLAN Nanchang (DDG-101 · Type 055): mount found, muzzle found, barrel axis (0, 0, -1)
+Sm6VlsLauncher (HHQ-9B): 64 Mk 41 cells on PLAN Nanchang (DDG-101 · Type 055)
+NsmLauncher (YJ-18A Mk 41 VLS): 32 cells on PLAN Nanchang (DDG-101 · Type 055)
+Sm6VlsLauncher (HHQ-16B): 16 Mk 41 cells on PLAN Nanchang (DDG-101 · Type 055)
+PointDefenceLauncher HHQ-10: 24 cells on PLAN Nanchang (DDG-101 · Type 055), mount found
+ChaffLauncher: 0 tubes on PLAN Nanchang (DDG-101 · Type 055)
+Threat Red SAG (Type 055 Renhai + Type 054B Jiangkai III) spawned ~20 NM south at (31850, 0, 36780) (clear water: True)
+LightMissileLauncher: split 24 rounds out of SSMM_Box
+LightMissileLauncher: 24 cells on @Node3D@9633, rounds ok
+ModelRig: 0 mounts, 0 spinners, 0 doors, 0 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+ModelRig: 0 mounts, 0 spinners, 0 doors, 0 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+ModelRig: 0 mounts, 0 spinners, 0 doors, 0 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+TEST boats at (33473.98, 0, 1829.6912) (33617.51, 0, 2221.863) (33761.043, 0, 2614.035) (path clear: True)
+NavalGun 57 mm Gun on @Node3D@9633: mount found, muzzle found, barrel axis (0, 0, -1)
+MachineGun Machine gun on @Node3D@9633 starboard: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on @Node3D@9633 port: model ok, train True, elev True, muzzle True
+crew: 9 figures, 2 machine guns on @Node3D@9633
+PointDefenceLauncher SeaRAM: 11 cells on @Node3D@9633, mount found
+PointDefenceLauncher SeaRAM: 0 cells on PLAN Luohe (FFG-545 · Type 054B), mount MISSING
+ChaffLauncher: 12 tubes on @Node3D@9633
+ChaffLauncher: 0 tubes on PLAN Luohe (FFG-545 · Type 054B)
+ModelRig: 0 mounts, 0 spinners, 0 doors, 6 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+NsmLauncher (Tomahawk VLS): 40 cells on USS Virginia (SSN-774)
+ModelRig: 0 mounts, 0 spinners, 0 doors, 6 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+NMESIS Battery (3 launchers + JLTV-CMD) deployed on far island road ' -> ' at (-13342, 49, -3690)
+fx-burst EntryFlash frame=26 amount=2
+fx-burst EntrySparks frame=26 amount=45
+fx-burst Flash frame=26 amount=3
+fx-burst Fireball frame=26 amount=41
+fx-burst FireCore frame=26 amount=8
+fx-burst Sparks frame=26 amount=180
+fx-burst Embers frame=26 amount=97
+fx-tint Flecks #1 hue=0.000 frame=26
+fx-burst Flecks frame=26 amount=76
+fx-tint Billow #2 hue=0.618 frame=26
+fx-burst Billow frame=26 amount=61
+fx-tint FragTrail #3 hue=0.236 frame=26
+fx-tint FragTrail #4 hue=0.854 frame=26
+fx-tint FragTrail #5 hue=0.472 frame=26
+fx-tint FragTrail #6 hue=0.090 frame=26
+fx-tint FragTrail #7 hue=0.708 frame=26
+fx-tint FragTrail #8 hue=0.326 frame=26
+fx-tint FragTrail #9 hue=0.944 frame=26
+fx-tint FragTrail #10 hue=0.562 frame=26
+fx-tint FragTrail #11 hue=0.180 frame=26
+fx-tint FragTrail #12 hue=0.798 frame=26
+fx-tint FragTrail #13 hue=0.416 frame=26
+fx-tint FragTrail #14 hue=0.034 frame=26
+fx-tint FragTrail #15 hue=0.652 frame=26
+fx-tint FragTrail #16 hue=0.271 frame=26
+fx-tint FragTrail #17 hue=0.889 frame=26
+fx-tint FragTrail #18 hue=0.507 frame=26
+fx-tint FragTrail #19 hue=0.125 frame=26
+fx-tint FragTrail #20 hue=0.743 frame=26
+fx-tint FragTrail #21 hue=0.361 frame=26
+fx-tint FragTrail #22 hue=0.979 frame=26
+fx-tint FragTrail #23 hue=0.597 frame=26
+fx-tint SmokeColumn #24 hue=0.215 frame=26
+fx-tint SmokeLow #25 hue=0.833 frame=26
+Hole: heavy R=1.67 aspect=1.01 at (31858.674, 4.499962, 36808.613) on Hull metal=Steel vent=True patches=5
+fx-burst WaterColumn frame=26 amount=12
+fx-burst WaterCrown frame=26 amount=5
+fx-burst WaterSideJets frame=26 amount=7
+fx-burst WaterDrops frame=26 amount=29
+fx-burst WaterSkirt frame=26 amount=7
+fx-tint SprayBillow #26 hue=0.451 frame=26
+fx-burst SprayBillow frame=26 amount=6
+fx-tint SmokeColumn #27 hue=0.069 frame=26
+fx-tint SmokeLow #28 hue=0.687 frame=26
+fx-burst BlowoutFire frame=29 amount=17
+fx-burst BlowoutSparks frame=29 amount=86
+fx-tint BlowoutSmoke #29 hue=0.305 frame=29
+fx-burst BlowoutSmoke frame=29 amount=20
+fx-burst WaterSheet frame=29 amount=22
+fx-burst WaterSheetDrops frame=29 amount=43
+fx-burst Flash frame=32 amount=3
+fx-burst Fireball frame=32 amount=54
+fx-burst FireCore frame=32 amount=11
+fx-burst Sparks frame=32 amount=235
+fx-burst Embers frame=32 amount=127
+fx-tint Flecks #30 hue=0.923 frame=32
+fx-burst Flecks frame=32 amount=100
+fx-tint Billow #31 hue=0.541 frame=32
+fx-burst Billow frame=32 amount=80
+fx-tint FragTrail #32 hue=0.159 frame=32
+fx-tint FragTrail #33 hue=0.777 frame=32
+fx-tint FragTrail #34 hue=0.395 frame=32
+fx-tint FragTrail #35 hue=0.013 frame=32
+fx-tint FragTrail #36 hue=0.631 frame=32
+fx-tint FragTrail #37 hue=0.249 frame=32
+fx-tint FragTrail #38 hue=0.867 frame=32
+fx-tint FragTrail #39 hue=0.485 frame=32
+fx-tint FragTrail #40 hue=0.103 frame=32
+fx-tint FragTrail #41 hue=0.721 frame=32
+fx-tint FragTrail #42 hue=0.339 frame=32
+fx-tint FragTrail #43 hue=0.957 frame=32
+fx-tint FragTrail #44 hue=0.575 frame=32
+fx-tint FragTrail #45 hue=0.193 frame=32
+fx-tint FragTrail #46 hue=0.812 frame=32
+fx-tint FragTrail #47 hue=0.430 frame=32
+fx-tint FragTrail #48 hue=0.048 frame=32
+fx-tint FragTrail #49 hue=0.666 frame=32
+fx-tint FragTrail #50 hue=0.284 frame=32
+fx-tint FragTrail #51 hue=0.902 frame=32
+fx-tint FragTrail #52 hue=0.520 frame=32
+fx-tint FragTrail #53 hue=0.138 frame=32
+fx-tint FragTrail #54 hue=0.756 frame=32
+fx-tint FragTrail #55 hue=0.374 frame=32
+fx-tint FragTrail #56 hue=0.992 frame=32
+fx-tint FragTrail #57 hue=0.610 frame=32
+fx-tint FragTrail #58 hue=0.228 frame=32
+fx-tint FragTrail #59 hue=0.846 frame=32
+fx-tint SmokeColumn #60 hue=0.464 frame=32
+fx-tint SmokeLow #61 hue=0.082 frame=32
+Hole: heavy R=1.63 aspect=1.15 at (31858.436, 4.4999533, 36763.582) on Hull metal=Steel vent=True patches=5
+fx-burst VentFire frame=32 amount=44
+fx-tint VentStem #62 hue=0.700 frame=32
+fx-burst VentStem frame=32 amount=54
+fx-burst VentSparks frame=32 amount=140
+fx-burst WaterColumn frame=32 amount=13
+fx-burst WaterCrown frame=32 amount=6
+fx-burst WaterSideJets frame=32 amount=8
+fx-burst WaterDrops frame=32 amount=34
+fx-burst WaterSkirt frame=32 amount=8
+fx-tint SprayBillow #63 hue=0.318 frame=32
+fx-burst SprayBillow frame=32 amount=7
+fx-tint SmokeColumn #64 hue=0.936 frame=32
+fx-tint SmokeLow #65 hue=0.554 frame=32
+fx-tint SmokeColumn #66 hue=0.172 frame=32
+fx-tint SmokeLow #67 hue=0.790 frame=32
+fx-burst BlowoutFire frame=34 amount=20
+fx-burst BlowoutSparks frame=34 amount=101
+fx-tint BlowoutSmoke #68 hue=0.408 frame=34
+fx-burst BlowoutSmoke frame=34 amount=23
+fx-burst WaterSheet frame=34 amount=30
+fx-burst WaterSheetDrops frame=34 amount=60
+fx-burst BlowoutFire frame=34 amount=20
+fx-burst BlowoutSparks frame=34 amount=101
+fx-tint BlowoutSmoke #69 hue=0.026 frame=34
+fx-burst BlowoutSmoke frame=34 amount=23
+fx-burst WaterSheet frame=34 amount=26
+fx-burst WaterSheetDrops frame=34 amount=52
+fx-burst WaterColumn frame=36 amount=5
+fx-burst WaterCrown frame=36 amount=2
+fx-burst WaterDrops frame=36 amount=8
+fx-tint MushroomHead #70 hue=0.644 frame=53
+fx-burst MushroomHead frame=53 amount=40
+fx-burst MushroomFire frame=53 amount=13
+fx-burst WaterColumn frame=55 amount=5
+fx-burst WaterCrown frame=55 amount=2
+fx-burst WaterDrops frame=55 amount=8
+fx-burst WaterColumn frame=58 amount=5
+fx-burst WaterCrown frame=58 amount=2
+fx-burst WaterDrops frame=58 amount=8
+fx-free EntryFlash frame=59
+fx-tint MushroomHead #71 hue=0.262 frame=59
+fx-burst MushroomHead frame=59 amount=30
+fx-burst MushroomFire frame=59 amount=11
+fx-burst WaterColumn frame=60 amount=5
+fx-burst WaterCrown frame=60 amount=2
+fx-burst WaterDrops frame=60 amount=8
+fx-free Flash frame=60
+fx-burst WaterColumn frame=64 amount=5
+fx-burst WaterCrown frame=64 amount=2
+fx-burst WaterDrops frame=64 amount=8
+fx-burst WaterColumn frame=67 amount=5
+fx-burst WaterCrown frame=67 amount=2
+fx-burst WaterDrops frame=67 amount=8
+fx-free @GPUParticles3D@9955 frame=67
+fx-burst WaterColumn frame=69 amount=6
+fx-burst WaterCrown frame=69 amount=3
+fx-burst WaterDrops frame=69 amount=12
+fx-burst Flash frame=69 amount=3
+fx-burst Fireball frame=69 amount=19
+fx-burst FireCore frame=69 amount=4
+fx-burst Sparks frame=69 amount=81
+fx-burst Embers frame=69 amount=43
+fx-tint Flecks #72 hue=0.880 frame=69
+fx-burst Flecks frame=69 amount=34
+fx-tint Billow #73 hue=0.498 frame=69
+fx-burst Billow frame=69 amount=27
+fx-tint FragTrail #74 hue=0.116 frame=69
+fx-tint FragTrail #75 hue=0.735 frame=69
+fx-tint FragTrail #76 hue=0.353 frame=69
+fx-tint FragTrail #77 hue=0.971 frame=69
+fx-tint FragTrail #78 hue=0.589 frame=69
+fx-tint FragTrail #79 hue=0.207 frame=69
+fx-tint FragTrail #80 hue=0.825 frame=69
+fx-tint FragTrail #81 hue=0.443 frame=69
+fx-tint FragTrail #82 hue=0.061 frame=69
+fx-tint FragTrail #83 hue=0.679 frame=69
+fx-burst Flash frame=70 amount=3
+fx-burst Fireball frame=70 amount=11
+fx-burst FireCore frame=70 amount=2
+fx-burst Sparks frame=70 amount=50
+fx-burst Embers frame=70 amount=27
+fx-tint Flecks #84 hue=0.297 frame=70
+fx-burst Flecks frame=70 amount=21
+fx-tint Billow #85 hue=0.915 frame=70
+fx-burst Billow frame=70 amount=17
+fx-tint FragTrail #86 hue=0.533 frame=70
+fx-tint FragTrail #87 hue=0.151 frame=70
+fx-tint FragTrail #88 hue=0.769 frame=70
+fx-tint FragTrail #89 hue=0.387 frame=70
+fx-tint FragTrail #90 hue=0.005 frame=70
+fx-tint FragTrail #91 hue=0.623 frame=70
+fx-burst WaterColumn frame=74 amount=6
+fx-burst WaterCrown frame=74 amount=3
+fx-burst WaterDrops frame=74 amount=13
+fx-burst WaterColumn frame=77 amount=5
+fx-burst WaterCrown frame=77 amount=3
+fx-burst WaterDrops frame=77 amount=10
+fx-free EntrySparks frame=79
+fx-burst WaterColumn frame=80 amount=5
+fx-burst WaterCrown frame=80 amount=2
+fx-burst WaterDrops frame=80 amount=8
+fx-burst WaterColumn frame=81 amount=5
+fx-burst WaterCrown frame=81 amount=2
+fx-burst WaterDrops frame=81 amount=8
+fx-burst WaterColumn frame=81 amount=5
+fx-burst WaterCrown frame=81 amount=2
+fx-burst WaterDrops frame=81 amount=8
+fx-burst Flash frame=83 amount=3
+fx-burst Fireball frame=83 amount=19
+fx-burst FireCore frame=83 amount=4
+fx-burst Sparks frame=83 amount=81
+fx-burst Embers frame=83 amount=43
+fx-tint Flecks #92 hue=0.241 frame=83
+fx-burst Flecks frame=83 amount=34
+fx-tint Billow #93 hue=0.859 frame=83
+fx-burst Billow frame=83 amount=27
+fx-tint FragTrail #94 hue=0.477 frame=83
+fx-tint FragTrail #95 hue=0.095 frame=83
+fx-tint FragTrail #96 hue=0.713 frame=83
+fx-tint FragTrail #97 hue=0.331 frame=83
+fx-tint FragTrail #98 hue=0.949 frame=83
+fx-tint FragTrail #99 hue=0.567 frame=83
+fx-tint FragTrail #100 hue=0.185 frame=83
+fx-tint FragTrail #101 hue=0.803 frame=83
+fx-tint FragTrail #102 hue=0.421 frame=83
+fx-tint FragTrail #103 hue=0.039 frame=83
+fx-burst Flash frame=84 amount=3
+fx-burst Fireball frame=84 amount=11
+fx-burst FireCore frame=84 amount=2
+fx-burst Sparks frame=84 amount=50
+fx-burst Embers frame=84 amount=27
+fx-tint Flecks #104 hue=0.658 frame=84
+fx-burst Flecks frame=84 amount=21
+fx-tint Billow #105 hue=0.276 frame=84
+fx-burst Billow frame=84 amount=17
+fx-tint FragTrail #106 hue=0.894 frame=84
+fx-tint FragTrail #107 hue=0.512 frame=84
+fx-tint FragTrail #108 hue=0.130 frame=84
+fx-tint FragTrail #109 hue=0.748 frame=84
+fx-tint FragTrail #110 hue=0.366 frame=84
+fx-tint FragTrail #111 hue=0.984 frame=84
+fx-burst Flash frame=84 amount=3
+fx-burst Fireball frame=84 amount=11
+fx-burst FireCore frame=84 amount=2
+fx-burst Sparks frame=84 amount=50
+fx-burst Embers frame=84 amount=27
+fx-tint Flecks #112 hue=0.602 frame=84
+fx-burst Flecks frame=84 amount=21
+fx-tint Billow #113 hue=0.220 frame=84
+fx-burst Billow frame=84 amount=17
+fx-tint FragTrail #114 hue=0.838 frame=84
+fx-tint FragTrail #115 hue=0.456 frame=84
+fx-tint FragTrail #116 hue=0.074 frame=84
+fx-tint FragTrail #117 hue=0.692 frame=84
+fx-tint FragTrail #118 hue=0.310 frame=84
+fx-tint FragTrail #119 hue=0.928 frame=84
+fx-free @Node3D@9870 frame=85
+fx-burst WaterColumn frame=86 amount=5
+fx-burst WaterCrown frame=86 amount=2
+fx-burst WaterDrops frame=86 amount=8
+fx-free BlowoutSparks frame=96
+fx-free FireCore frame=98
+fx-free @GPUParticles3D@10094 frame=101
+fx-free @GPUParticles3D@10100 frame=101
+fx-burst WaterColumn frame=102 amount=6
+fx-burst WaterCrown frame=102 amount=3
+fx-burst WaterDrops frame=102 amount=11
+fx-burst WaterColumn frame=104 amount=5
+fx-burst WaterCrown frame=104 amount=2
+fx-burst WaterDrops frame=104 amount=8
+fx-free BlowoutFire frame=104
+fx-free Flash frame=104
+fx-free @GPUParticles3D@10180 frame=105
+fx-free Sparks frame=106
+fx-burst WaterColumn frame=107 amount=6
+fx-burst WaterCrown frame=107 amount=3
+fx-burst WaterDrops frame=107 amount=12
+fx-burst WaterColumn frame=109 amount=5
+fx-burst WaterCrown frame=109 amount=2
+fx-burst WaterDrops frame=109 amount=8
+fx-burst WaterColumn frame=109 amount=5
+fx-burst WaterCrown frame=109 amount=2
+fx-burst WaterDrops frame=109 amount=8
+fx-free @GPUParticles3D@10093 frame=109
+fx-free @GPUParticles3D@10099 frame=109
+fx-burst WaterColumn frame=110 amount=5
+fx-burst WaterCrown frame=110 amount=2
+fx-burst WaterDrops frame=110 amount=8
+fx-burst WaterColumn frame=112 amount=5
+fx-burst WaterCrown frame=112 amount=2
+fx-burst WaterDrops frame=112 amount=9
+fx-free SprayBillow frame=112
+fx-burst WaterColumn frame=115 amount=5
+fx-burst WaterCrown frame=115 amount=2
+fx-burst WaterDrops frame=115 amount=8
+fx-free @Node3D@9867 frame=116
+fx-free VentSparks frame=116
+fx-burst WaterColumn frame=117 amount=5
+fx-burst WaterCrown frame=117 amount=2
+fx-burst WaterDrops frame=117 amount=8
+fx-burst WaterColumn frame=117 amount=5
+fx-burst WaterCrown frame=117 amount=2
+fx-burst WaterDrops frame=117 amount=9
+fx-free @GPUParticles3D@9957 frame=117
+fx-burst WaterColumn frame=118 amount=6
+fx-burst WaterCrown frame=118 amount=3
+fx-burst WaterDrops frame=118 amount=11
+fx-burst WaterColumn frame=118 amount=6
+fx-burst WaterCrown frame=118 amount=3
+fx-burst WaterDrops frame=118 amount=11
+fx-burst WaterColumn frame=118 amount=5
+fx-burst WaterCrown frame=118 amount=2
+fx-burst WaterDrops frame=118 amount=9
+fx-free @GPUParticles3D@10229 frame=118
+fx-free @GPUParticles3D@10272 frame=119
+fx-free @GPUParticles3D@10301 frame=119
+fx-burst WaterColumn frame=120 amount=5
+fx-burst WaterCrown frame=120 amount=2
+fx-burst WaterDrops frame=120 amount=8
+fx-burst WaterColumn frame=120 amount=6
+fx-burst WaterCrown frame=120 amount=3
+fx-burst WaterDrops frame=120 amount=12
+fx-free @GPUParticles3D@10105 frame=120
+fx-free @GPUParticles3D@10106 frame=120
+fx-free @GPUParticles3D@10182 frame=120
+fx-burst WaterColumn frame=122 amount=5
+fx-burst WaterCrown frame=122 amount=2
+fx-burst WaterDrops frame=122 amount=8
+fx-burst WaterColumn frame=122 amount=5
+fx-burst WaterCrown frame=122 amount=2
+fx-burst WaterDrops frame=122 amount=8
+fx-free @GPUParticles3D@10084 frame=123
+fx-free @GPUParticles3D@10107 frame=123
+fx-free @GPUParticles3D@10183 frame=123
+fx-free @GPUParticles3D@10139 frame=124
+fx-burst WaterColumn frame=125 amount=5
+fx-burst WaterCrown frame=125 amount=2
+fx-burst WaterDrops frame=125 amount=8
+fx-burst WaterColumn frame=125 amount=5
+fx-burst WaterCrown frame=125 amount=2
+fx-burst WaterDrops frame=125 amount=8
+fx-burst WaterColumn frame=125 amount=5
+fx-burst WaterCrown frame=125 amount=2
+fx-burst WaterDrops frame=125 amount=8
+fx-burst WaterColumn frame=126 amount=5
+fx-burst WaterCrown frame=126 amount=2
+fx-burst WaterDrops frame=126 amount=8
+fx-burst WaterColumn frame=126 amount=5
+fx-burst WaterCrown frame=126 amount=2
+fx-burst WaterDrops frame=126 amount=8
+fx-burst WaterColumn frame=126 amount=5
+fx-burst WaterCrown frame=126 amount=2
+fx-burst WaterDrops frame=126 amount=8
+fx-free WaterSheetDrops frame=126
+fx-burst WaterColumn frame=127 amount=5
+fx-burst WaterCrown frame=127 amount=2
+fx-burst WaterDrops frame=127 amount=8
+fx-burst WaterColumn frame=127 amount=5
+fx-burst WaterCrown frame=127 amount=2
+fx-burst WaterDrops frame=127 amount=8
+fx-burst WaterColumn frame=127 amount=5
+fx-burst WaterCrown frame=127 amount=3
+fx-burst WaterDrops frame=127 amount=10
+fx-free @GPUParticles3D@9958 frame=127
+fx-burst WaterColumn frame=128 amount=5
+fx-burst WaterCrown frame=128 amount=2
+fx-burst WaterDrops frame=128 amount=8
+fx-burst WaterColumn frame=128 amount=5
+fx-burst WaterCrown frame=128 amount=2
+fx-burst WaterDrops frame=128 amount=8
+fx-free @GPUParticles3D@10140 frame=128
+fx-burst WaterColumn frame=129 amount=5
+fx-burst WaterCrown frame=129 amount=2
+fx-burst WaterDrops frame=129 amount=8
+fx-burst WaterColumn frame=129 amount=6
+fx-burst WaterCrown frame=129 amount=3
+fx-burst WaterDrops frame=129 amount=13
+fx-burst WaterColumn frame=129 amount=5
+fx-burst WaterCrown frame=129 amount=2
+fx-burst WaterDrops frame=129 amount=9
+fx-free @Node3D@10135 frame=129
+fx-free @Node3D@10177 frame=130
+fx-burst WaterColumn frame=131 amount=5
+fx-burst WaterCrown frame=131 amount=2
+fx-burst WaterDrops frame=131 amount=8
+fx-free @GPUParticles3D@10097 frame=131
+fx-free @GPUParticles3D@10103 frame=131
+fx-burst WaterColumn frame=132 amount=5
+fx-burst WaterCrown frame=132 amount=2
+fx-burst WaterDrops frame=132 amount=8
+fx-burst WaterColumn frame=132 amount=5
+fx-burst WaterCrown frame=132 amount=2
+fx-burst WaterDrops frame=132 amount=9
+fx-free WaterSheet frame=132
+fx-burst WaterColumn frame=133 amount=5
+fx-burst WaterCrown frame=133 amount=2
+fx-burst WaterDrops frame=133 amount=8
+fx-burst Flash frame=133 amount=3
+fx-burst Fireball frame=133 amount=11
+fx-burst FireCore frame=133 amount=2
+fx-burst Sparks frame=133 amount=50
+fx-burst Embers frame=133 amount=27
+fx-tint Flecks #120 hue=0.546 frame=133
+fx-burst Flecks frame=133 amount=21
+fx-tint Billow #121 hue=0.164 frame=133
+fx-burst Billow frame=133 amount=17
+fx-tint FragTrail #122 hue=0.782 frame=133
+fx-tint FragTrail #123 hue=0.400 frame=133
+fx-tint FragTrail #124 hue=0.018 frame=133
+fx-tint FragTrail #125 hue=0.636 frame=133
+fx-tint FragTrail #126 hue=0.254 frame=133
+fx-tint FragTrail #127 hue=0.872 frame=133
+fx-burst WaterColumn frame=134 amount=5
+fx-burst WaterCrown frame=134 amount=2
+fx-burst WaterDrops frame=134 amount=8
+fx-burst WaterColumn frame=134 amount=5
+fx-burst WaterCrown frame=134 amount=2
+fx-burst WaterDrops frame=134 amount=8
+fx-burst WaterColumn frame=134 amount=5
+fx-burst WaterCrown frame=134 amount=2
+fx-burst WaterDrops frame=134 amount=9
+fx-free @GPUParticles3D@10274 frame=134
+fx-free @GPUParticles3D@10303 frame=134
+fx-burst WaterColumn frame=135 amount=5
+fx-burst WaterCrown frame=135 amount=2
+fx-burst WaterDrops frame=135 amount=8
+fx-burst WaterColumn frame=135 amount=5
+fx-burst WaterCrown frame=135 amount=2
+fx-burst WaterDrops frame=135 amount=8
+fx-burst Flash frame=136 amount=3
+fx-burst Fireball frame=136 amount=11
+fx-burst FireCore frame=136 amount=2
+fx-burst Sparks frame=136 amount=50
+fx-burst Embers frame=136 amount=27
+fx-tint Flecks #128 hue=0.490 frame=136
+fx-burst Flecks frame=136 amount=21
+fx-tint Billow #129 hue=0.108 frame=136
+fx-burst Billow frame=136 amount=17
+fx-tint FragTrail #130 hue=0.726 frame=136
+fx-tint FragTrail #131 hue=0.344 frame=136
+fx-tint FragTrail #132 hue=0.962 frame=136
+fx-tint FragTrail #133 hue=0.580 frame=136
+fx-tint FragTrail #134 hue=0.199 frame=136
+fx-tint FragTrail #135 hue=0.817 frame=136
+fx-burst WaterColumn frame=137 amount=5
+fx-burst WaterCrown frame=137 amount=2
+fx-burst WaterDrops frame=137 amount=8
+fx-free @GPUParticles3D@10096 frame=137
+fx-free @GPUParticles3D@10102 frame=137
+fx-free MushroomFire frame=137
+fx-free @GPUParticles3D@10275 frame=137
+fx-free @GPUParticles3D@10304 frame=137
+fx-free @GPUParticles3D@10231 frame=138
+fx-free @GPUParticles3D@10109 frame=139
+fx-free @GPUParticles3D@10110 frame=139
+fx-burst WaterColumn frame=140 amount=5
+fx-burst WaterCrown frame=140 amount=2
+fx-burst WaterDrops frame=140 amount=9
+fx-burst Flash frame=140 amount=3
+fx-burst Fireball frame=140 amount=11
+fx-burst FireCore frame=140 amount=2
+fx-burst Sparks frame=140 amount=50
+fx-burst Embers frame=140 amount=27
+fx-tint Flecks #136 hue=0.435 frame=140
+fx-burst Flecks frame=140 amount=21
+fx-tint Billow #137 hue=0.053 frame=140
+fx-burst Billow frame=140 amount=17
+fx-tint FragTrail #138 hue=0.671 frame=140
+fx-tint FragTrail #139 hue=0.289 frame=140
+fx-tint FragTrail #140 hue=0.907 frame=140
+fx-tint FragTrail #141 hue=0.525 frame=140
+fx-tint FragTrail #142 hue=0.143 frame=140
+fx-tint FragTrail #143 hue=0.761 frame=140
+fx-free VentFire frame=140
+fx-burst WaterColumn frame=141 amount=5
+fx-burst WaterCrown frame=141 amount=2
+fx-burst WaterDrops frame=141 amount=8
+fx-burst WaterColumn frame=141 amount=5
+fx-burst WaterCrown frame=141 amount=2
+fx-burst WaterDrops frame=141 amount=8
+fx-burst WaterColumn frame=141 amount=5
+fx-burst WaterCrown frame=141 amount=2
+fx-burst WaterDrops frame=141 amount=9
+fx-free @GPUParticles3D@10111 frame=142
+fx-free @GPUParticles3D@10113 frame=142
+fx-free @GPUParticles3D@10114 frame=142
+fx-free @GPUParticles3D@10232 frame=142
+fx-burst WaterColumn frame=143 amount=5
+fx-burst WaterCrown frame=143 amount=2
+fx-burst WaterDrops frame=143 amount=8
+fx-burst WaterColumn frame=143 amount=5
+fx-burst WaterCrown frame=143 amount=2
+fx-burst WaterDrops frame=143 amount=8
+fx-burst WaterColumn frame=143 amount=5
+fx-burst WaterCrown frame=143 amount=2
+fx-burst WaterDrops frame=143 amount=8
+fx-free @GPUParticles3D@10118 frame=143
+fx-free @Node3D@10226 frame=143
+fx-burst Flash frame=144 amount=3
+fx-burst Fireball frame=144 amount=19
+fx-burst FireCore frame=144 amount=4
+fx-burst Sparks frame=144 amount=81
+fx-burst Embers frame=144 amount=43
+fx-tint Flecks #144 hue=0.379 frame=144
+fx-burst Flecks frame=144 amount=34
+fx-tint Billow #145 hue=0.997 frame=144
+fx-burst Billow frame=144 amount=27
+fx-tint FragTrail #146 hue=0.615 frame=144
+fx-tint FragTrail #147 hue=0.233 frame=144
+fx-tint FragTrail #148 hue=0.851 frame=144
+fx-tint FragTrail #149 hue=0.469 frame=144
+fx-tint FragTrail #150 hue=0.087 frame=144
+fx-tint FragTrail #151 hue=0.705 frame=144
+fx-tint FragTrail #152 hue=0.323 frame=144
+fx-tint FragTrail #153 hue=0.941 frame=144
+fx-tint FragTrail #154 hue=0.559 frame=144
+fx-tint FragTrail #155 hue=0.177 frame=144
+fx-free @GPUParticles3D@10119 frame=144
+fx-free @GPUParticles3D@10120 frame=144
+fx-free @Node3D@10269 frame=144
+fx-free @Node3D@10298 frame=144
+fx-burst WaterColumn frame=145 amount=5
+fx-burst WaterCrown frame=145 amount=2
+fx-burst WaterDrops frame=145 amount=8
+fx-free @GPUParticles3D@10115 frame=145
+fx-burst WaterColumn frame=146 amount=5
+fx-burst WaterCrown frame=146 amount=2
+fx-burst WaterDrops frame=146 amount=8
+fx-burst WaterColumn frame=146 amount=5
+fx-burst WaterCrown frame=146 amount=2
+fx-burst WaterDrops frame=146 amount=8
+fx-burst WaterColumn frame=147 amount=5
+fx-burst WaterCrown frame=147 amount=2
+fx-burst WaterDrops frame=147 amount=8
+fx-burst WaterColumn frame=147 amount=7
+fx-burst WaterCrown frame=147 amount=3
+fx-burst WaterSideJets frame=147 amount=4
+fx-burst WaterDrops frame=147 amount=14
+fx-burst WaterSkirt frame=147 amount=4
+fx-tint SprayBillow #156 hue=0.795 frame=147
+fx-burst SprayBillow frame=147 amount=4
+fx-free @GPUParticles3D@10121 frame=147
+fx-free @GPUParticles3D@10123 frame=148
+fx-free @GPUParticles3D@10124 frame=148
+fx-burst WaterColumn frame=149 amount=5
+fx-burst WaterCrown frame=149 amount=2
+fx-burst WaterDrops frame=149 amount=8
+fx-burst WaterColumn frame=149 amount=5
+fx-burst WaterCrown frame=149 amount=2
+fx-burst WaterDrops frame=149 amount=8
+fx-burst WaterColumn frame=150 amount=5
+fx-burst WaterCrown frame=150 amount=2
+fx-burst WaterDrops frame=150 amount=8
+fx-burst WaterColumn frame=150 amount=5
+fx-burst WaterCrown frame=150 amount=2
+fx-burst WaterDrops frame=150 amount=8
+fx-burst WaterColumn frame=151 amount=5
+fx-burst WaterCrown frame=151 amount=2
+fx-burst WaterDrops frame=151 amount=8
+fx-burst WaterColumn frame=151 amount=5
+fx-burst WaterCrown frame=151 amount=3
+fx-burst WaterDrops frame=151 amount=10
+fx-free @GPUParticles3D@10125 frame=151
+fx-free @GPUParticles3D@10127 frame=151
+fx-free @GPUParticles3D@10128 frame=151
+fx-burst WaterColumn frame=152 amount=6
+fx-burst WaterCrown frame=152 amount=3
+fx-burst WaterDrops frame=152 amount=11
+fx-burst WaterColumn frame=152 amount=5
+fx-burst WaterCrown frame=152 amount=2
+fx-burst WaterDrops frame=152 amount=8
+fx-burst WaterColumn frame=153 amount=5
+fx-burst WaterCrown frame=153 amount=2
+fx-burst WaterDrops frame=153 amount=8
+fx-burst WaterColumn frame=153 amount=5
+fx-burst WaterCrown frame=153 amount=2
+fx-burst WaterDrops frame=153 amount=8
+fx-burst WaterColumn frame=153 amount=5
+fx-burst WaterCrown frame=153 amount=2
+fx-burst WaterDrops frame=153 amount=8
+fx-burst WaterColumn frame=154 amount=5
+fx-burst WaterCrown frame=154 amount=2
+fx-burst WaterDrops frame=154 amount=8
+fx-burst WaterColumn frame=154 amount=5
+fx-burst WaterCrown frame=154 amount=2
+fx-burst WaterDrops frame=154 amount=8
+fx-burst WaterColumn frame=154 amount=5
+fx-burst WaterCrown frame=154 amount=3
+fx-burst WaterDrops frame=154 amount=10
+fx-free @GPUParticles3D@10129 frame=154
+fx-burst WaterColumn frame=155 amount=5
+fx-burst WaterCrown frame=155 amount=2
+fx-burst WaterDrops frame=155 amount=8
+fx-burst WaterColumn frame=155 amount=5
+fx-burst WaterCrown frame=155 amount=2
+fx-burst WaterDrops frame=155 amount=8
+fx-burst WaterColumn frame=155 amount=5
+fx-burst WaterCrown frame=155 amount=3
+fx-burst WaterDrops frame=155 amount=10
+fx-free WaterSkirt frame=155
+fx-burst WaterColumn frame=156 amount=5
+fx-burst WaterCrown frame=156 amount=2
+fx-burst WaterDrops frame=156 amount=8
+fx-burst WaterColumn frame=159 amount=5
+fx-burst WaterCrown frame=159 amount=2
+fx-burst WaterDrops frame=159 amount=8
+fx-burst WaterColumn frame=160 amount=6
+fx-burst WaterCrown frame=160 amount=3
+fx-burst WaterDrops frame=160 amount=13
+fx-burst WaterColumn frame=160 amount=5
+fx-burst WaterCrown frame=160 amount=2
+fx-burst WaterDrops frame=160 amount=8
+fx-free @GPUParticles3D@10181 frame=160
+fx-burst WaterColumn frame=161 amount=5
+fx-burst WaterCrown frame=161 amount=2
+fx-burst WaterDrops frame=161 amount=8
+fx-burst WaterColumn frame=161 amount=5
+fx-burst WaterCrown frame=161 amount=3
+fx-burst WaterDrops frame=161 amount=10
+fx-burst WaterColumn frame=162 amount=5
+fx-burst WaterCrown frame=162 amount=2
+fx-burst WaterDrops frame=162 amount=8
+fx-burst WaterColumn frame=162 amount=5
+fx-burst WaterCrown frame=162 amount=2
+fx-burst WaterDrops frame=162 amount=8
+fx-burst WaterColumn frame=164 amount=5
+fx-burst WaterCrown frame=164 amount=2
+fx-burst WaterDrops frame=164 amount=8
+fx-free @GPUParticles3D@10214 frame=164
+fx-free @GPUParticles3D@10215 frame=164
+fx-burst WaterColumn frame=165 amount=5
+fx-burst WaterCrown frame=165 amount=2
+fx-burst WaterDrops frame=165 amount=8
+fx-free @GPUParticles3D@10218 frame=165
+fx-free @GPUParticles3D@10219 frame=165
+fx-free @GPUParticles3D@10222 frame=165
+fx-free @GPUParticles3D@10223 frame=165
+fx-burst WaterColumn frame=166 amount=6
+fx-burst WaterCrown frame=166 amount=3
+fx-burst WaterDrops frame=166 amount=12
+fx-burst WaterColumn frame=167 amount=5
+fx-burst WaterCrown frame=167 amount=2
+fx-burst WaterDrops frame=167 amount=8
+fx-burst WaterColumn frame=167 amount=5
+fx-burst WaterCrown frame=167 amount=2
+fx-burst WaterDrops frame=167 amount=9
+fx-free @GPUParticles3D@10216 frame=167
+fx-burst WaterColumn frame=168 amount=5
+fx-burst WaterCrown frame=168 amount=2
+fx-burst WaterDrops frame=168 amount=8
+fx-burst WaterColumn frame=168 amount=5
+fx-burst WaterCrown frame=168 amount=2
+fx-burst WaterDrops frame=168 amount=9
+fx-free @GPUParticles3D@10220 frame=168
+fx-free @GPUParticles3D@10224 frame=168
+fx-free Flash frame=168
+fx-burst WaterColumn frame=169 amount=5
+fx-burst WaterCrown frame=169 amount=2
+fx-burst WaterDrops frame=169 amount=8
+fx-free @GPUParticles3D@10082 frame=169
+fx-burst WaterColumn frame=170 amount=5
+fx-burst WaterCrown frame=170 amount=2
+fx-burst WaterDrops frame=170 amount=8
+fx-burst WaterColumn frame=170 amount=5
+fx-burst WaterCrown frame=170 amount=2
+fx-burst WaterDrops frame=170 amount=8
+fx-burst WaterColumn frame=170 amount=5
+fx-burst WaterCrown frame=170 amount=2
+fx-burst WaterDrops frame=170 amount=8
+fx-burst WaterColumn frame=170 amount=5
+fx-burst WaterCrown frame=170 amount=2
+fx-burst WaterDrops frame=170 amount=8
+fx-free @GPUParticles3D@10185 frame=170
+fx-free @GPUParticles3D@10327 frame=170
+fx-free @GPUParticles3D@10328 frame=170
+fx-burst WaterColumn frame=171 amount=5
+fx-burst WaterCrown frame=171 amount=2
+fx-burst WaterDrops frame=171 amount=9
+fx-free @GPUParticles3D@10520 frame=171
+fx-burst WaterColumn frame=172 amount=5
+fx-burst WaterCrown frame=172 amount=2
+fx-burst WaterDrops frame=172 amount=8
+fx-burst WaterColumn frame=172 amount=5
+fx-burst WaterCrown frame=172 amount=2
+fx-burst WaterDrops frame=172 amount=9
+fx-burst WaterColumn frame=172 amount=5
+fx-burst WaterCrown frame=172 amount=2
+fx-burst WaterDrops frame=172 amount=8
+fx-burst WaterColumn frame=173 amount=6
+fx-burst WaterCrown frame=173 amount=3
+fx-burst WaterDrops frame=173 amount=12
+fx-burst WaterColumn frame=173 amount=5
+fx-burst WaterCrown frame=173 amount=2
+fx-burst WaterDrops frame=173 amount=8
+fx-burst WaterColumn frame=173 amount=5
+fx-burst WaterCrown frame=173 amount=2
+fx-burst WaterDrops frame=173 amount=9
+fx-free @GPUParticles3D@10329 frame=173
+fx-burst WaterColumn frame=174 amount=5
+fx-burst WaterCrown frame=174 amount=2
+fx-burst WaterDrops frame=174 amount=8
+fx-burst WaterColumn frame=174 amount=5
+fx-burst WaterCrown frame=174 amount=2
+fx-burst WaterDrops frame=174 amount=8
+fx-free @GPUParticles3D@10138 frame=174
+fx-free @GPUParticles3D@10273 frame=174
+fx-free @GPUParticles3D@10302 frame=174
+fx-burst WaterColumn frame=175 amount=5
+fx-burst WaterCrown frame=175 amount=2
+fx-burst WaterDrops frame=175 amount=8
+fx-burst WaterColumn frame=175 amount=5
+fx-burst WaterCrown frame=175 amount=2
+fx-burst WaterDrops frame=175 amount=9
+fx-free @GPUParticles3D@10557 frame=175
+fx-burst WaterColumn frame=176 amount=5
+fx-burst WaterCrown frame=176 amount=2
+fx-burst WaterDrops frame=176 amount=8
+fx-burst WaterColumn frame=177 amount=6
+fx-burst WaterCrown frame=177 amount=3
+fx-burst WaterDrops frame=177 amount=13
+fx-burst WaterColumn frame=178 amount=6
+fx-burst WaterCrown frame=178 amount=3
+fx-burst WaterDrops frame=178 amount=12
+fx-burst WaterColumn frame=178 amount=5
+fx-burst WaterCrown frame=178 amount=2
+fx-burst WaterDrops frame=178 amount=8
+fx-burst WaterColumn frame=178 amount=5
+fx-burst WaterCrown frame=178 amount=2
+fx-burst WaterDrops frame=178 amount=8
+fx-free WaterSideJets frame=178
+fx-burst WaterColumn frame=179 amount=5
+fx-burst WaterCrown frame=179 amount=2
+fx-burst WaterDrops frame=179 amount=8
+fx-free @GPUParticles3D@10210 frame=179
+fx-free @GPUParticles3D@10211 frame=179
+fx-free @GPUParticles3D@10610 frame=179
+fx-burst WaterColumn frame=180 amount=5
+fx-burst WaterCrown frame=180 amount=2
+fx-burst WaterDrops frame=180 amount=8
+fx-burst WaterColumn frame=181 amount=6
+fx-burst WaterCrown frame=181 amount=3
+fx-burst WaterDrops frame=181 amount=11
+fx-burst WaterColumn frame=181 amount=5
+fx-burst WaterCrown frame=181 amount=2
+fx-burst WaterDrops frame=181 amount=8
+fx-burst WaterColumn frame=181 amount=5
+fx-burst WaterCrown frame=181 amount=2
+fx-burst WaterDrops frame=181 amount=8
+fx-burst WaterColumn frame=181 amount=5
+fx-burst WaterCrown frame=181 amount=2
+fx-burst WaterDrops frame=181 amount=8
+fx-burst WaterColumn frame=181 amount=5
+fx-burst WaterCrown frame=181 amount=2
+fx-burst WaterDrops frame=181 amount=9
+fx-burst WaterColumn frame=181 amount=5
+fx-burst WaterCrown frame=181 amount=2
+fx-burst WaterDrops frame=181 amount=9
+fx-burst WaterColumn frame=182 amount=5
+fx-burst WaterCrown frame=182 amount=2
+fx-burst WaterDrops frame=182 amount=8
+fx-burst WaterColumn frame=182 amount=5
+fx-burst WaterCrown frame=182 amount=2
+fx-burst WaterDrops frame=182 amount=8
+fx-burst WaterColumn frame=182 amount=5
+fx-burst WaterCrown frame=182 amount=2
+fx-burst WaterDrops frame=182 amount=8
+fx-burst WaterColumn frame=182 amount=5
+fx-burst WaterCrown frame=182 amount=2
+fx-burst WaterDrops frame=182 amount=8
+fx-free @GPUParticles3D@10131 frame=182
+fx-free @GPUParticles3D@10132 frame=182
+fx-free @GPUParticles3D@10212 frame=182
+fx-burst WaterColumn frame=183 amount=5
+fx-burst WaterCrown frame=183 amount=2
+fx-burst WaterDrops frame=183 amount=8
+fx-free FireCore frame=183
+fx-burst WaterColumn frame=184 amount=5
+fx-burst WaterCrown frame=184 amount=2
+fx-burst WaterDrops frame=184 amount=8
+fx-burst WaterColumn frame=184 amount=5
+fx-burst WaterCrown frame=184 amount=2
+fx-burst WaterDrops frame=184 amount=8
+fx-free @GPUParticles3D@10277 frame=184
+fx-free @GPUParticles3D@10306 frame=184
+fx-burst WaterColumn frame=185 amount=5
+fx-burst WaterCrown frame=185 amount=2
+fx-burst WaterDrops frame=185 amount=8
+fx-burst WaterColumn frame=186 amount=5
+fx-burst WaterCrown frame=186 amount=2
+fx-burst WaterDrops frame=186 amount=8
+fx-burst WaterColumn frame=186 amount=5
+fx-burst WaterCrown frame=186 amount=2
+fx-burst WaterDrops frame=186 amount=8
+fx-burst WaterColumn frame=186 amount=5
+fx-burst WaterCrown frame=186 amount=2
+fx-burst WaterDrops frame=186 amount=8
+fx-free @GPUParticles3D@10133 frame=186
+fx-free Sparks frame=186
+fx-free @GPUParticles3D@10522 frame=186
+fx-burst WaterColumn frame=187 amount=5
+fx-burst WaterCrown frame=187 amount=2
+fx-burst WaterDrops frame=187 amount=8
+fx-burst WaterColumn frame=187 amount=5
+fx-burst WaterCrown frame=187 amount=2
+fx-burst WaterDrops frame=187 amount=9
+fx-burst WaterColumn frame=187 amount=5
+fx-burst WaterCrown frame=187 amount=2
+fx-burst WaterDrops frame=187 amount=8
+fx-burst WaterColumn frame=187 amount=5
+fx-burst WaterCrown frame=187 amount=2
+fx-burst WaterDrops frame=187 amount=8
+fx-free @GPUParticles3D@10142 frame=187
+fx-burst WaterColumn frame=188 amount=5
+fx-burst WaterCrown frame=188 amount=3
+fx-burst WaterDrops frame=188 amount=10
+fx-burst WaterColumn frame=188 amount=5
+fx-burst WaterCrown frame=188 amount=2
+fx-burst WaterDrops frame=188 amount=9
+fx-burst WaterColumn frame=188 amount=5
+fx-burst WaterCrown frame=188 amount=2
+fx-burst WaterDrops frame=188 amount=8
+fx-free Fireball frame=188
+fx-free @GPUParticles3D@10230 frame=188
+fx-free @GPUParticles3D@10335 frame=188
+fx-free @GPUParticles3D@10336 frame=188
+fx-burst WaterColumn frame=189 amount=5
+fx-burst WaterCrown frame=189 amount=2
+fx-burst WaterDrops frame=189 amount=8
+fx-burst WaterColumn frame=189 amount=5
+fx-burst WaterCrown frame=189 amount=2
+fx-burst WaterDrops frame=189 amount=8
+fx-free @GPUParticles3D@10523 frame=189
+fx-burst WaterColumn frame=190 amount=5
+fx-burst WaterCrown frame=190 amount=2
+fx-burst WaterDrops frame=190 amount=8
+fx-burst WaterColumn frame=190 amount=5
+fx-burst WaterCrown frame=190 amount=2
+fx-burst WaterDrops frame=190 amount=8
+fx-free @GPUParticles3D@10559 frame=190
+fx-burst WaterColumn frame=191 amount=5
+fx-burst WaterCrown frame=191 amount=2
+fx-burst WaterDrops frame=191 amount=8
+fx-free @GPUParticles3D@10337 frame=191
+fx-burst WaterColumn frame=192 amount=5
+fx-burst WaterCrown frame=192 amount=3
+fx-burst WaterDrops frame=192 amount=10
+fx-burst WaterColumn frame=192 amount=5
+fx-burst WaterCrown frame=192 amount=2
+fx-burst WaterDrops frame=192 amount=8
+fx-free @GPUParticles3D@10206 frame=192
+fx-free @GPUParticles3D@10207 frame=192
+fx-burst WaterColumn frame=193 amount=5
+fx-burst WaterCrown frame=193 amount=3
+fx-burst WaterDrops frame=193 amount=10
+fx-free @GPUParticles3D@10343 frame=193
+fx-free @GPUParticles3D@10344 frame=193
+fx-free @GPUParticles3D@10347 frame=193
+fx-free @GPUParticles3D@10348 frame=193
+fx-free @Node3D@10471 frame=193
+fx-free @GPUParticles3D@10560 frame=193
+fx-burst WaterColumn frame=194 amount=5
+fx-burst WaterCrown frame=194 amount=2
+fx-burst WaterDrops frame=194 amount=8
+fx-burst WaterColumn frame=194 amount=5
+fx-burst WaterCrown frame=194 amount=2
+fx-burst WaterDrops frame=194 amount=8
+fx-burst WaterColumn frame=194 amount=5
+fx-burst WaterCrown frame=194 amount=2
+fx-burst WaterDrops frame=194 amount=8
+fx-free @GPUParticles3D@10351 frame=194
+fx-free @GPUParticles3D@10352 frame=194
+fx-burst WaterColumn frame=195 amount=5
+fx-burst WaterCrown frame=195 amount=3
+fx-burst WaterDrops frame=195 amount=10
+fx-burst WaterColumn frame=195 amount=5
+fx-burst WaterCrown frame=195 amount=2
+fx-burst WaterDrops frame=195 amount=8
+fx-burst WaterColumn frame=196 amount=5
+fx-burst WaterCrown frame=196 amount=2
+fx-burst WaterDrops frame=196 amount=8
+fx-free @GPUParticles3D@10080 frame=196
+fx-free @GPUParticles3D@10345 frame=196
+fx-free @GPUParticles3D@10349 frame=196
+fx-free @Node3D@10517 frame=196
+fx-burst WaterColumn frame=197 amount=5
+fx-burst WaterCrown frame=197 amount=2
+fx-burst WaterDrops frame=197 amount=8
+fx-burst WaterColumn frame=197 amount=5
+fx-burst WaterCrown frame=197 amount=2
+fx-burst WaterDrops frame=197 amount=8
+fx-burst WaterColumn frame=197 amount=5
+fx-burst WaterCrown frame=197 amount=2
+fx-burst WaterDrops frame=197 amount=8
+fx-free @GPUParticles3D@10208 frame=197
+fx-free @GPUParticles3D@10353 frame=197
+fx-burst WaterColumn frame=198 amount=5
+fx-burst WaterCrown frame=198 amount=2
+fx-burst WaterDrops frame=198 amount=8
+fx-burst WaterColumn frame=199 amount=5
+fx-burst WaterCrown frame=199 amount=2
+fx-burst WaterDrops frame=199 amount=8
+fx-burst WaterColumn frame=199 amount=5
+fx-burst WaterCrown frame=199 amount=2
+fx-burst WaterDrops frame=199 amount=8
+fx-burst WaterColumn frame=199 amount=5
+fx-burst WaterCrown frame=199 amount=2
+fx-burst WaterDrops frame=199 amount=8
+fx-free @GPUParticles3D@10359 frame=199
+fx-free @GPUParticles3D@10360 frame=199
+fx-free @GPUParticles3D@10612 frame=199
+fx-burst WaterColumn frame=200 amount=5
+fx-burst WaterCrown frame=200 amount=2
+fx-burst WaterDrops frame=200 amount=8
+fx-burst WaterColumn frame=200 amount=5
+fx-burst WaterCrown frame=200 amount=2
+fx-burst WaterDrops frame=200 amount=8
+fx-burst WaterColumn frame=200 amount=5
+fx-burst WaterCrown frame=200 amount=2
+fx-burst WaterDrops frame=200 amount=9
+fx-free @Node3D@10554 frame=200
+fx-burst WaterColumn frame=201 amount=5
+fx-burst WaterCrown frame=201 amount=2
+fx-burst WaterDrops frame=201 amount=8
+fx-free @GPUParticles3D@10234 frame=201
+fx-free @GPUParticles3D@10363 frame=201
+fx-free @GPUParticles3D@10364 frame=201
+fx-burst WaterColumn frame=202 amount=5
+fx-burst WaterCrown frame=202 amount=2
+fx-burst WaterDrops frame=202 amount=8
+fx-burst WaterColumn frame=202 amount=5
+fx-burst WaterCrown frame=202 amount=2
+fx-burst WaterDrops frame=202 amount=8
+fx-burst WaterColumn frame=202 amount=5
+fx-burst WaterCrown frame=202 amount=2
+fx-burst WaterDrops frame=202 amount=8
+fx-free @GPUParticles3D@10361 frame=202
+fx-free @GPUParticles3D@10613 frame=203
+fx-burst WaterColumn frame=204 amount=5
+fx-burst WaterCrown frame=204 amount=2
+fx-burst WaterDrops frame=204 amount=8
+fx-free @GPUParticles3D@10365 frame=204
+fx-free @GPUParticles3D@10383 frame=204
+fx-free @GPUParticles3D@10384 frame=204
+fx-free @Node3D@10607 frame=204
+fx-burst WaterColumn frame=205 amount=5
+fx-burst WaterCrown frame=205 amount=2
+fx-burst WaterDrops frame=205 amount=8
+fx-burst WaterColumn frame=205 amount=5
+fx-burst WaterCrown frame=205 amount=2
+fx-burst WaterDrops frame=205 amount=8
+fx-burst WaterColumn frame=205 amount=5
+fx-burst WaterCrown frame=205 amount=2
+fx-burst WaterDrops frame=205 amount=9
+fx-burst WaterColumn frame=205 amount=5
+fx-burst WaterCrown frame=205 amount=2
+fx-burst WaterDrops frame=205 amount=8
+fx-burst WaterColumn frame=206 amount=5
+fx-burst WaterCrown frame=206 amount=2
+fx-burst WaterDrops frame=206 amount=8
+fx-burst WaterColumn frame=206 amount=5
+fx-burst WaterCrown frame=206 amount=2
+fx-burst WaterDrops frame=206 amount=8
+fx-burst WaterColumn frame=206 amount=5
+fx-burst WaterCrown frame=206 amount=2
+fx-burst WaterDrops frame=206 amount=8
+fx-free @GPUParticles3D@10355 frame=206
+fx-free @GPUParticles3D@10356 frame=206
+fx-free @GPUParticles3D@10391 frame=206
+fx-free @GPUParticles3D@10392 frame=206
+fx-burst WaterColumn frame=207 amount=5
+fx-burst WaterCrown frame=207 amount=2
+fx-burst WaterDrops frame=207 amount=8
+fx-free @GPUParticles3D@10385 frame=207
+fx-free @GPUParticles3D@10395 frame=207
+fx-free @GPUParticles3D@10396 frame=207
+fx-free @GPUParticles3D@10407 frame=207
+fx-free @GPUParticles3D@10408 frame=207
+flicker-frame 0 frame=208
+flicker-frame 1 frame=209
+fx-burst WaterColumn frame=209 amount=5
+fx-burst WaterCrown frame=209 amount=2
+fx-burst WaterDrops frame=209 amount=8
+fx-free WaterColumn frame=209
+fx-free WaterCrown frame=209
+fx-free @GPUParticles3D@10393 frame=209
+fx-free @GPUParticles3D@10397 frame=209
+fx-free @GPUParticles3D@10399 frame=209
+fx-free @GPUParticles3D@10400 frame=209
+fx-free @GPUParticles3D@10403 frame=209
+fx-free @GPUParticles3D@10404 frame=209
+flicker-frame 2 frame=210
+fx-burst WaterColumn frame=210 amount=5
+fx-burst WaterCrown frame=210 amount=2
+fx-burst WaterDrops frame=210 amount=8
+fx-free @GPUParticles3D@10357 frame=210
+fx-free @GPUParticles3D@10379 frame=210
+fx-free @GPUParticles3D@10380 frame=210
+fx-free @GPUParticles3D@10409 frame=210
+fx-free @GPUParticles3D@10411 frame=210
+fx-free @GPUParticles3D@10412 frame=210
+fx-free @GPUParticles3D@10415 frame=210
+fx-free @GPUParticles3D@10416 frame=210
+fx-free @GPUParticles3D@10419 frame=210
+fx-free @GPUParticles3D@10420 frame=210
+flicker-frame 3 frame=211
+fx-burst WaterColumn frame=211 amount=5
+fx-burst WaterCrown frame=211 amount=2
+fx-burst WaterDrops frame=211 amount=8
+fx-free Flecks frame=211
+fx-free @GPUParticles3D@10367 frame=211
+fx-free @GPUParticles3D@10368 frame=211
+fx-free @GPUParticles3D@10423 frame=211
+fx-free @GPUParticles3D@10424 frame=211
+fx-free @GPUParticles3D@10427 frame=211
+fx-free @GPUParticles3D@10428 frame=211
+flicker-frame 4 frame=212
+fx-burst WaterColumn frame=212 amount=5
+fx-burst WaterCrown frame=212 amount=2
+fx-burst WaterDrops frame=212 amount=8
+fx-burst WaterColumn frame=212 amount=5
+fx-burst WaterCrown frame=212 amount=2
+fx-burst WaterDrops frame=212 amount=8
+fx-free @GPUParticles3D@10401 frame=212
+fx-free @GPUParticles3D@10405 frame=212
+fx-free @GPUParticles3D@10435 frame=212
+fx-free @GPUParticles3D@10436 frame=212
+fx-free @GPUParticles3D@10439 frame=212
+fx-free @GPUParticles3D@10440 frame=212
+flicker-frame 5 frame=213
+fx-burst WaterColumn frame=213 amount=5
+fx-burst WaterCrown frame=213 amount=2
+fx-burst WaterDrops frame=213 amount=8
+fx-burst WaterColumn frame=213 amount=5
+fx-burst WaterCrown frame=213 amount=2
+fx-burst WaterDrops frame=213 amount=8
+fx-free @GPUParticles3D@10331 frame=213
+fx-free @GPUParticles3D@10332 frame=213
+fx-free @GPUParticles3D@10413 frame=213
+fx-free @GPUParticles3D@10417 frame=213
+fx-free @GPUParticles3D@10421 frame=213
+fx-free @GPUParticles3D@10443 frame=213
+fx-free @GPUParticles3D@10444 frame=213
+flicker-frame 6 frame=214
+fx-burst WaterColumn frame=214 amount=5
+fx-burst WaterCrown frame=214 amount=2
+fx-burst WaterDrops frame=214 amount=8
+fx-burst WaterColumn frame=214 amount=5
+fx-burst WaterCrown frame=214 amount=2
+fx-burst WaterDrops frame=214 amount=8
+fx-burst WaterColumn frame=214 amount=5
+fx-burst WaterCrown frame=214 amount=2
+fx-burst WaterDrops frame=214 amount=9
+fx-free @GPUParticles3D@10369 frame=214
+fx-free @GPUParticles3D@10381 frame=214
+fx-free @GPUParticles3D@10425 frame=214
+fx-free @GPUParticles3D@10429 frame=214
+flicker-frame 7 frame=215
+fx-burst WaterColumn frame=215 amount=5
+fx-burst WaterCrown frame=215 amount=2
+fx-burst WaterDrops frame=215 amount=8
+fx-burst WaterColumn frame=215 amount=5
+fx-burst WaterCrown frame=215 amount=2
+fx-burst WaterDrops frame=215 amount=8
+fx-burst WaterColumn frame=215 amount=6
+fx-burst WaterCrown frame=215 amount=3
+fx-burst WaterDrops frame=215 amount=12
+fx-burst WaterColumn frame=215 amount=5
+fx-burst WaterCrown frame=215 amount=2
+fx-burst WaterDrops frame=215 amount=8
+fx-burst WaterColumn frame=215 amount=5
+fx-burst WaterCrown frame=215 amount=2
+fx-burst WaterDrops frame=215 amount=8
+fx-burst WaterColumn frame=215 amount=5
+fx-burst WaterCrown frame=215 amount=2
+fx-burst WaterDrops frame=215 amount=8
+fx-free @GPUParticles3D@10437 frame=215
+fx-free @GPUParticles3D@10441 frame=215
+fx-free @GPUParticles3D@10455 frame=215
+fx-free @GPUParticles3D@10456 frame=215
+flicker-frame 8 frame=216
+fx-burst WaterColumn frame=216 amount=5
+fx-burst WaterCrown frame=216 amount=2
+fx-burst WaterDrops frame=216 amount=8
+fx-free @GPUParticles3D@10445 frame=216
+fx-free @GPUParticles3D@10459 frame=216
+fx-free @GPUParticles3D@10460 frame=216
+flicker-frame 9 frame=217
+fx-free WaterDrops frame=217
+fx-free @GPUParticles3D@10333 frame=217
+fx-free @GPUParticles3D@10467 frame=217
+fx-free @GPUParticles3D@10468 frame=217
+fx-free SprayBillow frame=217
+flicker-frame 10 frame=218
+fx-free @GPUParticles3D@10457 frame=218
+fx-free @GPUParticles3D@10497 frame=218
+fx-free @GPUParticles3D@10498 frame=218
+fx-free @GPUParticles3D@10501 frame=218
+fx-free @GPUParticles3D@10502 frame=218
+flicker-frame 11 frame=219
+fx-free @GPUParticles3D@10339 frame=219
+fx-free @GPUParticles3D@10340 frame=219
+fx-free @GPUParticles3D@10461 frame=219
+fx-free @GPUParticles3D@10509 frame=219
+fx-free @GPUParticles3D@10510 frame=219
+fx-free @GPUParticles3D@10513 frame=219
+fx-free @GPUParticles3D@10514 frame=219
+flicker-frame 12 frame=220
+fx-burst WaterColumn frame=220 amount=5
+fx-burst WaterCrown frame=220 amount=3
+fx-burst WaterDrops frame=220 amount=10
+fx-free @GPUParticles3D@10469 frame=220
+flicker-frame 13 frame=221
+fx-free @GPUParticles3D@10499 frame=221
+fx-free @GPUParticles3D@10503 frame=221
+fx-free @GPUParticles3D@10546 frame=221
+fx-free @GPUParticles3D@10547 frame=221
+flicker-frame 14 frame=222
+fx-burst WaterColumn frame=222 amount=5
+fx-burst WaterCrown frame=222 amount=2
+fx-burst WaterDrops frame=222 amount=8
+fx-burst WaterColumn frame=222 amount=7
+fx-burst WaterCrown frame=222 amount=3
+fx-burst WaterSideJets frame=222 amount=4
+fx-burst WaterDrops frame=222 amount=14
+fx-burst WaterSkirt frame=222 amount=4
+fx-tint SprayBillow #157 hue=0.413 frame=222
+fx-burst SprayBillow frame=222 amount=4
+fx-free @GPUParticles3D@10511 frame=222
+fx-free @GPUParticles3D@10515 frame=222
+flicker-frame 15 frame=223
+fx-burst WaterColumn frame=223 amount=5
+fx-burst WaterCrown frame=223 amount=2
+fx-burst WaterDrops frame=223 amount=9
+fx-free @GPUParticles3D@10341 frame=223
+fx-free @GPUParticles3D@10451 frame=223
+fx-free @GPUParticles3D@10452 frame=223
+fx-free @GPUParticles3D@10474 frame=223
+flicker-frame 16 frame=224
+fx-burst WaterColumn frame=224 amount=5
+fx-burst WaterCrown frame=224 amount=2
+fx-burst WaterDrops frame=224 amount=8
+fx-free @GPUParticles3D@10463 frame=224
+fx-free @GPUParticles3D@10464 frame=224
+fx-free @GPUParticles3D@10548 frame=224
+flicker-frame 17 frame=225
+fx-free @GPUParticles3D@10583 frame=225
+fx-free @GPUParticles3D@10584 frame=225
+fx-free @GPUParticles3D@10587 frame=225
+fx-free @GPUParticles3D@10588 frame=225
+flicker-frame 18 frame=226
+fx-free @GPUParticles3D@10453 frame=226
+fx-free @GPUParticles3D@10521 frame=226
+flicker-frame 19 frame=227
+fx-burst WaterColumn frame=227 amount=5
+fx-burst WaterCrown frame=227 amount=2
+fx-burst WaterDrops frame=227 amount=8
+fx-burst WaterColumn frame=227 amount=5
+fx-burst WaterCrown frame=227 amount=2
+fx-burst WaterDrops frame=227 amount=8
+fx-burst WaterColumn frame=227 amount=5
+fx-burst WaterCrown frame=227 amount=2
+fx-burst WaterDrops frame=227 amount=8
+fx-burst WaterColumn frame=227 amount=5
+fx-burst WaterCrown frame=227 amount=2
+fx-burst WaterDrops frame=227 amount=8
+fx-burst WaterColumn frame=227 amount=5
+fx-burst WaterCrown frame=227 amount=2
+fx-burst WaterDrops frame=227 amount=8
+fx-burst WaterColumn frame=227 amount=5
+fx-burst WaterCrown frame=227 amount=2
+fx-burst WaterDrops frame=227 amount=8
+fx-burst WaterColumn frame=227 amount=5
+fx-burst WaterCrown frame=227 amount=2
+fx-burst WaterDrops frame=227 amount=8
+fx-free @GPUParticles3D@10371 frame=227
+fx-free @GPUParticles3D@10372 frame=227
+fx-free @GPUParticles3D@10465 frame=227
+fx-free @GPUParticles3D@10595 frame=227
+fx-free @GPUParticles3D@10596 frame=227
+fx-free @GPUParticles3D@10599 frame=227
+fx-free @GPUParticles3D@10600 frame=227
+fx-free @GPUParticles3D@10603 frame=227
+fx-free @GPUParticles3D@10604 frame=227
+flicker-frame 20 frame=228
+fx-burst WaterColumn frame=228 amount=6
+fx-burst WaterCrown frame=228 amount=3
+fx-burst WaterDrops frame=228 amount=11
+fx-free @GPUParticles3D@10375 frame=228
+fx-free @GPUParticles3D@10376 frame=228
+fx-free @GPUParticles3D@10431 frame=228
+fx-free @GPUParticles3D@10432 frame=228
+fx-free @GPUParticles3D@10585 frame=228
+fx-free @GPUParticles3D@10589 frame=228
+flicker-frame 21 frame=229
+fx-free @GPUParticles3D@10078 frame=229
+fx-free @GPUParticles3D@10079 frame=229
+fx-free @GPUParticles3D@10505 frame=229
+fx-free @GPUParticles3D@10506 frame=229
+fx-free @GPUParticles3D@10650 frame=229
+fx-free @GPUParticles3D@10651 frame=229
+flicker-frame 22 frame=230
+fx-burst WaterColumn frame=230 amount=5
+fx-burst WaterCrown frame=230 amount=2
+fx-burst WaterDrops frame=230 amount=8
+fx-burst WaterColumn frame=230 amount=5
+fx-burst WaterCrown frame=230 amount=2
+fx-burst WaterDrops frame=230 amount=8
+fx-free @GPUParticles3D@10558 frame=230
+fx-free @GPUParticles3D@10597 frame=230
+fx-free @GPUParticles3D@10601 frame=230
+fx-free @GPUParticles3D@10605 frame=230
+fx-free @GPUParticles3D@10654 frame=230
+fx-free @GPUParticles3D@10655 frame=230
+fx-free @GPUParticles3D@10658 frame=230
+fx-free @GPUParticles3D@10659 frame=230
+flicker-frame 23 frame=231
+fx-burst WaterColumn frame=231 amount=5
+fx-burst WaterCrown frame=231 amount=2
+fx-burst WaterDrops frame=231 amount=8
+fx-free @GPUParticles3D@10373 frame=231
+fx-free @GPUParticles3D@10662 frame=231
+fx-free @GPUParticles3D@10663 frame=231
+flicker-frame 24 frame=232
+fx-free @GPUParticles3D@9956 frame=232
+fx-free @GPUParticles3D@10433 frame=232
+fx-free @GPUParticles3D@10652 frame=232
+flicker-frame 25 frame=233
+fx-free @GPUParticles3D@10377 frame=233
+fx-free @GPUParticles3D@10476 frame=233
+fx-free @GPUParticles3D@10507 frame=233
+fx-free @GPUParticles3D@10656 frame=233
+fx-free @GPUParticles3D@10660 frame=233
+fx-free @GPUParticles3D@10672 frame=233
+fx-free @GPUParticles3D@10673 frame=233
+fx-free @GPUParticles3D@10676 frame=233
+fx-free @GPUParticles3D@10677 frame=233
+flicker-frame 26 frame=234
+fx-burst WaterColumn frame=234 amount=5
+fx-burst WaterCrown frame=234 amount=2
+fx-burst WaterDrops frame=234 amount=8
+fx-free @GPUParticles3D@10664 frame=234
+fx-free @GPUParticles3D@10680 frame=234
+fx-free @GPUParticles3D@10681 frame=234
+fx-free @GPUParticles3D@10684 frame=234
+fx-free @GPUParticles3D@10685 frame=234
+flicker-frame 27 frame=235
+fx-burst WaterColumn frame=235 amount=5
+fx-burst WaterCrown frame=235 amount=3
+fx-burst WaterDrops frame=235 amount=10
+fx-burst WaterColumn frame=235 amount=5
+fx-burst WaterCrown frame=235 amount=2
+fx-burst WaterDrops frame=235 amount=8
+fx-free @GPUParticles3D@10387 frame=235
+fx-free @GPUParticles3D@10388 frame=235
+fx-free @GPUParticles3D@10688 frame=235
+fx-free @GPUParticles3D@10689 frame=235
+flicker-frame 28 frame=236
+fx-free @GPUParticles3D@10525 frame=236
+fx-free @GPUParticles3D@10550 frame=236
+fx-free @GPUParticles3D@10551 frame=236
+fx-free @GPUParticles3D@10591 frame=236
+fx-free @GPUParticles3D@10592 frame=236
+fx-free @GPUParticles3D@10674 frame=236
+fx-free @GPUParticles3D@10678 frame=236
+fx-free @GPUParticles3D@10700 frame=236
+fx-free @GPUParticles3D@10701 frame=236
+flicker-frame 29 frame=237
+fx-free @GPUParticles3D@10081 frame=237
+fx-free @GPUParticles3D@10682 frame=237
+fx-free @GPUParticles3D@10686 frame=237
+fx-free @GPUParticles3D@10704 frame=237
+fx-free @GPUParticles3D@10705 frame=237
+fx-free @GPUParticles3D@10708 frame=237
+fx-free @GPUParticles3D@10709 frame=237
+fx-free @GPUParticles3D@10712 frame=237
+fx-free @GPUParticles3D@10713 frame=237
+flicker-frame 30 frame=238
+fx-burst WaterColumn frame=238 amount=5
+fx-burst WaterCrown frame=238 amount=2
+fx-burst WaterDrops frame=238 amount=8
+fx-burst WaterColumn frame=238 amount=5
+fx-burst WaterCrown frame=238 amount=2
+fx-burst WaterDrops frame=238 amount=8
+fx-free @GPUParticles3D@10690 frame=238
+fx-free @GPUParticles3D@10716 frame=238
+fx-free @GPUParticles3D@10717 frame=238
+fx-free @GPUParticles3D@10720 frame=238
+fx-free @GPUParticles3D@10721 frame=238
+flicker-frame 31 frame=239
+fx-burst WaterColumn frame=239 amount=5
+fx-burst WaterCrown frame=239 amount=2
+fx-burst WaterDrops frame=239 amount=8
+fx-burst WaterColumn frame=239 amount=5
+fx-burst WaterCrown frame=239 amount=2
+fx-burst WaterDrops frame=239 amount=8
+fx-burst WaterColumn frame=239 amount=5
+fx-burst WaterCrown frame=239 amount=2
+fx-burst WaterDrops frame=239 amount=8
+fx-burst WaterColumn frame=239 amount=5
+fx-burst WaterCrown frame=239 amount=2
+fx-burst WaterDrops frame=239 amount=8
+fx-free @GPUParticles3D@10389 frame=239
+fx-free @GPUParticles3D@10552 frame=239
+fx-free @GPUParticles3D@10702 frame=239
+fx-free @GPUParticles3D@10728 frame=239
+fx-free @GPUParticles3D@10729 frame=239
+fx-free @GPUParticles3D@10732 frame=239
+fx-free @GPUParticles3D@10733 frame=239
+flicker-frame 32 frame=240
+fx-burst WaterColumn frame=240 amount=5
+fx-burst WaterCrown frame=240 amount=2
+fx-burst WaterDrops frame=240 amount=9
+fx-free @GPUParticles3D@10184 frame=240
+fx-free @GPUParticles3D@10562 frame=240
+fx-free @GPUParticles3D@10593 frame=240
+fx-free @GPUParticles3D@10706 frame=240
+fx-free @GPUParticles3D@10710 frame=240
+fx-free @GPUParticles3D@10714 frame=240
+fx-free @GPUParticles3D@10740 frame=240
+fx-free @GPUParticles3D@10741 frame=240
+flicker-frame 33 frame=241
+fx-burst WaterColumn frame=241 amount=5
+fx-burst WaterCrown frame=241 amount=2
+fx-burst WaterDrops frame=241 amount=8
+fx-free @GPUParticles3D@10718 frame=241
+fx-free @GPUParticles3D@10722 frame=241
+flicker-frame 34 frame=242
+fx-free @GPUParticles3D@10730 frame=242
+fx-free @GPUParticles3D@10734 frame=242
+flicker-frame 35 frame=243
+fx-burst WaterColumn frame=243 amount=5
+fx-burst WaterCrown frame=243 amount=2
+fx-burst WaterDrops frame=243 amount=8
+fx-burst WaterColumn frame=243 amount=5
+fx-burst WaterCrown frame=243 amount=2
+fx-burst WaterDrops frame=243 amount=8
+fx-free @GPUParticles3D@10742 frame=243
+fx-free @GPUParticles3D@10744 frame=243
+fx-free @GPUParticles3D@10745 frame=243
+flicker-frame 36 frame=244
+fx-burst WaterColumn frame=244 amount=7
+fx-burst WaterCrown frame=244 amount=3
+fx-burst WaterSideJets frame=244 amount=4
+fx-burst WaterDrops frame=244 amount=14
+fx-burst WaterSkirt frame=244 amount=4
+fx-tint SprayBillow #158 hue=0.031 frame=244
+fx-burst SprayBillow frame=244 amount=4
+fx-burst WaterColumn frame=244 amount=6
+fx-burst WaterCrown frame=244 amount=3
+fx-burst WaterSideJets frame=244 amount=4
+fx-burst WaterDrops frame=244 amount=13
+fx-burst WaterSkirt frame=244 amount=4
+fx-tint SprayBillow #159 hue=0.649 frame=244
+fx-burst SprayBillow frame=244 amount=4
+fx-free @GPUParticles3D@10752 frame=244
+fx-free @GPUParticles3D@10753 frame=244
+flicker-frame 37 frame=245
+fx-free @GPUParticles3D@10756 frame=245
+fx-free @GPUParticles3D@10757 frame=245
+flicker-frame 38 frame=246
+fx-burst WaterColumn frame=246 amount=5
+fx-burst WaterCrown frame=246 amount=2
+fx-burst WaterDrops frame=246 amount=8
+fx-burst WaterColumn frame=246 amount=5
+fx-burst WaterCrown frame=246 amount=2
+fx-burst WaterDrops frame=246 amount=8
+fx-burst WaterColumn frame=246 amount=5
+fx-burst WaterCrown frame=246 amount=2
+fx-burst WaterDrops frame=246 amount=8
+fx-burst WaterColumn frame=246 amount=5
+fx-burst WaterCrown frame=246 amount=2
+fx-burst WaterDrops frame=246 amount=8
+fx-free @GPUParticles3D@10746 frame=246
+fx-free @GPUParticles3D@10764 frame=246
+fx-free @GPUParticles3D@10765 frame=246
+fx-free @GPUParticles3D@10768 frame=246
+fx-free @GPUParticles3D@10769 frame=246
+flicker-frame 39 frame=247
+GameQuit: readbacks drained after 0 frames
