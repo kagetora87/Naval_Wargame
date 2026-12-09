@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RadarSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 055 · Integrated Mast X-Band AESA"
+ShortName = "055 X-Band"
+Power = 85.0
+AntennaGain = 35.0
+Losses = 1.2
+ScanPeriod = 1.5
+MaxRange = 68.0
+MinRange = 100.0
+MaxAltitude = 15000.0
+WeatherSensitivity = 0.65
+ClutterRejection = 0.92
+DopplerSpeed = 20.0
+JamResistance = 0.78
+BearingErrorMrad = 2.0
+RangeError = 12.0

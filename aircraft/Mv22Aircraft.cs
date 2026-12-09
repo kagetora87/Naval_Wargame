@@ -57,7 +57,6 @@ public partial class Mv22Aircraft : Aircraft
         Fold01 = Mathf.Clamp(fold01, 0f, 1f);
         NacelleTilt01 = Mathf.Clamp(Mathf.Lerp(nacelleTilt01, 1f, Fold01), 0f, 1f);
         _gearDown01 = 1f;
-        Speed = 0f;
         var host = (Node3D)hostShip?.Rig?.Model ?? hostShip;
         if (host != null && IsInstanceValid(host) && host.IsInsideTree())
         {
@@ -67,8 +66,20 @@ public partial class Mv22Aircraft : Aircraft
         ApplyOspreyRigPose();
     }
 
-    /// <summary>Releases this MV-22B from LHA-6 deck control into vertical liftoff, gradual nacelle conversion, and cruise.</summary>
-    public void ReleaseFromDeckLaunch(float headingDeg)
+    /// <summary>Smoothly updates nacelles, gear, and proprotors while under external flight-deck airborne recovery guidance.</summary>
+    public void UpdateExternalApproachRig(float targetTilt01, bool gearDown, float rotorRpm01, float dt)
+    {
+        DeckControlled = true;
+        Fold01 = 0f;
+        _deckRotorRpm01 = Mathf.Clamp(rotorRpm01, 0f, 1f);
+        NacelleTilt01 = Mathf.MoveToward(NacelleTilt01, Mathf.Clamp(targetTilt01, 0f, 1f), dt * 0.25f);
+        _gearDown01 = Mathf.MoveToward(_gearDown01, gearDown ? 1f : 0f, dt * 0.65f);
+        _rotorSpinRad = Mathf.PosMod(_rotorSpinRad + dt * Mathf.Lerp(2f, 28f, _deckRotorRpm01), Mathf.Tau);
+        ApplyOspreyRigPose();
+    }
+
+    /// <summary>Releases this MV-22B from LHA-6 deck control into vertical liftoff, gradual nacelle conversion, and holding orbit near the ship.</summary>
+    public void ReleaseFromDeckLaunch(float headingDeg, Vector3? orbitCenter = null)
     {
         DeckControlled = false;
         Fold01 = 0f;
@@ -76,7 +87,10 @@ public partial class Mv22Aircraft : Aircraft
         NacelleTilt01 = 0f;
         _gearDown01 = 1f;
         FlightMode = Mv22FlightMode.Cruise;
+        ClearMoveWaypoints();
         HeadingDeg = headingDeg;
+        _orbitCenter = (orbitCenter ?? GlobalPosition) with { Y = 0f };
+        _orbitAngle = Mathf.DegToRad(headingDeg - 90f);
         _launchClearAltY = GlobalPosition.Y + 35f;
         GlobalPosition += Vector3.Up * 2.5f;
         Speed = 6f;
@@ -119,6 +133,7 @@ public partial class Mv22Aircraft : Aircraft
     protected override bool LoadModelInHeadless => true;
     protected override bool HasP8Launcher => false;
     protected override float DefaultFarModelDistance => TiltrotorSettings.FarModelDistance;
+    protected override float DefaultOrbitRadius => 1400f;
     protected override bool DefaultRadarOnAtStart => TiltrotorSettings.RadarOnAtStart;
     protected override string DefaultRadarFile =>
         Loadout is { AewRadarOverridePath.Length: > 0 } lo ? lo.AewRadarOverridePath : TiltrotorSettings.RadarFile;

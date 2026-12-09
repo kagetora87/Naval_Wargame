@@ -49,6 +49,7 @@ public partial class F35bAircraft : Aircraft
     protected override bool LoadModelInHeadless => true;
     protected override bool HasP8Launcher => false;
     protected override float DefaultFarModelDistance => FighterSettings.FarModelDistance;
+    protected override float DefaultOrbitRadius => 2200f;
     protected override bool DefaultRadarOnAtStart => FighterSettings.RadarOnAtStart;
     protected override string DefaultRadarFile =>
         Loadout is { AewRadarOverridePath.Length: > 0 } lo ? lo.AewRadarOverridePath : FighterSettings.RadarFile;
@@ -73,12 +74,15 @@ public partial class F35bAircraft : Aircraft
     private Node3D _exhaustEngine;
     private Vector3 _gearNoseRestPos, _gearMainLRestPos, _gearMainRRestPos;
     private MeshInstance3D _engineGlow;
+    private ShaderMaterial _engineGlowShader;
+    private StandardMaterial3D _engineGlowMat;
     private AudioStreamPlayer3D _jetAudio;
 
     private float _gearDown01 = 1f;
     private float _liftFanSpinRad;
     private float _bayOpenTimer;
     private float _deckThrust01;
+    private float _afterburner01;
     private bool _altLaunchSide;
 
     public override void _EnterTree()
@@ -147,9 +151,26 @@ public partial class F35bAircraft : Aircraft
         if (DisplayServer.GetName() == "headless") return;
         if (_exhaustEngine != null && IsInstanceValid(_exhaustEngine))
         {
-            _engineGlow = F.Flame(6f, new Color(0.95f, 0.90f, 1.0f), new Color(1.0f, 0.68f, 0.25f), new Color(0.95f, 0.35f, 0.10f), 0.35f);
-            _engineGlow.Scale = new Vector3(0.32f, 0.32f, 2.2f);
-            _engineGlow.Visible = false;
+            _engineGlowMat = new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                NoDepthTest = false,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                AlbedoColor = new Color(1.0f, 0.62f, 0.22f, 0.10f),
+            };
+            _engineGlow = new MeshInstance3D
+            {
+                Name = "F35bAfterburnerPlume",
+                Mesh = new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.38f, Height = 1.0f, RadialSegments = 12 },
+                MaterialOverride = _engineGlowMat,
+                Rotation = new Vector3(Mathf.Pi * 0.5f, 0f, 0f),
+                Position = new Vector3(0f, 0f, 0.5f),
+                Scale = new Vector3(0.22f, 0.45f, 0.22f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Visible = false,
+            };
             _exhaustEngine.AddChild(_engineGlow);
         }
 
@@ -179,7 +200,6 @@ public partial class F35bAircraft : Aircraft
         NozzleDeg = Mathf.Clamp(nozzleDeg, 0f, 95f);
         _deckThrust01 = Mathf.Clamp(thrust01, 0f, 1f);
         _gearDown01 = gearDown ? 1f : 0f;
-        Speed = 0f;
         var host = (Node3D)hostShip?.Rig?.Model ?? hostShip;
         if (host != null && IsInstanceValid(host) && host.IsInsideTree())
         {
@@ -190,11 +210,28 @@ public partial class F35bAircraft : Aircraft
         UpdateJetAudioAndPlume(_deckThrust01);
     }
 
-    /// <summary>Releases this F-35B from LHA-6 bow edge at the end of a rolling STO takeoff into airborne climb and cruise.</summary>
-    public void ReleaseFromStoLiftoff(float headingDeg, float speedMps)
+    /// <summary>Smoothly updates STOVL doors, 3BSD nozzle, gear, and jet plume while under external airborne recovery guidance.</summary>
+    public void UpdateExternalApproachRig(float targetStovl01, float targetNozzleDeg, bool gearDown, float thrust01, float dt)
+    {
+        DeckControlled = true;
+        StovlDoors01 = Mathf.MoveToward(StovlDoors01, Mathf.Clamp(targetStovl01, 0f, 1f), dt * 0.55f);
+        NozzleDeg = Mathf.MoveToward(NozzleDeg, Mathf.Clamp(targetNozzleDeg, 0f, 95f), dt * 32f);
+        _gearDown01 = Mathf.MoveToward(_gearDown01, gearDown ? 1f : 0f, dt * 0.70f);
+        _deckThrust01 = Mathf.Clamp(thrust01, 0f, 1f);
+        if (StovlDoors01 > 0.05f && _deckThrust01 > 0.05f)
+            _liftFanSpinRad = Mathf.PosMod(_liftFanSpinRad + dt * _deckThrust01 * 42f, Mathf.Tau);
+        ApplyF35bRigPose();
+        UpdateJetAudioAndPlume(_deckThrust01);
+    }
+
+    /// <summary>Releases this F-35B from LHA-6 bow edge at the end of a rolling STO takeoff into airborne climb and holding orbit near the ship.</summary>
+    public void ReleaseFromStoLiftoff(float headingDeg, float speedMps, Vector3? orbitCenter = null)
     {
         DeckControlled = false;
+        ClearMoveWaypoints();
         HeadingDeg = headingDeg;
+        _orbitCenter = (orbitCenter ?? GlobalPosition) with { Y = 0f };
+        _orbitAngle = Mathf.DegToRad(headingDeg - 90f);
         Speed = Mathf.Max(speedMps, FighterSettings.StoLiftoffSpeed);
         AltitudeOverrideM = FighterSettings.CruiseAltitude;
         GlobalPosition += Vector3.Up * 2.5f;
@@ -292,7 +329,7 @@ public partial class F35bAircraft : Aircraft
 
         float noz01 = Mathf.Clamp(NozzleDeg / 90f, 0f, 1f);
         if (_nozzle3bsd != null && IsInstanceValid(_nozzle3bsd))
-            _nozzle3bsd.Rotation = new Vector3(-Mathf.DegToRad(NozzleDeg), 0f, 0f);
+            _nozzle3bsd.Rotation = new Vector3(Mathf.DegToRad(NozzleDeg), 0f, 0f); // +X swivels aft +Z nozzle DOWNWARD toward deck
         if (_nozzleDoorL != null && IsInstanceValid(_nozzleDoorL))
             _nozzleDoorL.Rotation = new Vector3(0f, 0f, Mathf.DegToRad(-80f * noz01));
         if (_nozzleDoorR != null && IsInstanceValid(_nozzleDoorR))
@@ -329,11 +366,30 @@ public partial class F35bAircraft : Aircraft
 
     private void UpdateJetAudioAndPlume(float thrust01)
     {
+        float dt = (float)GetProcessDeltaTime();
+        bool buster = !DeckControlled && (AfterburnerOrdered || (Fuel != null && Fuel.AfterburnerActive) || Speed > CruiseSpeed * 1.06f);
+        _afterburner01 = Mathf.MoveToward(_afterburner01, buster ? 1f : 0f, dt * 1.8f);
+
         if (_engineGlow != null && IsInstanceValid(_engineGlow))
         {
-            _engineGlow.Visible = thrust01 > 0.25f && !IsDestroyed;
-            if (_engineGlow.Visible)
-                _engineGlow.Scale = new Vector3(0.32f, 0.32f, Mathf.Lerp(1.2f, 3.8f, thrust01));
+            bool vis = thrust01 > 0.15f && !IsDestroyed;
+            _engineGlow.Visible = vis;
+            if (vis)
+            {
+                float flicker = 1f + 0.06f * Mathf.Sin(Time.GetTicksMsec() * 0.048f);
+                // ~10% subtle heat glow at normal cruise/hover, ramping smoothly into a bright afterburner cone at buster speed
+                float alpha = Mathf.Lerp(0.10f * Mathf.Clamp(thrust01, 0.4f, 1f), 0.92f, _afterburner01);
+                float len = Mathf.Lerp(0.45f, 3.6f, _afterburner01) * flicker;
+                float rad = Mathf.Lerp(0.22f, 0.36f, _afterburner01);
+                _engineGlow.Position = new Vector3(0f, 0f, len * 0.5f);
+                _engineGlow.Scale = new Vector3(rad, len, rad);
+                if (_engineGlowMat != null)
+                {
+                    Color normalCol = new(1.0f, 0.55f, 0.18f, alpha);
+                    Color abCol = new(0.95f, 0.78f, 0.45f, alpha);
+                    _engineGlowMat.AlbedoColor = normalCol.Lerp(abCol, _afterburner01);
+                }
+            }
         }
         if (_jetAudio == null || !IsInstanceValid(_jetAudio)) return;
         bool shouldPlay = thrust01 > 0.10f && !IsDestroyed;

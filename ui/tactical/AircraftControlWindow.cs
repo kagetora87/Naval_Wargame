@@ -313,12 +313,17 @@ public partial class AircraftControlWindow : PanelContainer
             var deckWind = FlightDeckWind.EvaluateForPlatform(HostShip, cur.TypeTag, cur.Helo?.Settings);
             if (deckWind.InEnvelope)
             {
-                _windWarnLbl.Text = $"SAFE {cur.TypeTag} ENVELOPE (±{deckWind.EnvelopeDeg:0}° BOW)";
+                _windWarnLbl.Text = $"SAFE {cur.TypeTag} ENVELOPE (±{deckWind.EnvelopeDeg:0}° · {deckWind.MinWodKn:0}–{deckWind.MaxRelKn:0} kn WOD)";
                 _windWarnLbl.AddThemeColorOverride("font_color", S.HealthGood);
+            }
+            else if (deckWind.HeadwindKn < deckWind.MinWodKn && Mathf.Abs(deckWind.RelAngleOffBowDeg) <= deckWind.EnvelopeDeg)
+            {
+                _windWarnLbl.Text = $"⚠ LOW WOD: {deckWind.HeadwindKn:0} kn < {deckWind.MinWodKn:0} kn MIN ({cur.TypeTag})\nINCREASE SHIP SPEED INTO WIND!";
+                _windWarnLbl.AddThemeColorOverride("font_color", S.Hostile);
             }
             else
             {
-                _windWarnLbl.Text = $"⚠ DANGER: REL WIND {deckWind.BowSideText} ({deckWind.RelSpeedKn:0} kn)\nOUTSIDE {cur.TypeTag} ±{deckWind.EnvelopeDeg:0}° ENVELOPE!";
+                _windWarnLbl.Text = $"⚠ DANGER: REL WIND {deckWind.BowSideText} ({deckWind.RelSpeedKn:0} kn)\nOUTSIDE {cur.TypeTag} ±{deckWind.EnvelopeDeg:0}° ({deckWind.MinWodKn:0}–{deckWind.MaxRelKn:0} kn)!";
                 _windWarnLbl.AddThemeColorOverride("font_color", S.Hostile);
             }
 
@@ -327,13 +332,19 @@ public partial class AircraftControlWindow : PanelContainer
             _btnRecover.Disabled = !cur.CanRecover;
             _btnRecover.AddThemeStyleboxOverride("normal", S.ButtonBox(deckWind.InEnvelope ? S.Friendly : S.Hostile, !deckWind.InEnvelope && cur.CanRecover));
             _btnShutdown.Disabled = !cur.CanShutdownOrRepair;
-            _btnShutdown.Text = cur.IsDamaged ? "COMPLETE REPAIR" : "SHUTDOWN & STOW";
+            _btnShutdown.Text = cur.IsDamaged
+                ? (cur.StatusText.Contains("HANGAR", System.StringComparison.OrdinalIgnoreCase) ? "COMPLETE REPAIR" : "SHUTDOWN & REPAIR")
+                : "SHUTDOWN & STOW";
 
             bool hasBuoys = cur.Helo != null && cur.Helo.IsAirborne && !cur.Helo.Crashed && cur.Helo.SonobuoysRemaining > 0;
             _buoyLbl.Text = cur.Helo != null ? $"{cur.Helo.SonobuoysRemaining} LEFT" : "N/A";
             _buoyLbl.AddThemeColorOverride("font_color", cur.Helo != null ? S.Friendly : S.TextMuted);
             _btnBuoySingle.Disabled = _btnBuoyBarrier.Disabled = _btnBuoyBox.Disabled = !hasBuoys;
             if (_btnSelectHelo != null) _btnSelectHelo.Disabled = cur.Helo == null;
+            string deckAlert = ActiveDeck.LastAlert;
+            _alertLbl.Text = string.IsNullOrEmpty(deckAlert) ? "Flight deck ready." : deckAlert;
+            bool isWarn = !string.IsNullOrEmpty(deckAlert) && (deckAlert.Contains("WAVE", System.StringComparison.OrdinalIgnoreCase) || deckAlert.Contains("DANGER", System.StringComparison.OrdinalIgnoreCase) || deckAlert.Contains("HELD", System.StringComparison.OrdinalIgnoreCase) || deckAlert.Contains("HARD", System.StringComparison.OrdinalIgnoreCase) || deckAlert.Contains("DAMAGE", System.StringComparison.OrdinalIgnoreCase));
+            _alertLbl.AddThemeColorOverride("font_color", isWarn ? S.CautionAmber : S.TextMuted);
             return;
         }
 
@@ -349,12 +360,17 @@ public partial class AircraftControlWindow : PanelContainer
         var wind = FlightDeckWind.Evaluate(HostShip, h.Settings);
         if (wind.InEnvelope)
         {
-            _windWarnLbl.Text = $"SAFE RECOVERY ENVELOPE (±{wind.EnvelopeDeg:0}° BOW)";
+            _windWarnLbl.Text = $"SAFE RECOVERY ENVELOPE (±{wind.EnvelopeDeg:0}° · {wind.MinWodKn:0}–{wind.MaxRelKn:0} kn WOD)";
             _windWarnLbl.AddThemeColorOverride("font_color", S.HealthGood);
+        }
+        else if (wind.HeadwindKn < wind.MinWodKn && Mathf.Abs(wind.RelAngleOffBowDeg) <= wind.EnvelopeDeg)
+        {
+            _windWarnLbl.Text = $"⚠ LOW WOD: {wind.HeadwindKn:0} kn < {wind.MinWodKn:0} kn MIN\nINCREASE SHIP SPEED INTO WIND!";
+            _windWarnLbl.AddThemeColorOverride("font_color", S.Hostile);
         }
         else
         {
-            _windWarnLbl.Text = $"⚠ DANGER: REL WIND {wind.BowSideText} ({wind.RelSpeedKn:0} kn)\nOUTSIDE ±{wind.EnvelopeDeg:0}° BOW — CRASH RISK!";
+            _windWarnLbl.Text = $"⚠ DANGER: REL WIND {wind.BowSideText} ({wind.RelSpeedKn:0} kn)\nOUTSIDE ±{wind.EnvelopeDeg:0}° ({wind.MinWodKn:0}–{wind.MaxRelKn:0} kn) — CRASH RISK!";
             _windWarnLbl.AddThemeColorOverride("font_color", S.Hostile);
         }
 

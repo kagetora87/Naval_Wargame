@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RadarEchoSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarEchoSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 055 Renhai · Stealth Cruiser Echo"
+ContactName = "Type 055 Renhai CG"
+CrossSection = 950.0
+Height = 32.0
+AttachTo = ""
+BowOnFactor = 0.42
+GrowTime = 0.0
+TypicalSpeed = 14.0

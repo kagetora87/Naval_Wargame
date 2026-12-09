@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RadarSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 346B · Dragon Eye S-Band AESA"
+ShortName = "Type 346B"
+Power = 380.0
+AntennaGain = 38.0
+Losses = 1.5
+ScanPeriod = 1.2
+MaxRange = 420.0
+MinRange = 200.0
+MaxAltitude = 35000.0
+WeatherSensitivity = 0.25
+ClutterRejection = 0.85
+DopplerSpeed = 25.0
+JamResistance = 0.80
+BearingErrorMrad = 2.5
+RangeError = 15.0

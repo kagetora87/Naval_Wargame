@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HullSectionSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullSectionSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 055 · 6 Dual Hangar, HHQ-10 & Flight Deck"
+From = 0.86
+To = 1.0
+HitPoints = 1200.0
+Armour = 1
+FloodCapacity = 500.0
+Systems = PackedStringArray("HHQ10", "Hangar_P", "Hangar_S")

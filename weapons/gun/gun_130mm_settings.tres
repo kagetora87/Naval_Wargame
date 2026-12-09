@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="NavalGunSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/gun/NavalGunSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "H/PJ-38 · 130 mm/70 Naval Gun"
+ProjectileFile = "res://weapons/parts/projectiles/round_130mm_he.tres"
+MountFile = "res://weapons/parts/mounts/hpj38_mount.tres"
+MagazineFile = "res://weapons/parts/magazines/hpj38_mag.tres"
+RoundsPerBurst = 3
+MaxRange = 29500.0
+MinRange = 300.0
+BoatFuze = 0
+ShipFuze = 1
+SmallBoatLength = 25.0
+ProximityDistance = 8.0
+FragmentConeAngle = 40.0
+FragmentReach = 25.0
+BurstsToDisableBoat = 1
+HolesPerBurst = 3
+MaxHolesPerBoat = 18
+ShipDamagePerHit = 0.25
+BlastSize = 0.35
+MuzzleFlashSize = 1.8
+MuzzleFlashTime = 0.12
+MuzzleSmoke = 0.45
+ShimmerPixels = 4.0
+ShimmerWidthHead = 0.55
+ShimmerWidthTail = 1.5
+ShimmerMinPixels = 1.8
+ShimmerLife = 0.32
+ShimmerFadeDistance = 3500.0

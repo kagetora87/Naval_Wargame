@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="NsmSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/NsmSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "YJ-18A · Universal VLS ASCM"
+SeekerKind = 1
+SeekerType = "ActiveRadar"
+MaxRange = 540000.0
+SeekerOnDistance = 24000.0
+SeekerConeWidth = 85.0
+SeekerRange = 30000.0
+SeekerReferenceRcs = 1000.0
+SeekerJamResistance = 0.55
+SeekerWeatherSensitivity = 0.7
+RequireFirmTrack = true
+AllowCoastingTrack = true
+MinTrackQuality = 0.3
+MaxTrackError = 4000.0
+RejectAirTracks = true
+GuidanceMode = 1
+DatalinkRange = 220000.0
+DatalinkInterval = 3.0
+DatalinkJamResistance = 0.45
+DatalinkMinQuality = 0.25
+UseNetworkTracks = true
+SeekerUsesWeather = true
+SeekerUsesHorizon = true
+SeekerMatchSize = false
+SizeMismatchPenalty = 0.0
+IgnoreOwnSide = true
+LockConfirmTime = 0.4
+ReacquireOnLoss = true
+AimpointSpread = 16.0
+AimpointVerticalSpread = 1.5
+AllowPopUp = true
+CruiseMaxG = 8.0
+TerminalMaxG = 14.0
+TerminalWeave = false
+DefaultTerminalProfile = 0
+PopUpStartDistance = 1800.0
+PopUpApexHeight = 85.0
+AllowBol = true
+BolEnableDistance = 14000.0
+AllowHomeOnJam = true
+DefaultHomeOnJam = true
+AirDropTime = 0.0
+AirDropMinSpeed = 240.0
+AirDescentMaxDive = 10.0
+AirDescentAbove = 90.0
+CruiseAltitude = 25.0
+TerminalAltitude = 5.0
+CruiseSpeed = 275.0
+ModelPath = "res://assets/weapons/yj18/yj18.gltf"
+LauncherModelPath = ""
+FrangibleCover = false
+WarheadFile = "res://weapons/warheads/yj83_warhead.tres"

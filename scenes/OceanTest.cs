@@ -75,6 +75,7 @@ public partial class OceanTest : Node3D
     private Label _hud;
     private Ui.Tactical.TacticalHud _tacticalHud;
     private Ui.Menu.MainMenuOverlay _mainMenu;
+    private Ui.Menu.MainMenuMontageDirector _menuMontage;
     private Ui.Menu.PauseMenuOverlay _pauseMenu;
     private World.Audio.DynamicMusicController _music;
     private CanvasLayer _standaloneMapEditorLayer;
@@ -466,9 +467,12 @@ public partial class OceanTest : Node3D
         if (_rig == null) return;
         if (_appMode == AppMode.MainMenu)
         {
-            _menuOrbitYawDeg = (_menuOrbitYawDeg + (float)delta * 2.8f) % 360f;
-            Vector3 focus = GetPrimaryIslandAnchor();
-            _rig.SetView(focus, _menuOrbitYawDeg, 2600f, -24f);
+            if (_menuMontage == null || !_menuMontage.IsRunning)
+            {
+                _menuOrbitYawDeg = (_menuOrbitYawDeg + (float)delta * 2.8f) % 360f;
+                Vector3 focus = GetPrimaryIslandAnchor();
+                _rig.SetView(focus, _menuOrbitYawDeg, 2600f, -24f);
+            }
         }
         if (_flythrough) UpdateFlythrough((float)delta);
         _wakes.Focus = _rig.Focus;
@@ -1493,6 +1497,7 @@ public partial class OceanTest : Node3D
 
     private void ClearSandboxForScenario(bool scenarioGeneratesTerrain)
     {
+        _menuMontage?.StopAndClear();
         if (World.Scenarios.ScenarioRuntime.Current != null && IsInstanceValid(World.Scenarios.ScenarioRuntime.Current))
         {
             var prevRt = World.Scenarios.ScenarioRuntime.Current;
@@ -1549,6 +1554,7 @@ public partial class OceanTest : Node3D
         _nsm = null;
         _harpoon = null;
         _nsmTarget = null;
+        if (_renhaiTarget != null && IsInstanceValid(_renhaiTarget)) { _renhaiTarget.QueueFree(); _renhaiTarget = null; }
         _harpoonShip = null;
         _p8 = null;
         _virginiaSub = null;
@@ -1980,7 +1986,11 @@ public partial class OceanTest : Node3D
         };
         _standaloneScenarioEditor.MainMenuRequested += EnterMainMenu;
 
-        // 3. Main Menu Overlay over the Live Procedural Map
+        // 3. Main Menu Overlay & Live 45-Second Cinematic Montage Director
+        _menuMontage = new Ui.Menu.MainMenuMontageDirector { Name = "MainMenuMontageDirector" };
+        AddChild(_menuMontage);
+        _menuMontage.Initialize(this, _ocean, _wakes, _rig);
+
         _mainMenu = new Ui.Menu.MainMenuOverlay { Name = "MainMenuOverlay" };
         AddChild(_mainMenu);
 
@@ -2003,6 +2013,7 @@ public partial class OceanTest : Node3D
 
         _mainMenu.NewCampaignRequested += () =>
         {
+            _menuMontage?.StopAndClear();
             _appMode = AppMode.ScenarioPlay;
             if (_tacticalHud != null)
             {
@@ -2013,6 +2024,7 @@ public partial class OceanTest : Node3D
         };
         _mainMenu.NewScenarioBrowserRequested += () =>
         {
+            _menuMontage?.StopAndClear();
             _appMode = AppMode.ScenarioPlay;
             if (_tacticalHud != null)
             {
@@ -2107,6 +2119,7 @@ public partial class OceanTest : Node3D
         if (_standaloneScenarioEditor != null) _standaloneScenarioEditor.Visible = false;
         _standaloneMapEditor?.DropTool();
         _mainMenu?.ShowMenu();
+        _menuMontage?.Start();
         _music?.SetAppContext(World.Audio.MusicAppContext.MainMenu);
     }
 

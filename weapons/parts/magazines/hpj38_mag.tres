@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="MagazineSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/parts/MagazineSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Magazine · H/PJ-38 130 mm"
+Capacity = 80
+ReloadTime = 75.0
+Reserve = 320

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HullSectionSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullSectionSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 055 · 4 Main Gas Turbine Machinery"
+From = 0.54
+To = 0.72
+HitPoints = 1900.0
+Armour = 2
+FloodCapacity = 700.0
+Systems = PackedStringArray("GasTurbine_F1", "GasTurbine_F2", "GasTurbine_A1", "GasTurbine_A2", "Decoy_3", "Decoy_4")

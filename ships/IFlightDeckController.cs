@@ -32,6 +32,7 @@ public readonly record struct FlightDeckAircraftInfo(
 public interface IFlightDeckController
 {
     int EmbarkedCount { get; }
+    string LastAlert { get; }
     IReadOnlyList<FlightDeckAircraftInfo> GetEmbarkedAircraft();
     bool OrderRollOutOrPrep(object key);
     bool OrderLaunch(object key);

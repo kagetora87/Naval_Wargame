@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MobilitySettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mobility/MobilitySettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 055 Renhai-class · Handling"
+TopSpeed = 30.0
+Acceleration = 0.48
+Deceleration = 0.58
+TurnCircle = 680.0
+RudderTime = 6.8
+TurnSpeedLoss = 0.26
+SeaStatePenaltyFrom = 7
+SpeedLossPerSeaState = 0.09
+TurnCircleGrowthPerSeaState = 0.09
+MinSeaSpeedShare = 0.35

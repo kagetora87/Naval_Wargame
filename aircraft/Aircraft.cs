@@ -195,6 +195,10 @@ public partial class Aircraft : Node3D
     private float _buoyExtendHeadingDeg;
     private Vector3 _buoyExtendTarget;
     protected Vector3 _orbitCenter;
+    private Vector3 _lastSpeedPos;
+    private bool _hasSpeedPos;
+    private readonly List<(MeshInstance3D Mesh, StandardMaterial3D Mat)> _jetPlumes = new();
+    private float _jetAfterburner01;
     protected Vector3 _spawnOrigin;
     protected float _orbitAngle;
     private bool _echoSideSet;
@@ -252,6 +256,8 @@ public partial class Aircraft : Node3D
                 mi.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
                 mi.CastShadow = far ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On;
             }
+            if (this is not F35bAircraft && this is not Mv22Aircraft && DisplayServer.GetName() != "headless")
+                AttachGenericJetPlumes();
         }
 
         RadarEcho.Hook(GetTree());
@@ -592,6 +598,17 @@ public partial class Aircraft : Node3D
             GlobalPosition = pos;
             ApplyTransform();
         }
+        else if (_hasSpeedPos && dt > 1e-4f)
+        {
+            // Universal physical speed tracking whenever an external controller (e.g. flight deck) moves the aircraft
+            float disp = new Vector2(GlobalPosition.X - _lastSpeedPos.X, GlobalPosition.Z - _lastSpeedPos.Z).Length();
+            float measured = disp / dt;
+            Speed = measured < 0.15f ? 0f : Mathf.Lerp(Speed, measured, Mathf.Clamp(dt * 8f, 0f, 1f));
+        }
+
+        _lastSpeedPos = GlobalPosition;
+        _hasSpeedPos = true;
+        UpdateGenericJetPlumes(dt);
 
         // 4. Execute pending fire mission release when aligned (and auto-engage SCAR targets if assigned)
         StepScarAutoEngage(dt);
@@ -604,6 +621,7 @@ public partial class Aircraft : Node3D
     protected virtual bool LoadModelInHeadless => false;
     protected virtual bool HasP8Launcher => true;
     protected virtual float DefaultFarModelDistance => Settings.FarModelDistance;
+    protected virtual float DefaultOrbitRadius => Settings.OrbitRadius;
     protected virtual bool DefaultRadarOnAtStart => Settings.RadarOnAtStart;
 
     protected virtual string ResolveModelPath() => !string.IsNullOrEmpty(ModelPathOverride)
@@ -611,6 +629,60 @@ public partial class Aircraft : Node3D
         : (!string.IsNullOrEmpty(Loadout?.ModelPath) ? Loadout.ModelPath : Settings.ModelPath);
 
     protected virtual bool StepCustomFlightKinematics(float dt) => false;
+
+    private void AttachGenericJetPlumes()
+    {
+        if (Model == null || !IsInstanceValid(Model)) return;
+        foreach (Node n in Model.FindChildren("*", "Node3D", true, false))
+        {
+            string nm = n.Name.ToString();
+            if (!nm.Contains("Exhaust", System.StringComparison.OrdinalIgnoreCase) && !nm.Contains("Afterburner", System.StringComparison.OrdinalIgnoreCase))
+                continue;
+            var mat = new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                AlbedoColor = new Color(1.0f, 0.55f, 0.18f, 0.10f),
+            };
+            var plume = new MeshInstance3D
+            {
+                Name = $"{nm}_Plume",
+                Mesh = new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.35f, Height = 1.0f, RadialSegments = 10 },
+                MaterialOverride = mat,
+                Rotation = new Vector3(Mathf.Pi * 0.5f, 0f, 0f),
+                Position = new Vector3(0f, 0f, 0.25f),
+                Scale = new Vector3(0.20f, 0.45f, 0.20f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Visible = false,
+            };
+            n.AddChild(plume);
+            _jetPlumes.Add((plume, mat));
+        }
+    }
+
+    private void UpdateGenericJetPlumes(float dt)
+    {
+        if (_jetPlumes.Count == 0) return;
+        bool buster = !IsOnGround && (AfterburnerOrdered || (Fuel != null && Fuel.AfterburnerActive) || Speed > CruiseSpeed * 1.06f);
+        _jetAfterburner01 = Mathf.MoveToward(_jetAfterburner01, buster ? 1f : 0f, dt * 1.8f);
+        bool vis = !IsDestroyed && Speed > 5f;
+        float flicker = 1f + 0.06f * Mathf.Sin(Time.GetTicksMsec() * 0.048f);
+        float alpha = Mathf.Lerp(0.10f, 0.92f, _jetAfterburner01);
+        float len = Mathf.Lerp(0.45f, 3.6f, _jetAfterburner01) * flicker;
+        float rad = Mathf.Lerp(0.20f, 0.35f, _jetAfterburner01);
+        Color col = new Color(1.0f, 0.55f, 0.18f, alpha).Lerp(new Color(0.95f, 0.78f, 0.45f, alpha), _jetAfterburner01);
+        foreach (var (plume, mat) in _jetPlumes)
+        {
+            if (plume == null || !IsInstanceValid(plume)) continue;
+            plume.Visible = vis;
+            if (!vis) continue;
+            plume.Position = new Vector3(0f, 0f, len * 0.5f);
+            plume.Scale = new Vector3(rad, len, rad);
+            mat.AlbedoColor = col;
+        }
+    }
 
     protected void ClearMoveWaypoints()
     {
@@ -785,7 +857,7 @@ public partial class Aircraft : Node3D
         }
 
         // Gentle circular holding orbit around _orbitCenter
-        float orbitRadius = Mathf.Max(Settings.OrbitRadius, 200f);
+        float orbitRadius = Mathf.Max(DefaultOrbitRadius, 200f);
         _orbitAngle += (Speed / orbitRadius) * dt * Settings.OrbitPace;
         Vector3 tangentPt = _orbitCenter + new Vector3(Mathf.Cos(_orbitAngle + 0.5f) * orbitRadius, 0f, Mathf.Sin(_orbitAngle + 0.5f) * orbitRadius);
         return HeadingOf(tangentPt - flatPos);

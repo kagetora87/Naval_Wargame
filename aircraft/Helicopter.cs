@@ -172,7 +172,7 @@ public partial class Helicopter : Node3D
     // Host deck geometry in ship-model local space (never reparents Helicopter — avoids SceneTree mutation crashes!)
     private Vector3 _hangarLocal, _spotLocal, _deckLocalPos;
     private string _doorName;
-    private float _stateTimer, _scanTimer, _dipSonarTimer, _turbulencePhase;
+    private float _stateTimer, _scanTimer, _dipSonarTimer, _turbulencePhase, _touchdownBounceTimer;
     private SonarSettings _dipSonarSet;
     private bool _recoveryCrashRolled, _willCrashOnTouchdown;
     private Vector3 _vel;
@@ -227,6 +227,14 @@ public partial class Helicopter : Node3D
             _hangarLocal = new Vector3(-7.5f, 20.0f, 10.0f);
             _spotLocal = _hangarLocal;
             _doorName = "";
+        }
+        else if (mp.Contains("renhai", StringComparison.OrdinalIgnoreCase))
+        {
+            // Type 055 Renhai: dual side-by-side hangars at X = +-4.4, Y = 4.80, Z = 54.0 -> center flight deck Spot_1 at (0, 4.80, 78.0)
+            float bx = HangarBay == 0 ? -4.4f : 4.4f;
+            _hangarLocal = new Vector3(bx, 4.80f, 54.0f);
+            _spotLocal = new Vector3(0f, 4.80f, 78.0f);
+            _doorName = HangarBay == 0 ? "HangarDoor_P" : "HangarDoor_S";
         }
         else if (mp.Contains("type054b", StringComparison.OrdinalIgnoreCase))
         {
@@ -291,6 +299,8 @@ public partial class Helicopter : Node3D
 
     /// <summary>When true, an external flight-deck controller (e.g. LHA-6) drives deck parking, taxi, warm-up, and elevator stowage.</summary>
     public bool ExternalDeckControlled;
+    private Vector3 _lastExternalPos;
+    private bool _hasExternalPos;
     /// <summary>Hook for damaged aircraft repair routing into LHA-6 hangar bay.</summary>
     public bool IsDamaged;
 
@@ -302,7 +312,6 @@ public partial class Helicopter : Node3D
         _deckLocalPos = modelLocalPos;
         Fold01 = Mathf.Clamp(fold01, 0f, 1f);
         RotorRpm01 = Mathf.Clamp(rotorRpm01, 0f, 1f);
-        Speed = 0f;
         _vel = Vector3.Zero;
         var host = HostModelNode;
         if (host != null && IsInstanceValid(host) && host.IsInsideTree())
@@ -585,6 +594,16 @@ public partial class Helicopter : Node3D
     {
         if (State == HeloState.InHangar) { OrderRollOutAndPrep(); return false; }
         if (State is not (HeloState.OnDeckReady or HeloState.OnDeckHot)) return false;
+        if (HostShip != null && IsInstanceValid(HostShip))
+        {
+            var launchWind = FlightDeckWind.Evaluate(HostShip, Settings);
+            bool highAlr = Weapons.Doctrine.WarfareCommanderState.ForSide(HostShip.Side).AcceptableRiskOverride;
+            if (launchWind.IsExtremelyDangerous && !highAlr)
+            {
+                LastAlert = $"LAUNCH HELD — DANGEROUS WINDS ({launchWind.BowSideText}, {launchWind.RelSpeedKn:0} kn). Turn into wind or enable High ALR.";
+                return false;
+            }
+        }
         DismissDeckCrew();
         SetHangarDoor(0f);
         DetachToWorld();
@@ -854,10 +873,20 @@ public partial class Helicopter : Node3D
         if (State == HeloState.Crashed) return;
         if (ExternalDeckControlled)
         {
+            if (_hasExternalPos && dt > 1e-4f)
+            {
+                float disp = new Vector2(GlobalPosition.X - _lastExternalPos.X, GlobalPosition.Z - _lastExternalPos.Z).Length();
+                float measured = disp / dt;
+                Speed = measured < 0.15f ? 0f : Mathf.Lerp(Speed, measured, Mathf.Clamp(dt * 8f, 0f, 1f));
+            }
+            _lastExternalPos = GlobalPosition;
+            _hasExternalPos = true;
             ApplyArticulation(dt);
             UpdateRotorAudio();
             return;
         }
+        _lastExternalPos = GlobalPosition;
+        _hasExternalPos = true;
 
         // Execute pending Mk 54 torpedo attack run: maneuver to optimal release standoff & heading, then drop
         if (State == HeloState.Airborne && PendingMk54Track != null)
@@ -957,7 +986,16 @@ public partial class Helicopter : Node3D
         }
 
         if (IsOnDeck)
+        {
             SyncTransformToHostDeck();
+            if (_touchdownBounceTimer > 0f)
+            {
+                _touchdownBounceTimer = Mathf.Max(0f, _touchdownBounceTimer - dt);
+                float elapsed = 0.38f - _touchdownBounceTimer;
+                float bounceY = -Mathf.Sin(elapsed / 0.38f * Mathf.Pi * 2f) * Mathf.Exp(-elapsed * 6.5f) * 0.28f;
+                GlobalPosition += Vector3.Up * bounceY;
+            }
+        }
 
         ApplyArticulation(dt);
         UpdateRotorAudio();
@@ -1121,6 +1159,16 @@ public partial class Helicopter : Node3D
         Vector3 toSpot = spotWorld - GlobalPosition;
         float horizDist = new Vector2(toSpot.X, toSpot.Z).Length();
 
+        bool highAlr = Weapons.Doctrine.WarfareCommanderState.ForSide(HostShip.Side).AcceptableRiskOverride;
+        if (horizDist <= 240f && wind.IsExtremelyDangerous && !highAlr)
+        {
+            State = HeloState.Airborne;
+            RecoveryWindDanger = false;
+            MoveWaypoints.Clear();
+            LastAlert = $"WAVING OFF — DANGEROUS WINDS ({wind.BowSideText}, {wind.RelSpeedKn:0} kn)! Orbiting until ship turns into wind (or enable High ALR).";
+            return;
+        }
+
         if (horizDist > 12f)
         {
             // Fly smoothly to hover above the moving flight deck spot
@@ -1175,6 +1223,7 @@ public partial class Helicopter : Node3D
                 return;
             }
             AttachToHostDeck(_spotLocal);
+            _touchdownBounceTimer = 0.38f;
             State = HeloState.OnDeckHot;
             RecoveryWindDanger = false;
             LastAlert = "MH-60R recovered safely — rotors spinning on deck until Shutdown.";

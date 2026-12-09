@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/parts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Mount · H/PJ-38 130 mm/70"
+RateOfFire = 40.0
+DispersionMrad = 0.35
+AimErrorMrad = 1.0
+AimTolerance = 0.6
+TrainSpeed = 35.0
+ElevSpeed = 28.0
+StowAfter = 14.0
+RestTrain = 0.0
+LimitsFromModel = true
+TrainMin = -145.0
+TrainMax = 145.0
+ElevMin = -10.0
+ElevMax = 80.0

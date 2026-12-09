@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RadarFit" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarFit.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 055 Renhai · Dual-Band AESA Suite"
+ClassName = "Type 055 Renhai"
+Echo = "res://sensors/radar/echoes/renhai_echo.tres"
+Radar1 = "res://sensors/radar/sets/type346b.tres"
+Radar1Height = 22.0
+Radar1System = "Type346B"
+Radar2 = "res://sensors/radar/sets/type055_xband.tres"
+Radar2Height = 31.0
+Radar2System = "XBandMast"
+Radar3 = "res://sensors/radar/sets/navigation_radar.tres"
+Radar3Height = 26.0
+Radar3System = "NavRadar_Top"

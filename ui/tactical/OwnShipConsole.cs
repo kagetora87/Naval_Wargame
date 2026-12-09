@@ -58,6 +58,7 @@ public partial class OwnShipConsole : PanelContainer
     private Label _nameLbl, _classLbl, _hullSummary, _unitStatusBadge;
     private Button _renameBtn;
     private Button _btnExpandToggle;
+    private ScrollContainer _expandedScroll;
     private VBoxContainer _expandedHost;
     private ScrollContainer _sysScroll;
     private bool _isExpanded;
@@ -66,6 +67,7 @@ public partial class OwnShipConsole : PanelContainer
     public void SetExpanded(bool expanded)
     {
         _isExpanded = expanded;
+        if (_expandedScroll != null) _expandedScroll.Visible = _isExpanded;
         if (_expandedHost != null) _expandedHost.Visible = _isExpanded;
         if (_sysScroll != null) _sysScroll.CustomMinimumSize = new Vector2(0, _isExpanded ? 148 : 88);
         if (_btnExpandToggle != null)
@@ -73,6 +75,33 @@ public partial class OwnShipConsole : PanelContainer
             _btnExpandToggle.Text = _isExpanded ? "COMPACT SUMMARY  ▴" : "OPEN UNIT CONTROL  ▾";
             _btnExpandToggle.AddThemeStyleboxOverride("normal", S.ButtonBox(_isExpanded ? S.StructuralSteel : S.CommandCyan, !_isExpanded));
         }
+        if (Visible) { Refresh(); CallDeferred(MethodName.FitConsoleHeight); }
+        FitConsoleHeight();
+        CallDeferred(MethodName.FitConsoleHeight);
+    }
+
+    private void FitConsoleHeight()
+    {
+        if (!IsInsideTree()) return;
+        if (!_isExpanded)
+        {
+            if (_expandedScroll != null) _expandedScroll.CustomMinimumSize = Vector2.Zero;
+            CustomMinimumSize = new Vector2(ConsoleWidth, 0);
+            ResetSize();
+            return;
+        }
+        if (_expandedScroll != null && _expandedHost != null)
+        {
+            float vpH = GetViewportRect().Size.Y;
+            float maxPanelH = Mathf.Max(320f, vpH - Position.Y - 24f);
+            float expandedContentH = _expandedHost.GetCombinedMinimumSize().Y + 6f;
+            // Temporarily collapse scroll min height to measure exact compact header+summary height
+            _expandedScroll.CustomMinimumSize = Vector2.Zero;
+            float nonExpandedH = GetCombinedMinimumSize().Y;
+            float maxScrollH = Mathf.Max(120f, maxPanelH - nonExpandedH);
+            _expandedScroll.CustomMinimumSize = new Vector2(0, Mathf.Min(expandedContentH, maxScrollH));
+        }
+        CustomMinimumSize = new Vector2(ConsoleWidth, 0);
         ResetSize();
     }
 
@@ -254,10 +283,17 @@ public partial class OwnShipConsole : PanelContainer
         _btnExpandToggle.Pressed += () => SetExpanded(!_isExpanded);
         summaryRoot.AddChild(_btnExpandToggle);
 
-        // ---- Expanded Unit Control Host (all detailed engineering, EMCON, DC, acoustics, weapons & actions)
-        _expandedHost = new VBoxContainer { Visible = false };
+        // ---- Expanded Unit Control Host (scrollable & clamped to exact height on first click)
+        _expandedScroll = new ScrollContainer
+        {
+            Visible = false,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        summaryRoot.AddChild(_expandedScroll);
+
+        _expandedHost = new VBoxContainer { Visible = false, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _expandedHost.AddThemeConstantOverride("separation", 4);
-        summaryRoot.AddChild(_expandedHost);
+        _expandedScroll.AddChild(_expandedHost);
         var root = _expandedHost;
 
         // ---- Theater Campaign Phase 6: Ship Fuel Endurance & UNREP indicator
@@ -964,7 +1000,7 @@ public partial class OwnShipConsole : PanelContainer
         OwnShip = ship;
         if (ship != null) { OwnAirbase = null; OwnAircraft = null; OwnHelo = null; OwnNmesis = null; OwnJltv = null; }
         Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAirbase != null && IsInstanceValid(OwnAirbase)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis)) || (OwnJltv != null && IsInstanceValid(OwnJltv));
-        if (Visible) Refresh();
+        if (Visible) { Refresh(); CallDeferred(MethodName.FitConsoleHeight); }
     }
 
     public void SetAirbase(AirbaseController ab)
@@ -972,7 +1008,7 @@ public partial class OwnShipConsole : PanelContainer
         OwnAirbase = ab;
         if (ab != null) { OwnShip = ab.HostShip; OwnAircraft = null; OwnHelo = null; OwnNmesis = null; OwnJltv = null; }
         Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAirbase != null && IsInstanceValid(OwnAirbase)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis)) || (OwnJltv != null && IsInstanceValid(OwnJltv));
-        if (Visible) Refresh();
+        if (Visible) { Refresh(); CallDeferred(MethodName.FitConsoleHeight); }
     }
 
     public void SetAircraft(Aircraft.Aircraft ac)
@@ -980,7 +1016,7 @@ public partial class OwnShipConsole : PanelContainer
         OwnAircraft = ac;
         if (ac != null) { OwnShip = null; OwnAirbase = null; OwnHelo = null; OwnNmesis = null; OwnJltv = null; }
         Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAirbase != null && IsInstanceValid(OwnAirbase)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis)) || (OwnJltv != null && IsInstanceValid(OwnJltv));
-        if (Visible) Refresh();
+        if (Visible) { Refresh(); CallDeferred(MethodName.FitConsoleHeight); }
     }
 
     public void SetHelicopter(Aircraft.Helicopter helo)
@@ -988,7 +1024,7 @@ public partial class OwnShipConsole : PanelContainer
         OwnHelo = helo;
         if (helo != null) { OwnShip = null; OwnAircraft = null; OwnNmesis = null; OwnJltv = null; }
         Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis)) || (OwnJltv != null && IsInstanceValid(OwnJltv));
-        if (Visible) Refresh();
+        if (Visible) { Refresh(); CallDeferred(MethodName.FitConsoleHeight); }
     }
 
     public void SetNmesis(Vehicles.NmesisVehicle unit)
@@ -996,7 +1032,7 @@ public partial class OwnShipConsole : PanelContainer
         OwnNmesis = unit;
         if (unit != null) { OwnShip = null; OwnAircraft = null; OwnHelo = null; OwnJltv = null; }
         Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis)) || (OwnJltv != null && IsInstanceValid(OwnJltv));
-        if (Visible) Refresh();
+        if (Visible) { Refresh(); CallDeferred(MethodName.FitConsoleHeight); }
     }
 
     public void SetJltv(Vehicles.JltvVehicle unit)
@@ -1004,7 +1040,7 @@ public partial class OwnShipConsole : PanelContainer
         OwnJltv = unit;
         if (unit != null) { OwnShip = null; OwnAircraft = null; OwnHelo = null; OwnNmesis = null; }
         Visible = (OwnShip != null && IsInstanceValid(OwnShip)) || (OwnAircraft != null && IsInstanceValid(OwnAircraft)) || (OwnHelo != null && IsInstanceValid(OwnHelo)) || (OwnNmesis != null && IsInstanceValid(OwnNmesis)) || (OwnJltv != null && IsInstanceValid(OwnJltv));
-        if (Visible) Refresh();
+        if (Visible) { Refresh(); CallDeferred(MethodName.FitConsoleHeight); }
     }
 
     public override void _Process(double delta)

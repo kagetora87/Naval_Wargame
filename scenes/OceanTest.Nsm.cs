@@ -16,7 +16,7 @@ namespace NavalWargame.Scenes;
 public partial class OceanTest
 {
     private NsmLauncher _nsm, _harpoon;
-    private Ship _nsmTarget, _harpoonShip;
+    private Ship _nsmTarget, _renhaiTarget, _harpoonShip;
     private Aircraft.Aircraft _p8;
 
     private void SetupNsm()
@@ -67,11 +67,37 @@ public partial class OceanTest
         _wakes.AddShip(_nsmTarget);
         // Wire full Type 054B Jiangkai III combat suite (100mm gun, 32x HHQ-16B, Type 1130 CIWS, 24x HHQ-10, 8x YJ-83J, 48x chaff, 6x Yu-7)
         Type054bWeaponSuite.Attach(_nsmTarget, this);
-        // Ensure Jiangkai III never executes land-attack strikes and starts passive until debug-activated
+
+        // Spawn PLAN Type 055 Renhai-class cruiser flagship 1.2 km east of Jiangkai III to form a Red SAG!
+        _renhaiTarget = new Ship
+        {
+            Name = "PLAN Nanchang (DDG-101 · Type 055)",
+            Position = best + new Vector3(1200f, 0f, -350f),
+            HeadingDeg = 0f,
+            Length = 180f,
+            Beam = 20.0f,
+            Draft = 6.6f,
+            Speed = 7.5f,
+            ModelPath = RenhaiWeaponSuite.ModelPath,
+            Ocean = _ocean,
+            Islands = _islands,
+            HullClassPath = RenhaiWeaponSuite.HullClassPath,
+            MobilityPath = RenhaiWeaponSuite.MobilityPath,
+            VisionPath = "res://ships/vision/classes/placeholder_warship_vision.tres",
+            RadarPath = RenhaiWeaponSuite.RadarFitPath,
+            Side = enemySide,
+            Metal = Weapons.Damage.HullMetal.Steel,
+        };
+        AddChild(_renhaiTarget);
+        _renhaiTarget.Prewarm(20f);
+        _wakes.AddShip(_renhaiTarget);
+        RenhaiWeaponSuite.Attach(_renhaiTarget, this);
+
+        // Ensure Red SAG (Type 055 Renhai + Type 054B Jiangkai III) never executes land-attack strikes and starts passive until debug-activated
         var redCwc = Weapons.Doctrine.WarfareCommanderState.ForSide(1);
         redCwc.StrikePolicy = Weapons.Doctrine.StrikeReleasePolicy.StrikeHold;
         redCwc.AsuwWeaponsPolicy = Weapons.Doctrine.RoeState.WeaponsHold;
-        GD.Print($"Threat Type 054B Jiangkai III spawned ~20 NM south at {best} (clear water: {bestScore < 1000f})");
+        GD.Print($"Threat Red SAG (Type 055 Renhai + Type 054B Jiangkai III) spawned ~20 NM south at {best} (clear water: {bestScore < 1000f})");
 
         bool interactive = !OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--capture") || a.StartsWith("--fps") || a == "--flythrough" || a == "--tree-clip");
         if (interactive)

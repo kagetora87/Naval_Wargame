@@ -1,0 +1,50 @@
+---
+name: ship-rigging-workflow
+description: Standard end-to-end workflow for researching, rigging, and verifying any new combatant ship class in Naval Wargame (hull damage, mobility, sensors/ESM, illuminators/fire control, weapons, aviation/flight-deck ops, and self-tests). Use whenever wiring a new ship glTF into the game.
+---
+
+# Ship Rigging Workflow (`d:\Naval Wargame`)
+
+Follow this checklist in order whenever rigging a new ship asset so nothing is missed across combat, damage, sensors, sound, aviation, or UI.
+
+## 1. Asset & Real-World Research (Read-Only First)
+1. **Inspect the `.gltf` node hierarchy** with Python before writing any code:
+   - List all `Socket_*` empties and their `extras.mount` values (`MountModules` auto-fits these on `Ship._Ready()`).
+   - List all VLS cell mouths (`VLS_*_Cell_*`) and hinged lids (`VLS_*_Lid_*` or `VLS_*_Cover_*`).
+   - List radar spinners (`*_Rot`), hangar doors (`HangarDoor_*`), hangar spots (`Hangar_Spot_*`), deck spots (`Spot_*`, `Park_*`, `Lane_*`), elevators (`Elevator_*`), and built-in gun/decoy muzzles (`MG_*`, `Nulka_*`, `Decoy_*`).
+   - Measure exact local `(X, Y, Z)` coordinates of hangar spots and flight-deck spots so aircraft tires sit flush and rollout paths never clip doorways or bulkheads.
+2. **Research real-world specs:** displacement, top speed, tactical diameter, propulsion plants, radar suite (search + horizon + fire-control), illuminator/ICWI channel count, VLS cell count & missile mix, guns, CIWS, decoys, and embarked aircraft.
+3. **Confirm plan with the user** per `d:\Naval Wargame\GEMINI.md` before editing files.
+
+## 2. Core Ship Data Resources
+- **Mobility** (`res://ships/mobility/<class>_mobility.tres`): realistic top speed (kn), accel/decel, turning circle (m), rudder time, sea-state penalty.
+- **Dedicated Multi-Section Hull** (`res://ships/hulls/<class>/<class>_hull.tres` + 5–6 longitudinal section `.tres` files):
+  - Map every real weapon mount, radar, illuminator, elevator, and propulsion plant (`PropulsionSystems`) to its physical section (`From`..`To` 0..1) so battle damage, fires, flooding, listing, BDA, and sinking behave authentically.
+  - Set `ReserveBuoyancy`, `HullHeight`, `DamageControlTeams`, `FireFightRate`, `BreachRepairRate`, and `PumpRate` proportional to displacement.
+- **Sensors & RCS** (`res://sensors/radar/sets/*.tres`, `echoes/<class>_echo.tres`, `classes/<class>_radar.tres`):
+  - Configure primary air-search, horizon/sea-skimmer, and backup/nav radars with accurate mast heights.
+  - Wire ESM in `ships/Ship.cs` (`ShipEsm`) so the ship participates in ELINT/ESM/EMCON.
+
+## 3. Fire Control, Illuminators & Doppler Gates
+- Register the hull class in `weapons/FireControlChannels.cs` (terminal illuminator / ICWI count, midcourse uplink count, and ESM `IlluminatorEmitterId`) and `weapons/BlindArcs.cs` (physical dish blind wedges or 360° mast radar-health gating).
+- Register Area Air Defense (AAD) capability in `weapons/sm6/Sm6VlsLauncher.cs` (`PassesFireControlGeometry`) if the class performs fleet AAD (e.g., DDG-51, Type 055 Renhai); local/point-defense ships only engage threats inbound to own hull.
+- Ensure every SAM resource sets `ShortName` accurately (so `NtdsOverlay` labels `HHQ-9B`, `HHQ-16B`, `SM-6 Blk IA`, `SM-2MR`, `ESSM Blk 1` correctly) and sets `SeekerProfile` (`ActiveRf` vs. `SemiActiveRf`).
+
+## 4. Weapon Suite (`ships/<Class>WeaponSuite.cs`)
+- Create a reusable static `<Class>WeaponSuite.Attach(Ship ship, Node world, ...)` class:
+  - **VLS SAMs** (`Sm6VlsLauncher` with exact `CellPrefix`, `LidPrefix`, `CellStartIndex`, `CellCount`) — vertical exit, lid opening, backblast/smoke, sound.
+  - **VLS / Box ASCMs** (`NsmLauncher` with `VlsCellPrefix`/`VlsCellCount` for VLS or canister muzzles) — realistic midcourse `CruiseAltitude` & `TerminalAltitude`.
+  - **Naval Guns** (`NavalGun` with calibre-accurate projectile/mount/magazine `.tres`).
+  - **CIWS** (`CiwsMount` with exact `MountNodeName`, `RestBearingDeg`, `MaxTrainHalfArcDeg`).
+  - **Point-Defense SAMs** (`PointDefenceLauncher` for RAM / SeaRAM / HHQ-10; individual cell muzzles).
+  - **Decoys / Chaff / Nulka** (`ChaffLauncher` / `NulkaLauncher`) and **Torpedoes** (`TorpedoLauncher`).
+  - **Crewed Deck MGs** (`MachineGun` with `BuiltInMountName` + `ShipCrew.ManGun`).
+
+## 5. Aviation, Clipping-Free Rollout & Wind Envelopes
+- **Single/Dual-Hangar Escorts:** Add the class to `aircraft/Helicopter.cs` (`ResolveHostDeckGeometry`) using the exact measured `Hangar_Spot_*` and `Spot_*` coordinates. Always use the **2-segment L-shaped rollout/stow path** (straight aft clear of the hangar doorway, then laterally to center spot) so blades/fuselage never clip the bulkhead.
+- **Large-Deck Aviation Ships (LHA/CVN/LHD):** Implement `IFlightDeckController` so `AircraftControlWindow` and `OwnShipConsole` automatically discover all embarked aircraft with separate `Roll Out / Prep` (hold on spot) vs `Launch`, furthest-out spot priority, measured flush wheel offsets, and damaged-aircraft elevator-to-hangar repair hooks.
+- **Wind Envelopes:** Verify `aircraft/FlightDeckWind.cs` (`EvaluateForPlatform`) returns an accurate SHOL / STOVL wind envelope for the ship class.
+
+## 6. Verification & Lifecycle
+- Add headless checks to `dev/airwing/AirbaseSelfTest.cs` verifying: dedicated hull sections/buoyancy, illuminator/uplink counts, full weapon suite attachment & cell counts, embarked aircraft wheel contact / clipping-free rollout, and live scene lifecycle (`ClearSandboxForScenario` → relaunch).
+- Run `dotnet build "d:\Naval Wargame\NavalWargame.csproj" --nologo -v q` (0 errors) and `--airbase-selftest` (100% PASS).

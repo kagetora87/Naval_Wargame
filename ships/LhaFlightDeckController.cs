@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using NavalWargame.Aircraft;
+using NavalWargame.Weapons.Doctrine;
 
 namespace NavalWargame.Ships;
 
@@ -22,6 +23,8 @@ public enum LhaDeckSlotState
     StoRollingTakeoff,
     Launching,
     Airborne,
+    InboundToPattern,
+    FinalApproach,
     VlPortHoverSlideIn,
     VlVerticalDescent,
     RecoveringToSpot,
@@ -81,6 +84,11 @@ public partial class LhaFlightDeckController : Node, IFlightDeckController
         public float NozzleDeg;
         public float StoRollSpeed;
         public float StateTimer;
+        public float ApproachHeadingDeg;
+        public float ApproachSpeedMps;
+        public float ApproachBankDeg;
+        public float TouchdownBounceTimer;
+        public float TurbulencePhase;
         public readonly Queue<Vector3> TaxiPath = new();
     }
 
@@ -95,8 +103,18 @@ public partial class LhaFlightDeckController : Node, IFlightDeckController
     private readonly Dictionary<string, float> _elevatorSlide = new() { ["P"] = 0f, ["S"] = 0f };
     private DeckAircraftEntry _taxiMutexOwner;
     private float _launchStaggerCooldown;
+    private readonly RandomNumberGenerator _rng = new();
     private Vector3 _stoStartMidLocal = new(-9.5f, 20.0f, 60.0f);
     private Vector3 _stoEndLocal = new(-9.5f, 20.0f, -128.5f);
+
+    public string LastAlert { get; private set; } = "";
+    private bool IsHighAlr => Ship != null && IsInstanceValid(Ship) && WarfareCommanderState.ForSide(Ship.Side).AcceptableRiskOverride;
+    private static string TypeTagFor(DeckAircraftEntry e) => e.Kind switch
+    {
+        LhaAircraftKind.F35bStovl => "F-35B",
+        LhaAircraftKind.Mv22b => "MV-22B",
+        _ => "MH-60R",
+    };
 
     private static readonly string[] Mv22LaunchSpots = { "Spot_9", "Spot_7", "Spot_5" };
     private static readonly string[] Mh60LaunchSpots = { "Spot_9", "Spot_8", "Spot_6", "Spot_4", "Spot_2" };
@@ -121,10 +139,14 @@ public partial class LhaFlightDeckController : Node, IFlightDeckController
                 LhaDeckSlotState.QueuedForLaunch => e.AutoLaunchWhenReady ? "QUEUED FOR LAUNCH" : "QUEUED FOR ROLL OUT",
                 LhaDeckSlotState.TaxiingToSpot => e.Kind == LhaAircraftKind.F35bStovl ? "TAXIING TO STO TRAM LINE" : $"TAXIING TO {e.ActiveSpotName}",
                 LhaDeckSlotState.WarmingUp => e.Kind == LhaAircraftKind.F35bStovl ? $"STOVL WARM-UP ({e.NozzleDeg:0}°)" : $"WARMING UP ({e.ActiveSpotName})",
-                LhaDeckSlotState.OnSpotReady => e.Kind == LhaAircraftKind.F35bStovl ? "READY ON STO TRAM LINE" : $"READY ON {e.ActiveSpotName}",
+                LhaDeckSlotState.OnSpotReady => e.IsDamaged
+                    ? $"DAMAGED ON {e.ActiveSpotName} (SHUTDOWN TO REPAIR)"
+                    : (e.Kind == LhaAircraftKind.F35bStovl ? $"HOT ON {e.ActiveSpotName ?? "STO TRAM LINE"}" : $"HOT ON {e.ActiveSpotName}"),
                 LhaDeckSlotState.StoRollingTakeoff => $"STO ROLLING TAKEOFF ({e.StoRollSpeed * 1.94384f:0} kn)",
                 LhaDeckSlotState.Launching => "LAUNCHING",
                 LhaDeckSlotState.Airborne => e.Helo != null ? e.Helo.MissionStatus : (e.Lightning != null ? e.Lightning.MissionStatus : (e.Osprey != null ? e.Osprey.MissionStatus : "AIRBORNE")),
+                LhaDeckSlotState.InboundToPattern => $"INBOUND TO RECOVERY PATTERN ({e.ActiveSpotName})",
+                LhaDeckSlotState.FinalApproach => $"FINAL APPROACH -> {e.ActiveSpotName}",
                 LhaDeckSlotState.VlPortHoverSlideIn => $"VL PORT SIDEWAYS SLIDE -> {e.ActiveSpotName}",
                 LhaDeckSlotState.VlVerticalDescent => $"VL VERTICAL TOUCHDOWN ({e.ActiveSpotName})",
                 LhaDeckSlotState.RecoveringToSpot => $"RECOVERING ({e.ActiveSpotName})",
@@ -418,7 +440,10 @@ public partial class LhaFlightDeckController : Node, IFlightDeckController
         if (entry.Lightning != null) entry.Lightning.IsDamaged = damaged;
     }
 
-    /// <summary>Recovers an airborne aircraft back onto an appropriate active spot (F-35B uses sideways port-to-starboard VL at stern).</summary>
+    /// <summary>
+    /// Orders an airborne aircraft to fly a real astern recovery pattern and final approach back to its reserved spot
+    /// (zero teleporting; F-35B flies to port-side stern hover then slides sideways onto Spot 9/7).
+    /// </summary>
     public bool RecoverAircraft(DeckAircraftEntry entry)
     {
         if (entry == null || entry.State != LhaDeckSlotState.Airborne) return false;
@@ -426,32 +451,34 @@ public partial class LhaFlightDeckController : Node, IFlightDeckController
         if (string.IsNullOrEmpty(spot)) return false;
 
         entry.ActiveSpotName = spot;
-        var (sp, sy) = Spots[spot];
-        if (entry.Kind == LhaAircraftKind.F35bStovl)
+        // Take smooth airborne approach guidance from the aircraft's CURRENT airborne world position & heading (ZERO teleport / ZERO snap!)
+        if (entry.Helo != null)
         {
-            // Authentic USMC F-35B VL: establish hover off the PORT side of the stern abreast Spot 7/9,
-            // nose pointing forward, then slide SIDEWAYS to starboard across the deck edge onto the pad!
-            var fs = entry.Lightning?.FighterSettings ?? F35bSettings.Load();
-            entry.LocalPos = new Vector3(fs.VlPortHoverOffsetX, sp.Y + fs.VlHoverHeightAboveDeck + entry.WheelOffsetY, sp.Z);
-            entry.LocalYawRad = 0f; // Nose parallel to ship bow!
-            entry.StovlDoors01 = 1f;
-            entry.NozzleDeg = fs.VlNozzleDeg;
-            entry.RotorRpm01 = 0.85f;
-            entry.State = LhaDeckSlotState.VlPortHoverSlideIn;
-            if (entry.Lightning != null) entry.Lightning.DeckControlled = true;
-            ApplyEntryPose(entry);
-            return true;
+            entry.Helo.MoveWaypoints.Clear();
+            entry.Helo.ExternalDeckControlled = true;
+            entry.ApproachHeadingDeg = entry.Helo.HeadingDeg;
+            entry.ApproachSpeedMps = Mathf.Max(entry.Helo.Speed, 20f);
         }
-
-        entry.LocalPos = sp with { Y = sp.Y + entry.WheelOffsetY };
-        entry.LocalYawRad = sy;
-        entry.Fold01 = 0f;
-        entry.RotorRpm01 = 0.6f;
-        entry.StateTimer = 1.5f;
-        entry.State = LhaDeckSlotState.RecoveringToSpot;
-        if (entry.Helo != null) entry.Helo.ExternalDeckControlled = true;
-        if (entry.Osprey != null) entry.Osprey.DeckControlled = true;
-        ApplyEntryPose(entry);
+        else if (entry.Osprey != null)
+        {
+            entry.Osprey.DeckControlled = true;
+            entry.ApproachHeadingDeg = entry.Osprey.HeadingDeg;
+            entry.ApproachSpeedMps = Mathf.Max(entry.Osprey.Speed, 25f);
+        }
+        else if (entry.Lightning != null)
+        {
+            entry.Lightning.DeckControlled = true;
+            entry.ApproachHeadingDeg = entry.Lightning.HeadingDeg;
+            entry.ApproachSpeedMps = Mathf.Max(entry.Lightning.Speed, 65f);
+        }
+        entry.ApproachBankDeg = 0f;
+        Vector3 acPos = entry.AircraftNode.GlobalPosition;
+        float distToShip = new Vector2(acPos.X - Ship.GlobalPosition.X, acPos.Z - Ship.GlobalPosition.Z).Length();
+        // Always route through the astern-port pattern gate unless already well aft of the ship and lined up
+        Vector3 fwd = Ship.Forward with { Y = 0f };
+        if (fwd.LengthSquared() < 0.01f) fwd = Vector3.Forward;
+        float aftDot = (acPos - Ship.GlobalPosition).Dot(-fwd);
+        entry.State = (distToShip > 950f || aftDot < 250f) ? LhaDeckSlotState.InboundToPattern : LhaDeckSlotState.FinalApproach;
         return true;
     }
 
@@ -532,7 +559,7 @@ public partial class LhaFlightDeckController : Node, IFlightDeckController
         {
             if (e.AircraftNode == null || !IsInstanceValid(e.AircraftNode)) continue;
             StepEntry(e, dt);
-            if (e.State != LhaDeckSlotState.Airborne)
+            if (e.State is not (LhaDeckSlotState.Airborne or LhaDeckSlotState.InboundToPattern or LhaDeckSlotState.FinalApproach))
                 ApplyEntryPose(e);
         }
     }
@@ -590,20 +617,56 @@ public partial class LhaFlightDeckController : Node, IFlightDeckController
             case LhaDeckSlotState.OnSpotReady:
                 // Hold hot & ready on active spot until the player explicitly orders LAUNCH (or AutoLaunchWhenReady is true)
                 e.RotorRpm01 = 1f;
-                if (e.AutoLaunchWhenReady && _launchStaggerCooldown <= 0f)
+                if (e.TouchdownBounceTimer > 0f)
+                    e.TouchdownBounceTimer = Mathf.Max(0f, e.TouchdownBounceTimer - dt);
+
+                if (e.AutoLaunchWhenReady)
                 {
-                    _launchStaggerCooldown = MinLaunchStaggerSec;
-                    e.AutoLaunchWhenReady = false;
+                    var launchWind = FlightDeckWind.EvaluateForPlatform(Ship, TypeTagFor(e), e.Helo?.Settings);
+                    if (launchWind.IsExtremelyDangerous && !IsHighAlr)
+                    {
+                        e.AutoLaunchWhenReady = false;
+                        LastAlert = $"{e.Callsign}: LAUNCH HELD — DANGEROUS WINDS ({launchWind.BowSideText}, {launchWind.RelSpeedKn:0} kn). Turn into wind or enable High ALR.";
+                        break;
+                    }
                     if (e.Kind == LhaAircraftKind.F35bStovl)
                     {
-                        e.StoRollSpeed = 4f;
-                        e.State = LhaDeckSlotState.StoRollingTakeoff;
+                        var fs = e.Lightning?.FighterSettings ?? F35bSettings.Load();
+                        e.StovlDoors01 = Mathf.MoveToward(e.StovlDoors01, 1f, dt * 0.65f);
+                        e.NozzleDeg = Mathf.MoveToward(e.NozzleDeg, fs.StoNozzleDeg, dt * 35f);
+                        if (e.StovlDoors01 < 0.96f || Mathf.Abs(e.NozzleDeg - fs.StoNozzleDeg) > 3f)
+                            break;
                     }
-                    else
+                    if (_launchStaggerCooldown <= 0f)
                     {
-                        e.State = LhaDeckSlotState.Launching;
-                        LaunchNow(e);
+                        _launchStaggerCooldown = MinLaunchStaggerSec;
+                        e.AutoLaunchWhenReady = false;
+                        if (!launchWind.InEnvelope)
+                        {
+                            LastAlert = $"{e.Callsign}: HIGH-ALR LAUNCH OUTSIDE WIND ENVELOPE ({launchWind.BowSideText}, {launchWind.RelSpeedKn:0} kn)!";
+                            if (launchWind.IsExtremelyDangerous && _rng.Randf() < 0.25f)
+                            {
+                                MarkDamaged(e, true);
+                                LastAlert = $"{e.Callsign}: DAMAGED ON HIGH-ALR OUT-OF-ENVELOPE LAUNCH!";
+                            }
+                        }
+                        if (e.Kind == LhaAircraftKind.F35bStovl)
+                        {
+                            e.StoRollSpeed = 4f;
+                            e.State = LhaDeckSlotState.StoRollingTakeoff;
+                        }
+                        else
+                        {
+                            e.State = LhaDeckSlotState.Launching;
+                            LaunchNow(e);
+                        }
                     }
+                }
+                else if (e.Kind == LhaAircraftKind.F35bStovl)
+                {
+                    // Return F-35B nozzle horizontal (0°) and close lift-fan doors while idling hot on spot after landing
+                    e.NozzleDeg = Mathf.MoveToward(e.NozzleDeg, 0f, dt * 35f);
+                    e.StovlDoors01 = Mathf.MoveToward(e.StovlDoors01, 0f, dt * 0.55f);
                 }
                 break;
 
@@ -622,37 +685,148 @@ public partial class LhaFlightDeckController : Node, IFlightDeckController
                 break;
             }
 
+            case LhaDeckSlotState.InboundToPattern:
+            {
+                // Smooth rate-limited turn & flight to astern-port approach gate (~1,100 m astern, 240 m port, 130 m alt)
+                Vector3 fwd = Ship.Forward with { Y = 0f };
+                if (fwd.LengthSquared() < 0.01f) fwd = Vector3.Forward;
+                Vector3 port = new(-fwd.Z, 0f, fwd.X);
+                Vector3 gateWorld = Ship.GlobalPosition - fwd * 1100f + port * 240f + Vector3.Up * 130f;
+                float patternSpd = e.Kind switch
+                {
+                    LhaAircraftKind.F35bStovl => 125f,
+                    LhaAircraftKind.Mv22b => 72f,
+                    _ => 52f,
+                };
+                StepAirborneApproach(e, gateWorld, targetSpeedMps: patternSpd, finalHoverMode: false, dt);
+                float dGate = new Vector2(e.AircraftNode.GlobalPosition.X - gateWorld.X, e.AircraftNode.GlobalPosition.Z - gateWorld.Z).Length();
+                if (dGate <= 260f)
+                    e.State = LhaDeckSlotState.FinalApproach;
+                break;
+            }
+
+            case LhaDeckSlotState.FinalApproach:
+            {
+                // Smooth velocity-matched glidepath from astern gate into the ship's live moving hover handoff point (ZERO teleport / ZERO snap!)
+                var (sp, sy) = Spots[e.ActiveSpotName];
+                var fs = e.Kind == LhaAircraftKind.F35bStovl ? (e.Lightning?.FighterSettings ?? F35bSettings.Load()) : null;
+                Vector3 handoffLocal = e.Kind == LhaAircraftKind.F35bStovl
+                    ? new Vector3(fs.VlPortHoverOffsetX, sp.Y + fs.VlHoverHeightAboveDeck + e.WheelOffsetY, sp.Z)
+                    : new Vector3(sp.X, sp.Y + 12.0f + e.WheelOffsetY, sp.Z);
+                var hostModel = (Node3D)Ship.Rig?.Model ?? Ship;
+                Vector3 handoffWorld = hostModel.GlobalTransform * handoffLocal;
+                float dist = e.AircraftNode.GlobalPosition.DistanceTo(handoffWorld);
+                float horizDist = new Vector2(e.AircraftNode.GlobalPosition.X - handoffWorld.X, e.AircraftNode.GlobalPosition.Z - handoffWorld.Z).Length();
+
+                // ALR Wind-Envelope Wave-Off: if winds are extremely dangerous and ALR is NOT elevated, wave off & orbit until ship turns into wind!
+                var recWind = FlightDeckWind.EvaluateForPlatform(Ship, TypeTagFor(e), e.Helo?.Settings);
+                if (horizDist <= 380f && recWind.IsExtremelyDangerous && !IsHighAlr)
+                {
+                    WaveOffToOrbit(e, recWind);
+                    break;
+                }
+
+                float maxFinalSpd = e.Kind == LhaAircraftKind.F35bStovl ? 75f : 44f;
+                float approachSpd = Mathf.Clamp(horizDist * 0.14f, 4.5f, maxFinalSpd);
+                bool readyForHoverCapture = horizDist <= 160f && Mathf.Abs(e.AircraftNode.GlobalPosition.Y - handoffWorld.Y) <= 140f;
+                StepAirborneApproach(e, handoffWorld, targetSpeedMps: approachSpd, finalHoverMode: readyForHoverCapture, dt);
+
+                // Check smooth arrival & alignment (no 18 m pop!)
+                float targetShipHdg = e.Kind == LhaAircraftKind.F35bStovl ? Ship.CurrentHeadingDeg : Mathf.PosMod(Ship.CurrentHeadingDeg - Mathf.RadToDeg(sy), 360f);
+                float hdgErr = Mathf.Abs(Mathf.PosMod(targetShipHdg - e.ApproachHeadingDeg + 180f, 360f) - 180f);
+                bool rigReady = e.Osprey == null || e.Osprey.NacelleTilt01 <= 0.15f;
+                if (dist <= 2.2f && hdgErr <= 8f && rigReady)
+                {
+                    // Seamless handoff from exact current world position into ship-local coordinates (0.0 m pop)
+                    e.LocalPos = hostModel.GlobalTransform.AffineInverse() * e.AircraftNode.GlobalPosition;
+                    e.LocalYawRad = Mathf.DegToRad(Mathf.PosMod(Ship.CurrentHeadingDeg - e.ApproachHeadingDeg + 180f, 360f) - 180f);
+                    if (e.Kind == LhaAircraftKind.F35bStovl)
+                    {
+                        e.StovlDoors01 = 1f;
+                        e.NozzleDeg = fs.VlNozzleDeg;
+                        e.RotorRpm01 = 0.85f;
+                        if (e.Lightning != null) e.Lightning.DeckControlled = true;
+                        e.State = LhaDeckSlotState.VlPortHoverSlideIn;
+                    }
+                    else
+                    {
+                        e.Fold01 = 0f;
+                        e.RotorRpm01 = 0.85f;
+                        if (e.Helo != null) e.Helo.ExternalDeckControlled = true;
+                        if (e.Osprey != null) e.Osprey.DeckControlled = true;
+                        e.State = LhaDeckSlotState.VlVerticalDescent;
+                    }
+                }
+                break;
+            }
+
             case LhaDeckSlotState.VlPortHoverSlideIn:
             {
                 // Sideways lateral slide from port off-deck hover onto Spot 7 / Spot 9 (nose stays pointed forward!)
                 var fs = e.Lightning?.FighterSettings ?? F35bSettings.Load();
                 var (sp, _) = Spots[e.ActiveSpotName];
-                e.LocalYawRad = 0f;
+                e.LocalYawRad = Mathf.MoveToward(e.LocalYawRad, 0f, dt * 1.2f);
                 e.StovlDoors01 = 1f;
-                e.NozzleDeg = fs.VlNozzleDeg;
+                e.NozzleDeg = Mathf.MoveToward(e.NozzleDeg, fs.VlNozzleDeg, dt * 35f);
                 e.RotorRpm01 = 0.85f;
-                float nextX = Mathf.MoveToward(e.LocalPos.X, sp.X, fs.VlSlideSpeed * dt);
-                e.LocalPos = new Vector3(nextX, sp.Y + fs.VlHoverHeightAboveDeck + e.WheelOffsetY, sp.Z);
-                if (Mathf.Abs(nextX - sp.X) <= 0.12f)
+                Vector3 targetHover = new(sp.X, sp.Y + fs.VlHoverHeightAboveDeck + e.WheelOffsetY, sp.Z);
+                e.LocalPos = e.LocalPos.MoveToward(targetHover, fs.VlSlideSpeed * dt);
+                if (e.LocalPos.DistanceTo(targetHover) <= 0.15f)
                     e.State = LhaDeckSlotState.VlVerticalDescent;
                 break;
             }
 
             case LhaDeckSlotState.VlVerticalDescent:
             {
-                var fs = e.Lightning?.FighterSettings ?? F35bSettings.Load();
-                var (sp, _) = Spots[e.ActiveSpotName];
+                var (sp, sy) = Spots[e.ActiveSpotName];
                 float targetY = sp.Y + e.WheelOffsetY;
-                float nextY = Mathf.MoveToward(e.LocalPos.Y, targetY, fs.VlDescentSpeed * dt);
-                e.LocalPos = new Vector3(sp.X, nextY, sp.Z);
-                e.LocalYawRad = 0f;
-                e.StovlDoors01 = 1f;
-                e.NozzleDeg = fs.VlNozzleDeg;
-                e.RotorRpm01 = 0.75f;
-                if (Mathf.Abs(nextY - targetY) <= 0.05f)
+                float targetYaw = e.Kind == LhaAircraftKind.F35bStovl ? 0f : sy;
+                var descWind = FlightDeckWind.EvaluateForPlatform(Ship, TypeTagFor(e), e.Helo?.Settings);
+                float descentSpd = e.Kind == LhaAircraftKind.F35bStovl ? (e.Lightning?.FighterSettings ?? F35bSettings.Load()).VlDescentSpeed : 3.0f;
+                float turbX = 0f;
+                if (!descWind.InEnvelope)
                 {
-                    e.StateTimer = 1.2f;
-                    e.State = LhaDeckSlotState.RecoveringToSpot;
+                    e.TurbulencePhase += dt * 7.5f;
+                    turbX = Mathf.Sin(e.TurbulencePhase) * (descWind.IsExtremelyDangerous ? 1.15f : 0.45f);
+                    descentSpd *= 0.65f;
+                }
+                Vector3 targetTouchdown = new(sp.X + turbX, targetY, sp.Z);
+                e.LocalPos = e.LocalPos.MoveToward(targetTouchdown, descentSpd * dt);
+                e.LocalYawRad = Mathf.MoveToward(e.LocalYawRad, targetYaw, dt * 1.2f);
+                if (e.Kind == LhaAircraftKind.F35bStovl)
+                {
+                    e.StovlDoors01 = 1f;
+                    e.NozzleDeg = (e.Lightning?.FighterSettings ?? F35bSettings.Load()).VlNozzleDeg;
+                }
+                e.RotorRpm01 = 0.80f;
+                if (Mathf.Abs(e.LocalPos.Y - targetY) <= 0.06f)
+                {
+                    // Touchdown! Trigger crisp damped oleo-strut landing bounce & hold hot on active spot (OnSpotReady);
+                    // player explicitly orders SHUTDOWN / STOW (or SHUTDOWN / REPAIR if damaged).
+                    e.LocalPos = new Vector3(sp.X, targetY, sp.Z);
+                    e.LocalYawRad = targetYaw;
+                    e.AutoLaunchWhenReady = false;
+                    e.RotorRpm01 = 1f;
+                    e.TouchdownBounceTimer = 0.40f;
+                    e.State = LhaDeckSlotState.OnSpotReady;
+
+                    if (!descWind.InEnvelope)
+                    {
+                        float dmgChance = descWind.IsExtremelyDangerous ? 0.65f : 0.25f;
+                        if (_rng.Randf() < dmgChance)
+                        {
+                            MarkDamaged(e, true);
+                            LastAlert = $"{e.Callsign}: HARD LANDING IN OUT-OF-ENVELOPE WINDS ({descWind.BowSideText}, {descWind.RelSpeedKn:0} kn) — DAMAGED! Order Shutdown & Repair.";
+                        }
+                        else
+                        {
+                            LastAlert = $"{e.Callsign}: Rough touchdown outside wind envelope — hot on {e.ActiveSpotName}.";
+                        }
+                    }
+                    else
+                    {
+                        LastAlert = $"{e.Callsign}: Recovered safely on {e.ActiveSpotName} — idling hot.";
+                    }
                 }
                 break;
             }
@@ -759,6 +933,107 @@ public partial class LhaFlightDeckController : Node, IFlightDeckController
         }
     }
 
+    private void StepAirborneApproach(DeckAircraftEntry e, Vector3 targetWorld, float targetSpeedMps, bool finalHoverMode, float dt)
+    {
+        var node = e.AircraftNode;
+        if (node == null || !IsInstanceValid(node)) return;
+        Vector3 pos = node.GlobalPosition;
+        Vector3 to = targetWorld - pos;
+        float dist = to.Length();
+        Vector3 flatTo = to with { Y = 0f };
+        float horizDist = flatTo.Length();
+        float distToShip = new Vector2(pos.X - Ship.GlobalPosition.X, pos.Z - Ship.GlobalPosition.Z).Length();
+
+        // 1. Smooth rate-limited heading turn (NEVER an instant 180° flip)
+        float desiredHdg;
+        if (finalHoverMode)
+        {
+            float sy = (!string.IsNullOrEmpty(e.ActiveSpotName) && Spots.TryGetValue(e.ActiveSpotName, out var sp)) ? sp.YawRad : 0f;
+            desiredHdg = e.Kind == LhaAircraftKind.F35bStovl
+                ? Ship.CurrentHeadingDeg
+                : Mathf.PosMod(Ship.CurrentHeadingDeg - Mathf.RadToDeg(sy), 360f);
+        }
+        else if (horizDist > 6f)
+        {
+            desiredHdg = Mathf.PosMod(Mathf.RadToDeg(Mathf.Atan2(flatTo.X, -flatTo.Z)), 360f);
+        }
+        else
+        {
+            desiredHdg = Ship.CurrentHeadingDeg;
+        }
+
+        float turnRate = e.Kind == LhaAircraftKind.F35bStovl ? 38f : 44f;
+        float hdgErr = Mathf.PosMod(desiredHdg - e.ApproachHeadingDeg + 180f, 360f) - 180f;
+        float hdgStep = Mathf.Clamp(hdgErr, -turnRate * dt, turnRate * dt);
+        e.ApproachHeadingDeg = Mathf.PosMod(e.ApproachHeadingDeg + hdgStep, 360f);
+
+        float targetBank = finalHoverMode ? 0f : Mathf.Clamp(hdgErr * 0.55f, -30f, 30f);
+        e.ApproachBankDeg = Mathf.MoveToward(e.ApproachBankDeg, targetBank, 48f * dt);
+
+        // 2. Smooth velocity-matched motion (zero jerking or teleporting near the moving ship)
+        if (finalHoverMode)
+        {
+            // Match ship deck velocity while closing smoothly onto the exact hover handoff point
+            Vector3 shipFwd = Ship.Forward with { Y = 0f };
+            if (shipFwd.LengthSquared() < 0.01f) shipFwd = Vector3.Forward;
+            Vector3 shipVel = shipFwd.Normalized() * Ship.Speed;
+            float closeSpd = Mathf.Clamp(dist * 0.45f, 4.0f, 28f);
+            Vector3 relStep = dist > 0.01f ? (to / dist) * Mathf.Min(dist, closeSpd * dt) : Vector3.Zero;
+            pos += shipVel * dt + relStep;
+            e.ApproachSpeedMps = shipVel.Length() + closeSpd;
+        }
+        else
+        {
+            float decelRate = e.Kind == LhaAircraftKind.F35bStovl ? 22f : 14f;
+            float goalSpd = Mathf.Max(targetSpeedMps, Ship.Speed + 10f);
+            e.ApproachSpeedMps = Mathf.MoveToward(e.ApproachSpeedMps, goalSpd, decelRate * dt);
+            Vector3 fwdDir = Aircraft.Aircraft.DirFromHeading(e.ApproachHeadingDeg);
+            pos += fwdDir * (e.ApproachSpeedMps * dt);
+            float altErr = Mathf.Abs(pos.Y - targetWorld.Y);
+            float climbRate = e.Kind == LhaAircraftKind.F35bStovl
+                ? Mathf.Clamp(altErr * 0.18f, 18f, 90f)
+                : Mathf.Clamp(altErr * 0.14f, 10f, 38f);
+            pos.Y = Mathf.MoveToward(pos.Y, targetWorld.Y, climbRate * dt);
+        }
+        node.GlobalPosition = pos;
+
+        // 3. Apply smooth attitude & live approach rig articulation (MV-22B nacelle tilt to 0° hover, F-35B STOVL doors/nozzle, gear down)
+        if (e.Helo != null)
+        {
+            e.Helo.Rotation = new Vector3(0f, -Mathf.DegToRad(e.ApproachHeadingDeg), -Mathf.DegToRad(e.ApproachBankDeg));
+        }
+        else if (e.AircraftNode is Aircraft.Aircraft ac)
+        {
+            ac.SetHeadingImmediate(e.ApproachHeadingDeg);
+            ac.Rotation = new Vector3(0f, -Mathf.DegToRad(e.ApproachHeadingDeg), -Mathf.DegToRad(e.ApproachBankDeg));
+            if (e.Osprey != null)
+            {
+                bool convertToHover = finalHoverMode || distToShip < 850f;
+                e.Osprey.UpdateExternalApproachRig(targetTilt01: convertToHover ? 0f : 1f, gearDown: convertToHover, rotorRpm01: 1f, dt);
+            }
+            else if (e.Lightning != null)
+            {
+                var fs = e.Lightning.FighterSettings ?? F35bSettings.Load();
+                bool openStovl = finalHoverMode || distToShip < 700f;
+                float noz = finalHoverMode ? fs.VlNozzleDeg : (distToShip < 700f ? fs.StoNozzleDeg : 0f);
+                e.Lightning.UpdateExternalApproachRig(targetStovl01: openStovl ? 1f : 0f, targetNozzleDeg: noz, gearDown: openStovl, thrust01: 0.85f, dt);
+            }
+        }
+    }
+
+    private void WaveOffToOrbit(DeckAircraftEntry e, FlightDeckWindReport wind)
+    {
+        ReleaseActiveSpot(e);
+        e.State = LhaDeckSlotState.Airborne;
+        LastAlert = $"{e.Callsign}: WAVING OFF — DANGEROUS WINDS ({wind.BowSideText}, {wind.RelSpeedKn:0} kn)! Holding in orbit until ship turns into wind (or enable High ALR).";
+        if (e.Helo != null)
+            e.Helo.ReleaseFromExternalDeckLaunch();
+        else if (e.Osprey != null)
+            e.Osprey.ReleaseFromDeckLaunch(e.ApproachHeadingDeg, Ship.GlobalPosition);
+        else if (e.Lightning != null)
+            e.Lightning.ReleaseFromStoLiftoff(e.ApproachHeadingDeg, Mathf.Max(e.ApproachSpeedMps, 75f), Ship.GlobalPosition);
+    }
+
     private void LaunchNow(DeckAircraftEntry e)
     {
         ReleaseActiveSpot(e);
@@ -766,9 +1041,9 @@ public partial class LhaFlightDeckController : Node, IFlightDeckController
         if (e.Helo != null)
             e.Helo.ReleaseFromExternalDeckLaunch();
         else if (e.Osprey != null)
-            e.Osprey.ReleaseFromDeckLaunch(Ship.CurrentHeadingDeg);
+            e.Osprey.ReleaseFromDeckLaunch(Ship.CurrentHeadingDeg, Ship.GlobalPosition);
         else if (e.Lightning != null)
-            e.Lightning.ReleaseFromStoLiftoff(Ship.CurrentHeadingDeg, e.StoRollSpeed);
+            e.Lightning.ReleaseFromStoLiftoff(Ship.CurrentHeadingDeg, e.StoRollSpeed, Ship.GlobalPosition);
     }
 
     private void ReleaseActiveSpot(DeckAircraftEntry e)
@@ -832,11 +1107,19 @@ public partial class LhaFlightDeckController : Node, IFlightDeckController
 
     private void ApplyEntryPose(DeckAircraftEntry e)
     {
+        Vector3 posePos = e.LocalPos;
+        if (e.TouchdownBounceTimer > 0f)
+        {
+            float elapsed = 0.40f - e.TouchdownBounceTimer;
+            // Quick damped oleo-strut compression dip & rebound bounce
+            float bounceY = -Mathf.Sin(elapsed / 0.40f * Mathf.Pi * 2f) * Mathf.Exp(-elapsed * 6.5f) * 0.30f;
+            posePos.Y += bounceY;
+        }
         if (e.Helo != null)
-            e.Helo.SetExternalDeckPose(e.LocalPos, e.LocalYawRad, e.Fold01, e.RotorRpm01);
+            e.Helo.SetExternalDeckPose(posePos, e.LocalYawRad, e.Fold01, e.RotorRpm01);
         else if (e.Osprey != null)
-            e.Osprey.SetDeckPose(Ship, e.LocalPos, e.LocalYawRad, e.RotorRpm01, nacelleTilt01: e.Fold01 > 0.2f ? 1f : 0f, fold01: e.Fold01);
+            e.Osprey.SetDeckPose(Ship, posePos, e.LocalYawRad, e.RotorRpm01, nacelleTilt01: e.Fold01 > 0.2f ? 1f : 0f, fold01: e.Fold01);
         else if (e.Lightning != null)
-            e.Lightning.SetDeckStovlPose(Ship, e.LocalPos, e.LocalYawRad, e.StovlDoors01, e.NozzleDeg, e.RotorRpm01, gearDown: true);
+            e.Lightning.SetDeckStovlPose(Ship, posePos, e.LocalYawRad, e.StovlDoors01, e.NozzleDeg, e.RotorRpm01, gearDown: true);
     }
 }

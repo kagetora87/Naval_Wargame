@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ProjectileSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/parts/ProjectileSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Round · 130 mm HE-VT"
+MuzzleVelocity = 920.0
+Mass = 33.4
+Calibre = 130.0
+FormFactor = 0.165
+SelfDestructTime = 38.0
+SpentSpeed = 0.0
+WarheadFile = "res://weapons/warheads/gun_100mm_he.tres"

@@ -164,6 +164,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
 
         // 2. Determine whether this ship performs Area Air Defense for consorts
         bool isAadCapable = (Ship.ModelPath?.Contains("ddg51", StringComparison.OrdinalIgnoreCase) ?? false)
+            || (Ship.ModelPath?.Contains("renhai", StringComparison.OrdinalIgnoreCase) ?? false)
             || MaxRange >= 100000f;
         if (!isAadCapable)
             return false; // Point/local-defense ship: do NOT shoot at missiles passing by toward unrelated targets!

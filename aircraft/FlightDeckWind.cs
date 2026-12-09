@@ -22,10 +22,29 @@ public readonly struct FlightDeckWindReport
     public readonly float RelSpeedKn;
     /// <summary>Allowed ± off-bow angle envelope (deg).</summary>
     public readonly float EnvelopeDeg;
-    /// <summary>True when relative wind is within ±EnvelopeDeg of the bow and below max wind speed.</summary>
+    /// <summary>Required minimum headwind WOD (kn).</summary>
+    public readonly float MinWodKn;
+    /// <summary>Maximum safe relative wind speed (kn).</summary>
+    public readonly float MaxRelKn;
+    /// <summary>Axial headwind component along the ship bow (kn).</summary>
+    public readonly float HeadwindKn;
+    /// <summary>True when relative wind is within ±EnvelopeDeg of the bow and meets [MinWodKn, MaxRelKn].</summary>
     public readonly bool InEnvelope;
+    /// <summary>True when winds are severely outside safe limits (tailwind, >20° past bow limit, gale, or <50% of high WOD minimum).</summary>
+    public readonly bool IsExtremelyDangerous;
 
-    public FlightDeckWindReport(float trueFromDeg, float trueSpeedKn, float relFromWorldDeg, float relAngleOffBowDeg, float relSpeedKn, float envelopeDeg, bool inEnvelope)
+    public FlightDeckWindReport(
+        float trueFromDeg,
+        float trueSpeedKn,
+        float relFromWorldDeg,
+        float relAngleOffBowDeg,
+        float relSpeedKn,
+        float envelopeDeg,
+        bool inEnvelope,
+        float minWodKn = 0f,
+        float maxRelKn = 45f,
+        float headwindKn = 0f,
+        bool isExtremelyDangerous = false)
     {
         TrueFromDeg = trueFromDeg;
         TrueSpeedKn = trueSpeedKn;
@@ -34,6 +53,10 @@ public readonly struct FlightDeckWindReport
         RelSpeedKn = relSpeedKn;
         EnvelopeDeg = envelopeDeg;
         InEnvelope = inEnvelope;
+        MinWodKn = minWodKn;
+        MaxRelKn = maxRelKn;
+        HeadwindKn = headwindKn;
+        IsExtremelyDangerous = isExtremelyDangerous;
     }
 
     public string BowSideText =>
@@ -105,9 +128,10 @@ public static class FlightDeckWind
 
     /// <summary>
     /// Evaluates ship-class &amp; aircraft-specific flight-deck wind envelopes (SHOL / STOVL) for every aviation-capable ship:
-    ///   - LHA-6 + F-35B STOVL: ±20° off bow, 10–45 kn relative WOD
-    ///   - LHA-6 + MV-22B / MH-60R: ±30° off bow, 0–45 kn relative wind
-    ///   - DDG-51 / Type 054B / LCS-2 + MH-60R: ±25° off bow, 0–40 kn relative wind
+    ///   - LHA-6 + F-35B STOVL: ±20° off bow, 20–45 kn relative WOD
+    ///   - LHA-6 + MV-22B Osprey: ±30° off bow, 10–45 kn relative WOD
+    ///   - LHA-6 + MH-60R Seahawk: ±30° off bow, 5–45 kn relative WOD
+    ///   - DDG-51 / Type 055 / Type 054B / LCS-2 + Helo: ±25° off bow, 5–40 kn relative WOD
     /// </summary>
     public static FlightDeckWindReport EvaluateForPlatform(Ship hostShip, string aircraftTypeTag = "MH-60R", Mh60rSettings heloFallback = null)
     {
@@ -115,24 +139,33 @@ public static class FlightDeckWind
         string mp = hostShip?.ModelPath ?? "";
         bool isLha = mp.Contains("lha", System.StringComparison.OrdinalIgnoreCase);
         bool isF35 = !string.IsNullOrEmpty(aircraftTypeTag) && aircraftTypeTag.Contains("F-35", System.StringComparison.OrdinalIgnoreCase);
+        bool isMv22 = !string.IsNullOrEmpty(aircraftTypeTag) && aircraftTypeTag.Contains("MV-22", System.StringComparison.OrdinalIgnoreCase);
 
         float maxOffBowDeg;
-        float minWodKn = 0f;
+        float minWodKn;
         float maxRelKn;
         if (isLha && isF35)
         {
             maxOffBowDeg = 20f;
+            minWodKn = 20f;
+            maxRelKn = 45f;
+        }
+        else if (isLha && isMv22)
+        {
+            maxOffBowDeg = 30f;
             minWodKn = 10f;
             maxRelKn = 45f;
         }
         else if (isLha)
         {
             maxOffBowDeg = 30f;
+            minWodKn = 5f;
             maxRelKn = 45f;
         }
         else
         {
             maxOffBowDeg = heloFallback != null ? Mathf.Max(heloFallback.RecoveryWindMaxOffBowDeg, 25f) : 25f;
+            minWodKn = 5f;
             maxRelKn = heloFallback != null ? heloFallback.RecoveryMaxRelWindKn : 40f;
         }
 
@@ -140,7 +173,12 @@ public static class FlightDeckWind
             && Mathf.Abs(relOffBow) <= maxOffBowDeg
             && headwindKn >= minWodKn
             && relSpeedKn <= maxRelKn;
-        return new FlightDeckWindReport(trueFromDeg, trueSpeedKn, relFromWorldDeg, relOffBow, relSpeedKn, maxOffBowDeg, inEnv);
+        bool extreme = listLocked
+            || Mathf.Abs(relOffBow) > maxOffBowDeg + 20f
+            || headwindKn < 0f
+            || relSpeedKn > maxRelKn + 10f
+            || (minWodKn >= 15f && headwindKn < minWodKn * 0.5f);
+        return new FlightDeckWindReport(trueFromDeg, trueSpeedKn, relFromWorldDeg, relOffBow, relSpeedKn, maxOffBowDeg, inEnv, minWodKn, maxRelKn, headwindKn, extreme);
     }
 
     public static CarrierWodReport EvaluateCarrier(Ship hostShip, float minWodKnots, float maxOffBowDeg, float maxWodKnots)

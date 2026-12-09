@@ -541,20 +541,32 @@ public partial class ModelRig : Node
 
     private void SetupLods(Node root)
     {
+        // Guard against over-decimated *_Far LOD meshes (e.g. Renhai_Far whose hull primitive collapsed to 3 vertices)
+        bool skipFarLod = false;
+        foreach (Node3D n in FindAll(root, x => x is MeshInstance3D))
+        {
+            if (n is MeshInstance3D fm && fm.Name.ToString().Equals("Renhai_Far", System.StringComparison.OrdinalIgnoreCase))
+            {
+                fm.Visible = false;
+                skipFarLod = true;
+            }
+        }
+
         foreach (Node3D n in FindAll(root, x => x is MeshInstance3D))
         {
             var mi = (MeshInstance3D)n;
             string nm = mi.Name;
             if (nm.EndsWith("_Far"))
             {
+                if (skipFarLod) { mi.Visible = false; continue; }
                 mi.VisibilityRangeBegin = FarDistance;
                 mi.VisibilityRangeBeginMargin = 60f;
                 mi.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
                 continue;
             }
             bool fine = System.Array.Exists(Fine, f => nm.StartsWith(f));
-            mi.VisibilityRangeEnd = fine ? 450f : FarDistance;
-            mi.VisibilityRangeEndMargin = fine ? 40f : 60f;
+            mi.VisibilityRangeEnd = fine ? 450f : (skipFarLod ? 0f : FarDistance);
+            mi.VisibilityRangeEndMargin = fine ? 40f : (skipFarLod ? 0f : 60f);
             mi.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
             if (System.Array.Exists(NoShadow, f => nm.StartsWith(f)))
                 mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;

@@ -889,6 +889,12 @@ public static class AirbaseSelfTest
         Check(wheelsFlush && minParkSpacing >= 18f,
             $"LHA-6 deck stowage has flush wheels and zero clipping (min spacing={minParkSpacing:0.0} m)");
 
+        // Set clean bow headwind (23.3 kn WOD) for in-envelope LHA-6 flight-deck ops
+        Vector2 prevWindDir = World.Wind.Direction;
+        float prevWindSpd = World.Wind.Speed;
+        World.Wind.Direction = Vector2.Down;
+        World.Wind.Speed = 12f;
+
         // Request 3 launches simultaneously -> max 2 active at once; #3 stays queued until a spot frees
         double prevScale = Engine.TimeScale;
         Engine.TimeScale = 15.0;
@@ -901,13 +907,31 @@ public static class AirbaseSelfTest
         Check(launchedCount >= 2,
             $"LHA-6 concurrent 2-spot warm-up & staggered launch lifted off cleanly ({launchedCount}/3 airborne)");
 
-        // Mark Osprey #1 damaged -> recover -> fold -> taxi to elevator -> descend to hangar bay for repair
+        // Mark Osprey #1 damaged -> recover via real airborne pattern -> holds hot on spot -> explicit shutdown sends to elevator -> hangar repair
         var osp1 = fd.Embarked[0];
         fd.MarkDamaged(osp1, true);
         bool recOk = fd.RecoverAircraft(osp1);
-        await WaitGame(tree, 45.0);
-        bool inHangar = osp1.State == Ships.LhaDeckSlotState.InHangarRepair && osp1.LocalPos.Y < 15.0f;
+        bool ospNoTeleport = recOk && osp1.State is Ships.LhaDeckSlotState.InboundToPattern or Ships.LhaDeckSlotState.FinalApproach;
+        float maxApproachSpd = 0f;
+        for (int k = 0; k < 40; k++)
+        {
+            await WaitGame(tree, 5.0);
+            if (osp1.Osprey != null && osp1.Osprey.Speed > maxApproachSpd) maxApproachSpd = osp1.Osprey.Speed;
+            if (osp1.State == Ships.LhaDeckSlotState.OnSpotReady) break;
+        }
+        bool heldOnSpot = osp1.State == Ships.LhaDeckSlotState.OnSpotReady;
+        bool inHangar = false;
         bool repairRaised = false;
+        if (heldOnSpot)
+        {
+            fd.OrderShutdownOrRepair(osp1);
+            for (int k = 0; k < 15; k++)
+            {
+                await WaitGame(tree, 4.0);
+                if (osp1.State == Ships.LhaDeckSlotState.InHangarRepair) break;
+            }
+            inHangar = osp1.State == Ships.LhaDeckSlotState.InHangarRepair && osp1.LocalPos.Y < 15.0f;
+        }
         if (inHangar)
         {
             fd.CompleteHangarRepair(osp1);
@@ -915,8 +939,8 @@ public static class AirbaseSelfTest
             repairRaised = osp1.State == Ships.LhaDeckSlotState.StowedOnDeck && !osp1.IsDamaged && osp1.LocalPos.Y >= 20.0f;
         }
         Engine.TimeScale = prevScale;
-        Check(recOk && inHangar && repairRaised,
-            $"LHA-6 damaged aircraft elevator-to-hangar repair round-trip succeeded (final={osp1.State}, Y={osp1.LocalPos.Y:0.0} m)");
+        Check(ospNoTeleport && maxApproachSpd > 10f && heldOnSpot && inHangar && repairRaised,
+            $"LHA-6 damaged MV-22B airborne recovery (spd={maxApproachSpd:0.0} m/s), hot-spot hold & manual shutdown -> hangar repair succeeded (final={osp1.State}, Y={osp1.LocalPos.Y:0.0} m)");
 
         // 16. Verify F-35B STOVL: short expeditionary runway clearance, internal bay AIM-120D launch, rolling STO launch & sideways port-to-starboard VL landing
         var f35Entry = fd.Embarked[2]; // VMFA-121 Lightning 1 (CAP)
@@ -937,15 +961,76 @@ public static class AirbaseSelfTest
         if (GodotObject.IsInstanceValid(dummyBandit)) dummyBandit.QueueFree();
 
         bool vlStarted = fd.RecoverAircraft(f35Entry);
-        bool startedPortSideways = vlStarted && f35Entry.State == Ships.LhaDeckSlotState.VlPortHoverSlideIn && f35Entry.LocalPos.X < -20f && Mathf.Abs(f35Entry.LocalYawRad) < 0.05f;
-        await WaitGame(tree, 65.0);
-        bool vlLandedAndStowed = f35Entry.State == Ships.LhaDeckSlotState.StowedOnDeck && Mathf.Abs(f35Entry.LocalPos.Y - 21.72f) < 0.15f;
+        bool noTeleportPattern = vlStarted && f35Entry.State is Ships.LhaDeckSlotState.InboundToPattern or Ships.LhaDeckSlotState.FinalApproach;
+        for (int k = 0; k < 35; k++)
+        {
+            await WaitGame(tree, 5.0);
+            if (f35Entry.State == Ships.LhaDeckSlotState.OnSpotReady) break;
+        }
+        bool vlHeldHot = f35Entry.State == Ships.LhaDeckSlotState.OnSpotReady && Mathf.Abs(f35Entry.LocalPos.Y - 21.72f) < 0.15f;
+        bool nozzleReturnedHorizontal = false;
+        if (vlHeldHot)
+        {
+            await WaitGame(tree, 4.0);
+            nozzleReturnedHorizontal = f35Entry.NozzleDeg <= 5f;
+            fd.OrderShutdownOrRepair(f35Entry);
+            for (int k = 0; k < 12; k++)
+            {
+                await WaitGame(tree, 4.0);
+                if (f35Entry.State == Ships.LhaDeckSlotState.StowedOnDeck) break;
+            }
+        }
+        bool vlLandedAndStowed = vlHeldHot && nozzleReturnedHorizontal && f35Entry.State == Ships.LhaDeckSlotState.StowedOnDeck && Mathf.Abs(f35Entry.LocalPos.Y - 21.72f) < 0.15f;
+
+        // Verify ALR Wind-Envelope Wave-Off: under severe stern tailwind & Standard ALR, airborne MV-22B #2 waves off into orbit
+        var osp2 = fd.Embarked[1];
+        World.Wind.Direction = Vector2.Up;
+        World.Wind.Speed = 18f;
+        Weapons.Doctrine.WarfareCommanderState.ForSide(0).AcceptableRiskOverride = false;
+        bool waveOffTriggered = false;
+        if (osp2.State == Ships.LhaDeckSlotState.Airborne)
+        {
+            fd.RecoverAircraft(osp2);
+            for (int k = 0; k < 35; k++)
+            {
+                await WaitGame(tree, 5.0);
+                if (osp2.State == Ships.LhaDeckSlotState.Airborne && fd.LastAlert.Contains("WAVING OFF", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    waveOffTriggered = true;
+                    break;
+                }
+            }
+        }
+        World.Wind.Direction = prevWindDir;
+        World.Wind.Speed = prevWindSpd;
         Engine.TimeScale = prevScale;
 
         Check(f35Launched && bayFired,
             $"F-35B rolling STO tram-line takeoff & internal bay AIM-120D launch succeeded (launched={f35Launched}, bayFired={bayFired})");
-        Check(startedPortSideways && vlLandedAndStowed,
-            $"F-35B sideways port-to-starboard VL landing at stern & stowage succeeded (sideways={startedPortSideways}, final={f35Entry.State}, Y={f35Entry.LocalPos.Y:0.00} m)");
+        Check(noTeleportPattern && vlLandedAndStowed,
+            $"F-35B airborne recovery pattern -> sideways VL hot-spot hold, horizontal nozzle ({f35Entry.NozzleDeg:0}°) & manual stow succeeded (noTeleport={noTeleportPattern}, final={f35Entry.State}, Y={f35Entry.LocalPos.Y:0.00} m)");
+        Check(waveOffTriggered,
+            $"Severe out-of-envelope crosswind triggered automatic ALR wave-off into orbit (alert='{fd.LastAlert}')");
+
+        // 17. Verify PLAN Type 055 Renhai cruiser: 6-section hull, 6x ICWI illuminators, 112 VLS cells, guns/CIWS/HHQ-10/chaff, and 2x dual-hangar helos
+        var cg101 = new Ships.Ship
+        {
+            Name = "CG-101_Renhai_Test",
+            Side = 1,
+            ModelPath = Ships.RenhaiWeaponSuite.ModelPath,
+            HullClassPath = Ships.RenhaiWeaponSuite.HullClassPath,
+            MobilityPath = Ships.RenhaiWeaponSuite.MobilityPath,
+            RadarPath = Ships.RenhaiWeaponSuite.RadarFitPath,
+        };
+        world.AddChild(cg101);
+        var renhaiSuite = Ships.RenhaiWeaponSuite.Attach(cg101, world);
+        await Frames(tree, 2);
+        var chRenhai = Weapons.FireControlChannels.For(cg101);
+        Check(cg101.Damage?.Hull != null && cg101.Damage.Hull.Sections.Length == 6 && chRenhai.EffectiveMaxTerminalIlluminators == 6 && chRenhai.EffectiveMaxActiveUplinks == 16,
+            $"Type 055 Renhai hull & fire control loaded ({cg101.Damage?.Hull?.Sections.Length ?? 0} sections, {chRenhai.EffectiveMaxTerminalIlluminators} ICWI illum, {chRenhai.EffectiveMaxActiveUplinks} uplinks)");
+        int renhaiTotalVls = (renhaiSuite.Hhq9bVls?.Ready ?? 0) + (renhaiSuite.Hhq16Vls?.Ready ?? 0) + (renhaiSuite.Yj18aVls?.ReadyCount ?? 0);
+        Check(renhaiTotalVls == 112 && renhaiSuite.Gun130 != null && renhaiSuite.Type1130Ciws != null && renhaiSuite.Hhq10 != null && renhaiSuite.Type726Chaff != null && renhaiSuite.Helos.Count == 2,
+            $"Type 055 Renhai combat suite wired ({renhaiSuite.Hhq9bVls?.Ready} HHQ-9B + {renhaiSuite.Yj18aVls?.ReadyCount} YJ-18A + {renhaiSuite.Hhq16Vls?.Ready} HHQ-16B = {renhaiTotalVls} VLS, 130mm, CIWS, HHQ-10, 4x Chaff, {renhaiSuite.Helos.Count} helos)");
 
         Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "P";
         Weapons.Doctrine.BdaTracker.ClearAll();

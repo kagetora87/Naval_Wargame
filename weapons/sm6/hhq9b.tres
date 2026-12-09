@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="Sm6Settings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/sm6/Sm6Settings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "HHQ-9B (Long-Range Area Air Defense VLS SAM)"
+ShortName = "HHQ-9B"
+Variant = 0
+ModelPath = "res://assets/weapons/hhq16/hhq16.gltf"
+WarheadFile = "res://weapons/warheads/sm6_warhead.tres"
+SingleStage = true
+BoosterBurnTime = 5.8
+BoosterSepTime = 999.0
+PitchOverAltitude = 65.0
+BoosterAccel = 160.0
+MaxSpeed = 1420.0
+SustainerAccel = 82.0
+MaxG = 36.0
+MaxRange = 200000.0
+MinRange = 2500.0
+MaxAltitude = 30000.0
+SeekerProfile = 1
+EccmGrade = 0.72
+ActiveSeekerRange = 24000.0
+PkAscm = 0.89
+PkAsbm = 0.55
+SalvoInterval = 1.0
+ProximityFuzeRadius = 24.0

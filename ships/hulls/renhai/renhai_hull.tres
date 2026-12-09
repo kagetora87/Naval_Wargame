@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HullClassSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullClassSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 055 Renhai-class CG"
+Sections = PackedStringArray("renhai_1_bow.tres", "renhai_2_fwd_vls.tres", "renhai_3_bridge_mast.tres", "renhai_4_machinery.tres", "renhai_5_aft_vls.tres", "renhai_6_hangar_stern.tres")
+PropulsionSystems = PackedStringArray("GasTurbine_F1", "GasTurbine_F2", "GasTurbine_A1", "GasTurbine_A2", "Shaft_P", "Shaft_S")
+ReserveBuoyancy = 3400.0
+HullHeight = 20.0
+DamageControlTeams = 3
+FireFightRate = 0.028
+BreachRepairRate = 0.055
+SystemRepairTime = 115.0
+PumpRate = 2.0
