@@ -166,6 +166,8 @@ public partial class Ship : Node3D
     private float _cachedAvoidSteerDeg;
     private float _cachedAvoidSpeedFactor = 1f;
     private float _smoothAvoidSpeedFactor = 1f;
+    /// <summary>Current collision-avoidance speed share (1 = not yielding); read-only, for test readouts.</summary>
+    public float AvoidSpeedShare => _smoothAvoidSpeedFactor;
 
     /// <summary>Orders a new heading (deg); the ship turns to it under its handling rules. Needs a mobility file.</summary>
     public void OrderHeading(float deg)

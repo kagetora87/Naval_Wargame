@@ -90,7 +90,8 @@ public partial class OceanTest
         Vector3 U(float h) => Vector3.Up * (c.HullY + h);   // follow the heave, not the sea-level origin
         float YawFrom(Vector3 view) => YawTo(-view);
         void Stats(string at_) => GD.Print($"jetski {at_}: {c.Speed / PlaningSettings.Knot:0.0} kn trim {c.TrimDeg:0.0} deg bank {c.BankDeg:0.0} deg "
-            + $"turn {c.TurnRate:0.0} deg/s air {c.Airborne} skips {c.Reentries} bursts {c.PSpray?.Bursts} fan {c.PSpray?.Fan:0.00} y {c.HullY:0.00}");
+            + $"turn {c.TurnRate:0.0} deg/s air {c.Airborne} skips {c.Reentries} bursts {c.PSpray?.Bursts} fan {c.PSpray?.Fan:0.00} y {c.HullY:0.00} "
+            + $"| ordered {c.TargetSpeed / PlaningSettings.Knot:0.0} top {c.Handling?.TopSpeedNow / PlaningSettings.Knot:0.0} factor {c.SpeedFactor:0.00} avoid {c.AvoidSpeedShare:0.00} sea {World.Conditions.SeaState}");
 
         // model look at rest
         if (Want("a")) await Track($"{tag}_a_rest_bowquarter", () => C() + U(0.6f), YawFrom(-F() * 0.7f + R() * 0.7f), 6f, -17f);
@@ -127,6 +128,7 @@ public partial class OceanTest
             await WaitSeconds(1.0f);
             Stats("carve");
             await Track($"{tag}_f_carve_outside", () => C() + U(0.8f), YawFrom(-R() * 0.9f - F() * 0.4f), 15f, -12f);
+            await Track($"{tag}_f4_carve_astern", () => C() + U(0.8f), YawFrom(F()), 12f, -8f);   // bank reads best from astern
             await Track($"{tag}_f2_carve_high", () => C(), YawFrom(-R() * 0.6f + F() * 0.6f), 30f, -35f);
             await WaitSeconds(1.5f);
             await Track($"{tag}_f3_carve_track_top", () => C(), YawFrom(F()), 90f, -75f);

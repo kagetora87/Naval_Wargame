@@ -67,7 +67,7 @@ public partial class PlaningSettings : Resource
     /// <summary>Distance astern over which the slick spreads, in hull lengths (L). Estimate.</summary>
     [Export] public float SlickSpreadLengths = 10f;
     /// <summary>Seconds the slick stays opaque white (aerated). Estimate.</summary>
-    [Export] public float SlickOpaqueTime = 1.2f;
+    [Export] public float SlickOpaqueTime = 1.5f;
     /// <summary>Seconds until the slick is only faint streaks. Estimate.</summary>
     [Export] public float SlickStreakTime = 8f;
     /// <summary>Seconds until the slick is gone. Estimate.</summary>

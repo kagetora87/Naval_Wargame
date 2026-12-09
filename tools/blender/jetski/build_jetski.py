@@ -415,7 +415,7 @@ for s in (-1, 1):
     f = bm.faces.new(vv if s > 0 else list(reversed(vv)))
     uvs = [(1, 0), (0, 0), (0, 1), (1, 1)] if s > 0 else [(0, 1), (1, 1), (1, 0), (0, 0)]
     # flag reads hoist (green) up from either side; mirror so the hoist is toward the bow on both sides
-    for l, (u, v) in zip(f.loops, ([(0, 0), (1, 0), (1, 1), (0, 1)] if s < 0 else [(1, 0), (0, 0), (0, 1), (1, 1)])):
+    for l, (u, v) in zip(f.loops, ([(1, 1), (0, 1), (0, 0), (1, 0)] if s < 0 else [(1, 0), (0, 0), (0, 1), (1, 1)])):
         l[uvl].uv = (u, v)
 make_obj("Fine_Flags", bm, ["M_Flag"], uv_keep=True)
 

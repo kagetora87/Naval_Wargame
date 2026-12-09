@@ -57,7 +57,7 @@ public partial class PlaningSpray : Node3D
                 InheritVelocityRatio = 0.85f,
                 ScaleMin = 0.07f, ScaleMax = 0.18f,
                 ScaleCurve = Curve(0f, 0.7f, 1f, 1.3f),
-                ColorRamp = AlphaRamp(0.05f, 0.45f, 0.7f),
+                ColorRamp = AlphaRamp(0.05f, 0.45f, 0.42f),
                 AnimOffsetMin = 0f, AnimOffsetMax = 1f,
                 ParticleFlagAlignY = true,
             };
@@ -73,10 +73,10 @@ public partial class PlaningSpray : Node3D
                 InitialVelocityMin = 6.5f, InitialVelocityMax = 8.5f,
                 Gravity = new Vector3(0f, -9.8f, 0f),
                 DampingMin = 0.2f, DampingMax = 0.6f,
-                InheritVelocityRatio = 0.55f,
+                InheritVelocityRatio = 0.85f,
                 ScaleMin = 0.1f, ScaleMax = 0.3f,
                 ScaleCurve = Curve(0f, 0.6f, 0.5f, 1.1f, 1f, 0.9f),
-                ColorRamp = AlphaRamp(0.04f, 0.5f, 0.75f),
+                ColorRamp = AlphaRamp(0.04f, 0.5f, 0.55f),
                 AnimOffsetMin = 0f, AnimOffsetMax = 1f,
                 ParticleFlagAlignY = true,
             };
@@ -97,7 +97,7 @@ public partial class PlaningSpray : Node3D
             InheritVelocityRatio = 0.08f,
             ScaleMin = 0.08f, ScaleMax = 0.22f,
             ScaleCurve = Curve(0f, 0.6f, 1f, 1.4f),
-            ColorRamp = AlphaRamp(0.05f, 0.4f, 0.6f),
+            ColorRamp = AlphaRamp(0.05f, 0.4f, 0.45f),
             AnimOffsetMin = 0f, AnimOffsetMax = 1f,
             ParticleFlagAlignY = true,
         };
@@ -131,7 +131,7 @@ public partial class PlaningSpray : Node3D
             InheritVelocityRatio = 0.3f,
             ScaleMin = 0.08f, ScaleMax = 0.2f,
             ScaleCurve = Curve(0f, 0.6f, 1f, 1.3f),
-            ColorRamp = AlphaRamp(0.03f, 0.45f, 0.8f),
+            ColorRamp = AlphaRamp(0.03f, 0.45f, 0.5f),
             AnimOffsetMin = 0f, AnimOffsetMax = 1f,
             ParticleFlagAlignY = true,
         };
@@ -148,7 +148,7 @@ public partial class PlaningSpray : Node3D
             InheritVelocityRatio = 0.7f,
             ScaleMin = 0.08f, ScaleMax = 0.22f,
             ScaleCurve = Curve(0f, 0.7f, 1f, 1.2f),
-            ColorRamp = AlphaRamp(0.03f, 0.4f, 0.8f),
+            ColorRamp = AlphaRamp(0.03f, 0.4f, 0.6f),
             AnimOffsetMin = 0f, AnimOffsetMax = 1f,
             ParticleFlagAlignY = true,
         };
@@ -278,7 +278,7 @@ public partial class PlaningSpray : Node3D
         Stamps.Add(new FoamStamp
         {
             P = (Craft.GlobalPosition + f * L * 0.1f) with { Y = 0f }, Forward = f, T = Craft.Time,
-            Length = L * 1.2f, Width = B * 2.5f, Strength = 0.6f + 0.3f * I,
+            Length = L * 1.2f, Width = B * 2.0f, Strength = 0.35f + 0.25f * I,
         });
     }
 

@@ -117,9 +117,9 @@ public partial class WakeSystem
             foreach (FoamStamp st in c.PSpray.Stamps)
             {
                 float age = now - st.T;
-                float k = st.Strength * Mathf.Exp(-age / 3.5f) * Mathf.SmoothStep(0f, 0.25f, age);
+                float k = st.Strength * Mathf.Exp(-age / 2.5f) * Mathf.SmoothStep(0f, 0.25f, age);
                 Vector3 sSide = st.Forward.Cross(Vector3.Up).Normalized();
-                Blob(im, st.P, st.Forward * (st.Length * 0.5f), sSide * (st.Width * 0.5f * (1f + age * 0.08f)), new Color(k, k * 0.5f, 0f));
+                Blob(im, st.P, st.Forward * (st.Length * 0.5f), sSide * (st.Width * 0.5f * (1f + age * 0.08f)), new Color(k, k * 0.3f, 0f));
             }
         }
     }

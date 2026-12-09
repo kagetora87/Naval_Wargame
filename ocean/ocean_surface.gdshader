@@ -243,7 +243,7 @@ void fragment() {
 	foam = max(foam, smoothstep(thr, thr + 0.25, lace) * clamp(wake_r * 2.5, 0.0, 1.0));
 	foam = max(foam, smoothstep(0.2, 0.7, churn * (0.55 + pattern))); // churned centre of the wake
 	// Fine wake foam: streaky metre-scale grain; aerated (G) white is near-opaque, aged R thins into streaks.
-	float fr = srgb_to_lin(fwake.r) * wake_foam_amount;
+	float fr = fwake.r * wake_foam_amount;   // authored linear, like the main wake's R (the sRGB decode crushed mid-age slick to nothing)
 	if (fr + fchurn > 0.001) {
 		float fgrain = texture(foam_pattern, xz / 1.9 + n.xz * 0.05).r * 0.6 + texture(foam_pattern, xz / 0.71).r * 0.4;
 		float fthr = 1.0 - fr * 0.9;
