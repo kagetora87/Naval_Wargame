@@ -733,8 +733,15 @@ public partial class ShipFire : Node3D
     public override void _EnterTree() { if (!_active.Contains(this)) _active.Add(this); }
     public override void _ExitTree() => _active.Remove(this);
 
+    /// <summary>FX_PROFILE=1: main-thread ms of each step of the last fire's setup (the repeat-blast 68 ms "ignite", b32).</summary>
+    public static string ProfLog = "";
+    private static readonly bool Profile = System.Environment.GetEnvironmentVariable("FX_PROFILE") == "1";
+
     public override void _Ready()
     {
+        var psw = System.Diagnostics.Stopwatch.StartNew();
+        ProfLog = "";
+        void M(string step) { if (Profile) { ProfLog += $" {step} {psw.Elapsed.TotalMilliseconds:0.0}"; psw.Restart(); } }
         // Cap secondary smoke budgets when a ship already has multiple active fires (multi-missile salvos)
         int sameShip = 0;
         if (Ship != null)
@@ -762,7 +769,9 @@ public partial class ShipFire : Node3D
             Draw = Fx.Fx.Draw.Fireball, Heat = 9f, HeatBias = 0.12f, SoftDistance = Hole != null ? 0.3f : 2f,
             VisibleRadius = 40f * ks, FixedFps = 24,
         }, "Flames");
+        M("flames make");
         AddChild(_flames);
+        M("flames add");
         if (Hole != null) _flames.Position = new Vector3(0f, 0.6f * Hole.R, -0.25f * Hole.R);   // inside, under the upper lip: the lip hides their base and they never hang below the lower lip
         _column = Fx.Fx.Make(new Fx.Fx.Spec
         {
@@ -777,7 +786,9 @@ public partial class ShipFire : Node3D
             Emission = Hole != null ? 0.6f * Mathf.Clamp(k * 1.5f, 0.2f, 1f) : 1.6f, EmissionDecay = Hole != null ? 0.3f : 1.5f, EmissionCore = 0.9f, EmissionColor = new Color(1f, 0.35f, 0.08f),
             Roundness = 0.2f, Translucency = 0.12f, Density = 1.25f, VisibleRadius = 450f * ks, SoftDistance = Hole != null ? 0.4f : 3f * ks, MinAngle = 0.003f, FixedFps = 20,
         }, "SmokeColumn");
+        M("column make");
         AddChild(_column);
+        M("column add");
         _low = Fx.Fx.Make(new Fx.Fx.Spec
         {
             // small fires: enough puffs to overlap on a ship under way (10 gave separate dark blobs along the hull)
@@ -790,12 +801,16 @@ public partial class ShipFire : Node3D
             SoftDistance = Hole != null ? 0.3f : 2f, VisibleRadius = 80f * ks, FixedFps = 24,
         }, "SmokeLow");
         AddChild(_low);
+        M("low");
         foreach (var e in new[] { _flames, _column, _low }) e.Emitting = true;
+        M("emit");
         if (k >= 0.5f) _sfx = Sfx.Play(this, Sfx.ShipFire, Vector3.Up * 3f, attach: true, fadeIn: 2.5f);
+        M("sfx");
         // with a hole the warm light is inside it (Damage.ImpactHole); outside, a weaker one lights the smoke base
         _light = new Fx.Fx.FlashLight { LightColor = new Color(1f, 0.55f, 0.22f), OmniRange = 32f * ks, Peak = 6f, Steady = Hole != null ? 2.5f : 4f, Decay = 2f, Flicker = 0.5f, Life = Duration, ShadowEnabled = false };
         AddChild(_light);
         _light.Position = Hole != null ? new Vector3(0, 1.5f * Hole.R, 1.2f * Hole.R + 1f) : Vector3.Up * 3f;
+        M("light");
     }
 
     private readonly float _ph = GD.Randf() * Mathf.Tau;

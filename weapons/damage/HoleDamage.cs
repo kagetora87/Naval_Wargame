@@ -19,7 +19,7 @@ public static class HoleDamage
         var hole = ImpactHole.Make(ship, entry, dir, spec, ship.Metal);
         Mark($"hole[{hole.ProfLog}]");
         if (spec.Fire > 0f) hole.Ignite(spec.Fire, spec.FireDuration);
-        Mark("ignite");
+        Mark($"ignite[{ShipFire.ProfLog}]");
         ImpactHole vent = null;
         if (spec.Vent)
         {
