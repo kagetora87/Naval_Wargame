@@ -50,11 +50,11 @@ public partial class KeelBreakSettings : Resource
     /// <summary>Sag angle of each half right after the slam (deg).</summary>
     [Export(PropertyHint.Range, "0,10,0.1")] public float FirstSagDeg = 3f;
     /// <summary>Sag angle of each half once flooded (deg).</summary>
-    [Export(PropertyHint.Range, "0,25,0.1")] public float LateSagDeg = 10f;
+    [Export(PropertyHint.Range, "0,25,0.1")] public float LateSagDeg = 8f;
     /// <summary>Seconds from the slam to the full late sag (ease-in).</summary>
     [Export(PropertyHint.Range, "1,180,1")] public float LateSagTime = 35f;
     /// <summary>Final depth of the break below its waterline (m): about the main deck going awash.</summary>
-    [Export(PropertyHint.Range, "0,15,0.1")] public float SettleDepth = 5.5f;
+    [Export(PropertyHint.Range, "0,15,0.1")] public float SettleDepth = 8.5f;
     /// <summary>Hulls longer than this only lift, hog and whip: the late sag and settle fade out up to 1.4 times this
     /// length (m). A 260 m LHA barely creases from one hit.</summary>
     [Export(PropertyHint.Range, "80,400,5")] public float BreakMaxLength = 200f;
@@ -63,7 +63,7 @@ public partial class KeelBreakSettings : Resource
     /// <summary>Yaw of each half after the slam, so the V is not a clean hinge (deg).</summary>
     [Export(PropertyHint.Range, "0,5,0.1")] public float YawDeg = 1.5f;
     /// <summary>How much the two halves differ in angle (0-1).</summary>
-    [Export(PropertyHint.Range, "0,1,0.05")] public float Asymmetry = 0.25f;
+    [Export(PropertyHint.Range, "0,1,0.05")] public float Asymmetry = 0.3f;
     /// <summary>Length of the bend zone at the break (m): short, so it reads as a kink, not rubber. Also the spacing of
     /// the keel stations the meshes are skinned to (a change applies to the next ship prepared).</summary>
     [Export(PropertyHint.Range, "0.5,20,0.5")] public float BlendLength = 5f;

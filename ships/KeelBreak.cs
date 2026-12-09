@@ -67,13 +67,13 @@ public partial class KeelBreak : Node
         kb._hitLocal = ship.Visual.ToLocal(hitWorld);
         kb._hz = Mathf.Clamp(kb._hitLocal.Z, -0.3f * ship.Length, 0.3f * ship.Length);
         kb._active = true;
-        kb.Tears();
         float lo = 0, hi = 0;
         kb.Scan(kb._vis, false, ref lo, ref hi);
         kb.SkinSome(1e9);   // whatever the prewarm has not done yet (all of it for a mine): one long frame under the blast
         kb.PrepMs = sw.Elapsed.TotalMilliseconds;
         GD.Print($"KeelBreak: {ship.Name} L={ship.Length:0} break z={kb._hz:0.0} keel {kb._keelY:0.0} deck {kb._deckY:0.0}; "
             + $"{kb._skinned.Count} skinned meshes ({kb.PrepVerts} verts, {kb._nSt} stations), {kb._follow.Count} followers; hit frame {kb.PrepMs:0.0} ms");
+        kb.Tears();
         if (water) kb.Water();
         return kb;
     }
@@ -84,7 +84,7 @@ public partial class KeelBreak : Node
     {
         _rng.Randomize();
         _halfL = _ship.Length * 0.5f;
-        _asym = _rng.RandfRange(-1f, 1f);
+        _asym = (_rng.Randf() < 0.5f ? -1f : 1f) * _rng.RandfRange(0.6f, 1f);
         _rollSign = _rng.Randf() < 0.5f ? -1f : 1f;
         _yawSign = _rng.Randf() < 0.5f ? -1f : 1f;
         _sp = Mathf.Max(KeelBreakSettings.Shared.BlendLength, 0.5f);
@@ -105,6 +105,13 @@ public partial class KeelBreak : Node
             if (c is Skeleton3D sk0 && sk0.Name == "KeelSkel") continue;
             ulong id = c.GetInstanceId();
             bool fresh = _seen.Add(id);
+            if (c is Node3D cn && c.GetType() != typeof(Node3D) && c is not VisualInstance3D && c is not Skeleton3D
+                && c.GetChildCount() > 0 && SmallAlongHull(cn))
+            {
+                // a small add-on of its own type (impact hole, fire, crew figure): it rides its half as a whole
+                if (fresh) AddFollow(cn);
+                continue;
+            }
             if (c.GetType() == typeof(MeshInstance3D) && c is MeshInstance3D mi && mi.Skin == null && mi.Mesh != null
                 && (mi.Mesh is not ArrayMesh bam || bam.GetBlendShapeCount() == 0))
             {
@@ -132,6 +139,24 @@ public partial class KeelBreak : Node
             else if (c is Node3D || c.GetType() == typeof(Node))
                 Scan(c, first, ref lo, ref hi);
         }
+    }
+
+    /// <summary>True when every visual under n spans less than two station gaps along the hull.</summary>
+    private bool SmallAlongHull(Node3D n)
+    {
+        float lo = float.MaxValue, hi = float.MinValue;
+        void Walk(Node x)
+        {
+            if (x is VisualInstance3D v)
+            {
+                Aabb a = VisAabb(v);
+                lo = Mathf.Min(lo, a.Position.Z);
+                hi = Mathf.Max(hi, a.End.Z);
+            }
+            foreach (Node c in x.GetChildren()) Walk(c);
+        }
+        Walk(n);
+        return hi < lo || hi - lo < 2f * _sp;
     }
 
     private Aabb VisAabb(VisualInstance3D v)
@@ -359,15 +384,25 @@ public partial class KeelBreak : Node
     private void Tears()
     {
         var s = KeelBreakSettings.Shared;
-        if (!s.Tears || DisplayServer.GetName() == "headless") return;
+        if (!s.Tears || DisplayServer.GetName() == "headless" || _ship.GetParent() == null) return;
+        // the hole is built from the hull's rest shape and parented to the hull mesh, so it can be made after the
+        // hull has moved and rides its half from then on: one side per frame, as the plating fails at the peak
+        float tPeak = s.TimeToPeak + s.Hang * 0.5f;
+        F.After(_ship.GetParent(), tPeak, () => { if (IsInstanceValid(_ship)) Tear(1f); });
+        F.After(_ship.GetParent(), tPeak + 0.25f, () => { if (IsInstanceValid(_ship)) Tear(-1f); });
+    }
+
+    private void Tear(float sg)
+    {
+        var s = KeelBreakSettings.Shared;
+        // ray in the hull's rest frame: the visual transform without the bend
         Transform3D g = _vis.GlobalTransform;
         float y = Mathf.Lerp(0f, _deckY, 0.35f);
-        foreach (float sg in new[] { -1f, 1f })
         {
             Vector3 outside = g * new Vector3(sg * (_ship.Beam * 0.5f + 25f), y, _hz + _rng.RandfRange(-1f, 1f));
             Vector3 inward = g.Basis * new Vector3(-sg, 0f, 0f);
             var hit = Weapons.Damage.HullProbe.Ray(_ship, outside, inward, 60f);
-            if (!hit.Ok) continue;
+            if (!hit.Ok) return;
             float d = s.TearWidth * Mathf.Sqrt(_ship.Length / s.RefLength) * Mathf.Max(_strength, 0.3f);
             var spec = new Weapons.Damage.HoleSpec
             {
@@ -379,6 +414,9 @@ public partial class KeelBreak : Node
             // long axis of the hole follows the flight direction: a steep upward "flight" stands the tear up the side
             Vector3 dir = (inward * 0.35f + Vector3.Up).Normalized();
             Weapons.Damage.HoleDamage.Apply(_ship, hit, dir, spec);
+            float lo = 0, hi = 0;
+            Scan(_vis, false, ref lo, ref hi);   // pick the new hole up now, not at the next rescan
+            Apply(PoseAt(_t));
         }
     }
 
@@ -418,12 +456,12 @@ public partial class KeelBreak : Node
                 Vector3 at = Beside(hz, sg, peak * 0.55f, 0.3f);
                 F.Burst(world, new F.Spec
                 {
-                    Amount = Mathf.Clamp(Mathf.RoundToInt(span * 3f), 40, 160), LifeMin = 0.7f, LifeMax = 1.2f, EmitSphere = false,
-                    EmitBox = new Vector3(0.2f, peak * 0.45f, span * 0.5f), Direction = new Vector3(sg * 0.5f, -1f, 0f).Normalized(), Spread = 10f,
-                    SpeedMin = 0.5f, SpeedMax = 1.8f, Tau = 3f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 2.2f, SizeEnd = 3.2f, SizeRand = 0.3f,
-                    GrowthPow = 1f, FadeIn = 0.05f, FadeOut = 0.3f, Opacity = 0.9f, ColorStart = new Color(0.96f, 0.97f, 0.98f),
-                    ColorEnd = new Color(0.94f, 0.96f, 0.97f), AlignVelocity = true, Stretch = 0.22f, Draw = F.Draw.Water, WaterFrames = F.WaterFrames.Jet,
-                    Erode = 0.55f, Edge = 0.25f, Solid = 0.7f, Roundness = 0.25f, Translucency = 0.75f, SoftDistance = 0.6f, MinAngle = 0.0012f, Spin = 0f,
+                    Amount = Mathf.Clamp(Mathf.RoundToInt(span * 6f), 80, 300), LifeMin = 0.6f, LifeMax = 1.0f, EmitSphere = false,
+                    EmitBox = new Vector3(0.2f, peak * 0.45f, span * 0.5f), Direction = new Vector3(sg * 0.35f, -1f, 0f).Normalized(), Spread = 6f,
+                    SpeedMin = 0.4f, SpeedMax = 1.2f, Tau = 3f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 3.5f, SizeEnd = 4.5f, SizeRand = 0.25f,
+                    GrowthPow = 1f, FadeIn = 0.08f, FadeOut = 0.35f, Opacity = 0.55f, ColorStart = new Color(0.96f, 0.97f, 0.98f),
+                    ColorEnd = new Color(0.94f, 0.96f, 0.97f), AlignVelocity = true, Stretch = 0.1f, Draw = F.Draw.Water, WaterFrames = F.WaterFrames.Jet,
+                    Erode = 0.5f, Edge = 0.35f, Solid = 0.4f, Roundness = 0.25f, Translucency = 0.75f, SoftDistance = 0.6f, MinAngle = 0.0012f, Spin = 0f,
                     FloorY = -0.2f, VisibleRadius = span + 100f, EmitTime = 1.4f, FixedFps = 60,
                 }, at, yawB, "KeelShed");
                 for (int i = -1; i <= 1; i++)
@@ -436,7 +474,9 @@ public partial class KeelBreak : Node
             foreach (float zz in new[] { -_halfL * 0.85f, _halfL * 0.85f })
                 foreach (float sg in new[] { -1f, 1f })
                 {
-                    F.Burst(world, SlamSpec(9f, 6f, 16, sg), Beside(zz, sg, 0.3f), yawB, "KeelSlap");
+                    var slap = SlamSpec(5f, 6f, 14, sg);
+                    slap.Direction = new Vector3(sg * 0.9f, 0.45f, 0f).Normalized();
+                    F.Burst(world, slap, Beside(zz, sg, 0.2f, 3f), yawB, "KeelSlap");
                     Weapons.Fx.SeaFoam.At(world, Beside(zz, sg, 0f, 2f), 8f, 20f, 0.8f, 0.6f, 0.5f);
                 }
         });
@@ -447,11 +487,16 @@ public partial class KeelBreak : Node
             {
                 F.Burst(world, SlamSpec(s.SlamHeight * _strength, span * 0.5f, Mathf.Clamp(Mathf.RoundToInt(span * 2.5f), 30, 120), sg),
                     Beside(hz, sg, 0.5f, 0.5f), yawB, "KeelSlam");
-                for (int i = -2; i <= 2; i++)
+                F.Burst(world, new F.Spec
                 {
-                    Vector3 lean = yawB * new Vector3(sg * 0.5f, 0f, 0f);
-                    BlastFx.Billow(world, Beside(hz + i * span * 0.22f, sg, 0f, 3f), s.SlamHeight * 0.35f * _strength, 9f, lean, 0.7f, 5, 3.5f, g: 6f);
-                }
+                    Amount = Mathf.Clamp(Mathf.RoundToInt(span * 0.3f), 6, 16), LifeMin = 3f, LifeMax = 4.5f, EmitSphere = false,
+                    EmitBox = new Vector3(2f, 1f, span * 0.5f), Direction = new Vector3(sg, 0.35f, 0f).Normalized(), Spread = 15f,
+                    SpeedMin = 4f, SpeedMax = 9f, Tau = 1.2f, Gravity = new Vector3(0, -0.6f, 0), Wind = F.WindVelocity(0.5f),
+                    SizeStart = 10f, SizeEnd = 20f, SizeRand = 0.3f, GrowthPow = 1.4f, FadeIn = 0.1f, FadeOut = 0.6f, Opacity = 0.35f,
+                    ColorStart = new Color(0.93f, 0.95f, 0.96f), ColorEnd = new Color(0.9f, 0.93f, 0.95f), Draw = F.Draw.Water,
+                    WaterFrames = F.WaterFrames.Mist, Erode = 0.35f, Edge = 0.45f, Solid = 0.15f, Roundness = 0.7f, Translucency = 0.85f,
+                    SoftDistance = 3f, MinAngle = 0.0018f, VisibleRadius = span + 150f, EmitTime = 0.4f, FixedFps = 30,
+                }, Beside(hz, sg, 3f, 5f), yawB, "KeelSlamMist2");
                 for (int i = -1; i <= 1; i++)
                     Weapons.Fx.SeaFoam.At(world, Beside(hz + i * span * 0.35f, sg, 0f, 8f), span * 0.3f, 45f, 0.95f, 0.8f, 1.5f);
             }
@@ -461,26 +506,38 @@ public partial class KeelBreak : Node
         {
             if (!IsInstanceValid(_ship)) return;
             Vector3 mid = (_ship.GlobalTransform * new Vector3(0f, 0f, hz)) with { Y = 0f };
-            Weapons.Fx.SeaFoam.At(world, mid, s.BoilRadius, s.BoilTime, 1f, 0.95f, 1.5f);
-            Vector3 gap = _vis.GlobalTransform * new Vector3(0f, _deckY, hz);
-            F.Burst(world, new F.Spec
+            Weapons.Fx.SeaFoam.At(world, mid, s.BoilRadius, s.BoilTime * 1.5f, 1f, 0.95f, 1.5f);
+            // grey plume from the gap: one burst every 6 s (a burst cannot outlast its particles' life)
+            int puffs = Mathf.Max(1, Mathf.CeilToInt(s.BoilTime * 0.8f / 6f));
+            for (int i = 0; i < puffs; i++)
             {
-                Amount = Mathf.Clamp(Mathf.RoundToInt(s.BoilTime * 1.5f), 20, 120), LifeMin = 8f, LifeMax = 12f, EmitBox = new Vector3(_ship.Beam * 0.35f, 0.5f, 3f),
-                Direction = Vector3.Up, Spread = 12f, SpeedMin = 2.5f, SpeedMax = 5f, Tau = 2.5f, RiseStart = 1.6f, RiseEnd = 0.4f,
-                Wind = F.WindVelocity(0.9f), Swirl = 0.6f, SizeStart = 6f, SizeEnd = 22f, SizeRand = 0.3f, GrowthPow = 1.4f, FadeIn = 0.12f,
-                FadeOut = 0.5f, Opacity = 0.7f, ColorStart = new Color(0.55f, 0.55f, 0.54f), ColorEnd = new Color(0.7f, 0.7f, 0.69f),
-                Roundness = 0.5f, Translucency = 0.5f, Density = 1.1f, SoftDistance = 3f, MinAngle = 0.002f, Spin = 0.1f,
-                VisibleRadius = 300f, EmitTime = s.BoilTime * 0.8f, FixedFps = 30, AlwaysProcess = true,
-            }, gap, default, "KeelVent");
-            int pulses = Mathf.Clamp(Mathf.RoundToInt(s.BoilTime * 0.7f / 1.5f), 0, 40);
+                float fade = 1f - (float)i / puffs * 0.6f;
+                F.After(world, i * 6f, () =>
+                {
+                    if (!IsInstanceValid(_ship) || !IsInstanceValid(_vis)) return;
+                    Vector3 gap = _vis.GlobalTransform * (D(PoseAt(_t), 0.5f) * new Vector3(0f, _deckY, hz));
+                    F.Burst(world, new F.Spec
+                    {
+                        Amount = 14, LifeMin = 8f, LifeMax = 12f, EmitBox = new Vector3(_ship.Beam * 0.3f, 0.5f, 2.5f),
+                        Direction = Vector3.Up, Spread = 12f, SpeedMin = 2.5f, SpeedMax = 5f, Tau = 2.5f, RiseStart = 1.6f, RiseEnd = 0.4f,
+                        Wind = F.WindVelocity(0.9f), Swirl = 0.6f, SizeStart = 7f, SizeEnd = 24f, SizeRand = 0.3f, GrowthPow = 1.4f, FadeIn = 0.12f,
+                        FadeOut = 0.5f, Opacity = 0.6f * fade, ColorStart = new Color(0.55f, 0.55f, 0.54f), ColorEnd = new Color(0.7f, 0.7f, 0.69f),
+                        Roundness = 0.55f, Translucency = 0.5f, Density = 1f, SoftDistance = 3f, MinAngle = 0.002f, Spin = 0.1f,
+                        VisibleRadius = 300f, EmitTime = 6f, FixedFps = 30,
+                    }, gap, default, "KeelVent");
+                });
+            }
+            // upwellings: low, soft, scattered bursts of churned water on both sides, never one ball in one place
+            int pulses = Mathf.Clamp(Mathf.RoundToInt(s.BoilTime * 0.8f / 0.8f), 0, 80);
             for (int i = 0; i < pulses; i++)
             {
-                float sg = (i & 1) == 0 ? 1f : -1f;
-                float dz = _rng.RandfRange(-6f, 6f);
-                F.After(world, i * 1.5f + _rng.RandfRange(0f, 0.5f), () =>
+                float sg = _rng.Randf() < 0.5f ? 1f : -1f;
+                float dz = _rng.RandfRange(-12f, 12f);
+                float o = _rng.RandfRange(1f, 9f);
+                F.After(world, i * 0.8f + _rng.RandfRange(0f, 0.6f), () =>
                 {
                     if (!IsInstanceValid(_ship)) return;
-                    BlastFx.Billow(world, Beside(hz + dz, sg, 0f, 1f), 5f + _rng.RandfRange(0f, 3f), 9f, default, 0.8f, 5, 3.5f);
+                    BlastFx.Billow(world, Beside(hz + dz, sg, 0f, o), 1.5f + _rng.RandfRange(0f, 1.5f), 4.5f, default, 0.45f, 3, 2.2f);
                 });
             }
             // the deck goes awash from both edges: foam spreads along the sunken span as the V deepens,

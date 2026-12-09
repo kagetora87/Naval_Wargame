@@ -149,6 +149,30 @@ public partial class OceanTest
                 BlastFx.Underwater(this, c + side * 3f, UnderwaterBlastKind.Shallow);
                 Sfx.Play(this, Sfx.TorpedoDetonation, c with { Y = 0.5f });
             }
+            if (System.Environment.GetEnvironmentVariable("KEEL_FPS") == "1")
+            {
+                // frame times (real, not game) before and after the hit, from the RTS view, no screenshots
+                _rig.SetView(c, YawTo(side - f * 0.4f), 550f, -35f);
+                var ft = new System.Collections.Generic.List<double>();
+                ulong last = Time.GetTicksUsec();
+                void Tick() { ulong now = Time.GetTicksUsec(); ft.Add((now - last) / 1000.0); last = now; }
+                async Task Span(string name, float secs)
+                {
+                    ft.Clear();
+                    float te = _gameT + secs;
+                    while (_gameT < te) { await WaitFrames(1); Tick(); }
+                    ft.Sort();
+                    double avg = 0; foreach (double x in ft) avg += x; avg /= Math.Max(ft.Count, 1);
+                    GD.Print($"keel-fps {name}: frames {ft.Count} avg {avg:0.0} ms p95 {ft[(int)(ft.Count * 0.95)]:0.0} ms worst {ft[^1]:0.0} ms");
+                }
+                await Span("before", 3f);
+                var kf = KeelBreak.Start(tg, c + Vector3.Down * 8f, 1f);
+                GD.Print($"keel-fps hit frame prep {kf?.PrepMs:0.0} ms");
+                await Span("0-3s", 3f);
+                await Span("3-10s", 7f);
+                await Span("10-20s", 10f);
+                return;
+            }
             var kb = KeelBreak.Start(tg, c + Vector3.Down * 8f, 1f);
             GD.Print($"keel prep {kb?.PrepMs:0.0} ms, {kb?.PrepVerts} verts");
             float t0 = _gameT;
@@ -158,6 +182,7 @@ public partial class OceanTest
                 await UntilGame(t0 + st);
                 if (want("q")) await NsmShot($"{tag}_keel_T{st:0.00}_quarter", c + Vector3.Up * 6f, qYaw, 230f, -6f);
                 if (want("p")) await NsmShot($"{tag}_keel_T{st:0.00}_profile", c + Vector3.Up * 4f, pYaw, 300f, -1.5f);
+                if (want("r") && (st == 0.6f || st == 6f)) await NsmShot($"{tag}_keel_T{st:0.00}_rts", c, YawTo(side - f * 0.4f), 550f, -35f);
             }
             foreach (float st in new[] { 20f, 45f })
             {
