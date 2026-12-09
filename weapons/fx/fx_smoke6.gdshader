@@ -87,7 +87,7 @@ void fragment() {
 	float near = smoothstep(near_fade * 0.5, near_fade * 2.0, -VERTEX.z);
 	float far_k = mix(1.0, far_boost, smoothstep(far_start, far_end, -VERTEX.z));
 	// crisper billow edges: the sim's soft density falloff read as fur balls (b18 critic)
-	float body = smoothstep(0.04, 0.55, a.a);
+	float body = smoothstep(0.02, 0.45, a.a);   // fuller edges so neighbouring puffs join (b20: gaps)
 	ALPHA = clamp(body * COLOR.a * density * far_k, 0.0, 1.0) * soft * near;
 }
 

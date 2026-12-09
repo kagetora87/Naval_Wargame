@@ -155,8 +155,8 @@ public static partial class Fx
         proc.SetShaderParameter("entrain", s.Entrain);
         // the simulated puff grows inside its frame (about 0.4 -> 0.8 of the card), so the card starts near full size;
         // b16 at 1.15/1.35 drew it ~1.7x the old smoke
-        proc.SetShaderParameter("size_start", UseSixWay(s) ? s.SizeEnd * 0.75f : s.SizeStart);
-        proc.SetShaderParameter("size_end", UseSixWay(s) ? s.SizeEnd * 0.95f : s.SizeEnd);
+        proc.SetShaderParameter("size_start", UseSixWay(s) ? s.SizeEnd * 0.85f : s.SizeStart);
+        proc.SetShaderParameter("size_end", UseSixWay(s) ? s.SizeEnd * 1.1f : s.SizeEnd);
         proc.SetShaderParameter("size_rand", s.SizeRand);
         proc.SetShaderParameter("growth_pow", s.GrowthPow);
         proc.SetShaderParameter("fade_in", s.FadeIn);

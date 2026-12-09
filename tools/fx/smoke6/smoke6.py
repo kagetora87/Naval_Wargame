@@ -176,7 +176,9 @@ nt.links.new(dsum.outputs[0], dmul.inputs[0])
 nt.links.new(dmul.outputs[0], vol.inputs["Density"])
 nt.links.new(flame.outputs["Fac"], emul.inputs[0])
 nt.links.new(emul.outputs[0], vol.inputs["Emission Strength"])
-vol.inputs["Color"].default_value = (1, 1, 1, 1)
+# dark soot absorbs most light: white scattering (cloud-like) spread the sun all through the puff, so in b20 every
+# side was lit about the same (right 0.28, top 0.36, front 0.36, back 0.53 mean) and the smoke read flat and unlit
+vol.inputs["Color"].default_value = (0.35, 0.35, 0.35, 1)
 vol.inputs["Absorption Color"].default_value = (0, 0, 0, 1)
 vol.inputs["Anisotropy"].default_value = 0.25          # a little forward scatter: bright rims with the sun behind
 vol.inputs["Emission Color"].default_value = (1, 1, 1, 1)
