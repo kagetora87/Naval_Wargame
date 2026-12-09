@@ -94,7 +94,10 @@ void fragment() {
 	// crisper billow edges: the sim's soft density falloff read as fur balls (b18 critic)
 	// the simulated smoke thins as it spreads (late frames); keep the column dense as the old smoke is (b21 T7 see-through)
 	float late = mix(1.0, 1.3, smoothstep(0.3, 0.8, t));
-	ALPHA = clamp(body * COLOR.a * density * far_k * late, 0.0, 1.0) * soft * near;
+	// soft card border: any smoke reaching the frame edge fades out instead of cutting a straight line (b24)
+	vec2 bd = min(UV, 1.0 - UV);
+	float border = smoothstep(0.0, 0.1, min(bd.x, bd.y));
+	ALPHA = clamp(body * COLOR.a * density * far_k * late, 0.0, 1.0) * soft * near * border;
 }
 
 void light() {

@@ -299,7 +299,10 @@ PASSES = {"a": ("right", "top", "front"), "b": ("left", "bottom", "back"), "emit
 
 # ease: more frames early where the burst changes fastest
 u = np.linspace(0, 1, FPV)
-sim_frames = np.round(4 + (SIM_END - 8) * u ** 1.35).astype(int)
+# frames 4..64 of 100: past ~65 the burst has spread into a thin haze that overflows any framing tight enough for
+# the early puff (b24: late frames cut off at the card edge); the game's own particle growth covers later spread
+SIM_LAST = 64
+sim_frames = np.round(4 + (SIM_LAST - 4) * u ** 1.35).astype(int)
 
 
 def render_pass(which, frames=None, res=None):
@@ -339,7 +342,7 @@ amax = alpha.max(0)
 # still only ~40% of the card wide), then bounds from the 1st-99th percentile of the body
 pad = np.pad(amax, 1, mode="edge")
 amax = sum(pad[dy:dy + 64, dx:dx + 64] for dy in range(3) for dx in range(3)) / 9.0
-mask = amax > 0.3
+mask = amax > 0.2
 ys, xs = np.nonzero(mask)
 if len(xs):
     xs = np.clip(xs, *np.percentile(xs, [1, 99]).astype(int))
