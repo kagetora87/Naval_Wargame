@@ -182,7 +182,7 @@ nt.links.new(emul.outputs[0], vol.inputs["Emission Strength"])
 # side was lit about the same (right 0.28, top 0.36, front 0.36, back 0.53 mean) and the smoke read flat and unlit
 vol.inputs["Color"].default_value = (0.35, 0.35, 0.35, 1)
 vol.inputs["Absorption Color"].default_value = (0, 0, 0, 1)
-vol.inputs["Anisotropy"].default_value = 0.25          # a little forward scatter: bright rims with the sun behind
+vol.inputs["Anisotropy"].default_value = 0.0           # b21 at 0.25: lit from behind came out 2x brighter than lit from the front, so smoke with the sun behind the camera read dark
 vol.inputs["Emission Color"].default_value = (1, 1, 1, 1)
 vol.inputs["Blackbody Intensity"].default_value = 0.0
 nt.links.new(vol.outputs["Volume"], outn.inputs["Volume"])
@@ -387,7 +387,7 @@ for a, b, e in zip(A, B, E):
     alpha = a[..., 3]
     un = lambda c: c / np.maximum(alpha, 0.15)          # straight (un-premultiplied) light; floor so faint wisps don't blow up
     fa.append(np.dstack([un(a[..., 0]) / lit_max, un(a[..., 1]) / lit_max, un(a[..., 2]) / lit_max, alpha]))
-    glow = np.clip(un(e[..., :3].max(-1)) / emit_max, 0, 1) ** 2   # squared: only the hottest flame reads as glow (b17: whole puffs orange)
+    glow = np.clip(e[..., :3].max(-1) / np.maximum(alpha, 0.6) / emit_max, 0, 1) ** 2   # floor 0.6: dividing thin rims by their alpha lit them as cream halos (b21); squared: only the hottest flame glows
     fb.append(np.dstack([un(b[..., 0]) / lit_max, un(b[..., 1]) / lit_max, un(b[..., 2]) / lit_max, glow]))
 
 os.makedirs(OUT, exist_ok=True)
