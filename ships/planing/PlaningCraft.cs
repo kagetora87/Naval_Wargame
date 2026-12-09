@@ -140,10 +140,10 @@ public partial class PlaningCraft : Ship
             _waterHist.Enqueue((Time, target));
             while (_waterHist.Count > 2 && Time - _waterHist.Peek().t > 0.25f) _waterHist.Dequeue();
             float wVel = SlopeOf(_waterHist);
-            float support = Mathf.Clamp(9.81f - s.WaterStiffness * gap - s.WaterDamping * (_vy - wVel), 0f, 9.81f * 4f);
+            float support = Mathf.Clamp(9.81f - s.WaterStiffness * gap - s.WaterDamping * (_vy - wVel), gap < 0.3f ? -s.CrestHold : 0f, 9.81f * 4f);
             _vy += (support - 9.81f) * dt;
             _y += _vy * dt;
-            Airborne = gap > s.AirborneGap && support <= 0f;
+            Airborne = gap > 0.3f || (gap > s.AirborneGap && support <= -s.CrestHold + 0.01f);
             if (Airborne) AirTime = wasAir ? AirTime + dt : dt;
             if (wasAir && !Airborne && _vy < -s.ReentrySpeed && Speed > 7f)
             {

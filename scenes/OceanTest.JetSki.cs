@@ -106,13 +106,13 @@ public partial class OceanTest
         if (Want("b")) await Track($"{tag}_b2_hump_astern", () => C() - F() * 2f + U(0.5f), YawFrom(F() * 0.9f + R() * 0.4f), 14f, -14f);
         // planing
         c.OrderSpeedKnots(30f);
-        await WaitSeconds(3f);
+        await WaitSeconds(4f);
         Stats("30 kn");
         if (Want("c")) await Track($"{tag}_c_30kn_side", () => C() + U(0.5f), YawFrom(R()), 11f, -11f);
         if (Want("c")) await Track($"{tag}_c2_30kn_chase", () => C() - F() * 4f + U(0.5f), YawFrom(F() * 0.95f + R() * 0.3f), 18f, -16f);
         // top speed
         c.OrderSpeedKnots(58f);
-        await WaitSeconds(5f);
+        await WaitSeconds(6f);
         Stats("58 kn");
         if (Want("d")) await Track($"{tag}_d_58kn_side", () => C() + U(0.5f), YawFrom(R()), 13f, -10f);
         if (Want("d")) await Track($"{tag}_d2_58kn_chase", () => C() - F() * 6f + U(0.5f), YawFrom(F() * 0.95f + R() * 0.3f), 22f, -14f);

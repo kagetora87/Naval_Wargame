@@ -52,6 +52,8 @@ public partial class PlaningSettings : Resource
     [Export] public float WaterDamping = 16f;
     /// <summary>Height above the surface (m) where the hull counts as airborne and falls freely. Estimate.</summary>
     [Export] public float AirborneGap = 0.04f;
+    /// <summary>Downward pull the planing bottom keeps on a crest (m/s²: lift loss, rider weight forward); 0 = water only pushes up, so every steep crest launches the craft.</summary>
+    [Export] public float CrestHold = 4f;
     /// <summary>Downward speed at re-entry that throws a bow burst (m/s). Estimate.</summary>
     [Export] public float ReentrySpeed = 1.0f;
     /// <summary>Share of the wave slope under the hull the trim follows (0-1). Estimate.</summary>

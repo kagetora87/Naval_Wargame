@@ -324,6 +324,7 @@ public partial class PlaningSpray : Node3D
             Randomness = 0.6f,
             LocalCoords = false,
             Interpolate = true,
+            FixedFps = 0,                 // emit every frame: at 30 Hz a 20 m/s craft leaves its spray in separate clumps
             DrawOrder = GpuParticles3D.DrawOrderEnum.ViewDepth,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             VisibilityAabb = new Aabb(new Vector3(-40, -5, -40), new Vector3(80, 20, 80)),
