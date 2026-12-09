@@ -22,6 +22,7 @@ using NavalWargame.Ships.Ais;
 using NavalWargame.Ships.Logistics;
 using NavalWargame.Ships.Mobility;
 using NavalWargame.Ships.Orders;
+using NavalWargame.Ships.Readiness;
 using NavalWargame.Ships.Vision;
 using NavalWargame.Ships.Wsm;
 using NavalWargame.Vehicles;
@@ -186,6 +187,7 @@ public static class ScenarioLoader
         RoeRules.SetOverride(null);
         CecRules.SetOverride(null);
         FightHurtRules.SetOverride(null);
+        PestoRules.SetOverride(null);
         EaboRules.SetOverride(null);
         WsmRules.SetOverride(null);
         SatvulRules.SetOverride(null);
@@ -579,6 +581,7 @@ public static class ScenarioLoader
         RoeRules.SetOverride(null);
         CecRules.SetOverride(null);
         FightHurtRules.SetOverride(null);
+        PestoRules.SetOverride(null);
         EaboRules.SetOverride(null);
         WsmRules.SetOverride(null);
         SatvulRules.SetOverride(null);
@@ -625,6 +628,10 @@ public static class ScenarioLoader
         var fh = (FightHurtRules)FightHurtRules.Load().Duplicate();
         fh.Enabled = r.FightHurtEnabled;
         FightHurtRules.SetOverride(fh);
+
+        var pesto = (PestoRules)PestoRules.Load().Duplicate();
+        pesto.Enabled = r.PestoEnabled;
+        PestoRules.SetOverride(pesto);
 
         var eabo = (EaboRules)EaboRules.Load().Duplicate();
         eabo.AutoScootAfterSalvo = r.EaboAutoScoot;

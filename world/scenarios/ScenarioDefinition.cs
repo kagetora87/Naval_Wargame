@@ -313,6 +313,7 @@ public sealed class RulesetConfig
     // Kill-Web
     public bool CecEnforceHorizonAndChannels = false;
     public bool FightHurtEnabled = false;
+    public bool PestoEnabled = false;
 
     // Theater Campaign, Logistics, EABO, WSM & SATVUL
     public bool EnforceFuelAndAmmo = false;

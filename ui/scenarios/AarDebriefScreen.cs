@@ -1,5 +1,9 @@
 using System;
+using System.Linq;
 using Godot;
+using NavalWargame.Ships;
+using NavalWargame.Ships.Readiness;
+using NavalWargame.Ui.Readiness;
 using NavalWargame.Ui.Tactical;
 using NavalWargame.Ui.Theater;
 using NavalWargame.World.Scenarios;
@@ -323,6 +327,32 @@ public partial class AarDebriefScreen : Control
         AddKv(_ledgerBox, "SATVUL Emission Exposures",
             m.SatvulEnabled ? $"{m.SatvulEmissionViolations} / {m.SatvulPassSamples} passes" : "SATVUL OFF",
             m.SatvulEmissionViolations > 0 ? S.HealthWarn : S.HealthGood);
+        _ledgerBox.AddChild(S.MakeDivider());
+        var pestoRules = PestoRules.Load();
+        if (!pestoRules.Enabled)
+        {
+            AddKv(_ledgerBox, "Fleet PESTO Readiness", "PESTO DISABLED", PestoUiStyle.RatingNa);
+        }
+        else
+        {
+            var blueAlive = Ship.All.Where(s => s != null && IsInstanceValid(s) && !s.Sunk && s.Side == 0).ToList();
+            int c1 = 0, c2 = 0, c3 = 0, c4 = 0, openCas = 0;
+            foreach (var sh in blueAlive)
+            {
+                var st = sh.EnsureReadiness();
+                st.RefreshFromShip(sh, pestoRules);
+                switch (st.OverallRating)
+                {
+                    case ReadinessRating.C1: c1++; break;
+                    case ReadinessRating.C2: c2++; break;
+                    case ReadinessRating.C3: c3++; break;
+                    case ReadinessRating.C4: c4++; break;
+                }
+                openCas += st.OpenCasrepCount;
+            }
+            AddKv(_ledgerBox, "Blue Fleet Readiness (C1/C2/C3/C4)", $"{c1} / {c2} / {c3} / {c4}", c4 > 0 ? PestoUiStyle.RatingC4 : c3 > 0 ? PestoUiStyle.RatingC3 : PestoUiStyle.RatingC1);
+            AddKv(_ledgerBox, "Open Blue CASREPs at Debrief", openCas.ToString(), openCas > 0 ? PestoUiStyle.RatingC3 : PestoUiStyle.RatingC1);
+        }
     }
 
     private static HBoxContainer MakeScoreBar(string title, float score, float max, Color accent)

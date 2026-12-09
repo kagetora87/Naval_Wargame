@@ -25,8 +25,11 @@ public partial class MocDashboard : PanelContainer
 {
     public const float DrawerWidth = 560f;
 
+    public event Action FleetReadinessRequested;
+
     private Control _bodyBox;
     private Button _btnCollapse;
+    private Button _btnFleetReadiness;
     private Label _modeBadge;
     private Label _redSatLbl, _blueSatLbl;
     private Label _vlsLbl, _clfLbl, _eaboLbl, _sitesLbl;
@@ -56,6 +59,11 @@ public partial class MocDashboard : PanelContainer
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
         _modeBadge = S.MakeMonoLabel("COMPRESSED", 10, S.CommandCyan, medium: true);
+        _btnFleetReadiness = S.MakeNeutralButton("PESTO");
+        _btnFleetReadiness.CustomMinimumSize = new Vector2(56, 22);
+        _btnFleetReadiness.AddThemeFontSizeOverride("font_size", 10);
+        _btnFleetReadiness.TooltipText = "Open MOC Fleet Readiness Matrix (PESTO)";
+        _btnFleetReadiness.Pressed += () => FleetReadinessRequested?.Invoke();
         _btnCollapse = S.MakeNeutralButton("−");
         _btnCollapse.CustomMinimumSize = new Vector2(24, 22);
         _btnCollapse.Pressed += ToggleCollapse;
@@ -63,6 +71,7 @@ public partial class MocDashboard : PanelContainer
         hdr.AddChild(jfmccIcon);
         hdr.AddChild(title);
         hdr.AddChild(_modeBadge);
+        hdr.AddChild(_btnFleetReadiness);
         hdr.AddChild(_btnCollapse);
         S.MakeDraggable(this, hdr);
         root.AddChild(hdr);

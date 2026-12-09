@@ -53,6 +53,8 @@ public sealed class HullState
     public LoadShedPolicy LoadShedPolicy = LoadShedPolicy.CombatFirst;
     /// <summary>Optional Repair Locker count override (0 = resolve from hull class / FightHurtRules defaults).</summary>
     public int RepairLockerCountOverride;
+    /// <summary>PESTO Damage Control efficiency multiplier (1.0 when PESTO is disabled).</summary>
+    public float DcEfficiencyMultiplier = 1f;
     /// <summary>Shared ship services state (Power, Chilled Water, list penalties, cook-off risk).</summary>
     public ShipServices Services { get; } = new();
     /// <summary>Active Repair Locker assignments from the most recent Fight-Hurt DC tick.</summary>
@@ -275,10 +277,11 @@ public sealed class HullState
         }
         var fh = FightHurtRules.Load();
         StepFires(dt);
+        float dcDt = dt * Mathf.Clamp(DcEfficiencyMultiplier, 0.25f, 1.50f);
         if (fh.Enabled)
-            DcAllocator.Step(this, fh, DcPolicy, dt);
+            DcAllocator.Step(this, fh, DcPolicy, dcDt);
         else
-            StepDamageControl(dt);
+            StepDamageControl(dcDt);
         StepFlooding(dt);
         if (fh.Enabled)
             Services.Evaluate(this, fh, LoadShedPolicy);

@@ -95,6 +95,21 @@ public partial class Ship : Node3D
     public Logistics.FuelState Fuel { get; private set; }
     /// <summary>Underway replenishment (UNREP) and Pier/Shipyard dock logistics controller.</summary>
     public Logistics.UnrepController Unrep { get; private set; }
+    /// <summary>PESTO fleet readiness &amp; CASREP profile for this ship.</summary>
+    public NavalWargame.Ships.Readiness.PestoState Readiness { get; private set; }
+    private float _readinessRefreshTimer;
+    public NavalWargame.Ships.Readiness.PestoState EnsureReadiness()
+    {
+        if (Readiness == null)
+            Readiness = NavalWargame.Ships.Readiness.PestoState.GenerateForShip(this, NavalWargame.Ships.Readiness.PestoRules.Load());
+        return Readiness;
+    }
+    /// <summary>Live USW sonar effectiveness factor from PESTO (1.0 when PESTO is disabled).</summary>
+    public float UswSonarFactor => NavalWargame.Ships.Readiness.PestoRules.Load().Enabled && Readiness != null ? Readiness.UswSonarFactor : 1f;
+    /// <summary>Live EW/ESM effectiveness factor from PESTO (1.0 when PESTO is disabled).</summary>
+    public float EwEfficiencyFactor => NavalWargame.Ships.Readiness.PestoRules.Load().Enabled && Readiness != null ? Readiness.EwEfficiencyFactor : 1f;
+    /// <summary>Live MOB-N handling responsiveness factor from PESTO (1.0 when PESTO is disabled).</summary>
+    public float MobNHandlingFactor => NavalWargame.Ships.Readiness.PestoRules.Load().Enabled && Readiness != null ? Readiness.MobNHandlingFactor : 1f;
     /// <summary>Active CWC OPTASK autonomous mission executor, if assigned.</summary>
     public Orders.OptaskExecutor Optask => Orders.OptaskExecutor.Find(this);
     /// <summary>Assigns a standing CWC OPTASK mission to this ship (creating an OptaskExecutor if needed).</summary>
@@ -365,6 +380,7 @@ public partial class Ship : Node3D
         SetupDefaultSonar();
         Fuel = Logistics.FuelState.CreateFor(this);
         Unrep = Logistics.UnrepController.For(this);
+        Readiness = NavalWargame.Ships.Readiness.PestoState.GenerateForShip(this, NavalWargame.Ships.Readiness.PestoRules.Load());
     }
 
     private void SetupDefaultSonar()
@@ -494,6 +510,24 @@ public partial class Ship : Node3D
         Time += dt;
         if (Sunk && !_lifeRaftsSpawned)
             SpawnLifeRaftsIfNeeded();
+        var pestoRules = NavalWargame.Ships.Readiness.PestoRules.Load();
+        if (Readiness != null)
+        {
+            _readinessRefreshTimer -= dt;
+            if (_readinessRefreshTimer <= 0f)
+            {
+                _readinessRefreshTimer = 1.0f;
+                Readiness.RefreshFromShip(this, pestoRules);
+            }
+            if (pestoRules.Enabled && Damage == null)
+            {
+                SpeedFactor = Readiness.CasrepSpeedCap;
+                RadarPowerFactor = Readiness.CasrepRadarPowerCap;
+                VlsCadenceFactor = Mathf.Clamp(Readiness.AwCadenceFactor * Readiness.CasrepVlsCadenceMult, 0.25f, 1.10f);
+                GunListSpreadFactor = Readiness.SuwGunSpreadFactor;
+                FlightDeckLockedByList = Readiness.CasrepFlightDeckLocked;
+            }
+        }
         if (float.IsNaN(TargetSpeed)) TargetSpeed = Speed;
         StepOrders(dt);
         var logRules = Logistics.LogisticsRules.Load();
@@ -511,7 +545,7 @@ public partial class Ship : Node3D
             Handling.OrderedSpeed = fuelDry ? 0f : TargetSpeed * _smoothAvoidSpeedFactor;
             Handling.Step(dt, Conditions.SeaState, moveFactor);
             Speed = Handling.Speed;
-            float turnAuth = Hulls.ShipSystemEffects.TurnAuthorityFactor(this);
+            float turnAuth = Hulls.ShipSystemEffects.TurnAuthorityFactor(this) * MobNHandlingFactor;
             float dHdg = Mathf.PosMod(Handling.HeadingDeg - prevHdg + 180f, 360f) - 180f;
             if (turnAuth < 0.999f)
             {

@@ -87,6 +87,8 @@ public partial class TuningScreen : CanvasLayer
         if (OS.GetCmdlineUserArgs().Contains("--cm-selftest")) { Callable.From(() => Countermeasures.CmSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--fighthurt-fill")) { Callable.From(() => Damage.FightHurtSelfTest.Fill(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--fighthurt-selftest")) { Callable.From(() => Damage.FightHurtSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--pesto-fill")) { Callable.From(() => Readiness.PestoSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--pesto-selftest")) { Callable.From(() => Readiness.PestoSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--tot-selftest")) { Callable.From(() => Strike.TotSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--logistics-selftest")) { Callable.From(() => Logistics.LogisticsSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--logistics-fill")) { Callable.From(() => Logistics.LogisticsSelfTest.Fill(GetTree())).CallDeferred(); return; }

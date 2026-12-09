@@ -1305,6 +1305,7 @@ public partial class ScenarioEditor : Control
         AddCheck(_rulesetBox, "Dark Ocean: ROE & PID Enforcement", r.RoeEnforced, v => r.RoeEnforced = v);
         AddCheck(_rulesetBox, "Kill-Web: CEC Horizon & Channels", r.CecEnforceHorizonAndChannels, v => r.CecEnforceHorizonAndChannels = v);
         AddCheck(_rulesetBox, "Kill-Web: Fight-Hurt DC & Load-Shed", r.FightHurtEnabled, v => r.FightHurtEnabled = v);
+        AddCheck(_rulesetBox, "PESTO Fleet Readiness & CASREPs", r.PestoEnabled, v => r.PestoEnabled = v);
         AddCheck(_rulesetBox, "Theater: Fuel & Ammo Endurance", r.EnforceFuelAndAmmo, v => r.EnforceFuelAndAmmo = v);
         AddCheck(_rulesetBox, "Theater: EABO Auto-Scoot", r.EaboAutoScoot, v => r.EaboAutoScoot = v);
         AddCheck(_rulesetBox, "Theater: True WSM Sub Comms", r.EnforceSubComms, v => r.EnforceSubComms = v);

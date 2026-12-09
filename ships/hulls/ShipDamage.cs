@@ -1,4 +1,5 @@
 using Godot;
+using NavalWargame.Ships.Readiness;
 using NavalWargame.Weapons.Damage.Rules;
 
 namespace NavalWargame.Ships.Hulls;
@@ -48,6 +49,10 @@ public partial class ShipDamage : Node
     public override void _Process(double delta)
     {
         if (!DamageRules.Load().Enabled || State == null) return;
+        var pesto = PestoRules.Load();
+        bool pestoOn = pesto.Enabled && Ship.Readiness != null;
+        State.DcEfficiencyMultiplier = pestoOn ? Ship.Readiness.DcEfficiencyFactor : 1f;
+        State.Services.ChilledWaterCapFactor = pestoOn ? Ship.Readiness.CasrepChilledWaterCap : 1f;
         State.Step((float)delta);
         Ship.DamageSettle = State.Settle(Ship.Draft);
         Ship.DamageTrimDeg = State.TrimDeg;
@@ -84,6 +89,15 @@ public partial class ShipDamage : Node
         if (!ShipSystemEffects.IsFlightDeckUp(Ship))
             Ship.FlightDeckLockedByList = true;
         Ship.GunListSpreadFactor *= ShipSystemEffects.GunAimPenaltyFactor(Ship);
+        if (pestoOn)
+        {
+            var r = Ship.Readiness;
+            Ship.RadarPowerFactor = Mathf.Min(Ship.RadarPowerFactor, r.CasrepRadarPowerCap);
+            Ship.VlsCadenceFactor = Mathf.Clamp(Ship.VlsCadenceFactor * r.AwCadenceFactor * r.CasrepVlsCadenceMult, 0.25f, 1.10f);
+            Ship.SpeedFactor = Mathf.Min(Ship.SpeedFactor, r.CasrepSpeedCap);
+            Ship.GunListSpreadFactor *= r.SuwGunSpreadFactor;
+            if (r.CasrepFlightDeckLocked) Ship.FlightDeckLockedByList = true;
+        }
         if (State.Sunk && !Ship.Sunk)
         {
             Ship.Sunk = true;

@@ -38,6 +38,8 @@ public sealed class ShipServices
     public float? PowerCapacityOverride;
     /// <summary>Optional test override for ChilledWaterCapacity01 (null = derive from hull engineering sections).</summary>
     public float? ChilledWaterCapacityOverride;
+    /// <summary>PESTO CASREP chilled-water capacity cap (1.0 when healthy or PESTO disabled).</summary>
+    public float ChilledWaterCapFactor = 1f;
 
     public void ResetHealthy()
     {
@@ -65,7 +67,7 @@ public sealed class ShipServices
         // 1. Supply: Power & Chilled Water from engineering/generator sections
         ComputeSupply(state, out float pwr, out float cw);
         PowerCapacity01 = Mathf.Clamp(PowerCapacityOverride ?? pwr, 0f, 1f);
-        ChilledWaterCapacity01 = Mathf.Clamp(ChilledWaterCapacityOverride ?? cw, 0f, 1f);
+        ChilledWaterCapacity01 = Mathf.Clamp((ChilledWaterCapacityOverride ?? cw) * Mathf.Clamp(ChilledWaterCapFactor, 0.25f, 1f), 0f, 1f);
 
         // 2. Load-shedding allocation by standing policy
         float pNeedRadar = Mathf.Max(rules.SpyRadarPowerShare, 0.01f);

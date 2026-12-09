@@ -45,6 +45,8 @@ public partial class TacticalHud : CanvasLayer
     public FireMissionPlanner Planner { get; private set; }
     public FireMissionQueueCard FireMissionQueue { get; private set; }
     public Theater.MocDashboard MocDashboard { get; private set; }
+    public Readiness.ShipReadinessWindow ShipReadiness { get; private set; }
+    public Readiness.FleetReadinessWindow FleetReadiness { get; private set; }
     public Theater.AarReplayBar AarReplayBar { get; private set; }
     public Theater.AtoBoard AtoBoard { get; private set; }
     public Scenarios.ScenarioBrowser ScenarioBrowser { get; private set; }
@@ -148,6 +150,7 @@ public partial class TacticalHud : CanvasLayer
         AddChild(DisplayPanel);
 
         MocDashboard = new Theater.MocDashboard { Name = "MocDashboard" };
+        MocDashboard.FleetReadinessRequested += () => FleetReadiness?.Open();
         AddChild(MocDashboard);
 
         AarReplayBar = new Theater.AarReplayBar { Name = "AarReplayBar" };
@@ -363,7 +366,16 @@ public partial class TacticalHud : CanvasLayer
         OwnShipConsole.FireSm6Requested += sh => { if (SelectedTrack != null) sh.GetNodeOrNull<Weapons.Sm6.Sm6VlsLauncher>("Sm6Vls")?.FireAtAirTrack(SelectedTrack); };
         OwnShipConsole.DoctrineRequested += sh => DoctrineWindow.OpenForShip(sh);
         OwnShipConsole.ConvoyLeaderRequested += OpenConvoyLeader;
+        OwnShipConsole.ReadinessDetailsRequested += (sh, tab) => ShipReadiness?.OpenForShip(sh, tab);
         AddChild(OwnShipConsole);
+
+        ShipReadiness = new Readiness.ShipReadinessWindow { Name = "ShipReadinessWindow" };
+        AddChild(ShipReadiness);
+
+        FleetReadiness = new Readiness.FleetReadinessWindow { Name = "FleetReadinessWindow" };
+        FleetReadiness.OpenShipReadinessRequested += (sh, tab) => ShipReadiness?.OpenForShip(sh, tab);
+        FleetReadiness.LocateShipRequested += sh => { if (sh != null && IsInstanceValid(sh)) SelectOwnShip(sh); };
+        AddChild(FleetReadiness);
 
         DoctrineWindow = new DoctrineWindow { Name = "DoctrineWindow" };
         DoctrineWindow.DoctrineUpdated += () => OwnShipConsole.RefreshNow();

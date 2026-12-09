@@ -9,6 +9,8 @@ using NavalWargame.Sensors.Radar;
 using NavalWargame.Sensors.Sonar;
 using NavalWargame.Ships;
 using NavalWargame.Ships.Hulls;
+using NavalWargame.Ships.Readiness;
+using NavalWargame.Ui.Readiness;
 using NavalWargame.Weapons;
 using NavalWargame.Weapons.Doctrine;
 using S = NavalWargame.Ui.Tactical.TacticalStyle;
@@ -47,6 +49,8 @@ public partial class OwnShipConsole : PanelContainer
     public event Action<Ship> FireSm6Requested;
     public event Action<Ship> DoctrineRequested;
     public event Action ConvoyLeaderRequested;
+    /// <summary>Raised when the player clicks the compact PESTO strip or READINESS DETAILS (ship, tabIndex).</summary>
+    public event Action<Ship, int> ReadinessDetailsRequested;
 
     public Ship OwnShip { get; private set; }
     public AirbaseController OwnAirbase { get; private set; }
@@ -113,7 +117,12 @@ public partial class OwnShipConsole : PanelContainer
         host.GetNodeOrNull<ShipRegistryPanel>("ShipRegistryPanel")?.QueueFree();
         host.AddChild(new ShipRegistryPanel { Ship = OwnShip });
     }
-    private Control _hullSectionBox, _heloInfoBox, _nmesisControlBox, _jltvControlBox, _subControlBox, _sm6ControlBox, _doctrineControlBox;
+    private Control _hullSectionBox, _pestoStripBox, _heloInfoBox, _nmesisControlBox, _jltvControlBox, _subControlBox, _sm6ControlBox, _doctrineControlBox;
+    private Label _pestoStatusLbl, _pestoCasrepLbl, _pestoOverallVal;
+    private readonly Label[] _pestoPillarVals = new Label[5];
+    private readonly PestoUiStyle.PestoIconControl[] _pestoPillarIcons = new PestoUiStyle.PestoIconControl[5];
+    private Control _pestoCellsRow;
+    private Label _pestoDisabledLbl;
     private Button _btnNmesisDeploy, _btnNmesisLights, _btnJltvLights, _btnJltvCrew, _btnJltvMount;
     private Label _nmesisAlertLbl, _jltvAlertLbl;
     private OptionButton _doctrinePresetDropdown;
@@ -253,6 +262,10 @@ public partial class OwnShipConsole : PanelContainer
         hullBox.AddChild(_hullCanvas);
         _hullSectionBox = hullBox;
         summaryRoot.AddChild(hullBox);
+
+        // ---- Compact Tactical PESTO Readiness Strip (with PESTO icons + letters)
+        _pestoStripBox = BuildPestoStrip();
+        summaryRoot.AddChild(_pestoStripBox);
 
         // ---- Equipment health (compact 88px by default, 148px when expanded)
         summaryRoot.AddChild(S.MakeSectionHeader("SYSTEM CONDITION", S.TextMuted));
@@ -1152,6 +1165,7 @@ public partial class OwnShipConsole : PanelContainer
     private void Refresh()
     {
         _renameBtn.Visible = false;
+        RefreshPestoStrip();
         if (OwnJltv != null)
         {
             var jl = OwnJltv;
@@ -1989,5 +2003,161 @@ public partial class OwnShipConsole : PanelContainer
         _deckAlertLbl.AddThemeColorOverride("font_color", launched.Count > 0 ? S.HealthGood : S.Hostile);
         _deckAlertLbl.Visible = true;
         Refresh();
+    }
+
+    private Control BuildPestoStrip()
+    {
+        var panel = new PanelContainer();
+        panel.AddThemeStyleboxOverride("panel", PestoUiStyle.CardBox(S.PanelBorder, S.PanelBgDeep, 8, 6));
+
+        var col = new VBoxContainer();
+        col.AddThemeConstantOverride("separation", 4);
+
+        var topRow = new HBoxContainer();
+        topRow.AddThemeConstantOverride("separation", 6);
+        var hdr = S.MakeMonoLabel("PESTO READINESS", 9, S.TextMuted, medium: true);
+        hdr.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _pestoStatusLbl = S.MakeMonoLabel("PESTO DISABLED", 9, PestoUiStyle.RatingNa, medium: true);
+        topRow.AddChild(hdr);
+        topRow.AddChild(_pestoStatusLbl);
+        col.AddChild(topRow);
+
+        _pestoDisabledLbl = S.MakeMonoLabel("PESTO DISABLED  ·  ENABLE IN F1 TUNING", 9, PestoUiStyle.RatingNa);
+        col.AddChild(_pestoDisabledLbl);
+
+        // 6 compact clickable cells: OVERALL + P, E, S, T, O (each pillar cell renders PESTO icon + letter + rating)
+        var cells = new HBoxContainer();
+        cells.AddThemeConstantOverride("separation", 3);
+
+        var ovBtn = MakePestoStripCell(null, "OVR", out _pestoOverallVal, out _);
+        ovBtn.Pressed += () => { if (OwnShip != null) ReadinessDetailsRequested?.Invoke(OwnShip, ShipReadinessWindow.TabOverview); };
+        cells.AddChild(ovBtn);
+
+        for (int i = 0; i < 5; i++)
+        {
+            var pillar = (PestoPillar)i;
+            int tabIdx = ShipReadinessWindow.TabPersonnel + i;
+            var btn = MakePestoStripCell(pillar, pillar.Letter(), out _pestoPillarVals[i], out _pestoPillarIcons[i]);
+            btn.TooltipText = $"Inspect {pillar.DisplayName()} readiness";
+            btn.Pressed += () => { if (OwnShip != null) ReadinessDetailsRequested?.Invoke(OwnShip, tabIdx); };
+            cells.AddChild(btn);
+        }
+        _pestoCellsRow = cells;
+        col.AddChild(cells);
+
+        var footRow = new HBoxContainer();
+        footRow.AddThemeConstantOverride("separation", 6);
+        _pestoCasrepLbl = S.MakeMonoLabel("00 ACTIVE CASREPS", 9, S.TextMuted);
+        _pestoCasrepLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var detailsBtn = new Button
+        {
+            Text = "READINESS DETAILS ›",
+            Flat = true,
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(0, 18),
+        };
+        detailsBtn.AddThemeFontSizeOverride("font_size", 9);
+        detailsBtn.AddThemeColorOverride("font_color", S.CommandCyan);
+        detailsBtn.Pressed += () => { if (OwnShip != null) ReadinessDetailsRequested?.Invoke(OwnShip, ShipReadinessWindow.TabOverview); };
+        footRow.AddChild(_pestoCasrepLbl);
+        footRow.AddChild(detailsBtn);
+        col.AddChild(footRow);
+
+        panel.AddChild(col);
+        return panel;
+    }
+
+    private static Button MakePestoStripCell(
+        PestoPillar? pillar,
+        string letter,
+        out Label valLabel,
+        out PestoUiStyle.PestoIconControl iconCtrl)
+    {
+        var btn = new Button
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(44, 38),
+            FocusMode = FocusModeEnum.None,
+        };
+        btn.AddThemeStyleboxOverride("normal", PestoUiStyle.CardBox(S.PanelBorder, S.PanelSurface, 2, 3));
+        btn.AddThemeStyleboxOverride("hover", PestoUiStyle.CardBox(S.CommandCyan, S.PanelSurface, 2, 3));
+
+        var v = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+        v.SetAnchorsPreset(LayoutPreset.FullRect);
+        v.AddThemeConstantOverride("separation", 1);
+
+        var top = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+        top.AddThemeConstantOverride("separation", 3);
+        if (pillar.HasValue)
+        {
+            iconCtrl = new PestoUiStyle.PestoIconControl(pillar.Value, 11f, S.TextMuted);
+            top.AddChild(iconCtrl);
+        }
+        else
+        {
+            iconCtrl = null;
+        }
+        var l = S.MakeMonoLabel(letter, 9, S.TextMuted, medium: true);
+        l.MouseFilter = MouseFilterEnum.Ignore;
+        top.AddChild(l);
+        v.AddChild(top);
+
+        valLabel = S.MakeMonoLabel("C1", 11, PestoUiStyle.RatingC1, medium: true);
+        valLabel.HorizontalAlignment = HorizontalAlignment.Center;
+        valLabel.MouseFilter = MouseFilterEnum.Ignore;
+        v.AddChild(valLabel);
+
+        btn.AddChild(v);
+        return btn;
+    }
+
+    private void RefreshPestoStrip()
+    {
+        if (_pestoStripBox == null) return;
+        if (OwnShip == null || !IsInstanceValid(OwnShip))
+        {
+            _pestoStripBox.Visible = false;
+            return;
+        }
+        _pestoStripBox.Visible = true;
+        var rules = PestoRules.Load();
+        if (!rules.Enabled)
+        {
+            _pestoStatusLbl.Text = "DISABLED";
+            _pestoStatusLbl.AddThemeColorOverride("font_color", PestoUiStyle.RatingNa);
+            _pestoDisabledLbl.Visible = true;
+            _pestoCellsRow.Visible = false;
+            _pestoCasrepLbl.Text = "PESTO OFF";
+            return;
+        }
+
+        var st = OwnShip.EnsureReadiness();
+        st.RefreshFromShip(OwnShip, rules);
+
+        _pestoDisabledLbl.Visible = false;
+        _pestoCellsRow.Visible = true;
+
+        Color ovCol = PestoUiStyle.ColorFor(st.OverallRating);
+        _pestoStatusLbl.Text = st.OverallRating.ShortDescriptor();
+        _pestoStatusLbl.AddThemeColorOverride("font_color", ovCol);
+        _pestoOverallVal.Text = st.OverallRating.Code();
+        _pestoOverallVal.AddThemeColorOverride("font_color", ovCol);
+
+        for (int i = 0; i < 5; i++)
+        {
+            var r = st.PillarRatings[(PestoPillar)i];
+            Color rc = PestoUiStyle.ColorFor(r);
+            _pestoPillarVals[i].Text = r == ReadinessRating.NotApplicable ? "—" : r.Code();
+            _pestoPillarVals[i].AddThemeColorOverride("font_color", rc);
+            if (_pestoPillarIcons[i] != null)
+            {
+                _pestoPillarIcons[i].Tint = rc;
+                _pestoPillarIcons[i].QueueRedraw();
+            }
+        }
+
+        int open = st.OpenCasrepCount;
+        _pestoCasrepLbl.Text = $"{open:00} ACTIVE CASREP{(open == 1 ? "" : "S")}";
+        _pestoCasrepLbl.AddThemeColorOverride("font_color", open > 0 ? PestoUiStyle.RatingC3 : S.TextMuted);
     }
 }

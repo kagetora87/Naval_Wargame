@@ -437,6 +437,7 @@ public partial class OpordBriefingScreen : Control
         AddToggleRow(matBody, "ROE & Positive ID Enforcement", r.RoeEnforced);
         AddToggleRow(matBody, "CEC Horizon & Fire-Control Channels", r.CecEnforceHorizonAndChannels);
         AddToggleRow(matBody, "Fight-Hurt DC, Load-Shed & Cook-Off", r.FightHurtEnabled);
+        AddToggleRow(matBody, "PESTO Fleet Readiness & CASREPs", r.PestoEnabled);
         AddToggleRow(matBody, "Theater Fuel & Magazine Endurance", r.EnforceFuelAndAmmo);
         AddToggleRow(matBody, "EABO Shoot-and-Scoot Counter-Battery", r.EaboAutoScoot);
         AddToggleRow(matBody, "True WSM Submarine Comms Lockout", r.EnforceSubComms);
@@ -452,6 +453,12 @@ public partial class OpordBriefingScreen : Control
 
         var blueUnits = def.Units.Where(u => u.Side == 0).ToList();
         var fleetCard = MakeContainerCard($"BLUE TASK FORCE ORDER OF BATTLE ({blueUnits.Count} UNITS)", S.Friendly, out var fleetBody);
+        var pestoBanner = S.MakeMonoLabel(
+            def.Ruleset.PestoEnabled
+                ? "PESTO READINESS: ACTIVE — INSPECT FLEET MATRIX VIA MOC (PESTO) UPON LAUNCH"
+                : "PESTO READINESS: DISABLED — ALL UNITS AT NOMINAL BASELINE",
+            10, def.Ruleset.PestoEnabled ? S.CommandCyan : S.TextMuted, medium: true);
+        fleetBody.AddChild(pestoBanner);
 
         // Header row
         fleetBody.AddChild(MakeOobRow("CALLSIGN", "CLASS", "EMCON", "FUEL", "AMMO / VLS", "POLICY / STANDING ORDER", isHeader: true));
