@@ -133,6 +133,33 @@ public partial class OceanTest
                 await NsmShot($"{tag}_ladder_T{st:0.0}", c + Vector3.Up * 30f, YawTo(side + f * 0.1f), 470f, -14f);
             }
         }
+        else if (part == "keel")
+        {
+            // keel break under the stopped Type 054B: KEEL_COLUMN=0 leaves out the eruption to judge the hull alone
+            bool column = System.Environment.GetEnvironmentVariable("KEEL_COLUMN") != "0";
+            if (column)
+            {
+                BlastFx.Underwater(this, c + side * 3f, UnderwaterBlastKind.Shallow);
+                Sfx.Play(this, Sfx.TorpedoDetonation, c with { Y = 0.5f });
+            }
+            var kb = KeelBreak.Start(tg, c + Vector3.Down * 8f, 1f);
+            GD.Print($"keel prep {kb?.PrepMs:0.0} ms, {kb?.PrepVerts} verts");
+            float t0 = _gameT;
+            float qYaw = YawTo(side + f * 0.55f), pYaw = YawTo(side);
+            foreach (float st in new[] { 0.1f, 0.35f, 0.6f, 0.9f, 1.3f, 1.7f, 2.4f, 3.5f, 6f })
+            {
+                await UntilGame(t0 + st);
+                if (want("q")) await NsmShot($"{tag}_keel_T{st:0.00}_quarter", c + Vector3.Up * 6f, qYaw, 230f, -6f);
+                if (want("p")) await NsmShot($"{tag}_keel_T{st:0.00}_profile", c + Vector3.Up * 4f, pYaw, 300f, -1.5f);
+            }
+            foreach (float st in new[] { 20f, 45f })
+            {
+                await Wait(t0 + st, 6f);
+                if (want("q")) await NsmShot($"{tag}_keel_T{st:0}_quarter", c + Vector3.Up * 6f, qYaw, 230f, -6f);
+                if (want("p")) await NsmShot($"{tag}_keel_T{st:0}_profile", c + Vector3.Up * 4f, pYaw, 300f, -1.5f);
+                if (want("r")) await NsmShot($"{tag}_keel_T{st:0}_rts", c, YawTo(side - f * 0.4f), 550f, -35f);
+            }
+        }
         else if (part == "uw")
         {
             // U2 under the keel amidships

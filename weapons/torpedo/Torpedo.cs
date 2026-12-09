@@ -280,6 +280,8 @@ public partial class Torpedo : Node3D
             BlastFx.Underwater(GetParent(), surfPos, UnderwaterBlastKind.Shallow);
             Vector3 hitPos = new(GlobalPosition.X, -2f, GlobalPosition.Z);
             Explosion.At(GetParent(), hitPos, Forward, target, warhead: Settings.Warhead, tier: ShipBlastTier.Medium);
+            // graphics: the bubble lifts and snaps the keel (docs/specs/keel_break_design_spec.md)
+            if (DisplayServer.GetName() != "headless") KeelBreak.Start(target, hitPos, 1f);
         }
         QueueFree();
     }

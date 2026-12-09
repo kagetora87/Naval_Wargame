@@ -287,6 +287,7 @@ public partial class MineField : Node3D
             // graphics: the under-keel eruption (the damage goes through Blasts.Report above)
             BlastFx.Underwater(World ?? GetParent(), blastPos, UnderwaterBlastKind.Shallow, 0.3f);
             Sfx.Play(World ?? GetParent(), Sfx.TorpedoDetonation, blastPos with { Y = 0.5f });
+            Ships.KeelBreak.Start(victim, blastPos, 0.7f);
         }
         MineDetonated?.Invoke(this, mine, victim);
     }
