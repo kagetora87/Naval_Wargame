@@ -618,6 +618,9 @@ public partial class Fragment : Node3D
     public float MaxFlight = 9f;
     private float _t, _drag;
     private Fx.Fx.Emitter _trail, _glow;
+    private MeshInstance3D _mesh;
+    /// <summary>FX_OLD_FRAG=1: the old spinning node and 200 m trail box, for the flicker A/B.</summary>
+    private static readonly bool OldFrag = System.Environment.GetEnvironmentVariable("FX_OLD_FRAG") == "1";
     private Vector3 _spinAxis;
     private float _spin;
     private bool _landed;
@@ -628,7 +631,10 @@ public partial class Fragment : Node3D
         _spinAxis = new Vector3(Mathf.Sin(Seed * 40f), Mathf.Cos(Seed * 17f), Mathf.Sin(Seed * 9f + 1f)).Normalized();
         _spin = 4f + 10f * Seed;
         if (Mesh != null)
-            AddChild(new MeshInstance3D { Mesh = Mesh, Scale = Vector3.One * MeshScale });
+        {
+            _mesh = new MeshInstance3D { Mesh = Mesh, Scale = Vector3.One * MeshScale };
+            AddChild(_mesh);
+        }
         if (Trail)
         {
             _trail = Fx.Fx.Make(new Fx.Fx.Spec
@@ -638,7 +644,9 @@ public partial class Fragment : Node3D
                 SizeStart = Mathf.Lerp(0.3f, 0.75f, Seed) * Size, SizeEnd = Mathf.Lerp(1.1f, 2.6f, Seed) * Size, SizeRand = 0.45f, GrowthPow = 2.2f, FadeIn = 0.03f, FadeOut = 0.75f,
                 Opacity = 0.5f, ColorStart = new Color(0.18f, 0.165f, 0.15f), ColorEnd = new Color(0.42f, 0.4f, 0.38f),
                 Emission = Hot ? 4f : 0f, EmissionDecay = 0.25f, EmissionColor = new Color(1f, 0.42f, 0.1f), Roundness = 0.4f, Translucency = 0.15f,
-                Density = 1.2f, VisibleRadius = 200f, MinAngle = 0.0022f, FixedFps = 60,
+                // the trail is left behind a fast fragment (100+ m within its life): a box round the fragment culled
+                // puffs that were still on screen, so it always processes and draws
+                Density = 1.2f, AlwaysProcess = !OldFrag, VisibleRadius = 200f, MinAngle = 0.0022f, FixedFps = 60,
             }, "FragTrail");
             AddChild(_trail);
             _trail.Emitting = true;
@@ -668,7 +676,10 @@ public partial class Fragment : Node3D
         Velocity += Vector3.Down * Missile.G * dt;
         Velocity -= Velocity * Velocity.Length() * _drag * dt;
         GlobalPosition += Velocity * dt;
-        Basis = new Basis(_spinAxis, _spin * dt) * Basis;
+        // tumble only the mesh: spinning this node also spun the trail emitter's lopsided visibility box, so whole
+        // trails dropped out for single frames (smoke flickering in and out)
+        if (OldFrag) Basis = new Basis(_spinAxis, _spin * dt) * Basis;
+        else if (_mesh != null) _mesh.Basis = new Basis(_spinAxis, _spin * dt) * _mesh.Basis;
         _trail?.Trail(dt);
         _glow?.Trail(dt);
         // fragments burn out: the glow and the orange in their trail cool within ~1-2 s (no firework streaks)
