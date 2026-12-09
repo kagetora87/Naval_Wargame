@@ -26,10 +26,12 @@ public partial class MocDashboard : PanelContainer
     public const float DrawerWidth = 560f;
 
     public event Action FleetReadinessRequested;
+    public event Action CasrepRegisterRequested;
 
     private Control _bodyBox;
     private Button _btnCollapse;
     private Button _btnFleetReadiness;
+    private Button _btnCasreps;
     private Label _modeBadge;
     private Label _redSatLbl, _blueSatLbl;
     private Label _vlsLbl, _clfLbl, _eaboLbl, _sitesLbl;
@@ -60,10 +62,15 @@ public partial class MocDashboard : PanelContainer
 
         _modeBadge = S.MakeMonoLabel("COMPRESSED", 10, S.CommandCyan, medium: true);
         _btnFleetReadiness = S.MakeNeutralButton("PESTO");
-        _btnFleetReadiness.CustomMinimumSize = new Vector2(56, 22);
+        _btnFleetReadiness.CustomMinimumSize = new Vector2(54, 22);
         _btnFleetReadiness.AddThemeFontSizeOverride("font_size", 10);
         _btnFleetReadiness.TooltipText = "Open MOC Fleet Readiness Matrix (PESTO)";
         _btnFleetReadiness.Pressed += () => FleetReadinessRequested?.Invoke();
+        _btnCasreps = S.MakeNeutralButton("CASREPS");
+        _btnCasreps.CustomMinimumSize = new Vector2(64, 22);
+        _btnCasreps.AddThemeFontSizeOverride("font_size", 10);
+        _btnCasreps.TooltipText = "Open MOC Theater Material Casualty Register (CASREPs)";
+        _btnCasreps.Pressed += () => CasrepRegisterRequested?.Invoke();
         _btnCollapse = S.MakeNeutralButton("−");
         _btnCollapse.CustomMinimumSize = new Vector2(24, 22);
         _btnCollapse.Pressed += ToggleCollapse;
@@ -72,6 +79,7 @@ public partial class MocDashboard : PanelContainer
         hdr.AddChild(title);
         hdr.AddChild(_modeBadge);
         hdr.AddChild(_btnFleetReadiness);
+        hdr.AddChild(_btnCasreps);
         hdr.AddChild(_btnCollapse);
         S.MakeDraggable(this, hdr);
         root.AddChild(hdr);

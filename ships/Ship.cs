@@ -513,6 +513,8 @@ public partial class Ship : Node3D
         var pestoRules = NavalWargame.Ships.Readiness.PestoRules.Load();
         if (Readiness != null)
         {
+            if (pestoRules.Enabled)
+                Readiness.StepLifecycle(dt, this, pestoRules);
             _readinessRefreshTimer -= dt;
             if (_readinessRefreshTimer <= 0f)
             {

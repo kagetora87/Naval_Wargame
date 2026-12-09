@@ -47,6 +47,8 @@ public partial class TacticalHud : CanvasLayer
     public Theater.MocDashboard MocDashboard { get; private set; }
     public Readiness.ShipReadinessWindow ShipReadiness { get; private set; }
     public Readiness.FleetReadinessWindow FleetReadiness { get; private set; }
+    public Readiness.CasrepManagementWindow CasrepManager { get; private set; }
+    public Readiness.CasrepNotificationFeed CasrepNotices { get; private set; }
     public Theater.AarReplayBar AarReplayBar { get; private set; }
     public Theater.AtoBoard AtoBoard { get; private set; }
     public Scenarios.ScenarioBrowser ScenarioBrowser { get; private set; }
@@ -151,6 +153,7 @@ public partial class TacticalHud : CanvasLayer
 
         MocDashboard = new Theater.MocDashboard { Name = "MocDashboard" };
         MocDashboard.FleetReadinessRequested += () => FleetReadiness?.Open();
+        MocDashboard.CasrepRegisterRequested += () => CasrepManager?.Open();
         AddChild(MocDashboard);
 
         AarReplayBar = new Theater.AarReplayBar { Name = "AarReplayBar" };
@@ -374,8 +377,18 @@ public partial class TacticalHud : CanvasLayer
 
         FleetReadiness = new Readiness.FleetReadinessWindow { Name = "FleetReadinessWindow" };
         FleetReadiness.OpenShipReadinessRequested += (sh, tab) => ShipReadiness?.OpenForShip(sh, tab);
+        FleetReadiness.OpenCasrepManagerRequested += sh => CasrepManager?.Open(sh);
         FleetReadiness.LocateShipRequested += sh => { if (sh != null && IsInstanceValid(sh)) SelectOwnShip(sh); };
         AddChild(FleetReadiness);
+
+        CasrepManager = new Readiness.CasrepManagementWindow { Name = "CasrepManagementWindow" };
+        CasrepManager.OpenShipReadinessRequested += (sh, tab) => ShipReadiness?.OpenForShip(sh, tab);
+        CasrepManager.LocateShipRequested += sh => { if (sh != null && IsInstanceValid(sh)) SelectOwnShip(sh); };
+        AddChild(CasrepManager);
+
+        CasrepNotices = new Readiness.CasrepNotificationFeed { Name = "CasrepNotificationFeed" };
+        CasrepNotices.NoticeClicked += (sh, cas) => CasrepManager?.Open(sh, cas);
+        AddChild(CasrepNotices);
 
         DoctrineWindow = new DoctrineWindow { Name = "DoctrineWindow" };
         DoctrineWindow.DoctrineUpdated += () => OwnShipConsole.RefreshNow();

@@ -20,6 +20,7 @@ namespace NavalWargame.Ui.Readiness;
 public partial class FleetReadinessWindow : PanelContainer
 {
     public event Action<Ship, int> OpenShipReadinessRequested;
+    public event Action<Ship> OpenCasrepManagerRequested;
     public event Action<Ship> LocateShipRequested;
     public event Action Closed;
 
@@ -213,7 +214,12 @@ public partial class FleetReadinessWindow : PanelContainer
         _btnViewCasreps.Pressed += () =>
         {
             if (SelectedShip != null && IsInstanceValid(SelectedShip))
-                OpenShipReadinessRequested?.Invoke(SelectedShip, ShipReadinessWindow.TabEquipment);
+            {
+                if (OpenCasrepManagerRequested != null)
+                    OpenCasrepManagerRequested.Invoke(SelectedShip);
+                else
+                    OpenShipReadinessRequested?.Invoke(SelectedShip, ShipReadinessWindow.TabEquipment);
+            }
         };
         selRow.AddChild(_btnViewCasreps);
 

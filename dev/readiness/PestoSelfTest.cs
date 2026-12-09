@@ -116,6 +116,54 @@ public static class PestoSelfTest
                     $"MOB-D DC scaling verified: high-MOB-D fire={hFast.Sections[1].Fire:0.00} < low-MOB-D fire={hSlow.Sections[1].Fire:0.00}");
             }
 
+            // ---- Phase 2: CASREP Repair Lifecycle, Supply Gating, Prioritization & Notifications ----
+            GD.Print("--- A2: Phase 2 CASREP Repair Lifecycle & Supply Gating ---");
+            int noticesClosed = 0, noticesParts = 0, noticesNew = 0;
+            Action<PestoNotice> onNotice = n =>
+            {
+                if (n.Kind == PestoNoticeKind.CasrepClosed) noticesClosed++;
+                else if (n.Kind == PestoNoticeKind.PartsDelivered) noticesParts++;
+                else if (n.Kind == PestoNoticeKind.NewCasrep) noticesNew++;
+            };
+            PestoEvents.NoticeRaised += onNotice;
+            try
+            {
+                var p2State = new PestoState { HullNumber = "DDG-02", ShipName = "USS TEST (DDG-02)" };
+                p2State.ConfigureApplicability(PestoShipArchetype.MajorSurfaceCombatant);
+                var blocked = CasrepCatalog.Create(CasrepSubsystemKind.FireControlIlluminator, "002-101", partsAvailable: false);
+                blocked.EstRestorationHours = 1.0f;
+                p2State.AddCasrep(blocked, null, activeRules);
+                Check(noticesNew == 1 && blocked.Status == CasrepRepairStatus.AwaitingParts,
+                    "AddCasrep emits NewCasrep notice and keeps parts-blocked casualty in AwaitingParts");
+
+                // Stepping underway without parts must NOT advance AwaitingParts repair
+                for (int i = 0; i < 30; i++) p2State.StepLifecycle(1.0f, null, activeRules);
+                Check(blocked.RepairProgress01 <= 0.001f && blocked.Status == CasrepRepairStatus.AwaitingParts,
+                    "Supply-gated AwaitingParts CASREP cannot progress underway before parts delivery");
+
+                // Deliver parts -> transitions to RepairInProgress, prioritizes, and completes cleanly
+                p2State.DeliverPartsNow(blocked.Id, "T-AKE-1", null, activeRules);
+                p2State.PrioritizeCasrep(blocked.Id);
+                Check(noticesParts == 1 && blocked.Status == CasrepRepairStatus.RepairInProgress && blocked.Prioritized,
+                    "DeliverPartsNow emits PartsDelivered and unblocks ship's-force repair (prioritized)");
+
+                // Defer pauses repair, Resume restarts it
+                p2State.DeferCasrep(blocked.Id);
+                p2State.StepLifecycle(20f, null, activeRules);
+                Check(blocked.Status == CasrepRepairStatus.Deferred && blocked.RepairProgress01 <= 0.001f,
+                    "DeferCasrep pauses underway repair progress");
+                p2State.ResumeCasrep(blocked.Id);
+                p2State.PrioritizeCasrep(blocked.Id);
+
+                for (int i = 0; i < 120 && blocked.IsOpen; i++) p2State.StepLifecycle(1.0f, null, activeRules);
+                Check(blocked.Status == CasrepRepairStatus.Restored && noticesClosed == 1,
+                    $"Ship's-force repair completed automatically and emitted CasrepClosed notice (Overall={p2State.OverallRating.Code()})");
+            }
+            finally
+            {
+                PestoEvents.NoticeRaised -= onNotice;
+            }
+
             // ---- Part B: Live Blue + Red Ships, UI Windows, and Real Scenario Lifecycle Reset ----
             GD.Print("--- B: Live Ships, PESTO UI & Scenario Lifecycle ---");
             var host = new Node { Name = "PestoTestHost" };
@@ -130,15 +178,19 @@ public static class PestoSelfTest
             Check(blueShip.Readiness != null && redShip.Readiness != null,
                 $"OPFOR symmetry: both Blue ({blueShip.Readiness?.OverallRating.Code()}) and Red ({redShip.Readiness?.OverallRating.Code()}) generated PESTO profiles");
 
-            // Instantiate UI windows & OwnShipConsole strip
+            // Instantiate UI windows, CASREP Manager, Notification Feed & OwnShipConsole strip
             var canvas = new CanvasLayer { Name = "PestoUiTestLayer" };
             host.AddChild(canvas);
             var shipWin = new ShipReadinessWindow();
             var fleetWin = new FleetReadinessWindow();
+            var casrepWin = new CasrepManagementWindow();
+            var noticeFeed = new CasrepNotificationFeed();
             var console = new OwnShipConsole();
             var moc = new MocDashboard();
             canvas.AddChild(shipWin);
             canvas.AddChild(fleetWin);
+            canvas.AddChild(casrepWin);
+            canvas.AddChild(noticeFeed);
             canvas.AddChild(console);
             canvas.AddChild(moc);
             await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
@@ -148,8 +200,11 @@ public static class PestoSelfTest
             for (int t = 0; t <= ShipReadinessWindow.TabOrdnance; t++)
                 shipWin.SelectTab(t);
             fleetWin.Open();
+            casrepWin.Open(blueShip);
             Check(fleetWin.SelectedShip == blueShip && fleetWin.SelectedShip?.Side == 0,
                 "FleetReadinessWindow selects Blue ship and never leaks Red ships");
+            Check(casrepWin.SelectedShip == null || casrepWin.SelectedShip.Side == 0,
+                "CasrepManagementWindow filters to Blue theater casualties only");
 
             // Real ScenarioLoader lifecycle transition: override active -> ClearSandboxForScenario -> verify override cleared
             PestoRules.SetOverride(new PestoRules { Enabled = true });

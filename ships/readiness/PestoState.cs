@@ -6,6 +6,7 @@ using NavalWargame.Ships.Hulls;
 using NavalWargame.Ships.Logistics;
 using NavalWargame.Weapons;
 using NavalWargame.Weapons.Sm6;
+using NavalWargame.World.Theater;
 
 namespace NavalWargame.Ships.Readiness;
 
@@ -753,6 +754,255 @@ public sealed class PestoState
         CasrepSpeedCap = Mathf.Clamp(spdCap, 0.45f, 1f);
         SuwGunSpreadFactor = Mathf.Clamp(SuwGunSpreadFactor * gunSpread, 0.90f, 2.80f);
         CasrepFlightDeckLocked = deckLocked;
+    }
+
+    // ---- Phase 2: Automatic CASREP Lifecycle, Supply Gating, Prioritization & Port Restoration ----
+
+    public readonly struct PartsSourceOption
+    {
+        public readonly string Name;
+        public readonly string Kind; // "CLF T-AKE", "CLF T-AO", "SHIPYARD", "PIER"
+        public readonly float DistanceNm;
+        public readonly ClfShip Clf;
+        public readonly TheaterSite Site;
+        public readonly bool CanResolvePortRequired;
+
+        public PartsSourceOption(string name, string kind, float distNm, ClfShip clf, TheaterSite site, bool canResolvePort)
+        {
+            Name = name;
+            Kind = kind;
+            DistanceNm = distNm;
+            Clf = clf;
+            Site = site;
+            CanResolvePortRequired = canResolvePort;
+        }
+    }
+
+    /// <summary>
+    /// Advances automatic ship's-force CASREP repairs, UNREP/Pier parts &amp; spares replenishment,
+    /// and friendly Pier/Shipyard personnel restoration.
+    /// </summary>
+    public void StepLifecycle(float dt, Ship ship, PestoRules rules = null)
+    {
+        rules ??= PestoRules.Load();
+        if (!rules.Enabled || dt <= 0f || (ship != null && ship.Sunk)) return;
+
+        bool changed = false;
+        var unrep = ship?.Unrep;
+        bool onUnrep = unrep != null && unrep.RigConnected && unrep.TargetClf != null;
+        var dockedSite = unrep?.DockedSite;
+        bool atFriendlyPort = dockedSite != null && dockedSite.Operational01 > 0.25f && (ship == null || dockedSite.Side == ship.Side);
+        bool atShipyard = atFriendlyPort && dockedSite.Kind.ToString().Equals("Shipyard", StringComparison.OrdinalIgnoreCase);
+
+        // 1. Supply (S) & Parts Delivery via UNREP (CLF) or Friendly Pier/Shipyard
+        if (onUnrep || atFriendlyPort)
+        {
+            float sparesRate = rules.SparesRestorePerMin / 60f;
+            if (onUnrep && unrep.TargetClf.Role == ClfRole.TakeDryCargo) sparesRate *= 1.4f;
+            if (atFriendlyPort) sparesRate *= 1.8f;
+
+            float dSpares = sparesRate * dt;
+            if (CosalAvailability01 < 1f || EngineeringSpares01 < 1f || ElectronicsSpares01 < 1f || DcConsumables01 < 1f)
+            {
+                CosalAvailability01 = Mathf.Min(1f, CosalAvailability01 + dSpares);
+                EngineeringSpares01 = Mathf.Min(1f, EngineeringSpares01 + dSpares);
+                ElectronicsSpares01 = Mathf.Min(1f, ElectronicsSpares01 + dSpares);
+                DcConsumables01 = Mathf.Min(1f, DcConsumables01 + dSpares * 1.2f);
+                changed = true;
+            }
+
+            // Deliver required parts to the highest-priority AwaitingParts CASREP
+            var awaiting = Casreps
+                .Where(c => c.IsOpen && c.Status == CasrepRepairStatus.AwaitingParts)
+                .OrderByDescending(c => c.Prioritized ? 1 : 0)
+                .ThenByDescending(c => (int)c.Category)
+                .FirstOrDefault();
+            if (awaiting != null)
+            {
+                float deliverySec = Mathf.Max(1f, rules.UnrepPartsDeliverySec);
+                if (onUnrep && unrep.TargetClf.Role == ClfRole.TakeDryCargo) deliverySec *= 0.7f;
+                if (atFriendlyPort) deliverySec *= 0.5f;
+                awaiting.PartsDeliveryProgress01 += dt / deliverySec;
+                if (awaiting.PartsDeliveryProgress01 >= 1f)
+                {
+                    string src = atFriendlyPort ? dockedSite.Name : unrep.TargetClf.Ship?.DisplayName ?? "CLF UNREP";
+                    DeliverPartsNow(awaiting.Id, src, ship, rules);
+                    changed = true;
+                }
+            }
+        }
+
+        // 2. Personnel (P) Restoration — ONLY when moored at a friendly Pier/Base/Shipyard
+        if (atFriendlyPort && (PersonnelFit01 < 0.999f || PersonnelFill01 < 0.999f))
+        {
+            float dPers = (rules.PortPersonnelRestorePerMin / 60f) * dt;
+            PersonnelFill01 = Mathf.Min(1f, PersonnelFill01 + dPers);
+            PersonnelFit01 = Mathf.Min(PersonnelFill01, PersonnelFit01 + dPers * 0.9f);
+            BilletOnboard = Mathf.RoundToInt(BilletAuthorized * PersonnelFill01);
+            RepairLockerStaffing01 = Mathf.Clamp(PersonnelFit01 * 0.6f + PersonnelFill01 * 0.4f, 0.50f, 1.00f);
+            changed = true;
+        }
+
+        // 3. Automatic Ship's Force (and Shipyard) CASREP Repair Progression
+        var repairCandidates = Casreps
+            .Where(c => c.IsOpen && (c.Status == CasrepRepairStatus.RepairInProgress || (atShipyard && c.Status == CasrepRepairStatus.PortRequired)))
+            .OrderByDescending(c => c.Prioritized ? 1 : 0)
+            .ThenByDescending(c => (int)c.Category)
+            .ToList();
+
+        if (repairCandidates.Count > 0)
+        {
+            var active = repairCandidates[0];
+            float crewFactor = Mathf.Lerp(0.65f, 1.15f, (Areas[MissionArea.MobE].EffectiveReadiness01 + PersonnelFit01) * 0.5f);
+            float prioBonus = active.Prioritized ? rules.PriorityRepairBonus : 1f;
+            float shipyardBonus = atShipyard ? 2.0f : 1f;
+            float repairHours = Mathf.Max(0.25f, active.EstRestorationHours);
+            float effHoursPerSec = (rules.RepairTimeScale / 3600f) * crewFactor * prioBonus * shipyardBonus;
+            active.RepairProgress01 = Mathf.Min(1f, active.RepairProgress01 + (dt * effHoursPerSec) / repairHours);
+
+            if (active.RepairProgress01 >= 1f)
+            {
+                var before = OverallRating;
+                active.Status = CasrepRepairStatus.Restored;
+                active.Prioritized = false;
+                Evaluate(rules, ship?.Damage?.State);
+                changed = false; // already evaluated
+                string detail = before != OverallRating
+                    ? $"Ship's force repair completed. Readiness: {before.Code()} → {OverallRating.Code()}"
+                    : "Ship's force repair completed.";
+                PestoEvents.Raise(new PestoNotice(
+                    PestoNoticeKind.CasrepClosed,
+                    ship,
+                    active,
+                    $"{HullNumber} | {active.Title} restored",
+                    detail,
+                    ReportTimeLabel));
+            }
+        }
+
+        if (changed)
+            Evaluate(rules, ship?.Damage?.State);
+    }
+
+    /// <summary>Opens a new CASREP on this ship, re-evaluates readiness, and emits a tactical notification.</summary>
+    public void AddCasrep(CasrepRecord rec, Ship ship = null, PestoRules rules = null)
+    {
+        if (rec == null) return;
+        rules ??= PestoRules.Load();
+        var before = OverallRating;
+        Casreps.Add(rec);
+        Evaluate(rules, ship?.Damage?.State);
+        string detail = before != OverallRating
+            ? $"Readiness changed: {before.Code()} → {OverallRating.Code()} · {rec.AreaReadinessDeltaText}"
+            : $"{rec.AreaReadinessDeltaText} · {rec.TacticalEffectSummary}";
+        PestoEvents.Raise(new PestoNotice(
+            PestoNoticeKind.NewCasrep,
+            ship,
+            rec,
+            $"{HullNumber} | {rec.Title}",
+            detail,
+            ReportTimeLabel));
+    }
+
+    public bool PrioritizeCasrep(string id)
+    {
+        var target = Casreps.FirstOrDefault(c => c.Id == id && c.IsOpen);
+        if (target == null) return false;
+        foreach (var c in Casreps) c.Prioritized = false;
+        target.Prioritized = true;
+        if (target.Status == CasrepRepairStatus.Deferred && target.PartsOnHand >= target.PartsRequired)
+            target.Status = CasrepRepairStatus.RepairInProgress;
+        return true;
+    }
+
+    public bool DeferCasrep(string id)
+    {
+        var target = Casreps.FirstOrDefault(c => c.Id == id && c.IsOpen);
+        if (target == null || target.Status != CasrepRepairStatus.RepairInProgress) return false;
+        target.Status = CasrepRepairStatus.Deferred;
+        target.Prioritized = false;
+        return true;
+    }
+
+    public bool ResumeCasrep(string id)
+    {
+        var target = Casreps.FirstOrDefault(c => c.Id == id && c.IsOpen);
+        if (target == null || target.Status != CasrepRepairStatus.Deferred) return false;
+        target.Status = target.PartsOnHand >= target.PartsRequired
+            ? CasrepRepairStatus.RepairInProgress
+            : CasrepRepairStatus.AwaitingParts;
+        return true;
+    }
+
+    public bool RequisitionParts(string id, string sourceName)
+    {
+        var target = Casreps.FirstOrDefault(c => c.Id == id && c.IsOpen);
+        if (target == null) return false;
+        target.PartsRequisitioned = true;
+        target.RequisitionSource = sourceName ?? "Theater Logistics";
+        return true;
+    }
+
+    public bool DeliverPartsNow(string id, string sourceName, Ship ship = null, PestoRules rules = null)
+    {
+        var target = Casreps.FirstOrDefault(c => c.Id == id && c.IsOpen);
+        if (target == null) return false;
+        target.PartsOnHand = target.PartsRequired;
+        target.PartsDeliveryProgress01 = 1f;
+        target.PartsRequisitioned = false;
+        target.RequisitionSource = sourceName ?? "";
+        if (target.Status == CasrepRepairStatus.AwaitingParts)
+            target.Status = CasrepRepairStatus.RepairInProgress;
+        Evaluate(rules ?? PestoRules.Load(), ship?.Damage?.State);
+        PestoEvents.Raise(new PestoNotice(
+            PestoNoticeKind.PartsDelivered,
+            ship,
+            target,
+            $"{HullNumber} | Parts received ({target.Title})",
+            $"Delivered via {sourceName}. Ship's force repair in progress.",
+            ReportTimeLabel));
+        return true;
+    }
+
+    /// <summary>Finds all friendly CLF replenishment ships and operational friendly Piers/Shipyards that can supply parts.</summary>
+    public static List<PartsSourceOption> FindPartsSources(Ship ship, CasrepRecord casrep)
+    {
+        var results = new List<PartsSourceOption>();
+        if (ship == null || !GodotObject.IsInstanceValid(ship)) return results;
+
+        bool portOnly = casrep != null && casrep.Status == CasrepRepairStatus.PortRequired;
+        Vector3 pos = ship.GlobalPosition;
+
+        if (!portOnly)
+        {
+            foreach (var clf in ClfShip.All)
+            {
+                if (clf == null || !GodotObject.IsInstanceValid(clf) || clf.Ship == null || clf.Ship.Sunk || clf.Ship == ship) continue;
+                if (clf.Ship.Side != ship.Side) continue;
+                float distNm = pos.DistanceTo(clf.Ship.GlobalPosition) / 1852f;
+                string kind = clf.Role == ClfRole.TakeDryCargo ? "CLF T-AKE (DRY CARGO)" : "CLF T-AO (OILER)";
+                results.Add(new PartsSourceOption(clf.Ship.DisplayName, kind, distNm, clf, null, false));
+            }
+        }
+
+        var reg = TheaterSiteRegistry.Current;
+        if (reg != null)
+        {
+            foreach (var site in reg.Sites)
+            {
+                if (site == null || site.Side != ship.Side || site.Operational01 <= 0.25f) continue;
+                string kindStr = site.Kind.ToString();
+                bool isShipyard = kindStr.Equals("Shipyard", StringComparison.OrdinalIgnoreCase);
+                bool isPier = kindStr.Equals("Pier", StringComparison.OrdinalIgnoreCase) || kindStr.Equals("Harbour", StringComparison.OrdinalIgnoreCase);
+                if (!isShipyard && !isPier) continue;
+                if (portOnly && !isShipyard) continue;
+                var dockWorld = new Vector3(site.DockPos.X, 0f, site.DockPos.Y);
+                float distNm = pos.DistanceTo(dockWorld) / 1852f;
+                results.Add(new PartsSourceOption(site.Name, isShipyard ? "SHIPYARD" : "FRIENDLY PIER", distNm, null, site, isShipyard));
+            }
+        }
+
+        return results.OrderBy(o => o.DistanceNm).ToList();
     }
 
     private static ulong StableHash(string s)

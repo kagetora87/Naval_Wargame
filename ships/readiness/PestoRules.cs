@@ -54,6 +54,18 @@ public partial class PestoRules : Resource, IReadout
     /// <summary>Minimum handling/turn responsiveness multiplier at 0% effective MOB-N readiness.</summary>
     [Export(PropertyHint.Range, "0.50,0.95,0.05")] public float MinMobNHandling = 0.72f;
 
+    [ExportGroup("CASREP Lifecycle & Logistics (Phase 2)")]
+    /// <summary>Time compression factor for underway/port CASREP repairs (60 = 1 game-minute advances 1 repair-hour).</summary>
+    [Export(PropertyHint.Range, "1.0,300.0,5.0")] public float RepairTimeScale = 60f;
+    /// <summary>Repair speed multiplier when a commander prioritizes a specific CASREP.</summary>
+    [Export(PropertyHint.Range, "1.1,2.5,0.1")] public float PriorityRepairBonus = 1.5f;
+    /// <summary>Seconds alongside a CLF ship (T-AKE/T-AO) or moored at Pier to deliver one CASREP replacement part.</summary>
+    [Export(PropertyHint.Range, "2.0,60.0,1.0")] public float UnrepPartsDeliverySec = 10f;
+    /// <summary>COSAL / spares restoration rate (0-1 per game-minute) while receiving UNREP or moored at Pier.</summary>
+    [Export(PropertyHint.Range, "0.02,1.0,0.02")] public float SparesRestorePerMin = 0.25f;
+    /// <summary>Personnel Fit/Fill restoration rate (0-1 per game-minute) while moored at a friendly Pier/Base/Shipyard.</summary>
+    [Export(PropertyHint.Range, "0.02,1.0,0.02")] public float PortPersonnelRestorePerMin = 0.20f;
+
     private static PestoRules _cached;
     private static PestoRules _override;
 

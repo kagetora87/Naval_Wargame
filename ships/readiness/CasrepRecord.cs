@@ -21,6 +21,10 @@ public sealed class CasrepRecord
     public CasrepRepairStatus Status = CasrepRepairStatus.RepairInProgress;
     public float RepairProgress01;
     public float EstRestorationHours = 6f;
+    public bool Prioritized;
+    public bool PartsRequisitioned;
+    public string RequisitionSource = "";
+    public float PartsDeliveryProgress01;
 
     /// <summary>Direct hardware capability reduction (0-1) applied to <see cref="PrimaryArea"/>.</summary>
     public float AreaCapabilityPenalty01 = 0.20f;
