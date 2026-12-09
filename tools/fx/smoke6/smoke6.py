@@ -142,9 +142,11 @@ def make_source(v):
 
 
 def bake(v):
-    if args.fake or args.skip_bake:
+    if args.fake:
         return
-    d.cache_directory = os.path.join(args.work, f"cache{v}")
+    d.cache_directory = os.path.join(args.work, f"cache{v}")   # --skip-bake reads the variant's existing cache
+    if args.skip_bake:
+        return
     log(f"variant {v}: baking Mantaflow res {args.res}, {SIM_END} frames")
     with bpy.context.temp_override(object=dom, active_object=dom, selected_objects=[dom]):
         bpy.ops.fluid.free_all()
