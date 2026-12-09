@@ -71,7 +71,7 @@ if not args.fake:
     d.beta = 1.6               # heat buoyancy (hot gas rises, rolls into a mushroom)
     d.vorticity = 0.35         # curls -> cauliflower lobes
     d.use_dissolve_smoke = True
-    d.dissolve_speed = 70
+    d.dissolve_speed = 110     # smoke lingers to the last frames (b15 faded out by frame ~45 of 64)
     d.use_dissolve_smoke_log = True
     d.burning_rate = 0.9
     d.flame_smoke = 1.4
@@ -270,22 +270,57 @@ u = np.linspace(0, 1, FRAMES)
 sim_frames = np.round(4 + (SIM_END - 8) * u ** 1.35).astype(int)
 
 
-def render_pass(which):
+def render_pass(which, frames=None, res=None):
     pass_setup(which)
+    frames = sim_frames if frames is None else frames
+    res = res or args.cell
+    r.resolution_x = r.resolution_y = res
     imgs = []
-    for i, fr in enumerate(sim_frames):
+    for i, fr in enumerate(frames):
         scn.frame_set(int(fr))
         path = os.path.join(args.work, f"{which}_{i:02d}.exr")
         r.filepath = path
         bpy.ops.render.render(write_still=True)
         img = bpy.data.images.load(path, check_existing=False)
-        px = np.array(img.pixels[:], dtype=np.float32).reshape(args.cell, args.cell, 4)[::-1]   # top row first
+        px = np.array(img.pixels[:], dtype=np.float32).reshape(res, res, 4)[::-1]   # top row first
         bpy.data.images.remove(img)
         imgs.append(px)
         if i % 8 == 0:
-            log(f"pass {which} frame {i}/{FRAMES} (sim {fr})")
+            log(f"pass {which} frame {i}/{len(frames)} (sim {fr})")
     return imgs
 
+
+# ---- calibration pre-pass (low res, few samples): b15 came out thin (light passed straight through, so all six
+# maps were the same flat white) and small in its frame. Measure the puff's extent and optical depth, then set the
+# camera framing and the density gain so the body of the puff is ~85% opaque and self-shadows.
+DENS_GAIN = dmul.inputs[1]
+cal_frames = sim_frames[::8]
+keep = (cy.samples, cy.use_denoising)
+cy.samples, cy.use_denoising = 4, False
+g0 = DENS_GAIN.default_value
+cal = render_pass("a", cal_frames, 64)
+alpha = np.stack([c[..., 3] for c in cal])
+mask = alpha.max(0) > 0.02
+ys, xs = np.nonzero(mask)
+if len(xs):
+    s0 = cam_data.ortho_scale
+    x0, x1 = xs.min() / 64, (xs.max() + 1) / 64
+    y0, y1 = ys.min() / 64, (ys.max() + 1) / 64
+    cx_w = cam.location.x + ((x0 + x1) / 2 - 0.5) * s0
+    cz_w = cam.location.z + (0.5 - (y0 + y1) / 2) * s0
+    span = max(x1 - x0, y1 - y0) * s0 * 1.08
+    cam.location.x, cam.location.z = cx_w, cz_w
+    cam_data.ortho_scale = max(span, 0.5)
+    log(f"framing: centre x {cx_w:.2f} z {cz_w:.2f}, ortho {cam_data.ortho_scale:.2f} (was {s0:.2f})")
+body = alpha[min(2, len(alpha) - 1)]
+body = body[body > 0.05]
+a_med = float(np.median(body)) if body.size else 0.5
+a_med = min(max(a_med, 0.02), 0.995)
+k = -math.log(1 - a_med) / g0
+gain = min(max(-math.log(0.15) / k, g0), g0 * 300)
+DENS_GAIN.default_value = gain
+log(f"density: body median alpha {a_med:.3f} at gain {g0:.1f} -> gain {gain:.1f}")
+cy.samples, cy.use_denoising = keep
 
 A = render_pass("a")
 B = render_pass("b")
@@ -303,13 +338,17 @@ def atlas(chans):
 
 
 # normalise the lighting maps together so the brightest lit side reaches ~1 (keeps the six maps comparable)
-lit_max = max(float(np.percentile(np.concatenate([p[..., :3].ravel() for p in A + B]), 99.7)), 1e-4)
-emit_max = max(float(np.percentile(np.concatenate([p[..., :3].max(-1).ravel() for p in E]), 99.8)), 1e-4)
+# measured on the straight colour inside the puff (alpha > 0.3), not on premultiplied edges and empty background
+def straight(p, a):
+    m = a[..., 3] > 0.3
+    return (p[..., :3][m] / a[..., 3][m, None]).ravel()
+lit_max = max(float(np.percentile(np.concatenate([straight(p, a) for p, a in zip(A + B, A + A)]), 99.5)), 1e-4)
+emit_max = max(float(np.percentile(np.concatenate([straight(e, a).reshape(-1, 3).max(-1) for e, a in zip(E, A)]), 99.5)), 1e-4)
 log(f"lit max {lit_max:.3f} emit max {emit_max:.3f}")
 fa, fb = [], []
 for a, b, e in zip(A, B, E):
     alpha = a[..., 3]
-    un = lambda c: c / np.maximum(alpha, 0.03)          # straight (un-premultiplied) light: the shader multiplies by alpha
+    un = lambda c: c / np.maximum(alpha, 0.15)          # straight (un-premultiplied) light; floor so faint wisps don't blow up
     fa.append(np.dstack([un(a[..., 0]) / lit_max, un(a[..., 1]) / lit_max, un(a[..., 2]) / lit_max, alpha]))
     glow = un(e[..., :3].max(-1)) / emit_max
     fb.append(np.dstack([un(b[..., 0]) / lit_max, un(b[..., 1]) / lit_max, un(b[..., 2]) / lit_max, glow]))

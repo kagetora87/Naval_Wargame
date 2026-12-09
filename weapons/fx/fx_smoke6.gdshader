@@ -66,7 +66,7 @@ void fragment() {
 	AO = clamp(ambient_lift * (a.r + a.g + a.b + b.r + b.g + b.b) / 3.0 + 0.15, 0.0, 1.0);
 	AO_LIGHT_AFFECT = 0.0;
 	float e = emission * exp(-v_age / max(emission_decay, 0.01)) * b.a;
-	EMISSION = emission_color * e * (0.6 + 2.4 * b.a * b.a);
+	EMISSION = emission_color * e * 2.0 * b.a * b.a;   // only the hot cores glow hard (b15: whole puff went salmon)
 	float scene_depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 sv = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene_depth, 1.0);
 	sv.xyz /= sv.w;

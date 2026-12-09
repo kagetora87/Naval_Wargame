@@ -145,6 +145,39 @@ public partial class OceanTest
             await Wait(t1 + 20f, 6f);
             await NsmShot($"{tag}_uw_U1-U3-burst_T20_foam", o, YawTo(-side), 520f, -40f);
         }
+        else if (part == "stall")
+        {
+            // which part of the worst-case scene stalls ~0.4 s after it starts (b15: a 150-290 ms frame, main thread only
+            // ~22 ms): each part alone, twice, 8 s apart, every frame over 50 ms logged against the time since its spawn
+            _rig.SetView(c + side * 150f, YawTo(side + f * 0.3f), 650f, -35f);
+            await WaitSeconds(3f);
+            var parts = new (string name, Action go)[]
+            {
+                ("massive", () => Explosion.Visual(this, c + side * 20f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.Massive, secondary: false)),
+                ("underwater", () => BlastFx.Underwater(this, c + side * 300f + f * 120f, UnderwaterBlastKind.Shallow)),
+                ("splashes", () => { for (int k = 0; k < 4; k++) BlastFx.Splash(this, c + side * (260f + 15f * k) - f * (100f + 20f * k), SplashTier.Heavy, 0.5f, -side); }),
+                ("seafoam", () => NavalWargame.Weapons.Fx.SeaFoam.At(this, c + side * 300f - f * 120f, 36f, 50f, 0.85f, 0.7f, 1.2f)),
+            };
+            foreach (int round in new[] { 1, 2 })
+                foreach (var (name, go) in parts)
+                {
+                    ulong t0u = Time.GetTicksUsec(), last = t0u;
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    go();
+                    double spawn = sw.Elapsed.TotalMilliseconds;
+                    double worst = 0; int n = 0; string spikes = "";
+                    while (Time.GetTicksUsec() - t0u < 8_000_000UL)
+                    {
+                        await WaitFrames(1);
+                        ulong now = Time.GetTicksUsec();
+                        double ms = (now - last) / 1000.0;
+                        worst = Math.Max(worst, ms); n++;
+                        if (ms > 50.0) spikes += $" [{(now - t0u) / 1000.0:0} ms: {ms:0}]";
+                        last = now;
+                    }
+                    GD.Print($"blast-stall {name} #{round}: spawn {spawn:0.0} ms, worst {worst:0.0} ms over {n} frames, spikes:{(spikes == "" ? " none" : spikes)}");
+                }
+        }
         else if (part == "fps")
         {
             // effect cost (release build, real-time, no --fixed-fps): frame time before, then 0-3 s and 3-8 s after a
