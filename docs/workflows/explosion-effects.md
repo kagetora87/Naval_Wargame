@@ -100,3 +100,9 @@ pre-warm of the water, fireball and smoke materials at scene load would remove i
 ## Big-blast stall (b14-b20)
 
 `BLAST_PART=stall` times each blast part alone; `FX_PROFILE=1` prints per-step main-thread ms. Causes found: every hull hole compiled three stencil shaders for a new ref (refs now pooled to 8 and compiled at scene start by FxPrewarm), and the scorch sheet's ~1,500 rays (prepared meshes, spread over frames). Massive worst frame ~290 ms -> 62-105 ms.
+
+## Frame hitches and flicker (2026-12-09)
+- Hitch hunting: `FX_PROFILE=1` plus `BLAST_PART=fps` logs `blast-spike` lines with GC counts and pauses, new emitters by name (`weapons/fx/FrameProbe.cs`) and viewport cpu/gpu. Bisect a burst with `FX_SKIP=light,flash,ring,frags,plates,hole,extras`. Run 4-6 times; the spread between runs is large.
+- Finding: the Massive start-frame cost (100-165 ms) was the sum of everything it started in one frame, not one part. Pooling emitters did not help. Fix: Heavy+ bursts start their parts over 4 frames (`FX_STAGGER=0` = old); the hole entry point is carried with the moving hull.
+- Debris flicker through smoke: additive Spark/Glow draw after smoke (RenderPriority 3, `FX_GLOW_TOP=0` = old). Test `BLAST_PART=fragflicker FRAG_START=<s>` saves 60 frames in a row; count A->B->A pixel pops above the horizon (spread between identical runs ~20%).
+- Smoke hybrid: fx_smoke6 puts the old atlas's puff shapes, creases and lobe normals under the six-way light (`FX_SIX_DETAIL=0` = pure six-way, which flickers more at the edges against sky).

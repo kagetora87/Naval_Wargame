@@ -298,3 +298,5 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Big-blast stall hunt: spawn/spike/stall logging, FX_PROFILE, PC rounds b15-b20; causes = per-hole stencil shader compiles + scorch ray cost | 45 |
 | 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Six-way smoke look iterations b15-b22 (PC bakes 3-13 min each), 2 Fable critic passes | 95 |
 | 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Six-way smoke rounds b25-b31: framing, fire timing, card size, early orange, card-edge rings | 120 |
+| 2026-12-09 | Bigger explosions (blast tiers, underwater, splashes) | Repeat-blast hitch: probe, bisect, staggered burst (b32-b37) | 95 |
+| 2026-12-09 | Bigger explosions (blast tiers, underwater, splashes) | Smoke hybrid (old detail + six-way light) and debris flicker fix (b37-b41) | 50 |
