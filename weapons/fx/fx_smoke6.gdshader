@@ -17,6 +17,7 @@ uniform float ambient_lift = 0.45;    // sky light: the average of the six maps,
 uniform vec3 emission_color : source_color = vec3(1.0, 0.45, 0.12);
 uniform float emission = 0.0;         // flame glow at birth
 uniform float emission_decay = 0.5;   // s
+uniform float emission_core = 0.0;    // ember glow in the thick middle (as fx_smoke)
 uniform float soft_distance = 2.0;
 uniform float near_fade = 2.0;
 uniform float min_angle = 0.0025;
@@ -85,6 +86,10 @@ void fragment() {
 	float g = b.a;
 	vec3 hot = mix(emission_color, vec3(1.0, 0.82, 0.5), smoothstep(0.55, 0.95, g));
 	EMISSION = hot * e * (1.2 * g * g * g + 4.0 * pow(g, 6.0));
+	// plus the old smoke's ember glow through the thick middle of each puff, so the young column still reads as
+	// fire-lit for its first seconds (b27: without it the 1-2 s fireball went plain black; the old smoke has this
+	// term, and on such dark smoke even a little emission sets the colour)
+	EMISSION += emission_color * emission * exp(-v_age / max(emission_decay, 0.01)) * smoothstep(0.35, 0.95, a.a) * emission_core;
 	float scene_depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 sv = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene_depth, 1.0);
 	sv.xyz /= sv.w;

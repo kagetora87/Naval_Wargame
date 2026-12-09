@@ -254,6 +254,7 @@ public static partial class Fx
                 m.SetShaderParameter("map_b", _six_b ??= GD.Load<Texture2D>("res://assets/effects/smoke6_b.png"));
                 m.SetShaderParameter("emission", s.Emission);
                 m.SetShaderParameter("emission_decay", s.EmissionDecay);
+                m.SetShaderParameter("emission_core", s.EmissionCore);
                 m.SetShaderParameter("emission_color", s.EmissionColor);
                 m.SetShaderParameter("density", s.Density * 1.4f);   // the sim's soft edges read thinner than the atlas puffs (b17 RTS)
                 m.SetShaderParameter("soft_distance", s.SoftDistance);
