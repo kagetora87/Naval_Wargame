@@ -13,10 +13,12 @@ permission prompts, without loosening safety anywhere else.
 2. **Auto mode's safety check sees Godot runs, kills and pushes as risky** when
    they are written as free-form commands (long exe paths, env vars, `taskkill`,
    `git push --force` to a new branch).
-3. **A thread loses its folder tools once it starts Remote Control.** Starting an
-   RC session turns that thread's PC folder access off, and it stays off after
-   the RC round ends ("a permissions deny rule now blocks this tool"). So the
-   same thread cannot both drive the PC and pull captures by folder access.
+3. **A thread loses its folder tools while Remote Control is on.** Requesting or
+   running an RC session turns that thread's PC folder tools off ("a permissions
+   deny rule now blocks this tool"). A session that merely finishes its work is
+   still "on". Fix: call `stop_remote_control` when the PC round is done. The
+   folder tools come back on the thread's next turn (not the same turn),
+   verified 2026-12-08.
 
 ## The fix
 
@@ -66,13 +68,17 @@ permission prompts, without loosening safety anywhere else.
 
 ## Pulling the captures into the cloud thread
 
-- By branch: `git fetch origin captures/<topic> && git archive FETCH_HEAD captures/<topic>/<t> | tar -x -C <dir>`
+- Default (rule 14a): after the RC round reports, call `stop_remote_control`,
+  end the turn, then on the next turn stage the files from
+  `D:\Naval Wargame-deepseek\captures\...` with read-only folder access.
+- Fallback, only with Takeru's OK (rule 14a says no PC pushes) - by branch: `git fetch origin captures/<topic> && git archive FETCH_HEAD captures/<topic>/<t> | tar -x -C <dir>`
   (same pattern as `terrain-captures`).
-- By folder access: only works in a thread that has not started RC; stage files
-  from `D:\Naval Wargame-deepseek\captures\...` with read-only access.
 
 ## Installing or updating on the PC
 
 Copy `settings.local.json` to `D:\Naval Wargame-deepseek\.claude\` and the two
-scripts to `D:\Naval Wargame-deepseek\.claude\capture-tools\`. Writing into
-`.claude\` always asks once (protected path); that prompt is expected.
+scripts to `D:\Naval Wargame-deepseek\.claude\capture-tools\`. Takeru has to
+place `settings.local.json` himself: remote folder tools refuse writes into
+`.claude`, and Claude on the PC won't write its own allow-list even when asked.
+It can copy the scripts (one prompt). Installed 2026-12-08; the capture folder
+was added as a Remote Control folder the same night.
