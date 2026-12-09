@@ -48,3 +48,15 @@ Follow this checklist in order whenever rigging a new ship asset so nothing is m
 ## 6. Verification & Lifecycle
 - Add headless checks to `dev/airwing/AirbaseSelfTest.cs` verifying: dedicated hull sections/buoyancy, illuminator/uplink counts, full weapon suite attachment & cell counts, embarked aircraft wheel contact / clipping-free rollout, and live scene lifecycle (`ClearSandboxForScenario` → relaunch).
 - Run `dotnet build "d:\Naval Wargame\NavalWargame.csproj" --nologo -v q` (0 errors) and `--airbase-selftest` (100% PASS).
+
+
+## Stage 7: Mandatory Weapon Accuracy, Dispersion & BMD Audit (All Future Missiles & Guns)
+Every new missile or gun system rigged onto any ship MUST pass this accuracy & realism check:
+- **All Missiles (`WeaponAccuracyModel`):**
+  - Configure realistic `BasePhit`, `InFlightReliability` (~`0.95–0.97`), and `WarheadDudChance` (~`0.02`) in every `NsmSettings` / `BallisticMissileSettings` `.tres` resource. Never leave a missile at guaranteed 100% hit probability.
+  - Ballistic / quasi-ballistic anti-ship missiles MUST use `BallisticMissile` / `BallisticVlsLauncher` with realistic `MinRangeM`, multi-stage separation, and `IsBallisticThreat = true` (BMD-only interception — CIWS, RAM, HHQ-10, ESSM, SM-2MR, and HHQ-16B have 0% intercept chance against plunging ASBMs).
+- **All Gun Systems & CIWS (Mandatory Caliber Dispersion Check):**
+  - **Crew-served unstabilized deck MGs (.50 cal / 7.62 mm):** `DispersionMrad ≈ 4.5`, `AimErrorMrad ≈ 6.5` (~8 mrad total). Never leave `AimErrorMrad = 0`.
+  - **Stabilized autocannons (25 mm – 30 mm, e.g. Mk 38 / Mk 46):** `DispersionMrad ≈ 1.2`, `AimErrorMrad ≈ 1.8` (~2.2 mrad total).
+  - **Medium & large naval deck guns (57 mm – 155 mm):** `DispersionMrad ≈ 1.0–1.2`, `AimErrorMrad ≈ 1.8–2.0` (~2.0–2.4 mrad total; ~20–24 m 1-sigma at 10 km, widened automatically by sea state).
+  - **CIWS (20 mm – 30 mm):** Keep burst `Pk` realistic as last-ditch defense (20 mm: ~`0.68` subsonic / `0.22` supersonic; 30 mm high-ROF: ~`0.78` subsonic / `0.40` supersonic; **0%** vs plunging ASBMs).

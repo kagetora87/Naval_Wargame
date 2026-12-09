@@ -23,6 +23,6 @@ MaxAltitude = 25000.0
 SeekerProfile = 2
 ActiveSeekerRange = 0.0
 PkAscm = 0.85
-PkAsbm = 0.15
+PkAsbm = 0.0
 SalvoInterval = 1.0
 ProximityFuzeRadius = 20.0

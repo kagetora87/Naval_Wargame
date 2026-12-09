@@ -1884,6 +1884,20 @@ public partial class OceanTest : Node3D
                 };
                 s.AddChild(sm6Vls);
 
+                // SM-6 ASuW (Quasi-Ballistic Surface Strike mode — selectable in Fire Mission Planner, 18 km min range)
+                var sm6Asuw = new Weapons.Ballistic.BallisticVlsLauncher
+                {
+                    Name = "Sm6AsuwVls",
+                    Ship = s,
+                    World = this,
+                    SettingsPath = Weapons.Ballistic.BallisticMissileSettings.Sm6AsuwPath,
+                    CellStartIndex = 1,
+                    CellCount = 16,
+                    CellPrefix = "VLS_Fwd_Cell_",
+                    LidPrefix = "VLS_Fwd_Cover_",
+                };
+                s.AddChild(sm6Asuw);
+
                 var sm2Vls = new Weapons.Sm6.Sm6VlsLauncher
                 {
                     Name = "Sm2Vls",

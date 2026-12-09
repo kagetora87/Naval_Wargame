@@ -24,6 +24,6 @@ SeekerProfile = 2
 EccmGrade = 0.65
 ActiveSeekerRange = 0.0
 PkAscm = 0.88
-PkAsbm = 0.20
+PkAsbm = 0.0
 SalvoInterval = 1.0
 ProximityFuzeRadius = 22.0

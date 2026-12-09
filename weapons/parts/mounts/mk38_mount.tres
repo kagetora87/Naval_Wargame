@@ -6,8 +6,8 @@
 script = ExtResource("1")
 DisplayName = "Mount · Mk 38 Mod 2 (25 mm M242)"
 RateOfFire = 180.0
-DispersionMrad = 0.8
-AimErrorMrad = 1.5
+DispersionMrad = 1.2
+AimErrorMrad = 1.8
 AimTolerance = 0.8
 TrainSpeed = 65.0
 ElevSpeed = 55.0

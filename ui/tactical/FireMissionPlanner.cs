@@ -8,6 +8,7 @@ using NavalWargame.Ships;
 using NavalWargame.Ships.Hulls;
 using NavalWargame.Ships.Vision;
 using NavalWargame.Weapons;
+using NavalWargame.Weapons.Ballistic;
 using NavalWargame.Weapons.Strike;
 using S = NavalWargame.Ui.Tactical.TacticalStyle;
 
@@ -46,7 +47,13 @@ public partial class FireMissionPlanner : PanelContainer
 
     private Label _shooterLbl, _weaponLbl, _feasibilityLbl, _routeLbl, _profileHeader;
     private Label _seekerDistLbl, _bolBearingLbl, _bolEnableLbl, _bolDestructLbl;
-    private OptionButton _targetOpt, _launchModeOpt, _tlamModeOpt, _guidanceOpt, _terminalOpt;
+    private OptionButton _targetOpt, _weaponOpt, _launchModeOpt, _tlamModeOpt, _guidanceOpt, _terminalOpt;
+    private Control _weaponRow;
+    private bool UsingBallisticWeapon => _weaponRow != null && _weaponRow.Visible && _weaponOpt != null && _weaponOpt.Selected == 1 && ActiveBallisticLauncher != null;
+    private BallisticVlsLauncher ActiveBallisticLauncher =>
+        Shooter != null && IsInstanceValid(Shooter) && ShooterNmesis == null && ShooterHelo == null && ShooterAircraft == null
+            ? BallisticVlsLauncher.FindOn(Shooter)
+            : null;
     private CheckBox _hojCheck;
     private SpinBox _salvoSpin;
     private HSlider _seekerSlider, _bolBearingSlider, _bolEnableSlider, _bolDestructSlider;
@@ -97,6 +104,18 @@ public partial class FireMissionPlanner : PanelContainer
         root.AddChild(hdr);
 
         root.AddChild(S.MakeDivider());
+
+        // ---- Weapon selector (visible when ship also carries a ballistic/quasi-ballistic weapon like SM-6 ASuW or YJ-20)
+        var weapRow = new HBoxContainer();
+        weapRow.AddThemeConstantOverride("separation", 6);
+        weapRow.AddChild(S.MakeLabel("WEAPON", 11, S.TextMuted));
+        _weaponOpt = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
+        _weaponOpt.AddThemeFontSizeOverride("font_size", 12);
+        _weaponOpt.ItemSelected += _ => Refresh();
+        weapRow.AddChild(_weaponOpt);
+        _weaponRow = weapRow;
+        _weaponRow.Visible = false;
+        root.AddChild(weapRow);
 
         // ---- Launch mode (RBL vs BOL) — visible when weapon supports BOL (Harpoon)
         var lmRow = new HBoxContainer();
@@ -381,6 +400,24 @@ public partial class FireMissionPlanner : PanelContainer
         _bolEnableSlider.Value = Mathf.Clamp(ws.BolEnableDistance / 1000f, 1f, 60f);
         _bolDestructSlider.MaxValue = Mathf.Max(ws.MaxRange / 1000f, 20f);
         _bolDestructSlider.Value = Mathf.Clamp(ws.MaxRange * 0.5f / 1000f, 10f, ws.MaxRange / 1000f);
+        // Populate weapon selector when ship carries both cruise missiles and a ballistic/quasi-ballistic weapon (e.g., DDG-51 SM-6 ASuW, Renhai YJ-20)
+        var bal = ActiveBallisticLauncher;
+        if (_weaponRow != null && _weaponOpt != null)
+        {
+            _weaponOpt.Clear();
+            if (bal != null)
+            {
+                _weaponOpt.AddItem($"{ws.DisplayName} (Cruise)", 0);
+                _weaponOpt.AddItem($"{bal.Settings.DisplayName} (Min {bal.Settings.MinRangeM / 1000f:0} km)", 1);
+                _weaponOpt.Selected = 0;
+                _weaponRow.Visible = true;
+            }
+            else
+            {
+                _weaponRow.Visible = false;
+            }
+        }
+
         Visible = true;
         RefreshStageMissionDropdown();
         Refresh();
@@ -505,17 +542,42 @@ public partial class FireMissionPlanner : PanelContainer
                 return LaunchCheck.Deny("No operational own unit selected");
             if (Shooter is Submarine sub && sub.CurrentDepthMeters > sub.SubSettings.MaxVlsLaunchDepthMeters)
                 return LaunchCheck.Deny($"{sub.Name} too deep for VLS ({sub.CurrentDepthMeters:0} m > {sub.SubSettings.MaxVlsLaunchDepthMeters:0} m)");
-            var launcher = FindNsmLauncher?.Invoke(Shooter);
-            if (launcher == null)
-                return LaunchCheck.Deny($"{Shooter.Name} has no anti-ship missile launcher fitted");
-            ws = launcher.WeaponSettings ?? NsmSettings.Default;
-            ready = launcher.Cells.Count(c => !c.Fired && DamageSystem.IsUp(Shooter, c.Launcher));
-            if (ready <= 0)
-                return LaunchCheck.Deny($"No ready {ws.ShortName} cells (empty or launcher damaged)");
+            if (!UsingBallisticWeapon)
+            {
+                var launcher = FindNsmLauncher?.Invoke(Shooter);
+                if (launcher == null)
+                    return LaunchCheck.Deny($"{Shooter.Name} has no anti-ship missile launcher fitted");
+                ws = launcher.WeaponSettings ?? NsmSettings.Default;
+                ready = launcher.Cells.Count(c => !c.Fired && DamageSystem.IsUp(Shooter, c.Launcher));
+                if (ready <= 0)
+                    return LaunchCheck.Deny($"No ready {ws.ShortName} cells (empty or launcher damaged)");
+            }
+            else
+            {
+                ws = NsmSettings.Default;
+            }
         }
 
         if (ws.DisplayName.Contains("Tomahawk", StringComparison.OrdinalIgnoreCase) && _tlamModeOpt.Selected == 0)
             return LaunchCheck.Deny("Select MST (Maritime Strike) mode for ships — TLAM is land-attack only");
+
+        if (UsingBallisticWeapon)
+        {
+            var bal = ActiveBallisticLauncher;
+            if (bal == null || bal.ReadyCount <= 0)
+                return LaunchCheck.Deny($"{bal?.Settings?.ShortName ?? "Ballistic"} Winchester (0 cells remaining)");
+            if (TargetTrack == null)
+                return LaunchCheck.Deny("No target track selected");
+            if (!TrackFiles.CanUnitSeeTrack(shooterNode, TargetTrack, out string bLinkSrc))
+                return LaunchCheck.Deny($"Track not held by {shooterNode.Name} ({bLinkSrc})");
+            if (Shooter != null && !Weapons.Doctrine.RoeEvaluator.CanEngage(Shooter, TargetTrack, out string bRoe))
+                return LaunchCheck.Deny(bRoe);
+            Vector3 est = TrackFiles.EstimateNow(TargetTrack);
+            if (!bal.IsInRange(est, out float rangeM, out string rangeReason))
+                return LaunchCheck.Deny(rangeReason);
+            totalRouteMeters = rangeM;
+            return LaunchCheck.Ok();
+        }
 
         if (SelectedLaunchMode == MissileLaunchMode.Bol)
         {
@@ -787,6 +849,22 @@ public partial class FireMissionPlanner : PanelContainer
             else
                 ShooterAircraft.Launcher.QueueRbl(track, count, wps, profile, hoj, seekerOn);
             MissionLaunched?.Invoke(null, launchMode == MissileLaunchMode.Rbl ? track : null, count);
+            return;
+        }
+
+        if (UsingBallisticWeapon && ActiveBallisticLauncher is { } balLauncher)
+        {
+            var shooterBal = Shooter;
+            WaypointMode = false;
+            Visible = false;
+            MissionLaunched?.Invoke(shooterBal, track, count);
+            for (int i = 0; i < count; i++)
+            {
+                if (!IsInstanceValid(balLauncher) || balLauncher.ReadyCount <= 0) break;
+                balLauncher.FireAtTrack(track);
+                if (i + 1 < count)
+                    await ToSignal(GetTree().CreateTimer(0.85f, false), SceneTreeTimer.SignalName.Timeout);
+            }
             return;
         }
 

@@ -34,6 +34,8 @@ public interface IThreat
     bool SeekerActive { get; }
     /// <summary>The seeker is on and the point lies inside its cone and range.</summary>
     bool SeekerSees(Vector3 point);
+    /// <summary>True for plunging ballistic / hypersonic anti-ship missiles (ASBMs); only dedicated BMD SAMs can engage.</summary>
+    bool IsBallisticThreat => false;
     bool ThreatAlive { get; }
     /// <summary>Destroyed in the air by a defence. Returns false if it was already gone.</summary>
     bool Destroy(Vector3 at);

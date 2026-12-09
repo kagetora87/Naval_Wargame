@@ -117,6 +117,7 @@ public partial class TuningScreen : CanvasLayer
         if (OS.GetCmdlineUserArgs().Contains("--editor-selftest")) { Callable.From(() => Scenarios.EditorSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mission-director-selftest")) { Callable.From(() => Missions.MissionDirectorSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--campaign-chain-selftest")) { Callable.From(() => Missions.CampaignChainSelfTest.Run(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--mission-editor-ui-selftest")) { Callable.From(() => Missions.MissionEditorUiSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mapeditor-p1-selftest")) { Callable.From(() => MapEditor.MapEditorPhase1SelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mount-modules-selftest")) { Callable.From(() => NavalWargame.Dev.Mounts.MountModulesSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--type054b-weapons-selftest")) { Callable.From(() => Type054b.Type054bWeaponsSelfTest.Run(GetTree())).CallDeferred(); return; }

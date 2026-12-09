@@ -3,6 +3,7 @@ using Godot;
 using NavalWargame.Aircraft;
 using NavalWargame.Sensors.Radar;
 using NavalWargame.Weapons;
+using NavalWargame.Weapons.Ballistic;
 using NavalWargame.Weapons.Ciws;
 using NavalWargame.Weapons.Gun;
 using NavalWargame.Weapons.Sm6;
@@ -38,6 +39,7 @@ public sealed class RenhaiWeaponSuite
     public Sm6VlsLauncher Hhq9bVls;
     public Sm6VlsLauncher Hhq16Vls;
     public NsmLauncher Yj18aVls;
+    public BallisticVlsLauncher Yj20Vls;
     public CiwsMount Type1130Ciws;
     public PointDefenceLauncher Hhq10;
     public ChaffLauncher Type726Chaff;
@@ -79,7 +81,7 @@ public sealed class RenhaiWeaponSuite
         };
         ship.AddChild(suite.Hhq9bVls);
 
-        // 3a. Aft Universal VLS Cells 01..32: 32x YJ-18A Anti-Ship Cruise Missiles
+        // 3a. Aft Universal VLS Cells 01..16: 16x YJ-18A Anti-Ship Cruise Missiles
         var yj18Settings = ResourceLoader.Exists(Yj18aSettingsPath)
             ? GD.Load<NsmSettings>(Yj18aSettingsPath)
             : NsmSettings.Default;
@@ -90,11 +92,25 @@ public sealed class RenhaiWeaponSuite
             World = world,
             WeaponSettings = yj18Settings,
             VlsCellPrefix = "VLS_A_Cell_",
-            VlsCellCount = 32,
+            VlsCellCount = 16,
         };
         ship.AddChild(suite.Yj18aVls);
 
-        // 3b. Aft Universal VLS Cells 33..48: 16x HHQ-16B SARH Medium-Range SAM
+        // 3b. Aft Universal VLS Cells 17..32: 16x YJ-20 Ship-Launched Hypersonic ASBMs
+        suite.Yj20Vls = new BallisticVlsLauncher
+        {
+            Name = "Yj20AsbmVls",
+            Ship = ship,
+            World = world,
+            SettingsPath = BallisticMissileSettings.Yj20AsbmPath,
+            CellStartIndex = 17,
+            CellCount = 16,
+            CellPrefix = "VLS_A_Cell_",
+            LidPrefix = "VLS_A_Lid_",
+        };
+        ship.AddChild(suite.Yj20Vls);
+
+        // 3c. Aft Universal VLS Cells 33..48: 16x HHQ-16B SARH Medium-Range SAM
         suite.Hhq16Vls = new Sm6VlsLauncher
         {
             Name = "Hhq16Vls",

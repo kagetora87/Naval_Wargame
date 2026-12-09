@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="BallisticMissileSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/ballistic/BallisticMissileSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "RIM-174 SM-6 Blk IA (ASuW Quasi-Ballistic)"
+ShortName = "SM-6 ASuW"
+ModelPath = "res://assets/weapons/sm6/sm6.gltf"
+ModelScale = 1.0
+Stage1MeshNode = "SM6_Booster"
+Stage2MeshNode = ""
+ReentryPlasmaMinMach = 4.8
+MinRangeM = 18000.0
+MaxRangeM = 370000.0
+ColdLaunchPopSec = 0.0
+ColdLaunchPopSpeed = 0.0
+PitchOverAltitudeM = 28.0
+StageCount = 2
+Stage1BurnSec = 6.3
+Stage1Accel = 185.0
+Stage2BurnSec = 9.0
+Stage2Accel = 70.0
+ApogeeRangeFraction = 0.28
+ApogeeMinM = 8000.0
+ApogeeMaxM = 33000.0
+MidcourseSpeedMps = 1190.0
+TerminalDiveSpeedMps = 1150.0
+TerminalDiveAngleDeg = 45.0
+MaxManeuverG = 22.0
+MidcourseUpdateIntervalSec = 2.5
+SeekerActivationRangeM = 20000.0
+SeekerHalfAngleDeg = 38.0
+SeekerType = "active_rf"
+EccmGrade = 0.85
+BasePhit = 0.82
+InFlightReliability = 0.97
+WarheadDudChance = 0.02
+WarheadKg = 64.0
+WarheadResourcePath = "res://weapons/warheads/nsm_warhead.tres"
+KineticMultiplier = 1.65
+PenetrationSections = 1
+TopsideMissionKillFocus = true

@@ -137,6 +137,7 @@ public partial class PointDefenceLauncher : Node, IDefence
     public bool CanEngage(Track t)
     {
         if (_mount?.Train == null || Ready <= 0 || !Ships.Hulls.DamageSystem.IsUp(Ship, Mount)) return false;
+        if (t?.Threat?.IsBallisticThreat == true) return false; // RAM / SeaRAM / HHQ-10 cannot intercept plunging ASBMs
         // Point-defense (RAM / SeaRAM / HHQ-10) only engages threats actually closing on own ship (CPA <= 1.5 km)
         Vector3 vFlat = t.Velocity with { Y = 0f };
         float spd = vFlat.Length();

@@ -6,8 +6,8 @@
 script = ExtResource("1")
 DisplayName = "Mount · H/PJ-87 100 mm/55"
 RateOfFire = 90.0
-DispersionMrad = 0.45
-AimErrorMrad = 1.1
+DispersionMrad = 1.1
+AimErrorMrad = 2.0
 AimTolerance = 0.6
 TrainSpeed = 30.0
 ElevSpeed = 20.0

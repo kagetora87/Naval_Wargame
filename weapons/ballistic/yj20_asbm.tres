@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="BallisticMissileSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/ballistic/BallisticMissileSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "YJ-20 Ship-Launched Hypersonic ASBM"
+ShortName = "YJ-20"
+ModelPath = "res://assets/weapons/sm6/sm6.gltf"
+ModelScale = 1.45
+Stage1MeshNode = "SM6_Booster"
+Stage2MeshNode = ""
+ReentryPlasmaMinMach = 4.8
+MinRangeM = 40000.0
+MaxRangeM = 1200000.0
+ColdLaunchPopSec = 0.55
+ColdLaunchPopSpeed = 28.0
+PitchOverAltitudeM = 38.0
+StageCount = 2
+Stage1BurnSec = 7.5
+Stage1Accel = 210.0
+Stage2BurnSec = 10.5
+Stage2Accel = 125.0
+ApogeeRangeFraction = 0.32
+ApogeeMinM = 22000.0
+ApogeeMaxM = 65000.0
+MidcourseSpeedMps = 2100.0
+TerminalDiveSpeedMps = 2750.0
+TerminalDiveAngleDeg = 68.0
+MaxManeuverG = 18.0
+MidcourseUpdateIntervalSec = 3.0
+SeekerActivationRangeM = 24000.0
+SeekerHalfAngleDeg = 35.0
+SeekerType = "active_rf"
+EccmGrade = 0.90
+BasePhit = 0.76
+InFlightReliability = 0.96
+WarheadDudChance = 0.02
+WarheadKg = 400.0
+WarheadResourcePath = "res://weapons/warheads/nsm_warhead.tres"
+KineticMultiplier = 2.6
+PenetrationSections = 2
+TopsideMissionKillFocus = false

@@ -164,6 +164,14 @@ public partial class NsmSettings : Resource, IReadout
     /// instead of hinged lids that open before launch (NSM).</summary>
     [Export] public bool FrangibleCover;
 
+    [ExportGroup("Accuracy & Reliability")]
+    /// <summary>Baseline terminal P_hit (0-1) against an undefended frigate/destroyer once locked (e.g. NSM 0.90, Harpoon 0.80, MST/YJ-18A 0.85).</summary>
+    [Export(PropertyHint.Range, "0.1,1,0.01")] public float BasePhit = WeaponAccuracyModel.DefaultBasePhit;
+    /// <summary>Probability (0-1) that propulsion &amp; guidance operate without an in-flight failure (e.g. 0.97).</summary>
+    [Export(PropertyHint.Range, "0.5,1,0.01")] public float InFlightReliability = WeaponAccuracyModel.DefaultReliability;
+    /// <summary>Probability (0-1) that the warhead fuze is a dud on impact (kinetic hole only, no blast; e.g. 0.02).</summary>
+    [Export(PropertyHint.Range, "0,0.25,0.005")] public float WarheadDudChance = WeaponAccuracyModel.DefaultWarheadDudChance;
+
     [ExportGroup("Damage")]
     /// <summary>Warhead file for the damage rules (explosion units, blast and fragment shares, fire factor, kinetic
     /// hit points). The explosion's look stays set by the shared explosion effect (size 1).</summary>

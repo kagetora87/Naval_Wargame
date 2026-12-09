@@ -214,6 +214,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
         if (Ship == null || Ship.Sunk || Ready <= 0 || t == null || !t.Alive) return false;
         if (TargetMode == Sm6TargetMode.HoldFire) return false;
         bool asbm = IsAsbmTrack(t);
+        if (asbm && Settings.PkAsbm <= 0.01f) return false; // Non-BMD SAMs (ESSM, SM-2MR, HHQ-16B) cannot intercept plunging ASBMs
         if (TargetMode == Sm6TargetMode.AscmOnly && asbm) return false;
         if (TargetMode == Sm6TargetMode.AsbmSbtOnly && !asbm) return false;
         if (!Ships.Orders.AawcSectorDoctrine.Covers(Ship, t.Threat)) return false;
@@ -222,7 +223,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
     }
 
     public static bool IsAsbmTrack(Track t) =>
-        t != null && (t.Position.Y > 1800f || t.Speed > 850f || t.Velocity.Y < -180f);
+        t != null && (t.Threat?.IsBallisticThreat == true || t.Position.Y > 1800f || t.Speed > 850f || t.Velocity.Y < -180f);
 
     public override void _ExitTree()
     {

@@ -6,8 +6,8 @@
 script = ExtResource("1")
 DisplayName = "Mount · Mk 110"
 RateOfFire = 220.0
-DispersionMrad = 0.4
-AimErrorMrad = 1.2
+DispersionMrad = 1.2
+AimErrorMrad = 2.0
 AimTolerance = 0.6
 TrainSpeed = 57.0
 ElevSpeed = 44.0

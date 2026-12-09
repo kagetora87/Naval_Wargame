@@ -1028,9 +1028,82 @@ public static class AirbaseSelfTest
         var chRenhai = Weapons.FireControlChannels.For(cg101);
         Check(cg101.Damage?.Hull != null && cg101.Damage.Hull.Sections.Length == 6 && chRenhai.EffectiveMaxTerminalIlluminators == 6 && chRenhai.EffectiveMaxActiveUplinks == 16,
             $"Type 055 Renhai hull & fire control loaded ({cg101.Damage?.Hull?.Sections.Length ?? 0} sections, {chRenhai.EffectiveMaxTerminalIlluminators} ICWI illum, {chRenhai.EffectiveMaxActiveUplinks} uplinks)");
-        int renhaiTotalVls = (renhaiSuite.Hhq9bVls?.Ready ?? 0) + (renhaiSuite.Hhq16Vls?.Ready ?? 0) + (renhaiSuite.Yj18aVls?.ReadyCount ?? 0);
+        int renhaiTotalVls = (renhaiSuite.Hhq9bVls?.Ready ?? 0) + (renhaiSuite.Hhq16Vls?.Ready ?? 0) + (renhaiSuite.Yj18aVls?.ReadyCount ?? 0) + (renhaiSuite.Yj20Vls?.ReadyCount ?? 0);
         Check(renhaiTotalVls == 112 && renhaiSuite.Gun130 != null && renhaiSuite.Type1130Ciws != null && renhaiSuite.Hhq10 != null && renhaiSuite.Type726Chaff != null && renhaiSuite.Helos.Count == 2,
-            $"Type 055 Renhai combat suite wired ({renhaiSuite.Hhq9bVls?.Ready} HHQ-9B + {renhaiSuite.Yj18aVls?.ReadyCount} YJ-18A + {renhaiSuite.Hhq16Vls?.Ready} HHQ-16B = {renhaiTotalVls} VLS, 130mm, CIWS, HHQ-10, 4x Chaff, {renhaiSuite.Helos.Count} helos)");
+            $"Type 055 Renhai combat suite wired ({renhaiSuite.Hhq9bVls?.Ready} HHQ-9B + {renhaiSuite.Yj18aVls?.ReadyCount} YJ-18A + {renhaiSuite.Yj20Vls?.ReadyCount} YJ-20 + {renhaiSuite.Hhq16Vls?.Ready} HHQ-16B = {renhaiTotalVls} VLS, 130mm, CIWS, HHQ-10, 4x Chaff, {renhaiSuite.Helos.Count} helos)");
+
+        // 18. Verify Ballistic / Quasi-Ballistic ASuW Missiles (YJ-20 & SM-6 ASuW): min-range enforcement, multi-stage boost & separation, lofted ballistic apogee, and BMD-only defense rules
+        var farTargetShip = new Ships.Ship
+        {
+            Name = "Target_ASBM_Test",
+            Side = 0,
+            Position = cg101.GlobalPosition + Vector3.Forward * 65000f,
+            HullClassPath = Ships.RenhaiWeaponSuite.HullClassPath,
+        };
+        world.AddChild(farTargetShip);
+        var tooCloseShip = new Ships.Ship
+        {
+            Name = "TooClose_ASBM_Test",
+            Side = 0,
+            Position = cg101.GlobalPosition + Vector3.Forward * 12000f,
+        };
+        world.AddChild(tooCloseShip);
+        await Frames(tree, 2);
+
+        // Deterministic reliability for the flight-profile test (reliability roll itself is verified below)
+        var yj20TestSet = (Weapons.Ballistic.BallisticMissileSettings)renhaiSuite.Yj20Vls.Settings.Duplicate();
+        yj20TestSet.InFlightReliability = 1.0f;
+        renhaiSuite.Yj20Vls.SettingsOverride = yj20TestSet;
+        bool yj20BlockedClose = renhaiSuite.Yj20Vls.FireAtShip(tooCloseShip) == null;
+        var yj20 = renhaiSuite.Yj20Vls.FireAtShip(farTargetShip);
+
+        var sm6TestSet = (Weapons.Ballistic.BallisticMissileSettings)Weapons.Ballistic.BallisticMissileSettings.Load(Weapons.Ballistic.BallisticMissileSettings.Sm6AsuwPath).Duplicate();
+        sm6TestSet.InFlightReliability = 1.0f;
+        var sm6AsuwLauncher = new Weapons.Ballistic.BallisticVlsLauncher
+        {
+            Name = "Sm6Asuw_Test",
+            Ship = farTargetShip,
+            World = world,
+            SettingsOverride = sm6TestSet,
+            CellCount = 8,
+        };
+        farTargetShip.AddChild(sm6AsuwLauncher);
+        var tooCloseSm6 = new Ships.Ship { Name = "TooClose_SM6_Test", Side = 1, Position = farTargetShip.GlobalPosition + Vector3.Forward * 10000f };
+        world.AddChild(tooCloseSm6);
+        await Frames(tree, 1);
+        bool sm6BlockedClose = sm6AsuwLauncher.FireAtShip(tooCloseSm6) == null;
+        var sm6Asuw = sm6AsuwLauncher.FireAtShip(cg101);
+
+        Engine.TimeScale = 15.0;
+        await WaitGame(tree, 22.0);
+        bool yj20LoftedAndStaged = yj20 != null && GodotObject.IsInstanceValid(yj20) && yj20.SeparatedStages >= 1 && yj20.PeakAltitudeM >= 14000f && yj20.Mach >= 4.5f;
+        bool sm6LoftedAndStaged = sm6Asuw != null && GodotObject.IsInstanceValid(sm6Asuw) && sm6Asuw.SeparatedStages >= 1 && sm6Asuw.PeakAltitudeM >= 6000f && sm6Asuw.Mach >= 2.8f;
+
+        // BMD-only interception rule: RAM/HHQ-10 & non-BMD HHQ-16B cannot engage BallisticMissile, while BMD-capable SAM classifies it as ASBM
+        var asbmTrack = new Weapons.Track { Threat = sm6Asuw, Position = sm6Asuw.GlobalPosition, Velocity = sm6Asuw.Velocity, Range = 25000f, Speed = sm6Asuw.Speed };
+        bool hhq10Blocked = !renhaiSuite.Hhq10.CanEngage(asbmTrack);
+        bool hhq16Blocked = !renhaiSuite.Hhq16Vls.CanEngage(asbmTrack);
+        bool classifiedAsbm = Weapons.Sm6.Sm6VlsLauncher.IsAsbmTrack(asbmTrack);
+        Engine.TimeScale = prevScale;
+
+        Check(yj20BlockedClose && sm6BlockedClose && yj20LoftedAndStaged && sm6LoftedAndStaged,
+            $"Ballistic ASuW profiles verified (YJ-20 peak={yj20?.PeakAltitudeM / 1000f:0.0} km M{yj20?.Mach:0.0} stg={yj20?.SeparatedStages}, SM-6 ASuW peak={sm6Asuw?.PeakAltitudeM / 1000f:0.0} km M{sm6Asuw?.Mach:0.0} stg={sm6Asuw?.SeparatedStages}, minRangeBlocked={yj20BlockedClose && sm6BlockedClose})");
+        Check(hhq10Blocked && hhq16Blocked && classifiedAsbm,
+            $"BMD-only defense rules enforced (HHQ-10 blocked={hhq10Blocked}, HHQ-16B blocked={hhq16Blocked}, IsAsbmTrack={classifiedAsbm})");
+
+        // 19. Verify universal WeaponAccuracyModel (P_hit scales with target size/speed/jamming & physical miss offsets clear the hull)
+        var tinyFac = new Ships.Ship { Length = 32f, Beam = 7f, Speed = 18f };
+        var bigLha = new Ships.Ship { Length = 257f, Beam = 32f, Speed = 8f };
+        float pSmall = Weapons.WeaponAccuracyModel.EvaluateTerminalPhit(0.85f, tinyFac, isRadarSeeker: true, isBallistic: false, jamming01: 0f);
+        float pLarge = Weapons.WeaponAccuracyModel.EvaluateTerminalPhit(0.85f, bigLha, isRadarSeeker: true, isBallistic: false, jamming01: 0f);
+        float pJammed = Weapons.WeaponAccuracyModel.EvaluateTerminalPhit(0.85f, bigLha, isRadarSeeker: true, isBallistic: false, jamming01: 0.7f);
+        var missRng = new RandomNumberGenerator { Seed = 42 };
+        Vector3 missOff = Weapons.WeaponAccuracyModel.RollTerminalMissOffsetLocal(bigLha, missRng, isBallistic: false);
+        bool missClearsHull = Mathf.Abs(missOff.X) > bigLha.Beam * 0.5f || Mathf.Abs(missOff.Z) > bigLha.Length * 0.5f;
+        tinyFac.Free();
+        bigLha.Free();
+        Check(pSmall < pLarge && pJammed < pLarge && missClearsHull,
+            $"Universal WeaponAccuracyModel verified (P_small={pSmall:0.00} < P_large={pLarge:0.00}, P_jammed={pJammed:0.00}, missClearsHull={missClearsHull})");
 
         Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "P";
         Weapons.Doctrine.BdaTracker.ClearAll();

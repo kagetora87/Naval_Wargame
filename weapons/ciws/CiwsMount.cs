@@ -288,6 +288,7 @@ public partial class CiwsMount : Node
         foreach (var th in ThreatPicture.InFlight)
         {
             if (th == null || !th.ThreatAlive) continue;
+            if (th.IsBallisticThreat) continue; // Terminal guns have 0% chance against plunging ASBMs
             if (th.ThreatLauncher == Ship) continue;
             bool friendly = (th.ThreatSide >= 0 && th.ThreatSide == Ship.Side) || (th.ThreatLauncher != null && th.ThreatLauncher.Side == Ship.Side);
             if (friendly) continue;

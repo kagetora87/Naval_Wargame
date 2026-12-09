@@ -85,6 +85,14 @@ public partial class Missile : Node3D
     private bool _trackCued, _seekerOn, _locked, _popUpDiving;
     private float _datalinkTimer, _candTime;
     private Ship _candShip;
+    /// <summary>True when this missile failed its terminal P_hit roll and is steering along a physical miss offset past the hull.</summary>
+    public bool WillMissTerminal { get; private set; }
+    /// <summary>Effective terminal P_hit evaluated on seeker lock.</summary>
+    public float EffectivePhit { get; private set; } = WeaponAccuracyModel.DefaultBasePhit;
+    /// <summary>True if the warhead fuze was a dud on impact (kinetic damage only).</summary>
+    public bool WarheadDud { get; private set; }
+    private bool _reliabilityRolled, _willFailInFlight;
+    private float _failAtDistanceM;
     /// <summary>Normal-distribution aimpoint offset in target local space (Z along hull length, Y impact height).</summary>
     private Vector3 _aimOffsetLocal = new(0f, 3.5f, 0f);
     private bool _hasAimOffset;
@@ -820,6 +828,24 @@ public partial class Missile : Node3D
         if (Phase == "cruise" && t < SepTime + 0.45f) SetWings((t - SepTime - 0.1f) / 0.3f);
         UpdateFx(dt);
 
+        if (!_reliabilityRolled && Settings != null)
+        {
+            _reliabilityRolled = true;
+            var r = new RandomNumberGenerator();
+            r.Randomize();
+            if (!WeaponAccuracyModel.RollInFlightReliability(Settings.InFlightReliability, r))
+            {
+                _willFailInFlight = true;
+                _failAtDistanceM = r.RandfRange(1200f, Mathf.Max(2500f, Mathf.Min(MaxRange * 0.45f, 12000f)));
+            }
+        }
+        if (_willFailInFlight && Flown >= _failAtDistanceM && Phase != "tube")
+        {
+            GD.Print($"{Settings?.ShortName ?? "Missile"} in-flight guidance/propulsion failure at {Flown:0} m — ditching.");
+            Ditch(new Vector3(pos.X, 0f, pos.Z));
+            return;
+        }
+
         // impact / water — swept segment check against EVERY live ship so high-speed diving missiles never step over hulls!
         if (Phase != "tube")
         {
@@ -1004,6 +1030,16 @@ public partial class Missile : Node3D
         if (Seed != 0f) rng.Seed = (ulong)Mathf.Abs(Seed * 1_000_000f) ^ (ulong)GetInstanceId();
         else rng.Randomize();
         float halfLen = ship.Length * 0.44f;
+        bool isRadarSeeker = !string.Equals(s.SeekerType, "iir", StringComparison.OrdinalIgnoreCase);
+        EffectivePhit = WeaponAccuracyModel.EvaluateTerminalPhit(s.BasePhit, ship, isRadarSeeker, isBallistic: false, jamming01: 0f);
+        WillMissTerminal = rng.Randf() >= EffectivePhit;
+        if (WillMissTerminal)
+        {
+            _aimOffsetLocal = WeaponAccuracyModel.RollTerminalMissOffsetLocal(ship, rng, isBallistic: false);
+            _hasAimOffset = true;
+            GD.Print($"{s.ShortName} terminal P_hit miss (P={EffectivePhit:0.00}) -> offset ({_aimOffsetLocal.X:+0;-0}, {_aimOffsetLocal.Z:+0;-0}) m");
+            return;
+        }
         float alongZ = s.AimpointSpread > 0.01f ? Mathf.Clamp(rng.Randfn(0f, s.AimpointSpread), -halfLen, halfLen) : 0f;
         float heightY = s.AimpointVerticalSpread > 0.01f ? Mathf.Clamp(3.5f + rng.Randfn(0f, s.AimpointVerticalSpread), 1.2f, 8.5f) : 3.5f;
         _aimOffsetLocal = new Vector3(0f, heightY, alongZ);

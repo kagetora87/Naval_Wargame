@@ -62,3 +62,36 @@ dotnet build 'd:\Naval Wargame\NavalWargame.csproj' --no-restore -v q -nologo
 & 'D:\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe' --headless --path 'd:\Naval Wargame' res://dev/tuning/tuning_preview.tscn -- --campaign-chain-selftest
 ```
 Regression gate: `--mission-director-selftest`, `--campaign-selftest`, `--scenario-selftest`, `--curriculum-selftest`, `--opfor-selftest`, `--tuning-selftest` must all exit `0`.
+
+---
+
+## Phase 3 — Visual 4-Tab Mission Editor UI, CIC Flash Traffic & White-Cell Instructor Drawer
+
+### 1. Docked 4-Tab Visual Mission Editor (`ui/missions/MissionEditorPanel.cs`)
+
+Accessible directly inside `ScenarioEditor` via the top-bar `MISSION` toggle (alongside `OOB` and `ISLAND MAP`), matching `TacticalStyle` and Slice 7's `IslandMapEditorPanel` low-clutter left sidebar:
+
+- **Tab 0 — `UNITS`:** Single faction selector (`BLUE (US)`, `RED (PLAN)`, `NEUTRAL`) + 80×80 offscreen `SubViewport` `.gltf` thumbnail card grid (cached statically with crisp fallback silhouettes). 1 click picks a unit → click map to place, `Q`/`E` rotate `±15°`, `Del` remove.
+- **Tab 1 — `ZONES & ROUTES`:** 1-click visual tools for **Circle Zone** (click-drag on 3D ocean), **Polygon Zone**, **Patrol Route**, and **Neutral Shipping Lane**, rendered as live translucent cyan/amber projected overlays with inline label editing.
+- **Tab 2 — `EVENTS`:** 4 one-click starter templates (*Ambush on Zone Entry*, *Timed Air Raid*, *CIC Flash Intel*, *Mid-Battle Storm Shift*) + clean vertical stack of readable `WHEN → IF → DO` cards with direct `PICK ZONE` / `PICK UNIT` map-pick pills.
+- **Tab 3 — `CAMPAIGN`:** Branching sortie node list (`CampaignChainDefinition`) showing `WIN ->` / `LOSS ->` links, `InterSortieHours` spinners, `+ ADD SORTIE NODE`, and `SAVE / PLAY CAMPAIGN`.
+
+### 2. Live CIC Flash Traffic (`ui/missions/FlashTrafficBanner.cs`)
+
+Mounted in `TacticalHud`, auto-subscribing to `MissionDirector.Current.FlashTrafficReceived`:
+- Top-center military toast (`FLASH // SATINT: 2x HOUBEI DETECTED EXITING NORTH HARBOUR`) with severity color coding (`Info` cyan, `Warning` amber, `Flash` red).
+- Click toast or `ACK` to dismiss; `LOG (N)` / `CIC LOG (N)` toggles the collapsible message history drawer.
+
+### 3. White-Cell Instructor Inject Drawer (`ui/missions/InstructorInjectDrawer.cs`)
+
+Mounted in `TacticalHud` (toggled via the `INSTRUCTOR` button when `CampaignRules.Load().Mode == CampaignMode.RealisticTraining` or `InstructorMode = true`):
+- Lists all authored `ManualInstructorInject` events from `MissionDirector.Current` with 1-click `FIRE` buttons.
+- Provides live controls to transmit custom CIC Flash Traffic, shift weather/sea state (`CLEAR`/`HAZE`/`FOG`/`RAIN`/`STORM` + wind slider), or spawn surprise Red threats (`2x HOUBEI`, `H-6 RAID`, `SSN-774`) mid-exercise.
+
+### Phase 3 Verification Gate
+
+- **Headless UI + Runtime Self-Test:** `Godot_v4.7.2-stable_mono_win64.exe --headless --path . -- --mission-editor-ui-selftest`
+  - Programmatically authors a v2 mission (`TriggerZone` + `PatrolRoute` + `UnitEntersZone → SendFlashTraffic + SpawnWave` + `ManualInstructorInject`), saves & reloads via `ScenarioLoader`, steps at 15x until triggered, and verifies `FlashTrafficBanner` receives the live `FLASH` alert and `InstructorInjectDrawer` fires the manual inject.
+- **1920×1080 Visual Capture:** `Godot_v4.7.2-stable_mono_win64.exe --path . --resolution 1920x1080 -- --capture mission_editor_ui`
+  - Saves `user://captures/mission_editor_ui.png` and `res://captures/mission_editor_ui.png` showing the 4-tab visual thumbnail sidebar, translucent 3D trigger zone & shipping lane overlay, and live CIC Flash Traffic banner.
+- **Regression Gate:** `--campaign-chain-selftest`, `--mission-director-selftest`, `--mapeditor-p3-selftest`, `--scenario-selftest`, `--tuning-selftest` all exit `0`.
