@@ -155,7 +155,20 @@ public partial class Explosion : Node3D
     private static readonly System.Collections.Generic.HashSet<string> Skip =
         new((System.Environment.GetEnvironmentVariable("FX_SKIP") ?? "").Split(',', System.StringSplitOptions.RemoveEmptyEntries));
 
-    private void ShipBurst()
+    /// <summary>A big burst starts its parts over a few frames, not all in one (b36: the Massive start frame cost
+    /// 100-160 ms, a sum over its parts: the hole and fire ~35-45 ms, the 82 fragment emitters ~45-90 ms, the rest
+    /// smaller; with all of them off it was 25 ms). Two frames apart is ~30 ms at 60 fps: hidden in the flash.
+    /// FX_STAGGER=0 starts everything at once (for the A/B).</summary>
+    private static readonly bool Stagger = System.Environment.GetEnvironmentVariable("FX_STAGGER") != "0";
+
+    private async System.Threading.Tasks.Task<bool> NextFrame()
+    {
+        if (!Stagger || Tier < ShipBlastTier.Heavy) return true;
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        return IsInstanceValid(this) && IsInsideTree();
+    }
+
+    private async void ShipBurst()
     {
         if (Profile) { _prof = System.Diagnostics.Stopwatch.StartNew(); _profLog = ""; }
         int emit0 = Fx.Fx.MadeCount;
@@ -237,6 +250,7 @@ public partial class Explosion : Node3D
 
         }
         Mark("fire+smoke");
+        if (!await NextFrame()) return;
         // shock ring on the water
         if (!Secondary && !Skip.Contains("ring"))
         {
@@ -258,6 +272,7 @@ public partial class Explosion : Node3D
             world.AddChild(f);
             f.GlobalPosition = p + d * 1.5f * z;
         }
+        if (!await NextFrame()) return;
         for (int i = 0, np = Skip.Contains("plates") ? 0 : Cnt(11); i < np; i++)
         {
             Vector3 d = RandomCone(vent, 60f);
@@ -275,6 +290,8 @@ public partial class Explosion : Node3D
         }
 
         Mark("fragments+plates");
+        if (!await NextFrame()) return;
+        if (TargetShip != null && !IsInstanceValid(TargetShip)) TargetShip = null;
         // fire that keeps burning on the target, feeding the column
         if (Secondary || Skip.Contains("hole")) { }
         else if (TargetShip != null && _entry.Ok)
@@ -287,6 +304,7 @@ public partial class Explosion : Node3D
             AddScorch(TargetShip, p, Dir);
         }
         Mark("hole/fire");
+        if (!await NextFrame()) return;
         if (!Secondary && !Skip.Contains("extras")) TierExtras(world, p, vent, back);
         Mark("tier extras");
         if (Profile) GD.Print($"fx-profile {Tier} frame {Engine.GetProcessFrames()}:{_profLog}, emitters made {Fx.Fx.MadeCount - emit0}");
