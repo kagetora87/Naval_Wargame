@@ -286,7 +286,8 @@ public static class BlastFx
             MinAngle = 0.0018f, Spin = 0.05f, VisibleRadius = H * 2f + 60f, EmitTime = 0.6f, FixedFps = 30,
         }, s + Vector3.Up * 3f, default, "UwMistBody"));
 
-        // 5. curtain fall-back: streaked sheets and rain coming down out of the column
+        // 5. curtain fall-back: the column collapses outward, so its sheets and rain are thrown out and down on
+        //    diagonal arcs (outward speed + wind), staggered over ~1.5 s, never a straight vertical rain
         float tRise = plumeDelay + 0.75f * Mathf.Sqrt(H / 9.8f);
         F.After(world, tRise, () =>
         {
@@ -294,18 +295,18 @@ public static class BlastFx
             F.Burst(world, new F.Spec
             {
                 Amount = Mathf.Clamp(Mathf.RoundToInt(H * 0.5f), 10, 60), LifeMin = 2.5f, LifeMax = 3.5f + 1.5f * scale, EmitSphere = false,
-                EmitBox = new Vector3(rw, H * 0.3f, rw), Direction = Vector3.Down, Spread = 10f, SpeedMin = 1f, SpeedMax = 5f, Tau = 2.5f,
-                Gravity = new Vector3(0, -9.8f, 0), SizeStart = jetW * 0.35f, SizeEnd = jetW * 0.4f, SizeRand = 0.35f, GrowthPow = 1f, FadeIn = 0.15f,
+                EmitBox = new Vector3(rw, H * 0.3f, rw), Direction = Vector3.Up, Spread = 40f, SpeedMin = 0f, SpeedMax = 5f, Radial = 6f + 0.08f * H,
+                Tau = 2.5f, Wind = F.WindVelocity(0.6f), Gravity = new Vector3(0, -9.8f, 0), SizeStart = jetW * 0.35f, SizeEnd = jetW * 0.4f, SizeRand = 0.35f, GrowthPow = 1f, FadeIn = 0.15f,
                 FadeOut = 0.25f, Opacity = 0.6f, ColorStart = new Color(0.94f, 0.96f, 0.97f), ColorEnd = new Color(0.92f, 0.94f, 0.96f),
                 AlignVelocity = true, Stretch = 0.12f, Draw = F.Draw.Water, WaterFrames = F.WaterFrames.Jet, Erode = 0.65f, Edge = 0.18f, Solid = 0.6f,
                 Roundness = 0.3f, Translucency = 0.8f, SoftDistance = 1f, MinAngle = 0.0018f, Spin = 0f, FloorY = -0.3f, VisibleRadius = H * 2f + 60f,
-                EmitTime = 1.2f, FixedFps = 60,
+                EmitTime = 1.6f, FixedFps = 60,
             }, s + Vector3.Up * (H * 0.55f), default, "UwCurtain");
             F.Burst(world, new F.Spec
             {
                 Amount = Mathf.Clamp(Mathf.RoundToInt(H * 0.9f), 14, 90), LifeMin = 2f, LifeMax = 3.5f + scale, EmitSphere = false,
-                EmitBox = new Vector3(rw * 1.3f, H * 0.35f, rw * 1.3f), Direction = Vector3.Down, Spread = 15f, SpeedMin = 2f, SpeedMax = 8f, Tau = 2.5f,
-                Gravity = new Vector3(0, -9.8f, 0), SizeStart = Mathf.Max(0.8f, jetW * 0.3f), SizeEnd = Mathf.Max(0.9f, jetW * 0.32f), SizeRand = 0.4f,
+                EmitBox = new Vector3(rw * 1.3f, H * 0.35f, rw * 1.3f), Direction = Vector3.Up, Spread = 55f, SpeedMin = 0f, SpeedMax = 6f, Radial = 8f + 0.12f * H,
+                Tau = 2.5f, Wind = F.WindVelocity(0.6f), Gravity = new Vector3(0, -9.8f, 0), SizeStart = Mathf.Max(0.8f, jetW * 0.3f), SizeEnd = Mathf.Max(0.9f, jetW * 0.32f), SizeRand = 0.4f,
                 GrowthPow = 1f, FadeIn = 0.1f, FadeOut = 0.2f, Opacity = 0.7f, ColorStart = new Color(0.96f, 0.97f, 0.98f), ColorEnd = new Color(0.95f, 0.96f, 0.98f),
                 AlignVelocity = true, Stretch = 0.08f, Draw = F.Draw.Water, WaterFrames = F.WaterFrames.Drops, Erode = 0.5f, Edge = 0.2f, Solid = 0.9f,
                 Roundness = 0.2f, Translucency = 0.85f, SoftDistance = 0.5f, MinAngle = 0.0015f, Spin = 0f, FloorY = -0.3f, VisibleRadius = H * 2f + 60f,
