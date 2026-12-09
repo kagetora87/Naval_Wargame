@@ -88,6 +88,8 @@ public partial class BallisticMissile : Node3D, IThreat
     public bool ThreatAlive => _alive && IsInstanceValid(this);
     public bool Seduced => _seduced;
     public bool IsBallisticThreat => true;
+    public float CurrentLateralG { get; private set; }
+    private Vector3 _prevVelForG;
 
     public bool SeekerSees(Vector3 point)
     {
@@ -248,6 +250,7 @@ public partial class BallisticMissile : Node3D, IThreat
         if (dt <= 0f) return;
 
         FlightTime += dt;
+        Vector3 prevVel = Velocity;
         if (_willFailInFlight && FlightTime >= _failAtTimeSec)
         {
             GD.Print($"{Settings.ShortName} in-flight boost/guidance failure at t={FlightTime:0.0} s — breaking up.");
@@ -291,6 +294,8 @@ public partial class BallisticMissile : Node3D, IThreat
         }
 
         if (GlobalPosition.Y > PeakAltitudeM) PeakAltitudeM = GlobalPosition.Y;
+        float instG = TargetManeuverModel.ComputeLateralG(prevVel, Velocity, dt);
+        CurrentLateralG = Mathf.Lerp(CurrentLateralG, instG, Mathf.Clamp(dt * 6f, 0f, 1f));
 
         // Orient nose along velocity vector
         if (Velocity.LengthSquared() > 1f)
@@ -418,6 +423,18 @@ public partial class BallisticMissile : Node3D, IThreat
         float targetSpd = Mathf.MoveToward(Mathf.Max(Speed, Settings.MidcourseSpeedMps), Settings.TerminalDiveSpeedMps, 140f * dt);
         Vector3 curDir = Velocity.LengthSquared() > 1f ? Velocity.Normalized() : Vector3.Down;
         Vector3 desiredDir = (steerTarget - GlobalPosition).Normalized();
+
+        // MaRV terminal evasive S-turn jink (stops inside 1.2 km so final impact stays accurate while defeating BMD prediction)
+        if (Settings.TerminalJinkG > 0.5f && distToAim > 1200f && GlobalPosition.Y > 600f)
+        {
+            Vector3 rightAxis = desiredDir.Cross(Vector3.Up);
+            if (rightAxis.LengthSquared() < 0.01f) rightAxis = Vector3.Right;
+            rightAxis = rightAxis.Normalized();
+            float jinkSin = Mathf.Sin(FlightTime * 2.4f);
+            float jinkBias = Mathf.Clamp(Settings.TerminalJinkG / 36f, 0f, 0.35f) * jinkSin;
+            desiredDir = (desiredDir + rightAxis * jinkBias).Normalized();
+        }
+
         float maxTurnRad = (Settings.MaxManeuverG * 9.81f / Mathf.Max(targetSpd, 200f)) * dt;
         float angle = curDir.AngleTo(desiredDir);
         Vector3 nextDir = angle > 1e-4f

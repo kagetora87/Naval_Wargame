@@ -36,6 +36,8 @@ public interface IThreat
     bool SeekerSees(Vector3 point);
     /// <summary>True for plunging ballistic / hypersonic anti-ship missiles (ASBMs); only dedicated BMD SAMs can engage.</summary>
     bool IsBallisticThreat => false;
+    /// <summary>Live lateral maneuver acceleration (g) from terminal weaves, MaRV jinks, or break-turns.</summary>
+    float CurrentLateralG => 0f;
     bool ThreatAlive { get; }
     /// <summary>Destroyed in the air by a defence. Returns false if it was already gone.</summary>
     bool Destroy(Vector3 at);

@@ -323,7 +323,9 @@ public partial class Sm6Missile : Node3D
         {
             _rolled = true;
             float penalty = Ew.CountermeasureRules.Load().EvaluateHardSoftPkPenaltyLive(OwnerLauncher?.Ship, GlobalPosition, tPos);
-            float effectivePk = Mathf.Clamp(Pk - penalty, 0.05f, 1f);
+            float targetLatG = ThreatTrack?.Threat?.CurrentLateralG ?? (DirectTarget is Aircraft.Aircraft acT ? acT.CurrentLateralG : 0f);
+            float manMult = TargetManeuverModel.EvaluatePkMultiplier(GlobalPosition, tPos, tVel, targetLatG, InterceptorKinematicsClass.AreaSamOrBvrAam, radarGuided: true);
+            float effectivePk = Mathf.Clamp((Pk - penalty) * manMult, 0.05f, 1f);
             _willHit = _rng.Randf() < effectivePk;
         }
         if (dist <= Mathf.Max(s.ProximityFuzeRadius, Speed * dt * 1.4f))

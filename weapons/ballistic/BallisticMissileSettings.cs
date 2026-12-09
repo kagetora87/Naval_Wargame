@@ -56,6 +56,8 @@ public partial class BallisticMissileSettings : Resource
     [Export] public float TerminalDiveAngleDeg = 68f;
     /// <summary>MaRV terminal pull-in lateral acceleration limit (g).</summary>
     [Export] public float MaxManeuverG = 18f;
+    /// <summary>Sinusoidal MaRV terminal evasive jink acceleration (g) during reentry descent (e.g., 12 g for YJ-20, 0 for non-jinking).</summary>
+    [Export] public float TerminalJinkG = 0f;
 
     [ExportGroup("Guidance, Seeker & EW")]
     /// <summary>Seconds between midcourse datalink track updates while friendly sensors hold the target.</summary>

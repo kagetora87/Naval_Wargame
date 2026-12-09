@@ -274,7 +274,8 @@ public partial class Interceptor : Node3D
             {
                 _rolled = true;
                 float penalty = Ew.CountermeasureRules.Load().EvaluateHardSoftPkPenaltyLive(Owner?.Ship, pos, tp);
-                float effectivePk = Mathf.Clamp(Pk - penalty, 0.05f, 1f);
+                float manMult = TargetManeuverModel.EvaluatePkMultiplier(pos, tp, tv, Track?.Threat?.CurrentLateralG ?? 0f, InterceptorKinematicsClass.PointDefenseMissile, radarGuided: false);
+                float effectivePk = Mathf.Clamp((Pk - penalty) * manMult, 0.05f, 1f);
                 _willHit = _rng.Randf() < effectivePk;
                 if (!_willHit)
                 {

@@ -87,6 +87,9 @@ public partial class Missile : Node3D
     private Ship _candShip;
     /// <summary>True when this missile failed its terminal P_hit roll and is steering along a physical miss offset past the hull.</summary>
     public bool WillMissTerminal { get; private set; }
+    /// <summary>Live lateral maneuver G-load (from terminal weaves or hard turns).</summary>
+    public float CurrentLateralG { get; private set; }
+    private Vector3 _prevVelForG;
     /// <summary>Effective terminal P_hit evaluated on seeker lock.</summary>
     public float EffectivePhit { get; private set; } = WeaponAccuracyModel.DefaultBasePhit;
     /// <summary>True if the warhead fuze was a dud on impact (kinetic damage only).</summary>
@@ -827,6 +830,13 @@ public partial class Missile : Node3D
         if (Phase == "coast" && t >= SepTime) SeparateBooster();
         if (Phase == "cruise" && t < SepTime + 0.45f) SetWings((t - SepTime - 0.1f) / 0.3f);
         UpdateFx(dt);
+
+        if (Phase != "tube")
+        {
+            float instG = TargetManeuverModel.ComputeLateralG(_prevVelForG, Velocity, dt);
+            CurrentLateralG = Mathf.Lerp(CurrentLateralG, instG, Mathf.Clamp(dt * 6f, 0f, 1f));
+        }
+        _prevVelForG = Velocity;
 
         if (!_reliabilityRolled && Settings != null)
         {

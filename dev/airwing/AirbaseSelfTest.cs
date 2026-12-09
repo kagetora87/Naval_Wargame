@@ -1123,6 +1123,18 @@ public static class AirbaseSelfTest
         Check(Mathf.Abs(bridgeTurn - 0.50f) < 0.01f && bridgeAimPen > 1.3f && lhaIllumAfterHit == 1 && yj20OfflineWhenVlsDown && portHeloTrapped && stbdHeloStillRolls,
             $"Universal ShipSystemEffects verified (bridgeTurn={bridgeTurn:0.00}, aimPen={bridgeAimPen:0.00}, lhaIllum={lhaIllumAfterHit}/2, vlsOffline={yj20OfflineWhenVlsDown}, portTrapped={portHeloTrapped}, stbdOk={stbdHeloStillRolls})");
 
+        // 21. Verify unified TargetManeuverModel (high-G terminal weaves degrade CIWS & SAM Pk; Doppler notch hits radar SAMs but not IR/EO)
+        Vector3 shooterP = Vector3.Zero;
+        Vector3 headOnPos = new(0f, 10f, -2000f);
+        Vector3 headOnVel = new(0f, 0f, 300f);
+        float ciwsStraight = Weapons.TargetManeuverModel.EvaluatePkMultiplier(shooterP, headOnPos, headOnVel, 0f, Weapons.InterceptorKinematicsClass.GunfireCiws, radarGuided: true);
+        float ciwsWeave10g = Weapons.TargetManeuverModel.EvaluatePkMultiplier(shooterP, headOnPos, headOnVel, 10f, Weapons.InterceptorKinematicsClass.GunfireCiws, radarGuided: true);
+        Vector3 beamVel = new(300f, 0f, 10f); // 90° crossing beam -> Doppler notch!
+        float samRadarBeam = Weapons.TargetManeuverModel.EvaluatePkMultiplier(shooterP, headOnPos, beamVel, 0f, Weapons.InterceptorKinematicsClass.AreaSamOrBvrAam, radarGuided: true);
+        float pdIrBeam = Weapons.TargetManeuverModel.EvaluatePkMultiplier(shooterP, headOnPos, beamVel, 0f, Weapons.InterceptorKinematicsClass.PointDefenseMissile, radarGuided: false);
+        Check(ciwsWeave10g < ciwsStraight - 0.30f && samRadarBeam < pdIrBeam,
+            $"TargetManeuverModel verified (CIWS straight={ciwsStraight:0.00} vs 10G weave={ciwsWeave10g:0.00}, radar beam={samRadarBeam:0.00} < IR beam={pdIrBeam:0.00})");
+
         Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "P";
         Weapons.Doctrine.BdaTracker.ClearAll();
         Weapons.Doctrine.WarfareCommanderState.ClearAll();

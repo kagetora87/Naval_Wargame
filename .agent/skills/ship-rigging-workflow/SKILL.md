@@ -76,3 +76,13 @@ Every system name listed in any ship's hull section `.tres` (`Systems = PackedSt
 - **Unique / Class-Specific Systems:**
   - `Elevator_P` / `Elevator_S` (LHA/CVN) -> routes around destroyed elevator or blocks hangar repair if both are down.
   - Any new unique system (catapults, arresting gear, well decks, submarine masts) MUST be wired to a real gameplay check and verified in self-tests.
+
+
+## Stage 9: Mandatory Terminal-Maneuver Check (All Future Missiles)
+Every new anti-ship or ballistic missile added to the game MUST be researched and explicitly configured for terminal maneuvers:
+- **Cruise Missiles (`NsmSettings.TerminalWeave` / `AllowPopUp`):**
+  - Missiles with real high-G terminal weaves (e.g., NSM, JSM, LRASM, BrahMos, P-800 Oniks, YJ-18A terminal sprint) MUST enable `TerminalWeave = true` by default (or expose it as a Fire Mission Planner option).
+  - Missiles without terminal weaves (e.g., Harpoon Blk IC, Tomahawk Blk IV) keep `TerminalWeave = false` (with `AllowPopUp = true` where authentic).
+- **Ballistic / Hypersonic Missiles (`BallisticMissileSettings.TerminalJinkG`):**
+  - Maneuvering reentry vehicles (MaRVs, e.g., YJ-20/YJ-21, DF-21D, DF-26) MUST set realistic `TerminalJinkG` (e.g., `10–14 g`) so they execute physical evasive S-turns during reentry descent.
+- **Automatic Defense Integration:** All weapons automatically report live `CurrentLateralG` into `TargetManeuverModel`, which dynamically degrades CIWS gunfire lead, RAM/HHQ-10, SAM, and AAM `Pk` against high-G weaves, crossing geometry, and pulse-Doppler beaming (while keeping IR/EO seekers immune to the Doppler notch).

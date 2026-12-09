@@ -92,6 +92,10 @@ public partial class Aircraft : Node3D
     /// <summary>Current heading (degrees clockwise from North / -Z, matching Ship convention).</summary>
     public float HeadingDeg { get; protected set; }
     public float Speed { get; protected set; }
+    /// <summary>Live lateral maneuver G-load (e.g. fighter defensive break-turns).</summary>
+    public float CurrentLateralG { get; private set; }
+    private float _prevHeadingForG;
+    private bool _hasPrevHeadingForG;
     public float PitchDeg { get; protected set; }
     public float BankDeg { get; protected set; }
     public Vector3 Forward => DirFromHeading(HeadingDeg);
@@ -608,6 +612,14 @@ public partial class Aircraft : Node3D
 
         _lastSpeedPos = GlobalPosition;
         _hasSpeedPos = true;
+        if (_hasPrevHeadingForG && dt > 1e-4f)
+        {
+            float dHdgRad = Mathf.DegToRad(Mathf.Abs(Mathf.PosMod(HeadingDeg - _prevHeadingForG + 180f, 360f) - 180f));
+            float instG = (dHdgRad / dt) * Speed / 9.81f;
+            CurrentLateralG = Mathf.Lerp(CurrentLateralG, instG, Mathf.Clamp(dt * 6f, 0f, 1f));
+        }
+        _prevHeadingForG = HeadingDeg;
+        _hasPrevHeadingForG = true;
         UpdateGenericJetPlumes(dt);
 
         // 4. Execute pending fire mission release when aligned (and auto-engage SCAR targets if assigned)

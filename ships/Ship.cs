@@ -122,6 +122,8 @@ public partial class Ship : Node3D
     public float Shown = 1f;
     /// <summary>Heading now (deg, 0 = north, clockwise).</summary>
     public float CurrentHeadingDeg => Mathf.Wrap(-Mathf.RadToDeg(Rotation.Y), 0f, 360f);
+    /// <summary>Live yaw turn rate (deg/s) for evasive maneuvering impact on incoming missile accuracy.</summary>
+    public float CurrentTurnRateDegPerSec { get; private set; }
 
     /// <summary>Maximum calm-water speed in knots (from mobility file, or 32 kn fallback).</summary>
     public float MaxSpeedKnots => Handling?.S?.TopSpeed ?? 32f;
@@ -510,11 +512,13 @@ public partial class Ship : Node3D
             Handling.Step(dt, Conditions.SeaState, moveFactor);
             Speed = Handling.Speed;
             float turnAuth = Hulls.ShipSystemEffects.TurnAuthorityFactor(this);
+            float dHdg = Mathf.PosMod(Handling.HeadingDeg - prevHdg + 180f, 360f) - 180f;
             if (turnAuth < 0.999f)
             {
-                float dHdg = Mathf.PosMod(Handling.HeadingDeg - prevHdg + 180f, 360f) - 180f;
-                Handling.HeadingDeg = Mathf.PosMod(prevHdg + dHdg * turnAuth, 360f);
+                dHdg *= turnAuth;
+                Handling.HeadingDeg = Mathf.PosMod(prevHdg + dHdg, 360f);
             }
+            if (dt > 1e-4f) CurrentTurnRateDegPerSec = Mathf.Abs(dHdg) / dt;
             Rotation = new Vector3(0f, -Mathf.DegToRad(Handling.HeadingDeg), 0f);
         }
         else

@@ -28,6 +28,7 @@ MidcourseSpeedMps = 2100.0
 TerminalDiveSpeedMps = 2750.0
 TerminalDiveAngleDeg = 68.0
 MaxManeuverG = 18.0
+TerminalJinkG = 12.0
 MidcourseUpdateIntervalSec = 3.0
 SeekerActivationRangeM = 24000.0
 SeekerHalfAngleDeg = 35.0

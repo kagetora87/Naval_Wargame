@@ -270,13 +270,21 @@ public partial class AamMissile : Node3D, IThreat
         DistanceFlownM += Speed * dt;
         OrientAlongVelocity();
 
-        // 5. Proximity fuze intercept check
+        // 5. Proximity fuze intercept check (factored by target break-turn G & pulse-Doppler beaming!)
         if (hasLiveTarget && _seducedBy == null)
         {
             float dSeg = SegmentPointDistance(prevPos, GlobalPosition, livePos);
             if (dSeg <= s.KillRadiusM)
             {
-                Finish("HIT");
+                float targetG = TargetAircraft != null && IsInstanceValid(TargetAircraft) ? TargetAircraft.CurrentLateralG : 0f;
+                Vector3 tgtVel = TargetAircraft != null && IsInstanceValid(TargetAircraft) ? TargetAircraft.Forward * TargetAircraft.Speed : Vector3.Zero;
+                bool radarGuided = s.SeekerKind != Ew.SeekerType.PassiveIir;
+                var cls = radarGuided ? InterceptorKinematicsClass.AreaSamOrBvrAam : InterceptorKinematicsClass.PointDefenseMissile;
+                float manMult = TargetManeuverModel.EvaluatePkMultiplier(prevPos, livePos, tgtVel, targetG, cls, radarGuided);
+                if (GD.Randf() <= Mathf.Clamp(0.92f * manMult, 0.15f, 0.98f))
+                    Finish("HIT");
+                else
+                    Finish("MISS_EVADED");
                 return;
             }
         }

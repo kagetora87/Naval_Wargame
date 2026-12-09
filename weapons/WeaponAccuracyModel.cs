@@ -36,12 +36,17 @@ public static class WeaponAccuracyModel
             else if (len > 150f)
                 p += Mathf.Lerp(0.0f, 0.06f, Mathf.Clamp((len - 150f) / 120f, 0f, 1f));
 
-            // High target speed degrades terminal endgame geometry (stronger effect on hypersonic MaRVs)
+            // High target speed & active evasive turning degrade terminal endgame geometry (stronger effect on hypersonic MaRVs)
             float spdKn = target.Speed * 1.9438445f;
             if (spdKn > 20f)
             {
                 float spdFrac = Mathf.Clamp((spdKn - 20f) / 20f, 0f, 1f);
                 p -= spdFrac * (isBallistic ? 0.10f : 0.06f);
+            }
+            if (target.CurrentTurnRateDegPerSec > 1.0f)
+            {
+                float turnFrac = Mathf.Clamp((target.CurrentTurnRateDegPerSec - 1.0f) / 4.0f, 0f, 1f);
+                p -= turnFrac * (isBallistic ? 0.09f : 0.07f);
             }
         }
 

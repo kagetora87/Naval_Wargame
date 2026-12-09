@@ -302,6 +302,7 @@ public partial class CiwsMount : Node
             vel = th.ThreatVelocity;
             float spd = vel.Length();
             pk = spd >= 340f ? s.PkSupersonicAscm : s.PkSubsonicAscm;
+            pk *= TargetManeuverModel.EvaluatePkMultiplier(mountPos, th.ThreatPosition, th.ThreatVelocity, th.CurrentLateralG, InterceptorKinematicsClass.GunfireCiws, radarGuided: true);
             ActiveSensorTag = "KU-RADAR";
             found = true;
         }
@@ -337,6 +338,7 @@ public partial class CiwsMount : Node
             pos = ac.GlobalPosition;
             vel = ac.Forward * ac.Speed;
             pk = ac.Speed < 160f ? s.PkLowSlowFlier : s.PkSubsonicAscm;
+            pk *= TargetManeuverModel.EvaluatePkMultiplier(mountPos, ac.GlobalPosition, ac.Forward * ac.Speed, ac.CurrentLateralG, InterceptorKinematicsClass.GunfireCiws, radarGuided: false);
             ActiveSensorTag = "FLIR-EO";
             found = true;
         }
