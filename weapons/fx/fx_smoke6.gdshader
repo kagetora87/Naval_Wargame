@@ -15,7 +15,7 @@ uniform sampler2D map_b : filter_linear_mipmap, repeat_disable;
 // light; the six-way maps give the big light and shadow of the volume and the fire glow. 0 = pure six-way.
 uniform sampler2D atlas : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float detail = 1.0;
-uniform float detail_light = 0.6;     // how much the lobe normals shade on top of the six-way light
+uniform float detail_light = 1.0;    // b37 at 0.6: lower column gained billows, the high cloud stayed soft blobs     // how much the lobe normals shade on top of the six-way light
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float play_hold = 0.5;      // <1 runs the early frames fast: the sim's fire stage spans ~0.5 s, not a fifth of a 20 s puff life (b25: charred crust at 2 s)
 uniform float light_gain = 1.1;       // the baked maps top out near 1; real sunlight on smoke reads brighter
@@ -102,7 +102,11 @@ void fragment() {
 	edge = mix(edge, 1.0, detail);
 	ALBEDO = COLOR.rgb * vec3(0.76, 0.8, 0.86) * edge * mix(1.0, 0.55 + 0.45 * tex.b, detail);   // cooler soot: under the warm sun alone it read muddy brown (b20/b21)
 	ROUGHNESS = 1.0;
-	NORMAL = vec3(0.0, 0.0, 1.0);   // faces the camera: sky light arrives evenly; the maps do the shaping
+	// faces the camera: sky light arrives evenly; the maps do the shaping. With detail on, the lobe normals take the
+	// sky light as on the old smoke, so each lobe has a lit top and a darker underside (b37: flat grey high puffs)
+	float ca0 = cos(v_rot), sa0 = sin(v_rot);
+	vec3 nview = vec3(v_nrm.x * ca0 - v_nrm.y * sa0, v_nrm.x * sa0 + v_nrm.y * ca0, v_nrm.z);
+	NORMAL = normalize(mix(vec3(0.0, 0.0, 1.0), nview, detail));
 	// sky/ambient: Godot adds ambient * ALBEDO; scale it by how much light the puff lets in on average
 	// b18: 0.15 + 0.35*sum/3 left the sky light at ~0.45, so only the warm sun lit the smoke (muddy brown)
 	AO = clamp(0.55 + ambient_lift * (a.r + a.g + a.b + b.r + b.g + b.b) / 6.0, 0.0, 1.0);
