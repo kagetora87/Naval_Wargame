@@ -53,6 +53,7 @@ public partial class TuningScreen : CanvasLayer
         if (OS.GetCmdlineUserArgs().Contains("--tuning-selftest")) { Callable.From(() => TuningSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--damage-selftest")) { Callable.From(() => Damage.DamageSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--damage-fill")) { Callable.From(() => Damage.DamageSelfTest.Fill(GetTree())).CallDeferred(); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--jetski-selftest")) { Callable.From(() => { bool ok = Scenes.OceanTest.JetSkiSelfTest(); World.GameQuit.Request(GetTree(), ok ? 0 : 1); }).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--mobility-selftest")) { Callable.From(() => Mobility.MobilitySelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--parts-selftest")) { Callable.From(() => Parts.PartsSelfTest.Run(GetTree())).CallDeferred(); return; }
         if (OS.GetCmdlineUserArgs().Contains("--parts-fill")) { Callable.From(() => Parts.PartsSelfTest.Fill(GetTree())).CallDeferred(); return; }

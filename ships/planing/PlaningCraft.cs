@@ -1,0 +1,146 @@
+using Godot;
+
+namespace NavalWargame.Ships.Planing;
+
+/// <summary>
+/// A small planing craft (first: the IRGCN jet ski, assets/ships/jetski). Same orders, handling, sensors and damage as
+/// any <see cref="Ship"/>; what differs is how it sits on the water and what it leaves behind:
+///   attitude  bow-up trim by speed (displacement, hump, planing), trimming about the wetted aft part, lift on the
+///             plane, leaning into turns like a motorcycle (bank = atan(v r / g), capped)
+///   seaway    the hull is pulled to the water surface by a stiff spring while wet and falls freely when the surface
+///             drops away faster than it can follow, so it skips off crests at speed; a hard re-entry is an event the
+///             spray answers with a bow burst
+///   wake      drawn by <see cref="WakeSystem"/> into its fine layer (needle V wake, white slick, jet hump), not the
+///             ship-sized wake
+///   spray     <see cref="PlaningSpray"/> (chine sheets, jet tail, turn fan, bow burst), not ShipSpray
+/// The model's Steer_Nozzle empty turns with the turn rate. A rider (crew figure) stands at Rider_Stand.
+/// </summary>
+public partial class PlaningCraft : Ship
+{
+    /// <summary>Settings file for attitude, wake and spray.</summary>
+    [Export] public string PlaningPath = "res://ships/planing/jetski_planing.tres";
+    /// <summary>Put a crew figure on as the rider.</summary>
+    [Export] public bool Rider = true;
+
+    public PlaningSettings P => PlaningSettings.Load(PlaningPath);
+    /// <summary>Bow-up trim now (deg).</summary>
+    public float TrimDeg { get; private set; }
+    /// <summary>Roll now (deg, the hull's Z rotation; negative = leaning to starboard, into a starboard turn).</summary>
+    public float BankDeg { get; private set; }
+    /// <summary>Hull clear of the water (skipping).</summary>
+    public bool Airborne { get; private set; }
+    /// <summary>Seconds airborne in the current or last skip.</summary>
+    public float AirTime { get; private set; }
+    /// <summary>Number of hard re-entries so far (each fires a bow burst).</summary>
+    public int Reentries { get; private set; }
+    /// <summary>Rate of turn (deg/s, positive = to starboard).</summary>
+    public float TurnRate { get; private set; }
+    /// <summary>Hull height above its rest waterline (m), for effects.</summary>
+    public float HullY => _y;
+    public PlaningSpray PSpray { get; private set; }
+    /// <summary>The hull model's transform relative to the craft (heave, trim, roll), for effects that ride on it.</summary>
+    public Transform3D VisualTransform => _visual.Transform;
+    public Crew.CrewFigure RiderFigure { get; private set; }
+
+    protected override float TrailSpacing => Mathf.Clamp(Length * 0.45f, 0.8f, 3f);
+    protected override float TrailLifetime => P.SlickLifetime + 2f;
+    protected override bool UsesShipSpray => false;
+
+    private float _y, _vy, _pitchWave, _prevHeading = float.NaN;
+    private Node3D _nozzle;
+
+    public override void _Ready()
+    {
+        base._Ready();
+        PSpray = new PlaningSpray { Craft = this, Name = "PlaningSpray" };
+        AddChild(PSpray);
+        _nozzle = Rig?.Model?.FindChild("Steer_Nozzle", true, false) as Node3D;
+        if (Rider && Rig?.Model?.FindChild("Rider_Stand", true, false) is Node3D stand)
+        {
+            RiderFigure = new Crew.CrewFigure { Ship = this, Ocean = Ocean, FaceIndex = (int)(GetInstanceId() % 8), Name = "Rider", Riding = true };
+            stand.AddChild(RiderFigure);
+            RiderFigure.Position = new Vector3(0f, 0f, -0.35f);   // feet forward in the footwells, hands reach the bars
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        base._Process(delta);
+        float dt = (float)delta;
+        float hdg = CurrentHeadingDeg;
+        if (!float.IsNaN(_prevHeading) && dt > 1e-5f)
+        {
+            float r = Handling != null ? Handling.TurnRateDeg : Mathf.Wrap(hdg - _prevHeading, -180f, 180f) / dt;
+            TurnRate = Mathf.Lerp(TurnRate, r, 1f - Mathf.Exp(-dt / 0.08f));
+        }
+        _prevHeading = hdg;
+        if (_nozzle != null)
+        {
+            // nozzle swings with the turn (+-22 deg); nozzle points aft, so a starboard turn pushes the stern to port
+            float share = Mathf.Clamp(TurnRate / 40f, -1f, 1f);
+            _nozzle.Rotation = new Vector3(0f, Mathf.DegToRad(22f) * share, 0f);
+        }
+        if (RiderFigure != null) RiderFigure.RideLean = BankDeg;
+    }
+
+    protected override void UpdateBuoyancy(float dt)
+    {
+        PlaningSettings s = P;
+        dt = Mathf.Min(dt, 0.05f);
+        // lean into turns: tan(bank) = v * yaw rate / g
+        float bankTarget = -Mathf.RadToDeg(Mathf.Atan(Speed * Mathf.DegToRad(TurnRate) / 9.81f));
+        bankTarget = Mathf.Clamp(bankTarget, -s.MaxBankDeg, s.MaxBankDeg);
+        BankDeg = Mathf.Lerp(BankDeg, bankTarget, 1f - Mathf.Exp(-dt / Mathf.Max(s.BankTime, 0.02f)));
+        float trim = s.TrimDeg(Speed);
+        float lift = s.PlaningRise * s.PlaningShare(Speed) - s.HumpSquat * s.HumpShare(Speed);
+
+        float water = 0f, slope = 0f;
+        if (Ocean != null)
+        {
+            Vector3 f = Forward;
+            var p = new Vector2(GlobalPosition.X, GlobalPosition.Z);
+            var f2 = new Vector2(f.X, f.Z);
+            // planing: the hull rides on its aft third, so the water under the aft body sets its height
+            float aft = Ocean.HeightAt(p - f2 * Length * 0.3f);
+            float mid = Ocean.HeightAt(p);
+            float bow = Ocean.HeightAt(p + f2 * Length * 0.4f);
+            float share = s.PlaningShare(Speed);
+            water = Mathf.Lerp((aft + mid + bow) / 3f, aft * 0.7f + mid * 0.3f, share);
+            slope = Mathf.Atan2(bow - aft, Length * 0.7f);
+        }
+        float target = water + lift;
+        if (Ocean == null)
+        {
+            _y = target; _vy = 0f; Airborne = false;
+        }
+        else
+        {
+            // The water only pushes up: support = g - K gap - D vy, never below zero. When the surface drops away
+            // faster than the hull can follow (crest passing at speed) the support goes to zero and the hull flies.
+            bool wasAir = Airborne;
+            float gap = _y - target;
+            float support = Mathf.Max(0f, 9.81f - s.WaterStiffness * gap - s.WaterDamping * _vy);
+            _vy += (support - 9.81f) * dt;
+            _y += _vy * dt;
+            Airborne = gap > s.AirborneGap && support <= 0f;
+            if (Airborne) AirTime = wasAir ? AirTime + dt : dt;
+            if (wasAir && !Airborne && _vy < -s.ReentrySpeed && Speed > 7f)
+            {
+                Reentries++;
+                PSpray?.Reentry(Mathf.Clamp(-_vy / 3f, 0.3f, 1f));
+            }
+        }
+        // pitch follows the wave slope in the water; in the air the nose drops slowly (stern-first landing)
+        if (!Airborne)
+            _pitchWave = Mathf.Lerp(_pitchWave, slope * s.WaveSlopeFollow, 1f - Mathf.Exp(-dt / 0.12f));
+        else
+            _pitchWave = Mathf.MoveToward(_pitchWave, Mathf.DegToRad(4f), dt * Mathf.DegToRad(6f));
+        float pitch = Mathf.DegToRad(trim) + _pitchWave + Mathf.DegToRad(DamageTrimDeg);
+        TrimDeg = Mathf.RadToDeg(pitch);
+        float roll = Mathf.DegToRad(BankDeg);
+        // trim about the wetted aft part (TrimPivot forward of the transom), not the middle of the hull
+        float zPivot = Length * 0.5f - s.TrimPivot;
+        _visual.Position = new Vector3(0f, _y - DamageSettle + zPivot * Mathf.Sin(pitch), 0f);
+        _visual.Rotation = new Vector3(pitch, 0f, roll);
+    }
+}

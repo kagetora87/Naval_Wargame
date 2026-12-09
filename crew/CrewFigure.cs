@@ -34,6 +34,10 @@ public partial class CrewFigure : Node3D
     public Weapons.Mg.MachineGun Gun;
     /// <summary>When true, raises and waves both arms in an airfield marshaling/signalman pose.</summary>
     public bool IsSignaling;
+    /// <summary>Standing rider on a jet ski (planing craft): crouched, leaning forward, hands on the bars.</summary>
+    public bool Riding;
+    /// <summary>Hull roll the rider leans with (deg, same sign as the craft's Z rotation); the rider leans a bit further.</summary>
+    public float RideLean;
     /// <summary>Optional walk speed multiplier (e.g., briskly clearing an active runway).</summary>
     public float WalkSpeedScale = 1f;
     public bool AtStation => Mode == State.Gunner;
@@ -49,7 +53,7 @@ public partial class CrewFigure : Node3D
     private const float LegLength = 0.62f, StrideAngle = 25f;
     private static readonly float StrideCycle = 4f * LegLength * Mathf.Sin(Mathf.DegToRad(StrideAngle));
     private float _walkDist;
-    private float _t, _phase, _recoil, _duck, _duckLeft, _floatT, _walkBlend, _gunBlend, _signalBlend;
+    private float _t, _phase, _recoil, _duck, _duckLeft, _floatT, _walkBlend, _gunBlend, _signalBlend, _rideBlend;
     private Vector3 _vel, _spinAxis;
     private float _spinRate;
     private Vector3 _walkFrom, _walkTo;        // ship-model space
@@ -177,6 +181,7 @@ void fragment() {
         _walkBlend = Mathf.MoveToward(_walkBlend, Mode == State.Walk ? 1f : 0f, dt * 4f);
         _gunBlend = Mathf.MoveToward(_gunBlend, Mode == State.Gunner ? 1f : 0f, dt * 3f);
         _signalBlend = Mathf.MoveToward(_signalBlend, (OnDeck && IsSignaling) ? 1f : 0f, dt * 4f);
+        _rideBlend = Mathf.MoveToward(_rideBlend, (OnDeck && Riding) ? 1f : 0f, dt * 4f);
         Pose();
     }
 
@@ -340,6 +345,21 @@ void fragment() {
             fL = Mathf.Lerp(fL, 38f + 12f * wave, k);
             fR = Mathf.Lerp(fR, 38f - 12f * wave, k);
             headY *= 1f - k * 0.85f;
+        }
+        // ---- riding a jet ski standing: feet apart in the footwells, body leaned well forward, hands down on the bars,
+        // head up to look ahead, leaning into turns a little more than the hull
+        if (_rideBlend > 0f)
+        {
+            float k = _rideBlend;
+            float jig = 1.5f * Mathf.Sin(t * Mathf.Tau / 0.9f);
+            spineX = Mathf.Lerp(spineX, -34f + jig, k);
+            spineZ = Mathf.Lerp(spineZ, RideLean * 0.35f, k);
+            headX = Mathf.Lerp(headX, 26f, k); headY *= 1f - k * 0.9f;
+            aL = Mathf.Lerp(aL, 8f, k); aR = Mathf.Lerp(aR, 8f, k);
+            aLout = Mathf.Lerp(aLout, -14f, k); aRout = Mathf.Lerp(aRout, 14f, k);
+            fL = Mathf.Lerp(fL, 34f, k); fR = Mathf.Lerp(fR, 34f, k);
+            lL = Mathf.Lerp(lL, 9f, k); lR = Mathf.Lerp(lR, -5f, k);
+            lLout = Mathf.Lerp(lLout, -11f, k); lRout = Mathf.Lerp(lRout, 11f, k);
         }
         if (_duck > 0f)
         {

@@ -322,8 +322,12 @@ public partial class Ship : Node3D
     }
     public ShipSpray Spray { get; private set; }
 
-    private const float TrailSpacing = 6f;
-    private const float TrailLifetime = 100f;
+    /// <summary>Distance between wake trail points (m) and how long a point lives (s). Small fast craft (planing
+    /// craft) drop points closer so their thin wake follows a tight turn.</summary>
+    protected virtual float TrailSpacing => 6f;
+    protected virtual float TrailLifetime => 100f;
+    /// <summary>False for craft that make their own spray (planing craft): no ship-sized bow splash or rooster tail.</summary>
+    protected virtual bool UsesShipSpray => true;
 
     private Vector3 _lastDrop = Vector3.Inf;
     private float _heave, _pitch, _roll;
@@ -350,8 +354,11 @@ public partial class Ship : Node3D
         Rotation = new Vector3(0f, -Mathf.DegToRad(HeadingDeg), 0f);
         if (Mobility.MobilitySettings.Load(MobilityPath) is { } mob)
             Handling = new Mobility.ShipHandling(mob) { HeadingDeg = HeadingDeg, Speed = Speed };
-        Spray = new ShipSpray { Ship = this };
-        AddChild(Spray);
+        if (UsesShipSpray)
+        {
+            Spray = new ShipSpray { Ship = this };
+            AddChild(Spray);
+        }
         if (Vision.VisionSettings.Load(VisionPath) is { } vis)
             AddChild(new Vision.ShipVision { Ship = this, Settings = vis, Name = "Vision" });
         Sensors.Emcon.EmconController.For(this);

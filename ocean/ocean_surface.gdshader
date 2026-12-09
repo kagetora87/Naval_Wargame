@@ -24,6 +24,10 @@ uniform vec4 dry_rows[24];
 uniform sampler2D wake_tex : filter_linear, repeat_disable;
 uniform vec4 wake_rect = vec4(-1000.0, -1000.0, 2000.0, 2000.0);
 uniform float hump_scale = 6.0; // metres per unit of wake B (WakeSystem.HumpScale)
+// Fine wake of small planing craft (WakeSystem fine layer): same channels, a few cm per texel near the focus.
+uniform sampler2D wake_fine_tex : filter_linear, repeat_disable;
+uniform vec4 wake_fine_rect = vec4(0.0); // size 0 = no fine wake
+uniform float fine_hump_scale = 1.5;      // metres per unit of fine B (WakeSystem.FineHumpScale)
 
 uniform sampler2D foam_pattern : filter_linear_mipmap, repeat_enable;
 uniform sampler2D wake_noise : filter_linear_mipmap, repeat_enable; // smooth blobs for wake foam islands
@@ -110,6 +114,12 @@ void vertex() {
 		// The wake viewport stores sRGB-encoded values; decode back to the linear height written.
 		disp.y += srgb_to_lin(textureLod(wake_tex, wuv, 0.0).b) * hump_scale;
 	}
+	if (wake_fine_rect.z > 0.0) {
+		vec2 fuv = (wp.xz - wake_fine_rect.xy) / wake_fine_rect.zw;
+		if (all(greaterThan(fuv, vec2(0.0))) && all(lessThan(fuv, vec2(1.0)))) {
+			disp.y += srgb_to_lin(textureLod(wake_fine_tex, fuv, 0.0).b) * fine_hump_scale;
+		}
+	}
 	v_world_flat = wp;
 	v_height = disp.y;
 	VERTEX = wp + disp;
@@ -169,6 +179,19 @@ void fragment() {
 	// before the wake's own ripple crests are added below.
 	float churn = srgb_to_lin(wake.g);
 	float slick = smoothstep(0.02, 0.08, churn) * wake_in;
+	// Fine wake (small craft): only a small warp, or the metre-wide lines would be torn apart.
+	vec4 fwake = vec4(0.0);
+	float fine_in = 0.0;
+	vec2 fine_uv = vec2(0.0);
+	if (wake_fine_rect.z > 0.0) {
+		vec2 fwarp = wake_detail ? n.xz * 0.3 + (vec2(texture(foam_pattern, xz / 13.0).r, texture(foam_pattern, xz / 11.0 + 0.37).r) - 0.5) * 0.7 : vec2(0.0);
+		fine_uv = (xz + fwarp - wake_fine_rect.xy) / wake_fine_rect.zw;
+		vec2 fe = min(fine_uv, 1.0 - fine_uv);
+		fine_in = smoothstep(0.0, 0.04, min(fe.x, fe.y));
+		fwake = texture(wake_fine_tex, fine_uv) * fine_in;
+	}
+	float fchurn = srgb_to_lin(fwake.g);
+	slick = max(slick, smoothstep(0.02, 0.08, fchurn) * fine_in);
 	n = normalize(mix(n, normalize(vec3(n.x * 0.45, 1.0, n.z * 0.45)), slick * 0.7));
 	// Wake height (B: hump, bow-wave crest, diverging-wave ripples) tilts the normal so it lights as waves.
 	if (wake_detail) {
@@ -177,6 +200,13 @@ void fragment() {
 		float hz = srgb_to_lin(texture(wake_tex, wake_uv + vec2(0.0, px.y)).b) - srgb_to_lin(texture(wake_tex, wake_uv - vec2(0.0, px.y)).b);
 		vec2 slope = vec2(hx, hz) * hump_scale / (2.0 * px * wake_rect.zw);
 		n = normalize(n + vec3(-slope.x, 0.0, -slope.y) * wake_in * ripple_strength);
+		if (fine_in > 0.0) {
+			vec2 fpx = 1.0 / vec2(textureSize(wake_fine_tex, 0));
+			float fhx = srgb_to_lin(texture(wake_fine_tex, fine_uv + vec2(fpx.x, 0.0)).b) - srgb_to_lin(texture(wake_fine_tex, fine_uv - vec2(fpx.x, 0.0)).b);
+			float fhz = srgb_to_lin(texture(wake_fine_tex, fine_uv + vec2(0.0, fpx.y)).b) - srgb_to_lin(texture(wake_fine_tex, fine_uv - vec2(0.0, fpx.y)).b);
+			vec2 fslope = vec2(fhx, fhz) * fine_hump_scale / (2.0 * fpx * wake_fine_rect.zw);
+			n = normalize(n + vec3(-fslope.x, 0.0, -fslope.y) * fine_in * ripple_strength * 0.6);
+		}
 	}
 	// Churned water is lumpy: vary its strength (never down to a gap) at a few tens of metres.
 	wake.r *= mix(0.4, 1.0, smoothstep(0.25, 0.75, texture(foam_pattern, xz / 31.0 + n.xz * 0.2).r));
@@ -212,10 +242,18 @@ void fragment() {
 	float thr = 1.0 - wake_r * 0.85;
 	foam = max(foam, smoothstep(thr, thr + 0.25, lace) * clamp(wake_r * 2.5, 0.0, 1.0));
 	foam = max(foam, smoothstep(0.2, 0.7, churn * (0.55 + pattern))); // churned centre of the wake
+	// Fine wake foam: streaky metre-scale grain; aerated (G) white is near-opaque, aged R thins into streaks.
+	float fr = srgb_to_lin(fwake.r) * wake_foam_amount;
+	if (fr + fchurn > 0.001) {
+		float fgrain = texture(foam_pattern, xz / 1.9 + n.xz * 0.05).r * 0.6 + texture(foam_pattern, xz / 0.71).r * 0.4;
+		float fthr = 1.0 - fr * 0.9;
+		foam = max(foam, smoothstep(fthr, fthr + 0.18, fgrain) * clamp(fr * 2.5, 0.0, 1.0));
+		foam = max(foam, smoothstep(0.12, 0.5, fchurn * (0.55 + fgrain)));
+	}
 	foam = clamp(foam, 0.0, 1.0);
 
 	// Wake turbulence roughens the surface.
-	n = normalize(n + vec3(texture(foam_pattern, xz / 3.0 + TIME * 0.05).r - 0.5, 0.0, texture(foam_pattern, xz / 3.0 - TIME * 0.04).g - 0.5) * wake.r * 0.8);
+	n = normalize(n + vec3(texture(foam_pattern, xz / 3.0 + TIME * 0.05).r - 0.5, 0.0, texture(foam_pattern, xz / 3.0 - TIME * 0.04).g - 0.5) * (wake.r + fr) * 0.8);
 
 	// --- water body: absorption with refraction of whatever is below (seabed, hull)
 	float col_depth = min(max(depth_here, 0.0) / max(view_dir.y, 0.25), thickness);
