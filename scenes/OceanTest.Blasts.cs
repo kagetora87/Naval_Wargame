@@ -65,7 +65,7 @@ public partial class OceanTest
         }
         else if (part == "flicker")
         {
-            // smoke-over-smoke flicker: two big blasts, then a slow orbit with every frame saved (FX_OLD_CYCLE=1 A/B; FX_DEBUG_TINT=1|2 to tint smoke)
+            // smoke-over-smoke flicker: two big blasts, then a slow orbit with every frame saved (FX_DEBUG_TINT=1|2 tints smoke by type/emitter)
             _rig.SetView(c + Vector3.Up * 50f, YawTo(side + f * 0.2f), 420f, -12f);
             await WaitFrames(2);
             Explosion.Visual(this, c + f * 10f + side * 20f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.Massive, secondary: false);
@@ -74,7 +74,7 @@ public partial class OceanTest
             await UntilGame(t0 + 6f);
             if (System.Environment.GetEnvironmentVariable("FX_SMOKE_FREEZE") == "1")
                 FreezeParticles(this);   // flicker test: particles frozen, camera still orbits
-            string mode = (Weapons.Fx.Fx.OldCycle ? "oldcycle" : "new") + (System.Environment.GetEnvironmentVariable("FX_SMOKE_FREEZE") == "1" ? "_freeze" : "");
+            string mode = "new" + (System.Environment.GetEnvironmentVariable("FX_SMOKE_FREEZE") == "1" ? "_freeze" : "");
             float yaw0 = YawTo(side + f * 0.2f);
             for (int k = 0; k < 40; k++)
             {
@@ -126,6 +126,39 @@ public partial class OceanTest
             }
             await Wait(t1 + 20f, 6f);
             await NsmShot($"{tag}_uw_U1-U3-burst_T20_foam", o, YawTo(-side), 520f, -40f);
+        }
+        else if (part == "fps")
+        {
+            // effect cost (release build, real-time, no --fixed-fps): frame time before, then 0-3 s and 3-8 s after a
+            // worst-case scene (Massive on the frigate, a U2 under the water 300 m off, a heavy splash salvo).
+            // BLAST_VIEW=close|rts picks the camera; one view per launch.
+            string view = System.Environment.GetEnvironmentVariable("BLAST_VIEW") ?? "rts";
+            float dist = view == "close" ? 260f : 650f, pitch = view == "close" ? -12f : -35f;
+            _rig.SetView(c + side * 150f, YawTo(side + f * 0.3f), dist, pitch);
+            await WaitSeconds(2f);
+            async Task<string> Window(string label, float secs)
+            {
+                ulong f0 = (ulong)Engine.GetFramesDrawn(), t0u = Time.GetTicksUsec();
+                double cpu = 0, worst = 0; int n = 0; ulong last = t0u;
+                while (Time.GetTicksUsec() - t0u < (ulong)(secs * 1_000_000))
+                {
+                    await WaitFrames(1);
+                    ulong now = Time.GetTicksUsec();
+                    worst = Math.Max(worst, (now - last) / 1000.0);
+                    last = now;
+                    cpu += Performance.GetMonitor(Performance.Monitor.TimeProcess); n++;
+                }
+                double frame = (Time.GetTicksUsec() - t0u) / 1000.0 / Math.Max(1UL, (ulong)Engine.GetFramesDrawn() - f0);
+                return $"{label} {frame:0.00} ms (worst {worst:0.0}, cpu {cpu / Math.Max(n, 1) * 1000:0.00})";
+            }
+            string before = await Window("before", 3f);
+            Explosion.Visual(this, c + side * 20f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.Massive, secondary: false);
+            BlastFx.Underwater(this, c + side * 300f + f * 120f, UnderwaterBlastKind.Shallow);
+            for (int k = 0; k < 4; k++) BlastFx.Splash(this, c + side * (260f + 15f * k) - f * (100f + 20f * k), SplashTier.Heavy, 0.5f, -side);
+            string early = await Window("0-3s", 3f);
+            string late = await Window("3-8s", 5f);
+            GD.Print($"blast-fps {view}: {before}, {early}, {late}");
+            GD.Print($"adapter: {RenderingServer.GetVideoAdapterName()}");
         }
         else if (part == "splash")
         {

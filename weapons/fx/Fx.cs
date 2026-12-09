@@ -116,8 +116,6 @@ public static partial class Fx
     public static readonly bool TintPerEmitter = System.Environment.GetEnvironmentVariable("FX_DEBUG_TINT") == "2";
     private static int _tintN;
     private static readonly System.Collections.Generic.HashSet<string> _tinted = new();
-    /// <summary>FX_OLD_CYCLE=1: one-shot cycle = LifeMax (old), for the flicker A/B.</summary>
-    public static readonly bool OldCycle = System.Environment.GetEnvironmentVariable("FX_OLD_CYCLE") == "1";
 
     public static Emitter Make(Spec s, string name = "Fx")
     {
@@ -178,7 +176,7 @@ public static partial class Fx
             Amount = s.Amount,
             // a one-shot emitter stops at the end of its first cycle and Godot drops the particles still due to restart
             // then: give the cycle room for the emission spread so late-emitted particles live their full life
-            Lifetime = s.LifeMax + (s.OneShot && !OldCycle ? s.LifeMax * (1f - s.Explosiveness) : 0f),
+            Lifetime = s.LifeMax + (s.OneShot ? s.LifeMax * (1f - s.Explosiveness) : 0f),
             OneShot = s.OneShot,
             Explosiveness = s.Explosiveness,
             ProcessMaterial = proc,

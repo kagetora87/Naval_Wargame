@@ -77,7 +77,7 @@ void fragment() {
 	ALBEDO = soot_color * COLOR.rgb * (1.0 - hot);
 	ROUGHNESS = 1.0;
 	// mid temperatures stay moderate (saturated orange), the hottest cores go far past the glow threshold
-	EMISSION = blackbody(t) * heat * (0.95 * t * t * t + 3.0 * pow(t, 6.0));   // t^3: cooling flame dims to dark ember, not a bright flat red
+	EMISSION = blackbody(t) * heat * (0.95 * t * t + 3.0 * pow(t, 6.0));
 	float scene_depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 sv = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene_depth, 1.0);
 	sv.xyz /= sv.w;
