@@ -112,6 +112,8 @@ public static partial class Fx
 
     /// <summary>FX_OLD_SORT=1: the old draw ordering (view-depth smoke, emitters sorted by box centre), for the flicker A/B run.</summary>
     public static readonly bool OldSort = System.Environment.GetEnvironmentVariable("FX_OLD_SORT") == "1";
+    /// <summary>FX_SMOKE_FIXED=1: smoke keeps its fixed particle rate with interpolation (old behaviour), for the flicker A/B.</summary>
+    public static readonly bool SmokeFixed = System.Environment.GetEnvironmentVariable("FX_SMOKE_FIXED") == "1";
 
     public static Emitter Make(Spec s, string name = "Fx")
     {
@@ -173,7 +175,9 @@ public static partial class Fx
             SortingUseAabbCenter = OldSort,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             VisibilityAabb = new Aabb(new Vector3(-r, -r * 0.3f, -r), new Vector3(2 * r, 2 * r, 2 * r)),
-            FixedFps = s.FixedFps,
+            // Smoke steps every rendered frame: at a fixed particle rate with interpolation, single puffs dropped out for
+            // one frame now and then (b5 capture: whole puffs vanishing for one frame, with either sort order)
+            FixedFps = s.Draw == Draw.Smoke && !SmokeFixed ? 0 : s.FixedFps,
             Interpolate = true,
             Proc = proc,
             DrawMat = draw,
@@ -238,16 +242,9 @@ public static partial class Fx
     }
 
     /// <summary>Fires a one-shot burst emitter at a world point and frees it after its life.</summary>
-    /// <summary>FX_BURST_CULL=1: bursts keep their tight visibility box (the old behaviour), for the off-screen A/B.</summary>
-    public static readonly bool BurstCull = System.Environment.GetEnvironmentVariable("FX_BURST_CULL") == "1";
-
     public static Emitter Burst(Node parent, Spec s, Vector3 at, Basis basis = default, string name = "Burst")
     {
         s.OneShot = true;
-        // Godot only steps GPU particles whose visibility box is on screen: a burst that went off out of view sat frozen
-        // at its first frame and played from the start (or a fresh fireball with no smoke) whenever the camera turned to
-        // it. Bursts are short-lived, so they always process.
-        s.AlwaysProcess = !BurstCull;
         float emit = s.EmitTime >= 0f ? s.EmitTime : Mathf.Min(0.1f * s.LifeMax, 0.25f);
         s.Explosiveness = Mathf.Clamp(1f - emit / Mathf.Max(s.LifeMax, 0.01f), 0f, 1f);
         var e = Make(s, name);
