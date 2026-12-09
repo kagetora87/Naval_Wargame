@@ -11,8 +11,10 @@ namespace NavalWargame.Weapons.Damage;
 ///   cut B  (-29)  same outline, only where marked: resets depth to the far plane (inverted depth test so it writes)
 ///   cavity (-28)  the burnt compartment behind the hole, depth-tested, only where marked: it shows through
 ///   lip    (-27)  torn plate petals, runs and beads, depth-tested against the cavity and the hull
-/// Stencil refs are literals in the shader code, so each ref has its own shader (cached). Refs cycle 1..120; two holes
-/// only clash if they share a ref and overlap on screen.
+/// Stencil refs are literals in the shader code, so each ref has its own shader (cached). Refs cycle 1..RefCount; two
+/// holes only clash if they share a ref and overlap on screen. Every new ref compiled three shaders at the moment of the
+/// hit (b17: the Massive hole step took 145-213 ms on the main thread), so the pool is small and FxPrewarm compiles it
+/// all at scene start (<see cref="Warm"/>).
 /// </summary>
 public static class HoleShaders
 {
@@ -25,7 +27,23 @@ public static class HoleShaders
     }
 
     private static int _ref;
-    public static int NextRef() { _ref = _ref % 120 + 1; return _ref; }
+    public const int RefCount = 8;
+    public static int NextRef() { _ref = _ref % RefCount + 1; return _ref; }
+
+    /// <summary>Compiles every per-ref shader (and the shared ones) by drawing each once on a tiny quad at `at`.</summary>
+    public static void Warm(Node world, Vector3 at)
+    {
+        var q = new QuadMesh { Size = Vector2.One * 0.01f };
+        var mats = new List<Material> { Scorch(), Lip() };
+        for (int r = 1; r <= RefCount; r++) { mats.Add(CutA(r)); mats.Add(CutB(r)); mats.Add(Cavity(r)); }
+        foreach (var m in mats)
+        {
+            var mi = new MeshInstance3D { Mesh = q, MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Name = "PrewarmHole" };
+            world.AddChild(mi);
+            mi.GlobalPosition = at;
+            Fx.Fx.FreeAfter(mi, 0.3f);
+        }
+    }
 
     public static ShaderMaterial CutA(int r) => new()
     {

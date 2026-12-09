@@ -9,10 +9,17 @@ public static class HoleDamage
     /// <summary>Most recent hole (test runs).</summary>
     public static ImpactHole Last;
 
+    private static readonly bool Profile = System.Environment.GetEnvironmentVariable("FX_PROFILE") == "1";
+
     public static ImpactHole Apply(Ship ship, HullProbe.Hit entry, Vector3 dir, HoleSpec spec)
     {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        string prof = "";
+        void Mark(string step) { if (Profile) { prof += $" {step} {sw.Elapsed.TotalMilliseconds:0.0}"; sw.Restart(); } }
         var hole = ImpactHole.Make(ship, entry, dir, spec, ship.Metal);
+        Mark($"hole[{hole.ProfLog}]");
         if (spec.Fire > 0f) hole.Ignite(spec.Fire, spec.FireDuration);
+        Mark("ignite");
         ImpactHole vent = null;
         if (spec.Vent)
         {
@@ -32,9 +39,12 @@ public static class HoleDamage
                 vent = ImpactHole.Make(ship, up, dir, vs, ship.Metal, hole.Seed + 3u, outward: true);
             }
         }
+        Mark(vent != null ? $"vent[{vent.ProfLog}]" : "vent(none)");
         int patches = new RandomNumberGenerator { Seed = hole.Seed + 5u }.RandiRange(spec.SecondaryMin, spec.SecondaryMax);
         if (spec.Fire > 0f && (patches > 0 || vent != null))
             ship.AddChild(new FireSpread { Ship = ship, Origin = hole, Vent = vent, Patches = patches, Name = "FireSpread" });
+        Mark("spread");
+        if (Profile) GD.Print($"fx-profile hole:{prof}");
         GD.Print($"Hole: {spec.Name} R={hole.R:0.00} aspect={hole.Aspect:0.00} at {entry.Point} on {entry.Mesh.Name} metal={ship.Metal} vent={(vent != null)} patches={patches}");
         Last = hole;
         return hole;

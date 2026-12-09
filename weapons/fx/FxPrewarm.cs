@@ -53,6 +53,10 @@ public partial class FxPrewarm : Node
         world.AddChild(ring);
         ring.GlobalPosition = at;
         SeaFoam.At(world, at, 0.5f, 0.3f, 0.001f, 0.001f, 0.1f);
+        // hull-hole shaders: one set per stencil ref (b17: compiling them at the hit froze the Massive blast ~200 ms)
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Damage.HoleShaders.Warm(world, at);
+        GD.Print($"fx-prewarm holes {sw.Elapsed.TotalMilliseconds:0.0} ms (main thread)");
         Fx.Light(world, at, new Color(1f, 0.8f, 0.6f), 1f, 0.001f, 0.05f, 0.2f);
     }
 }

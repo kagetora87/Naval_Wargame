@@ -112,15 +112,23 @@ public partial class ImpactHole : Node3D
     /// <summary>Builds a hole whose transform was set by the caller (fire patches).</summary>
     public void BuildDeferred() => Build();
 
+    /// <summary>FX_PROFILE=1: main-thread ms of each build step.</summary>
+    public string ProfLog = "";
+    private System.Diagnostics.Stopwatch _sw;
+    private void Mark(string step) { if (_sw != null) { ProfLog += $" {step} {_sw.Elapsed.TotalMilliseconds:0.0}"; _sw.Restart(); } }
+
     private void Build()
     {
+        if (System.Environment.GetEnvironmentVariable("FX_PROFILE") == "1") _sw = System.Diagnostics.Stopwatch.StartNew();
         _rng = new RandomNumberGenerator { Seed = Seed };
         R = 0.5f * _rng.RandfRange(Spec.DiameterMin, Spec.DiameterMax);
         Aspect = _rng.RandfRange(Spec.AspectMin, Spec.AspectMax);
         _streakLen = _rng.RandfRange(Spec.StreakMin, Spec.StreakMax);
         _ref = HoleShaders.NextRef();
         BuildOutline();
+        Mark("outline");
         _near = NearMeshes(R * Mathf.Max(Spec.RadialC, _streakLen) * 1.6f + 2f);
+        Mark("near");
 
         _scorch = HoleShaders.Scorch();
         _scorch.SetShaderParameter("outline_tex", OutlineTexture());
@@ -140,8 +148,10 @@ public partial class ImpactHole : Node3D
         for (int k = 0; k < 4; k++) cr[k] = k < nc ? new Vector4(_rng.Randf() * Mathf.Tau, _rng.RandfRange(0.2f, 0.5f), _rng.RandfRange(-0.25f, 0.25f), 1f) : Vector4.Zero;
         _scorch.SetShaderParameter("cracks", cr);
         AddChild(new MeshInstance3D { Name = "HoleScorch", Mesh = ScorchMesh(), MaterialOverride = _scorch, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        Mark("scorch");
 
         if (!FirePatch) Open();
+        Mark("open");
         // the streak carries on over the deck edge and up the superstructure faces in its path: a projected decal
         // (the sheet above only covers the plating the hole is in)
         _streakDecal = new Decal
@@ -151,6 +161,7 @@ public partial class ImpactHole : Node3D
         };
         AddChild(_streakDecal);
         UpdateStreakDir();
+        Mark("decal");
     }
 
     /// <summary>Cuts the opening: cutters, cavity, lip, inner light. Fire patches call this at burn-through (aluminium).</summary>
@@ -160,6 +171,7 @@ public partial class ImpactHole : Node3D
         _opened = true;
         _scorch.SetShaderParameter("has_hole", 1f);
         var cut = CutterMesh();
+        Mark("cutmesh");
         AddChild(new MeshInstance3D { Name = "HoleCutA", Mesh = cut, MaterialOverride = HoleShaders.CutA(_ref), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         AddChild(new MeshInstance3D { Name = "HoleCutB", Mesh = cut, MaterialOverride = HoleShaders.CutB(_ref), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         if (Spec.Cavity != "")
@@ -170,7 +182,9 @@ public partial class ImpactHole : Node3D
             _cavity.SetShaderParameter("orm_tex", HoleTex.CharOrm);
             _cavity.SetShaderParameter("seed", (Seed % 977) / 977f);
             _cavity.SetShaderParameter("fire", 1f);
+            Mark("cutmats");
             var cav = HoleTex.Cavity(Spec.Cavity, _rng.RandiRange(0, 1));
+            Mark("cavitymodel");
             if (cav != null)
             {
                 foreach (var mi in cav.FindChildren("*", "MeshInstance3D", true, false))
@@ -199,6 +213,7 @@ public partial class ImpactHole : Node3D
                 _light.Position = new Vector3(0, -0.3f * R, -0.55f * R);
             }
         }
+        Mark("cavity+light");
         _lip = HoleShaders.Lip();
         _lip.SetShaderParameter("noise_tex", Fx.Fx.Noise);
         _lip.SetShaderParameter("detail_n", HoleTex.CrumpleNormal);
@@ -207,6 +222,7 @@ public partial class ImpactHole : Node3D
         var lipMesh = LipMesh();
         if (lipMesh != null)
             AddChild(new MeshInstance3D { Name = "HoleLip", Mesh = lipMesh, MaterialOverride = _lip, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 1500f });
+        Mark("lip");
         _glowT = 0f;
     }
 

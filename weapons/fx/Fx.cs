@@ -254,7 +254,7 @@ public static partial class Fx
                 m.SetShaderParameter("emission", s.Emission);
                 m.SetShaderParameter("emission_decay", s.EmissionDecay);
                 m.SetShaderParameter("emission_color", s.EmissionColor);
-                m.SetShaderParameter("density", s.Density);
+                m.SetShaderParameter("density", s.Density * 1.4f);   // the sim's soft edges read thinner than the atlas puffs (b17 RTS)
                 m.SetShaderParameter("soft_distance", s.SoftDistance);
                 m.SetShaderParameter("min_angle", s.MinAngle);
                 break;

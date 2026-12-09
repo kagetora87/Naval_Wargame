@@ -69,7 +69,7 @@ if not args.fake:
     d.use_adaptive_domain = False
     d.alpha = 0.6              # density buoyancy (sinks a little)
     d.beta = 1.6               # heat buoyancy (hot gas rises, rolls into a mushroom)
-    d.vorticity = 0.35         # curls -> cauliflower lobes
+    d.vorticity = 0.6          # curls -> cauliflower lobes (b17 at 0.35: round soft balls, less detail than the old atlas)
     d.use_dissolve_smoke = True
     d.dissolve_speed = 110     # smoke lingers to the last frames (b15 faded out by frame ~45 of 64)
     d.use_dissolve_smoke_log = True
@@ -78,7 +78,9 @@ if not args.fake:
     d.flame_vorticity = 0.6
     d.flame_ignition = 1.25
     d.flame_max_temp = 1.9
-    d.use_noise = False
+    d.use_noise = True         # wavelet up-res: small rolling lobes on the surface at 2x the base grid
+    d.noise_scale = 2
+    d.noise_strength = 1.2
     for side in ("front", "back", "left", "right", "top", "bottom"):
         setattr(d, f"use_collision_border_{side}", False)
 
@@ -107,7 +109,7 @@ if not args.fake:
     f.smoke_color = (1, 1, 1)
     f.use_initial_velocity = True
     f.velocity_normal = 2.6    # blown outward
-    f.velocity_random = 0.8
+    f.velocity_random = 1.6    # uneven push -> a lumpy, lobed burst instead of a ball
     f.velocity_coord = (0, 0, 1.2)
     f.use_texture = True
     f.noise_texture = tex
@@ -350,7 +352,7 @@ for a, b, e in zip(A, B, E):
     alpha = a[..., 3]
     un = lambda c: c / np.maximum(alpha, 0.15)          # straight (un-premultiplied) light; floor so faint wisps don't blow up
     fa.append(np.dstack([un(a[..., 0]) / lit_max, un(a[..., 1]) / lit_max, un(a[..., 2]) / lit_max, alpha]))
-    glow = un(e[..., :3].max(-1)) / emit_max
+    glow = np.clip(un(e[..., :3].max(-1)) / emit_max, 0, 1) ** 2   # squared: only the hottest flame reads as glow (b17: whole puffs orange)
     fb.append(np.dstack([un(b[..., 0]) / lit_max, un(b[..., 1]) / lit_max, un(b[..., 2]) / lit_max, glow]))
 
 os.makedirs(OUT, exist_ok=True)
