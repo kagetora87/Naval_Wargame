@@ -102,6 +102,22 @@ public partial class OceanTest
                 GD.Print($"flicker-frame {k} frame={Engine.GetProcessFrames()}");
             }
         }
+        else if (part == "fragflicker")
+        {
+            // burning fragments falling through the smoke (Takeru 2026-12-09: they flicker): close camera, 30 frames in a
+            // row from 0.8 s. FX_GLOW_TOP=0 gives the old draw order; the file names carry the mode.
+            _rig.SetView(c + side * 20f + Vector3.Up * 25f, YawTo(side + f * 0.3f), 190f, -6f);
+            await WaitFrames(2);
+            Explosion.Visual(this, c + side * 20f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.Massive, secondary: false);
+            float t0 = _gameT;
+            await UntilGame(t0 + 0.8f);
+            string mode = NavalWargame.Weapons.Fx.Fx.GlowOnTop ? "top" : "old";
+            for (int k = 0; k < 30; k++)
+            {
+                await WaitFrames(1);
+                GetViewport().GetTexture().GetImage().SavePng($"res://captures/{tag}_frag_{mode}_{k:00}.png");
+            }
+        }
         else if (part == "ladder")
         {
             var tiers = new[] { ShipBlastTier.Light, ShipBlastTier.Medium, ShipBlastTier.Heavy, ShipBlastTier.VeryHeavy, ShipBlastTier.Massive };

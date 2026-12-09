@@ -120,7 +120,8 @@ void fragment() {
 	// fire-lit for its first seconds (b27: without it the 1-2 s fireball went plain black; the old smoke has this
 	// term, and on such dark smoke even a little emission sets the colour)
 	EMISSION += emission_color * emission * exp(-v_age / max(emission_decay, 0.01)) * smoothstep(0.1, 0.7, a.a) * emission_core;
-	EMISSION *= mix(1.0, smoothstep(0.2, 0.8, tex.a), detail);   // glow stays inside the lobes   // reaching out to the edges: from 0.35 the rims stayed dark outlines (b28)
+	// glow stays inside the lobes, dim in the creases as on the old smoke (b38: thin orange lines along every crease)
+	EMISSION *= mix(1.0, smoothstep(0.35, 0.95, tex.a) * tex.b, detail);   // reaching out to the edges: from 0.35 the rims stayed dark outlines (b28)
 	float scene_depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 sv = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene_depth, 1.0);
 	sv.xyz /= sv.w;
@@ -141,7 +142,8 @@ void light() {
 	vec3 p = max(lc, vec3(0.0)), n = max(-lc, vec3(0.0));
 	float lit = dot(p * p, v_pos) + dot(n * n, v_neg);   // squared weights sum to 1 for any direction
 	// each lobe catches or turns from the light (wrapped, mean ~1 so the six-way level holds)
-	float lobe = clamp(dot(v_nrm, lc) * 0.5 + 0.5, 0.0, 1.0) * 1.6 + 0.2;
+	// 0.4-1.6: at 0.2-1.8 the sunlit lobes went bright warm-grey (b38: lighter side puff at 7 s, brown at RTS)
+	float lobe = clamp(dot(v_nrm, lc) * 0.5 + 0.5, 0.0, 1.0) * 1.2 + 0.4;
 	lit *= mix(1.0, mix(1.0, lobe, detail_light), detail);
 	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * lit * light_gain / PI;   // LIGHT_COLOR carries energy x PI
 }

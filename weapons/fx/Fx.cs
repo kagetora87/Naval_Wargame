@@ -283,8 +283,14 @@ public static partial class Fx
                 break;
         }
         m.RenderPriority = 2;   // after the ocean
+        // glowing embers and sparks after every smoke card: sorted among them by centre point, a small glowing fragment
+        // falling through a big smoke puff swapped in front / behind from frame to frame and flickered (Takeru
+        // 2026-12-09). Additive, so drawing it last only adds its light. FX_GLOW_TOP=0 = the old order (A/B).
+        if ((s.Draw == Draw.Spark || s.Draw == Draw.Glow) && GlowOnTop) m.RenderPriority = 3;
         return m;
     }
+
+    public static readonly bool GlowOnTop = System.Environment.GetEnvironmentVariable("FX_GLOW_TOP") != "0";
 
     /// <summary>Fires a one-shot burst emitter at a world point and frees it after its life.</summary>
     public static Emitter Burst(Node parent, Spec s, Vector3 at, Basis basis = default, string name = "Burst")
