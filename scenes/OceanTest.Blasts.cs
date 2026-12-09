@@ -66,7 +66,7 @@ public partial class OceanTest
             Explosion.Visual(this, c - f * 35f + side * 20f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.VeryHeavy, secondary: false);
             float t0 = _gameT;
             await UntilGame(t0 + 6f);
-            string mode = (Weapons.Fx.Fx.OldSort ? "oldsort" : "newsort") + (Weapons.Fx.Fx.SmokeFixed ? "_fixed" : "_perframe") + (System.Environment.GetEnvironmentVariable("FX_OLD_FRAG") == "1" ? "_oldfrag" : "");
+            string mode = $"{Weapons.Fx.Fx.SmokeOrder}{(Weapons.Fx.Fx.SmokeInterp ? "" : "_nointerp")}_" + (Weapons.Fx.Fx.OldSort ? "oldsort" : "newsort") + (Weapons.Fx.Fx.SmokeFixed ? "_fixed" : "_perframe") + (System.Environment.GetEnvironmentVariable("FX_OLD_FRAG") == "1" ? "_oldfrag" : "");
             float yaw0 = YawTo(side + f * 0.2f);
             for (int k = 0; k < 40; k++)
             {

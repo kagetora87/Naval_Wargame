@@ -115,6 +115,14 @@ public static partial class Fx
     /// <summary>FX_SMOKE_FIXED=1: smoke keeps its fixed particle rate with interpolation (old behaviour), for the flicker A/B.</summary>
     public static readonly bool DebugTint = System.Environment.GetEnvironmentVariable("FX_DEBUG_TINT") == "1";
     private static readonly System.Collections.Generic.HashSet<string> _tinted = new();
+    /// <summary>Flicker hunt: FX_SMOKE_ORDER=index|lifetime|depth, FX_SMOKE_INTERP=0|1.</summary>
+    public static readonly GpuParticles3D.DrawOrderEnum SmokeOrder = System.Environment.GetEnvironmentVariable("FX_SMOKE_ORDER") switch
+    {
+        "index" => GpuParticles3D.DrawOrderEnum.Index,
+        "depth" => GpuParticles3D.DrawOrderEnum.ViewDepth,
+        _ => GpuParticles3D.DrawOrderEnum.Lifetime,
+    };
+    public static readonly bool SmokeInterp = System.Environment.GetEnvironmentVariable("FX_SMOKE_INTERP") != "0";
     public static readonly bool SmokeFixed = System.Environment.GetEnvironmentVariable("FX_SMOKE_FIXED") == "1";
 
     public static Emitter Make(Spec s, string name = "Fx")
@@ -180,7 +188,7 @@ public static partial class Fx
             LocalCoords = false,
             // Smoke: a stable order (younger on top). Re-sorting overlapping soft puffs by view depth every frame swaps
             // near-equal neighbours back and forth, which shows as rapid flicker where smoke occludes smoke.
-            DrawOrder = s.Draw == Draw.Smoke && !OldSort ? GpuParticles3D.DrawOrderEnum.Lifetime : GpuParticles3D.DrawOrderEnum.ViewDepth,
+            DrawOrder = s.Draw == Draw.Smoke && !OldSort ? SmokeOrder : GpuParticles3D.DrawOrderEnum.ViewDepth,
             // Sort emitters against each other by their origin, not their visibility box: those boxes are hundreds of
             // metres tall and differ per emitter, so their centres flipped order as the camera moved (whole layers popping).
             SortingUseAabbCenter = OldSort,
@@ -189,7 +197,7 @@ public static partial class Fx
             // Smoke steps every rendered frame: at a fixed particle rate with interpolation, single puffs dropped out for
             // one frame now and then (b5 capture: whole puffs vanishing for one frame, with either sort order)
             FixedFps = s.Draw == Draw.Smoke && !SmokeFixed ? 0 : s.FixedFps,
-            Interpolate = true,
+            Interpolate = s.Draw != Draw.Smoke || SmokeInterp,
             Proc = proc,
             DrawMat = draw,
             Emitting = false,
