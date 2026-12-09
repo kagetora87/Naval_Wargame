@@ -1,0 +1,62 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git fetch origin *)",
+      "Bash(git checkout -B claude/*)",
+      "Bash(git checkout claude/*)",
+      "Bash(git switch claude/*)",
+      "Bash(git switch -C claude/*)",
+      "Bash(git stash push *)",
+      "Bash(git status *)",
+      "Bash(git rev-parse *)",
+      "Bash(git log *)",
+      "Bash(dotnet build)",
+      "Bash(dotnet build *)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .claude/capture-tools/capture-run.ps1 *)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .claude\\capture-tools\\capture-run.ps1 *)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .claude/capture-tools/push-captures.ps1 *)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .claude\\capture-tools\\push-captures.ps1 *)",
+      "PowerShell(git fetch origin *)",
+      "PowerShell(git checkout -B claude/*)",
+      "PowerShell(git checkout claude/*)",
+      "PowerShell(git switch claude/*)",
+      "PowerShell(git switch -C claude/*)",
+      "PowerShell(git stash push *)",
+      "PowerShell(git status *)",
+      "PowerShell(git rev-parse *)",
+      "PowerShell(git log *)",
+      "PowerShell(dotnet build)",
+      "PowerShell(dotnet build *)",
+      "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File .claude\\capture-tools\\capture-run.ps1 *)",
+      "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File .claude\\capture-tools\\push-captures.ps1 *)",
+      "PowerShell(.claude\\capture-tools\\capture-run.ps1 *)",
+      "PowerShell(.claude\\capture-tools\\push-captures.ps1 *)",
+      "PowerShell(.\\.claude\\capture-tools\\capture-run.ps1 *)",
+      "PowerShell(.\\.claude\\capture-tools\\push-captures.ps1 *)",
+      "Edit(./captures/**)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(git merge *)",
+      "Bash(git commit *)",
+      "Bash(git reset *)",
+      "PowerShell(git push *)",
+      "PowerShell(git merge *)",
+      "PowerShell(git commit *)",
+      "PowerShell(git reset *)"
+    ],
+    "deny": [
+      "Bash(git clean *)",
+      "Bash(git stash drop *)",
+      "Bash(git stash clear *)",
+      "Bash(git worktree remove *)",
+      "PowerShell(git clean *)",
+      "PowerShell(git stash drop *)",
+      "PowerShell(git stash clear *)",
+      "PowerShell(git worktree remove *)",
+      "Edit(./.claude/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.elevenlabs/**)"
+    ]
+  }
+}
