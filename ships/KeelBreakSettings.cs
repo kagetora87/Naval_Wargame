@@ -25,7 +25,7 @@ public partial class KeelBreakSettings : Resource
     [Export(PropertyHint.Range, "0,8,0.1")] public float LiftMin = 1.5f;
     [Export(PropertyHint.Range, "0,8,0.1")] public float LiftMax = 4.5f;
     /// <summary>Hog angle of each half at the peak, ends down (deg).</summary>
-    [Export(PropertyHint.Range, "0,8,0.1")] public float HogDeg = 2.5f;
+    [Export(PropertyHint.Range, "0,8,0.1")] public float HogDeg = 3.5f;
     /// <summary>Seconds from the blast to the peak lift.</summary>
     [Export(PropertyHint.Range, "0.1,2,0.05")] public float TimeToPeak = 0.6f;
     /// <summary>Seconds the hull hangs at the peak.</summary>
@@ -64,7 +64,8 @@ public partial class KeelBreakSettings : Resource
     [Export(PropertyHint.Range, "0,5,0.1")] public float YawDeg = 1.5f;
     /// <summary>How much the two halves differ in angle (0-1).</summary>
     [Export(PropertyHint.Range, "0,1,0.05")] public float Asymmetry = 0.25f;
-    /// <summary>Length of the bend zone at the break (m): short, so it reads as a kink, not rubber.</summary>
+    /// <summary>Length of the bend zone at the break (m): short, so it reads as a kink, not rubber. Also the spacing of
+    /// the keel stations the meshes are skinned to (a change applies to the next ship prepared).</summary>
     [Export(PropertyHint.Range, "0.5,20,0.5")] public float BlendLength = 5f;
 
     [ExportGroup("Water")]
@@ -75,7 +76,16 @@ public partial class KeelBreakSettings : Resource
     /// <summary>Radius of the foam boil at the break (m).</summary>
     [Export(PropertyHint.Range, "0,60,1")] public float BoilRadius = 18f;
     /// <summary>Seconds the break keeps boiling and venting.</summary>
-    [Export(PropertyHint.Range, "0,180,1")] public float BoilTime = 45f;
+    [Export(PropertyHint.Range, "0,180,1")] public float BoilTime = 60f;
+
+
+    [ExportGroup("Tears")]
+    /// <summary>Tear torn open in both hull sides at the break.</summary>
+    [Export] public bool Tears = true;
+    /// <summary>Width of each tear on a 140 m hull (m); scales with the square root of length.</summary>
+    [Export(PropertyHint.Range, "0.5,6,0.1")] public float TearWidth = 2.4f;
+    /// <summary>Height of a tear over its width (ratio).</summary>
+    [Export(PropertyHint.Range, "1,5,0.1")] public float TearAspect = 2.6f;
 
     private static KeelBreakSettings _shared;
     public static KeelBreakSettings Shared => _shared ??=

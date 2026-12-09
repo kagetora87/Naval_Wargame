@@ -21,59 +21,80 @@ public partial class KeelBreak : Node
     private float _strength = 1f;
     private Vector3 _hitLocal;
     private float _t;
+    private bool _active;
     private float _hz, _keelY, _deckY, _halfL;
     private readonly RandomNumberGenerator _rng = new();
     private float _asym, _rollSign, _yawSign;
+    // stations: bones every BlendLength metres along the hull, so the meshes can be skinned before the hit point is
+    // known (prewarm) and the break can fall anywhere; the kink spreads over one station gap
+    private float _z0, _sp;
+    private int _nSt;
 
-    private sealed class Skinned { public MeshInstance3D Mi; public Skeleton3D Sk; }
-    private sealed class Follow { public Node3D N; public Transform3D Rest, Applied; public float W; }
+    private sealed class Skinned { public MeshInstance3D Mi; public Skeleton3D Sk; public int S0, N; }
+    private sealed class Follow { public Node3D N; public Transform3D Rest, Applied; public float Z; }
     private readonly List<Skinned> _skinned = new();
     private readonly List<Follow> _follow = new();
     private readonly Queue<MeshInstance3D> _toSkin = new();
     private readonly HashSet<ulong> _seen = new();
     private float _rescan;
-    /// <summary>Milliseconds spent building skinned meshes (test runs).</summary>
+    /// <summary>Milliseconds spent building skinned meshes in the hit frame (test runs).</summary>
     public double PrepMs;
     public int PrepVerts;
     public bool Ready => _toSkin.Count == 0;
     private static readonly bool Profile = System.Environment.GetEnvironmentVariable("FX_PROFILE") == "1";
 
-    /// <summary>Starts the keel break on a ship hit at hitWorld (the blast point under the hull).
-    /// strength 0-1.5 scales lift, angles and depths (1 = heavyweight torpedo).</summary>
-    public static KeelBreak Start(Ship ship, Vector3 hitWorld, float strength = 1f, bool water = true)
+    /// <summary>Skins the ship's meshes a few at a time ahead of a likely under-keel hit (a homing torpedo locking on),
+    /// so the hit frame does not pay for it. The ship looks the same until <see cref="Start"/>.</summary>
+    public static KeelBreak Prewarm(Ship ship)
     {
         var s = KeelBreakSettings.Shared;
         if (ship == null || !IsInstanceValid(ship) || !s.Enabled || ship.Visual == null || ship.Sunk) return null;
         if (ship.GetNodeOrNull<KeelBreak>("KeelBreak") is KeelBreak old) return old;
-        var kb = new KeelBreak { Name = "KeelBreak", _ship = ship, _vis = ship.Visual, _strength = Mathf.Clamp(strength, 0f, 1.5f) };
-        kb._hitLocal = ship.Visual.ToLocal(hitWorld);
+        var kb = new KeelBreak { Name = "KeelBreak", _ship = ship, _vis = ship.Visual };
         ship.AddChild(kb);
-        kb.Prepare();
+        kb.Setup();
+        return kb;
+    }
+
+    /// <summary>Starts the keel break on a ship hit at hitWorld (the blast point under the hull).
+    /// strength 0-1.5 scales lift, angles and depths (1 = heavyweight torpedo).</summary>
+    public static KeelBreak Start(Ship ship, Vector3 hitWorld, float strength = 1f, bool water = true)
+    {
+        var kb = Prewarm(ship);
+        if (kb == null || kb._active) return kb;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        kb._strength = Mathf.Clamp(strength, 0f, 1.5f);
+        kb._hitLocal = ship.Visual.ToLocal(hitWorld);
+        kb._hz = Mathf.Clamp(kb._hitLocal.Z, -0.3f * ship.Length, 0.3f * ship.Length);
+        kb._active = true;
+        kb.Tears();
+        float lo = 0, hi = 0;
+        kb.Scan(kb._vis, false, ref lo, ref hi);
+        kb.SkinSome(1e9);   // whatever the prewarm has not done yet (all of it for a mine): one long frame under the blast
+        kb.PrepMs = sw.Elapsed.TotalMilliseconds;
+        GD.Print($"KeelBreak: {ship.Name} L={ship.Length:0} break z={kb._hz:0.0} keel {kb._keelY:0.0} deck {kb._deckY:0.0}; "
+            + $"{kb._skinned.Count} skinned meshes ({kb.PrepVerts} verts, {kb._nSt} stations), {kb._follow.Count} followers; hit frame {kb.PrepMs:0.0} ms");
         if (water) kb.Water();
         return kb;
     }
 
     // ------------------------------------------------------------------ setup
 
-    private void Prepare()
+    private void Setup()
     {
         _rng.Randomize();
         _halfL = _ship.Length * 0.5f;
-        _hz = Mathf.Clamp(_hitLocal.Z, -0.3f * _ship.Length, 0.3f * _ship.Length);
         _asym = _rng.RandfRange(-1f, 1f);
         _rollSign = _rng.Randf() < 0.5f ? -1f : 1f;
         _yawSign = _rng.Randf() < 0.5f ? -1f : 1f;
-        // keel and main deck heights from the hull's meshes near the break
+        _sp = Mathf.Max(KeelBreakSettings.Shared.BlendLength, 0.5f);
+        _z0 = -_halfL * 1.15f;
+        _nSt = Mathf.Clamp(Mathf.CeilToInt(_ship.Length * 1.3f / _sp) + 1, 4, 256);
         float lo = float.MaxValue, hi = float.MinValue;
         Scan(_vis, true, ref lo, ref hi);
         _keelY = lo < float.MaxValue ? lo : -_ship.Draft;
         float deck = _keelY + 2.2f * Mathf.Max(_ship.Draft, 2f);
         _deckY = hi > float.MinValue ? Mathf.Min(deck, hi) : deck;
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        SkinSome(1e9);   // all at once: the blast hides one long frame better than a hull that starts bending late
-        PrepMs = sw.Elapsed.TotalMilliseconds;
-        GD.Print($"KeelBreak: {_ship.Name} L={_ship.Length:0} break z={_hz:0.0} keel {_keelY:0.0} deck {_deckY:0.0}; "
-            + $"skinned {_skinned.Count} meshes ({PrepVerts} verts) in {PrepMs:0.0} ms, {_follow.Count} followers");
     }
 
     /// <summary>Walks the visual tree: plain meshes are queued for skinning, other visuals follow rigidly.</summary>
@@ -93,7 +114,7 @@ public partial class KeelBreak : Node
                     if (first)
                     {
                         Aabb a = VisAabb(mi);
-                        if (Mathf.Abs(a.GetCenter().Z - _hz) < _halfL * 0.6f && a.Size.Z > _ship.Length * 0.25f)
+                        if (Mathf.Abs(a.GetCenter().Z) < _halfL * 0.6f && a.Size.Z > _ship.Length * 0.25f)
                         {
                             lo = Mathf.Min(lo, a.Position.Y);
                             hi = Mathf.Max(hi, a.End.Y);
@@ -123,14 +144,19 @@ public partial class KeelBreak : Node
     {
         Transform3D m = _vis.GlobalTransform.AffineInverse() * n.GlobalTransform;
         float z = n is VisualInstance3D v ? (m * v.GetAabb()).GetCenter().Z : m.Origin.Z;
-        _follow.Add(new Follow { N = n, Rest = n.Transform, Applied = n.Transform, W = BowWeight(z) });
+        _follow.Add(new Follow { N = n, Rest = n.Transform, Applied = n.Transform, Z = z });
     }
 
-    /// <summary>0 = stern half, 1 = bow half (bow is -Z), smooth across the blend zone at the break.</summary>
+    /// <summary>Station coordinate of z: integer part = station below, fraction = share of the next one.</summary>
+    private float StationOf(float z) => Mathf.Clamp((z - _z0) / _sp, 0f, _nSt - 1.001f);
+
+    /// <summary>Bow weight (0 stern half, 1 bow half; bow is -Z) of a station, and of any z between stations.</summary>
+    private float StationW(int j) => _z0 + j * _sp < _hz ? 1f : 0f;
     private float BowWeight(float z)
     {
-        float b = Mathf.Max(KeelBreakSettings.Shared.BlendLength, 0.1f) * 0.5f;
-        return 1f - Mathf.SmoothStep(_hz - b, _hz + b, z);
+        float u = StationOf(z);
+        int j = (int)u;
+        return Mathf.Lerp(StationW(j), StationW(j + 1), u - j);
     }
 
     private void SkinSome(double budgetMs)
@@ -147,20 +173,34 @@ public partial class KeelBreak : Node
     {
         Mesh src = mi.Mesh;
         Transform3D m = _vis.GlobalTransform.AffineInverse() * mi.GlobalTransform;
-        var am = new ArrayMesh { ResourceName = src.ResourceName + "_keel" };
         int ns = src.GetSurfaceCount();
+        var arrs = new Godot.Collections.Array[ns];
+        int s0 = int.MaxValue, s1 = 0;
         for (int s = 0; s < ns; s++)
         {
-            var arr = src.SurfaceGetArrays(s);
+            arrs[s] = src.SurfaceGetArrays(s);
+            foreach (Vector3 v in arrs[s][(int)Mesh.ArrayType.Vertex].AsVector3Array())
+            {
+                int j = (int)StationOf((m * v).Z);
+                s0 = Mathf.Min(s0, j);
+                s1 = Mathf.Max(s1, j + 1);
+            }
+        }
+        if (s0 == int.MaxValue) return;
+        var am = new ArrayMesh { ResourceName = src.ResourceName + "_keel" };
+        for (int s = 0; s < ns; s++)
+        {
+            var arr = arrs[s];
             Vector3[] v = arr[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             int n = v.Length;
             var bones = new int[n * 4];
             var wts = new float[n * 4];
             for (int i = 0; i < n; i++)
             {
-                float w = BowWeight((m * v[i]).Z);
-                bones[i * 4] = 0; bones[i * 4 + 1] = 1;
-                wts[i * 4] = 1f - w; wts[i * 4 + 1] = w;
+                float u = StationOf((m * v[i]).Z);
+                int j = (int)u;
+                bones[i * 4] = j - s0; bones[i * 4 + 1] = j + 1 - s0;
+                wts[i * 4] = 1f - (u - j); wts[i * 4 + 1] = u - j;
             }
             arr[(int)Mesh.ArrayType.Bones] = bones;
             arr[(int)Mesh.ArrayType.Weights] = wts;
@@ -170,17 +210,18 @@ public partial class KeelBreak : Node
             am.SurfaceSetMaterial(s, src.SurfaceGetMaterial(s));
         }
         var sk = new Skeleton3D { Name = "KeelSkel" };
-        sk.AddBone("stern");
-        sk.AddBone("bow");
+        var skin = new Skin();
+        for (int j = s0; j <= s1; j++)
+        {
+            sk.AddBone($"st{j}");
+            skin.AddBind(j - s0, Transform3D.Identity);
+        }
         mi.AddChild(sk);
         _seen.Add(sk.GetInstanceId());
-        var skin = new Skin();
-        skin.AddBind(0, Transform3D.Identity);
-        skin.AddBind(1, Transform3D.Identity);
         mi.Mesh = am;
         mi.Skin = skin;
         mi.Skeleton = mi.GetPathTo(sk);
-        _skinned.Add(new Skinned { Mi = mi, Sk = sk });
+        _skinned.Add(new Skinned { Mi = mi, Sk = sk, S0 = s0, N = s1 - s0 + 1 });
     }
 
     // ------------------------------------------------------------------ motion
@@ -269,7 +310,7 @@ public partial class KeelBreak : Node
     public override void _Process(double delta)
     {
         if (_ship == null || !IsInstanceValid(_ship) || !IsInstanceValid(_vis)) { QueueFree(); return; }
-        _t += (float)delta;
+        if (_active) _t += (float)delta;
         _rescan -= (float)delta;
         if (_rescan <= 0f)
         {
@@ -278,8 +319,8 @@ public partial class KeelBreak : Node
             float lo = 0, hi = 0;
             Scan(_vis, false, ref lo, ref hi);
         }
-        if (_toSkin.Count > 0) SkinSome(4.0);
-        Apply(PoseAt(_t));
+        if (_toSkin.Count > 0) SkinSome(_active ? 4.0 : 2.5);
+        if (_active) Apply(PoseAt(_t));
     }
 
     private void Apply(in Pose p)
@@ -291,15 +332,15 @@ public partial class KeelBreak : Node
             if (!IsInstanceValid(s.Mi) || !IsInstanceValid(s.Sk)) continue;
             Transform3D m = visInv * s.Mi.GlobalTransform;
             Transform3D mi = m.AffineInverse();
-            SetBone(s.Sk, 0, mi * dS * m);
-            SetBone(s.Sk, 1, mi * dB * m);
+            Transform3D pS = mi * dS * m, pB = mi * dB * m;
+            for (int b = 0; b < s.N; b++) SetBone(s.Sk, b, StationW(s.S0 + b) > 0.5f ? pB : pS);
         }
         foreach (var f in _follow)
         {
             if (!IsInstanceValid(f.N) || f.N.GetParent() is not Node3D par) continue;
             if (!f.N.Transform.IsEqualApprox(f.Applied)) f.Rest = f.N.Transform;   // its own code moved it
             Transform3D mp = visInv * par.GlobalTransform;
-            Transform3D x = mp.AffineInverse() * D(p, f.W) * mp * f.Rest;
+            Transform3D x = mp.AffineInverse() * D(p, BowWeight(f.Z)) * mp * f.Rest;
             f.N.Transform = x;
             f.Applied = x;
         }
@@ -309,6 +350,36 @@ public partial class KeelBreak : Node
     {
         sk.SetBonePosePosition(b, x.Origin);
         sk.SetBonePoseRotation(b, x.Basis.Orthonormalized().GetRotationQuaternion());
+    }
+
+    // ------------------------------------------------------------------ tears
+
+    /// <summary>Torn openings in both hull sides at the break (the hull hole system with a tall, cold, fireless tear),
+    /// made in the hit frame before the hull moves; they are children of the hull mesh, so they bend with it.</summary>
+    private void Tears()
+    {
+        var s = KeelBreakSettings.Shared;
+        if (!s.Tears || DisplayServer.GetName() == "headless") return;
+        Transform3D g = _vis.GlobalTransform;
+        float y = Mathf.Lerp(0f, _deckY, 0.35f);
+        foreach (float sg in new[] { -1f, 1f })
+        {
+            Vector3 outside = g * new Vector3(sg * (_ship.Beam * 0.5f + 25f), y, _hz + _rng.RandfRange(-1f, 1f));
+            Vector3 inward = g.Basis * new Vector3(-sg, 0f, 0f);
+            var hit = Weapons.Damage.HullProbe.Ray(_ship, outside, inward, 60f);
+            if (!hit.Ok) continue;
+            float d = s.TearWidth * Mathf.Sqrt(_ship.Length / s.RefLength) * Mathf.Max(_strength, 0.3f);
+            var spec = new Weapons.Damage.HoleSpec
+            {
+                Name = "keel tear", DiameterMin = d * 0.85f, DiameterMax = d * 1.15f, AspectMin = s.TearAspect * 0.85f, AspectMax = s.TearAspect * 1.15f,
+                PetalsMin = 5, PetalsMax = 8, PetalLenMin = 0.3f, PetalLenMax = 0.55f, InwardMin = 0.4f, InwardMax = 0.6f, RadialC = 2.2f,
+                StreakMin = 1f, StreakMax = 2f, Smoke = 0.35f, Fire = 0f, SecondaryMin = 0, SecondaryMax = 0, Vent = false, Cavity = "Heavy",
+                Glow = 0f, GlowRate = 1f,
+            };
+            // long axis of the hole follows the flight direction: a steep upward "flight" stands the tear up the side
+            Vector3 dir = (inward * 0.35f + Vector3.Up).Normalized();
+            Weapons.Damage.HoleDamage.Apply(_ship, hit, dir, spec);
+        }
     }
 
     // ------------------------------------------------------------------ water
@@ -339,76 +410,92 @@ public partial class KeelBreak : Node
         Basis yawB = _ship.GlobalTransform.Basis.Orthonormalized();   // x starboard, z aft
         float hz = _hz;
 
-        // 1. sheets of water streaming off the lifted hull sides (0.15-1.5 s), foam fringe where they land
-        F.After(world, 0.12f, () =>
+        // 1. sheets of water streaming off the lifted hull sides (0.1-1.5 s), foam fringe where they land
+        F.After(world, 0.1f, () =>
         {
             foreach (float sg in new[] { -1f, 1f })
             {
-                Vector3 at = Beside(hz, sg, peak * 0.45f, 0.4f);
+                Vector3 at = Beside(hz, sg, peak * 0.55f, 0.3f);
                 F.Burst(world, new F.Spec
                 {
-                    Amount = Mathf.Clamp(Mathf.RoundToInt(span * 1.6f), 24, 90), LifeMin = 0.5f, LifeMax = 0.95f, EmitSphere = false,
-                    EmitBox = new Vector3(0.3f, peak * 0.4f, span * 0.5f), Direction = new Vector3(sg, -0.6f, 0f).Normalized(), Spread = 12f,
-                    SpeedMin = 0.6f, SpeedMax = 2.2f, Tau = 3f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 1.1f, SizeEnd = 1.6f, SizeRand = 0.35f,
-                    GrowthPow = 1f, FadeIn = 0.05f, FadeOut = 0.3f, Opacity = 0.75f, ColorStart = new Color(0.95f, 0.97f, 0.98f),
-                    ColorEnd = new Color(0.93f, 0.95f, 0.97f), AlignVelocity = true, Stretch = 0.16f, Draw = F.Draw.Water, WaterFrames = F.WaterFrames.Jet,
-                    Erode = 0.6f, Edge = 0.2f, Solid = 0.55f, Roundness = 0.25f, Translucency = 0.8f, SoftDistance = 0.6f, MinAngle = 0.0015f, Spin = 0f,
-                    FloorY = -0.2f, VisibleRadius = span + 80f, EmitTime = 1.3f, FixedFps = 60,
+                    Amount = Mathf.Clamp(Mathf.RoundToInt(span * 3f), 40, 160), LifeMin = 0.7f, LifeMax = 1.2f, EmitSphere = false,
+                    EmitBox = new Vector3(0.2f, peak * 0.45f, span * 0.5f), Direction = new Vector3(sg * 0.5f, -1f, 0f).Normalized(), Spread = 10f,
+                    SpeedMin = 0.5f, SpeedMax = 1.8f, Tau = 3f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 2.2f, SizeEnd = 3.2f, SizeRand = 0.3f,
+                    GrowthPow = 1f, FadeIn = 0.05f, FadeOut = 0.3f, Opacity = 0.9f, ColorStart = new Color(0.96f, 0.97f, 0.98f),
+                    ColorEnd = new Color(0.94f, 0.96f, 0.97f), AlignVelocity = true, Stretch = 0.22f, Draw = F.Draw.Water, WaterFrames = F.WaterFrames.Jet,
+                    Erode = 0.55f, Edge = 0.25f, Solid = 0.7f, Roundness = 0.25f, Translucency = 0.75f, SoftDistance = 0.6f, MinAngle = 0.0012f, Spin = 0f,
+                    FloorY = -0.2f, VisibleRadius = span + 100f, EmitTime = 1.4f, FixedFps = 60,
                 }, at, yawB, "KeelShed");
-                Weapons.Fx.SeaFoam.At(world, Beside(hz, sg, 0f, 3f), span * 0.35f, 25f, 0.7f, 0.5f, 0.8f);
+                for (int i = -1; i <= 1; i++)
+                    Weapons.Fx.SeaFoam.At(world, Beside(hz + i * span * 0.33f, sg, 0f, 2f), span * 0.22f, 30f, 0.9f, 0.6f, 0.8f);
             }
         });
         // 2. slaps at bow and stern as the ends dip
-        F.After(world, t1 * 0.9f, () =>
+        F.After(world, t1 * 0.85f, () =>
         {
             foreach (float zz in new[] { -_halfL * 0.85f, _halfL * 0.85f })
                 foreach (float sg in new[] { -1f, 1f })
-                    F.Burst(world, SlamSpec(6f, 8f, 14, sg), Beside(zz, sg, 0.3f), yawB, "KeelSlap");
+                {
+                    F.Burst(world, SlamSpec(9f, 6f, 16, sg), Beside(zz, sg, 0.3f), yawB, "KeelSlap");
+                    Weapons.Fx.SeaFoam.At(world, Beside(zz, sg, 0f, 2f), 8f, 20f, 0.8f, 0.6f, 0.5f);
+                }
         });
-        // 3. drop and slam: flat spray fans thrown out from both sides along midships, mist, foam ring
+        // 3. drop and slam: spray fans flung out from both sides along midships, rolling mist, foam ring
         F.After(world, t2 - 0.2f, () =>
         {
             foreach (float sg in new[] { -1f, 1f })
             {
-                F.Burst(world, SlamSpec(s.SlamHeight * _strength, span * 0.5f, Mathf.Clamp(Mathf.RoundToInt(span * 1.8f), 20, 90), sg),
+                F.Burst(world, SlamSpec(s.SlamHeight * _strength, span * 0.5f, Mathf.Clamp(Mathf.RoundToInt(span * 2.5f), 30, 120), sg),
                     Beside(hz, sg, 0.5f, 0.5f), yawB, "KeelSlam");
-                F.Burst(world, new F.Spec
+                for (int i = -2; i <= 2; i++)
                 {
-                    Amount = Mathf.Clamp(Mathf.RoundToInt(span * 0.35f), 6, 20), LifeMin = 3f, LifeMax = 4.5f, EmitSphere = false,
-                    EmitBox = new Vector3(1f, 0.5f, span * 0.5f), Direction = new Vector3(sg, 0.5f, 0f).Normalized(), Spread = 20f,
-                    SpeedMin = 3f, SpeedMax = 8f, Tau = 1.2f, Gravity = new Vector3(0, -0.8f, 0), Wind = F.WindVelocity(0.5f),
-                    SizeStart = 6f, SizeEnd = 13f, SizeRand = 0.3f, GrowthPow = 1.5f, FadeIn = 0.05f, FadeOut = 0.55f, Opacity = 0.5f,
-                    ColorStart = new Color(0.93f, 0.95f, 0.96f), ColorEnd = new Color(0.9f, 0.93f, 0.95f), Draw = F.Draw.Water,
-                    WaterFrames = F.WaterFrames.Mist, Erode = 0.4f, Edge = 0.3f, Solid = 0.2f, Roundness = 0.6f, Translucency = 0.8f,
-                    SoftDistance = 2f, MinAngle = 0.0018f, VisibleRadius = span + 120f, EmitTime = 0.3f, FixedFps = 30,
-                }, Beside(hz, sg, 2f, 4f), yawB, "KeelSlamMist");
+                    Vector3 lean = yawB * new Vector3(sg * 0.5f, 0f, 0f);
+                    BlastFx.Billow(world, Beside(hz + i * span * 0.22f, sg, 0f, 3f), s.SlamHeight * 0.35f * _strength, 9f, lean, 0.7f, 5, 3.5f, g: 6f);
+                }
                 for (int i = -1; i <= 1; i++)
-                    Weapons.Fx.SeaFoam.At(world, Beside(hz + i * span * 0.35f, sg, 0f, 6f), span * 0.3f, 35f, 0.85f, 0.7f, 1.2f);
+                    Weapons.Fx.SeaFoam.At(world, Beside(hz + i * span * 0.35f, sg, 0f, 8f), span * 0.3f, 45f, 0.95f, 0.8f, 1.5f);
             }
         });
-        // 4. the break boils and vents: churned foam, pulsing upwellings, grey steam and smoke from the gap
+        // 4. the break boils and vents: churned foam spreading over the awash deck, pulsing upwellings, a grey plume
         F.After(world, t2, () =>
         {
-            Weapons.Fx.SeaFoam.At(world, _ship.GlobalTransform * new Vector3(0f, 0f, hz) with { Y = 0f }, s.BoilRadius, s.BoilTime, 1f, 0.9f, 1.5f);
+            if (!IsInstanceValid(_ship)) return;
+            Vector3 mid = (_ship.GlobalTransform * new Vector3(0f, 0f, hz)) with { Y = 0f };
+            Weapons.Fx.SeaFoam.At(world, mid, s.BoilRadius, s.BoilTime, 1f, 0.95f, 1.5f);
             Vector3 gap = _vis.GlobalTransform * new Vector3(0f, _deckY, hz);
             F.Burst(world, new F.Spec
             {
-                Amount = Mathf.Clamp(Mathf.RoundToInt(s.BoilTime * 0.9f), 12, 60), LifeMin = 6f, LifeMax = 9f, EmitBox = new Vector3(_ship.Beam * 0.35f, 0.5f, 2f),
-                Direction = Vector3.Up, Spread = 15f, SpeedMin = 1.5f, SpeedMax = 3.5f, Tau = 2f, RiseStart = 1.2f, RiseEnd = 0.3f,
-                Wind = F.WindVelocity(0.9f), Swirl = 0.6f, SizeStart = 4f, SizeEnd = 14f, SizeRand = 0.3f, GrowthPow = 1.4f, FadeIn = 0.15f,
-                FadeOut = 0.5f, Opacity = 0.55f, ColorStart = new Color(0.62f, 0.62f, 0.6f), ColorEnd = new Color(0.72f, 0.72f, 0.71f),
-                Roundness = 0.5f, Translucency = 0.5f, Density = 1f, SoftDistance = 3f, MinAngle = 0.002f, Spin = 0.1f,
-                VisibleRadius = 200f, EmitTime = s.BoilTime * 0.6f, FixedFps = 30,
+                Amount = Mathf.Clamp(Mathf.RoundToInt(s.BoilTime * 1.5f), 20, 120), LifeMin = 8f, LifeMax = 12f, EmitBox = new Vector3(_ship.Beam * 0.35f, 0.5f, 3f),
+                Direction = Vector3.Up, Spread = 12f, SpeedMin = 2.5f, SpeedMax = 5f, Tau = 2.5f, RiseStart = 1.6f, RiseEnd = 0.4f,
+                Wind = F.WindVelocity(0.9f), Swirl = 0.6f, SizeStart = 6f, SizeEnd = 22f, SizeRand = 0.3f, GrowthPow = 1.4f, FadeIn = 0.12f,
+                FadeOut = 0.5f, Opacity = 0.7f, ColorStart = new Color(0.55f, 0.55f, 0.54f), ColorEnd = new Color(0.7f, 0.7f, 0.69f),
+                Roundness = 0.5f, Translucency = 0.5f, Density = 1.1f, SoftDistance = 3f, MinAngle = 0.002f, Spin = 0.1f,
+                VisibleRadius = 300f, EmitTime = s.BoilTime * 0.8f, FixedFps = 30, AlwaysProcess = true,
             }, gap, default, "KeelVent");
-            int pulses = Mathf.Clamp(Mathf.RoundToInt(s.BoilTime * 0.5f / 1.6f), 0, 20);
+            int pulses = Mathf.Clamp(Mathf.RoundToInt(s.BoilTime * 0.7f / 1.5f), 0, 40);
             for (int i = 0; i < pulses; i++)
             {
                 float sg = (i & 1) == 0 ? 1f : -1f;
-                float dz = _rng.RandfRange(-4f, 4f);
-                F.After(world, i * 1.6f + _rng.RandfRange(0f, 0.6f), () =>
+                float dz = _rng.RandfRange(-6f, 6f);
+                F.After(world, i * 1.5f + _rng.RandfRange(0f, 0.5f), () =>
                 {
                     if (!IsInstanceValid(_ship)) return;
-                    BlastFx.Billow(world, Beside(hz + dz, sg, 0f, 2f), 3f + _rng.RandfRange(0f, 2.5f), 6f, default, 0.75f, 4, 3f);
+                    BlastFx.Billow(world, Beside(hz + dz, sg, 0f, 1f), 5f + _rng.RandfRange(0f, 3f), 9f, default, 0.8f, 5, 3.5f);
+                });
+            }
+            // the deck goes awash from both edges: foam spreads along the sunken span as the V deepens,
+            // and a foam line forms where each lifted end now cuts the surface
+            float lateT = s.LateSagTime * Mathf.Sqrt(L / s.RefLength);
+            for (int i = 1; i <= 4; i++)
+            {
+                float when = lateT * (0.15f + 0.22f * i);
+                float reach = span * (0.15f + 0.12f * i);
+                F.After(world, when, () =>
+                {
+                    if (!IsInstanceValid(_ship)) return;
+                    foreach (float dz in new[] { -reach, reach })
+                        Weapons.Fx.SeaFoam.At(world, (_ship.GlobalTransform * new Vector3(0f, 0f, hz + dz)) with { Y = 0f },
+                            s.BoilRadius * 0.7f, s.BoilTime, 0.9f, 0.85f, 3f);
                 });
             }
         });
@@ -420,11 +507,11 @@ public partial class KeelBreak : Node
         return new F.Spec
         {
             Amount = amount, LifeMin = 1.6f, LifeMax = 2.6f, EmitSphere = false, EmitBox = new Vector3(0.5f, 0.3f, halfSpan),
-            Direction = new Vector3(sg * 0.75f, 0.66f, 0f).Normalized(), Spread = 14f, SpeedMin = v0 * 0.55f, SpeedMax = v0,
-            Tau = 1.2f, Gravity = new Vector3(0, -9.8f, 0), Wind = F.WindVelocity(0.5f), SizeStart = Mathf.Max(1.5f, h * 0.14f),
-            SizeEnd = Mathf.Max(2f, h * 0.2f), SizeRand = 0.35f, GrowthPow = 1f, FadeIn = 0.03f, FadeOut = 0.3f, Opacity = 0.85f,
-            ColorStart = new Color(0.97f, 0.98f, 0.99f), ColorEnd = new Color(0.93f, 0.95f, 0.97f), AlignVelocity = true, Stretch = 0.12f,
-            Draw = F.Draw.Water, WaterFrames = F.WaterFrames.Jet, Erode = 0.65f, Edge = 0.16f, Solid = 0.7f, Roundness = 0.35f,
+            Direction = new Vector3(sg * 0.8f, 0.6f, 0f).Normalized(), Spread = 16f, SpeedMin = v0 * 0.6f, SpeedMax = v0 * 1.25f,
+            Tau = 1.2f, Gravity = new Vector3(0, -9.8f, 0), Wind = F.WindVelocity(0.5f), SizeStart = Mathf.Max(2.5f, h * 0.3f),
+            SizeEnd = Mathf.Max(3.5f, h * 0.45f), SizeRand = 0.35f, GrowthPow = 1f, FadeIn = 0.03f, FadeOut = 0.4f, Opacity = 0.85f,
+            ColorStart = new Color(0.97f, 0.98f, 0.99f), ColorEnd = new Color(0.93f, 0.95f, 0.97f), AlignVelocity = true, Stretch = 0.2f,
+            Draw = F.Draw.Water, WaterFrames = F.WaterFrames.Jet, Erode = 0.7f, Edge = 0.3f, Solid = 0.45f, Roundness = 0.35f,
             Translucency = 0.7f, SoftDistance = 1f, MinAngle = 0.0018f, Spin = 0f, FloorY = -0.4f, VisibleRadius = halfSpan * 2f + 120f,
             EmitTime = 0.25f, FixedFps = 60,
         };

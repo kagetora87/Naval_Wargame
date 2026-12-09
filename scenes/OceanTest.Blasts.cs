@@ -137,6 +137,13 @@ public partial class OceanTest
         {
             // keel break under the stopped Type 054B: KEEL_COLUMN=0 leaves out the eruption to judge the hull alone
             bool column = System.Environment.GetEnvironmentVariable("KEEL_COLUMN") != "0";
+            if (System.Environment.GetEnvironmentVariable("KEEL_PREWARM") != "0")
+            {
+                // as a homing torpedo does on lock-on: skin the meshes over the frames before the hit
+                KeelBreak.Prewarm(tg);
+                float tw = _gameT;
+                await UntilGame(tw + 2f);
+            }
             if (column)
             {
                 BlastFx.Underwater(this, c + side * 3f, UnderwaterBlastKind.Shallow);
