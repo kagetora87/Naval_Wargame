@@ -1,0 +1,30 @@
+03:03.313  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_11.exr'
+03:04.109  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_12.exr'
+03:04.922  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_13.exr'
+03:05.750  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_14.exr'
+03:06.625  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_15.exr'
+03:07.516  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_16.exr'
+[smoke6  186.7s] pass emit frame 16/32 (sim 42)
+03:08.422  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_17.exr'
+03:09.375  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_18.exr'
+03:10.313  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_19.exr'
+03:11.250  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_20.exr'
+03:12.234  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_21.exr'
+03:13.266  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_22.exr'
+03:14.328  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_23.exr'
+03:15.438  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_24.exr'
+[smoke6  194.7s] pass emit frame 24/32 (sim 69)
+03:16.594  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_25.exr'
+03:17.844  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_26.exr'
+03:19.125  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_27.exr'
+03:20.500  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_28.exr'
+03:22.016  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_29.exr'
+03:23.609  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_30.exr'
+03:25.328  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_31.exr'
+[smoke6  204.9s] lit max 0.092 emit max 0.283
+[smoke6  205.3s] wrote D:\Naval Wargame-deepseek\assets\effects\smoke6_a.png
+[smoke6  205.6s] wrote D:\Naval Wargame-deepseek\assets\effects\smoke6_b.png
+[smoke6  205.6s] done
+Blender 5.2.2 LTS (hash d13f752e3b9c built 2026-09-15 01:37:04)
+
+Blender quit
