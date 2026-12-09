@@ -1041,7 +1041,12 @@ public partial class Missile : Node3D
     {
         Node world = GetParent();
         if (Ditched != null) Ditched(this, at);
-        else Splash.Water(world, at, 0.7f);    // no warhead: a narrower column than a detonation
+        else
+        {
+            // no warhead: a fast shallow hit rakes a sheet of spray along the flight, with a short column where it went in
+            Splash.Water(world, at, 0.45f, Velocity);
+            BlastFx.Sheet(world, at, Velocity, 45f, 9f);
+        }
         Action<Missile, Vector3, Vector3, bool> keep = Impact;
         Impact = null;                       // not a warhead impact
         Finish(at, Velocity.Normalized(), false);

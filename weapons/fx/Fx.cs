@@ -11,14 +11,18 @@ namespace NavalWargame.Weapons.Fx;
 /// </summary>
 public static partial class Fx
 {
-    public enum Draw { Smoke, Fireball, Spark, Glow }
+    public enum Draw { Smoke, Fireball, Spark, Glow, Water }
 
-    private static Shader _proc, _smoke, _fire, _spark, _flame;
-    private static Texture2D _smokeAtlas, _flipbook, _noise;
+    /// <summary>Frame groups of the water atlas (tools/fx/watergen.py).</summary>
+    public enum WaterFrames { Jet = 0, Body = 4, Drops = 8, Mist = 12 }
+
+    private static Shader _proc, _smoke, _fire, _spark, _flame, _water;
+    private static Texture2D _smokeAtlas, _flipbook, _noise, _waterAtlas;
     private static QuadMesh _quad;
 
     public static Shader ProcShader => _proc ??= GD.Load<Shader>("res://weapons/fx/fx_particles.gdshader");
     public static Texture2D SmokeAtlas => _smokeAtlas ??= GD.Load<Texture2D>("res://assets/effects/smoke_atlas.png");
+    public static Texture2D WaterAtlas => _waterAtlas ??= GD.Load<Texture2D>("res://assets/effects/water_atlas.png");
     public static Texture2D Flipbook => _flipbook ??= GD.Load<Texture2D>("res://assets/effects/fire_flipbook.png");
 
     public static Texture2D Noise => _noise ??= new NoiseTexture2D
@@ -58,6 +62,8 @@ public static partial class Fx
         public bool AlignVelocity;
         public float Stretch = 0.03f;
         public float FloorY = -1000f;
+        /// <summary>Extra horizontal speed (m/s) outward from the emitter centre: base surge rings.</summary>
+        public float Radial;
         public Draw Draw = Draw.Smoke;
         // draw-material parameters
         public float Emission, EmissionDecay = 0.5f, EmissionCore;
@@ -66,6 +72,9 @@ public static partial class Fx
         public float Heat = 9f, HeatBias;
         public float Intensity = 6f, CoolTime = 0.8f, Flicker;
         public Color HotColor = new(1f, 0.85f, 0.55f), ColdColor = new(0.9f, 0.22f, 0.03f);
+        // water draw (Draw.Water): atlas frame group, erosion over life, edge softness, solidity
+        public WaterFrames WaterFrames = WaterFrames.Jet;
+        public float Erode = 0.6f, Edge = 0.18f, Solid = 0.7f;
         public float VisibleRadius = 120f;
         /// <summary>Godot only simulates GPU particles whose box passes camera culling, so a long-lived source
         /// nobody has looked at yet has emitted nothing and a column appears from scratch when the camera pans
@@ -137,6 +146,7 @@ public static partial class Fx
         proc.SetShaderParameter("align_velocity", s.AlignVelocity);
         proc.SetShaderParameter("stretch", s.Stretch);
         proc.SetShaderParameter("floor_y", s.FloorY);
+        proc.SetShaderParameter("radial", s.Radial);
 
         ShaderMaterial draw = DrawMaterial(s);
         _quad ??= new QuadMesh { Size = Vector2.One };
@@ -188,6 +198,19 @@ public static partial class Fx
                 m.SetShaderParameter("flicker", s.Flicker);
                 m.SetShaderParameter("min_angle", s.MinAngle);
                 break;
+            case Draw.Water:
+                m = new ShaderMaterial { Shader = _water ??= GD.Load<Shader>("res://weapons/fx/fx_water.gdshader") };
+                m.SetShaderParameter("atlas", WaterAtlas);
+                m.SetShaderParameter("frame_first", (float)(int)s.WaterFrames);
+                m.SetShaderParameter("aligned", s.AlignVelocity);
+                m.SetShaderParameter("erode", s.Erode);
+                m.SetShaderParameter("edge", s.Edge);
+                m.SetShaderParameter("solid", s.Solid);
+                m.SetShaderParameter("roundness", s.Roundness);
+                m.SetShaderParameter("translucency", s.Translucency);
+                m.SetShaderParameter("soft_distance", s.SoftDistance);
+                m.SetShaderParameter("min_angle", s.MinAngle);
+                break;
             default:
                 m = new ShaderMaterial { Shader = _smoke ??= GD.Load<Shader>("res://weapons/fx/fx_smoke.gdshader") };
                 m.SetShaderParameter("atlas", SmokeAtlas);
@@ -219,6 +242,14 @@ public static partial class Fx
         e.Emitting = true;
         FreeAfter(e, s.LifeMax + 1f);
         return e;
+    }
+
+    /// <summary>Runs an action after a delay in game time (pauses with the game). Skipped if the world is gone.</summary>
+    public static void After(Node world, float seconds, System.Action a)
+    {
+        if (seconds <= 0f) { a(); return; }
+        var t = world.GetTree().CreateTimer(seconds, false);
+        t.Timeout += () => { if (GodotObject.IsInstanceValid(world)) a(); };
     }
 
     public static void FreeAfter(Node n, float seconds)

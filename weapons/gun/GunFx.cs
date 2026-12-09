@@ -191,35 +191,13 @@ public static class GunFx
         Sfx.Play(world, HullHit, at);
     }
 
-    /// <summary>A shell landing in the sea: a thin white column about 4 m high that is up within 0.3 s and has
-    /// fallen back by about 1 s (fine spray streaks around a soft core), and a low patch of foam that lingers about 2.5 s.</summary>
-    public static void SeaSplash(Node world, Vector3 at)
+    /// <summary>A shell landing in the sea: a narrow streaked water column with a jagged crown, droplets and a foam
+    /// ring (<see cref="BlastFx.Splash"/>). Small = 30-57 mm (3.5-6 m column), Medium = 76-130 mm, Heavy = 155 mm+.
+    /// dir = the round's flight direction (the column leans with it).</summary>
+    public static void SeaSplash(Node world, Vector3 at, SplashTier tier = SplashTier.Small, Vector3 dir = default)
     {
         at = at with { Y = 0f };
-        // core: small soft puffs thrown up hard and braked by the air, so the column stands at once and then falls
-        F.Burst(world, new F.Spec
-        {
-            Amount = 26, LifeMin = 0.55f, LifeMax = 0.95f, EmitBox = new Vector3(0.25f, 0, 0), Direction = Vector3.Up, Spread = 5f, SpeedMin = 8f, SpeedMax = 26f,
-            Tau = 0.16f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.35f, SizeEnd = 0.8f, SizeRand = 0.4f, GrowthPow = 1f, FadeIn = 0.01f, FadeOut = 0.6f,
-            Opacity = 0.6f, ColorStart = new Color(0.93f, 0.95f, 0.97f), ColorEnd = new Color(0.9f, 0.92f, 0.95f), Roundness = 0.15f, Translucency = 0.9f,
-            FloorY = -0.3f, VisibleRadius = 25f, EmitTime = 0.05f, SoftDistance = 0.3f, MinAngle = 0.003f, FixedFps = 30,
-        }, at, default, "GunSplashColumn");
-        // spray: thin white streaks along their own flight, which is what makes it read as water and not smoke
-        F.Burst(world, new F.Spec
-        {
-            Amount = 90, LifeMin = 0.45f, LifeMax = 0.9f, EmitBox = new Vector3(0.3f, 0, 0), Direction = Vector3.Up, Spread = 9f, SpeedMin = 6f, SpeedMax = 30f,
-            Tau = 0.2f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.05f, SizeEnd = 0.035f, AlignVelocity = true, Stretch = 0.035f, Draw = F.Draw.Spark,
-            Intensity = 1.1f, CoolTime = 100f, HotColor = new Color(0.9f, 0.93f, 0.96f), ColdColor = new Color(0.9f, 0.93f, 0.96f),
-            MinAngle = 0.0012f, VisibleRadius = 25f, EmitTime = 0.06f, FloorY = -0.1f, FixedFps = 60,
-        }, at, default, "GunSplashSpray");
-        // foam: a low flat patch on the water
-        F.Burst(world, new F.Spec
-        {
-            Amount = 8, LifeMin = 2.0f, LifeMax = 2.8f, EmitSphere = false, EmitBox = new Vector3(1.2f, 0f, 1.2f), Direction = Vector3.Up, Spread = 85f, SpeedMin = 0.1f, SpeedMax = 0.3f,
-            Tau = 0.5f, SizeStart = 0.9f, SizeEnd = 1.5f, FadeIn = 0.15f, FadeOut = 0.7f, Opacity = 0.4f, GrowthPow = 1f,
-            ColorStart = new Color(0.92f, 0.94f, 0.96f), ColorEnd = new Color(0.9f, 0.92f, 0.95f), Roundness = 0.1f, Translucency = 0.9f, VisibleRadius = 25f, EmitTime = 0.2f,
-            SoftDistance = 0.2f, MinAngle = 0.003f, FixedFps = 30,
-        }, at, default, "GunSplashFoam");
+        BlastFx.Splash(world, at, tier, GD.Randf(), dir);
         Sfx.Play(world, SplashSound, at);
     }
 }

@@ -183,6 +183,12 @@ public partial class OceanTest
         await WaitFrames(20);
         GetTree().ProcessFrame += () => _gameT += (float)GetProcessDeltaTime();
 
+        if (run == "blast")
+        {
+            await RunBlastCapture(tag, Want);
+            GameQuit.Request(GetTree());
+            return;
+        }
         if (run == "hole")
         {
             await RunHoleCapture(tag, Want);
