@@ -110,25 +110,14 @@ public static partial class Fx
         public void ResetTrail() => _hasLast = false;
     }
 
-    /// <summary>FX_OLD_SORT=1: the old draw ordering (view-depth smoke, emitters sorted by box centre), for the flicker A/B run.</summary>
-    public static readonly bool OldSort = System.Environment.GetEnvironmentVariable("FX_OLD_SORT") == "1";
-    /// <summary>FX_SMOKE_FIXED=1: smoke keeps its fixed particle rate with interpolation (old behaviour), for the flicker A/B.</summary>
+    /// <summary>FX_DEBUG_TINT=1: smoke emitters tinted by type (=2: each emitter its own hue), with emitter create/free
+    /// frames in the log. For hunting effects that pop or flicker (docs/workflows/explosion-effects.md).</summary>
     public static readonly bool DebugTint = (System.Environment.GetEnvironmentVariable("FX_DEBUG_TINT") ?? "") != "";
-    /// <summary>FX_DEBUG_TINT=2: every smoke emitter its own hue (not per type).</summary>
     public static readonly bool TintPerEmitter = System.Environment.GetEnvironmentVariable("FX_DEBUG_TINT") == "2";
     private static int _tintN;
-    /// <summary>FX_SMOKE_NOSOFT=1: smoke soft-particle fade off (flicker test).</summary>
-    public static readonly bool SmokeNoSoft = System.Environment.GetEnvironmentVariable("FX_SMOKE_NOSOFT") == "1";
     private static readonly System.Collections.Generic.HashSet<string> _tinted = new();
-    /// <summary>Flicker hunt: FX_SMOKE_ORDER=index|lifetime|depth, FX_SMOKE_INTERP=0|1.</summary>
-    public static readonly GpuParticles3D.DrawOrderEnum SmokeOrder = System.Environment.GetEnvironmentVariable("FX_SMOKE_ORDER") switch
-    {
-        "index" => GpuParticles3D.DrawOrderEnum.Index,
-        "depth" => GpuParticles3D.DrawOrderEnum.ViewDepth,
-        _ => GpuParticles3D.DrawOrderEnum.Lifetime,
-    };
-    public static readonly bool SmokeInterp = System.Environment.GetEnvironmentVariable("FX_SMOKE_INTERP") != "0";
-    public static readonly bool SmokeFixed = System.Environment.GetEnvironmentVariable("FX_SMOKE_FIXED") == "1";
+    /// <summary>FX_OLD_CYCLE=1: one-shot cycle = LifeMax (old), for the flicker A/B.</summary>
+    public static readonly bool OldCycle = System.Environment.GetEnvironmentVariable("FX_OLD_CYCLE") == "1";
 
     public static Emitter Make(Spec s, string name = "Fx")
     {
@@ -187,24 +176,19 @@ public static partial class Fx
         {
             Name = name,
             Amount = s.Amount,
-            Lifetime = s.LifeMax + (s.OneShot ? s.LifeMax * (1f - s.Explosiveness) : 0f),
+            // a one-shot emitter stops at the end of its first cycle and Godot drops the particles still due to restart
+            // then: give the cycle room for the emission spread so late-emitted particles live their full life
+            Lifetime = s.LifeMax + (s.OneShot && !OldCycle ? s.LifeMax * (1f - s.Explosiveness) : 0f),
             OneShot = s.OneShot,
             Explosiveness = s.Explosiveness,
             ProcessMaterial = proc,
             DrawPass1 = mesh,
             LocalCoords = false,
-            // Smoke: a stable order (younger on top). Re-sorting overlapping soft puffs by view depth every frame swaps
-            // near-equal neighbours back and forth, which shows as rapid flicker where smoke occludes smoke.
-            DrawOrder = s.Draw == Draw.Smoke && !OldSort ? SmokeOrder : GpuParticles3D.DrawOrderEnum.ViewDepth,
-            // Sort emitters against each other by their origin, not their visibility box: those boxes are hundreds of
-            // metres tall and differ per emitter, so their centres flipped order as the camera moved (whole layers popping).
-            SortingUseAabbCenter = OldSort,
+            DrawOrder = GpuParticles3D.DrawOrderEnum.ViewDepth,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             VisibilityAabb = new Aabb(new Vector3(-r, -r * 0.3f, -r), new Vector3(2 * r, 2 * r, 2 * r)),
-            // Smoke steps every rendered frame: at a fixed particle rate with interpolation, single puffs dropped out for
-            // one frame now and then (b5 capture: whole puffs vanishing for one frame, with either sort order)
-            FixedFps = s.Draw == Draw.Smoke && !SmokeFixed ? 0 : s.FixedFps,
-            Interpolate = s.Draw != Draw.Smoke || SmokeInterp,
+            FixedFps = s.FixedFps,
+            Interpolate = true,
             Proc = proc,
             DrawMat = draw,
             Emitting = false,
@@ -259,7 +243,7 @@ public static partial class Fx
                 m.SetShaderParameter("roundness", s.Roundness);
                 m.SetShaderParameter("translucency", s.Translucency);
                 m.SetShaderParameter("density", s.Density);
-                m.SetShaderParameter("soft_distance", SmokeNoSoft ? 0.0001f : s.SoftDistance);
+                m.SetShaderParameter("soft_distance", s.SoftDistance);
                 m.SetShaderParameter("min_angle", s.MinAngle);
                 break;
         }

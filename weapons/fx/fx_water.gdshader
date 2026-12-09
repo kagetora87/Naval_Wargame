@@ -27,7 +27,7 @@ uniform vec3 shadow_tint : source_color = vec3(0.74, 0.81, 0.86); // thin and sh
 
 varying float v_age;
 varying float v_life;
-varying float v_frame;
+varying flat float v_frame;
 
 void vertex() {
 	vec3 pos = MODEL_MATRIX[3].xyz;
@@ -53,7 +53,7 @@ void vertex() {
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 	v_age = INSTANCE_CUSTOM.y;
 	v_life = max(INSTANCE_CUSTOM.w, 0.01);
-	v_frame = frame_first + mod(INSTANCE_CUSTOM.z, 4.0);
+	v_frame = frame_first + mod(round(INSTANCE_CUSTOM.z), 4.0);
 }
 
 void fragment() {

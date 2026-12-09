@@ -65,7 +65,7 @@ public partial class OceanTest
         }
         else if (part == "flicker")
         {
-            // smoke-over-smoke flicker: two big blasts, then a slow orbit with every frame saved (A/B with FX_OLD_SORT=1)
+            // smoke-over-smoke flicker: two big blasts, then a slow orbit with every frame saved (FX_OLD_CYCLE=1 A/B; FX_DEBUG_TINT=1|2 to tint smoke)
             _rig.SetView(c + Vector3.Up * 50f, YawTo(side + f * 0.2f), 420f, -12f);
             await WaitFrames(2);
             Explosion.Visual(this, c + f * 10f + side * 20f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.Massive, secondary: false);
@@ -74,7 +74,7 @@ public partial class OceanTest
             await UntilGame(t0 + 6f);
             if (System.Environment.GetEnvironmentVariable("FX_SMOKE_FREEZE") == "1")
                 FreezeParticles(this);   // flicker test: particles frozen, camera still orbits
-            string mode = $"{Weapons.Fx.Fx.SmokeOrder}{(Weapons.Fx.Fx.SmokeInterp ? "" : "_nointerp")}_" + (Weapons.Fx.Fx.OldSort ? "oldsort" : "newsort") + (Weapons.Fx.Fx.SmokeFixed ? "_fixed" : "_perframe") + (System.Environment.GetEnvironmentVariable("FX_OLD_FRAG") == "1" ? "_oldfrag" : "") + (System.Environment.GetEnvironmentVariable("FX_SMOKE_FREEZE") == "1" ? "_freeze" : "") + (Weapons.Fx.Fx.SmokeNoSoft ? "_nosoft" : "");
+            string mode = (Weapons.Fx.Fx.OldCycle ? "oldcycle" : "new") + (System.Environment.GetEnvironmentVariable("FX_SMOKE_FREEZE") == "1" ? "_freeze" : "");
             float yaw0 = YawTo(side + f * 0.2f);
             for (int k = 0; k < 40; k++)
             {
