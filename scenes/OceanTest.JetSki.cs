@@ -81,7 +81,8 @@ public partial class OceanTest
         string only = System.Environment.GetEnvironmentVariable("SHOTS") ?? "";
         bool Want(string k) => only == "" || only.Contains(k);
         _rig.HoldFocusY = true;
-        var (at, hdg) = JetSkiStart(350f);
+        // well clear of the ships: at 350 m abeam the collision avoidance held the craft at about half its ordered speed
+        var (at, hdg) = JetSkiStart(1500f);
         PlaningCraft c = SpawnJetSki(at, hdg, 0f, "IRGCN_JetSki_1");
         await WaitSeconds(2f);
         Vector3 F() => c.Forward;
