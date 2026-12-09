@@ -150,6 +150,11 @@ public partial class Explosion : Node3D
         _prof.Restart();
     }
 
+    /// <summary>FX_SKIP=light,flash,ring,frags,plates,hole,extras: leaves those parts out of a ship burst, to bisect
+    /// the render-side hitch on the frame a Massive blast starts (b34/b35). Test runs only.</summary>
+    private static readonly System.Collections.Generic.HashSet<string> Skip =
+        new((System.Environment.GetEnvironmentVariable("FX_SKIP") ?? "").Split(',', System.StringSplitOptions.RemoveEmptyEntries));
+
     private void ShipBurst()
     {
         if (Profile) { _prof = System.Diagnostics.Stopwatch.StartNew(); _profLog = ""; }
@@ -165,7 +170,9 @@ public partial class Explosion : Node3D
         Basis up = BasisFromY(vent);
 
         // flash + light
-        F.Light(world, p + vent * 4f * z, new Color(1f, 0.85f, 0.6f), 140f * Mathf.Sqrt(z), 22f * Mathf.Sqrt(z), 0.18f, 1.2f * zt);
+        if (!Skip.Contains("light")) F.Light(world, p + vent * 4f * z, new Color(1f, 0.85f, 0.6f), 140f * Mathf.Sqrt(z), 22f * Mathf.Sqrt(z), 0.18f, 1.2f * zt);
+        if (!Skip.Contains("flash"))
+        {
         F.Burst(world, new F.Spec
         {
             Amount = 3, LifeMin = 0.12f, LifeMax = 0.16f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Tau = 100f,
@@ -228,9 +235,10 @@ public partial class Explosion : Node3D
             Roundness = 0.2f, Translucency = 0.1f, Density = 1.3f, VisibleRadius = 260f, EmitTime = 0.35f * zt, SoftDistance = 3f * z, SixWay = Tier == ShipBlastTier.Massive,
         }, p + vent * 4f * z, up, "Billow");
 
+        }
         Mark("fire+smoke");
         // shock ring on the water
-        if (!Secondary)
+        if (!Secondary && !Skip.Contains("ring"))
         {
             var ring = new ShockRing { Scale = new Vector3(z, 1f, z) };
             world.AddChild(ring);
@@ -240,7 +248,7 @@ public partial class Explosion : Node3D
         Mark("ring");
         // burning fragments with smoke trails, and tumbling hull plates (some trailing too)
         var debris = GD.Load<PackedScene>("res://assets/effects/debris/debris.gltf");
-        for (int i = 0, nf = Cnt(30); i < nf; i++)
+        for (int i = 0, nf = Skip.Contains("frags") ? 0 : Cnt(30); i < nf; i++)
         {
             Vector3 d = RandomCone(vent, _rng.RandfRange(30f, 85f));
             // uneven speeds (many slow, a few fast) so the streaks are not a regular starburst
@@ -250,7 +258,7 @@ public partial class Explosion : Node3D
             world.AddChild(f);
             f.GlobalPosition = p + d * 1.5f * z;
         }
-        for (int i = 0, np = Cnt(11); i < np; i++)
+        for (int i = 0, np = Skip.Contains("plates") ? 0 : Cnt(11); i < np; i++)
         {
             Vector3 d = RandomCone(vent, 60f);
             var chunk = debris.Instantiate<Node3D>();
@@ -268,7 +276,7 @@ public partial class Explosion : Node3D
 
         Mark("fragments+plates");
         // fire that keeps burning on the target, feeding the column
-        if (Secondary) { }
+        if (Secondary || Skip.Contains("hole")) { }
         else if (TargetShip != null && _entry.Ok)
             Damage.HoleDamage.Apply(TargetShip, _entry, Dir, HoleSpec ?? DefaultHole(Tier));
         else if (TargetShip != null)
@@ -279,7 +287,7 @@ public partial class Explosion : Node3D
             AddScorch(TargetShip, p, Dir);
         }
         Mark("hole/fire");
-        if (!Secondary) TierExtras(world, p, vent, back);
+        if (!Secondary && !Skip.Contains("extras")) TierExtras(world, p, vent, back);
         Mark("tier extras");
         if (Profile) GD.Print($"fx-profile {Tier} frame {Engine.GetProcessFrames()}:{_profLog}, emitters made {Fx.Fx.MadeCount - emit0}");
         if (Tier != ShipBlastTier.Massive || Secondary) Fx.Fx.FreeAfter(this, 2f);
