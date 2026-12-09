@@ -53,8 +53,8 @@ public partial class SeaFoam : MeshInstance3D
                 	float ring = exp(-pow((rr - front) / 0.07, 2.0));
                 	float streak = vn(vec2(a * 14.0, r * 2.0 + seed));
                 	float mottle = vn(c * 6.0 + seed) * 0.6 + vn(c * 17.0 - seed) * 0.4;
-                	float patch = smoothstep(front + 0.02, front - 0.25, rr) * (0.45 + 0.55 * mottle) * (0.7 + 0.3 * streak);
-                	float foam = (ring * 1.1 + patch * 0.75) * strength * fade;
+                	float patch = smoothstep(front + 0.02, front - 0.25, rr) * smoothstep(0.25, 0.75, mottle) * (0.6 + 0.4 * streak);
+                	float foam = (ring * 0.9 + patch * 0.5) * strength * fade;
                 	float slick = smoothstep(min(front * 1.35, 1.0), front * 0.8, rr) * churn * fade;
                 	ALBEDO = vec3(foam, slick, 0.0);
                 }

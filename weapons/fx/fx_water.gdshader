@@ -23,7 +23,7 @@ uniform float min_angle = 0.0025;
 uniform float far_boost = 1.6;
 uniform float far_start = 300.0;
 uniform float far_end = 1500.0;
-uniform vec3 shadow_tint : source_color = vec3(0.62, 0.71, 0.78); // thin and shaded water picks up sea/sky blue
+uniform vec3 shadow_tint : source_color = vec3(0.74, 0.81, 0.86); // thin and shaded water picks up sea/sky blue
 
 varying float v_age;
 varying float v_life;

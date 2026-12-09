@@ -12,6 +12,11 @@ uniform float heat_bias = 0.0;        // shifts the whole ball hotter/cooler
 uniform vec3 soot_color : source_color = vec3(0.07, 0.06, 0.055);
 uniform float soft_distance = 3.0;
 uniform float min_angle = 0.003;
+// young puffs burn hotter toward their middle (white-yellow core grading to orange lobes, as in a real fireball);
+// the cooled, crusted end of the flipbook fades out into the smoke instead of hanging as a dark cracked ball
+uniform float core_boost = 0.45;      // extra temperature at the sprite centre at birth
+uniform float core_time = 0.45;       // fraction of life over which that boost dies away
+uniform float cool_fade = 0.35;       // last fraction of life over which the puff fades out
 
 varying float v_age;
 varying float v_life;
@@ -59,15 +64,18 @@ void fragment() {
 	vec3 nc = normalize(vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.0))));
 	float ca = cos(v_rot), sa = sin(v_rot);
 	NORMAL = normalize(vec3(nc.x * ca - nc.y * sa, nc.x * sa + nc.y * ca, nc.z));
-	float t = clamp(tex.r + heat_bias, 0.0, 1.0);
+	vec2 c = UV * 2.0 - 1.0;
+	float centre = clamp(1.0 - length(c) * 1.15, 0.0, 1.0);
+	float young = 1.0 - smoothstep(0.0, core_time, x);
+	float t = clamp(tex.r + heat_bias + core_boost * young * centre * smoothstep(0.02, 0.2, tex.a), 0.0, 1.0);
 	float hot = smoothstep(0.05, 0.4, t);
 	ALBEDO = soot_color * COLOR.rgb * (1.0 - hot);
 	ROUGHNESS = 1.0;
 	// mid temperatures stay moderate (saturated orange), the hottest cores go far past the glow threshold
-	EMISSION = blackbody(t) * heat * (0.6 * t * t + 2.5 * pow(t, 6.0));
+	EMISSION = blackbody(t) * heat * (0.95 * t * t + 3.0 * pow(t, 6.0));
 	float scene_depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 sv = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene_depth, 1.0);
 	sv.xyz /= sv.w;
 	float soft = clamp((VERTEX.z - sv.z) / soft_distance, 0.0, 1.0);
-	ALPHA = clamp(tex.a * COLOR.a, 0.0, 1.0) * soft;
+	ALPHA = clamp(tex.a * COLOR.a, 0.0, 1.0) * soft * (1.0 - smoothstep(1.0 - cool_fade, 1.0, x));
 }

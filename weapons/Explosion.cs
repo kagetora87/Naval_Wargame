@@ -207,7 +207,9 @@ public partial class Explosion : Node3D
             Amount = Cnt(44), LifeMin = 14f * zt, LifeMax = 26f * zt, EmitBox = new Vector3(4f * z, 0, 0), Direction = Vector3.Up, Spread = 50f,
             SpeedMin = 10f * z, SpeedMax = 26f * z, Tau = 2.2f * zt, Wind = F.WindVelocity(0.9f), RiseStart = 9f * Mathf.Sqrt(z), RiseEnd = 3f * Mathf.Sqrt(z), Swirl = 1.5f,
             SizeStart = 12f * z, SizeEnd = 46f * z, SizeRand = 0.35f, GrowthPow = 2.5f, FadeIn = 0.25f, FadeOut = 0.3f, Opacity = 1f,
-            ColorStart = new Color(0.17f, 0.15f, 0.13f), ColorEnd = new Color(0.42f, 0.39f, 0.36f),
+            // small hits give a lighter grey-brown puff, big ones the dense black
+            ColorStart = new Color(0.17f, 0.15f, 0.13f).Lerp(new Color(0.34f, 0.31f, 0.28f), Mathf.Clamp(1f - z, 0f, 0.8f)),
+            ColorEnd = new Color(0.42f, 0.39f, 0.36f).Lerp(new Color(0.58f, 0.56f, 0.53f), Mathf.Clamp(1f - z, 0f, 0.8f)),
             Emission = 2.5f, EmissionDecay = 0.45f, EmissionCore = 0.6f, EmissionColor = new Color(1f, 0.35f, 0.08f),
             Roundness = 0.2f, Translucency = 0.1f, Density = 1.3f, VisibleRadius = 260f, EmitTime = 0.35f * zt, SoftDistance = 3f * z,
         }, p + vent * 4f * z, up, "Billow");
@@ -228,7 +230,7 @@ public partial class Explosion : Node3D
             // uneven speeds (many slow, a few fast) so the streaks are not a regular starburst
             // range goes with speed squared: z^0.75 keeps a small hit's streaks near its own fireball, not mast-high
             float sp = Mathf.Lerp(18f, 95f, Mathf.Pow(_rng.Randf(), 1.6f)) * Mathf.Pow(z, 0.75f);
-            var f = new Fragment { Velocity = d * sp, Trail = true, Hot = true, Seed = _rng.Randf(), Size = Mathf.Sqrt(z) };
+            var f = new Fragment { Velocity = d * sp, Trail = i % 3 == 0, Hot = true, Seed = _rng.Randf(), Size = Mathf.Sqrt(z) };   // most are chunks, only some trail (ref1)
             world.AddChild(f);
             f.GlobalPosition = p + d * 1.5f * z;
         }
@@ -251,7 +253,7 @@ public partial class Explosion : Node3D
         // fire that keeps burning on the target, feeding the column
         if (Secondary) { }
         else if (TargetShip != null && _entry.Ok)
-            Damage.HoleDamage.Apply(TargetShip, _entry, Dir, HoleSpec ?? Damage.HoleSpec.HeavyMissile());
+            Damage.HoleDamage.Apply(TargetShip, _entry, Dir, HoleSpec ?? DefaultHole(Tier));
         else if (TargetShip != null)
         {
             var fire = new ShipFire { Ship = TargetShip, Strength = Mathf.Clamp(z * z * 2f, 0.1f, 1f) };
@@ -262,6 +264,15 @@ public partial class Explosion : Node3D
         if (!Secondary) TierExtras(world, p, vent, back);
         if (Tier != ShipBlastTier.Massive || Secondary) Fx.Fx.FreeAfter(this, 2f);
     }
+
+    /// <summary>Hole (and so the fire and smoke column it feeds) for a tier when the caller gives none:
+    /// a light hit must not leave a heavy missile's black column.</summary>
+    private static Damage.HoleSpec DefaultHole(ShipBlastTier t) => t switch
+    {
+        ShipBlastTier.Light => Damage.HoleSpec.LightMissile(),
+        ShipBlastTier.Medium => Damage.HoleSpec.ForWarhead(120f),
+        _ => Damage.HoleSpec.HeavyMissile(),
+    };
 
     // ------------------------------------------------------------------ tier forms (docs/specs/explosions_design_spec.md)
 
@@ -476,8 +487,8 @@ public partial class Explosion : Node3D
             Vector3 v = Vector3.Up * _rng.RandfRange(52f, 66f) + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * _rng.RandfRange(8f, 20f);
             var f = new Fragment
             {
-                Velocity = v, Trail = true, Hot = false, Seed = _rng.Randf(), Size = 1.3f, Mesh = pick.Mesh, MeshScale = _rng.RandfRange(2.4f, 4f),
-                Drag = 0.0004f, MaxFlight = 16f, TrailAmount = 420,
+                Velocity = v, Trail = false, Hot = false, Seed = _rng.Randf(), Size = 1.3f, Mesh = pick.Mesh, MeshScale = _rng.RandfRange(2.4f, 4f),
+                Drag = 0.0004f, MaxFlight = 16f,
             };
             chunk.QueueFree();
             world.AddChild(f);
@@ -621,10 +632,10 @@ public partial class Fragment : Node3D
         {
             _trail = Fx.Fx.Make(new Fx.Fx.Spec
             {
-                Amount = TrailAmount, LifeMin = 1.8f, LifeMax = 3.2f, EmitBox = new Vector3(0.1f, 0, 0), Spread = 60f, SpeedMin = 0.3f, SpeedMax = 1f,
+                Amount = TrailAmount, LifeMin = 1.2f, LifeMax = 2.2f, EmitBox = new Vector3(0.1f, 0, 0), Spread = 60f, SpeedMin = 0.3f, SpeedMax = 1f,
                 Inherit = 0.04f, Tau = 0.9f, Wind = Fx.Fx.WindVelocity(0.9f), RiseStart = 0.6f, RiseEnd = 1f, Swirl = 0.4f,
                 SizeStart = Mathf.Lerp(0.3f, 0.75f, Seed) * Size, SizeEnd = Mathf.Lerp(1.1f, 2.6f, Seed) * Size, SizeRand = 0.45f, GrowthPow = 2.2f, FadeIn = 0.03f, FadeOut = 0.75f,
-                Opacity = 0.7f, ColorStart = new Color(0.18f, 0.165f, 0.15f), ColorEnd = new Color(0.42f, 0.4f, 0.38f),
+                Opacity = 0.5f, ColorStart = new Color(0.18f, 0.165f, 0.15f), ColorEnd = new Color(0.42f, 0.4f, 0.38f),
                 Emission = Hot ? 4f : 0f, EmissionDecay = 0.25f, EmissionColor = new Color(1f, 0.42f, 0.1f), Roundness = 0.4f, Translucency = 0.15f,
                 Density = 1.2f, VisibleRadius = 200f, MinAngle = 0.0022f, FixedFps = 60,
             }, "FragTrail");
