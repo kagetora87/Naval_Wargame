@@ -113,6 +113,8 @@ public static partial class Fx
     /// <summary>FX_OLD_SORT=1: the old draw ordering (view-depth smoke, emitters sorted by box centre), for the flicker A/B run.</summary>
     public static readonly bool OldSort = System.Environment.GetEnvironmentVariable("FX_OLD_SORT") == "1";
     /// <summary>FX_SMOKE_FIXED=1: smoke keeps its fixed particle rate with interpolation (old behaviour), for the flicker A/B.</summary>
+    public static readonly bool DebugTint = System.Environment.GetEnvironmentVariable("FX_DEBUG_TINT") == "1";
+    private static readonly System.Collections.Generic.HashSet<string> _tinted = new();
     public static readonly bool SmokeFixed = System.Environment.GetEnvironmentVariable("FX_SMOKE_FIXED") == "1";
 
     public static Emitter Make(Spec s, string name = "Fx")
@@ -144,8 +146,17 @@ public static partial class Fx
         proc.SetShaderParameter("fade_in", s.FadeIn);
         proc.SetShaderParameter("fade_out", s.FadeOut);
         proc.SetShaderParameter("opacity", s.Opacity);
-        proc.SetShaderParameter("color_start", s.ColorStart);
-        proc.SetShaderParameter("color_end", s.ColorEnd);
+        Color c0 = s.ColorStart, c1 = s.ColorEnd;
+        if (DebugTint && s.Draw == Draw.Smoke)
+        {
+            // FX_DEBUG_TINT=1: each smoke emitter type in its own hue, to tell which one drops out in the flicker frames
+            uint hsh = 2166136261u; foreach (char ch in name) hsh = (hsh ^ ch) * 16777619u;   // stable across runs (string.GetHashCode is not)
+            float hue = (hsh % 997u) / 997f;
+            c0 = c1 = Color.FromHsv(hue, 0.85f, 0.9f);
+            if (_tinted.Add(name)) GD.Print($"fx-tint {name} hue={hue:0.000}");
+        }
+        proc.SetShaderParameter("color_start", c0);
+        proc.SetShaderParameter("color_end", c1);
         proc.SetShaderParameter("frames", s.Draw == Draw.Smoke ? 16f : 4f);
         proc.SetShaderParameter("spin", s.Spin);
         proc.SetShaderParameter("align_velocity", s.AlignVelocity);
