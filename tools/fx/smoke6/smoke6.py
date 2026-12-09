@@ -328,14 +328,22 @@ def render_pass(which, frames=None, res=None):
 DENS_GAIN = dmul.inputs[1]
 cal_frames = sim_frames[::max(1, FPV // 8)]
 keep = (cy.samples, cy.use_denoising)
-cy.samples, cy.use_denoising = 4, False
+cy.samples, cy.use_denoising = 16, False
 g0 = DENS_GAIN.default_value
 cal = render_pass("a", cal_frames, 64)
 alpha = np.stack([c[..., 3] for c in cal])
 # frame the body, not the faintest wisps: b22 framed alpha > 0.02 at the pre-pass gain, the thin haze filled the
 # whole domain and the visible puff covered only 5-8% of each card (scattered dots at RTS height)
-mask = alpha.max(0) > 0.15
+amax = alpha.max(0)
+# 3x3 box blur so lone noisy pixels of the 4-sample pre-pass don't widen the frame (b23: framing unchanged, puff
+# still only ~40% of the card wide), then bounds from the 1st-99th percentile of the body
+pad = np.pad(amax, 1, mode="edge")
+amax = sum(pad[dy:dy + 64, dx:dx + 64] for dy in range(3) for dx in range(3)) / 9.0
+mask = amax > 0.3
 ys, xs = np.nonzero(mask)
+if len(xs):
+    xs = np.clip(xs, *np.percentile(xs, [1, 99]).astype(int))
+    ys = np.clip(ys, *np.percentile(ys, [1, 99]).astype(int))
 if len(xs):
     s0 = cam_data.ortho_scale
     x0, x1 = xs.min() / 64, (xs.max() + 1) / 64
@@ -345,7 +353,7 @@ if len(xs):
     span = max(x1 - x0, y1 - y0) * s0 * 1.15   # margin: the other variant may spread a little wider
     cam.location.x, cam.location.z = cx_w, cz_w
     cam_data.ortho_scale = max(span, 0.5)
-    log(f"framing: centre x {cx_w:.2f} z {cz_w:.2f}, ortho {cam_data.ortho_scale:.2f} (was {s0:.2f})")
+    log(f"framing: centre x {cx_w:.2f} z {cz_w:.2f}, ortho {cam_data.ortho_scale:.2f} (was {s0:.2f}), body box x {x0:.2f}-{x1:.2f} y {y0:.2f}-{y1:.2f}")
 body = alpha[min(2, len(alpha) - 1)]
 body = body[body > 0.05]
 a_med = float(np.median(body)) if body.size else 0.5
