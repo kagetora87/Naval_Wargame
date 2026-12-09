@@ -59,16 +59,30 @@ permission prompts, without loosening safety anywhere else.
 ## RC brief template
 
 > Work only in D:\Naval Wargame-deepseek (standing capture folder, Takeru's rule
-> 14b). `git fetch origin <branch>`; `git checkout -B <branch> FETCH_HEAD`;
-> `dotnet build`. Then run
-> `powershell -NoProfile -ExecutionPolicy Bypass -File .claude\capture-tools\capture-run.ps1 -Tag <t> -Env "<VARS>" -GameArgs "<args>" -OutDir <topic>\<t>`
-> and, if this thread pulls by branch,
+> 14b). Run exactly one command per round, in exactly this form:
+> `powershell -NoProfile -ExecutionPolicy Bypass -File .claude\capture-tools\capture-run.ps1 -Branch <claude/branch> [-Import] -Tag <t> -Env "<VARS>" -GameArgs "<args>" -OutDir <topic>\<t>`
+> then
 > `powershell -NoProfile -ExecutionPolicy Bypass -File .claude\capture-tools\push-captures.ps1 -Name <topic> -From captures\<topic>\<t>`.
-> Report the script output. Do not run Godot, taskkill or git push any other way.
+> Report the script output. Do not run git, Godot, dotnet, copy, taskkill or
+> git push any other way, and do not shorten the powershell form.
+
+Every command outside the allow-list is a prompt for Takeru. Lessons from
+2026-12-09 (jet ski thread, two prompts per round): briefs that asked for a
+free-form fast-forward (`git merge --ff-only`), a direct Godot `--import`, a log
+copy, or `powershell -File ...` without `-NoProfile -ExecutionPolicy Bypass`
+all fell outside the list. `-Branch` and `-Import` now do the branch, build and
+import inside the allowed script, and the log path is quoted (it used to land in
+a stray `D:\Naval` file).
 
 ## Pulling the captures into the cloud thread
 
-- Default (rule 14a): after the RC round reports, call `stop_remote_control`,
+- Preferred since 2026-12-09: keep ONE Remote Control session open for the
+  whole job and pull each round by branch (push-captures.ps1 + `git archive`,
+  below). Takeru gave a standing OK for uploading captures to `captures/<topic>`
+  (explosions thread, 2026-12-08). Stopping the session after every round costs
+  him a fresh Allow card each round.
+
+- Without a push (rule 14a): after the RC round reports, call `stop_remote_control`,
   end the turn, then on the next turn stage the files from
   `D:\Naval Wargame-deepseek\captures\...` with read-only folder access.
 - Fallback, only with Takeru's OK (rule 14a says no PC pushes) - by branch: `git fetch origin captures/<topic> && git archive FETCH_HEAD captures/<topic>/<t> | tar -x -C <dir>`
