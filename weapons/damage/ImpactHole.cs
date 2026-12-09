@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using Godot;
@@ -94,6 +95,8 @@ public partial class ImpactHole : Node3D
     private float _streakLen, _glowT = -1f;
     private bool _opened;
     private List<MeshInstance3D> _near;
+    private HullProbe.Prepared[] _nearPrep;
+    private Transform3D _prepXf;
 
     public static ImpactHole Make(Ship ship, HullProbe.Hit hit, Vector3 flightDir, HoleSpec spec, HullMetal metal, uint seed = 0, bool outward = false)
     {
@@ -128,6 +131,8 @@ public partial class ImpactHole : Node3D
         BuildOutline();
         Mark("outline");
         _near = NearMeshes(R * Mathf.Max(Spec.RadialC, _streakLen) * 1.6f + 2f);
+        _nearPrep = _near.Where(m => m.IsVisibleInTree()).Select(m => new HullProbe.Prepared(m)).ToArray();
+        _prepXf = GlobalTransform;
         Mark("near");
 
         _scorch = HoleShaders.Scorch();
@@ -147,7 +152,7 @@ public partial class ImpactHole : Node3D
         var cr = new Vector4[4];
         for (int k = 0; k < 4; k++) cr[k] = k < nc ? new Vector4(_rng.Randf() * Mathf.Tau, _rng.RandfRange(0.2f, 0.5f), _rng.RandfRange(-0.25f, 0.25f), 1f) : Vector4.Zero;
         _scorch.SetShaderParameter("cracks", cr);
-        AddChild(new MeshInstance3D { Name = "HoleScorch", Mesh = ScorchMesh(), MaterialOverride = _scorch, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        BuildScorch();
         Mark("scorch");
 
         if (!FirePatch) Open();
@@ -298,22 +303,36 @@ public partial class ImpactHole : Node3D
     /// <summary>Local (x, y) on the tangent plane -> local point on the hull surface, or null when off the hull.</summary>
     private Vector3? Surface(float x, float y, float reach)
     {
-        Vector3 n = GlobalBasis.Z;
-        Vector3 from = GlobalTransform * new Vector3(x, y, reach);
+        // the hole's transform as of the prepared meshes: the scorch sheet is cast over several frames while the ship
+        // moves, and both must come from the same moment
+        Transform3D xf = _prepXf;
+        Vector3 n = xf.Basis.Z;
+        Vector3 from = xf * new Vector3(x, y, reach);
         float best = reach * 2.2f;
         Vector3? res = null;
-        foreach (var mi in _near)
+        // prepared meshes: the per-ray list, visibility check and transform inverses cost more than the ray itself
+        // (b18: the scorch sheet's ~1,500 rays took 42-76 ms per hole on the main thread)
+        foreach (var pm in _nearPrep)
         {
-            var h = HullProbe.Ray(Ship, from, -n, best, mi);
+            var h = HullProbe.Ray(pm, from, -n, best);
             if (!h.Ok) continue;
             float d = (h.Point - from).Length();
-            if (d < best) { best = d; res = GlobalTransform.AffineInverse() * h.Point; }
+            if (d < best) { best = d; res = xf.AffineInverse() * h.Point; }
         }
         return res;
     }
 
     // ---------------------------------------------------------------- meshes
-    private ArrayMesh ScorchMesh()
+    /// <summary>The scorch sheet is cast onto the hull over a few frames (at most ~3 ms of rays per frame), so a big
+    /// hit doesn't freeze the game; the burn grows in from nothing anyway, so the short delay doesn't show.</summary>
+    private async void BuildScorch()
+    {
+        var mesh = await ScorchMesh();
+        if (mesh == null || !IsInstanceValid(this)) return;
+        AddChild(new MeshInstance3D { Name = "HoleScorch", Mesh = mesh, MaterialOverride = _scorch, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    }
+
+    private async System.Threading.Tasks.Task<ArrayMesh> ScorchMesh()
     {
         float ext = Spec.RadialC * 1.2f * Mathf.Max(Aspect, 1f);
         Vector2 sd = StreakDirLocal();
@@ -325,12 +344,21 @@ public partial class ImpactHole : Node3D
         int nx = 34, ny = (int)Mathf.Clamp(34 * (maxY - minY) / (maxX - minX), 20, 60);
         var pts = new Vector3?[nx + 1, ny + 1];
         float reach = R * 2f + 1.5f;
+        var budget = System.Diagnostics.Stopwatch.StartNew();
         for (int j = 0; j <= ny; j++)
+        {
             for (int i = 0; i <= nx; i++)
             {
                 float u = Mathf.Lerp(minX, maxX, i / (float)nx), v = Mathf.Lerp(minY, maxY, j / (float)ny);
                 pts[i, j] = Surface(u * R, v * R, reach);
             }
+            if (budget.Elapsed.TotalMilliseconds > 3.0)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (!IsInstanceValid(this) || !IsInsideTree()) return null;
+                budget.Restart();
+            }
+        }
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         float off = 0.012f + 0.004f * R;
