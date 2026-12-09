@@ -1,0 +1,101 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4060 Laptop GPU
+
+terrain: loaded cache C:/Users/kaget/AppData/Roaming/Godot/app_userdata/Naval Wargame/terrain_cache_v13_s11.bin
+terrain ready in 513 ms
+terrain generated in 2002 ms
+forest: 204460 trees, 4533 model cells, 215 impostor cells
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9597
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9597
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9597
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9597
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9615
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9615
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9615
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9615
+ModelRig: 3 mounts, 3 spinners, 2 doors, 19 covers, 0 sliding doors, 2 roller doors, 6 smoke emitters
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9647
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9647
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9647
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9647
+ModelRig: 17 mounts, 6 spinners, 2 doors, 8 covers, 16 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on USS America (LHA-6)
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on USS America (LHA-6)
+PointDefenceLauncher RAM_Fwd: 21 cells on USS America (LHA-6), mount found
+PointDefenceLauncher RAM_Aft: 21 cells on USS America (LHA-6), mount found
+NavalGun Mk 38 Mod 2 · 25 mm Autocannon on USS America (LHA-6): mount found, muzzle MISSING, barrel axis (0, 0, -1)
+NavalGun Mk 38 Mod 2 · 25 mm Autocannon on USS America (LHA-6): mount found, muzzle MISSING, barrel axis (0, 0, -1)
+NavalGun Mk 38 Mod 2 · 25 mm Autocannon on USS America (LHA-6): mount found, muzzle MISSING, barrel axis (0, 0, -1)
+MachineGun Machine gun on USS America (LHA-6) port: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) starboard: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) port: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) starboard: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) port: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) starboard: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) port: model ok, train True, elev True, muzzle True
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9718
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9718
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9718
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9718
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9736
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9736
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9736
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9736
+NsmLauncher: 8 cells on @Node3D@9633
+ModelRig: 8 mounts, 3 spinners, 0 doors, 36 covers, 4 sliding doors, 0 roller doors, 4 smoke emitters
+NavalGun H/PJ-87 100 mm Gun on PLAN Luohe (FFG-545 · Type 054B): mount found, muzzle found, barrel axis (0, 0, -1)
+Sm6VlsLauncher (HHQ-16B): 32 Mk 41 cells on PLAN Luohe (FFG-545 · Type 054B)
+PointDefenceLauncher HHQ-10: 24 cells on PLAN Luohe (FFG-545 · Type 054B), mount found
+NsmLauncher (YJ-83J quad-box): 8 cells on PLAN Luohe (FFG-545 · Type 054B)
+ChaffLauncher: 48 tubes on PLAN Luohe (FFG-545 · Type 054B)
+ModelRig: 7 mounts, 2 spinners, 0 doors, 112 covers, 32 sliding doors, 0 roller doors, 4 smoke emitters
+NavalGun H/PJ-38 · 130 mm/70 Naval Gun on PLAN Nanchang (DDG-101 · Type 055): mount found, muzzle found, barrel axis (0, 0, -1)
+Sm6VlsLauncher (HHQ-9B): 64 Mk 41 cells on PLAN Nanchang (DDG-101 · Type 055)
+NsmLauncher (YJ-18A Mk 41 VLS): 32 cells on PLAN Nanchang (DDG-101 · Type 055)
+Sm6VlsLauncher (HHQ-16B): 16 Mk 41 cells on PLAN Nanchang (DDG-101 · Type 055)
+PointDefenceLauncher HHQ-10: 24 cells on PLAN Nanchang (DDG-101 · Type 055), mount found
+ChaffLauncher: 0 tubes on PLAN Nanchang (DDG-101 · Type 055)
+Threat Red SAG (Type 055 Renhai + Type 054B Jiangkai III) spawned ~20 NM south at (31850, 0, 36780) (clear water: True)
+LightMissileLauncher: split 24 rounds out of SSMM_Box
+LightMissileLauncher: 24 cells on @Node3D@9633, rounds ok
+ModelRig: 0 mounts, 0 spinners, 0 doors, 0 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+ModelRig: 0 mounts, 0 spinners, 0 doors, 0 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+ModelRig: 0 mounts, 0 spinners, 0 doors, 0 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+TEST boats at (33473.98, 0, 1829.6912) (33617.51, 0, 2221.863) (33761.043, 0, 2614.035) (path clear: True)
+NavalGun 57 mm Gun on @Node3D@9633: mount found, muzzle found, barrel axis (0, 0, -1)
+MachineGun Machine gun on @Node3D@9633 starboard: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on @Node3D@9633 port: model ok, train True, elev True, muzzle True
+crew: 9 figures, 2 machine guns on @Node3D@9633
+PointDefenceLauncher SeaRAM: 11 cells on @Node3D@9633, mount found
+PointDefenceLauncher SeaRAM: 0 cells on PLAN Luohe (FFG-545 · Type 054B), mount MISSING
+ChaffLauncher: 12 tubes on @Node3D@9633
+ChaffLauncher: 0 tubes on PLAN Luohe (FFG-545 · Type 054B)
+ModelRig: 0 mounts, 0 spinners, 0 doors, 6 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+NsmLauncher (Tomahawk VLS): 40 cells on USS Virginia (SSN-774)
+ModelRig: 0 mounts, 0 spinners, 0 doors, 6 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+NMESIS Battery (3 launchers + JLTV-CMD) deployed on far island road ' -> ' at (-13342, 49, -3690)
+fx-prewarm holes 250.5 ms (main thread)
+blast-spawn first: massive 45.2 ms, underwater 8.6 ms, splashes 3.2 ms
+fx-profile hole: hole[ outline 0.4 near 1.9 scorch 14.2 cutmesh 2.3 cutmats 4.7 cavitymodel 0.6 cavity+light 0.2 lip 7.0 open 0.0 decal 1.2] 37.4 ignite[ flames make 0.2 flames add 0.0 column make 0.1 column add 0.0 low 0.1 emit 0.0 sfx 1.8 light 0.0] 4.2 vent[ outline 0.0 near 0.1 scorch 3.4 cutmesh 1.2 cutmats 0.1 cavitymodel 0.4 cavity+light 0.2 lip 4.1 open 0.0 decal 0.0] 9.5 spread 1.9
+Hole: heavy R=1.71 aspect=1.31 at (31858.324, 4.5029593, 36771.285) on Hull metal=Steel vent=True patches=5
+blast-spike 0-3s frame 15 at 317 ms: 79.7 ms, process 19.6 ms, vp cpu 1.0 gpu 3.9 setup 0.0, prev frame [gc 0/0/0 pause 0.0 ms, alloc 0.3 MB, new: FragTrailx10 WaterColumnx3 WaterCrownx3 WaterSideJetsx3 WaterDropsx3 SprayBillowx6], physics 0.2 ms, objects 633, draws 605, nodes 19861, gc 0/0/0 pause 0.0 ms, alloc 2.4 MB, ran: scorch rays 3.3, scorch rays 3.3, new: Flames SmokeColumn SmokeLow WaterColumnx2 WaterCrownx2 WaterSideJetsx2 WaterDropsx2 SprayBillowx4
+fx-profile Massive frame 455: fire+smoke 1.1 ring 12.2 fragments+plates 31.8 hole/fire 76.3 tier extras 63.3, emitters made 137
+blast-spike 0-3s frame 16 at 382 ms: 65.1 ms, process 19.6 ms, vp cpu 1.8 gpu 3.9 setup 0.0, prev frame [gc 0/0/0 pause 0.0 ms, alloc 2.4 MB, ran: scorch rays 3.3, scorch rays 3.3, new: Flames SmokeColumn SmokeLow WaterColumnx2 WaterCrownx2 WaterSideJetsx2 WaterDropsx2 SprayBillowx4], physics 0.2 ms, objects 680, draws 642, nodes 19915, gc 1/0/0 pause 8.9 ms, alloc 5.2 MB, ran: scorch rays 16.5, scorch rays 3.3, new: VentFire VentStem VentSparks WaterColumnx2 WaterCrownx2 WaterSideJetsx2 WaterDropsx2 WaterSkirt SeaFoamx4 SprayBillowx4 Flamesx2 SmokeColumnx2 SmokeLowx2 SprayBody BlowoutFirex2 BlowoutSparksx2 BlowoutSmokex2 WaterSheetx2 WaterSheetDropsx2
+fx-profile Light frame 513: fire+smoke 0.9 ring 0.1 fragments+plates 2.5 hole/fire 0.0 tier extras 0.0, emitters made 24
+fx-profile Light frame 644: fire+smoke 0.9 ring 0.0 fragments+plates 2.7 hole/fire 0.0 tier extras 0.0, emitters made 24
+fx-profile Light frame 725: fire+smoke 0.7 ring 0.0 fragments+plates 2.8 hole/fire 0.0 tier extras 0.0, emitters made 24
+fx-profile Medium frame 759: fire+smoke 0.8 ring 0.0 fragments+plates 3.9 hole/fire 0.0 tier extras 0.0, emitters made 36
+fx-profile Light frame 799: fire+smoke 0.9 ring 0.0 fragments+plates 1.8 hole/fire 0.0 tier extras 0.0, emitters made 24
+fx-profile Light frame 854: fire+smoke 0.8 ring 0.0 fragments+plates 2.7 hole/fire 0.0 tier extras 0.0, emitters made 24
+blast-spawn again: massive 1.0 ms, underwater 8.0 ms
+fx-profile hole: hole[ outline 0.0 near 0.1 scorch 3.5 cutmesh 2.3 cutmats 0.1 cavitymodel 0.5 cavity+light 0.1 lip 5.2 open 0.0 decal 0.0] 12.0 ignite[ flames make 0.2 flames add 0.0 column make 0.1 column add 0.0 low 0.1 emit 0.0 sfx 0.5 light 0.0] 0.9 vent[ outline 0.0 near 0.1 scorch 3.4 cutmesh 1.0 cutmats 0.1 cavitymodel 0.6 cavity+light 0.1 lip 3.7 open 0.0 decal 0.0] 9.0 spread 0.0
+Hole: heavy R=1.42 aspect=1.08 at (31858.328, 4.464794, 36801.293) on Hull metal=Steel vent=True patches=4
+fx-profile Massive frame 875: fire+smoke 0.8 ring 21.6 fragments+plates 39.9 hole/fire 59.7 tier extras 52.8, emitters made 175
+blast-fps rts prewarm=on sixway=on: before 11.94 ms (worst 24.5, cpu 25.24), 0-3s 17.98 ms (worst 79.7, cpu 45.45), 3-8s 19.59 ms (worst 37.5, cpu 27.63), again 0-3s 28.25 ms (worst 57.1, cpu 43.92)
+adapter: NVIDIA GeForce RTX 4060 Laptop GPU
+GameQuit: readbacks drained after 0 frames

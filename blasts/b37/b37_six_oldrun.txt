@@ -1,0 +1,95 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4060 Laptop GPU
+
+terrain: loaded cache C:/Users/kaget/AppData/Roaming/Godot/app_userdata/Naval Wargame/terrain_cache_v13_s11.bin
+terrain ready in 472 ms
+terrain generated in 1894 ms
+forest: 204460 trees, 4533 model cells, 215 impostor cells
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9597
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9597
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9597
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9597
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9615
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9615
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9615
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9615
+ModelRig: 3 mounts, 3 spinners, 2 doors, 19 covers, 0 sliding doors, 2 roller doors, 6 smoke emitters
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9647
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9647
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9647
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9647
+ModelRig: 17 mounts, 6 spinners, 2 doors, 8 covers, 16 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on USS America (LHA-6)
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on USS America (LHA-6)
+PointDefenceLauncher RAM_Fwd: 21 cells on USS America (LHA-6), mount found
+PointDefenceLauncher RAM_Aft: 21 cells on USS America (LHA-6), mount found
+NavalGun Mk 38 Mod 2 · 25 mm Autocannon on USS America (LHA-6): mount found, muzzle MISSING, barrel axis (0, 0, -1)
+NavalGun Mk 38 Mod 2 · 25 mm Autocannon on USS America (LHA-6): mount found, muzzle MISSING, barrel axis (0, 0, -1)
+NavalGun Mk 38 Mod 2 · 25 mm Autocannon on USS America (LHA-6): mount found, muzzle MISSING, barrel axis (0, 0, -1)
+MachineGun Machine gun on USS America (LHA-6) port: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) starboard: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) port: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) starboard: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) port: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) starboard: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on USS America (LHA-6) port: model ok, train True, elev True, muzzle True
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9718
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9718
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9718
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9718
+ModelRig: 11 mounts, 2 spinners, 0 doors, 0 covers, 0 sliding doors, 2 roller doors, 4 smoke emitters
+Sm6VlsLauncher (SM-6 Blk IA): 16 Mk 41 cells on @Node3D@9736
+Sm6VlsLauncher (SM-2MR): 8 Mk 41 cells on @Node3D@9736
+Sm6VlsLauncher (ESSM Blk 1): 8 Mk 41 cells on @Node3D@9736
+NsmLauncher (Tomahawk Mk 41 VLS): 24 cells on @Node3D@9736
+NsmLauncher: 8 cells on @Node3D@9633
+ModelRig: 8 mounts, 3 spinners, 0 doors, 36 covers, 4 sliding doors, 0 roller doors, 4 smoke emitters
+NavalGun H/PJ-87 100 mm Gun on PLAN Luohe (FFG-545 · Type 054B): mount found, muzzle found, barrel axis (0, 0, -1)
+Sm6VlsLauncher (HHQ-16B): 32 Mk 41 cells on PLAN Luohe (FFG-545 · Type 054B)
+PointDefenceLauncher HHQ-10: 24 cells on PLAN Luohe (FFG-545 · Type 054B), mount found
+NsmLauncher (YJ-83J quad-box): 8 cells on PLAN Luohe (FFG-545 · Type 054B)
+ChaffLauncher: 48 tubes on PLAN Luohe (FFG-545 · Type 054B)
+ModelRig: 7 mounts, 2 spinners, 0 doors, 112 covers, 32 sliding doors, 0 roller doors, 4 smoke emitters
+NavalGun H/PJ-38 · 130 mm/70 Naval Gun on PLAN Nanchang (DDG-101 · Type 055): mount found, muzzle found, barrel axis (0, 0, -1)
+Sm6VlsLauncher (HHQ-9B): 64 Mk 41 cells on PLAN Nanchang (DDG-101 · Type 055)
+NsmLauncher (YJ-18A Mk 41 VLS): 32 cells on PLAN Nanchang (DDG-101 · Type 055)
+Sm6VlsLauncher (HHQ-16B): 16 Mk 41 cells on PLAN Nanchang (DDG-101 · Type 055)
+PointDefenceLauncher HHQ-10: 24 cells on PLAN Nanchang (DDG-101 · Type 055), mount found
+ChaffLauncher: 0 tubes on PLAN Nanchang (DDG-101 · Type 055)
+Threat Red SAG (Type 055 Renhai + Type 054B Jiangkai III) spawned ~20 NM south at (31850, 0, 36780) (clear water: True)
+LightMissileLauncher: split 24 rounds out of SSMM_Box
+LightMissileLauncher: 24 cells on @Node3D@9633, rounds ok
+ModelRig: 0 mounts, 0 spinners, 0 doors, 0 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+ModelRig: 0 mounts, 0 spinners, 0 doors, 0 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+ModelRig: 0 mounts, 0 spinners, 0 doors, 0 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+TEST boats at (33473.98, 0, 1829.6912) (33617.51, 0, 2221.863) (33761.043, 0, 2614.035) (path clear: True)
+NavalGun 57 mm Gun on @Node3D@9633: mount found, muzzle found, barrel axis (0, 0, -1)
+MachineGun Machine gun on @Node3D@9633 starboard: model ok, train True, elev True, muzzle True
+MachineGun Machine gun on @Node3D@9633 port: model ok, train True, elev True, muzzle True
+crew: 9 figures, 2 machine guns on @Node3D@9633
+PointDefenceLauncher SeaRAM: 11 cells on @Node3D@9633, mount found
+PointDefenceLauncher SeaRAM: 0 cells on PLAN Luohe (FFG-545 · Type 054B), mount MISSING
+ChaffLauncher: 12 tubes on @Node3D@9633
+ChaffLauncher: 0 tubes on PLAN Luohe (FFG-545 · Type 054B)
+ModelRig: 0 mounts, 0 spinners, 0 doors, 6 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+NsmLauncher (Tomahawk VLS): 40 cells on USS Virginia (SSN-774)
+ModelRig: 0 mounts, 0 spinners, 0 doors, 6 covers, 0 sliding doors, 0 roller doors, 0 smoke emitters
+NMESIS Battery (3 launchers + JLTV-CMD) deployed on far island road ' -> ' at (-13342, 49, -3690)
+fx-prewarm holes 327.2 ms (main thread)
+Hole: heavy R=1.28 aspect=1.10 at (31858.643, 4.495969, 36793.613) on Hull metal=Steel vent=True patches=4
+captured D:/Naval Wargame-deepseek/captures/b37old_six_old_T0.45_a.png  t=0.67
+captured D:/Naval Wargame-deepseek/captures/b37old_six_old_T0.45_b.png  t=0.70
+captured D:/Naval Wargame-deepseek/captures/b37old_six_old_T1.00_a.png  t=1.20
+captured D:/Naval Wargame-deepseek/captures/b37old_six_old_T1.00_b.png  t=1.23
+captured D:/Naval Wargame-deepseek/captures/b37old_six_old_T2.00_a.png  t=2.23
+captured D:/Naval Wargame-deepseek/captures/b37old_six_old_T2.00_b.png  t=2.27
+captured D:/Naval Wargame-deepseek/captures/b37old_six_old_T4.00_a.png  t=4.23
+captured D:/Naval Wargame-deepseek/captures/b37old_six_old_T4.00_b.png  t=4.27
+captured D:/Naval Wargame-deepseek/captures/b37old_six_old_T7.00_a.png  t=7.23
+captured D:/Naval Wargame-deepseek/captures/b37old_six_old_T7.00_b.png  t=7.27
+captured D:/Naval Wargame-deepseek/captures/b37old_six_old_T9_rts.png  t=9.20
+GameQuit: readbacks drained after 0 frames
