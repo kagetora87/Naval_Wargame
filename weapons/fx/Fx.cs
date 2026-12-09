@@ -154,8 +154,9 @@ public static partial class Fx
         proc.SetShaderParameter("turb_scale", s.TurbScale);
         proc.SetShaderParameter("entrain", s.Entrain);
         // the simulated puff grows inside its frame, so the card starts near full size (b16 at 1.15/1.35 drew it ~1.7x the
-        // old smoke; b23 frames the body tightly, so the puff fills most of the card)
-        proc.SetShaderParameter("size_start", UseSixWay(s) ? s.SizeEnd * 0.45f : s.SizeStart);
+        // old smoke; b23 frames the body tightly, so the puff fills most of the card). Start near the old size: at 0.45 of
+        // the end size (b26) the early puffs were ~1.7x the old ones and hid the fireball at 1-2 s
+        proc.SetShaderParameter("size_start", UseSixWay(s) ? s.SizeStart * 1.2f : s.SizeStart);
         proc.SetShaderParameter("size_end", UseSixWay(s) ? s.SizeEnd * 0.7f : s.SizeEnd);
         proc.SetShaderParameter("size_rand", s.SizeRand);
         proc.SetShaderParameter("growth_pow", s.GrowthPow);
