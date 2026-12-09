@@ -120,6 +120,8 @@ public static partial class Fx
         && ResourceLoader.Exists("res://assets/effects/smoke6_a.png");
     private static Shader _smoke6;
     private static Texture2D _six_a, _six_b;
+    /// <summary>Six-way light on the old atlas's puff shapes (FX_SIX_DETAIL=0: the pure simulated puffs).</summary>
+    public static bool SixWayDetail = System.Environment.GetEnvironmentVariable("FX_SIX_DETAIL") != "0";
     private static bool UseSixWay(Spec s) => s.SixWay && SixWayOn && s.Draw == Draw.Smoke;
 
     /// <summary>Emitters built so far (profiling).</summary>
@@ -157,9 +159,12 @@ public static partial class Fx
         // the simulated puff grows inside its frame, so the card starts near full size (b16 at 1.15/1.35 drew it ~1.7x the
         // old smoke; b23 frames the body tightly, so the puff fills most of the card). Start near the old size: at 0.45 of
         // the end size (b26) the early puffs were ~1.7x the old ones and hid the fireball at 1-2 s
-        proc.SetShaderParameter("size_start", UseSixWay(s) ? s.SizeStart * 1.2f : s.SizeStart);
-        proc.SetShaderParameter("size_end", UseSixWay(s) ? s.SizeEnd * 0.7f : s.SizeEnd);
-        proc.SetShaderParameter("size_rand", s.SizeRand);
+        // with the old atlas detail on top (SixWayDetail) the puffs are the old ones again: the old sizes, more spread
+        // between them and a slower roll, so alike puffs don't turn in place (Takeru 2026-12-09)
+        bool six = UseSixWay(s), sixOld = six && SixWayDetail;
+        proc.SetShaderParameter("size_start", six && !sixOld ? s.SizeStart * 1.2f : s.SizeStart);
+        proc.SetShaderParameter("size_end", six && !sixOld ? s.SizeEnd * 0.7f : s.SizeEnd);
+        proc.SetShaderParameter("size_rand", sixOld ? Mathf.Min(s.SizeRand + 0.25f, 0.7f) : s.SizeRand);
         proc.SetShaderParameter("growth_pow", s.GrowthPow);
         proc.SetShaderParameter("fade_in", s.FadeIn);
         proc.SetShaderParameter("fade_out", s.FadeOut);
@@ -178,7 +183,7 @@ public static partial class Fx
         proc.SetShaderParameter("color_start", c0);
         proc.SetShaderParameter("color_end", c1);
         proc.SetShaderParameter("frames", s.Draw == Draw.Smoke ? 16f : 4f);
-        proc.SetShaderParameter("spin", s.Spin);
+        proc.SetShaderParameter("spin", sixOld ? s.Spin * 0.35f : s.Spin);
         proc.SetShaderParameter("align_velocity", s.AlignVelocity);
         proc.SetShaderParameter("stretch", s.Stretch);
         proc.SetShaderParameter("floor_y", s.FloorY);
@@ -253,6 +258,8 @@ public static partial class Fx
                 m = new ShaderMaterial { Shader = _smoke6 ??= GD.Load<Shader>("res://weapons/fx/fx_smoke6.gdshader") };
                 m.SetShaderParameter("map_a", _six_a ??= GD.Load<Texture2D>("res://assets/effects/smoke6_a.png"));
                 m.SetShaderParameter("map_b", _six_b ??= GD.Load<Texture2D>("res://assets/effects/smoke6_b.png"));
+                m.SetShaderParameter("atlas", SmokeAtlas);
+                m.SetShaderParameter("detail", SixWayDetail ? 1f : 0f);
                 m.SetShaderParameter("emission", s.Emission);
                 m.SetShaderParameter("emission_decay", s.EmissionDecay);
                 m.SetShaderParameter("emission_core", s.EmissionCore);

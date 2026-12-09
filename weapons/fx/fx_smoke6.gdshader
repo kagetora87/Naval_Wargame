@@ -10,6 +10,12 @@ render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled;
 
 uniform sampler2D map_a : filter_linear_mipmap, repeat_disable;
 uniform sampler2D map_b : filter_linear_mipmap, repeat_disable;
+// detail (Takeru 2026-12-09: the six-way puffs read as flat, alike cotton balls next to the old smoke's billows):
+// the old hand-made atlas (cauliflower lobes, baked lobe normal RG, crease shade B) gives the shape and fine
+// light; the six-way maps give the big light and shadow of the volume and the fire glow. 0 = pure six-way.
+uniform sampler2D atlas : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float detail = 1.0;
+uniform float detail_light = 0.6;     // how much the lobe normals shade on top of the six-way light
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float play_hold = 0.5;      // <1 runs the early frames fast: the sim's fire stage spans ~0.5 s, not a fifth of a 20 s puff life (b25: charred crust at 2 s)
 uniform float light_gain = 1.1;       // the baked maps top out near 1; real sunlight on smoke reads brighter
@@ -33,6 +39,8 @@ varying flat float v_variant;   // 0/1: which simulated puff
 varying flat float v_mirror;    // 1 = mirrored left-right
 varying vec3 v_pos;   // lit-from right, top, front
 varying vec3 v_neg;   // lit-from left, bottom, back
+varying flat float v_frame;     // old atlas puff 0-15
+varying vec3 v_nrm;   // old atlas lobe normal, card space
 
 void vertex() {
 	vec3 pos = MODEL_MATRIX[3].xyz;
@@ -51,6 +59,7 @@ void vertex() {
 	float pick = round(INSTANCE_CUSTOM.z);
 	v_variant = mod(pick, 2.0);
 	v_mirror = mod(floor(pick / 2.0), 2.0);
+	v_frame = mod(pick, 16.0);
 }
 
 vec2 cell_uv(float k, vec2 uv) {
@@ -81,7 +90,17 @@ void fragment() {
 	// ab, not a.a: with the raw alpha the edge term hit 1.0 where the border faded the body, a lighter ring
 	// round every card (b30: visible round outlines at 7 s and RTS)
 	float edge = clamp(ab / max(body, 0.001), 0.0, 1.0);
-	ALBEDO = COLOR.rgb * vec3(0.76, 0.8, 0.86) * edge;   // cooler soot: under the warm sun alone it read muddy brown (b20/b21)
+	// the old puff: its lobed outline carves the six-way mass, its creases shade it
+	vec2 cell = vec2(mod(v_frame, 4.0), floor(v_frame / 4.0));
+	vec4 tex = texture(atlas, (UV + cell) / 4.0);
+	vec2 nxy = tex.rg * 2.0 - 1.0;
+	nxy.y = -nxy.y;
+	vec2 cc = UV * 2.0 - 1.0;
+	v_nrm = normalize(mix(vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.0))), normalize(vec3(cc.x, -cc.y, 1.2)), 0.35));
+	// shape: the old puff's alpha where the six-way mass has smoke at all (its thin haze no longer sets the edge)
+	float shape = mix(body, tex.a * smoothstep(0.0, 0.25, ab), detail);
+	edge = mix(edge, 1.0, detail);
+	ALBEDO = COLOR.rgb * vec3(0.76, 0.8, 0.86) * edge * mix(1.0, 0.55 + 0.45 * tex.b, detail);   // cooler soot: under the warm sun alone it read muddy brown (b20/b21)
 	ROUGHNESS = 1.0;
 	NORMAL = vec3(0.0, 0.0, 1.0);   // faces the camera: sky light arrives evenly; the maps do the shaping
 	// sky/ambient: Godot adds ambient * ALBEDO; scale it by how much light the puff lets in on average
@@ -96,7 +115,8 @@ void fragment() {
 	// plus the old smoke's ember glow through the thick middle of each puff, so the young column still reads as
 	// fire-lit for its first seconds (b27: without it the 1-2 s fireball went plain black; the old smoke has this
 	// term, and on such dark smoke even a little emission sets the colour)
-	EMISSION += emission_color * emission * exp(-v_age / max(emission_decay, 0.01)) * smoothstep(0.1, 0.7, a.a) * emission_core;   // reaching out to the edges: from 0.35 the rims stayed dark outlines (b28)
+	EMISSION += emission_color * emission * exp(-v_age / max(emission_decay, 0.01)) * smoothstep(0.1, 0.7, a.a) * emission_core;
+	EMISSION *= mix(1.0, smoothstep(0.2, 0.8, tex.a), detail);   // glow stays inside the lobes   // reaching out to the edges: from 0.35 the rims stayed dark outlines (b28)
 	float scene_depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 sv = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene_depth, 1.0);
 	sv.xyz /= sv.w;
@@ -106,7 +126,7 @@ void fragment() {
 	// crisper billow edges: the sim's soft density falloff read as fur balls (b18 critic)
 	// the simulated smoke thins as it spreads (late frames); keep the column dense as the old smoke is (b21 T7 see-through)
 	float late = mix(1.0, 1.3, smoothstep(0.3, 0.8, t));
-	ALPHA = clamp(body * COLOR.a * density * far_k * late, 0.0, 1.0) * soft * near;
+	ALPHA = clamp(shape * COLOR.a * density * far_k * late, 0.0, 1.0) * soft * near;
 }
 
 void light() {
@@ -116,5 +136,8 @@ void light() {
 	vec3 lc = vec3(l.x * ca + l.y * sa, -l.x * sa + l.y * ca, l.z);
 	vec3 p = max(lc, vec3(0.0)), n = max(-lc, vec3(0.0));
 	float lit = dot(p * p, v_pos) + dot(n * n, v_neg);   // squared weights sum to 1 for any direction
+	// each lobe catches or turns from the light (wrapped, mean ~1 so the six-way level holds)
+	float lobe = clamp(dot(v_nrm, lc) * 0.5 + 0.5, 0.0, 1.0) * 1.6 + 0.2;
+	lit *= mix(1.0, mix(1.0, lobe, detail_light), detail);
 	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * lit * light_gain / PI;   // LIGHT_COLOR carries energy x PI
 }
