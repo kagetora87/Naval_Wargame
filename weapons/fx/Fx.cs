@@ -267,6 +267,7 @@ public static partial class Fx
         float emit = s.EmitTime >= 0f ? s.EmitTime : Mathf.Min(0.1f * s.LifeMax, 0.25f);
         s.Explosiveness = Mathf.Clamp(1f - emit / Mathf.Max(s.LifeMax, 0.01f), 0f, 1f);
         var e = Make(s, name);
+        if (DebugTint) GD.Print($"fx-burst {name} frame={Engine.GetProcessFrames()} amount={s.Amount}");
         parent.AddChild(e);
         e.GlobalTransform = new Transform3D(basis == default ? Basis.Identity : basis, at);
         e.Restart();
@@ -286,7 +287,12 @@ public static partial class Fx
     public static void FreeAfter(Node n, float seconds)
     {
         var t = n.GetTree().CreateTimer(seconds, false);
-        t.Timeout += () => { if (GodotObject.IsInstanceValid(n)) n.QueueFree(); };
+        t.Timeout += () =>
+        {
+            if (!GodotObject.IsInstanceValid(n)) return;
+            if (DebugTint) GD.Print($"fx-free {n.Name} frame={Engine.GetProcessFrames()}");
+            n.QueueFree();
+        };
     }
 
     // ---------------------------------------------------------------- flame cone

@@ -73,6 +73,7 @@ public partial class OceanTest
                 _rig.SetView(c + Vector3.Up * 50f, yaw0 + k * 0.35f, 420f, -12f);
                 await WaitFrames(1);
                 GetViewport().GetTexture().GetImage().SavePng($"res://captures/{tag}_flicker_{mode}_{k:00}.png");
+                GD.Print($"flicker-frame {k} frame={Engine.GetProcessFrames()}");
             }
         }
         else if (part == "ladder")
