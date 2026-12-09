@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 
 Tuning="*res://dev/tuning/TuningScreen.cs"
 ConditionsClock="*res://world/conditions/ConditionsClock.cs"
+FxPrewarm="*res://weapons/fx/FxPrewarm.cs"
 
 [audio]
 

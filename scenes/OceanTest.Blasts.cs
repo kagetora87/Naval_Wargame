@@ -157,7 +157,11 @@ public partial class OceanTest
             for (int k = 0; k < 4; k++) BlastFx.Splash(this, c + side * (260f + 15f * k) - f * (100f + 20f * k), SplashTier.Heavy, 0.5f, -side);
             string early = await Window("0-3s", 3f);
             string late = await Window("3-8s", 5f);
-            GD.Print($"blast-fps {view}: {before}, {early}, {late}");
+            // the same scene again: its worst frame shows what is left once everything has been drawn once
+            Explosion.Visual(this, c + side * 20f - f * 30f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.Massive, secondary: false);
+            BlastFx.Underwater(this, c + side * 300f - f * 60f, UnderwaterBlastKind.Shallow);
+            string again = await Window("again 0-3s", 3f);
+            GD.Print($"blast-fps {view} prewarm={(System.Environment.GetEnvironmentVariable("FX_PREWARM") == "0" ? "off" : "on")}: {before}, {early}, {late}, {again}");
             GD.Print($"adapter: {RenderingServer.GetVideoAdapterName()}");
         }
         else if (part == "splash")
