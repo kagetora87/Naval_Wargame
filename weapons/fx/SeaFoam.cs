@@ -19,6 +19,7 @@ public partial class SeaFoam : MeshInstance3D
 
     public static SeaFoam At(Node world, Vector3 at, float radius, float life, float strength = 1f, float churn = 0.4f, float growTime = 0.6f)
     {
+        FrameProbe.Made("SeaFoam");
         var f = new SeaFoam { Radius = radius, Life = life, Strength = strength, Churn = churn, GrowTime = growTime, TopLevel = true };
         world.AddChild(f);
         f.GlobalPosition = new Vector3(at.X, 0f, at.Z);

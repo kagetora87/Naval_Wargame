@@ -133,6 +133,7 @@ public static partial class Fx
     public static Emitter Make(Spec s, string name = "Fx")
     {
         MadeCount++;
+        FrameProbe.Made(name);
         var proc = new ShaderMaterial { Shader = ProcShader };
         proc.SetShaderParameter("emit_box", s.EmitBox);
         proc.SetShaderParameter("emit_sphere", s.EmitSphere);

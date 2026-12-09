@@ -194,6 +194,9 @@ public partial class OceanTest
             {
                 ulong f0 = (ulong)Engine.GetFramesDrawn(), t0u = Time.GetTicksUsec();
                 double cpu = 0, worst = 0; int n = 0; ulong last = t0u;
+                string prevProbe = "";
+                Rid vpw = GetViewport().GetViewportRid();
+                RenderingServer.ViewportSetMeasureRenderTime(vpw, true);
                 while (Time.GetTicksUsec() - t0u < (ulong)(secs * 1_000_000))
                 {
                     await WaitFrames(1);
@@ -202,9 +205,12 @@ public partial class OceanTest
                     worst = Math.Max(worst, ms);
                     // where a stall sits: its frame after the window start, and the main-thread process time of that frame
                     string probe = NavalWargame.Weapons.Fx.FrameProbe.Take();
+                    // the frame before a spike too: what began drawing there shows up as render cost one frame later
                     if (ms > 60.0) GD.Print($"blast-spike {label} frame {n} at {(now - t0u) / 1000.0:0} ms: {ms:0.0} ms, process {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms, " +
+                        $"vp cpu {RenderingServer.ViewportGetMeasuredRenderTimeCpu(vpw):0.0} gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(vpw):0.0} setup {RenderingServer.GetFrameSetupTimeCpu():0.0}, prev frame [{prevProbe}], " +
                         $"physics {Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:0.0} ms, " +
                         $"objects {Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame)}, draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, {probe}");
+                    prevProbe = probe;
                     last = now;
                     cpu += Performance.GetMonitor(Performance.Monitor.TimeProcess); n++;
                 }

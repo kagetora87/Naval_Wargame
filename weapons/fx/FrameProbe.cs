@@ -16,6 +16,10 @@ public static class FrameProbe
 
     public static void Note(string what, double ms) { if (On && ms >= 0.5) _notes.Add($"{what} {ms:0.0}"); }
 
+    private static readonly Dictionary<string, int> _made = new();
+    /// <summary>Something new began this frame (an emitter by name, a foam patch): counted per name.</summary>
+    public static void Made(string what) { if (On) _made[what] = _made.TryGetValue(what, out int n) ? n + 1 : 1; }
+
     /// <summary>What happened since the last call (call once per frame).</summary>
     public static string Take()
     {
@@ -23,8 +27,9 @@ public static class FrameProbe
         var pause = GC.GetTotalPauseDuration();
         long alloc = GC.GetTotalAllocatedBytes();
         string s = $"gc {g0 - _g0}/{g1 - _g1}/{g2 - _g2} pause {(pause - _pause).TotalMilliseconds:0.0} ms, alloc {(alloc - _alloc) / 1048576.0:0.0} MB" +
-                   (_notes.Count > 0 ? ", ran: " + string.Join(", ", _notes) : "");
-        _g0 = g0; _g1 = g1; _g2 = g2; _pause = pause; _alloc = alloc; _notes.Clear();
+                   (_notes.Count > 0 ? ", ran: " + string.Join(", ", _notes) : "") +
+                   (_made.Count > 0 ? ", new: " + string.Join(" ", System.Linq.Enumerable.Select(_made, kv => kv.Value > 1 ? $"{kv.Key}x{kv.Value}" : kv.Key)) : "");
+        _g0 = g0; _g1 = g1; _g2 = g2; _pause = pause; _alloc = alloc; _notes.Clear(); _made.Clear();
         return s;
     }
 }
