@@ -106,13 +106,15 @@ public partial class OceanTest
         {
             // burning fragments falling through the smoke (Takeru 2026-12-09: they flicker): close camera, 30 frames in a
             // row from 0.8 s. FX_GLOW_TOP=0 gives the old draw order; the file names carry the mode.
-            _rig.SetView(c + side * 20f + Vector3.Up * 25f, YawTo(side + f * 0.3f), 190f, -6f);
+            // b39 at 0.8 s showed only the fireball: the pieces fall back through the dark column from ~2 s
+            float fs = float.TryParse(System.Environment.GetEnvironmentVariable("FRAG_START"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v0) ? v0 : 2.5f;
+            _rig.SetView(c + side * 20f + Vector3.Up * 40f, YawTo(side + f * 0.3f), 150f, -4f);
             await WaitFrames(2);
             Explosion.Visual(this, c + side * 20f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.Massive, secondary: false);
             float t0 = _gameT;
-            await UntilGame(t0 + 0.8f);
+            await UntilGame(t0 + fs);
             string mode = NavalWargame.Weapons.Fx.Fx.GlowOnTop ? "top" : "old";
-            for (int k = 0; k < 30; k++)
+            for (int k = 0; k < 60; k++)
             {
                 await WaitFrames(1);
                 GetViewport().GetTexture().GetImage().SavePng($"res://captures/{tag}_frag_{mode}_{k:00}.png");
