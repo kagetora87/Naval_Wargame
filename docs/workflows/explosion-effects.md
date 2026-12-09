@@ -90,3 +90,13 @@ Method that found it:
 
 There is one ~330 ms hitch when the effects first appear, likely pipeline or shader compile on first use. A
 pre-warm of the water, fireball and smoke materials at scene load would remove it.
+
+## Six-way-lit simulated smoke (tools/fx/smoke6, fx_smoke6.gdshader)
+
+- `blender -b -P tools/fx/smoke6/smoke6.py -- --res 128 --cell 256 --samples 64 --gpu` on the PC (Mantaflow does not run in the cloud pip `bpy`; `--fake` tests the render and packing only). Two simulated variants of several uneven burst lobes, a low-res calibration pre-pass that sets framing and density, three Cycles passes (R/G/B suns right/top/front, left/bottom/back, flame emission), packed into two 8x8 atlases (frames 0-31 variant 0, 32-63 variant 1). `--skip-bake` re-renders from the cached sims in %TEMP%\smoke6 (~3.5 min); a full bake is ~13 min on the RTX 4060.
+- Lessons, each measured: white scattering made all six maps equal (flat smoke) -> soot albedo 0.35; anisotropy 0.25 made back-lit twice front-lit -> 0; un-premultiplying thin rims made glow halos -> alpha floors; one source sphere made identical balls -> several lobes + random mirror per particle. Check the six maps' means inside the puff (front should be brightest).
+- Game: `Spec.SixWay` on Massive smoke emitters, `FX_SIXWAY=0` old atlas; `BLAST_PART=sixway` captures one mode per launch.
+
+## Big-blast stall (b14-b20)
+
+`BLAST_PART=stall` times each blast part alone; `FX_PROFILE=1` prints per-step main-thread ms. Causes found: every hull hole compiled three stencil shaders for a new ref (refs now pooled to 8 and compiled at scene start by FxPrewarm), and the scorch sheet's ~1,500 rays (prepared meshes, spread over frames). Massive worst frame ~290 ms -> 62-105 ms.
