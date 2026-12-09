@@ -286,3 +286,10 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-08 | Model USS Zumwalt DDG-1000 | Critic round 2 (Fable, close) + fixes (paint tone, bridge band conformed to facets, door, hangar light, RHIB, deck blocks, roof arcs) | 11 |
 | 2026-12-08 | Model USS Zumwalt DDG-1000 | PC round zw3 (bake 3.2 min, import, captures, FPS) + BC7 import fix | 16 |
 | 2026-12-08 | Model USS Zumwalt DDG-1000 | Workflow write-up, time log, report | 10 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Design spec (Fable), refs, build ship blast tiers, underwater blasts, splashes, water sprite shader, sea foam | 27 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | PC rounds b1-b2 + underwater fall-back fix + critic 1 (Fable) + billowing spray mass | 24 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Critic 2 (Fable) + fixes (fireball core, foam plate, U2 billow, splash skirt) + PC rounds b3-b4 | 19 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Red smoke patches, off-screen A/B, PC round b5 (incl. waiting for upload OK) | 28 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Smoke flicker hunt: PC rounds b6-b11, tint/log tooling, fresh-agent review; cause = interpolated atlas frame varying | 48 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Confirm on cleaned build + final captures (b12) + FPS (b13) | 11 |
+| 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Workflow write-up, time log, report page | 15 |
