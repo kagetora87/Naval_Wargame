@@ -30,7 +30,7 @@ uniform vec3 scatter_color : source_color = vec3(1.0, 0.95, 0.85);
 
 varying float v_age;
 varying float v_rot;
-varying float v_frame;
+varying flat float v_frame;
 
 void vertex() {
 	vec3 pos = MODEL_MATRIX[3].xyz;
@@ -50,7 +50,7 @@ void vertex() {
 }
 
 void fragment() {
-	float f = mod(v_frame, atlas_grid * atlas_grid);
+	float f = mod(round(v_frame), atlas_grid * atlas_grid);
 	vec2 cell = vec2(mod(f, atlas_grid), floor(f / atlas_grid));
 	vec4 tex = texture(atlas, (UV + cell) / atlas_grid);
 	vec2 nxy = tex.rg * 2.0 - 1.0;

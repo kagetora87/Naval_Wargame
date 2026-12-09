@@ -15,6 +15,12 @@ namespace NavalWargame.Scenes;
 /// </summary>
 public partial class OceanTest
 {
+    private static void FreezeParticles(Node n)
+    {
+        if (n is GpuParticles3D g) g.SpeedScale = 0;
+        foreach (Node c in n.GetChildren()) FreezeParticles(c);
+    }
+
     private async Task RunBlastCapture(string tag, Func<string, bool> want)
     {
         string part = System.Environment.GetEnvironmentVariable("BLAST_PART") ?? "ship";
@@ -66,7 +72,9 @@ public partial class OceanTest
             Explosion.Visual(this, c - f * 35f + side * 20f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.VeryHeavy, secondary: false);
             float t0 = _gameT;
             await UntilGame(t0 + 6f);
-            string mode = $"{Weapons.Fx.Fx.SmokeOrder}{(Weapons.Fx.Fx.SmokeInterp ? "" : "_nointerp")}_" + (Weapons.Fx.Fx.OldSort ? "oldsort" : "newsort") + (Weapons.Fx.Fx.SmokeFixed ? "_fixed" : "_perframe") + (System.Environment.GetEnvironmentVariable("FX_OLD_FRAG") == "1" ? "_oldfrag" : "");
+            if (System.Environment.GetEnvironmentVariable("FX_SMOKE_FREEZE") == "1")
+                FreezeParticles(this);   // flicker test: particles frozen, camera still orbits
+            string mode = $"{Weapons.Fx.Fx.SmokeOrder}{(Weapons.Fx.Fx.SmokeInterp ? "" : "_nointerp")}_" + (Weapons.Fx.Fx.OldSort ? "oldsort" : "newsort") + (Weapons.Fx.Fx.SmokeFixed ? "_fixed" : "_perframe") + (System.Environment.GetEnvironmentVariable("FX_OLD_FRAG") == "1" ? "_oldfrag" : "") + (System.Environment.GetEnvironmentVariable("FX_SMOKE_FREEZE") == "1" ? "_freeze" : "") + (Weapons.Fx.Fx.SmokeNoSoft ? "_nosoft" : "");
             float yaw0 = YawTo(side + f * 0.2f);
             for (int k = 0; k < 40; k++)
             {

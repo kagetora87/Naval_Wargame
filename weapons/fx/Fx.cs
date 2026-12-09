@@ -113,7 +113,12 @@ public static partial class Fx
     /// <summary>FX_OLD_SORT=1: the old draw ordering (view-depth smoke, emitters sorted by box centre), for the flicker A/B run.</summary>
     public static readonly bool OldSort = System.Environment.GetEnvironmentVariable("FX_OLD_SORT") == "1";
     /// <summary>FX_SMOKE_FIXED=1: smoke keeps its fixed particle rate with interpolation (old behaviour), for the flicker A/B.</summary>
-    public static readonly bool DebugTint = System.Environment.GetEnvironmentVariable("FX_DEBUG_TINT") == "1";
+    public static readonly bool DebugTint = (System.Environment.GetEnvironmentVariable("FX_DEBUG_TINT") ?? "") != "";
+    /// <summary>FX_DEBUG_TINT=2: every smoke emitter its own hue (not per type).</summary>
+    public static readonly bool TintPerEmitter = System.Environment.GetEnvironmentVariable("FX_DEBUG_TINT") == "2";
+    private static int _tintN;
+    /// <summary>FX_SMOKE_NOSOFT=1: smoke soft-particle fade off (flicker test).</summary>
+    public static readonly bool SmokeNoSoft = System.Environment.GetEnvironmentVariable("FX_SMOKE_NOSOFT") == "1";
     private static readonly System.Collections.Generic.HashSet<string> _tinted = new();
     /// <summary>Flicker hunt: FX_SMOKE_ORDER=index|lifetime|depth, FX_SMOKE_INTERP=0|1.</summary>
     public static readonly GpuParticles3D.DrawOrderEnum SmokeOrder = System.Environment.GetEnvironmentVariable("FX_SMOKE_ORDER") switch
@@ -160,8 +165,10 @@ public static partial class Fx
             // FX_DEBUG_TINT=1: each smoke emitter type in its own hue, to tell which one drops out in the flicker frames
             uint hsh = 2166136261u; foreach (char ch in name) hsh = (hsh ^ ch) * 16777619u;   // stable across runs (string.GetHashCode is not)
             float hue = (hsh % 997u) / 997f;
+            if (TintPerEmitter) hue = (_tintN++ * 0.618034f) % 1f;
             c0 = c1 = Color.FromHsv(hue, 0.85f, 0.9f);
-            if (_tinted.Add(name)) GD.Print($"fx-tint {name} hue={hue:0.000}");
+            if (TintPerEmitter) GD.Print($"fx-tint {name} #{_tintN} hue={hue:0.000} frame={Engine.GetProcessFrames()}");
+            else if (_tinted.Add(name)) GD.Print($"fx-tint {name} hue={hue:0.000}");
         }
         proc.SetShaderParameter("color_start", c0);
         proc.SetShaderParameter("color_end", c1);
@@ -180,7 +187,7 @@ public static partial class Fx
         {
             Name = name,
             Amount = s.Amount,
-            Lifetime = s.LifeMax,
+            Lifetime = s.LifeMax + (s.OneShot ? s.LifeMax * (1f - s.Explosiveness) : 0f),
             OneShot = s.OneShot,
             Explosiveness = s.Explosiveness,
             ProcessMaterial = proc,
@@ -252,7 +259,7 @@ public static partial class Fx
                 m.SetShaderParameter("roundness", s.Roundness);
                 m.SetShaderParameter("translucency", s.Translucency);
                 m.SetShaderParameter("density", s.Density);
-                m.SetShaderParameter("soft_distance", s.SoftDistance);
+                m.SetShaderParameter("soft_distance", SmokeNoSoft ? 0.0001f : s.SoftDistance);
                 m.SetShaderParameter("min_angle", s.MinAngle);
                 break;
         }
