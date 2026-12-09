@@ -72,8 +72,8 @@ void fragment() {
 	// crisper, fuller edges: thin smoke is drawn more opaque than the sim says (b18 critic: hairy fur-ball edges)...
 	// soft card border applied before the edge remap, or the remap lifts it back to a straight cut (b28: angular
 	// straight-edged puffs at 7 s)
-	vec2 bd = min(UV, 1.0 - UV);
-	float border = smoothstep(0.0, 0.2, min(bd.x, bd.y));
+	// round, not square: a square fade drew soft diamonds and boxes once the puff filled the card (b29 at 7 s / RTS)
+	float border = 1.0 - smoothstep(0.72, 1.0, length(UV * 2.0 - 1.0));
 	float body = smoothstep(0.02, 0.45, a.a * border);
 	// ...but its light stays what the sim gave it. The thin edges are lit from every side (b22 maps: ~0.82 at alpha
 	// 0.2-0.5 vs ~0.6 in the body), and made opaque at full brightness they drew cream rims round every puff.
