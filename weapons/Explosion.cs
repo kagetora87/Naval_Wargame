@@ -641,33 +641,6 @@ public partial class Fragment : Node3D
     private float _spin;
     private bool _landed;
 
-    /// <summary>The fragment trail and glow specs (also used to fill the emitter pool at load, FxPrewarm).</summary>
-    public static Fx.Fx.Spec TrailSpec(int amount, float seed, float size, bool hot) =>
-        new Fx.Fx.Spec
-        {
-            Amount = amount, LifeMin = 1.2f, LifeMax = 2.2f, EmitBox = new Vector3(0.1f, 0, 0), Spread = 60f, SpeedMin = 0.3f, SpeedMax = 1f,
-            Inherit = 0.04f, Tau = 0.9f, Wind = Fx.Fx.WindVelocity(0.9f), RiseStart = 0.6f, RiseEnd = 1f, Swirl = 0.4f,
-            SizeStart = Mathf.Lerp(0.3f, 0.75f, seed) * size, SizeEnd = Mathf.Lerp(1.1f, 2.6f, seed) * size, SizeRand = 0.45f, GrowthPow = 2.2f, FadeIn = 0.03f, FadeOut = 0.75f,
-            Opacity = 0.5f, ColorStart = new Color(0.18f, 0.165f, 0.15f), ColorEnd = new Color(0.42f, 0.4f, 0.38f),
-            Emission = hot ? 4f : 0f, EmissionDecay = 0.25f, EmissionColor = new Color(1f, 0.42f, 0.1f), Roundness = 0.4f, Translucency = 0.15f,
-            Density = 1.2f, VisibleRadius = 200f, MinAngle = 0.0022f, FixedFps = 60,
-        };
-
-    public static Fx.Fx.Spec GlowSpec(float size) =>
-        new Fx.Fx.Spec
-        {
-            Amount = 8, LifeMin = 0.08f, LifeMax = 0.12f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Inherit = 1f, Tau = 100f,
-            SizeStart = 0.7f * size, SizeEnd = 0.5f * size, Draw = Fx.Fx.Draw.Glow, Intensity = 6f, CoolTime = 100f, Flicker = 0.5f,
-            HotColor = new Color(1f, 0.7f, 0.3f), ColdColor = new Color(1f, 0.7f, 0.3f), MinAngle = 0.0015f, VisibleRadius = 50f, FixedFps = 60,
-        };
-
-    /// <summary>Gives the trail and glow back to the pool (they are reused by later fragments).</summary>
-    private void ReturnEmitters()
-    {
-        Fx.Fx.Return(_trail); _trail = null;
-        Fx.Fx.Return(_glow); _glow = null;
-    }
-
     public override void _Ready()
     {
         _drag = Drag >= 0f ? Drag : Hot ? 0.012f : 0.006f;
@@ -677,13 +650,26 @@ public partial class Fragment : Node3D
             AddChild(new MeshInstance3D { Mesh = Mesh, Scale = Vector3.One * MeshScale });
         if (Trail)
         {
-            _trail = Fx.Fx.Rent(TrailSpec(TrailAmount, Seed, Size, Hot), "FragTrail");
+            _trail = Fx.Fx.Make(new Fx.Fx.Spec
+            {
+                Amount = TrailAmount, LifeMin = 1.2f, LifeMax = 2.2f, EmitBox = new Vector3(0.1f, 0, 0), Spread = 60f, SpeedMin = 0.3f, SpeedMax = 1f,
+                Inherit = 0.04f, Tau = 0.9f, Wind = Fx.Fx.WindVelocity(0.9f), RiseStart = 0.6f, RiseEnd = 1f, Swirl = 0.4f,
+                SizeStart = Mathf.Lerp(0.3f, 0.75f, Seed) * Size, SizeEnd = Mathf.Lerp(1.1f, 2.6f, Seed) * Size, SizeRand = 0.45f, GrowthPow = 2.2f, FadeIn = 0.03f, FadeOut = 0.75f,
+                Opacity = 0.5f, ColorStart = new Color(0.18f, 0.165f, 0.15f), ColorEnd = new Color(0.42f, 0.4f, 0.38f),
+                Emission = Hot ? 4f : 0f, EmissionDecay = 0.25f, EmissionColor = new Color(1f, 0.42f, 0.1f), Roundness = 0.4f, Translucency = 0.15f,
+                Density = 1.2f, VisibleRadius = 200f, MinAngle = 0.0022f, FixedFps = 60,
+            }, "FragTrail");
             AddChild(_trail);
             _trail.Emitting = true;
         }
         if (Hot)
         {
-            _glow = Fx.Fx.Rent(GlowSpec(Size), "FragGlow");
+            _glow = Fx.Fx.Make(new Fx.Fx.Spec
+            {
+                Amount = 8, LifeMin = 0.08f, LifeMax = 0.12f, EmitBox = Vector3.Zero, SpeedMin = 0, SpeedMax = 0, Inherit = 1f, Tau = 100f,
+                SizeStart = 0.7f * Size, SizeEnd = 0.5f * Size, Draw = Fx.Fx.Draw.Glow, Intensity = 6f, CoolTime = 100f, Flicker = 0.5f,
+                HotColor = new Color(1f, 0.7f, 0.3f), ColdColor = new Color(1f, 0.7f, 0.3f), MinAngle = 0.0015f, VisibleRadius = 50f, FixedFps = 60,
+            }, "FragGlow");
             AddChild(_glow);
             _glow.Emitting = true;
         }
@@ -695,7 +681,7 @@ public partial class Fragment : Node3D
         _t += dt;
         if (_landed)
         {
-            if (_t > 8f) { ReturnEmitters(); QueueFree(); }
+            if (_t > 8f) QueueFree();
             return;
         }
         Velocity += Vector3.Down * Missile.G * dt;

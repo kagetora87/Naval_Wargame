@@ -92,8 +92,6 @@ public static partial class Fx
     {
         public ShaderMaterial Proc;
         public ShaderMaterial DrawMat;
-        /// <summary>Set on emitters from <see cref="Rent"/>.</summary>
-        public string PoolKey;
         private Vector3 _last;
         private bool _hasLast;
 
@@ -137,42 +135,6 @@ public static partial class Fx
         MadeCount++;
         FrameProbe.Made(name);
         var proc = new ShaderMaterial { Shader = ProcShader };
-        ConfigureProc(proc, s, name);
-        ShaderMaterial draw = DrawMaterial(s);
-        _quad ??= new QuadMesh { Size = Vector2.One };
-        var mesh = new QuadMesh { Size = Vector2.One, Material = draw };
-        var e = new Emitter
-        {
-            Name = name,
-            Amount = s.Amount,
-            ProcessMaterial = proc,
-            DrawPass1 = mesh,
-            LocalCoords = false,
-            DrawOrder = GpuParticles3D.DrawOrderEnum.ViewDepth,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Interpolate = true,
-            Proc = proc,
-            DrawMat = draw,
-            Emitting = false,
-        };
-        ConfigureEmitter(e, s);
-        return e;
-    }
-
-    private static void ConfigureEmitter(Emitter e, Spec s)
-    {
-        float r = s.AlwaysProcess ? 6000f : s.VisibleRadius;
-        // a one-shot emitter stops at the end of its first cycle and Godot drops the particles still due to restart
-        // then: give the cycle room for the emission spread so late-emitted particles live their full life
-        e.Lifetime = s.LifeMax + (s.OneShot ? s.LifeMax * (1f - s.Explosiveness) : 0f);
-        e.OneShot = s.OneShot;
-        e.Explosiveness = s.Explosiveness;
-        e.VisibilityAabb = new Aabb(new Vector3(-r, -r * 0.3f, -r), new Vector3(2 * r, 2 * r, 2 * r));
-        e.FixedFps = s.FixedFps;
-    }
-
-    private static void ConfigureProc(ShaderMaterial proc, Spec s, string name)
-    {
         proc.SetShaderParameter("emit_box", s.EmitBox);
         proc.SetShaderParameter("emit_sphere", s.EmitSphere);
         proc.SetShaderParameter("direction", s.Direction.Normalized());
@@ -221,98 +183,42 @@ public static partial class Fx
         proc.SetShaderParameter("stretch", s.Stretch);
         proc.SetShaderParameter("floor_y", s.FloorY);
         proc.SetShaderParameter("radial", s.Radial);
-        proc.SetShaderParameter("emitter_delta", Vector3.Zero);
-    }
 
-    // ---------------------------------------------------------------- emitter pool
-    // Building an emitter (two materials, a mesh, a particle buffer) costs little alone, but a Massive blast makes ~110
-    // at once (82 of them fragment trails and glows) and that frame took 100-165 ms (b34). Pooled emitters keep their
-    // materials and buffers: renting one only resets its parameters. Opt-in (Rent/Return), so callers that set extra
-    // material parameters of their own (chaff) never get a dirty emitter.
-    private static readonly Dictionary<string, Stack<Emitter>> _pool = new();
-    private static Node3D _poolHolder;
-    public const int PoolCapPerKey = 96;
-
-    private static string PoolKey(Spec s, string name) => $"{name}|{s.Amount}|{(int)s.Draw}|{UseSixWay(s)}";
-
-    /// <summary>Like <see cref="Make"/>, from the pool when one of the same kind and size is free. Give it back with
-    /// <see cref="Return"/> once its particles are gone (never QueueFree it).</summary>
-    public static Emitter Rent(Spec s, string name)
-    {
-        string key = PoolKey(s, name);
-        if (_pool.TryGetValue(key, out var stack))
-            while (stack.Count > 0)
-            {
-                var e = stack.Pop();
-                if (!GodotObject.IsInstanceValid(e)) continue;
-                FrameProbe.Made(name + "(pooled)");
-                e.GetParent()?.RemoveChild(e);
-                ConfigureEmitter(e, s);
-                ConfigureProc(e.Proc, s, name);
-                ApplyDraw(e.DrawMat, s);
-                e.ResetTrail();
-                e.Transform = Transform3D.Identity;
-                e.Visible = true;
-                e.PoolKey = key;
-                return e;
-            }
-        var n = Make(s, name);
-        n.PoolKey = key;
-        return n;
-    }
-
-    /// <summary>Stops a rented emitter and parks it for reuse (frees it if its kind's pool is full).</summary>
-    public static void Return(Emitter e)
-    {
-        if (e == null || !GodotObject.IsInstanceValid(e)) return;
-        e.Emitting = false;
-        if (e.PoolKey == null) { e.QueueFree(); return; }
-        if (!_pool.TryGetValue(e.PoolKey, out var stack)) _pool[e.PoolKey] = stack = new Stack<Emitter>();
-        if (stack.Count >= PoolCapPerKey) { e.QueueFree(); return; }
-        if (_poolHolder == null || !GodotObject.IsInstanceValid(_poolHolder))
+        ShaderMaterial draw = DrawMaterial(s);
+        _quad ??= new QuadMesh { Size = Vector2.One };
+        var mesh = new QuadMesh { Size = Vector2.One, Material = draw };
+        float r = s.AlwaysProcess ? 6000f : s.VisibleRadius;
+        var e = new Emitter
         {
-            _poolHolder = new Node3D { Name = "FxPool" };
-            ((SceneTree)Engine.GetMainLoop()).Root.AddChild(_poolHolder);
-        }
-        e.Visible = false;
-        e.GetParent()?.RemoveChild(e);
-        _poolHolder.AddChild(e);
-        stack.Push(e);
-    }
-
-    /// <summary>Pooled emitters free right now, by kind (profiling).</summary>
-    public static int PooledCount { get { int n = 0; foreach (var st in _pool.Values) n += st.Count; return n; } }
-
-    private static Shader ShaderFor(Spec s)
-    {
-        switch (s.Draw)
-        {
-            case Draw.Fireball:
-                return _fire ??= GD.Load<Shader>("res://weapons/fx/fx_fireball.gdshader");
-            case Draw.Spark:
-            case Draw.Glow:
-                return _spark ??= GD.Load<Shader>("res://weapons/fx/fx_spark.gdshader");
-            case Draw.Water:
-                return _water ??= GD.Load<Shader>("res://weapons/fx/fx_water.gdshader");
-            case Draw.Smoke when UseSixWay(s):
-                return _smoke6 ??= GD.Load<Shader>("res://weapons/fx/fx_smoke6.gdshader");
-            default:
-                return _smoke ??= GD.Load<Shader>("res://weapons/fx/fx_smoke.gdshader");
-        }
+            Name = name,
+            Amount = s.Amount,
+            // a one-shot emitter stops at the end of its first cycle and Godot drops the particles still due to restart
+            // then: give the cycle room for the emission spread so late-emitted particles live their full life
+            Lifetime = s.LifeMax + (s.OneShot ? s.LifeMax * (1f - s.Explosiveness) : 0f),
+            OneShot = s.OneShot,
+            Explosiveness = s.Explosiveness,
+            ProcessMaterial = proc,
+            DrawPass1 = mesh,
+            LocalCoords = false,
+            DrawOrder = GpuParticles3D.DrawOrderEnum.ViewDepth,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            VisibilityAabb = new Aabb(new Vector3(-r, -r * 0.3f, -r), new Vector3(2 * r, 2 * r, 2 * r)),
+            FixedFps = s.FixedFps,
+            Interpolate = true,
+            Proc = proc,
+            DrawMat = draw,
+            Emitting = false,
+        };
+        return e;
     }
 
     public static ShaderMaterial DrawMaterial(Spec s)
     {
-        var m = new ShaderMaterial { Shader = ShaderFor(s) };
-        ApplyDraw(m, s);
-        return m;
-    }
-
-    public static void ApplyDraw(ShaderMaterial m, Spec s)
-    {
+        ShaderMaterial m;
         switch (s.Draw)
         {
             case Draw.Fireball:
+                m = new ShaderMaterial { Shader = _fire ??= GD.Load<Shader>("res://weapons/fx/fx_fireball.gdshader") };
                 m.SetShaderParameter("flipbook", Flipbook);
                 m.SetShaderParameter("heat", s.Heat);
                 m.SetShaderParameter("heat_bias", s.HeatBias);
@@ -321,6 +227,7 @@ public static partial class Fx
                 break;
             case Draw.Spark:
             case Draw.Glow:
+                m = new ShaderMaterial { Shader = _spark ??= GD.Load<Shader>("res://weapons/fx/fx_spark.gdshader") };
                 m.SetShaderParameter("intensity", s.Intensity);
                 m.SetShaderParameter("cool_time", s.CoolTime);
                 m.SetShaderParameter("aligned", s.Draw == Draw.Spark);
@@ -330,6 +237,7 @@ public static partial class Fx
                 m.SetShaderParameter("min_angle", s.MinAngle);
                 break;
             case Draw.Water:
+                m = new ShaderMaterial { Shader = _water ??= GD.Load<Shader>("res://weapons/fx/fx_water.gdshader") };
                 m.SetShaderParameter("atlas", WaterAtlas);
                 m.SetShaderParameter("frame_first", (float)(int)s.WaterFrames);
                 m.SetShaderParameter("aligned", s.AlignVelocity);
@@ -342,6 +250,7 @@ public static partial class Fx
                 m.SetShaderParameter("min_angle", s.MinAngle);
                 break;
             case Draw.Smoke when UseSixWay(s):
+                m = new ShaderMaterial { Shader = _smoke6 ??= GD.Load<Shader>("res://weapons/fx/fx_smoke6.gdshader") };
                 m.SetShaderParameter("map_a", _six_a ??= GD.Load<Texture2D>("res://assets/effects/smoke6_a.png"));
                 m.SetShaderParameter("map_b", _six_b ??= GD.Load<Texture2D>("res://assets/effects/smoke6_b.png"));
                 m.SetShaderParameter("emission", s.Emission);
@@ -353,6 +262,7 @@ public static partial class Fx
                 m.SetShaderParameter("min_angle", s.MinAngle);
                 break;
             default:
+                m = new ShaderMaterial { Shader = _smoke ??= GD.Load<Shader>("res://weapons/fx/fx_smoke.gdshader") };
                 m.SetShaderParameter("atlas", SmokeAtlas);
                 m.SetShaderParameter("emission", s.Emission);
                 m.SetShaderParameter("emission_decay", s.EmissionDecay);
@@ -366,6 +276,7 @@ public static partial class Fx
                 break;
         }
         m.RenderPriority = 2;   // after the ocean
+        return m;
     }
 
     /// <summary>Fires a one-shot burst emitter at a world point and frees it after its life.</summary>
