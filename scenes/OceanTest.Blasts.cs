@@ -57,6 +57,22 @@ public partial class OceanTest
                 else await Wait(t0 + 12f, 6f);
             }
         }
+        else if (part == "flicker")
+        {
+            // smoke-over-smoke flicker: two big blasts, then a slow orbit with every frame saved (A/B with FX_OLD_SORT=1)
+            Explosion.Visual(this, c + f * 10f + side * 20f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.Massive, secondary: false);
+            Explosion.Visual(this, c - f * 35f + side * 20f + Vector3.Up * 4.5f, into, tg, ShipBlastTier.VeryHeavy, secondary: false);
+            float t0 = _gameT;
+            await UntilGame(t0 + 6f);
+            string mode = Weapons.Fx.Fx.OldSort ? "old" : "new";
+            float yaw0 = YawTo(side + f * 0.2f);
+            for (int k = 0; k < 40; k++)
+            {
+                _rig.SetView(c + Vector3.Up * 50f, yaw0 + k * 0.35f, 420f, -12f);
+                await WaitFrames(1);
+                GetViewport().GetTexture().GetImage().SavePng($"res://captures/{tag}_flicker_{mode}_{k:00}.png");
+            }
+        }
         else if (part == "ladder")
         {
             var tiers = new[] { ShipBlastTier.Light, ShipBlastTier.Medium, ShipBlastTier.Heavy, ShipBlastTier.VeryHeavy, ShipBlastTier.Massive };

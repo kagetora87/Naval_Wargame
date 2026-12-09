@@ -158,7 +158,7 @@ public static class BlastFx
 
     /// <summary>Foam ring and patch for a column of height h.</summary>
     private static void SeaFoam(Node world, Vector3 at, float h) =>
-        Fx.SeaFoam.At(world, at, 0.3f * h + 1f, 0.6f * h + 7f, Mathf.Clamp(0.9f + h / 40f, 0.9f, 1.5f), 0.35f, 0.4f + 0.02f * h);
+        Fx.SeaFoam.At(world, at, 0.3f * h + 1.5f, 0.6f * h + 8f, 2.2f, 0.45f, 0.4f + 0.02f * h);
 
     /// <summary>A raking sheet thrown along dir where something fast skims or blasts across the water (blow-outs,
     /// shallow misses): a line of short leaning jets 'length' long and about 'height' high.</summary>
@@ -366,7 +366,7 @@ public static class BlastFx
         });
 
         // 7. foam patch: pale churned disc with a ragged edge, pitted by the fall-back
-        F.After(world, plumeDelay + 0.3f, () => Fx.SeaFoam.At(world, s, foamR, foamLife, 1.2f, 0.7f, 1.2f));
+        F.After(world, plumeDelay + 0.3f, () => Fx.SeaFoam.At(world, s, foamR, foamLife, 0.85f, 0.7f, 1.2f));
     }
 
     // ------------------------------------------------------------------ helpers

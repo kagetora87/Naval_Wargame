@@ -163,9 +163,10 @@ public partial class Explosion : Node3D
         // fireball: 14 flipbook billboards, directional, staggered (explosiveness < 1)
         F.Burst(world, new F.Spec
         {
-            Amount = Cnt(18), LifeMin = 2.2f * zt, LifeMax = 3.4f * zt, EmitBox = new Vector3(4f * z, 0, 0), Direction = Vector3.Up, Spread = 55f,
-            SpeedMin = 8f * z, SpeedMax = 22f * z, Tau = 0.45f, Wind = F.WindVelocity(0.3f), RiseStart = 5f * z, RiseEnd = 3f * z, Swirl = 1f,
-            SizeStart = 14f * z, SizeEnd = 32f * z, SizeRand = 0.35f, GrowthPow = 3f, FadeIn = 0.02f, FadeOut = 0.12f, Opacity = 1f,
+            // many smaller lobes (none over ~45% of the ball) instead of a few ball-sized cards: reads as a lumpy fireball, not tiles
+            Amount = Cnt(30), LifeMin = 2.2f * zt, LifeMax = 3.4f * zt, EmitBox = new Vector3(5f * z, 0, 0), Direction = Vector3.Up, Spread = 60f,
+            SpeedMin = 8f * z, SpeedMax = 24f * z, Tau = 0.45f, Wind = F.WindVelocity(0.3f), RiseStart = 5f * z, RiseEnd = 3f * z, Swirl = 1f,
+            SizeStart = 8f * z, SizeEnd = 19f * z, SizeRand = 0.35f, GrowthPow = 3f, FadeIn = 0.02f, FadeOut = 0.12f, Opacity = 1f,
             ColorStart = Colors.White, ColorEnd = Colors.White, Draw = F.Draw.Fireball, Heat = 7f, HeatBias = 0.05f, Spin = 0.4f,
             VisibleRadius = 80f, EmitTime = 0.25f * zt, SoftDistance = 3f * z, FixedFps = 60,
         }, p + vent * 2f * z, up, "Fireball");

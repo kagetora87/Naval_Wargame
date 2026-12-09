@@ -110,6 +110,9 @@ public static partial class Fx
         public void ResetTrail() => _hasLast = false;
     }
 
+    /// <summary>FX_OLD_SORT=1: the old draw ordering (view-depth smoke, emitters sorted by box centre), for the flicker A/B run.</summary>
+    public static readonly bool OldSort = System.Environment.GetEnvironmentVariable("FX_OLD_SORT") == "1";
+
     public static Emitter Make(Spec s, string name = "Fx")
     {
         var proc = new ShaderMaterial { Shader = ProcShader };
@@ -162,7 +165,12 @@ public static partial class Fx
             ProcessMaterial = proc,
             DrawPass1 = mesh,
             LocalCoords = false,
-            DrawOrder = GpuParticles3D.DrawOrderEnum.ViewDepth,
+            // Smoke: a stable order (younger on top). Re-sorting overlapping soft puffs by view depth every frame swaps
+            // near-equal neighbours back and forth, which shows as rapid flicker where smoke occludes smoke.
+            DrawOrder = s.Draw == Draw.Smoke && !OldSort ? GpuParticles3D.DrawOrderEnum.Lifetime : GpuParticles3D.DrawOrderEnum.ViewDepth,
+            // Sort emitters against each other by their origin, not their visibility box: those boxes are hundreds of
+            // metres tall and differ per emitter, so their centres flipped order as the camera moved (whole layers popping).
+            SortingUseAabbCenter = OldSort,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             VisibilityAabb = new Aabb(new Vector3(-r, -r * 0.3f, -r), new Vector3(2 * r, 2 * r, 2 * r)),
             FixedFps = s.FixedFps,

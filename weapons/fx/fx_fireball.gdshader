@@ -16,11 +16,12 @@ uniform float min_angle = 0.003;
 // the cooled, crusted end of the flipbook fades out into the smoke instead of hanging as a dark cracked ball
 uniform float core_boost = 0.45;      // extra temperature at the sprite centre at birth
 uniform float core_time = 0.45;       // fraction of life over which that boost dies away
-uniform float cool_fade = 0.35;       // last fraction of life over which the puff fades out
+uniform float cool_fade = 0.45;       // last fraction of life over which the puff fades out
 
 varying float v_age;
 varying float v_life;
 varying float v_rot;
+varying float v_var;
 
 void vertex() {
 	vec3 pos = MODEL_MATRIX[3].xyz;
@@ -36,6 +37,7 @@ void vertex() {
 	v_age = INSTANCE_CUSTOM.y;
 	v_life = INSTANCE_CUSTOM.w;
 	v_rot = a;
+	v_var = fract(INSTANCE_CUSTOM.z * 0.37 + INSTANCE_CUSTOM.x * 0.159) - 0.5;   // per-puff heat variation: no two lobes the same flat tone
 }
 
 vec4 frame(float k, vec2 uv) {
@@ -67,7 +69,7 @@ void fragment() {
 	vec2 c = UV * 2.0 - 1.0;
 	float centre = clamp(1.0 - length(c) * 1.15, 0.0, 1.0);
 	float young = 1.0 - smoothstep(0.0, core_time, x);
-	float t = clamp(tex.r + heat_bias + core_boost * young * centre * smoothstep(0.02, 0.2, tex.a), 0.0, 1.0);
+	float t = clamp(tex.r + heat_bias + v_var * 0.3 + core_boost * young * centre * smoothstep(0.02, 0.2, tex.a), 0.0, 1.0);
 	float hot = smoothstep(0.05, 0.4, t);
 	ALBEDO = soot_color * COLOR.rgb * (1.0 - hot);
 	ROUGHNESS = 1.0;
