@@ -56,6 +56,9 @@ public partial class FxPrewarm : Node
         // hull-hole shaders: one set per stencil ref (b17: compiling them at the hit froze the Massive blast ~200 ms)
         var sw = System.Diagnostics.Stopwatch.StartNew();
         Damage.HoleShaders.Warm(world, at);
+        // first-use loads of the models a big hit instantiates (b18/b19: cavity model 13 ms at the first hit)
+        Damage.HoleTex.Cavity("Light", 0)?.QueueFree();
+        GD.Load<PackedScene>("res://assets/effects/debris/debris.gltf");
         GD.Print($"fx-prewarm holes {sw.Elapsed.TotalMilliseconds:0.0} ms (main thread)");
         Fx.Light(world, at, new Color(1f, 0.8f, 0.6f), 1f, 0.001f, 0.05f, 0.2f);
     }

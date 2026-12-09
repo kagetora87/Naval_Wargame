@@ -85,49 +85,75 @@ if not args.fake:
         setattr(d, f"use_collision_border_{side}", False)
 
 
-# lumpy burst source: a displaced sphere so the blast is not a perfect ball
-bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=0.38, location=(0, 0, 1.0))
-src = bpy.context.object
-src.name = "Burst"
+# burst source: several displaced blobs at uneven offsets, pushed at uneven speeds, so the burst is a lobed mass
+# instead of one ball (b18 critic: every puff the same round ball). Each variant is its own seed and sim.
+VARIANTS = 1 if args.fake else 2
+FPV = FRAMES // VARIANTS            # flipbook frames per variant
 tex = bpy.data.textures.new("BurstNoise", "CLOUDS")
 tex.noise_scale = 0.25
-disp = src.modifiers.new("Lumps", "DISPLACE")
-disp.texture = tex
-disp.strength = 0.22
-fmod = None
-if not args.fake:
-    fmod = src.modifiers.new("Fluid", "FLUID")
-    fmod.fluid_type = "FLOW"
-    f = fmod.flow_settings
-    f.flow_type = "BOTH"
-    f.flow_behavior = "INFLOW"
-    f.flow_source = "MESH"
-    f.surface_distance = 0.5
-    f.fuel_amount = 1.6
-    f.temperature = 2.2
-    f.density = 1.0
-    f.smoke_color = (1, 1, 1)
-    f.use_initial_velocity = True
-    f.velocity_normal = 2.6    # blown outward
-    f.velocity_random = 1.6    # uneven push -> a lumpy, lobed burst instead of a ball
-    f.velocity_coord = (0, 0, 1.2)
-    f.use_texture = True
-    f.noise_texture = tex
-    f.texture_map_type = "AUTO"
-    f.texture_size = 1.4
-    # a short burst: inflow on for 7 frames, then the gas lives on its own
-    f.use_inflow = True
-    f.keyframe_insert("use_inflow", frame=7)
-    f.use_inflow = False
-    f.keyframe_insert("use_inflow", frame=8)
-src.hide_render = True
+blobs = []
 
-if not args.fake and not args.skip_bake:
-    log(f"baking Mantaflow res {args.res}, {SIM_END} frames")
+
+def make_source(v):
+    for ob in blobs:
+        bpy.data.objects.remove(ob, do_unlink=True)
+    blobs.clear()
+    rng = np.random.default_rng(args.seed * 101 + v)
+    n = int(rng.integers(4, 7))
+    for k in range(n):
+        ang = rng.uniform(0, 2 * math.pi)
+        off = (math.cos(ang) * rng.uniform(0.1, 0.45), math.sin(ang) * rng.uniform(0.05, 0.3), rng.uniform(-0.1, 0.35))
+        rad = rng.uniform(0.16, 0.3) if k else 0.3
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=rad, location=(off[0], off[1], 1.0 + off[2]))
+        ob = bpy.context.object
+        ob.name = f"Burst{k}"
+        disp = ob.modifiers.new("Lumps", "DISPLACE")
+        disp.texture = tex
+        disp.strength = 0.15
+        blobs.append(ob)
+        ob.hide_render = True
+        if args.fake:
+            continue
+        fm = ob.modifiers.new("Fluid", "FLUID")
+        fm.fluid_type = "FLOW"
+        f = fm.flow_settings
+        f.flow_type = "BOTH"
+        f.flow_behavior = "INFLOW"
+        f.flow_source = "MESH"
+        f.surface_distance = 0.4
+        f.fuel_amount = rng.uniform(1.2, 1.9)
+        f.temperature = rng.uniform(1.8, 2.5)
+        f.density = 1.0
+        f.smoke_color = (1, 1, 1)
+        f.use_initial_velocity = True
+        f.velocity_normal = rng.uniform(1.5, 3.2)
+        f.velocity_random = 1.4
+        f.velocity_coord = (off[0] * 3.0, off[1] * 1.5, rng.uniform(0.6, 2.0))   # each lobe thrown its own way
+        f.use_texture = True
+        f.noise_texture = tex
+        f.texture_map_type = "AUTO"
+        f.texture_size = 1.4
+        # a short burst, staggered a little per lobe
+        on_end = int(rng.integers(5, 10))
+        f.use_inflow = True
+        f.keyframe_insert("use_inflow", frame=on_end)
+        f.use_inflow = False
+        f.keyframe_insert("use_inflow", frame=on_end + 1)
+
+
+def bake(v):
+    if args.fake or args.skip_bake:
+        return
+    d.cache_directory = os.path.join(args.work, f"cache{v}")
+    log(f"variant {v}: baking Mantaflow res {args.res}, {SIM_END} frames")
     with bpy.context.temp_override(object=dom, active_object=dom, selected_objects=[dom]):
         bpy.ops.fluid.free_all()
         bpy.ops.fluid.bake_all()
-    log("bake done")
+    log(f"variant {v}: bake done")
+
+
+make_source(0)
+bake(0)
 
 # ---------------------------------------------------------------- volume material
 mat = bpy.data.materials.new("SmokeVol")
@@ -268,7 +294,7 @@ def pass_setup(which):
 PASSES = {"a": ("right", "top", "front"), "b": ("left", "bottom", "back"), "emit": ()}
 
 # ease: more frames early where the burst changes fastest
-u = np.linspace(0, 1, FRAMES)
+u = np.linspace(0, 1, FPV)
 sim_frames = np.round(4 + (SIM_END - 8) * u ** 1.35).astype(int)
 
 
@@ -296,7 +322,7 @@ def render_pass(which, frames=None, res=None):
 # maps were the same flat white) and small in its frame. Measure the puff's extent and optical depth, then set the
 # camera framing and the density gain so the body of the puff is ~85% opaque and self-shadows.
 DENS_GAIN = dmul.inputs[1]
-cal_frames = sim_frames[::8]
+cal_frames = sim_frames[::max(1, FPV // 8)]
 keep = (cy.samples, cy.use_denoising)
 cy.samples, cy.use_denoising = 4, False
 g0 = DENS_GAIN.default_value
@@ -310,7 +336,7 @@ if len(xs):
     y0, y1 = ys.min() / 64, (ys.max() + 1) / 64
     cx_w = cam.location.x + ((x0 + x1) / 2 - 0.5) * s0
     cz_w = cam.location.z + (0.5 - (y0 + y1) / 2) * s0
-    span = max(x1 - x0, y1 - y0) * s0 * 1.08
+    span = max(x1 - x0, y1 - y0) * s0 * 1.15   # margin: the other variant may spread a little wider
     cam.location.x, cam.location.z = cx_w, cz_w
     cam_data.ortho_scale = max(span, 0.5)
     log(f"framing: centre x {cx_w:.2f} z {cz_w:.2f}, ortho {cam_data.ortho_scale:.2f} (was {s0:.2f})")
@@ -324,9 +350,14 @@ DENS_GAIN.default_value = gain
 log(f"density: body median alpha {a_med:.3f} at gain {g0:.1f} -> gain {gain:.1f}")
 cy.samples, cy.use_denoising = keep
 
-A = render_pass("a")
-B = render_pass("b")
-E = render_pass("emit")
+A, B, E = [], [], []
+for v in range(VARIANTS):
+    if v:
+        make_source(v)
+        bake(v)
+    A += render_pass("a")
+    B += render_pass("b")
+    E += render_pass("emit")
 
 
 def atlas(chans):

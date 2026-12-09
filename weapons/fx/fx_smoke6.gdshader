@@ -4,7 +4,8 @@ shader_type spatial;
 //   smoke6_b: R = lit from the left,  G = from the bottom, B = from behind, A = flame glow
 // Each light mixes the six maps by where it sits relative to the card, so lobes shade and self-shadow like a real
 // volume (dark undersides, glowing rims against the sun, flame lighting the smoke from inside), instead of a
-// flat card with a painted normal. 64 frames play over the particle's life with frame blending.
+// flat card with a painted normal. The 8x8 atlas holds two simulated puffs (frames 0-31 and 32-63); each particle
+// picks one and may mirror it, so neighbouring puffs differ. Frames play over the particle's life with blending.
 render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled;
 
 uniform sampler2D map_a : filter_linear_mipmap, repeat_disable;
@@ -12,7 +13,7 @@ uniform sampler2D map_b : filter_linear_mipmap, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float play_hold = 1.0;        // >1 holds the early (fast-changing) frames longer
 uniform float light_gain = 1.1;       // the baked maps top out near 1; real sunlight on smoke reads brighter
-uniform float ambient_lift = 0.35;    // sky light: the average of the six maps, so shadowed lobes are not black
+uniform float ambient_lift = 0.45;    // sky light: the average of the six maps, so shadowed lobes are not black
 uniform vec3 emission_color : source_color = vec3(1.0, 0.45, 0.12);
 uniform float emission = 0.0;         // flame glow at birth
 uniform float emission_decay = 0.5;   // s
@@ -27,6 +28,8 @@ uniform float far_end = 1500.0;
 varying float v_age;
 varying float v_life;
 varying float v_rot;
+varying flat float v_variant;   // 0/1: which simulated puff
+varying flat float v_mirror;    // 1 = mirrored left-right
 varying vec3 v_pos;   // lit-from right, top, front
 varying vec3 v_neg;   // lit-from left, bottom, back
 
@@ -44,6 +47,9 @@ void vertex() {
 	v_age = INSTANCE_CUSTOM.y;
 	v_life = INSTANCE_CUSTOM.w;
 	v_rot = a;
+	float pick = round(INSTANCE_CUSTOM.z);
+	v_variant = mod(pick, 2.0);
+	v_mirror = mod(floor(pick / 2.0), 2.0);
 }
 
 vec2 cell_uv(float k, vec2 uv) {
@@ -52,28 +58,37 @@ vec2 cell_uv(float k, vec2 uv) {
 
 void fragment() {
 	float t = clamp(v_age / max(v_life, 0.01), 0.0, 1.0);
-	float fk = pow(t, play_hold) * 63.0;
+	float fk = pow(t, play_hold) * 31.0;
 	float k0 = floor(fk), w = fk - k0;
-	vec2 u0 = cell_uv(k0, UV), u1 = cell_uv(min(k0 + 1.0, 63.0), UV);
+	vec2 uv = v_mirror > 0.5 ? vec2(1.0 - UV.x, UV.y) : UV;
+	float base = v_variant * 32.0;
+	vec2 u0 = cell_uv(base + k0, uv), u1 = cell_uv(base + min(k0 + 1.0, 31.0), uv);
 	vec4 a = mix(texture(map_a, u0), texture(map_a, u1), w);
 	vec4 b = mix(texture(map_b, u0), texture(map_b, u1), w);
-	v_pos = a.rgb;
-	v_neg = b.rgb;
+	// mirrored: what was lit from the right is now lit from the left
+	v_pos = v_mirror > 0.5 ? vec3(b.r, a.g, a.b) : a.rgb;
+	v_neg = v_mirror > 0.5 ? vec3(a.r, b.g, b.b) : b.rgb;
 	ALBEDO = COLOR.rgb * 0.8;   // same overall tone as the old atlas smoke (its crease shade averaged ~0.8)
 	ROUGHNESS = 1.0;
 	NORMAL = vec3(0.0, 0.0, 1.0);   // faces the camera: sky light arrives evenly; the maps do the shaping
 	// sky/ambient: Godot adds ambient * ALBEDO; scale it by how much light the puff lets in on average
-	AO = clamp(ambient_lift * (a.r + a.g + a.b + b.r + b.g + b.b) / 3.0 + 0.15, 0.0, 1.0);
+	// b18: 0.15 + 0.35*sum/3 left the sky light at ~0.45, so only the warm sun lit the smoke (muddy brown)
+	AO = clamp(0.55 + ambient_lift * (a.r + a.g + a.b + b.r + b.g + b.b) / 6.0, 0.0, 1.0);
 	AO_LIGHT_AFFECT = 0.0;
 	float e = emission * exp(-v_age / max(emission_decay, 0.01)) * b.a;
-	EMISSION = emission_color * e * 1.2 * b.a * b.a * b.a;   // only the hot cores glow (b15/b16: whole puffs went flat orange)
+	// only the hot cores glow, and the hottest go yellow-white (b18 critic: "cooling lava", no bright core)
+	float g = b.a;
+	vec3 hot = mix(emission_color, vec3(1.0, 0.82, 0.5), smoothstep(0.55, 0.95, g));
+	EMISSION = hot * e * (1.2 * g * g * g + 4.0 * pow(g, 6.0));
 	float scene_depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 sv = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene_depth, 1.0);
 	sv.xyz /= sv.w;
 	float soft = clamp((VERTEX.z - sv.z) / soft_distance, 0.0, 1.0);
 	float near = smoothstep(near_fade * 0.5, near_fade * 2.0, -VERTEX.z);
 	float far_k = mix(1.0, far_boost, smoothstep(far_start, far_end, -VERTEX.z));
-	ALPHA = clamp(a.a * COLOR.a * density * far_k, 0.0, 1.0) * soft * near;
+	// crisper billow edges: the sim's soft density falloff read as fur balls (b18 critic)
+	float body = smoothstep(0.04, 0.55, a.a);
+	ALPHA = clamp(body * COLOR.a * density * far_k, 0.0, 1.0) * soft * near;
 }
 
 void light() {
