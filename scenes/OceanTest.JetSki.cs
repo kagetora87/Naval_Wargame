@@ -87,45 +87,46 @@ public partial class OceanTest
         Vector3 F() => c.Forward;
         Vector3 R() => c.Forward.Cross(Vector3.Up).Normalized();
         Vector3 C() => c.GlobalPosition;
+        Vector3 U(float h) => Vector3.Up * (c.HullY + h);   // follow the heave, not the sea-level origin
         float YawFrom(Vector3 view) => YawTo(-view);
         void Stats(string at_) => GD.Print($"jetski {at_}: {c.Speed / PlaningSettings.Knot:0.0} kn trim {c.TrimDeg:0.0} deg bank {c.BankDeg:0.0} deg "
             + $"turn {c.TurnRate:0.0} deg/s air {c.Airborne} skips {c.Reentries} bursts {c.PSpray?.Bursts} fan {c.PSpray?.Fan:0.00} y {c.HullY:0.00}");
 
         // model look at rest
-        if (Want("a")) await Track($"{tag}_a_rest_bowquarter", () => C() + Vector3.Up * 0.6f, YawFrom(-F() * 0.7f + R() * 0.7f), 5.5f, -14f);
-        if (Want("a")) await Track($"{tag}_a2_rest_side", () => C() + Vector3.Up * 0.5f, YawFrom(R()), 6f, -6f);
-        if (Want("a")) await Track($"{tag}_a3_rest_sternquarter", () => C() + Vector3.Up * 0.6f, YawFrom(F() * 0.7f - R() * 0.7f), 5.5f, -16f);
-        if (Want("a")) await Track($"{tag}_a4_rest_rider", () => C() + Vector3.Up * 1.0f, YawFrom(F() * 0.85f + R() * 0.5f), 4f, -24f);
+        if (Want("a")) await Track($"{tag}_a_rest_bowquarter", () => C() + U(0.6f), YawFrom(-F() * 0.7f + R() * 0.7f), 6f, -17f);
+        if (Want("a")) await Track($"{tag}_a2_rest_side", () => C() + U(0.5f), YawFrom(R()), 6.5f, -12f);
+        if (Want("a")) await Track($"{tag}_a3_rest_sternquarter", () => C() + U(0.6f), YawFrom(F() * 0.7f - R() * 0.7f), 5.5f, -16f);
+        if (Want("a")) await Track($"{tag}_a4_rest_rider", () => C() + U(1.0f), YawFrom(F() * 0.85f + R() * 0.5f), 4f, -24f);
         Stats("rest");
         // hump
         c.OrderSpeedKnots(10f);
         await WaitSeconds(3f);
         Stats("hump");
-        if (Want("b")) await Track($"{tag}_b_hump_side", () => C() + Vector3.Up * 0.5f, YawFrom(R()), 9f, -5f);
-        if (Want("b")) await Track($"{tag}_b2_hump_astern", () => C() - F() * 2f + Vector3.Up * 0.5f, YawFrom(F() * 0.9f + R() * 0.4f), 14f, -14f);
+        if (Want("b")) await Track($"{tag}_b_hump_side", () => C() + U(0.5f), YawFrom(R()), 10f, -11f);
+        if (Want("b")) await Track($"{tag}_b2_hump_astern", () => C() - F() * 2f + U(0.5f), YawFrom(F() * 0.9f + R() * 0.4f), 14f, -14f);
         // planing
         c.OrderSpeedKnots(30f);
         await WaitSeconds(3f);
         Stats("30 kn");
-        if (Want("c")) await Track($"{tag}_c_30kn_side", () => C() + Vector3.Up * 0.5f, YawFrom(R()), 10f, -5f);
-        if (Want("c")) await Track($"{tag}_c2_30kn_chase", () => C() - F() * 4f + Vector3.Up * 0.5f, YawFrom(F() * 0.95f + R() * 0.3f), 18f, -16f);
+        if (Want("c")) await Track($"{tag}_c_30kn_side", () => C() + U(0.5f), YawFrom(R()), 11f, -11f);
+        if (Want("c")) await Track($"{tag}_c2_30kn_chase", () => C() - F() * 4f + U(0.5f), YawFrom(F() * 0.95f + R() * 0.3f), 18f, -16f);
         // top speed
         c.OrderSpeedKnots(58f);
         await WaitSeconds(5f);
         Stats("58 kn");
-        if (Want("d")) await Track($"{tag}_d_58kn_side", () => C() + Vector3.Up * 0.5f, YawFrom(R()), 12f, -5f);
-        if (Want("d")) await Track($"{tag}_d2_58kn_chase", () => C() - F() * 6f + Vector3.Up * 0.5f, YawFrom(F() * 0.95f + R() * 0.3f), 22f, -14f);
-        if (Want("d")) await Track($"{tag}_d3_58kn_bowquarter", () => C() + Vector3.Up * 0.5f, YawFrom(-F() * 0.6f + R() * 0.8f), 16f, -10f);
+        if (Want("d")) await Track($"{tag}_d_58kn_side", () => C() + U(0.5f), YawFrom(R()), 13f, -10f);
+        if (Want("d")) await Track($"{tag}_d2_58kn_chase", () => C() - F() * 6f + U(0.5f), YawFrom(F() * 0.95f + R() * 0.3f), 22f, -14f);
+        if (Want("d")) await Track($"{tag}_d3_58kn_bowquarter", () => C() + U(0.5f), YawFrom(-F() * 0.6f + R() * 0.8f), 16f, -10f);
         if (Want("e")) await Track($"{tag}_e_wake_top", () => C() - F() * 45f, YawFrom(F()), 110f, -80f);
         if (Want("e")) await Track($"{tag}_e2_wake_quarter", () => C() - F() * 25f, YawFrom(F() * 0.7f + R() * 0.7f), 70f, -28f);
-        if (Want("e")) await Track($"{tag}_e3_wake_low", () => C() - F() * 15f + Vector3.Up * 0.5f, YawFrom(F()), 30f, -7f);
+        if (Want("e")) await Track($"{tag}_e3_wake_low", () => C() - F() * 15f + U(0.5f), YawFrom(F()), 32f, -11f);
         // hard carve to starboard: fan thrown to port
         if (Want("f"))
         {
             c.OrderRudder(1f);
             await WaitSeconds(1.0f);
             Stats("carve");
-            await Track($"{tag}_f_carve_outside", () => C() + Vector3.Up * 0.8f, YawFrom(-R() * 0.9f - F() * 0.4f), 14f, -8f);
+            await Track($"{tag}_f_carve_outside", () => C() + U(0.8f), YawFrom(-R() * 0.9f - F() * 0.4f), 15f, -12f);
             await Track($"{tag}_f2_carve_high", () => C(), YawFrom(-R() * 0.6f + F() * 0.6f), 30f, -35f);
             await WaitSeconds(1.5f);
             await Track($"{tag}_f3_carve_track_top", () => C(), YawFrom(F()), 90f, -75f);

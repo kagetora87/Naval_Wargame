@@ -248,7 +248,8 @@ void fragment() {
 		float fgrain = texture(foam_pattern, xz / 1.9 + n.xz * 0.05).r * 0.6 + texture(foam_pattern, xz / 0.71).r * 0.4;
 		float fthr = 1.0 - fr * 0.9;
 		foam = max(foam, smoothstep(fthr, fthr + 0.18, fgrain) * clamp(fr * 2.5, 0.0, 1.0));
-		foam = max(foam, smoothstep(0.12, 0.5, fchurn * (0.55 + fgrain)));
+		// churn stays broken by the grain (about 75% cover at most) so fresh slick is not one flat white band
+		foam = max(foam, smoothstep(0.3, 0.62, fchurn * (0.25 + fgrain * 1.1)) * (0.7 + 0.3 * fgrain));
 	}
 	foam = clamp(foam, 0.0, 1.0);
 

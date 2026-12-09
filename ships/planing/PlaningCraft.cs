@@ -46,7 +46,9 @@ public partial class PlaningCraft : Ship
     protected override float TrailLifetime => P.SlickLifetime + 2f;
     protected override bool UsesShipSpray => false;
 
+    private bool _started;
     private float _y, _vy, _pitchWave, _prevHeading = float.NaN;
+    private readonly System.Collections.Generic.Queue<(float t, float v)> _waterHist = new();
     private Node3D _nozzle;
 
     public override void _Ready()
@@ -83,6 +85,18 @@ public partial class PlaningCraft : Ship
         if (RiderFigure != null) RiderFigure.RideLean = BankDeg;
     }
 
+    private static float SlopeOf(System.Collections.Generic.Queue<(float t, float v)> q)
+    {
+        int n = q.Count;
+        if (n < 3) return 0f;
+        float mt = 0f, mv = 0f;
+        foreach (var e in q) { mt += e.t; mv += e.v; }
+        mt /= n; mv /= n;
+        float num = 0f, den = 0f;
+        foreach (var e in q) { num += (e.t - mt) * (e.v - mv); den += (e.t - mt) * (e.t - mt); }
+        return den > 1e-6f ? num / den : 0f;
+    }
+
     protected override void UpdateBuoyancy(float dt)
     {
         PlaningSettings s = P;
@@ -117,9 +131,16 @@ public partial class PlaningCraft : Ship
         {
             // The water only pushes up: support = g - K gap - D vy, never below zero. When the surface drops away
             // faster than the hull can follow (crest passing at speed) the support goes to zero and the hull flies.
+            if (!_started) { _y = target; _vy = 0f; _started = true; }
             bool wasAir = Airborne;
             float gap = _y - target;
-            float support = Mathf.Max(0f, 9.81f - s.WaterStiffness * gap - s.WaterDamping * _vy);
+            // Damping acts on the speed relative to the water surface, not to the world: a craft riding up a swell is
+            // not braked by it. The surface rate is a least-squares slope over 0.25 s (the ocean readback updates in
+            // steps, so a frame-to-frame difference spikes).
+            _waterHist.Enqueue((Time, target));
+            while (_waterHist.Count > 2 && Time - _waterHist.Peek().t > 0.25f) _waterHist.Dequeue();
+            float wVel = SlopeOf(_waterHist);
+            float support = Mathf.Clamp(9.81f - s.WaterStiffness * gap - s.WaterDamping * (_vy - wVel), 0f, 9.81f * 4f);
             _vy += (support - 9.81f) * dt;
             _y += _vy * dt;
             Airborne = gap > s.AirborneGap && support <= 0f;

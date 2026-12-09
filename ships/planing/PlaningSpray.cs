@@ -55,32 +55,32 @@ public partial class PlaningSpray : Node3D
                 InitialVelocityMin = 2f, InitialVelocityMax = 3.5f,
                 Gravity = new Vector3(0f, -9.8f, 0f),
                 InheritVelocityRatio = 0.85f,
-                ScaleMin = 0.12f, ScaleMax = 0.3f,
+                ScaleMin = 0.07f, ScaleMax = 0.18f,
                 ScaleCurve = Curve(0f, 0.7f, 1f, 1.3f),
-                ColorRamp = AlphaRamp(0.05f, 0.45f, 0.85f),
+                ColorRamp = AlphaRamp(0.05f, 0.45f, 0.7f),
                 AnimOffsetMin = 0f, AnimOffsetMax = 1f,
                 ParticleFlagAlignY = true,
             };
-            _chine[i] = Emitter(_chinePm[i], 90, 0.55f, _aligned, new Vector2(1f, 1.7f));
+            _chine[i] = Emitter(_chinePm[i], 160, 0.55f, _aligned, new Vector2(1f, 2.6f));
 
             // Turn fan: thrown up and out to one side; launch speed sets the height (v = sqrt(2 g h)).
             var fanPm = new ParticleProcessMaterial
             {
                 EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
-                EmissionBoxExtents = new Vector3(0.05f, 0.05f, L * 0.12f),
+                EmissionBoxExtents = new Vector3(0.04f, 0.04f, L * 0.22f),
                 Direction = new Vector3(sgn * 0.45f, 0.86f, 0.22f).Normalized(),
-                Spread = 12f,
+                Spread = 7f,
                 InitialVelocityMin = 6.5f, InitialVelocityMax = 8.5f,
                 Gravity = new Vector3(0f, -9.8f, 0f),
                 DampingMin = 0.2f, DampingMax = 0.6f,
                 InheritVelocityRatio = 0.55f,
-                ScaleMin = 0.25f, ScaleMax = 0.7f,
+                ScaleMin = 0.1f, ScaleMax = 0.3f,
                 ScaleCurve = Curve(0f, 0.6f, 0.5f, 1.1f, 1f, 0.9f),
-                ColorRamp = AlphaRamp(0.04f, 0.5f, 0.9f),
+                ColorRamp = AlphaRamp(0.04f, 0.5f, 0.75f),
                 AnimOffsetMin = 0f, AnimOffsetMax = 1f,
                 ParticleFlagAlignY = true,
             };
-            _fan[i] = Emitter(fanPm, 220, 1.4f, _aligned, new Vector2(1f, 1.8f));
+            _fan[i] = Emitter(fanPm, 520, 1.4f, _aligned, new Vector2(1f, 3f));
             _fan[i].Position = new Vector3(sgn * B * 0.45f, -0.05f, L * 0.18f);
         }
 
@@ -95,13 +95,13 @@ public partial class PlaningSpray : Node3D
             InitialVelocityMin = 2.2f, InitialVelocityMax = 3.2f,
             Gravity = new Vector3(0f, -9.8f, 0f),
             InheritVelocityRatio = 0.08f,
-            ScaleMin = 0.25f, ScaleMax = 0.6f,
+            ScaleMin = 0.08f, ScaleMax = 0.22f,
             ScaleCurve = Curve(0f, 0.6f, 1f, 1.4f),
-            ColorRamp = AlphaRamp(0.05f, 0.4f, 0.8f),
+            ColorRamp = AlphaRamp(0.05f, 0.4f, 0.6f),
             AnimOffsetMin = 0f, AnimOffsetMax = 1f,
             ParticleFlagAlignY = true,
         };
-        _jet = Emitter(_jetPm, 160, 0.65f, _aligned, new Vector2(1f, 1.5f));
+        _jet = Emitter(_jetPm, 320, 0.65f, _aligned, new Vector2(1f, 2.6f));
 
         // Boiling mound behind a craft on the hump (nozzle buried): short-lived churn clumps at the transom.
         var moundPm = new ParticleProcessMaterial
@@ -112,13 +112,13 @@ public partial class PlaningSpray : Node3D
             InitialVelocityMin = 0.6f, InitialVelocityMax = 1.6f,
             Gravity = new Vector3(0f, -9.8f, 0f),
             InheritVelocityRatio = 0.6f,
-            ScaleMin = 0.3f, ScaleMax = 0.7f,
+            ScaleMin = 0.18f, ScaleMax = 0.4f,
             ScaleCurve = Curve(0f, 0.7f, 1f, 1.2f),
-            ColorRamp = AlphaRamp(0.1f, 0.4f, 0.75f),
+            ColorRamp = AlphaRamp(0.1f, 0.4f, 0.55f),
             AnimOffsetMin = 0f, AnimOffsetMax = 1f,
             AngleMin = -180f, AngleMax = 180f,
         };
-        _mound = Emitter(moundPm, 60, 0.6f, _facing, Vector2.One);
+        _mound = Emitter(moundPm, 90, 0.6f, _facing, Vector2.One);
 
         // Jet burst when the nozzle clears the water: a short tall shot of water up and aft.
         var burstPm = new ParticleProcessMaterial
@@ -129,13 +129,13 @@ public partial class PlaningSpray : Node3D
             InitialVelocityMin = 4.5f, InitialVelocityMax = 5.6f,
             Gravity = new Vector3(0f, -9.8f, 0f),
             InheritVelocityRatio = 0.3f,
-            ScaleMin = 0.18f, ScaleMax = 0.4f,
+            ScaleMin = 0.08f, ScaleMax = 0.2f,
             ScaleCurve = Curve(0f, 0.6f, 1f, 1.3f),
-            ColorRamp = AlphaRamp(0.03f, 0.45f, 0.9f),
+            ColorRamp = AlphaRamp(0.03f, 0.45f, 0.8f),
             AnimOffsetMin = 0f, AnimOffsetMax = 1f,
             ParticleFlagAlignY = true,
         };
-        _burst = Emitter(burstPm, 50, 1.0f, _aligned, new Vector2(1f, 1.8f), oneShot: true, explosiveness: 0.4f);
+        _burst = Emitter(burstPm, 110, 1.0f, _aligned, new Vector2(1f, 2.8f), oneShot: true, explosiveness: 0.4f);
 
         // Bow burst on a hard re-entry: thrown out both sides and up, 1-1.5 m high, 2-3 beams wide.
         var bowPm = new ParticleProcessMaterial
@@ -146,13 +146,13 @@ public partial class PlaningSpray : Node3D
             InitialVelocityMin = 3.2f, InitialVelocityMax = 5.2f,
             Gravity = new Vector3(0f, -9.8f, 0f),
             InheritVelocityRatio = 0.7f,
-            ScaleMin = 0.18f, ScaleMax = 0.45f,
+            ScaleMin = 0.08f, ScaleMax = 0.22f,
             ScaleCurve = Curve(0f, 0.7f, 1f, 1.2f),
-            ColorRamp = AlphaRamp(0.03f, 0.4f, 0.9f),
+            ColorRamp = AlphaRamp(0.03f, 0.4f, 0.8f),
             AnimOffsetMin = 0f, AnimOffsetMax = 1f,
             ParticleFlagAlignY = true,
         };
-        _bow = Emitter(bowPm, 70, 0.9f, _aligned, new Vector2(1f, 1.6f), oneShot: true, explosiveness: 0.85f);
+        _bow = Emitter(bowPm, 150, 0.9f, _aligned, new Vector2(1f, 2.6f), oneShot: true, explosiveness: 0.85f);
 
         // Visibility spout (optional, off by default): thin arc 2-3 m high landing 3-5 m astern.
         var spoutPm = new ParticleProcessMaterial
@@ -201,8 +201,8 @@ public partial class PlaningSpray : Node3D
             float sp = Mathf.Sqrt(up * up + outV * outV);
             _chinePm[i].InitialVelocityMin = sp * 0.8f;
             _chinePm[i].InitialVelocityMax = sp * 1.1f;
-            _chinePm[i].ScaleMin = Mathf.Lerp(0.25f, 0.12f, plane);
-            _chinePm[i].ScaleMax = Mathf.Lerp(0.5f, 0.28f, plane);
+            _chinePm[i].ScaleMin = Mathf.Lerp(0.12f, 0.06f, plane);
+            _chinePm[i].ScaleMax = Mathf.Lerp(0.28f, 0.16f, plane);
             _chine[i].Emitting = on && chine > 0.01f;
             _chine[i].AmountRatio = Mathf.Clamp(chine, 0f, 1f) * _lod;
         }
@@ -305,6 +305,8 @@ public partial class PlaningSpray : Node3D
         m.SetShaderParameter("near_fade_start", 0.4f);
         m.SetShaderParameter("near_fade_end", 1.5f);
         m.SetShaderParameter("far_opacity_boost", 0.3f);
+        // thin water sheets and droplets, not lumps: flatter shading (round shading reads as cotton wool)
+        m.SetShaderParameter("roundness", 0.35f);
         return m;
     }
 

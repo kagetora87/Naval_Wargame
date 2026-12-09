@@ -65,7 +65,7 @@ public partial class PlaningSettings : Resource
     /// <summary>Distance astern over which the slick spreads, in hull lengths (L). Estimate.</summary>
     [Export] public float SlickSpreadLengths = 10f;
     /// <summary>Seconds the slick stays opaque white (aerated). Estimate.</summary>
-    [Export] public float SlickOpaqueTime = 2f;
+    [Export] public float SlickOpaqueTime = 1.2f;
     /// <summary>Seconds until the slick is only faint streaks. Estimate.</summary>
     [Export] public float SlickStreakTime = 8f;
     /// <summary>Seconds until the slick is gone. Estimate.</summary>
@@ -74,9 +74,9 @@ public partial class PlaningSettings : Resource
     /// (Rabaud and Moisy 2013).</summary>
     [Export] public float WakeAngleCoeff = 0.2f;
     /// <summary>Height of the two diverging wake ridges near the craft (m). Estimate.</summary>
-    [Export] public float RidgeHeight = 0.12f;
+    [Export] public float RidgeHeight = 0.16f;
     /// <summary>Seconds the ridges keep a thin foam edge. Estimate.</summary>
-    [Export] public float RidgeFoamTime = 4f;
+    [Export] public float RidgeFoamTime = 6f;
     /// <summary>Seconds the ridges (swell lines) last. Estimate.</summary>
     [Export] public float RidgeLifetime = 15f;
     /// <summary>Height of the jet's water hump astern when planing (m). Estimate.</summary>
