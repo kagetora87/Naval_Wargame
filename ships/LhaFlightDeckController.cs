@@ -404,6 +404,11 @@ public partial class LhaFlightDeckController : Node, IFlightDeckController
     public bool RequestRollOutAndPrep(DeckAircraftEntry entry)
     {
         if (entry == null || entry.IsDamaged) return false;
+        if (!Hulls.ShipSystemEffects.IsFlightDeckUp(Ship))
+        {
+            LastAlert = "FLIGHT DECK DAMAGED — ROLL OUT LOCKED OUT.";
+            return false;
+        }
         if (entry.State != LhaDeckSlotState.StowedOnDeck) return false;
         entry.AutoLaunchWhenReady = false;
         entry.State = LhaDeckSlotState.QueuedForLaunch;
@@ -414,6 +419,11 @@ public partial class LhaFlightDeckController : Node, IFlightDeckController
     public bool RequestLaunch(DeckAircraftEntry entry)
     {
         if (entry == null || entry.IsDamaged) return false;
+        if (!Hulls.ShipSystemEffects.IsFlightDeckUp(Ship))
+        {
+            LastAlert = "FLIGHT DECK DAMAGED — LAUNCHES LOCKED OUT.";
+            return false;
+        }
         if (entry.State == LhaDeckSlotState.OnSpotReady)
         {
             entry.AutoLaunchWhenReady = true;
@@ -526,12 +536,15 @@ public partial class LhaFlightDeckController : Node, IFlightDeckController
     {
         foreach (string side in new[] { "P", "S" })
         {
+            if (!Hulls.ShipSystemEffects.IsElevatorUp(Ship, side)) continue;
             if (!_elevatorOwner.ContainsKey(side))
             {
                 _elevatorOwner[side] = entry;
                 return side;
             }
         }
+        if (!Hulls.ShipSystemEffects.IsElevatorUp(Ship, "P") && !Hulls.ShipSystemEffects.IsElevatorUp(Ship, "S"))
+            LastAlert = "AIRCRAFT ELEVATORS DESTROYED — HANGAR ACCESS UNAVAILABLE.";
         return null;
     }
 

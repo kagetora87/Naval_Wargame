@@ -198,6 +198,7 @@ public partial class NavalGun : Node
         float dt = (float)delta;
         UpdateShells(dt);
         if (_mount?.Train == null) return;
+        if (!Ships.Hulls.ShipSystemEffects.IsWeaponSystemUp(Ship, Mount) || !Ships.Hulls.ShipSystemEffects.IsWeaponSystemUp(Ship, Name)) return;
         _sinceShot += dt;
         if (_mag.Tick(dt)) GD.Print($"{Settings.DisplayName}: reloaded ({Rounds})");
         if (Target != null && (!IsInstanceValid(Target) || Target.Sunk || !InRange(Target))) { Target = null; _queue = 0; }

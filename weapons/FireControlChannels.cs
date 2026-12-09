@@ -142,11 +142,13 @@ public sealed class FireControlChannels
         get
         {
             if (MaxTerminalIlluminatorsOverride.HasValue) return MaxTerminalIlluminatorsOverride.Value;
-            if (IsRenhaiShip(Ship)) return 6;
-            if (IsType054bShip(Ship)) return 4;
-            if (IsLhaShip(Ship)) return 2;
-            if (IsDdg) return CecRules.Load().DdgMaxTerminalIlluminators;
-            return CecRules.Load().DefaultMaxTerminalIlluminators;
+            int baseCount = IsRenhaiShip(Ship) ? 6
+                : IsType054bShip(Ship) ? 4
+                : IsLhaShip(Ship) ? 2
+                : IsDdg ? CecRules.Load().DdgMaxTerminalIlluminators
+                : CecRules.Load().DefaultMaxTerminalIlluminators;
+            float frac = Ships.Hulls.ShipSystemEffects.IlluminatorSurvivalFraction(Ship);
+            return frac >= 0.999f ? baseCount : Mathf.RoundToInt(baseCount * frac);
         }
     }
 

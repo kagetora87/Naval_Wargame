@@ -73,6 +73,17 @@ public partial class ShipDamage : Node
             Ship.GunListSpreadFactor = 1f;
             Ship.CookOffRisk01 = 0f;
         }
+
+        // Universal system-destruction effects (active regardless of Fight-Hurt toggle)
+        if (!ShipSystemEffects.IsGeneratorsUp(Ship))
+        {
+            Ship.RadarPowerFactor = Mathf.Min(Ship.RadarPowerFactor, 0.50f);
+            Ship.VlsCadenceFactor = Mathf.Min(Ship.VlsCadenceFactor, 0.50f);
+            Ship.AecmPowerAvailable = false;
+        }
+        if (!ShipSystemEffects.IsFlightDeckUp(Ship))
+            Ship.FlightDeckLockedByList = true;
+        Ship.GunListSpreadFactor *= ShipSystemEffects.GunAimPenaltyFactor(Ship);
         if (State.Sunk && !Ship.Sunk)
         {
             Ship.Sunk = true;

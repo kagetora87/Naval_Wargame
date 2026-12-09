@@ -99,6 +99,11 @@ public partial class BallisticVlsLauncher : Node
 
     private BallisticMissile FireInternal(Vector3 targetWorld, Ship targetShip, RadarTrack track)
     {
+        if (!Ships.Hulls.ShipSystemEffects.IsWeaponSystemUp(Ship, CellPrefix) || !Ships.Hulls.ShipSystemEffects.IsWeaponSystemUp(Ship, Name))
+        {
+            LastAlert = $"{Settings.ShortName} VLS bank offline (battle damage).";
+            return null;
+        }
         if (ReadyCount <= 0)
         {
             LastAlert = $"{Settings.ShortName} Winchester (0 cells remaining).";

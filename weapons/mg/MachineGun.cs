@@ -206,6 +206,7 @@ public partial class MachineGun : Node
         StepRounds(dt);
         _tracers.Draw(_rounds.FindAll(r => r.Tracer).ConvertAll(r => (r.Pos, r.Vel)), Settings);
         if (Train == null) return;
+        if (!Ships.Hulls.ShipSystemEffects.IsWeaponSystemUp(Ship, Name)) return;
         _sinceShot += dt;
         SoundIdle();
         _mag.Tick(dt, Manned);      // only a gunner fits a new box

@@ -1105,6 +1105,24 @@ public static class AirbaseSelfTest
         Check(pSmall < pLarge && pJammed < pLarge && missClearsHull,
             $"Universal WeaponAccuracyModel verified (P_small={pSmall:0.00} < P_large={pLarge:0.00}, P_jammed={pJammed:0.00}, missClearsHull={missClearsHull})");
 
+        // 20. Verify universal ShipSystemEffects destruction consequences (Bridge, Illuminators, VLS bank, Hangar bay)
+        cg101.Damage.State.Systems["Bridge"].Down = true;
+        float bridgeTurn = Ships.Hulls.ShipSystemEffects.TurnAuthorityFactor(cg101);
+        float bridgeAimPen = Ships.Hulls.ShipSystemEffects.GunAimPenaltyFactor(cg101);
+
+        lha6.Damage.State.Systems["Mk95_Fwd"].Down = true;
+        int lhaIllumAfterHit = Weapons.FireControlChannels.For(lha6).EffectiveMaxTerminalIlluminators;
+
+        cg101.Damage.State.Systems["VLS_A"].Down = true;
+        bool yj20OfflineWhenVlsDown = renhaiSuite.Yj20Vls.FireAtShip(farTargetShip) == null;
+
+        cg101.Damage.State.Systems["Hangar_P"].Down = true;
+        bool portHeloTrapped = !renhaiSuite.Helos[0].OrderRollOutAndPrep();
+        bool stbdHeloStillRolls = renhaiSuite.Helos[1].OrderRollOutAndPrep();
+
+        Check(Mathf.Abs(bridgeTurn - 0.50f) < 0.01f && bridgeAimPen > 1.3f && lhaIllumAfterHit == 1 && yj20OfflineWhenVlsDown && portHeloTrapped && stbdHeloStillRolls,
+            $"Universal ShipSystemEffects verified (bridgeTurn={bridgeTurn:0.00}, aimPen={bridgeAimPen:0.00}, lhaIllum={lhaIllumAfterHit}/2, vlsOffline={yj20OfflineWhenVlsDown}, portTrapped={portHeloTrapped}, stbdOk={stbdHeloStillRolls})");
+
         Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "P";
         Weapons.Doctrine.BdaTracker.ClearAll();
         Weapons.Doctrine.WarfareCommanderState.ClearAll();

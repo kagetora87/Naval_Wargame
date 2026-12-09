@@ -504,10 +504,17 @@ public partial class Ship : Node3D
         {
             // Speed and heading may also be set from outside (test scenes, island steering): pick them up, then step the rules.
             Handling.Speed = Speed;
-            Handling.HeadingDeg = CurrentHeadingDeg;
+            float prevHdg = CurrentHeadingDeg;
+            Handling.HeadingDeg = prevHdg;
             Handling.OrderedSpeed = fuelDry ? 0f : TargetSpeed * _smoothAvoidSpeedFactor;
             Handling.Step(dt, Conditions.SeaState, moveFactor);
             Speed = Handling.Speed;
+            float turnAuth = Hulls.ShipSystemEffects.TurnAuthorityFactor(this);
+            if (turnAuth < 0.999f)
+            {
+                float dHdg = Mathf.PosMod(Handling.HeadingDeg - prevHdg + 180f, 360f) - 180f;
+                Handling.HeadingDeg = Mathf.PosMod(prevHdg + dHdg * turnAuth, 360f);
+            }
             Rotation = new Vector3(0f, -Mathf.DegToRad(Handling.HeadingDeg), 0f);
         }
         else
@@ -624,7 +631,7 @@ public partial class Ship : Node3D
         else
         {
             float err = Mathf.PosMod(desired - CurrentHeadingDeg + 180f, 360f) - 180f;
-            float turn = rts.FallbackTurnRate * dt;
+            float turn = rts.FallbackTurnRate * Hulls.ShipSystemEffects.TurnAuthorityFactor(this) * dt;
             float step = Mathf.Clamp(err, -turn, turn);
             Rotation = new Vector3(0f, -Mathf.DegToRad(CurrentHeadingDeg + step), 0f);
         }

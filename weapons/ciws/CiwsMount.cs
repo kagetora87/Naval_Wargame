@@ -153,7 +153,8 @@ public partial class CiwsMount : Node
         float dt = (float)delta;
         UpdateTracers(dt);
 
-        if (Ship == null || !IsInstanceValid(Ship) || Ship.Sunk || !Enabled || _mountAnchor == null)
+        if (Ship == null || !IsInstanceValid(Ship) || Ship.Sunk || !Enabled || _mountAnchor == null
+            || !Ships.Hulls.ShipSystemEffects.IsWeaponSystemUp(Ship, Name))
         {
             StopFiring();
             return;

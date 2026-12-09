@@ -60,3 +60,19 @@ Every new missile or gun system rigged onto any ship MUST pass this accuracy & r
   - **Stabilized autocannons (25 mm – 30 mm, e.g. Mk 38 / Mk 46):** `DispersionMrad ≈ 1.2`, `AimErrorMrad ≈ 1.8` (~2.2 mrad total).
   - **Medium & large naval deck guns (57 mm – 155 mm):** `DispersionMrad ≈ 1.0–1.2`, `AimErrorMrad ≈ 1.8–2.0` (~2.0–2.4 mrad total; ~20–24 m 1-sigma at 10 km, widened automatically by sea state).
   - **CIWS (20 mm – 30 mm):** Keep burst `Pk` realistic as last-ditch defense (20 mm: ~`0.68` subsonic / `0.22` supersonic; 30 mm high-ROF: ~`0.78` subsonic / `0.40` supersonic; **0%** vs plunging ASBMs).
+
+
+## Stage 8: "No Cosmetic Systems" Design Principle (Universal System Destruction)
+Every system name listed in any ship's hull section `.tres` (`Systems = PackedStringArray(...)`) MUST have a concrete gameplay impact when destroyed (never add purely cosmetic system entries):
+- **Universal System Classes (handled automatically by `ShipSystemEffects`):**
+  - `Bridge` / `Helm` -> 50% turn authority (aft steering), lookout disabled, gun aim penalty (`×1.35`).
+  - `Steering` -> 15% emergency differential-screw turn authority.
+  - `Generators*` -> 50% radar power & VLS cadence, active ECM offline.
+  - `Sonar` -> disables hull active/passive sonar (`SonarSensor`).
+  - `EO_Ball` -> disables EO/IR visual confirmation & widens gun aim (`×1.25`).
+  - `Mk95*` / `SPG62*` / `XBandMast` / `Illuminator*` -> dynamically scales `FireControlChannels.EffectiveMaxTerminalIlluminators`.
+  - All weapons (`Gun`, `Mk110`, `Mk38*`, `CIWS*`, `VLS_F`, `VLS_A`, `ESSM*`, `RAM*`, `HHQ10`, `NSM*`, `MG*`, `Chaff*`, `Nulka*`) -> hard-offline when destroyed.
+  - `FlightDeck` / `Hangar` / `Hangar_P` / `Hangar_S` -> locks flight deck launches/recoveries or traps aircraft in that specific hangar bay.
+- **Unique / Class-Specific Systems:**
+  - `Elevator_P` / `Elevator_S` (LHA/CVN) -> routes around destroyed elevator or blocks hangar repair if both are down.
+  - Any new unique system (catapults, arresting gear, well decks, submarine masts) MUST be wired to a real gameplay check and verified in self-tests.

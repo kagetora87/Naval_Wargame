@@ -185,6 +185,7 @@ public partial class NulkaLauncher : Node, IDefence
     {
         float dt = (float)delta;
         if (dt <= 0f || Ship == null || !IsInstanceValid(Ship) || Ship.Sunk) return;
+        if (!Ships.Hulls.ShipSystemEffects.IsWeaponSystemUp(Ship, Name)) return;
         Now += dt;
 
         // 1. Automatic threat response via ThreatPicture (respecting {X}Q IWC NFU designation & UnitDoctrine)

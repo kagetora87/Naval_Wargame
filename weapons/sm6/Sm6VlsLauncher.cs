@@ -213,6 +213,7 @@ public partial class Sm6VlsLauncher : Node, IDefence
     {
         if (Ship == null || Ship.Sunk || Ready <= 0 || t == null || !t.Alive) return false;
         if (TargetMode == Sm6TargetMode.HoldFire) return false;
+        if (!Ships.Hulls.ShipSystemEffects.IsWeaponSystemUp(Ship, CellPrefix) || !Ships.Hulls.ShipSystemEffects.IsWeaponSystemUp(Ship, Name)) return false;
         bool asbm = IsAsbmTrack(t);
         if (asbm && Settings.PkAsbm <= 0.01f) return false; // Non-BMD SAMs (ESSM, SM-2MR, HHQ-16B) cannot intercept plunging ASBMs
         if (TargetMode == Sm6TargetMode.AscmOnly && asbm) return false;

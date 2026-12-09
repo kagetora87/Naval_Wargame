@@ -582,6 +582,20 @@ public partial class Helicopter : Node3D
     public bool OrderRollOutAndPrep()
     {
         if (State != HeloState.InHangar) return false;
+        if (HostShip != null && IsInstanceValid(HostShip))
+        {
+            if (!Ships.Hulls.ShipSystemEffects.IsFlightDeckUp(HostShip))
+            {
+                LastAlert = "FLIGHT DECK DAMAGED — CANNOT ROLL OUT.";
+                return false;
+            }
+            string baySide = _hangarLocal.X <= 0f ? "P" : "S";
+            if (!Ships.Hulls.ShipSystemEffects.IsHangarUp(HostShip, baySide))
+            {
+                LastAlert = $"HANGAR BAY {baySide} DESTROYED — AIRCRAFT TRAPPED.";
+                return false;
+            }
+        }
         State = HeloState.RollingOut;
         _stateTimer = 0f;
         SetHangarDoor(1f);
@@ -596,6 +610,11 @@ public partial class Helicopter : Node3D
         if (State is not (HeloState.OnDeckReady or HeloState.OnDeckHot)) return false;
         if (HostShip != null && IsInstanceValid(HostShip))
         {
+            if (!Ships.Hulls.ShipSystemEffects.IsFlightDeckUp(HostShip))
+            {
+                LastAlert = "FLIGHT DECK DAMAGED — LAUNCHES LOCKED OUT.";
+                return false;
+            }
             var launchWind = FlightDeckWind.Evaluate(HostShip, Settings);
             bool highAlr = Weapons.Doctrine.WarfareCommanderState.ForSide(HostShip.Side).AcceptableRiskOverride;
             if (launchWind.IsExtremelyDangerous && !highAlr)

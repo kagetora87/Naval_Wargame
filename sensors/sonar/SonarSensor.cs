@@ -59,6 +59,7 @@ public partial class SonarSensor : Node
         {
             if (!ActiveEnabled || !Settings.HasActive) return false;
             if (OwnerShip == null || !IsInstanceValid(OwnerShip) || OwnerShip.Sunk) return false;
+            if (!Ships.Hulls.ShipSystemEffects.IsSonarUp(OwnerShip)) return false;
             var emcon = EmconController.Resolve(OwnerShip);
             return emcon == null || emcon.AllowsActiveSonar();
         }
@@ -127,6 +128,7 @@ public partial class SonarSensor : Node
     {
         s ??= Settings;
         if (OwnerShip == null || !IsInstanceValid(OwnerShip) || OwnerShip.Sunk) return;
+        if (!Ships.Hulls.ShipSystemEffects.IsSonarUp(OwnerShip)) return;
         bool activeNow = ActiveWorking;
         if (!PassiveEnabled && !activeNow) return;
         var rules = SonarRules.Load();
