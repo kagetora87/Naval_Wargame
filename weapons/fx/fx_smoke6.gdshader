@@ -11,7 +11,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled;
 uniform sampler2D map_a : filter_linear_mipmap, repeat_disable;
 uniform sampler2D map_b : filter_linear_mipmap, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
-uniform float play_hold = 1.0;        // >1 holds the early (fast-changing) frames longer
+uniform float play_hold = 0.5;      // <1 runs the early frames fast: the sim's fire stage spans ~0.5 s, not a fifth of a 20 s puff life (b25: charred crust at 2 s)
 uniform float light_gain = 1.1;       // the baked maps top out near 1; real sunlight on smoke reads brighter
 uniform float ambient_lift = 0.45;    // sky light: the average of the six maps, so shadowed lobes are not black
 uniform vec3 emission_color : source_color = vec3(1.0, 0.45, 0.12);
