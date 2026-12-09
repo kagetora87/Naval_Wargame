@@ -172,6 +172,8 @@ public partial class Explosion : Node3D
     {
         if (Profile) { _prof = System.Diagnostics.Stopwatch.StartNew(); _profLog = ""; }
         int emit0 = Fx.Fx.MadeCount;
+        // the hole is cut a few frames later (Stagger): keep its point and normal on the moving hull
+        Transform3D? entryMesh0 = _entry.Ok && IsInstanceValid(_entry.Mesh) ? _entry.Mesh.GlobalTransform : null;
         float z = Size;
         float zt = Mathf.Lerp(1f, z, 0.6f);
         int Cnt(int n) => Mathf.Max(2, Mathf.RoundToInt(n * Mathf.Pow(z, 0.8f)));
@@ -292,6 +294,12 @@ public partial class Explosion : Node3D
         Mark("fragments+plates");
         if (!await NextFrame()) return;
         if (TargetShip != null && !IsInstanceValid(TargetShip)) TargetShip = null;
+        if (entryMesh0 is Transform3D m0 && IsInstanceValid(_entry.Mesh))
+        {
+            Transform3D carry = _entry.Mesh.GlobalTransform * m0.AffineInverse();
+            _entry.Point = carry * _entry.Point;
+            _entry.Normal = (carry.Basis * _entry.Normal).Normalized();
+        }
         // fire that keeps burning on the target, feeding the column
         if (Secondary || Skip.Contains("hole")) { }
         else if (TargetShip != null && _entry.Ok)
