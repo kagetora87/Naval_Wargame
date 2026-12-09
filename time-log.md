@@ -302,3 +302,10 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Six-way smoke rounds b25-b31: framing, fire timing, card size, early orange, card-edge rings | 120 |
 | 2026-12-09 | Bigger explosions (blast tiers, underwater, splashes) | Repeat-blast hitch: probe, bisect, staggered burst (b32-b37) | 95 |
 | 2026-12-09 | Bigger explosions (blast tiers, underwater, splashes) | Smoke hybrid (old detail + six-way light) and debris flicker fix (b37-b41) | 50 |
+| 2026-12-09 | Show keel-break from underwater blast | Read code, Fable spec, build r1 (per-mesh skinning, motion, water, settings, torpedo/mine hooks, test mode) | 15 |
+| 2026-12-09 | Show keel-break from underwater blast | PC round k1 (captures 1.5 min; ~8 min waiting for Allow) | 10 |
+| 2026-12-09 | Show keel-break from underwater blast | Critic round 1 (Fable) + fixes r2 (station bones, prewarm, tears, spray, boil, plume) | 15 |
+| 2026-12-09 | Show keel-break from underwater blast | PC round k2 (run 2 min; ~65 min waiting for Allow) | 3 |
+| 2026-12-09 | Show keel-break from underwater blast | Critic round 2 (Fable) + fixes r3, KEEL_FPS mode | 12 |
+| 2026-12-09 | Show keel-break from underwater blast | PC round k3 (captures + FPS, 3 runs 2.2 min) | 5 |
+| 2026-12-09 | Show keel-break from underwater blast | Workflow write-up, time log, report page | 12 |
