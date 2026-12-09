@@ -345,6 +345,7 @@ public partial class ImpactHole : Node3D
         var pts = new Vector3?[nx + 1, ny + 1];
         float reach = R * 2f + 1.5f;
         var budget = System.Diagnostics.Stopwatch.StartNew();
+        var whole = System.Diagnostics.Stopwatch.StartNew();
         for (int j = 0; j <= ny; j++)
         {
             for (int i = 0; i <= nx; i++)
@@ -354,6 +355,7 @@ public partial class ImpactHole : Node3D
             }
             if (budget.Elapsed.TotalMilliseconds > 3.0)
             {
+                NavalWargame.Weapons.Fx.FrameProbe.Note("scorch rays", budget.Elapsed.TotalMilliseconds);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 if (!IsInstanceValid(this) || !IsInsideTree()) return null;
                 budget.Restart();
@@ -394,7 +396,9 @@ public partial class ImpactHole : Node3D
                 V(i, j); V(i, j + 1); V(i + 1, j + 1);
             }
         st.GenerateNormals();
-        return st.Commit();
+        var mesh = st.Commit();
+        NavalWargame.Weapons.Fx.FrameProbe.Note("scorch mesh", budget.Elapsed.TotalMilliseconds);
+        return mesh;
     }
 
     private ArrayMesh CutterMesh()

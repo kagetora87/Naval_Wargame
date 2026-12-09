@@ -201,14 +201,17 @@ public partial class OceanTest
                     double ms = (now - last) / 1000.0;
                     worst = Math.Max(worst, ms);
                     // where a stall sits: its frame after the window start, and the main-thread process time of that frame
+                    string probe = NavalWargame.Weapons.Fx.FrameProbe.Take();
                     if (ms > 60.0) GD.Print($"blast-spike {label} frame {n} at {(now - t0u) / 1000.0:0} ms: {ms:0.0} ms, process {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms, " +
-                        $"objects {Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame)}, draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}");
+                        $"physics {Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:0.0} ms, " +
+                        $"objects {Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame)}, draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, {probe}");
                     last = now;
                     cpu += Performance.GetMonitor(Performance.Monitor.TimeProcess); n++;
                 }
                 double frame = (Time.GetTicksUsec() - t0u) / 1000.0 / Math.Max(1UL, (ulong)Engine.GetFramesDrawn() - f0);
                 return $"{label} {frame:0.00} ms (worst {worst:0.0}, cpu {cpu / Math.Max(n, 1) * 1000:0.00})";
             }
+            NavalWargame.Weapons.Fx.FrameProbe.On = true;
             string before = await Window("before", 3f);
             // the C# cost of spawning each part (the stall might be on the main thread before anything draws)
             var sw = System.Diagnostics.Stopwatch.StartNew();
