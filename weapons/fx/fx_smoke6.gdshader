@@ -73,11 +73,14 @@ void fragment() {
 	// soft card border applied before the edge remap, or the remap lifts it back to a straight cut (b28: angular
 	// straight-edged puffs at 7 s)
 	// round, not square: a square fade drew soft diamonds and boxes once the puff filled the card (b29 at 7 s / RTS)
-	float border = 1.0 - smoothstep(0.72, 1.0, length(UV * 2.0 - 1.0));
-	float body = smoothstep(0.02, 0.45, a.a * border);
+	float border = 1.0 - smoothstep(0.55, 1.0, length(UV * 2.0 - 1.0));
+	float ab = a.a * border;
+	float body = smoothstep(0.02, 0.45, ab);
 	// ...but its light stays what the sim gave it. The thin edges are lit from every side (b22 maps: ~0.82 at alpha
 	// 0.2-0.5 vs ~0.6 in the body), and made opaque at full brightness they drew cream rims round every puff.
-	float edge = clamp(a.a / max(body, 0.001), 0.0, 1.0);
+	// ab, not a.a: with the raw alpha the edge term hit 1.0 where the border faded the body, a lighter ring
+	// round every card (b30: visible round outlines at 7 s and RTS)
+	float edge = clamp(ab / max(body, 0.001), 0.0, 1.0);
 	ALBEDO = COLOR.rgb * vec3(0.76, 0.8, 0.86) * edge;   // cooler soot: under the warm sun alone it read muddy brown (b20/b21)
 	ROUGHNESS = 1.0;
 	NORMAL = vec3(0.0, 0.0, 1.0);   // faces the camera: sky light arrives evenly; the maps do the shaping
