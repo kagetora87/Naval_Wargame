@@ -70,7 +70,11 @@ void fragment() {
 	v_pos = v_mirror > 0.5 ? vec3(b.r, a.g, a.b) : a.rgb;
 	v_neg = v_mirror > 0.5 ? vec3(a.r, b.g, b.b) : b.rgb;
 	// crisper, fuller edges: thin smoke is drawn more opaque than the sim says (b18 critic: hairy fur-ball edges)...
-	float body = smoothstep(0.02, 0.45, a.a);
+	// soft card border applied before the edge remap, or the remap lifts it back to a straight cut (b28: angular
+	// straight-edged puffs at 7 s)
+	vec2 bd = min(UV, 1.0 - UV);
+	float border = smoothstep(0.0, 0.2, min(bd.x, bd.y));
+	float body = smoothstep(0.02, 0.45, a.a * border);
 	// ...but its light stays what the sim gave it. The thin edges are lit from every side (b22 maps: ~0.82 at alpha
 	// 0.2-0.5 vs ~0.6 in the body), and made opaque at full brightness they drew cream rims round every puff.
 	float edge = clamp(a.a / max(body, 0.001), 0.0, 1.0);
@@ -89,7 +93,7 @@ void fragment() {
 	// plus the old smoke's ember glow through the thick middle of each puff, so the young column still reads as
 	// fire-lit for its first seconds (b27: without it the 1-2 s fireball went plain black; the old smoke has this
 	// term, and on such dark smoke even a little emission sets the colour)
-	EMISSION += emission_color * emission * exp(-v_age / max(emission_decay, 0.01)) * smoothstep(0.35, 0.95, a.a) * emission_core;
+	EMISSION += emission_color * emission * exp(-v_age / max(emission_decay, 0.01)) * smoothstep(0.1, 0.7, a.a) * emission_core;   // reaching out to the edges: from 0.35 the rims stayed dark outlines (b28)
 	float scene_depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 sv = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene_depth, 1.0);
 	sv.xyz /= sv.w;
@@ -99,10 +103,7 @@ void fragment() {
 	// crisper billow edges: the sim's soft density falloff read as fur balls (b18 critic)
 	// the simulated smoke thins as it spreads (late frames); keep the column dense as the old smoke is (b21 T7 see-through)
 	float late = mix(1.0, 1.3, smoothstep(0.3, 0.8, t));
-	// soft card border: any smoke reaching the frame edge fades out instead of cutting a straight line (b24)
-	vec2 bd = min(UV, 1.0 - UV);
-	float border = smoothstep(0.0, 0.1, min(bd.x, bd.y));
-	ALPHA = clamp(body * COLOR.a * density * far_k * late, 0.0, 1.0) * soft * near * border;
+	ALPHA = clamp(body * COLOR.a * density * far_k * late, 0.0, 1.0) * soft * near;
 }
 
 void light() {
