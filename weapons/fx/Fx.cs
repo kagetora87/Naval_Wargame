@@ -122,6 +122,9 @@ public static partial class Fx
     private static Texture2D _six_a, _six_b;
     private static bool UseSixWay(Spec s) => s.SixWay && SixWayOn && s.Draw == Draw.Smoke;
 
+    /// <summary>Emitters built so far (profiling).</summary>
+    public static int MadeCount;
+
     public static readonly bool DebugTint = (System.Environment.GetEnvironmentVariable("FX_DEBUG_TINT") ?? "") != "";
     public static readonly bool TintPerEmitter = System.Environment.GetEnvironmentVariable("FX_DEBUG_TINT") == "2";
     private static int _tintN;
@@ -129,6 +132,7 @@ public static partial class Fx
 
     public static Emitter Make(Spec s, string name = "Fx")
     {
+        MadeCount++;
         var proc = new ShaderMaterial { Shader = ProcShader };
         proc.SetShaderParameter("emit_box", s.EmitBox);
         proc.SetShaderParameter("emit_sphere", s.EmitSphere);
@@ -149,9 +153,10 @@ public static partial class Fx
         proc.SetShaderParameter("turb", s.Turb);
         proc.SetShaderParameter("turb_scale", s.TurbScale);
         proc.SetShaderParameter("entrain", s.Entrain);
-        // the simulated puff grows inside its frame (about 0.25 -> 1 of the card), so the card starts near full size
-        proc.SetShaderParameter("size_start", UseSixWay(s) ? s.SizeEnd * 1.15f : s.SizeStart);
-        proc.SetShaderParameter("size_end", UseSixWay(s) ? s.SizeEnd * 1.35f : s.SizeEnd);
+        // the simulated puff grows inside its frame (about 0.4 -> 0.8 of the card), so the card starts near full size;
+        // b16 at 1.15/1.35 drew it ~1.7x the old smoke
+        proc.SetShaderParameter("size_start", UseSixWay(s) ? s.SizeEnd * 0.75f : s.SizeStart);
+        proc.SetShaderParameter("size_end", UseSixWay(s) ? s.SizeEnd * 0.95f : s.SizeEnd);
         proc.SetShaderParameter("size_rand", s.SizeRand);
         proc.SetShaderParameter("growth_pow", s.GrowthPow);
         proc.SetShaderParameter("fade_in", s.FadeIn);

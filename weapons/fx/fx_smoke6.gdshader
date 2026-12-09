@@ -11,7 +11,7 @@ uniform sampler2D map_a : filter_linear_mipmap, repeat_disable;
 uniform sampler2D map_b : filter_linear_mipmap, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float play_hold = 1.0;        // >1 holds the early (fast-changing) frames longer
-uniform float light_gain = 1.6;       // the baked maps top out near 1; real sunlight on smoke reads brighter
+uniform float light_gain = 1.1;       // the baked maps top out near 1; real sunlight on smoke reads brighter
 uniform float ambient_lift = 0.35;    // sky light: the average of the six maps, so shadowed lobes are not black
 uniform vec3 emission_color : source_color = vec3(1.0, 0.45, 0.12);
 uniform float emission = 0.0;         // flame glow at birth
@@ -59,14 +59,14 @@ void fragment() {
 	vec4 b = mix(texture(map_b, u0), texture(map_b, u1), w);
 	v_pos = a.rgb;
 	v_neg = b.rgb;
-	ALBEDO = COLOR.rgb;
+	ALBEDO = COLOR.rgb * 0.8;   // same overall tone as the old atlas smoke (its crease shade averaged ~0.8)
 	ROUGHNESS = 1.0;
 	NORMAL = vec3(0.0, 0.0, 1.0);   // faces the camera: sky light arrives evenly; the maps do the shaping
 	// sky/ambient: Godot adds ambient * ALBEDO; scale it by how much light the puff lets in on average
 	AO = clamp(ambient_lift * (a.r + a.g + a.b + b.r + b.g + b.b) / 3.0 + 0.15, 0.0, 1.0);
 	AO_LIGHT_AFFECT = 0.0;
 	float e = emission * exp(-v_age / max(emission_decay, 0.01)) * b.a;
-	EMISSION = emission_color * e * 2.0 * b.a * b.a;   // only the hot cores glow hard (b15: whole puff went salmon)
+	EMISSION = emission_color * e * 1.2 * b.a * b.a * b.a;   // only the hot cores glow (b15/b16: whole puffs went flat orange)
 	float scene_depth = texture(depth_tex, SCREEN_UV).r;
 	vec4 sv = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene_depth, 1.0);
 	sv.xyz /= sv.w;

@@ -150,6 +150,8 @@ public partial class OceanTest
             // which part of the worst-case scene stalls ~0.4 s after it starts (b15: a 150-290 ms frame, main thread only
             // ~22 ms): each part alone, twice, 8 s apart, every frame over 50 ms logged against the time since its spawn
             _rig.SetView(c + side * 150f, YawTo(side + f * 0.3f), 650f, -35f);
+            Rid vp = GetViewport().GetViewportRid();
+            RenderingServer.ViewportSetMeasureRenderTime(vp, true);
             await WaitSeconds(3f);
             var parts = new (string name, Action go)[]
             {
@@ -172,7 +174,8 @@ public partial class OceanTest
                         ulong now = Time.GetTicksUsec();
                         double ms = (now - last) / 1000.0;
                         worst = Math.Max(worst, ms); n++;
-                        if (ms > 50.0) spikes += $" [{(now - t0u) / 1000.0:0} ms: {ms:0}]";
+                        // with the render thread's view of the same frame: viewport cpu/gpu time and frame setup cpu
+                        if (ms > 50.0) spikes += $" [{(now - t0u) / 1000.0:0} ms: {ms:0}, vp cpu {RenderingServer.ViewportGetMeasuredRenderTimeCpu(vp):0.0} gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(vp):0.0} setup {RenderingServer.GetFrameSetupTimeCpu():0.0}, process {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0}]";
                         last = now;
                     }
                     GD.Print($"blast-stall {name} #{round}: spawn {spawn:0.0} ms, worst {worst:0.0} ms over {n} frames, spikes:{(spikes == "" ? " none" : spikes)}");

@@ -139,8 +139,21 @@ public partial class Explosion : Node3D
         ShipBurst();
     }
 
+    private static readonly bool Profile = System.Environment.GetEnvironmentVariable("FX_PROFILE") == "1";
+    private System.Diagnostics.Stopwatch _prof;
+    private string _profLog = "";
+    /// <summary>FX_PROFILE=1: main-thread time of each step of the burst (the Massive stall hunt, b16).</summary>
+    private void Mark(string step)
+    {
+        if (!Profile) return;
+        _profLog += $" {step} {_prof.Elapsed.TotalMilliseconds:0.0}";
+        _prof.Restart();
+    }
+
     private void ShipBurst()
     {
+        if (Profile) { _prof = System.Diagnostics.Stopwatch.StartNew(); _profLog = ""; }
+        int emit0 = Fx.Fx.MadeCount;
         float z = Size;
         float zt = Mathf.Lerp(1f, z, 0.6f);
         int Cnt(int n) => Mathf.Max(2, Mathf.RoundToInt(n * Mathf.Pow(z, 0.8f)));
@@ -215,6 +228,7 @@ public partial class Explosion : Node3D
             Roundness = 0.2f, Translucency = 0.1f, Density = 1.3f, VisibleRadius = 260f, EmitTime = 0.35f * zt, SoftDistance = 3f * z, SixWay = Tier == ShipBlastTier.Massive,
         }, p + vent * 4f * z, up, "Billow");
 
+        Mark("fire+smoke");
         // shock ring on the water
         if (!Secondary)
         {
@@ -223,6 +237,7 @@ public partial class Explosion : Node3D
             ring.GlobalPosition = new Vector3(p.X, 0.3f, p.Z);
         }
 
+        Mark("ring");
         // burning fragments with smoke trails, and tumbling hull plates (some trailing too)
         var debris = GD.Load<PackedScene>("res://assets/effects/debris/debris.gltf");
         for (int i = 0, nf = Cnt(30); i < nf; i++)
@@ -251,6 +266,7 @@ public partial class Explosion : Node3D
             f.GlobalPosition = p + d * 2f * z;
         }
 
+        Mark("fragments+plates");
         // fire that keeps burning on the target, feeding the column
         if (Secondary) { }
         else if (TargetShip != null && _entry.Ok)
@@ -262,7 +278,10 @@ public partial class Explosion : Node3D
             fire.GlobalPosition = p + Vector3.Up * 0.5f;
             AddScorch(TargetShip, p, Dir);
         }
+        Mark("hole/fire");
         if (!Secondary) TierExtras(world, p, vent, back);
+        Mark("tier extras");
+        if (Profile) GD.Print($"fx-profile {Tier} frame {Engine.GetProcessFrames()}:{_profLog}, emitters made {Fx.Fx.MadeCount - emit0}");
         if (Tier != ShipBlastTier.Massive || Secondary) Fx.Fx.FreeAfter(this, 2f);
     }
 
