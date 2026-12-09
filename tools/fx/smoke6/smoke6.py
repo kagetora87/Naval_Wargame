@@ -70,7 +70,7 @@ if not args.fake:
     d.alpha = 0.6              # density buoyancy (sinks a little)
     d.beta = 1.6               # heat buoyancy (hot gas rises, rolls into a mushroom)
     d.vorticity = 0.6          # curls -> cauliflower lobes (b17 at 0.35: round soft balls, less detail than the old atlas)
-    d.use_dissolve_smoke = True
+    d.use_dissolve_smoke = False   # the game fades each puff; dissolving here emptied the last frames (b22: 1-3% cover)
     d.dissolve_speed = 110     # smoke lingers to the last frames (b15 faded out by frame ~45 of 64)
     d.use_dissolve_smoke_log = True
     d.burning_rate = 0.9
@@ -332,7 +332,9 @@ cy.samples, cy.use_denoising = 4, False
 g0 = DENS_GAIN.default_value
 cal = render_pass("a", cal_frames, 64)
 alpha = np.stack([c[..., 3] for c in cal])
-mask = alpha.max(0) > 0.02
+# frame the body, not the faintest wisps: b22 framed alpha > 0.02 at the pre-pass gain, the thin haze filled the
+# whole domain and the visible puff covered only 5-8% of each card (scattered dots at RTS height)
+mask = alpha.max(0) > 0.15
 ys, xs = np.nonzero(mask)
 if len(xs):
     s0 = cam_data.ortho_scale

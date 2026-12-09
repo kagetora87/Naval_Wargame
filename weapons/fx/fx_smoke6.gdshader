@@ -68,7 +68,12 @@ void fragment() {
 	// mirrored: what was lit from the right is now lit from the left
 	v_pos = v_mirror > 0.5 ? vec3(b.r, a.g, a.b) : a.rgb;
 	v_neg = v_mirror > 0.5 ? vec3(a.r, b.g, b.b) : b.rgb;
-	ALBEDO = COLOR.rgb * vec3(0.76, 0.8, 0.86);   // cool the soot a little: under the warm sun alone it read muddy brown (b20/b21)   // same overall tone as the old atlas smoke (its crease shade averaged ~0.8)
+	// crisper, fuller edges: thin smoke is drawn more opaque than the sim says (b18 critic: hairy fur-ball edges)...
+	float body = smoothstep(0.02, 0.45, a.a);
+	// ...but its light stays what the sim gave it. The thin edges are lit from every side (b22 maps: ~0.82 at alpha
+	// 0.2-0.5 vs ~0.6 in the body), and made opaque at full brightness they drew cream rims round every puff.
+	float edge = clamp(a.a / max(body, 0.001), 0.0, 1.0);
+	ALBEDO = COLOR.rgb * vec3(0.76, 0.8, 0.86) * edge;   // cooler soot: under the warm sun alone it read muddy brown (b20/b21)
 	ROUGHNESS = 1.0;
 	NORMAL = vec3(0.0, 0.0, 1.0);   // faces the camera: sky light arrives evenly; the maps do the shaping
 	// sky/ambient: Godot adds ambient * ALBEDO; scale it by how much light the puff lets in on average
@@ -87,9 +92,8 @@ void fragment() {
 	float near = smoothstep(near_fade * 0.5, near_fade * 2.0, -VERTEX.z);
 	float far_k = mix(1.0, far_boost, smoothstep(far_start, far_end, -VERTEX.z));
 	// crisper billow edges: the sim's soft density falloff read as fur balls (b18 critic)
-	float body = smoothstep(0.02, 0.45, a.a);   // fuller edges so neighbouring puffs join (b20: gaps)
 	// the simulated smoke thins as it spreads (late frames); keep the column dense as the old smoke is (b21 T7 see-through)
-	float late = mix(1.0, 1.7, smoothstep(0.3, 0.8, t));
+	float late = mix(1.0, 1.3, smoothstep(0.3, 0.8, t));
 	ALPHA = clamp(body * COLOR.a * density * far_k * late, 0.0, 1.0) * soft * near;
 }
 
