@@ -14,6 +14,8 @@ public partial class FxPrewarm : Node
     private static readonly bool Off = System.Environment.GetEnvironmentVariable("FX_PREWARM") == "0";
     private Node _warmed;
     private int _wait;
+    /// <summary>Fragment emitters made ready at load: one Massive blast plus its cook-offs, with room for a second.</summary>
+    private const int PoolTrails = 48, PoolGlows = 96;
 
     public override void _Ready() => ProcessMode = ProcessModeEnum.Always;
 
@@ -60,6 +62,23 @@ public partial class FxPrewarm : Node
         Damage.HoleTex.Cavity("Light", 0)?.QueueFree();
         GD.Load<PackedScene>("res://assets/effects/debris/debris.gltf");
         GD.Print($"fx-prewarm holes {sw.Elapsed.TotalMilliseconds:0.0} ms (main thread)");
+        // fragment trail and glow emitters, built and run once now, then parked in the pool: a Massive blast takes 28
+        // trails and 54 glows at once, and building them at the hit cost most of its 100-165 ms frame (b34)
+        sw.Restart();
+        var parked = new System.Collections.Generic.List<Fx.Emitter>();
+        for (int i = 0; i < PoolTrails + PoolGlows; i++)
+        {
+            Fx.Spec s = i < PoolTrails ? Fragment.TrailSpec(320, 0.5f, 1f, true) : Fragment.GlowSpec(1f);
+            s.Opacity = 0.004f; s.Emission = 0f; s.Intensity = 0.01f;
+            var e = Fx.Rent(s, i < PoolTrails ? "FragTrail" : "FragGlow");
+            world.AddChild(e);
+            e.GlobalPosition = at;
+            e.Emitting = true;
+            parked.Add(e);
+        }
+        var t = world.GetTree().CreateTimer(0.3f, false, true);
+        t.Timeout += () => { foreach (var e in parked) Fx.Return(e); };
+        GD.Print($"fx-prewarm pool {PoolTrails} trails + {PoolGlows} glows {sw.Elapsed.TotalMilliseconds:0.0} ms (main thread)");
         Fx.Light(world, at, new Color(1f, 0.8f, 0.6f), 1f, 0.001f, 0.05f, 0.2f);
     }
 }
