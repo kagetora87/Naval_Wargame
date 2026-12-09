@@ -109,7 +109,7 @@ public static class BlastFx
             Amount = nCrown, LifeMin = life * 0.85f, LifeMax = life, EmitBox = new Vector3(w * 0.25f, 0, 0), Direction = Vector3.Up, Spread = 9f,
             SpeedMin = v0 * 0.82f, SpeedMax = v0 * 1.05f, Tau = tau, Gravity = new Vector3(0, -g, 0), SizeStart = js, SizeEnd = js * 1.4f, SizeRand = 0.35f,
             GrowthPow = 1f, FadeIn = 0.02f, FadeOut = 0.45f, Opacity = 0.95f * opacity, ColorStart = new Color(0.97f, 0.98f, 0.99f), ColorEnd = new Color(0.93f, 0.95f, 0.97f),
-            AlignVelocity = true, Stretch = 5f * js / v0, Draw = F.Draw.Water, WaterFrames = F.WaterFrames.Jet, Erode = 0.85f, Edge = 0.16f, Solid = 0.85f,
+            AlignVelocity = true, Stretch = 5f * js / v0, Draw = F.Draw.Water, WaterFrames = F.WaterFrames.Jet, Erode = 0.9f, Edge = 0.22f, Solid = 0.45f,
             Roundness = 0.35f, Translucency = 0.7f, SoftDistance = 0.8f, MinAngle = minAng, Spin = 0f,
             FloorY = -0.4f, VisibleRadius = h * 2f + 30f, EmitTime = 0.04f + 0.003f * h, FixedFps = 60,
         }, at, b, "WaterCrown");
@@ -122,7 +122,7 @@ public static class BlastFx
                 Direction = Vector3.Up, Spread = 48f, SpeedMin = v0 * 0.45f, SpeedMax = v0 * 0.65f, Tau = tau * 1.4f, Gravity = new Vector3(0, -g, 0),
                 SizeStart = js * 0.6f, SizeEnd = js * 0.8f, GrowthPow = 1f, FadeIn = 0.02f, FadeOut = 0.25f, Opacity = 0.8f * opacity,
                 ColorStart = new Color(0.96f, 0.97f, 0.98f), ColorEnd = new Color(0.93f, 0.95f, 0.97f), AlignVelocity = true, Stretch = 4f * js * 0.6f / v0,
-                Draw = F.Draw.Water, WaterFrames = F.WaterFrames.Jet, Erode = 0.75f, Edge = 0.15f, Solid = 0.8f, Roundness = 0.3f, Translucency = 0.7f,
+                Draw = F.Draw.Water, WaterFrames = F.WaterFrames.Jet, Erode = 0.85f, Edge = 0.22f, Solid = 0.4f, Roundness = 0.3f, Translucency = 0.75f,
                 SoftDistance = 0.5f, MinAngle = minAng, Spin = 0f, FloorY = -0.3f, VisibleRadius = h * 2f + 30f, EmitTime = 0.05f, FixedFps = 60,
             }, at, b, "WaterSideJets");
         }
@@ -153,7 +153,7 @@ public static class BlastFx
         }
         if (foam) SeaFoam(world, at, h);
         // a bright low spray skirt at the foot (ref3): white water churned up round the base of the column
-        if (h >= 8f) Billow(world, at, h * 0.18f, w * 1.1f, default, 0.75f, Mathf.Clamp(Mathf.RoundToInt(3 + h * 0.12f), 3, 8), 1.6f + 0.05f * h);
+        if (h >= 8f) Billow(world, at, h * 0.15f, w * 1.0f, default, 0.7f, Mathf.Clamp(Mathf.RoundToInt(3 + h * 0.12f), 3, 8), 1.1f + 0.03f * h, g: 9.8f);
     }
 
     /// <summary>Foam ring and patch for a column of height h.</summary>
@@ -201,10 +201,10 @@ public static class BlastFx
     /// filling a plume of apex h and width w, thrown up with the jet, then hanging and sinking slowly (spray is light)
     /// while it swells. The streaked jets and droplets of <see cref="Column"/> give it its hard edges and fall.
     /// </summary>
-    public static void Billow(Node world, Vector3 at, float h, float w, Vector3 lean = default, float opacity = 0.9f, int count = -1, float life = -1f)
+    public static void Billow(Node world, Vector3 at, float h, float w, Vector3 lean = default, float opacity = 0.9f, int count = -1, float life = -1f,
+        float g = 3.5f)
     {
         float tau = 0.7f + 0.02f * h;
-        const float g = 3.5f;
         float v0 = V0ForApex(h, tau, g);
         int n = count > 0 ? count : Mathf.Clamp(Mathf.RoundToInt(6 + h * 0.22f), 6, 30);
         float lf = life > 0f ? life : 4f + h * 0.05f;
@@ -301,7 +301,7 @@ public static class BlastFx
             F.After(world, delay, () =>
             {
                 Column(world, s + off, hj, wj, lean, foam: false, mist: false, crown: crown, opacity: 0.85f);
-                Billow(world, s + off, hj * 0.92f, wj * 1.5f, lean);
+                Billow(world, s + off, hj * 0.6f, wj * 1.1f, lean, 0.8f, -1, 3.2f + hj * 0.02f, g: 7f);
             });
         }
 
@@ -310,13 +310,13 @@ public static class BlastFx
         float bodyH = H * (kind == UnderwaterBlastKind.Deep ? 0.6f : 0.45f);
         F.After(world, plumeDelay + 0.1f, () =>
         {
-            Billow(world, s, bodyH, bodyW * 0.45f, default, 0.9f, Mathf.Clamp(Mathf.RoundToInt(bodyW * 0.3f), 6, 34), 8f + 6f * scale);
+            Billow(world, s, bodyH * 0.7f, bodyW * 0.4f, default, 0.85f, Mathf.Clamp(Mathf.RoundToInt(bodyW * 0.25f), 6, 28), 4.5f + 2f * scale, g: 6f);
             F.Burst(world, new F.Spec
             {
-                Amount = Mathf.Clamp(Mathf.RoundToInt(bodyW * 0.25f), 5, 28), LifeMin = 9f + 4f * scale, LifeMax = 12f + 6f * scale, EmitBox = new Vector3(bodyW * 0.45f, 0, 0),
+                Amount = Mathf.Clamp(Mathf.RoundToInt(bodyW * 0.2f), 5, 22), LifeMin = 5f + 2f * scale, LifeMax = 7f + 3f * scale, EmitBox = new Vector3(bodyW * 0.45f, 0, 0),
                 Direction = Vector3.Up, Spread = 40f, SpeedMin = bodyH * 0.2f, SpeedMax = bodyH * 0.5f, Tau = 1.2f, Gravity = new Vector3(0, -1.5f, 0),
                 Wind = F.WindVelocity(0.5f), Swirl = 1f, SizeStart = bodyW * 0.35f, SizeEnd = bodyW * 0.6f, SizeRand = 0.3f, GrowthPow = 1.5f, FadeIn = 0.1f,
-                FadeOut = 0.5f, Opacity = 0.6f, ColorStart = new Color(0.93f, 0.95f, 0.96f), ColorEnd = new Color(0.88f, 0.91f, 0.93f), Roundness = 0.5f,
+                FadeOut = 0.55f, Opacity = 0.45f, ColorStart = new Color(0.93f, 0.95f, 0.96f), ColorEnd = new Color(0.88f, 0.91f, 0.93f), Roundness = 0.5f,
                 Translucency = 0.6f, Density = 1f, SoftDistance = 4f, MinAngle = 0.002f, Spin = 0.1f, VisibleRadius = H * 2f + 80f, EmitTime = 0.5f, FixedFps = 30,
             }, s + Vector3.Up * 4f, default, "SprayBody");
         });

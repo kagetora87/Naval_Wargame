@@ -182,7 +182,7 @@ public partial class Explosion : Node3D
         F.Burst(world, new F.Spec
         {
             Amount = Cnt(130), LifeMin = 0.4f, LifeMax = 1.3f * zt, EmitBox = new Vector3(1.5f * z, 0, 0), Direction = Vector3.Up, Spread = 80f,
-            SpeedMin = 40f * Mathf.Sqrt(z), SpeedMax = 120f * Mathf.Sqrt(z), Tau = 1.2f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.12f, SizeEnd = 0.07f,
+            SpeedMin = 40f * Mathf.Sqrt(Mathf.Min(z, 1f)), SpeedMax = 120f * Mathf.Sqrt(Mathf.Min(z, 1f)), Tau = 1.2f, Gravity = new Vector3(0, -9.8f, 0), SizeStart = 0.12f, SizeEnd = 0.07f,
             AlignVelocity = true, Stretch = 0.008f, Draw = F.Draw.Spark, Intensity = 10f, CoolTime = 1.1f, MinAngle = 0.0009f,
             VisibleRadius = 160f, EmitTime = 0.05f, FloorY = -0.5f, FixedFps = 60,
         }, p + vent * z, up, "Sparks");

@@ -241,6 +241,10 @@ public static partial class Fx
     public static Emitter Burst(Node parent, Spec s, Vector3 at, Basis basis = default, string name = "Burst")
     {
         s.OneShot = true;
+        // Godot only steps GPU particles whose visibility box is on screen: a burst that went off out of view sat frozen
+        // at its first frame and played from the start (or a fresh fireball with no smoke) whenever the camera turned to
+        // it. Bursts are short-lived, so they always process.
+        s.AlwaysProcess = true;
         float emit = s.EmitTime >= 0f ? s.EmitTime : Mathf.Min(0.1f * s.LifeMax, 0.25f);
         s.Explosiveness = Mathf.Clamp(1f - emit / Mathf.Max(s.LifeMax, 0.01f), 0f, 1f);
         var e = Make(s, name);

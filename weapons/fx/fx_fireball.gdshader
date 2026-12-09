@@ -14,8 +14,9 @@ uniform float soft_distance = 3.0;
 uniform float min_angle = 0.003;
 // young puffs burn hotter toward their middle (white-yellow core grading to orange lobes, as in a real fireball);
 // the cooled, crusted end of the flipbook fades out into the smoke instead of hanging as a dark cracked ball
-uniform float core_boost = 0.45;      // extra temperature at the sprite centre at birth
-uniform float core_time = 0.45;       // fraction of life over which that boost dies away
+uniform float core_boost = 0.85;      // extra temperature at the sprite centre at birth
+uniform float core_time = 0.55;       // fraction of life over which that boost dies away
+uniform float flame_hold = 1.5;       // >1 holds the hot early flipbook frames longer (the 64 frames cool fast)
 uniform float cool_fade = 0.45;       // last fraction of life over which the puff fades out
 
 varying float v_age;
@@ -56,7 +57,7 @@ vec3 blackbody(float t) {
 
 void fragment() {
 	float x = clamp(v_age / max(v_life, 0.01), 0.0, 1.0);
-	float fk = x * 63.0;
+	float fk = pow(x, flame_hold) * 63.0;
 	float k0 = floor(fk);
 	vec4 a = frame(k0, UV);
 	vec4 b = frame(min(k0 + 1.0, 63.0), UV);
@@ -70,7 +71,9 @@ void fragment() {
 	float centre = clamp(1.0 - length(c) * 1.15, 0.0, 1.0);
 	float young = 1.0 - smoothstep(0.0, core_time, x);
 	float t = clamp(tex.r + heat_bias + v_var * 0.3 + core_boost * young * centre * smoothstep(0.02, 0.2, tex.a), 0.0, 1.0);
-	float hot = smoothstep(0.05, 0.4, t);
+	// cool parts are soot: below ~0.3 the flame dies to black with only thin glowing cracks, never a dull red blob
+	t *= smoothstep(0.18, 0.34, t);
+	float hot = smoothstep(0.2, 0.45, t);
 	ALBEDO = soot_color * COLOR.rgb * (1.0 - hot);
 	ROUGHNESS = 1.0;
 	// mid temperatures stay moderate (saturated orange), the hottest cores go far past the glow threshold
