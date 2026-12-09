@@ -1,0 +1,30 @@
+12:22.907  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_10.exr'
+12:23.782  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_11.exr'
+12:24.688  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_12.exr'
+12:25.547  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_13.exr'
+12:26.407  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_14.exr'
+12:27.360  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_15.exr'
+12:28.282  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_16.exr'
+[smoke6  747.5s] pass emit frame 16/32 (sim 42)
+12:29.266  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_17.exr'
+12:30.328  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_18.exr'
+12:31.360  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_19.exr'
+12:32.407  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_20.exr'
+12:33.453  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_21.exr'
+12:34.563  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_22.exr'
+12:35.657  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_23.exr'
+12:36.844  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_24.exr'
+[smoke6  756.1s] pass emit frame 24/32 (sim 69)
+12:38.063  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_25.exr'
+12:39.407  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_26.exr'
+12:40.844  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_27.exr'
+12:42.313  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_28.exr'
+12:43.844  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_29.exr'
+12:45.547  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_30.exr'
+12:47.328  render           | Saved: 'C:\Users\kaget\AppData\Local\Temp\smoke6\emit_31.exr'
+[smoke6  766.9s] lit max 0.543 emit max 0.637
+[smoke6  767.4s] wrote D:\Naval Wargame-deepseek\assets\effects\smoke6_a.png
+[smoke6  767.7s] wrote D:\Naval Wargame-deepseek\assets\effects\smoke6_b.png
+[smoke6  767.7s] done
+
+Blender quit
