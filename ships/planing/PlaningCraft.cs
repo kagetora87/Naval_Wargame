@@ -42,6 +42,9 @@ public partial class PlaningCraft : Ship
     public Transform3D VisualTransform => _visual.Transform;
     public Crew.CrewFigure RiderFigure { get; private set; }
 
+    // keep clear of ships by a few of their lengths, and of other small craft by a few boat lengths, not a fleet radius
+    protected override float AvoidanceRadiusFor(Orders.FormationRules fr, Ship other) =>
+        other is PlaningCraft ? Length * 3f : Mathf.Min(fr.AvoidanceRadius, Mathf.Max(other.Length * 1.5f, 40f));
     protected override float TrailSpacing => Mathf.Clamp(Length * 0.45f, 0.8f, 3f);
     protected override float TrailLifetime => P.SlickLifetime + 2f;
     protected override bool UsesShipSpray => false;

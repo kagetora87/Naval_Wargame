@@ -727,6 +727,10 @@ public partial class Ship : Node3D
         _smoothAvoidSpeedFactor = Mathf.Lerp(_smoothAvoidSpeedFactor, _cachedAvoidSpeedFactor, 1f - Mathf.Exp(-dt * rate));
     }
 
+    /// <summary>Clearance this hull keeps from another; small fast craft override it (a fleet-size radius made a
+    /// jet ski swarm yield to itself at a third of its speed).</summary>
+    protected virtual float AvoidanceRadiusFor(Orders.FormationRules fr, Ship other) => fr.AvoidanceRadius;
+
     private void EvaluateCollisionRisk(Orders.FormationRules fr, out float steerOffset, out float speedFactor)
     {
         steerOffset = 0f;
@@ -743,7 +747,7 @@ public partial class Ship : Node3D
             if (IsUnrepPairedWith(other)) continue;
             Vector3 relPos = (other.GlobalPosition with { Y = 0f }) - myPos;
             float dist = relPos.Length();
-            float safeR = Mathf.Max(fr.AvoidanceRadius, (Length + other.Length) * 1.15f);
+            float safeR = Mathf.Max(AvoidanceRadiusFor(fr, other), (Length + other.Length) * 1.15f);
             if (dist > safeR * 3.5f || dist < 1f) continue;
 
             // Check both current and intended paths so ships notice a nearby ship heading to its new station
