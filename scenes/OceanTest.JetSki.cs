@@ -214,7 +214,7 @@ public partial class OceanTest
         // spec checks: hump trim 8-12 deg at 10 kn, 2.5-3 at 58 kn; wake 2.2 deg at 58 kn, Kelvin when slow
         ok &= Mathf.Abs(s.TrimDeg(10f * PlaningSettings.Knot) - 10f) < 2f;
         ok &= Mathf.Abs(s.TrimDeg(58f * PlaningSettings.Knot) - 2.8f) < 0.5f;
-        ok &= Mathf.Abs(Mathf.RadToDeg(s.WakeHalfAngle(58f * PlaningSettings.Knot, 3.35f)) - 2.2f) < 0.4f;
+        ok &= Mathf.Abs(Mathf.RadToDeg(s.WakeHalfAngle(58f * PlaningSettings.Knot, 3.35f)) - 4.4f) < 0.6f;
         ok &= Mathf.Abs(Mathf.RadToDeg(s.WakeHalfAngle(3f * PlaningSettings.Knot, 3.35f)) - 19.47f) < 0.1f;
         if (mob != null)
         {

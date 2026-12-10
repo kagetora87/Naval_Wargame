@@ -86,9 +86,9 @@ public partial class WakeSystem
                 float growA = Mathf.SmoothStep(0f, 2f * L, dA), growB = Mathf.SmoothStep(0f, 2f * L, dB);
                 float hA = s.RidgeHeight * Mathf.Exp(-ageA / (s.RidgeLifetime * 0.4f)) * Mathf.SmoothStep(2f, 8f, knA) * growA;
                 float hB = s.RidgeHeight * Mathf.Exp(-ageB / (s.RidgeLifetime * 0.4f)) * Mathf.SmoothStep(2f, 8f, knB) * growB;
-                float fA = 1f * Mathf.Exp(-ageA / Mathf.Max(s.RidgeFoamTime, 0.1f)) * Mathf.SmoothStep(4f, 12f, knA) * growA;
-                float fB = 1f * Mathf.Exp(-ageB / Mathf.Max(s.RidgeFoamTime, 0.1f)) * Mathf.SmoothStep(4f, 12f, knB) * growB;
-                float rwA = 0.8f + 0.03f * dA, rwB = 0.8f + 0.03f * dB;
+                float fA = 0.7f * Mathf.Exp(-ageA / Mathf.Max(s.RidgeFoamTime, 0.1f)) * Mathf.SmoothStep(4f, 12f, knA) * growA;
+                float fB = 0.7f * Mathf.Exp(-ageB / Mathf.Max(s.RidgeFoamTime, 0.1f)) * Mathf.SmoothStep(4f, 12f, knB) * growB;
+                float rwA = 0.35f + 0.008f * dA, rwB = 0.35f + 0.008f * dB;   // thin lines, not bands
                 for (float sgn = -1f; sgn <= 1f; sgn += 2f)   // no array allocation per segment
                 {
                     float jA = 0.7f + 0.6f * Noise(a.D / 4.1f + sgn * 13f + seed), jB = 0.7f + 0.6f * Noise(b.D / 4.1f + sgn * 13f + seed);

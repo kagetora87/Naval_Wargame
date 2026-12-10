@@ -76,7 +76,7 @@ public partial class PlaningSettings : Resource
     [Export] public float SlickLifetime = 15f;
     /// <summary>Wake half-angle at high Froude numbers is this over Fr (rad); Kelvin's 19.5 deg below Fr 0.5. Published
     /// (Rabaud and Moisy 2013).</summary>
-    [Export] public float WakeAngleCoeff = 0.2f;
+    [Export] public float WakeAngleCoeff = 0.4f;   // ~1/(sqrt(2 pi) Fr), Rabaud & Moisy 2013: 4.4 deg at 58 kn
     /// <summary>Height of the two diverging wake ridges near the craft (m). Estimate.</summary>
     [Export] public float RidgeHeight = 0.2f;
     /// <summary>Seconds the ridges keep a thin foam edge. Estimate.</summary>
