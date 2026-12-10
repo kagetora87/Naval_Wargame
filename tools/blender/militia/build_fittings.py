@@ -8,7 +8,7 @@ import numpy as np
 import bpy
 from mathutils import Vector
 from mmlib import (Part, empty, ROOTNAME, hb_de, hull_hb, side_x, shell_z, deck_z, fcsle_z, keel_z, rail, fine, plate, sq,
-                   round_rect, rotm, cover, under, BLUE_TOP, WELL, BREAK_Y, Y_BOW, Y_STERN, transom_y)
+                   round_rect, rotm, cover, under, BLUE_TOP, WELL, BREAK_Y, Y_BOW, Y_STERN, transom_y, BW)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "mounts"))
 from mountlib import socket
 
@@ -137,7 +137,7 @@ AN.build(parent=ROOT)
 # ================================================================== tyre fenders on rope legs from the bulwark cap
 TY = Part("Tyres")
 RP = Part("Tyre_Ropes")
-PROF = [(0.32, -0.13), (0.5, -0.175), (0.6, -0.1), (0.6, 0.1), (0.5, 0.175), (0.32, 0.13), (0.3, 0.0)]
+PROF = [(0.32, -0.13), (0.45, -0.17), (0.55, -0.15), (0.6, -0.07), (0.6, 0.07), (0.55, 0.15), (0.45, 0.17), (0.32, 0.13), (0.3, 0.0)]
 for (y, z) in ((15.0, 0.9), (7.5, 0.9), (-4.6, 0.6), (-12.4, 0.7), (-19.8, 1.1)):   # Y from ref1 through the fitted camera (spec +3 m off)
     for s in (-1, 1):
         n = wall_n(y, z, s)
@@ -145,8 +145,8 @@ for (y, z) in ((15.0, 0.9), (7.5, 0.9), (-4.6, 0.6), (-12.4, 0.7), (-19.8, 1.1))
         rings = []
         for r, h in PROF + PROF[:1]:
             ring = []
-            for i in range(12):
-                t = 2 * math.pi * i / 12
+            for i in range(20):   # 20 around: 12 read faceted in close-ups (mm1)
+                t = 2 * math.pi * i / 20
                 ring.append(c + n * h + V((0, r * math.cos(t), r * math.sin(t))))
             rings.append(ring)
         TY.rings(rings, "M_Tyre", cap0=False, cap1=False, smooth=True)
@@ -411,11 +411,13 @@ RS.build(parent=nr, pivot=(0, -5.4, 13.2))
 # PRC flag on a gaff off the pole
 FL = Part("Flag")
 gp = V((0, -8.4, 17.6))
-FL.cyl(gp, gp + V((0, -1.0, 0.45)), 0.025, "M_Fit", seg=4)
+FG = Part("Flag_Gaff")     # own part: finish.py maps the flag UV over the part's bounds (gaff inside them hid the stars, mm1)
+FG.cyl(gp, gp + V((0, -1.0, 0.45)), 0.025, "M_Fit", seg=4)
+fine(FG.build(parent=ROOT))
 pts = []
 for k in range(7):
     t = k / 6
-    pts.append((0.06 * math.sin(t * 5.0), gp.y - 1.0 - 1.2 * t))
+    pts.append((0.11 * math.sin(t * 5.0) * t ** 0.5, gp.y - 1.0 - 1.2 * t))   # drape grows toward the fly
 FL.rings([[V((x, y, 18.03)) for x, y in pts], [V((x, y, 18.83)) for x, y in pts]], "M_Flag", closed=False)
 fine(FL.build(parent=ROOT, recalc=False))
 
@@ -481,6 +483,9 @@ for s in (-1, 1):
         plate(GL, (s * (CW + 0.005), y, 5.8), (s, 0, 0), round_rect(-0.2, 0.2, -0.35, 0.35, 0.08, 2), 0.02, "M_Glass")
 for x in (-1.2, 1.2):                                                                         # C rear, over the funnel deck
     plate(GL, (x, -13.0 + 0.0, 6.95), (0, -1, 0), sq(0.75, 0.6), 0.02, "M_Glass")
+for x in (-1.5, 1.5):                                                                         # D rear (mm1 critic: blank from astern)
+    plate(GL, (x, -24.5 - 0.005, 5.8), (0, -1, 0), round_rect(-0.4, 0.4, -0.35, 0.35, 0.08, 2), 0.02, "M_Glass")
+    plate(FR, (x, -24.5 - 0.004, 5.8), (0, -1, 0), round_rect(-0.46, 0.46, -0.41, 0.41, 0.1, 2), 0.035, "M_Fit")
 GL.build(parent=ROOT)
 fine(FR.build(parent=ROOT))
 DR = Part("Doors")
@@ -589,4 +594,23 @@ for d in (-1.3, 1.3):
     WB.box((-SEEN * 2.4, -21.8 + d, FUNNEL_DK + 0.15), (1.6, 0.25, 0.3), "M_Black", bevel=0.05)
 WB.build(parent=ROOT)
 socket("Workboat", (-SEEN * 2.4, -21.8, FUNNEL_DK + 0.3), "workboat_small", 180, ROOT, preview=False)
+
+# ================================================================== sea masks over the open decks
+# mm1: in a seaway the ocean surface drew straight through the low well deck (freeboard 1.3 m, bulwark top 2.2).
+# ModelRig registers WaterMask_* empties with Water.Ocean (the surface is discarded inside each box; half sizes in
+# Godot local axes x = starboard, up, fwd = bow). Each box starts just under its deck and is no wider than the hull
+# side at that height or the bulwark's inner face, so open sea beside the hull is never cut away.
+def sea_mask(name, y0, y1, top=3.0):
+    ys = [y0 + (y1 - y0) * i / 12 for i in range(13)]
+    z0 = min(deck_z(y) for y in ys) - 0.03
+    hx = min(min(side_x(y, z0), hb_de(y) - BW) for y in ys) - 0.04
+    wm = empty("WaterMask_" + name, (0.0, 0.5 * (y0 + y1), 0.5 * (z0 + top)), ROOT)
+    wm["half_x"] = round(hx, 3)
+    wm["half_up"] = round(0.5 * (top - z0), 3)
+    wm["half_fwd"] = round(0.5 * (y1 - y0), 3)
+    print("sea mask", name, "y %.2f..%.2f z %.2f..%.2f half_x %.2f" % (y0, y1, z0, top, hx))
+sea_mask("Well_A", -5.0, 9.0)
+sea_mask("Well_B", 9.0, 12.5)
+sea_mask("Well_C", 12.5, 14.53)
+sea_mask("AftDeck", -28.0, -25.3)
 print("fittings done")

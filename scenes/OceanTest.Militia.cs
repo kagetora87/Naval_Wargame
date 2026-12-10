@@ -26,7 +26,7 @@ public partial class OceanTest
         ModelRig rig = s.Rig;
         foreach (var m in rig.Mounts.Values) GD.Print($"mount {m.Name}: train={(m.Train != null)} elev={(m.Elev != null)}");
         foreach (var g in rig.DeployGroups) GD.Print($"deploy group {g}");
-        Vector3 f = s.Forward, r = f.Cross(Vector3.Up).Normalized(), up = Vector3.Up;
+        Vector3 f = s.Forward, r = Vector3.Up.Cross(f).Normalized(), up = Vector3.Up;   // r = starboard (mm1: f x up pointed to port, every side shot was mirrored)
         Vector3 C() => s.GlobalPosition;
         float YawFrom(Vector3 view) => YawTo(-view);
         // ref1: port side, camera 31 deg ahead of the beam, nearly level

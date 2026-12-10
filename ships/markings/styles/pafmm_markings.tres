@@ -6,7 +6,7 @@
 script = ExtResource("1")
 DisplayName = "Hull markings · Maritime militia (Sansha fishing fleet) style"
 NumberFont = "res://assets/fonts/markings/Saira-Variable.ttf"
-NumberWeight = 800.0
+NumberWeight = 620.0
 NumberWidth = 80.0
 NumberGap = 0.08
 NumberSlant = 0.21

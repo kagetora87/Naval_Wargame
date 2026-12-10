@@ -214,16 +214,16 @@ from mmlib import Y_STERN, Y_BOW
 
 # ------------------------------------------------------------------ colours (spec 4; sunlit whites kept below the clip that
 # greys hit, the Shucha white 230 read correctly in game, so white stays a little under it)
-WHITE = (214, 218, 214)
+WHITE = (232, 236, 234)          # mm1: superstructure read light grey in game; ref1 is clearly white (Shucha lesson)
 BLUE = (34, 98, 168)              # ref1 sunlit 76,157,228 / shaded 6,50,122 -> estimated albedo
 DECK_RED = (88, 52, 42)
-DECK_GREEN = (58, 96, 78)
+DECK_GREEN = (46, 77, 62)          # mm1 critic: roofs read mint green from RTS height
 
 paint_set("paint", WHITE)
 paint_set("soffit", (168, 172, 170), N=512, seams=False)
 paint_set("paintfit", (216, 220, 216), N=512, tile=2.4, seams=False)
 paint_set("bluepaint", BLUE, N=512, tile=2.4, seams=False, rough0=0.5)
-paint_set("boom", (146, 158, 168), N=512, tile=2.4, seams=False, rough0=0.45)
+paint_set("boom", (200, 214, 226), N=512, tile=2.4, seams=False, rough0=0.45)
 paint_set("radome", (222, 224, 222), N=512, tile=4.0, seams=False, rough0=0.4)
 
 # white steel doors: frame, six dogs and a handle in the normal map (the door plate is 0.7 x 1.8, UV box tile 2.4)
@@ -271,7 +271,7 @@ strand = (np.sin((xx + yy) * 2 * math.pi / 0.03) * 0.5 + 0.5)
 _a = np.ones((N, N, 3)) * srgb((158, 144, 108)) * (0.8 + 0.25 * strand)[..., None]
 save("rope_albedo", _a); save("rope_normal", normal_from_height(strand, 2.0), srgb=False); save("rope_orm", orm(np.full((N, N), 0.95)), srgb=False)
 paint_set("grey", (122, 126, 128), N=512, tile=2.4, seams=False, rough0=0.6)
-paint_set("cranebase", (110, 114, 116), N=512, tile=2.4, seams=False, rough0=0.55)
+paint_set("cranebase", (150, 158, 160), N=512, tile=2.4, seams=False, rough0=0.55)
 
 # ------------------------------------------------------------------ hull sides: two rows (top = port, bow at left; bottom = starboard, bow at right)
 YS, YB = Y_STERN - 0.4, Y_BOW + 0.4
@@ -404,7 +404,7 @@ save("transom_albedo", alb); save("transom_normal", normal_from_height(h, 3.0), 
 N = 128
 vv, uu = np.mgrid[0:N, 0:N] / N
 alb = np.ones((N, N, 3)) * srgb((18, 26, 30)) * (1 + (1 - vv)[..., None] * 0.35)
-save("glass_albedo", alb); save("glass_normal", normal_from_height(np.zeros((N, N)), 1.0), srgb=False); save("glass_orm", orm(np.full((N, N), 0.08)), srgb=False)
+save("glass_albedo", alb); save("glass_normal", normal_from_height(np.zeros((N, N)), 1.0), srgb=False); save("glass_orm", orm(np.full((N, N), 0.3)), srgb=False)   # mm1: 0.08 mirrored the bright sky, side windows read as grey panels
 N = 256
 vv, uu = np.mgrid[0:N, 0:N] / N
 sl = (vv * 6) % 1.0
