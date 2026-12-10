@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MobilitySettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mobility/MobilitySettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "IRGCN jet ski · Handling"
+TopSpeed = 58.0
+Acceleration = 9.0
+Deceleration = 12.0
+TurnCircle = 50.0
+RudderTime = 0.4
+TurnSpeedLoss = 0.35
+SeaStatePenaltyFrom = 4
+SpeedLossPerSeaState = 0.15
+TurnCircleGrowthPerSeaState = 0.15
+MinSeaSpeedShare = 0.15

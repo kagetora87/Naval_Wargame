@@ -32,7 +32,7 @@ public partial class RtsCamera : Node3D
         Camera.Fov = 45f;
         Camera.Near = 0.5f;
         Camera.Far = 200000f;
-        Camera.CullMask = 0xFFFFFu & ~(1u << (WakeSystem.WakeLayer - 1));
+        Camera.CullMask = 0xFFFFFu & ~(1u << (WakeSystem.WakeLayer - 1)) & ~(1u << (WakeSystem.FineWakeLayer - 1));
         AddChild(Camera);
         _targetDistance = Distance;
         Apply();

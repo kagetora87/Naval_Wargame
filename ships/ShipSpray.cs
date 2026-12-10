@@ -325,6 +325,13 @@ public partial class ShipSpray : Node3D
         return new GradientTexture1D { Gradient = g };
     }
 
+    /// <summary>The spray atlas, built on first use (also for spray owners that are not ShipSpray).</summary>
+    public static Texture2D SharedAtlas()
+    {
+        EnsureShared();
+        return _atlas;
+    }
+
     private static void EnsureShared()
     {
         if (_atlas != null) return;

@@ -131,6 +131,8 @@ public static class ScenarioLoader
     private const string SmallBoatMob = "res://ships/mobility/small_boat_mobility.tres";
     private const string SmallBoatVision = "res://ships/vision/classes/small_boat_vision.tres";
     private const string SmallBoatRadar = "res://sensors/radar/classes/small_boat_radar.tres";
+    private const string JetSkiModel = "res://assets/ships/jetski/jetski.gltf";
+    private const string JetSkiMob = "res://ships/mobility/jetski_mobility.tres";
 
     public static bool ScenarioExists(string path) =>
         !string.IsNullOrWhiteSpace(path) && (FileAccess.FileExists(path) || System.IO.File.Exists(path));
@@ -822,6 +824,15 @@ public static class ScenarioLoader
                 ApplyShipPostSpawn(s, sp, fuelShare, ammoShare, index);
                 return s;
             }
+            case "jetski":
+            case "irgcn_jetski":
+            {
+                // IRGCN jet ski (PLACEHOLDER model): planing craft with its own wake and spray, standing rider
+                var s = CreateSurfaceShip(safeName, sp.Side, JetSkiModel, 3.35f, 1.2f, 0.3f, HullMetal.Aluminium,
+                    SmallBoatHull, JetSkiMob, SmallBoatVision, SmallBoatRadar, pos, sp.HeadingDeg, sp.SpeedKn, runtime, options, terrain, planing: true);
+                ApplyShipPostSpawn(s, sp, fuelShare, ammoShare, index);
+                return s;
+            }
             case "clfoiler":
             {
                 var clf = ClfShip.Spawn(runtime, ClfRole.TaoOiler, pos, sp.HeadingDeg, sp.SpeedKn, sp.Side, safeName);
@@ -966,29 +977,28 @@ public static class ScenarioLoader
         float speedKn,
         Node parent,
         ScenarioLoadOptions options,
-        TerrainWorld terrain = null)
+        TerrainWorld terrain = null,
+        bool planing = false)
     {
         float speedMs = Mathf.Max(speedKn, 0f) * MobilitySettings.Knot;
-        var s = new Ship
-        {
-            Name = name,
-            Side = side,
-            ModelPath = ResourceLoader.Exists(modelPath) ? modelPath : "",
-            Length = length,
-            Beam = beam,
-            Draft = draft,
-            Metal = metal,
-            HullClassPath = hullPath,
-            MobilityPath = mobPath,
-            VisionPath = visionPath,
-            RadarPath = radarPath,
-            HeadingDeg = headingDeg,
-            Speed = speedMs,
-            TargetSpeed = speedMs,
-            Ocean = options?.Ocean,
-            Islands = terrain ?? ScenarioRuntime.Current?.Terrain,
-            Position = pos with { Y = 0f },
-        };
+        Ship s = planing ? new NavalWargame.Ships.Planing.PlaningCraft() : new Ship();
+        s.Name = name;
+        s.Side = side;
+        s.ModelPath = ResourceLoader.Exists(modelPath) ? modelPath : "";
+        s.Length = length;
+        s.Beam = beam;
+        s.Draft = draft;
+        s.Metal = metal;
+        s.HullClassPath = hullPath;
+        s.MobilityPath = mobPath;
+        s.VisionPath = visionPath;
+        s.RadarPath = radarPath;
+        s.HeadingDeg = headingDeg;
+        s.Speed = speedMs;
+        s.TargetSpeed = speedMs;
+        s.Ocean = options?.Ocean;
+        s.Islands = terrain ?? ScenarioRuntime.Current?.Terrain;
+        s.Position = pos with { Y = 0f };
         parent.AddChild(s);
         s.GlobalPosition = pos with { Y = 0f };
         s.OrderHeading(headingDeg);

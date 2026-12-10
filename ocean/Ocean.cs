@@ -124,6 +124,9 @@ public partial class Ocean : Node3D
 
     /// <summary>Approximate water height for buoyancy (CPU readback, ~0.1 s latency).</summary>
     public float HeightAt(Vector2 worldXZ) => Fft.SampleHeight(worldXZ);
+    /// <summary>Height of the visible (sideways-displaced) surface above a world point; for small hulls whose length
+    /// is shorter than the choppy shift.</summary>
+    public float SurfaceHeightAt(Vector2 worldXZ) => Fft.SampleSurfaceHeight(worldXZ);
 
     private float Coord(int i)
     {

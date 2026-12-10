@@ -6,9 +6,15 @@
 # process tree is ended at the time-out, the log is saved, only the mono Godot
 # build in D:\Godot is used, and no --script/-s overrides are accepted.
 #
-# Example:
+# Optional prep in the same (pre-approved) call, so a round needs no other command:
+#   -Branch claude/<x>  fetch it, stash tracked changes if any ("before <Tag>"), check it out at the
+#                       fetched commit (checkout -B), then dotnet build (stops on build errors).
+#   -Import             headless GPU import with the mono console exe before the run (time-out 900 s;
+#                       Godot's known access violation on exit after an import is reported, not fatal).
+#
+# Example (one command per round):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .claude\capture-tools\capture-run.ps1 `
-#     -Tag b1u -Env "NSM_RUN=blast;BLAST_PART=uw" -GameArgs "--capture-nsm b1u" -OutDir blasts\b1u
+#     -Branch claude/project-thread-9vy4zd -Import -Tag js4 -GameArgs "--capture-jetski js4" -OutDir jetski\js4
 param(
   [Parameter(Mandatory=$true)][ValidatePattern('^[A-Za-z0-9._-]{1,40}$')][string]$Tag,
   [string]$GameArgs = "",
@@ -16,6 +22,8 @@ param(
   [ValidateRange(10,180)][int]$TimeoutSec = 120,
   [switch]$Headless,
   [switch]$NoFixedFps,
+  [ValidatePattern('^claude/[A-Za-z0-9._-]{1,60}$')][string]$Branch = "",
+  [switch]$Import,
   # Optional: afterwards move captures\<Tag>_*.png/jpg into captures\<OutDir>\ and copy the log there.
   [ValidatePattern('^[A-Za-z0-9._-]{1,40}(\\[A-Za-z0-9._-]{1,40}){0,3}$')][string]$OutDir = ""
 )
@@ -24,6 +32,25 @@ $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)   # ...\.claude\ca
 Set-Location $root
 $godot = 'D:\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe'
 if (-not (Test-Path $godot)) { throw "Godot mono build not found at $godot" }
+
+# ---- optional prep: branch, build, import (fixed commands only)
+if ($Branch) {
+  & git fetch origin $Branch; if ($LASTEXITCODE -ne 0) { throw "git fetch origin $Branch failed" }
+  $dirty = & git status --porcelain --untracked-files=no
+  if ($dirty) { & git stash push -m "before $Tag"; Write-Output "Stashed tracked changes as 'before $Tag'." }
+  & git checkout -B $Branch FETCH_HEAD; if ($LASTEXITCODE -ne 0) { throw "checkout of $Branch failed" }
+  Write-Output ("Checked out {0} at {1}" -f $Branch, (& git rev-parse --short HEAD))
+  & dotnet build --nologo -v q -clp:ErrorsOnly; if ($LASTEXITCODE -ne 0) { throw "dotnet build failed" }
+  Write-Output "dotnet build: 0 errors."
+}
+if ($Import) {
+  $console = $godot -replace '\.exe$', '_console.exe'
+  if (-not (Test-Path $console)) { throw "Godot console build not found at $console" }
+  $isw = [Diagnostics.Stopwatch]::StartNew()
+  $ip = Start-Process -FilePath $console -ArgumentList @('--headless', '--path', '.', '--import') -PassThru -WindowStyle Minimized
+  if (-not $ip.WaitForExit(900 * 1000)) { & taskkill.exe /PID $ip.Id /T /F | Out-Null; throw "Import timed out after 900 s" }
+  Write-Output ("Import finished in {0:N0} s (exit code {1}; a crash on exit after importing is known and harmless)." -f $isw.Elapsed.TotalSeconds, $ip.ExitCode)
+}
 
 $tokens = @()
 if ($GameArgs.Trim()) { $tokens = $GameArgs.Trim() -split '\s+' }
@@ -49,7 +76,7 @@ $log = Join-Path $logDir "$Tag-$stamp.log"
 $argList = @('--path', '.', '--resolution', '1920x1080')
 if (-not $NoFixedFps) { $argList += @('--fixed-fps', '30') }
 if ($Headless) { $argList += '--headless' }
-$argList += @('--log-file', $log)
+$argList += @('--log-file', ('"' + $log + '"'))   # quoted: Start-Process joins arguments with spaces and the folder name has one
 if ($tokens.Count -gt 0) { $argList += '--'; $argList += $tokens }
 
 $sw = [Diagnostics.Stopwatch]::StartNew()

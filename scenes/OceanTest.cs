@@ -204,7 +204,17 @@ public partial class OceanTest : Node3D
                 _music?.SetAppContext(World.Audio.MusicAppContext.Gameplay);
             }
         }
-        if (args.Contains("--fps-spray"))
+        if (args.Contains("--fps-jetski"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunJetSkiFps(); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-jetski"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunJetSkiCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--fps-spray"))
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunSprayFps(); }).CallDeferred();
@@ -418,6 +428,7 @@ public partial class OceanTest : Node3D
             _hud.Visible = false;
             _flythrough = true;
         }
+        if (args.Contains("--jetski")) Callable.From(StartJetSkiDemo).CallDeferred();
     }
 
     private void BuildEnvironment()
@@ -478,6 +489,7 @@ public partial class OceanTest : Node3D
         if (_flythrough) UpdateFlythrough((float)delta);
         _wakes.Focus = _rig.Focus;
         _wakes.Coverage = Mathf.Clamp(_rig.Distance * 3f, 1500f, 12000f);
+        _wakes.FineCoverage = Mathf.Clamp(_rig.Distance * 2.2f, 120f, 1400f);
         _fpsSamples.Add((float)Engine.GetFramesPerSecond());
         if (_hud.Visible)
             _hud.Text = $"FPS {Engine.GetFramesPerSecond():0}   altitude {(int)_rig.Camera.GlobalPosition.Y} m   fleet {_fleetKnots:0} kn ([ ])   F4 bow splash   F5 fire NSM   F6 {_lm?.Settings?.DisplayName ?? "light missile"} at TEST boat   F7 at ship   F3 debug view\n" +
@@ -499,7 +511,7 @@ public partial class OceanTest : Node3D
         {
             if (key.Keycode == Key.Bracketright) SetFleetSpeed(_fleetKnots + 2f, false);
             if (key.Keycode == Key.Bracketleft) SetFleetSpeed(_fleetKnots - 2f, false);
-            if (key.Keycode == Key.F4 && !key.Echo) NearestShip(_rig.Focus)?.Spray.Splash(0.8f);
+            if (key.Keycode == Key.F4 && !key.Echo) NearestShip(_rig.Focus)?.Spray?.Splash(0.8f);
             if (key.Keycode == Key.F5 && !key.Echo) FireNsm(GD.Randf());
             if (key.Keycode == Key.F6 && !key.Echo) FireLightMissile(false);   // light missile salvo at the nearest TEST boat
             if (key.Keycode == Key.F7 && !key.Echo) FireLightMissile(true);    // ... at the target ship
@@ -545,7 +557,7 @@ public partial class OceanTest : Node3D
         h.FireMachineGuns = FireMgs;
         h.TriggerTestBlast = () => TestBlast();
         h.SetOceanDebugView = idx => SetDebugView(Mathf.Clamp(idx, 0, 2));
-        h.TriggerBowSplash = () => NearestShip(_rig.Focus)?.Spray.Splash(0.8f);
+        h.TriggerBowSplash = () => NearestShip(_rig.Focus)?.Spray?.Splash(0.8f);
         h.SetLegacyTelemetryVisible = on => { if (_hud != null) _hud.Visible = on; };
         h.GetLegacyTelemetryVisible = () => _hud?.Visible == true;
     }
@@ -579,6 +591,7 @@ public partial class OceanTest : Node3D
             {
                 foreach (Ship s in _ships)
                 {
+                    if (s.Spray == null) continue;
                     s.Spray.Visible = on;
                     s.Spray.ProcessMode = on ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
                 }
@@ -618,7 +631,7 @@ public partial class OceanTest : Node3D
         // Stem plunge statistics at the default speed, to check the bow trigger against the real sea.
         float maxVp = 0f, maxImm = 0f, minW = 99f, maxW = -99f;
         await WaitSeconds(3f); // settle buoyancy and readback before measuring
-        foreach (Ship s in _ships) s.Spray.ResetCount();
+        foreach (Ship s in _ships) s.Spray?.ResetCount();
         ulong statT0 = Time.GetTicksMsec();
         while (Time.GetTicksMsec() - statT0 < 8000)
         {
@@ -626,7 +639,7 @@ public partial class OceanTest : Node3D
             foreach (Ship s in _ships) { maxVp = Mathf.Max(maxVp, s.StemPlungeSpeed); maxImm = Mathf.Max(maxImm, s.StemImmersion); minW = Mathf.Min(minW, s.StemWater); maxW = Mathf.Max(maxW, s.StemWater); }
         }
         int natural = 0;
-        foreach (Ship s in _ships) natural += s.Spray.SplashCount;
+        foreach (Ship s in _ships) natural += s.Spray?.SplashCount ?? 0;
         GD.Print($"stem stats over 8 s at 21 kn: max plunge {maxVp:0.00} m/s, max immersion {maxImm:0.00} m, natural splashes {natural}; stem water range {minW:0.00}..{maxW:0.00} m");
 
         Ship s0 = _ships[0];
@@ -682,7 +695,7 @@ public partial class OceanTest : Node3D
         await WaitFrames(20);
         await Shot($"{tag}_06_bow_300m", s2.GlobalPosition + s2.Forward * 30f, yawAhead + 70f, 300f, -16f);
         natural = 0;
-        foreach (Ship s in _ships) natural += s.Spray.SplashCount;
+        foreach (Ship s in _ships) natural += s.Spray?.SplashCount ?? 0;
         GD.Print($"splash events total {natural}; fps avg {_fpsSamples.Average():0.0}");
         GameQuit.Request(GetTree());
     }

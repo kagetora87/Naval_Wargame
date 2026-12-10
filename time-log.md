@@ -304,3 +304,12 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-09 | Bigger explosions (blast tiers, underwater, splashes) | Smoke hybrid (old detail + six-way light) and debris flicker fix (b37-b41) | 50 |
 | 2026-12-09 | Let Claude see inside the running game | Looked for an existing Godot MCP (none fit), built in-game dev listener + stdio bridge (launch, time-out, log, build, 14 game tools), .mcp.json, allow-list entry, cloud test on a small test scene (full import too slow in the cloud), workflow write-up | 27 |
 | 2026-12-09 | Let Claude see inside the running game | PC install (checkout + build in the capture folder) and test round mcp1 with the naval-game tools; fixes from it (camera follow, error filter, settings scan at load, window size) + cloud re-test | 12 |
+| 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | Fable spec, Blender model/textures/AO/LOD, PlaningCraft, spray, fine wake layer, test modes (11:52 AM-12:20 PM PT) | 28 |
+| 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | PC js1 round (waited ~60 min for Allow), review, heave/spray/slick/framing fixes | 75 |
+| 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | PC js2, Fable critic 1 ("not yet"), fixes: linear slick read, glassier spray, flag UVs, speed diagnostics | 67 |
+| 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | Capture prompts: capture-run.ps1 -Branch/-Import + quoted log, doc; js3 | 30 |
+| 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | js3 review, emitter smear fix; waiting on script install | 78 |
+| 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | js4-js6: 15 m launch cap, 50 m turn circle, avoidance radius, FPS spawn, -Import lesson | 44 |
+| 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | Fable critic 2 run on the PC (images stay there), fixes: sideways-displaced surface for hull + fine wake, slick, spray | 37 |
+| 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | js7-js9 + FPS with per-system timing: staggered wake rebuild (5 -> 2 ms), V wake angle/width fix, main merge | 45 |
+| 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | js10 V-line check via game MCP live settings (no branch switch), report page | 25 |

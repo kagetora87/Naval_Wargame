@@ -166,6 +166,8 @@ public partial class Ship : Node3D
     private float _cachedAvoidSteerDeg;
     private float _cachedAvoidSpeedFactor = 1f;
     private float _smoothAvoidSpeedFactor = 1f;
+    /// <summary>Current collision-avoidance speed share (1 = not yielding); read-only, for test readouts.</summary>
+    public float AvoidSpeedShare => _smoothAvoidSpeedFactor;
 
     /// <summary>Orders a new heading (deg); the ship turns to it under its handling rules. Needs a mobility file.</summary>
     public void OrderHeading(float deg)
@@ -322,8 +324,12 @@ public partial class Ship : Node3D
     }
     public ShipSpray Spray { get; private set; }
 
-    private const float TrailSpacing = 6f;
-    private const float TrailLifetime = 100f;
+    /// <summary>Distance between wake trail points (m) and how long a point lives (s). Small fast craft (planing
+    /// craft) drop points closer so their thin wake follows a tight turn.</summary>
+    protected virtual float TrailSpacing => 6f;
+    protected virtual float TrailLifetime => 100f;
+    /// <summary>False for craft that make their own spray (planing craft): no ship-sized bow splash or rooster tail.</summary>
+    protected virtual bool UsesShipSpray => true;
 
     private Vector3 _lastDrop = Vector3.Inf;
     private float _heave, _pitch, _roll;
@@ -350,8 +356,11 @@ public partial class Ship : Node3D
         Rotation = new Vector3(0f, -Mathf.DegToRad(HeadingDeg), 0f);
         if (Mobility.MobilitySettings.Load(MobilityPath) is { } mob)
             Handling = new Mobility.ShipHandling(mob) { HeadingDeg = HeadingDeg, Speed = Speed };
-        Spray = new ShipSpray { Ship = this };
-        AddChild(Spray);
+        if (UsesShipSpray)
+        {
+            Spray = new ShipSpray { Ship = this };
+            AddChild(Spray);
+        }
         if (Vision.VisionSettings.Load(VisionPath) is { } vis)
             AddChild(new Vision.ShipVision { Ship = this, Settings = vis, Name = "Vision" });
         Sensors.Emcon.EmconController.For(this);
@@ -718,6 +727,10 @@ public partial class Ship : Node3D
         _smoothAvoidSpeedFactor = Mathf.Lerp(_smoothAvoidSpeedFactor, _cachedAvoidSpeedFactor, 1f - Mathf.Exp(-dt * rate));
     }
 
+    /// <summary>Clearance this hull keeps from another; small fast craft override it (a fleet-size radius made a
+    /// jet ski swarm yield to itself at a third of its speed).</summary>
+    protected virtual float AvoidanceRadiusFor(Orders.FormationRules fr, Ship other) => fr.AvoidanceRadius;
+
     private void EvaluateCollisionRisk(Orders.FormationRules fr, out float steerOffset, out float speedFactor)
     {
         steerOffset = 0f;
@@ -734,7 +747,7 @@ public partial class Ship : Node3D
             if (IsUnrepPairedWith(other)) continue;
             Vector3 relPos = (other.GlobalPosition with { Y = 0f }) - myPos;
             float dist = relPos.Length();
-            float safeR = Mathf.Max(fr.AvoidanceRadius, (Length + other.Length) * 1.15f);
+            float safeR = Mathf.Max(AvoidanceRadiusFor(fr, other), (Length + other.Length) * 1.15f);
             if (dist > safeR * 3.5f || dist < 1f) continue;
 
             // Check both current and intended paths so ships notice a nearby ship heading to its new station

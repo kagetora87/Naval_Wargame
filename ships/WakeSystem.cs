@@ -14,6 +14,8 @@ namespace NavalWargame.Ships;
 public partial class WakeSystem : Node3D
 {
     public const int WakeLayer = 20;
+    /// <summary>Render layer of the fine wake (small planing craft), drawn into its own high-resolution texture.</summary>
+    public const int FineWakeLayer = 19;
     private const float KelvinTan = 0.3536f; // tan(19.47 deg)
 
     [Export] public int TextureSize = 1024;
@@ -25,10 +27,19 @@ public partial class WakeSystem : Node3D
     /// <summary>World rect (x, z, size x, size z) the wake texture covers this frame.</summary>
     public Vector4 Rect { get; private set; }
     public ViewportTexture Texture => _viewport.GetTexture();
+    /// <summary>Side of the fine wake texture's square around the focus (m). Small craft wakes are a metre or two wide,
+    /// far below the main texture's 1.5-12 m texels, so they get their own texture over a smaller area.</summary>
+    public float FineCoverage = 400f;
+    /// <summary>World rect (x, z, size x, size z) the fine wake texture covers this frame (size 0 = none).</summary>
+    public Vector4 FineRect { get; private set; }
+    public ViewportTexture FineTexture => _fineViewport.GetTexture();
 
     private readonly SubViewport _viewport = new();
     private readonly Camera3D _cam = new();
     private readonly Dictionary<Ship, MeshInstance3D> _meshes = new();
+    private readonly SubViewport _fineViewport = new();
+    private readonly Camera3D _fineCam = new();
+    private readonly Dictionary<Ship, MeshInstance3D> _fineMeshes = new();
     private readonly ShaderMaterial _mat = new();
     private readonly List<TrailPoint> _pts = new();
 
@@ -66,13 +77,33 @@ public partial class WakeSystem : Node3D
                 """,
         };
         Ocean?.Material.SetShaderParameter("wake_tex", _viewport.GetTexture());
+
+        _fineViewport.Size = new Vector2I(TextureSize, TextureSize);
+        _fineViewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;   // on only while a planing craft exists
+        _fineViewport.TransparentBg = false;
+        _fineViewport.Msaa3D = Viewport.Msaa.Disabled;
+        _fineViewport.PositionalShadowAtlasSize = 0;
+        AddChild(_fineViewport);
+        _fineCam.Environment = _cam.Environment;
+        _fineCam.Projection = Camera3D.ProjectionType.Orthogonal;
+        _fineCam.CullMask = 1u << (FineWakeLayer - 1);
+        _fineCam.Near = 1f;
+        _fineCam.Far = 2000f;
+        _fineCam.Rotation = _cam.Rotation;
+        _fineViewport.AddChild(_fineCam);
+        Ocean?.Material.SetShaderParameter("wake_fine_tex", _fineViewport.GetTexture());
+        Ocean?.Material.SetShaderParameter("fine_hump_scale", FineHumpScale);
+        Ocean?.Material.SetShaderParameter("wake_fine_rect", Vector4.Zero);
     }
 
     public void ClearShips()
     {
         foreach (var mi in _meshes.Values)
             if (mi != null && IsInstanceValid(mi)) mi.QueueFree();
+        foreach (var mi in _fineMeshes.Values)
+            if (mi != null && IsInstanceValid(mi)) mi.QueueFree();
         _meshes.Clear();
+        _fineMeshes.Clear();
         _buf.Clear();
         Ships.Clear();
     }
@@ -91,6 +122,14 @@ public partial class WakeSystem : Node3D
         };
         AddChild(mi);
         _meshes[ship] = mi;
+        if (ship is Planing.PlaningCraft)
+        {
+            var fm = (MeshInstance3D)mi.Duplicate();
+            fm.Mesh = new ArrayMesh();
+            fm.Layers = 1u << (FineWakeLayer - 1);
+            AddChild(fm);
+            _fineMeshes[ship] = fm;
+        }
     }
 
     public override void _Process(double delta)
@@ -101,6 +140,18 @@ public partial class WakeSystem : Node3D
         _cam.GlobalPosition = center;
         Rect = new Vector4(center.X - Coverage * 0.5f, center.Z - Coverage * 0.5f, Coverage, Coverage);
         Ocean?.Material.SetShaderParameter("wake_rect", Rect);
+        bool fine = _fineMeshes.Count > 0;
+        _fineViewport.RenderTargetUpdateMode = fine ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
+        if (fine)
+        {
+            float ft = FineCoverage / TextureSize;
+            var fc = new Vector3(Mathf.Snapped(Focus.X, ft), 500f, Mathf.Snapped(Focus.Z, ft));
+            _fineCam.Size = FineCoverage;
+            _fineCam.GlobalPosition = fc;
+            FineRect = new Vector4(fc.X - FineCoverage * 0.5f, fc.Z - FineCoverage * 0.5f, FineCoverage, FineCoverage);
+        }
+        else FineRect = Vector4.Zero;
+        Ocean?.Material.SetShaderParameter("wake_fine_rect", FineRect);
         // Geometry is built in C# lists and handed to the engine in one call per ship: per-vertex
         // ImmediateMesh calls cost ~10 ms of CPU a frame for a fleet at speed.
         for (int si = Ships.Count - 1; si >= 0; si--)
@@ -109,17 +160,33 @@ public partial class WakeSystem : Node3D
             if (ship == null || !IsInstanceValid(ship))
             {
                 Ships.RemoveAt(si);
+                if (ship != null && _fineMeshes.Remove(ship, out var gone) && IsInstanceValid(gone))
+                {
+                    _buf.Remove((ArrayMesh)gone.Mesh);
+                    gone.QueueFree();
+                }
+                continue;
+            }
+            if (ship is Planing.PlaningCraft pc && _fineMeshes.TryGetValue(ship, out var fmi))
+            {
+                // The trail is fixed in the world and only ages: rebuilding every 2nd (near) or 4th (far) frame, staggered
+                // per craft, halves to quarters the CPU cost (2-3 ms a frame for 8 craft, measured js7).
+                Camera3D wcam = GetViewport()?.GetCamera3D();
+                float wd = wcam != null ? wcam.GlobalPosition.DistanceTo(pc.GlobalPosition) : 0f;
+                ulong every = wd < 250f ? 2UL : 4UL;
+                if ((Engine.GetProcessFrames() + pc.GetInstanceId()) % every != 0) { ((ArrayMesh)_meshes[ship].Mesh).ClearSurfaces(); continue; }
+                long perf0 = Planing.PlaningPerf.Now;
+                _geo.Clear();
+                RebuildPlaning(pc, _geo);
+                FadeForFog(ship, _geo);
+                Commit((ArrayMesh)fmi.Mesh, _geo);
+                Planing.PlaningPerf.Wake += Planing.PlaningPerf.Ms(perf0);
+                ((ArrayMesh)_meshes[ship].Mesh).ClearSurfaces();
                 continue;
             }
             _geo.Clear();
             Rebuild(ship, _geo);
-            if (ship.Shown < 1f)
-            {
-                // fog of war: the wake fades with its ship. Squared, because the ocean's foam saturates: half the wake
-                // strength is still nearly full white at the stern.
-                float k = ship.Shown * ship.Shown;
-                for (int i = 0; i < _geo.C.Count; i++) _geo.C[i] *= k;
-            }
+            FadeForFog(ship, _geo);
             if (ship == Ships[0])
             {
                 foreach ((Vector3 p, Color c) in Calibration)
@@ -130,8 +197,17 @@ public partial class WakeSystem : Node3D
                     Tri(_geo, a, c, e, c, d, c);
                 }
             }
-            Commit((ArrayMesh)_meshes[ship].Mesh, _geo, ship);
+            Commit((ArrayMesh)_meshes[ship].Mesh, _geo);
         }
+    }
+
+    private static void FadeForFog(Ship ship, WakeGeo geo)
+    {
+        if (ship.Shown >= 1f) return;
+        // fog of war: the wake fades with its ship. Squared, because the ocean's foam saturates: half the wake
+        // strength is still nearly full white at the stern.
+        float k = ship.Shown * ship.Shown;
+        for (int i = 0; i < geo.C.Count; i++) geo.C[i] *= k;
     }
 
     /// <summary>Triangle list being built for one ship this frame.</summary>
@@ -154,20 +230,20 @@ public partial class WakeSystem : Node3D
 
     /// <summary>Per-ship vertex buffers, reused every frame. They used to be fresh ToArray() copies (~280 KB a ship
     /// a frame, 2.3 MB for the fleet), which forced a 100 ms full garbage collection every 3-4 s: visible stutter.</summary>
-    private readonly Dictionary<Ship, (Vector3[] V, Color[] C)> _buf = new();
+    private readonly Dictionary<ArrayMesh, (Vector3[] V, Color[] C)> _buf = new();
 
-    private void Commit(ArrayMesh mesh, WakeGeo geo, Ship ship)
+    private void Commit(ArrayMesh mesh, WakeGeo geo)
     {
         mesh.ClearSurfaces();
         int n = geo.V.Count;
         if (n == 0) return;
-        if (!_buf.TryGetValue(ship, out var b) || b.V.Length < n)
+        if (!_buf.TryGetValue(mesh, out var b) || b.V.Length < n)
         {
             // grow in powers of two (whole triangles) so a growing wake reallocates only a few times
             int tris = 64;
             while (tris * 3 < n) tris *= 2;
             b = (new Vector3[tris * 3], new Color[tris * 3]);
-            _buf[ship] = b;
+            _buf[mesh] = b;
         }
         CollectionsMarshal.AsSpan(geo.V).CopyTo(b.V);
         CollectionsMarshal.AsSpan(geo.C).CopyTo(b.C);

@@ -45,6 +45,7 @@ public partial class ScenarioEditor : Control
             ("DDG-51 Arleigh Burke", "ddg51"),
             ("LCS-2 Independence", "lcs2"),
             ("Houbei Type 022", "houbei"),
+            ("IRGCN jet ski (placeholder)", "jetski"),
             ("CLF Oiler (T-AO)", "clfoiler"),
             ("Cargo / Neutral / Militia", "cargo_ship"),
         }),

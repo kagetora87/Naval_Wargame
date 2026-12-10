@@ -95,6 +95,39 @@ public class OceanFft
         return h;
     }
 
+    /// <summary>Height of the visible surface above a world point. The surface is displaced sideways as well as up
+    /// (choppy waves), so the water seen at p comes from the lattice point q with q + disp(q) = p; two fixed-point
+    /// steps find it. <see cref="SampleHeight"/> is the height at the lattice point, off by the sideways shift.</summary>
+    public float SampleSurfaceHeight(Vector2 worldXZ)
+    {
+        Vector2 q = worldXZ;
+        for (int it = 0; it < 2; it++)
+        {
+            Vector2 d = Vector2.Zero;
+            for (int c = 0; c < 2; c++)
+            {
+                if (!_readbackValid[c]) continue;
+                d += BilinearXZ(_readback[c], q / TileSizes[c]);
+            }
+            q = worldXZ - d;
+        }
+        return SampleHeight(q);
+    }
+
+    private static Vector2 BilinearXZ(byte[] bytes, Vector2 uv)
+    {
+        float fx = uv.X * Size - 0.5f, fy = uv.Y * Size - 0.5f;
+        int x0 = Mathf.FloorToInt(fx), y0 = Mathf.FloorToInt(fy);
+        float tx = fx - x0, ty = fy - y0;
+        Vector2 T(int x, int y)
+        {
+            x = Mathf.PosMod(x, Size); y = Mathf.PosMod(y, Size);
+            int o = (y * Size + x) * 8;
+            return new Vector2((float)BitConverter.ToHalf(bytes, o), (float)BitConverter.ToHalf(bytes, o + 4));
+        }
+        return T(x0, y0).Lerp(T(x0 + 1, y0), tx).Lerp(T(x0, y0 + 1).Lerp(T(x0 + 1, y0 + 1), tx), ty);
+    }
+
     private static float BilinearY(byte[] bytes, Vector2 uv)
     {
         float fx = uv.X * Size - 0.5f;
