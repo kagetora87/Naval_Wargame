@@ -173,12 +173,20 @@ public partial class PartDebris : Node3D
     {
         var box = new Aabb();
         bool first = true;
-        foreach (Node c in GetChildren())
-            if (c is VisualInstance3D vi)
+        // every mesh below the piece (a torn-off radar or mount is a node tree), in the piece's own frame
+        var inv = GlobalTransform.AffineInverse();
+        var st = new System.Collections.Generic.Stack<Node>();
+        foreach (Node c in GetChildren()) st.Push(c);
+        while (st.Count > 0)
+        {
+            var c = st.Pop();
+            foreach (Node k in c.GetChildren()) st.Push(k);
+            if (c is VisualInstance3D vi && vi.Visible)
             {
-                var a = vi.Transform * vi.GetAabb();
+                var a = (inv * vi.GlobalTransform) * vi.GetAabb();
                 box = first ? a : box.Merge(a); first = false;
             }
+        }
         _centre = first ? Vector3.Zero : box.GetCenter();
         return first ? Vector3.One * 0.4f : box.Size;
     }

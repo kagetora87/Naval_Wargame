@@ -49,10 +49,10 @@ public static class TornMetal
             float sc = S(scale, 40f) * 0.5f + 0.5f;
             float g = S(grain, 40f);
             // soot-black base, patches of burnt brown primer and grey mill scale, faint rust bloom
-            var col = new Color(0.045f, 0.04f, 0.038f);
-            col = col.Lerp(new Color(0.16f, 0.11f, 0.075f), Mathf.SmoothStep(0.55f, 0.8f, s) * 0.8f);
-            col = col.Lerp(new Color(0.2f, 0.19f, 0.18f), Mathf.SmoothStep(0.7f, 0.95f, sc) * 0.5f);
-            col = col.Lerp(new Color(0.24f, 0.11f, 0.05f), Mathf.SmoothStep(0.78f, 0.95f, s * sc) * 0.6f);
+            var col = new Color(0.13f, 0.125f, 0.12f);
+            col = col.Lerp(new Color(0.24f, 0.17f, 0.12f), Mathf.SmoothStep(0.55f, 0.8f, s) * 0.8f);
+            col = col.Lerp(new Color(0.34f, 0.33f, 0.31f), Mathf.SmoothStep(0.7f, 0.95f, sc) * 0.5f);
+            col = col.Lerp(new Color(0.32f, 0.17f, 0.09f), Mathf.SmoothStep(0.78f, 0.95f, s * sc) * 0.6f);
             col *= 0.9f + 0.2f * g;
             col.A = 1f;
             a.SetPixel(x, y, col);

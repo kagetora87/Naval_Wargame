@@ -97,7 +97,7 @@ public partial class PartDamageSettings : Resource
     /// <summary>Lean during the hesitation (deg). Spec: 5-15. Placeholder.</summary>
     [Export(PropertyHint.Range, "0,20,0.5")] public float HesitateLean = 6f;
     /// <summary>Height of the jagged tear above and below the break line (m). Placeholder.</summary>
-    [Export(PropertyHint.Range, "0,2,0.05")] public float TearJag = 0.45f;
+    [Export(PropertyHint.Range, "0,2,0.05")] public float TearJag = 0.35f;
     /// <summary>How far the torn plating curls outward at the break (m). Spec: curled out 30-60 deg. Placeholder.</summary>
     [Export(PropertyHint.Range, "0,1,0.02")] public float TearCurl = 0.22f;
     /// <summary>Mast pieces falling further than this (deg from upright) count as over the side: they hang by the torn plating, tip in the sea. Placeholder.</summary>

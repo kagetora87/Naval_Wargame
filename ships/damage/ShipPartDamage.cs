@@ -719,21 +719,32 @@ public partial class ShipPartDamage : Node
         Toppled++;
         float len = 1f; foreach (var p in pts) len = Mathf.Max(len, p.Length());
         var cw = System.Diagnostics.Stopwatch.StartNew();
-        // fall away from the blast; if structure stops it at once, it twists toward the side that is open
+        // fall away from the blast, turned as little as needed to come down ON the ship (deck, superstructure, or the
+        // tip in the sea beside it): a mast that would swing through open air past the side tears free instead
         var axis = Vector3.Up.Cross(fall).Normalized();
-        float stop = ContactAngle(pts, hinge, axis, HangDeg, pivot);
-        foreach (float turn in new[] { 35f, -35f, 70f, -70f })
+        float stop = -1f; bool hit = false;
+        Vector3 fall0 = fall;
+        foreach (float turn in new[] { 0f, 35f, -35f, 70f, -70f })
         {
-            if (stop >= 30f) break;
-            var f2 = new Basis(Vector3.Up, Mathf.DegToRad(turn)) * fall;
+            var f2 = new Basis(Vector3.Up, Mathf.DegToRad(turn)) * fall0;
             var a2 = Vector3.Up.Cross(f2).Normalized();
-            float st2 = ContactAngle(pts, hinge, a2, HangDeg, pivot);
-            if (st2 > stop) { stop = st2; axis = a2; fall = f2; }
+            float st2 = ContactAngle(pts, hinge, a2, LandDeg, pivot, out bool h2);
+            bool good = h2 && st2 >= 30f;
+            // first choice: the first turn that lands; else a contact that stops it early beats swinging free; else straight
+            bool better = stop < 0f || good || (h2 && !hit) || (h2 && hit && st2 > stop);
+            if (better) { stop = st2; axis = a2; fall = f2; hit = h2; }
+            if (good) break;
+        }
+        if (!hit)
+        {
+            // nothing within reach of a landing: straight away from the blast, past the side (tip in the sea, or torn free)
+            fall = fall0; axis = Vector3.Up.Cross(fall).Normalized();
+            stop = ContactAngle(pts, hinge, axis, HangDeg, pivot, out hit);
         }
         var fallNode = new MastFall
         {
             Name = "Fall", Ship = _ship, Pivot = pivot, Axis = axis, Length = len, StopDeg = stop, World = _world,
-            Hesitate = s.Hesitate * _rng.RandfRange(0.7f, 1.3f), Lean = s.HesitateLean * _rng.RandfRange(0.6f, 1.2f), OverSide = stop >= s.OverSideDeg,
+            Hesitate = s.Hesitate * _rng.RandfRange(0.7f, 1.3f), Lean = s.HesitateLean * _rng.RandfRange(0.6f, 1.2f), OverSide = !hit,
         };
         pivot.AddChild(fallNode);
         GD.Print($"PartDamage: contact sweep {cw.Elapsed.TotalMilliseconds:0.0} ms, opened meshes so far {OpenMs:0.0} ms");
@@ -815,25 +826,27 @@ public partial class ShipPartDamage : Node
     }
 
     /// <summary>The angle (deg from upright) at which the falling part first meets the ship, sampled along its sweep.</summary>
-    private const float HangDeg = 140f;   // torn plating holds an over-the-side mast drooping, not hanging straight down
+    private const float LandDeg = 135f;   // a fall that stops by here comes to rest on the ship
+    private const float HangDeg = 150f;   // no contact by here: the mast swings through open air and tears free
 
-    private float ContactAngle(List<Vector3> pts, Vector3 hinge, Vector3 axis, float maxDeg, Node3D skip)
+    private float ContactAngle(List<Vector3> pts, Vector3 hinge, Vector3 axis, float maxDeg, Node3D skip, out bool hit)
     {
+        hit = false;
         if (pts.Count == 0) return maxDeg;
         // a handful of points: the farthest ones and some along the length
         pts.Sort((a, b) => b.Length().CompareTo(a.Length()));
         var key = new List<Vector3>();
         for (int i = 0; i < pts.Count && key.Count < 5; i += Mathf.Max(1, pts.Count / 5)) key.Add(pts[i]);
         var vis = _vis.GlobalTransform;
-        for (float deg = 6f; deg <= maxDeg; deg += 4f)
+        for (float deg = 6f; deg <= maxDeg; deg += 5f)
         {
-            var r0 = new Basis(axis, Mathf.DegToRad(deg - 4f));
+            var r0 = new Basis(axis, Mathf.DegToRad(deg - 5f));
             var r1 = new Basis(axis, Mathf.DegToRad(deg));
             foreach (var p in key)
             {
                 Vector3 a = vis * (hinge + r0 * p), b = vis * (hinge + r1 * p);
-                if (ShipRay.Cast(_ship, a, b, skip, Solid).Ok) return deg - 2f;
-                if ((hinge + r1 * p).Y < 0.3f) return deg - 2f;   // tip reached the sea: it hangs over the side by its torn plating
+                if (ShipRay.Cast(_ship, a, b, skip, Solid).Ok) { hit = true; return deg - 2f; }
+                if ((hinge + r1 * p).Y < 0.3f) { hit = true; return deg - 2f; }   // tip reached the sea: it hangs over the side by its torn plating
             }
         }
         return maxDeg;
@@ -879,11 +892,34 @@ public partial class MastFall : Node
             if (_th >= stop)
             {
                 _th = stop;
-                // over the side it stays hanging by the torn plating, tip in the water (no rebound off the sea)
-                if (!OverSide && _bounce == 0 && _w > 0.6f) { _w = -0.12f * _w; _bounce++; }
+                if (OverSide) { Release(); return; }
+                if (_bounce == 0 && _w > 0.6f) { _w = -0.12f * _w; _bounce++; }
                 else { _w = 0f; _done = true; }
             }
         }
         Pivot.Basis = new Basis(Axis, _th) * _rest;
+    }
+
+    /// <summary>Nothing on the ship caught it: the plating tears through and the top drops into the sea as wreckage.</summary>
+    private void Release()
+    {
+        _done = true;
+        var deb = new PartDebris { Ship = Ship, TopLevel = true, W = PartDebris.Weight.Heavy, Delay = 0f, Rest = 0.5f, Size = Length };
+        World.AddChild(deb);
+        var g = Pivot.GlobalTransform;
+        deb.GlobalTransform = g;
+        foreach (Node c in Pivot.GetChildren())
+        {
+            if (c == this || c is not Node3D n) continue;
+            var cg = n.GlobalTransform;
+            Pivot.RemoveChild(n);
+            deb.AddChild(n);
+            n.GlobalTransform = cg;
+        }
+        Vector3 worldAxis = (Pivot.GlobalBasis * Axis).Normalized();
+        Vector3 mid = g.Basis * (Vector3.Up * Length * 0.5f);
+        deb.Velocity = worldAxis.Cross(mid).Normalized() * _w * Length * 0.5f + Ship.Forward * Ship.Speed;
+        deb.Spin = worldAxis * _w * 0.6f;
+        Pivot.QueueFree();
     }
 }
