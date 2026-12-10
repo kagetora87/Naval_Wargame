@@ -155,27 +155,41 @@ public partial class OceanTest
         ShipPartDamage.Prewarm(tg);
         var vis = tg.Visual;
         Vector3 f = tg.Forward, side = f.Cross(Vector3.Up).Normalized();
-        // the superstructure's starboard face a little forward of amidships: step up from the waterline until the
-        // ray from starboard meets a part that is not the hull (a fixed height hit the Zumwalt's tumblehome hull),
-        // then 2.5 m above that part's foot
-        float z0 = -tg.Length * 0.08f, aimY = 9f;
-        for (float y = 3f; y < 30f; y += 0.75f)
+        // the superstructure's starboard face near amidships: step up from the waterline until the ray from starboard
+        // meets non-hull parts for 1.5 m running (hx2: one low fitting stopped the scan and the Zumwalt was hit on its
+        // tumblehome hull), then aim 1.5 m into that run; try amidships, a little forward, a little aft
+        Vector3 inward = -vis.GlobalBasis.X.Normalized();
+        Weapons.Damage.HullProbe.Hit hp = default;
+        float aimY = 9f, z0 = 0f;
+        foreach (float zf in new[] { 0f, -0.08f, 0.08f, -0.16f, 0.16f })
         {
-            var pr = Weapons.Damage.HullProbe.Ray(tg, vis.ToGlobal(new Vector3(tg.Beam + 30f, y, z0)), -vis.GlobalBasis.X.Normalized(), 80f);
-            if (pr.Ok && pr.Mesh != null && !pr.Mesh.Name.ToString().Contains("Hull", StringComparison.OrdinalIgnoreCase)) { aimY = y + 2.5f; break; }
+            int run = 0;
+            for (float y = 3f; y < 30f && !hp.Ok; y += 0.5f)
+            {
+                var pr = Weapons.Damage.HullProbe.Ray(tg, vis.ToGlobal(new Vector3(tg.Beam + 30f, y, zf * tg.Length)), inward, 80f);
+                bool sup = pr.Ok && pr.Mesh != null && !pr.Mesh.Name.ToString().StartsWith("Hull", StringComparison.OrdinalIgnoreCase);
+                run = sup ? run + 1 : 0;
+                if (run == 4) { hp = Weapons.Damage.HullProbe.Ray(tg, vis.ToGlobal(new Vector3(tg.Beam + 30f, y - 0.25f, zf * tg.Length)), inward, 80f); aimY = y; z0 = zf * tg.Length; }
+            }
+            if (hp.Ok) break;
         }
-        Vector3 hitShip = new(tg.Beam * 0.42f, aimY, z0);
-        var hp = Weapons.Damage.HullProbe.Ray(tg, vis.ToGlobal(new Vector3(tg.Beam + 30f, aimY, z0)), -vis.GlobalBasis.X.Normalized(), 80f);
-        Vector3 at = hp.Ok ? hp.Point : vis.ToGlobal(hitShip);
+        Vector3 at = hp.Ok ? hp.Point : vis.ToGlobal(new Vector3(tg.Beam * 0.42f, aimY, z0));
         // review only: the hit must leave a fire. A section the hit destroys never burns under the hull rules
-        // (HullState.Explosion), so its hit points are raised for this run and the fire is lit if the roll missed.
+        // (HullState.Explosion), so every section's hit points are raised for this run, and the section of the
+        // hole's own fire is lit if the roll missed (hx2: lighting the section at the aim point missed the hole's)
         var hs = tg.Damage?.State;
-        int sec = hs != null ? hs.SectionAt(tg.Damage.Along(at)) : -1;
-        if (sec >= 0) hs.Sections[sec].Hp = hs.Sections[sec].MaxHp * 20f;
+        if (hs != null) foreach (var sc in hs.Sections) sc.Hp = sc.MaxHp * 20f;
         Explosion.At(this, at, -side, tg, null, 1f, null, false, ShipBlastTier.Heavy);
-        await WaitFrames(2);
-        if (sec >= 0 && hs.Sections[sec].Fire <= 0f) hs.IgniteSection(sec, 0.8f);
-        GD.Print($"HEAT: hit at {vis.ToLocal(at)} on {(hp.Ok ? hp.Mesh?.Name.ToString() : "no probe")}, section {sec} fire {(sec >= 0 ? hs.Sections[sec].Fire : 0f):0.00}, time x{x}");
+        int sec = -1;
+        for (int i = 0; i < 30 && sec < 0; i++)
+        {
+            await WaitFrames(1);
+            foreach (var f0 in ShipFire.Active)
+                if (IsInstanceValid(f0) && f0.Ship == tg && f0.Hole != null && f0.HullSectionIndex >= 0) { sec = f0.HullSectionIndex; break; }
+        }
+        if (sec < 0 && hs != null) sec = hs.SectionAt(tg.Damage.Along(at));
+        if (sec >= 0 && hs != null && hs.Sections[sec].Fire <= 0f) hs.IgniteSection(sec, 0.8f);
+        GD.Print($"HEAT: hit at {vis.ToLocal(at)} on {(hp.Ok ? hp.Mesh?.Name.ToString() : "no probe")}, hole fire section {sec} fire {(sec >= 0 && hs != null ? hs.Sections[sec].Fire : 0f):0.00}, time x{x}");
         float t0 = _gameT;
         Vector3 focus = vis.ToLocal(at) + Vector3.Up * 3f;
         foreach (float st in new[] { 2f, 20f, 45f, 75f })
@@ -185,6 +199,8 @@ public partial class OceanTest
             GD.Print($"HEAT T{st}: {(pd == null ? "no part damage" : $"{pd.Material}, {pd.HeatSources} sources, {pd.HeatedMeshes} meshes, fire {pd.MaxFireTime:0} s, buckles {pd.Buckles}, sag {pd.SagApplied:0.00}, collapse {pd.CollapseApplied:0.00}")}");
             await NsmShot($"{tag}_heat_T{st:0}", vis.ToGlobal(focus), YawTo(side + f * 0.25f), 45f, -12f);
         }
+        foreach (var n in GetTree().Root.FindChildren("Debris*", "", true, false))
+            if (n is PartDebris pdb) GD.Print($"HEAT debris: {pdb.Describe()}");
         await NsmShot($"{tag}_heat_rts", vis.ToGlobal(focus), YawTo(side + f * 0.4f), 420f, -35f);
         await NsmShot($"{tag}_heat_close", vis.ToGlobal(focus + Vector3.Up * 2f), YawTo(side - f * 0.2f), 20f, -5f);
         await Wait(_gameT + 1f, 2f);

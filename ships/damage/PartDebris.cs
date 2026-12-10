@@ -79,7 +79,7 @@ public partial class PartDebris : Node3D
             GlobalBasis = b.Orthonormalized();
         }
         // structure: only when the piece is near its ship
-        if (Ship != null && IsInstanceValid(Ship) && !Ship.Sunk && Ship.Visual != null)
+        if (!_clear && Ship != null && IsInstanceValid(Ship) && !Ship.Sunk && Ship.Visual != null)
         {
             var near = Ship.Visual.ToLocal(from);
             if (Mathf.Abs(near.Z) < Ship.Length * 0.6f && Mathf.Abs(near.X) < Ship.Beam && near.Y < 60f)
@@ -99,6 +99,7 @@ public partial class PartDebris : Node3D
         {
             float sz = Mathf.Clamp(Size * 2.5f / 35f, 0.04f, 0.6f);
             Splash.Water(GetParent(), to with { Y = 0f }, sz, Velocity);
+            if (Dbg) GD.Print($"debris water {Name} at {to} floats {Floats} size {Size:0.0}");
             if (Floats)
             {
                 _st = State.Floating;
@@ -114,7 +115,7 @@ public partial class PartDebris : Node3D
     private void Land(Weapons.Damage.HullProbe.Hit h)
     {
         float speed = Velocity.Length();
-        if (Dbg && Size > 2.5f) GD.Print($"debris land {Name} at {h.Point} n {h.Normal} v {Velocity} bounces {_bounces} slides {_slides} rest {Rest} mesh {h.Mesh?.Name}");
+        if (Dbg) GD.Print($"debris land {Name} at {h.Point} n {h.Normal} v {Velocity} bounces {_bounces} slides {_slides} rest {Rest} mesh {h.Mesh?.Name}");
         if (h.Normal.Y < 0.55f || (_bounces == 0 && speed > 6f))
         {
             // wall, or the first hard landing: lose most of the speed, glance off once
@@ -122,7 +123,15 @@ public partial class PartDebris : Node3D
             Spin *= 0.5f;
             GlobalPosition = h.Point + h.Normal * (Rest + 0.02f);
             _bounces++;
-            if (_bounces > 3) Settle(h);
+            // only a face it can lie on stops it: on a wall or a steep face (hx2: one settled on a 63 degree face and
+            // stood on end) it slides down and off instead, and after many knocks it falls clear of the ship
+            if (_bounces > 3 && h.Normal.Y >= 0.55f) Settle(h);
+            else if (_bounces > 3)
+            {
+                Vector3 downSlope = (Vector3.Down - h.Normal * Vector3.Down.Dot(h.Normal)).Normalized();
+                Velocity = downSlope * 2.5f + h.Normal * 1.2f;
+                if (_bounces > 8) _clear = true;
+            }
             return;
         }
         Settle(h);
@@ -181,6 +190,9 @@ public partial class PartDebris : Node3D
     }
 
     private int _slides;
+    /// <summary>For review logs: state, position, size and how upright the piece's flat side stands.</summary>
+    public string Describe() => $"{Name} {_st} at {GlobalPosition} size {Size:0.0} floats {Floats} bounces {_bounces} slides {_slides} thin-axis up {(GlobalBasis.Orthonormalized() * _thinL).Normalized().Y:0.00}";
+    private bool _clear;   // knocked about too often on steep faces: falls clear of the ship
     private bool _shaped;
     private Vector3 _meanL, _thinL = Vector3.Up;
     private float _half = 0.2f, _h1 = 0.2f, _h2 = 0.2f;

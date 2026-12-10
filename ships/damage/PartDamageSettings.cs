@@ -141,8 +141,8 @@ public partial class PartDamageSettings : Resource
     /// <summary>Superstructure material per model folder, overriding the ship's hull metal: "folder=Steel|Aluminium|Composite", comma separated.
     /// Checked 2026-12-10: LCS-2 and Type 022 (Houbei) aluminium; Zumwalt DDG-1000/1001 composite deckhouse; the rest steel.</summary>
     [Export] public string SuperstructureByModel = "lcs2=Aluminium,houbei=Aluminium,zumwalt=Composite,jetski=Composite";
-    /// <summary>A blast scorches paint out to here (m per cube-root EU): soot near, brown, then faint yellowing. Spec: scorch within 35 m at 1 EU. Placeholder.</summary>
-    [Export(PropertyHint.Range, "0,60,0.5")] public float ScorchReach = 22f;
+    /// <summary>A blast scorches paint out to here (m per cube-root EU): soot near, brown, then faint yellowing. The spec's 35 m read as streaks over the whole ship at the hit (hx2), so marks start small and the fire grows them. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,60,0.5")] public float ScorchReach = 7f;
     /// <summary>A fire (strength 1) marks the structure out to here once grown (m). Placeholder.</summary>
     [Export(PropertyHint.Range, "0,40,0.5")] public float FireReach = 12f;
     /// <summary>Fire marks reach this many times further UP than sideways (soot tongues 2-8 m up from openings). Placeholder.</summary>
@@ -155,8 +155,8 @@ public partial class PartDamageSettings : Resource
     [Export(PropertyHint.Range, "0,120,1")] public float GlowFade = 30f;
     /// <summary>Steel plating near a fire buckles (small permanent pillows) after this many seconds (spec ~3 min). Placeholder.</summary>
     [Export(PropertyHint.Range, "0,900,5")] public float BuckleTime = 150f;
-    /// <summary>Depth of heat buckling (m). Spec: 0.02-0.08. Placeholder.</summary>
-    [Export(PropertyHint.Range, "0,0.3,0.005")] public float BuckleDepth = 0.06f;
+    /// <summary>Depth of heat buckling (m). The spec's 0.02-0.08 was invisible from 45 m (hx2). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,0.3,0.005")] public float BuckleDepth = 0.15f;
     /// <summary>Aluminium: panels start to sag after this many seconds of fire, fully sagged at SagFull (spec 2-5 game minutes, compressed). Placeholder.</summary>
     [Export(PropertyHint.Range, "0,900,5")] public float SagStart = 60f;
     [Export(PropertyHint.Range, "0,900,5")] public float SagFull = 180f;

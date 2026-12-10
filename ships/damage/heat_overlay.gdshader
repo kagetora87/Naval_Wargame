@@ -5,6 +5,9 @@
 // chalky white oxide. Composite: black-brown char with pale fibre. Dull orange glow only on metal in the fire.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, shadows_disabled;
+// never over a hull opening: the hole cut marks its pixels with a stencil ref 1..8 (weapons/damage/HoleShaders.cs);
+// hx2 drew the marks straight over the hole's cavity
+stencil_mode read, compare_equal, 0;
 
 #define MAXS 8
 uniform mat4 world_to_ship;
@@ -32,7 +35,7 @@ void fragment() {
 	float n1 = (nz(sp.zy * 0.11) * wx + nz(sp.xy * 0.11) * wz + nz(sp.xz * 0.11) * wy) / max(wx + wy + wz, 1e-3);
 	float n2 = (nz(sp.zy * 0.43 + 0.3) * wx + nz(sp.xy * 0.43 + 0.3) * wz + nz(sp.xz * 0.43 + 0.3) * wy) / max(wx + wy + wz, 1e-3);
 	// vertical streaks (soot runs up, rust runs down): stretched along Y
-	float sv = nz(vec2((sp.x + sp.z) * 0.9, sp.y * 0.07));
+	float sv = nz(vec2((sp.x + sp.z) * 2.2, sp.y * 0.16));
 
 	float soot = 0.0, scorch = 0.0, yellow = 0.0, burnt = 0.0, tintI = 0.0, glow = 0.0, late = 0.0;
 	for (int i = 0; i < MAXS; i++) {
@@ -47,12 +50,12 @@ void fragment() {
 		// hot gas rises: both marks reach further up than sideways and much less below
 		float above = clamp(d.y / reach, 0.0, 1.0);
 		// soot streaks running up from the source: vertical noise bites into the edge, more the higher it gets
-		float streak = (sv - 0.5) * (0.25 + 0.6 * above);
-		float edge = (n2 - 0.5) * 0.16 + (n1 - 0.5) * 0.1 + streak;
-		float upB = d.y > 0.0 ? d.y / 1.5 : d.y * 1.5;
+		float streak = (sv - 0.5) * 0.45 * above;
+		float edge = (n2 - 0.5) * 0.12 + (n1 - 0.5) * 0.06 + streak;
+		float upB = d.y > 0.0 ? d.y / 1.5 : d.y * 2.5;
 		float eb = length(vec3(d.x, upB, d.z)) / reach + edge;
 		float ib = h.x * clamp(1.0 - eb, 0.0, 1.0) * facing;
-		float upY = d.y > 0.0 ? d.y / up_stretch : d.y * 1.8;
+		float upY = d.y > 0.0 ? d.y / up_stretch : d.y * 3.0;
 		float ef = length(vec3(d.x, upY, d.z)) / (reach * max(h.y, 0.05)) + edge * 1.3;
 		float i_f = step(0.001, h.y) * clamp(1.0 - ef, 0.0, 1.0) * facing;
 		float I = max(ib, i_f);
@@ -71,12 +74,12 @@ void fragment() {
 
 	// scorched paint per material: steel's grey paint browns and blisters; aluminium's paint greys (it is thin and
 	// the metal under it wicks the heat away); composite resin chars dark brown at once
-	vec3 cYellow = vec3(0.30, 0.28, 0.22);
-	vec3 cScorch = material == 2 ? vec3(0.07, 0.045, 0.03) : material == 1 ? vec3(0.2, 0.19, 0.18) : vec3(0.15, 0.125, 0.1);
+	vec3 cYellow = vec3(0.31, 0.3, 0.27);
+	vec3 cScorch = material == 2 ? vec3(0.07, 0.048, 0.034) : material == 1 ? vec3(0.17, 0.17, 0.165) : vec3(0.13, 0.12, 0.11);
 	vec3 cSoot = vec3(0.018, 0.017, 0.016) * (0.8 + 0.4 * n2);
 	vec3 col = cYellow;
-	float a = yellow * 0.2;
-	col = mix(col, cScorch, scorch); a = mix(a, 0.7, scorch);
+	float a = yellow * 0.12;
+	col = mix(col, cScorch, scorch); a = mix(a, 0.65, scorch);
 	// soot is a deposit: a gradient that thickens toward the source, never a hard plate
 	col = mix(col, cSoot, soot * 0.95); a = mix(a, 0.97, soot);
 	float rough = mix(0.8, 0.97, soot);
@@ -85,10 +88,13 @@ void fragment() {
 	if (material == 0) {
 		// steel: dark mill scale; rust only blooms late, running down from the bare patch
 		float rust = smoothstep(0.5, 0.8, n2 * 0.6 + (1.0 - sv) * 0.5) * smoothstep(0.5, 1.0, late);
-		vec3 bare = mix(vec3(0.06, 0.058, 0.055), vec3(0.22, 0.1, 0.045), rust * 0.75);
-		bare = mix(bare, vec3(0.42, 0.41, 0.39), smoothstep(0.8, 0.9, n1) * 0.4);
+		// bare plate where the paint burnt away: blue-grey mill scale, clearly lighter than the soot round it (in hx2
+		// near-black scale vanished into the soot), pale ash flecks, rust only late
+		vec3 bare = mix(vec3(0.2, 0.205, 0.215), vec3(0.13, 0.135, 0.145), n2);
+		bare = mix(bare, vec3(0.3, 0.13, 0.055), rust * 0.8);
+		bare = mix(bare, vec3(0.5, 0.49, 0.46), smoothstep(0.8, 0.9, n1) * 0.4);
 		col = mix(col, bare, burnt); a = mix(a, 1.0, burnt);
-		rough = mix(rough, 0.7, burnt); metal = burnt * 0.5;
+		rough = mix(rough, mix(0.55, 0.85, rust), burnt); metal = burnt * (0.6 - 0.5 * rust);
 		// heat tint: blue-purple to straw, subtle
 		float band = fract(tintI * 2.5 + n2 * 0.3);
 		vec3 tint = mix(vec3(0.12, 0.13, 0.25), vec3(0.42, 0.33, 0.14), band);

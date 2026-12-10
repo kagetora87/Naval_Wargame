@@ -42,7 +42,7 @@ public partial class ShipPartDamage
 
     private const int MaxHeat = 8;
     private readonly List<HeatSrc> _heat = new();
-    private ShaderMaterial _heatMat;
+    private ShaderMaterial _heatMat, _heatHull;   // superstructure material; hull plates (always the hull metal)
     private readonly HashSet<MeshInstance3D> _heated = new();
     private float _heatTick, _slumpTick;
     private PartMaterial? _material;
@@ -109,23 +109,31 @@ public partial class ShipPartDamage
         Catalogue();
         if (_heatMat == null)
         {
-            _heatMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://ships/damage/heat_overlay.gdshader") };
-            _heatMat.SetShaderParameter("noise_tex", Weapons.Fx.Fx.Noise);
-            _heatMat.SetShaderParameter("material", (int)Material);
-            _heatMat.SetShaderParameter("up_stretch", PartDamageSettings.Shared.FireUpStretch);
+            ShaderMaterial Make(PartMaterial m)
+            {
+                var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://ships/damage/heat_overlay.gdshader") };
+                mat.SetShaderParameter("noise_tex", Weapons.Fx.Fx.Noise);
+                mat.SetShaderParameter("material", (int)m);
+                mat.SetShaderParameter("up_stretch", PartDamageSettings.Shared.FireUpStretch);
+                return mat;
+            }
+            _heatMat = Make(Material);
+            // a composite deckhouse sits on a steel hull (Zumwalt): the hull's plates get the hull metal's marks
+            var hullMat = _ship?.Metal == HullMetal.Aluminium ? PartMaterial.Aluminium : PartMaterial.Steel;
+            _heatHull = hullMat == Material ? _heatMat : Make(hullMat);
         }
         var s = PartDamageSettings.Shared;
-        void Try(MeshInstance3D mi, Aabb box)
+        void Try(MeshInstance3D mi, Aabb box, bool hull = false)
         {
             if (!IsInstanceValid(mi) || _heated.Contains(mi)) return;
             foreach (var h in _heat)
             {
                 float r = h.FireId != 0 ? h.Reach * s.FireUpStretch : h.Reach;
-                if (Dist(box, h.Pos) < r) { mi.MaterialOverlay = _heatMat; _heated.Add(mi); return; }
+                if (Dist(box, h.Pos) < r) { mi.MaterialOverlay = hull ? _heatHull : _heatMat; _heated.Add(mi); return; }
             }
         }
         foreach (var m in _meshes) Try(m.Mi, m.Box);
-        foreach (var m in _plates) Try(m.Mi, m.Box);
+        foreach (var m in _plates) Try(m.Mi, m.Box, true);
         foreach (var np in _nodes)
             if (IsInstanceValid(np.Node))
                 foreach (Node c in np.Node.FindChildren("*", "MeshInstance3D", true, false))
@@ -173,7 +181,7 @@ public partial class ShipPartDamage
             HeatSteps(s);
         }
         if (_heatMat == null || _heat.Count == 0) return;
-        _heatMat.SetShaderParameter("world_to_ship", new Projection(_vis.GlobalTransform.AffineInverse()));
+        var w2s = new Projection(_vis.GlobalTransform.AffineInverse());
         var pos = new Vector4[MaxHeat];
         var heat = new Vector4[MaxHeat];
         for (int i = 0; i < _heat.Count && i < MaxHeat; i++)
@@ -184,9 +192,13 @@ public partial class ShipPartDamage
             pos[i] = new Vector4(h.Pos.X, h.Pos.Y, h.Pos.Z, h.Reach);
             heat[i] = new Vector4(h.Scorch, grow, burn, h.Glow);
         }
-        _heatMat.SetShaderParameter("count", Mathf.Min(_heat.Count, MaxHeat));
-        _heatMat.SetShaderParameter("src_pos", pos);
-        _heatMat.SetShaderParameter("src_heat", heat);
+        foreach (var mat in _heatHull == _heatMat ? new[] { _heatMat } : new[] { _heatMat, _heatHull })
+        {
+            mat.SetShaderParameter("world_to_ship", w2s);
+            mat.SetShaderParameter("count", Mathf.Min(_heat.Count, MaxHeat));
+            mat.SetShaderParameter("src_pos", pos);
+            mat.SetShaderParameter("src_heat", heat);
+        }
     }
 
     /// <summary>Slow geometric heat damage: steel buckles once after a long fire, aluminium sags then slumps.</summary>
