@@ -320,3 +320,11 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-09 | Show keel-break from underwater blast | Critic round 2 (Fable) + fixes r3, KEEL_FPS mode | 12 |
 | 2026-12-09 | Show keel-break from underwater blast | PC round k3 (captures + FPS, 3 runs 2.2 min) | 5 |
 | 2026-12-09 | Show keel-break from underwater blast | Workflow write-up, time log, report page | 12 |
+| 2026-12-09 | Build maritime militia water-cannon ship | Fable design spec from 2 refs + published FT-18 data | 6 |
+| 2026-12-09 | Build maritime militia water-cannon ship | Blender build (hull, house, fittings, rig, sockets), markings, sweep/geom checks, camera fit to ref1, cloud preview | 33 |
+| 2026-12-09 | Build maritime militia water-cannon ship | PC round mm1 (full bake 5.3 min, import 6 min, 14 shots) | 22 |
+| 2026-12-09 | Build maritime militia water-cannon ship | Critic round 1 (Fable, "close") + fixes (sea masks, white, crane, glass, flag UV, tyres) | 10 |
+| 2026-12-09 | Build maritime militia water-cannon ship | PC round mm2 (incremental bake 3.1 min, captures) | 15 |
+| 2026-12-09 | Build maritime militia water-cannon ship | Critic round 2 (Fable, "close") + texture fixes | 5 |
+| 2026-12-09 | Build maritime militia water-cannon ship | PC round mm3 (cached AO 33 s, captures, FPS) | 11 |
+| 2026-12-09 | Build maritime militia water-cannon ship | Workflow write-up, time log, assets commit, report page | 12 |

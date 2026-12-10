@@ -272,3 +272,15 @@ Don't re-bake the whole ship for a local change. `tools/blender/bakecache.py` (s
 - Empty sockets for Takeru: `AGS_1/2` (kind `ags155`), `Mk46_P/S` (kind `mk46`).
 - FPS (zw3, RTX PC): under 1 ms at close, RTS and far (noise).
 
+
+## Eleventh ship: maritime militia trawler Qiong San Sha Yu 00310 (tools/blender/militia)
+
+- Same pipeline as the Zumwalt (refs only to a Fable spec, cloud build, PC bakes and captures, 2 Fable critics, sockets). Only two photos, so size came from published data (ONI 2018: Sansha FT-18 type, 55-59 m); beam, draught, stern and underwater body are inferred and the spec says which.
+- Sparse refs: fit a camera to the photo (6 known points, scipy least_squares over distance/azimuth/elevation/target/lens; `render_refs.py _ref1`) and read positions through it. Reading pixels linearly was ~3 m off, and the fit also showed the photo was the port side, not the starboard side the spec assumed.
+- Low freeboard: a 1.3 m well deck sat under the wave crests of the default sea, so the ocean drew straight through it. Add `WaterMask_*` dry boxes over every open low deck (`sea_mask()` in `build_fittings.py`): start each box just under its deck and keep it no wider than the hull side at that height, so open sea beside the hull is never cut. Split long decks where the hull narrows.
+- Flag UV trap: `finish.py` maps the flag over its part's bounding box, so a gaff in the same part squeezed the canton (stars) out of the cloth. Keep the gaff a separate part.
+- Glass roughness 0.08 mirrored the bright sky on vertical side windows (grey panels); 0.18 with a dark blue-grey albedo reads as glass.
+- White ships: paint albedo ~240 reads white in game; 214 read light grey (same lesson as the Shucha).
+- Capture side check: verify in the first round which side each "port/starboard/ahead/astern" shot really shows (bow left = port) and fix the camera vectors; mm1 had every side shot mirrored.
+- Empty sockets for Takeru: `WaterCannon_Mast/Bridge_P/Bridge_S/Bow` (kind `water_cannon_monitor`), `Searchlight_Bridge` (`searchlight_large`), `Workboat` (`workboat_small`). Rigged: crane (train/elev/telescoping slide), two hatch lids, foremast searchlight, nav radar spinner.
+- Bakes: full PC bake 5.3 min, incremental 3.1 min (47 of 67 parts).
