@@ -333,3 +333,4 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Militia critic pass 3 | Fable critic check on mm4 ("close") + fixes (rust hue/density, house/deck grime, soot fall, portholes, cabinets, float racks, name-board frames, vent, casing crown) | 8 |
 | 2026-12-10 | Militia critic pass 3 | PC round mm5 (full bake 5.7 min, captures) | 12 |
 | 2026-12-10 | Militia critic pass 3 | Assets commit, weathering write-up, time log, report | 10 |
+| 2026-12-10 | Militia critic pass 3 | PC FPS check mm5fps (release, on/off/on: +1.0 ms close and RTS, 0 far) | 6 |
