@@ -8,3 +8,9 @@
 # source assets dropped in by hand (converted copies live under assets/)
 /Generated Assets/
 __pycache__/
+
+# Claude Code game bridge build output and its screenshots/logs
+/tools/GameMcp/bin/
+/tools/GameMcp/obj/
+/captures/mcp/
+/captures/logs/
