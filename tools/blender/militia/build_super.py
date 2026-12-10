@@ -121,7 +121,7 @@ for s, tag in ((-1, "P"), (1, "S")):
     rings = [ring(0.0, 0.06), ring(0.0, 0.06, 0.08), ring(0.0, 0.0, 0.08)]          # foot flange
     rings += [ring(t) for t in (0.3, 0.7, 0.97)]
     rings += [ring(0.97, 0.05), ring(1.0, 0.05), ring(1.0, 0.0, 0.0)]               # drip lip round the top
-    rings.append(ring(1.0, -0.06, -0.03))                                         # top plate, slightly dished
+    rings.append(ring(1.0, -0.12, 0.035))                                         # top plate, crowned to shed water
     fn.rings(rings, "M_Super", cap0=False, cap1=True)
     fn.build(parent=ROOT)
 print("super done")

@@ -17,8 +17,8 @@ def c(r, g, b):
     return tuple(np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4))
 
 
-RUST0, RUST1 = c(85, 40, 22), c(150, 72, 32)          # dark rust at the source, orange-brown at the tail
-STAIN = c(160, 110, 75)                                # thinner rust wash on white walls
+RUST0, RUST1 = c(138, 74, 34), c(90, 52, 30)          # orange-brown at the source fading to dark brown          # dark rust at the source, orange-brown at the tail
+STAIN = c(150, 92, 50)                                # thinner rust wash on white walls
 SOOT = c(28, 26, 24)
 
 
@@ -42,32 +42,35 @@ def paint(meshes, ao, ao_size, path, size=None):
     g.band(outer, 0.0, 0.5, 0.6, c(70, 72, 40), seed=23)
     g.band(outer & (z > 0.45), 0.45, 1.0, 0.08, c(200, 205, 205), seed=24, noise=0.8)
     # rust runs from the bulwark top / deck edges down the shell, house walls and funnels
-    g.edge_streaks(dry, density=0.4, length=(0.7, 2.6), strength=0.85, width=0.12, seed=31, c0=RUST0, c1=RUST1)
-    g.edge_streaks(dry, density=0.25, length=(1.0, 2.8), strength=0.3, width=0.35, seed=35, c0=RUST1, c1=c(120, 90, 70))   # wide faint washes
-    g.edge_streaks(blocks | funnels, density=0.25, length=(0.25, 1.0), strength=0.55, width=0.08, seed=32,
+    g.edge_streaks(dry, density=0.18, length=(0.7, 2.6), strength=1.4,     # >1: opaque cores (thin rust over blue read purple)
+                   width=0.12, seed=31, c0=RUST0, c1=RUST1)
+    g.edge_streaks(dry, density=0.12, length=(1.0, 2.8), strength=0.3, width=0.35, seed=35, c0=RUST1, c1=c(120, 90, 70))   # wide faint washes
+    g.edge_streaks(blocks | funnels, density=0.3, length=(0.3, 1.3), strength=0.8, width=0.08, seed=32,
                    c0=RUST0, c1=STAIN)
     g.edge_streaks(~hull & ~blocks & ~funnels, density=0.3, length=(0.1, 0.5), strength=0.5, width=0.06, seed=33,
                    c0=RUST0, c1=RUST1)
     # grey rain streaking down the white walls
-    g.edge_streaks(blocks, density=0.4, length=(0.6, 2.2), strength=0.2, width=0.16, seed=34,
-                   c0=c(105, 105, 100), c1=c(150, 150, 145))
+    g.edge_streaks(blocks, density=0.45, length=(0.6, 2.4), strength=0.42, width=0.16, seed=34,
+                   c0=c(95, 93, 85), c1=c(140, 138, 130))
     # point runs: hawse pipes, freeing ports, scuttles, windows, door sills
     pts = [(s * hb_de(22.7), 22.7, 1.8) for s in (-1, 1)]
     pts += [(s * hb_de(y), y, 1.3) for s in (-1, 1) for y in np.linspace(-3.0, 13.0, 9)]
     pts += [(s * hb_de(y), y, 2.95) for s in (-1, 1) for y in (-7.5, -9.5, -12.5, -15.0, -17.5, -21.0, -23.5)]
-    g.point_streaks(pts, dry | g.part("House_A"), length=1.8, width=0.18, strength=0.85, seed=41, c0=RUST0, c1=RUST1)
+    g.point_streaks(pts, dry | g.part("House_A"), length=2.2, width=0.2, strength=1.3, seed=41, c0=RUST0, c1=RUST1)
     ph = [(s * 3.6, y, 6.48) for s in (-1, 1) for y in (-5.4, -6.8)] + [(s * 3.6, y, 5.43) for s in (-1, 1) for y in (-15.5, -22.0)]
     ph += [(x, -24.5, 5.43) for x in (-1.5, 1.5)] + [(x, -3.4, 6.45) for x in (-2.6, -1.3, 0.0, 1.3, 2.6)]
     ph += [(s * 3.6, y, 4.45) for s in (-1, 1) for y in (-8.9, -18.5)]
-    g.point_streaks(ph, blocks, length=0.7, width=0.07, strength=0.55, seed=42, c0=RUST0, c1=STAIN)
+    g.point_streaks(ph, blocks, length=1.0, width=0.09, strength=0.85, seed=42, c0=RUST0, c1=STAIN)
     # chipped paint on top edges: primer red-brown with rust
     g.chips(dry | g.part("Bulwark_Cap", "Hatch_Coamings", "Bitts", "Windlass", "Hull_Belting"), top_band=0.1,
             strength=0.85, rgb=c(110, 45, 28), cover=0.16, seed=51)
-    g.chips(blocks, top_band=0.05, strength=0.6, rgb=c(120, 70, 45), cover=0.08, seed=52)
+    g.chips(blocks, top_band=0.06, strength=0.75, rgb=c(130, 70, 38), cover=0.12, seed=52)
+    g.crevice_dirt(blocks, strength=0.3, rgb=c(95, 90, 80), ao_lo=0.4, ao_hi=0.7, seed=53)   # grime in wall corners
     # decks: oily dirt in corners and round the gear, worn patches
-    g.crevice_dirt(decks, strength=0.65, rgb=c(55, 40, 32), seed=61)
+    g.crevice_dirt(decks, strength=0.8, rgb=c(45, 36, 28), ao_lo=0.5, ao_hi=0.97, seed=61)
     g.patches(decks & (z < 4.0), 0.35, c(65, 48, 38), scale=1.4, cover=0.35, seed=62)
-    g.patches(decks & (z > 4.0), 0.25, c(80, 80, 70), scale=1.2, cover=0.3, seed=63)
+    g.patches(decks & (z > 4.0), 0.45, c(52, 50, 40), scale=1.2, cover=0.45, seed=63)          # grime
+    g.patches(decks & (z > 4.0), 0.35, c(120, 128, 110), scale=0.8, cover=0.25, seed=65)      # worn, sun-bleached paths
     g.crevice_dirt(~decks & ~hull, strength=0.35, rgb=c(75, 58, 45), ao_lo=0.5, ao_hi=0.85, seed=64)
     # tyre scuffs round each fender
     tyres = [(s * hb_de(y), y, zz) for s in (-1, 1) for (y, zz) in ((15.0, 0.9), (7.5, 0.9), (-4.6, 0.6), (-12.4, 0.7), (-19.8, 1.1))]
@@ -79,7 +82,8 @@ def paint(meshes, ao, ao_size, path, size=None):
     top = np.clip(1 - (g.ztop - z) / 0.9, 0, 1) ** 1.5
     g.over(top * 0.9 * (0.55 + 0.45 * G.fbm(p_, 0.3, 3, 82)), SOOT, funnels)
     for e in ex:
-        g.plume(e, (0, -1, -0.25), 7.0, 1.6, g.up | g.part("Funnel_Gear", "Liferafts", "Funnel_Deck"), 0.5, SOOT, seed=83)
+        g.plume(e, (0, -1, -0.55), 9.0, 2.2, g.up | g.part("Funnel_Gear", "Liferafts", "Funnel_Deck"), 0.5, SOOT, seed=83)
+    g.edge_streaks(funnels | g.part("Funnel_Gear"), density=0.5, length=(0.4, 1.6), strength=0.5, width=0.1, seed=84, c0=SOOT, c1=c(80, 76, 70))
     for nm in ("Hull", "House_A", "Funnel_P", "Funnel_Gear", "Funnel_Deck", "Wheelhouse"):
         m = g.part(nm)
         if m.any():

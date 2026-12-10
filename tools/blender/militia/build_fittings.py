@@ -510,7 +510,7 @@ for s in (-1, 1):
 # engine-room vent: mushroom head on a trunk, cowl gap under the head, flanged foot (was a cylinder on a plate)
 vc = V((0, FY + 0.3, FUNNEL_DK))
 FG.lathe([(0.0, 0.0), (0.55, 0.0), (0.55, 0.05), (0.36, 0.06), (0.34, 0.62), (0.3, 0.66), (0.0, 0.66)], vc, "M_Grey", seg=24)
-FG.lathe([(0.0, 0.72), (0.52, 0.72), (0.6, 0.78), (0.6, 0.84), (0.5, 0.95), (0.0, 1.0)], vc, "M_Grey", seg=24)
+FG.lathe([(0.0, 0.72), (0.52, 0.72), (0.62, 0.79), (0.6, 0.88), (0.48, 0.99), (0.28, 1.06), (0.0, 1.09)], vc, "M_Grey", seg=24)   # domed head
 for k in range(4):
     a_ = math.radians(45 + 90 * k)
     FG.box(vc + V((0.42 * math.cos(a_), 0.42 * math.sin(a_), 0.69)), (0.05, 0.05, 0.1), "M_Grey")     # head stays
@@ -605,12 +605,23 @@ def door(c, n, w=0.7, h=1.8, m="M_Door"):
 
 for x in (-1.2, 1.2):                                                                         # house A front, under the veranda
     door((x, -5.0 + 0.004, 3.2), (0, 1, 0))
-plate(DR, (SEEN * 2.6, -5.0 + 0.004, 2.75), (0, 1, 0), sq(0.7, 0.7), 0.15, "M_Red")          # fire hose cabinet
+def cabinet(c, n, w, h, d):
+    """Wall cabinet: body, proud door leaf with a gap, two hinges, a handle and a sloped rain top (was a red slab)."""
+    c = V(c); n = V(n).normalized(); t = V((0, 0, 1)).cross(n).normalized()
+    plate(DR, c, n, sq(w, h), d, "M_Red")
+    plate(DR, c + n * d, n, sq(w - 0.06, h - 0.06), 0.015, "M_Red")
+    for oz in (-h * 0.3, h * 0.3):
+        DR.box(c + n * (d + 0.01) - t * (w / 2 - 0.04) + V((0, 0, oz)), (0.03, 0.03, 0.07), "M_Metal")
+    DR.cyl(c + n * (d + 0.015) + t * (w / 2 - 0.09), c + n * (d + 0.05) + t * (w / 2 - 0.09), 0.015, "M_Metal", seg=6)
+    plate(DR, c + n * (d / 2 + 0.01) + V((0, 0, h / 2 + 0.015)), (V((0, 0, 1)) + n * 0.25).normalized(), sq(w + 0.04, d + 0.04), 0.02, "M_Red")
+
+
+cabinet((SEEN * 2.6, -5.0 + 0.004, 2.75), (0, 1, 0), 0.7, 0.7, 0.15)                         # fire hose cabinet
 for s in (-1, 1):
     door((s * (CW + 0.004), -8.9, 5.35), (s, 0, 0))                                          # C side doors
     DR.box((s * (CW + 0.22), -8.9, 6.4), (0.45, 0.9, 0.04), "M_Fit")                          # drip canopy
     door((s * (CW + 0.004), -18.5, 5.25), (s, 0, 0))                                         # D side doors
-    plate(DR, (s * (CW + 0.004), -11.5, 5.0), (s, 0, 0), sq(0.6, 0.6), 0.12, "M_Red")         # fire box
+    cabinet((s * (CW + 0.004), -11.5, 5.0), (s, 0, 0), 0.6, 0.6, 0.12)                         # fire box
 door((0, -25.0 - 0.004, 3.15), (0, -1, 0))                                                    # house A aft door
 DR.box((SEEN * (CW + 0.2), -10.3, 5.6), (0.35, 0.6, 0.4), "M_Grey", bevel=0.03)              # air-conditioner box
 DR.build(parent=ROOT)
@@ -621,12 +632,12 @@ for s in (-1, 1):
         n = wall_n(y, 3.2, s)
         c = V((s * hb_de(y), y, 3.2)) + n * 0.005
         x_, y_, n_ = n.cross(V((0, 0, 1))).normalized(), V((0, 0, 1)), n
-        ring = lambda r, d: [c + (x_ * math.cos(a) + y_ * math.sin(a)) * r + n_ * d for a in np.linspace(0, 2 * math.pi, 9)[:-1]]
+        ring = lambda r, d: [c + (x_ * math.cos(a) + y_ * math.sin(a)) * r + n_ * d for a in np.linspace(0, 2 * math.pi, 21)[:-1]]     # 20 sides: round, not octagonal
         PH.rings([ring(0.24, 0.0), ring(0.24, 0.05), ring(0.18, 0.05), ring(0.18, 0.02)], "M_Fit", cap0=False, cap1=False)
         PH.rings([ring(0.18, 0.02), ring(0.0, 0.02)], "M_Glass", cap0=False, cap1=False)
     for x in (-1.6, 1.6):
         c = V((x, -25.0 - 0.005, 3.3))
-        PH.lathe([(0.0, 0.0), (0.2, 0.0), (0.2, 0.04), (0.0, 0.04)], c, "M_Glass", seg=12, axis='Y', yaw=180)
+        PH.lathe([(0.0, 0.0), (0.2, 0.0), (0.2, 0.04), (0.0, 0.04)], c, "M_Glass", seg=20, axis='Y', yaw=180)
 fine(PH.build(parent=ROOT))
 PP = Part("Fire_Main")
 for s in (-1, 1):
@@ -646,11 +657,20 @@ for s in (-1, 1):
             ring.append(c + V((s * 0.06 * math.sin(b), r * math.cos(a), r * math.sin(a))))
         rings.append(ring)
     LB.rings(rings, "M_Orange", cap0=False, cap1=False, smooth=True)
-    LB.box((s * 3.6, 0.8 if s == SEEN else -4.6, BOAT + 0.9), (0.4, 0.9, 0.8), "M_Orange", bevel=0.06)   # life-float racks
+    # buoyant apparatus in its rack: rounded GRP float, black lashing straps, steel cradle on feet (was a bare box)
+    fc = V((s * 3.6, 0.8 if s == SEEN else -4.6, BOAT + 0.95))
+    LB.box(fc, (0.38, 0.86, 0.7), "M_Orange", bevel=0.12)
+    for dy in (-0.25, 0.25):
+        LB.box(fc + V((0, dy, 0)), (0.41, 0.05, 0.73), "M_Black")                                   # lashing straps
+    for dy in (-0.38, 0.38):
+        LB.box(fc + V((0, dy, -0.38)), (0.46, 0.05, 0.06), "M_Grey")                                # cradle cross bars
+        for dx in (-0.2, 0.2):
+            LB.box(fc + V((dx, dy, -0.47)), (0.05, 0.05, 0.16), "M_Grey")                           # feet
 LB.build(parent=ROOT)
 NB_ = Part("Name_Boards")
 for s in (-1, 1):
     plate(NB_, (s * (CW + 0.1), -11.6, COMPASS + 0.78), (s, 0, 0), sq(2.2, 0.55), 0.06, "M_NameBoard")
+    frame_bars(NB_, V((s * (CW + 0.1) + s * 0.035, -11.6, COMPASS + 0.78)), V((s, 0, 0)), 2.26, 0.61, 0.04, 0.03)   # edge frame
 NB_.build(parent=ROOT)
 
 # inclined ladder from the well deck up to the veranda front (seen side)
