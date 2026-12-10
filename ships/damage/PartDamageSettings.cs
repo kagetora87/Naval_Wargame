@@ -104,10 +104,15 @@ public partial class PartDamageSettings : Resource
     [Export(PropertyHint.Range, "60,150,1")] public float OverSideDeg = 108f;
 
     [ExportGroup("Bending (m per cube-root explosion unit)")]
-    /// <summary>Rail runs, stanchions and ladders that stay on bend away from the blast out to here. Spec: bend/dish within 20 m at 1 EU. Placeholder.</summary>
-    [Export(PropertyHint.Range, "0,40,0.5")] public float RailBendReach = 12f;
-    /// <summary>Largest lean of a rail top right next to the torn-out span (m). Placeholder.</summary>
-    [Export(PropertyHint.Range, "0,2,0.05")] public float RailBendMax = 0.7f;
+    /// <summary>Rail runs, stanchions and ladders that stay on lean away from the blast out to here. Spec: 0 by 15 m at 1 EU. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,40,0.5")] public float RailBendReach = 15f;
+    /// <summary>Lean of a stanchion next to the torn-out span, at RailReach (deg). Spec: 60-90 within 5 m. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,90,1")] public float RailBendMax = 75f;
+    /// <summary>Lean at RailBendMidDist (deg). Spec: 20-40 at 5-10 m. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,90,1")] public float RailBendMid = 30f;
+    [Export(PropertyHint.Range, "0,40,0.5")] public float RailBendMidDist = 10f;
+    /// <summary>Stanchion spacing (m): runs lean in straight spans with kinks here. Spec: 1.5-2. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0.5,4,0.05")] public float RailStanchion = 1.75f;
     /// <summary>Whips and flagstaffs that stay on are kinked out to here. Placeholder.</summary>
     [Export(PropertyHint.Range, "0,40,0.5")] public float WhipBendReach = 20f;
     /// <summary>Kink angle of a whip far out / close in (deg). Spec: 20-90. Placeholder.</summary>
@@ -123,6 +128,10 @@ public partial class PartDamageSettings : Resource
     [Export(PropertyHint.Range, "0,1.5,0.01")] public float DentDepth = 0.35f;
     /// <summary>Stiffener spacing: the plate pillows between frames this far apart (m). Spec: 0.6-0.8. Placeholder.</summary>
     [Export(PropertyHint.Range, "0.2,2,0.05")] public float DentFrame = 0.7f;
+    /// <summary>Skipped meshes that may still be dished in (the hull shell): never cut or thrown, holes handle that.</summary>
+    [Export] public string DentPlateNames = "Hull";
+    /// <summary>Of those, the ones left alone (below the waterline or not plating).</summary>
+    [Export] public string DentPlateSkip = "_Far,Bulb,Skeg,Appendage,SonarDome,WaterMask,Hole,Marking";
     /// <summary>Smallest blast that dents plating (explosion units). Placeholder.</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float DentMinSize = 0.1f;
 

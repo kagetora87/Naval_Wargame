@@ -419,16 +419,24 @@ public sealed class MeshSplit
             if (near - span > radius) continue;
             int sIdx = _triSurf[t];
             made.Clear();
-            Subdivide(a, b, c, OutsideBy, maxEdge, made, 0);   // fine only inside the dent, coarse clear of it
+            Subdivide(a, b, c, OutsideBy, maxEdge, made, 0, 9);   // fine only inside the dent, coarse clear of it
             bool any = false;
             foreach (var (p, q, r) in made)
                 if (p.P.DistanceTo(blast) < radius || q.P.DistanceTo(blast) < radius || r.P.DistanceTo(blast) < radius) { any = true; break; }
             if (!any) continue;
             Alive[t] = false; Dirty = true; changed++;
-            foreach (var (p, q, r) in made) _extraTris.Add((sIdx, Push(p, fn), Push(q, fn), Push(r, fn)));
+            foreach (var (p, q, r) in made)
+            {
+                if (p.P.DistanceTo(blast) < radius) DentCoarsest = Mathf.Max(DentCoarsest, Mathf.Max(p.P.DistanceTo(q.P), Mathf.Max(q.P.DistanceTo(r.P), r.P.DistanceTo(p.P))));
+                var pp = Push(p, fn); DentDeepest = Mathf.Max(DentDeepest, pp.P.DistanceTo(p.P));
+                _extraTris.Add((sIdx, pp, Push(q, fn), Push(r, fn)));
+            }
         }
         return changed;
     }
+
+    /// <summary>Measures of the last dents: longest edge left inside the dent, deepest push (m).</summary>
+    public float DentCoarsest, DentDeepest;
 
     private readonly List<(int surf, Vtx a, Vtx b, Vtx c)> _extraTris = new();
 
@@ -436,18 +444,18 @@ public sealed class MeshSplit
 
     /// <summary>Splits a triangle into four until its edges are short, but only where the torn line can pass
     /// (pieces lying clear of it, by more than their own size, are kept whole).</summary>
-    private static void Subdivide(in Vtx a, in Vtx b, in Vtx c, Func<Vector3, float> f, float maxEdge, List<(Vtx, Vtx, Vtx)> outp, int depth)
+    private static void Subdivide(in Vtx a, in Vtx b, in Vtx c, Func<Vector3, float> f, float maxEdge, List<(Vtx, Vtx, Vtx)> outp, int depth, int maxDepth = 5)
     {
         float e = Mathf.Max(a.P.DistanceTo(b.P), Mathf.Max(b.P.DistanceTo(c.P), c.P.DistanceTo(a.P)));
-        if (e <= maxEdge || depth >= 5) { outp.Add((a, b, c)); return; }
+        if (e <= maxEdge || depth >= maxDepth) { outp.Add((a, b, c)); return; }
         float fa = f(a.P), fb = f(b.P), fc = f(c.P);
         float m = Mathf.Min(Mathf.Abs(fa), Mathf.Min(Mathf.Abs(fb), Mathf.Abs(fc)));
         if (depth > 0 && (fa > 0) == (fb > 0) && (fb > 0) == (fc > 0) && m > e * 0.6f) { outp.Add((a, b, c)); return; }
         var ab = Vtx.Lerp(a, b, 0.5f); var bc = Vtx.Lerp(b, c, 0.5f); var ca = Vtx.Lerp(c, a, 0.5f);
-        Subdivide(a, ab, ca, f, maxEdge, outp, depth + 1);
-        Subdivide(ab, b, bc, f, maxEdge, outp, depth + 1);
-        Subdivide(ca, bc, c, f, maxEdge, outp, depth + 1);
-        Subdivide(ab, bc, ca, f, maxEdge, outp, depth + 1);
+        Subdivide(a, ab, ca, f, maxEdge, outp, depth + 1, maxDepth);
+        Subdivide(ab, b, bc, f, maxEdge, outp, depth + 1, maxDepth);
+        Subdivide(ca, bc, c, f, maxEdge, outp, depth + 1, maxDepth);
+        Subdivide(ab, bc, ca, f, maxEdge, outp, depth + 1, maxDepth);
     }
 
     private readonly Vtx[] _cv = new Vtx[3];

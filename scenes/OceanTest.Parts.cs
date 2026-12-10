@@ -104,7 +104,7 @@ public partial class OceanTest
         if (gElev != null)
         {
             Vector3 gc = vis.ToLocal(gElev.GlobalPosition);
-            await Hit("E_gun", gc + new Vector3(4f, 1f, 2f), -side, 0.3f, ShipBlastTier.Medium, gc, 22f, new[] { 0.5f, 3f }, side + f * 0.5f);
+            await Hit("E_gun", gc + new Vector3(4f, 1f, 2f), -side, 0.3f, ShipBlastTier.Medium, gc, 13f, new[] { 0.5f, 3f }, side + f * 0.15f);
         }
         // D: 57 mm shell on the forecastle rail, port side
         var hull = new Aabb(new Vector3(-tg.Beam / 2, 0, -tg.Length / 2), new Vector3(tg.Beam, 10, tg.Length));

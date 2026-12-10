@@ -133,6 +133,8 @@ public partial class ShipPartDamage : Node
 
     // ------------------------------------------------------------------ catalogue
 
+    private readonly List<MeshPart> _plates = new();
+
     private sealed class MeshPart
     {
         public MeshInstance3D Mi;
@@ -168,6 +170,8 @@ public partial class ShipPartDamage : Node
     public int LooseKinds;
     public int Pieces, Toppled, Tilted, TornOff, Jammed;
     public int BentParts, BarrelsBent, Dented;
+    /// <summary>Largest rail lean of the last blast (m), for the logs.</summary>
+    public float RailLeanMax;
 
     public override void _Ready() => _rng.Randomize();
 
@@ -188,6 +192,12 @@ public partial class ShipPartDamage : Node
         if (Any(name, s.MastNames)) return Kind.Mast;
         if (Any(name, s.FittingNames)) return Kind.Fitting;
         return Kind.Structure;
+    }
+
+    private static bool NameIn(string n, string csv)
+    {
+        foreach (var k in List(csv)) if (n.Contains(k, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
     }
 
     private static bool Moving(string nm) =>
@@ -240,6 +250,12 @@ public partial class ShipPartDamage : Node
                 {
                     var xf = ShipXf(mi);
                     _meshes.Add(new MeshPart { Mi = mi, Kind = kind, ToShip = xf, Box = xf * mi.GetAabb() });
+                }
+                else if (NameIn(nm, s.DentPlateNames) && !NameIn(nm, s.DentPlateSkip))
+                {
+                    // hull shell: never cut or thrown (holes do that), only dished in by heavy blasts
+                    var xf = ShipXf(mi);
+                    _plates.Add(new MeshPart { Mi = mi, Kind = Kind.Structure, ToShip = xf, Box = xf * mi.GetAabb() });
                 }
             }
             Walk(c, mov, s);
@@ -309,6 +325,7 @@ public partial class ShipPartDamage : Node
         _blast = at; _blastWorld = atWorld; _size = size; _cube = Mathf.Pow(size, 1f / 3f);
         _pending.Clear();
         int p0 = Pieces, t0 = Toppled, a0 = Tilted, o0 = TornOff, j0 = Jammed, b0 = BentParts, g0 = BarrelsBent;
+        RailLeanMax = 0f;
 
         // 1. masts first, so what stands on a toppling mast goes with it
         if (size >= s.MastToppleMinSize) Masts(s);
@@ -342,6 +359,8 @@ public partial class ShipPartDamage : Node
             var dents = new List<MeshPart>();
             foreach (var m in _meshes)
                 if (m.Kind == Kind.Structure && !m.Busy && IsInstanceValid(m.Mi) && Dist(m.Box, _blast) < dr) { m.Busy = true; dents.Add(m); }
+            foreach (var m in _plates)
+                if (!m.Busy && IsInstanceValid(m.Mi) && Dist(m.Box, _blast) < dr) { m.Busy = true; dents.Add(m); }
             if (dents.Count > 0) _jobs.Add(DentJob(dents, _blast, dr, s.DentDepth * _cube, s.DentFrame));
         }
         Mark("dent");
@@ -350,7 +369,7 @@ public partial class ShipPartDamage : Node
         Mark("throw");
         foreach (var m in _meshes) if (!m.Busy) m.Split?.Commit();
         Mark("commit");
-        LastLog = $"{Pieces - p0} pieces, {Toppled - t0} masts toppled, {Tilted - a0} antennas tilted, {TornOff - o0} torn off, {Jammed - j0} mounts jammed, {BentParts - b0} rails/whips bent, {BarrelsBent - g0} barrels bent [ms:{prof} open(total) {OpenMs:0.0} shield(total) {ShieldMs:0.0} ]";
+        LastLog = $"{Pieces - p0} pieces, {Toppled - t0} masts toppled, {Tilted - a0} antennas tilted, {TornOff - o0} torn off, {Jammed - j0} mounts jammed, {BentParts - b0} rails/whips bent (lean max {RailLeanMax:0.00} m), {BarrelsBent - g0} barrels bent [ms:{prof} open(total) {OpenMs:0.0} shield(total) {ShieldMs:0.0} ]";
     }
 
     private static float ReachOf(Kind k, PartDamageSettings s) => k switch
@@ -509,13 +528,13 @@ public partial class ShipPartDamage : Node
 
     private IEnumerator<bool> DentJob(List<MeshPart> parts, Vector3 blast, float radius, float depth, float frame)
     {
-        int d0 = Dented; ulong t0 = Time.GetTicksMsec(); double mainMs = 0;
+        int d0 = Dented; ulong t0 = Time.GetTicksMsec(); double mainMs = 0; float coarse = 0f, deep = 0f; double worst = 0;
         foreach (var m in parts)
         {
-            if (!IsInstanceValid(m.Mi)) { m.Busy = false; continue; }
+            if (!IsInstanceValid(m.Mi) || m.Mi.Skin != null) { m.Busy = false; continue; }   // skinned (keel break): leave it
             ulong r0 = Time.GetTicksUsec();
             MeshSplit.Raw raw = m.Split == null ? MeshSplit.Raw.Read(m.Mi) : null;
-            mainMs += (Time.GetTicksUsec() - r0) / 1000.0;
+            mainMs += (Time.GetTicksUsec() - r0) / 1000.0; worst = Math.Max(worst, (Time.GetTicksUsec() - r0) / 1000.0); if ((Time.GetTicksUsec() - r0) > 12000) GD.Print($"PartDamage: dent read {m.Mi.Name} {(Time.GetTicksUsec() - r0) / 1000.0:0.0} ms");
             var mi = m.Mi; var toShip = m.ToShip; var have = m.Split;
             if (raw != null) yield return false;
             var task = System.Threading.Tasks.Task.Run(() =>
@@ -529,19 +548,22 @@ public partial class ShipPartDamage : Node
             if (task.IsFaulted) { GD.PrintErr($"PartDamage: dent failed: {task.Exception}"); continue; }
             var (split, changed, built) = task.Result;
             m.Split ??= split;
+            coarse = Mathf.Max(coarse, split.DentCoarsest); deep = Mathf.Max(deep, split.DentDeepest);
             if (built == null || !IsInstanceValid(m.Mi)) continue;
             ulong k0 = Time.GetTicksUsec();
             var mesh = built.Make();
-            mainMs += (Time.GetTicksUsec() - k0) / 1000.0;
+            mainMs += (Time.GetTicksUsec() - k0) / 1000.0; worst = Math.Max(worst, (Time.GetTicksUsec() - k0) / 1000.0);
+            if ((Time.GetTicksUsec() - k0) > 12000) GD.Print($"PartDamage: dent make {m.Mi.Name} {(Time.GetTicksUsec() - k0) / 1000.0:0.0} ms");
             yield return false;
             if (!IsInstanceValid(m.Mi)) continue;
             k0 = Time.GetTicksUsec();
             m.Split.ApplyMesh(mesh);
-            mainMs += (Time.GetTicksUsec() - k0) / 1000.0;
+            mainMs += (Time.GetTicksUsec() - k0) / 1000.0; worst = Math.Max(worst, (Time.GetTicksUsec() - k0) / 1000.0);
+            if ((Time.GetTicksUsec() - k0) > 12000) GD.Print($"PartDamage: dent apply {m.Mi.Name} {(Time.GetTicksUsec() - k0) / 1000.0:0.0} ms");
             Dented += changed;
             yield return false;
         }
-        GD.Print($"PartDamage: dented {Dented - d0} faces on {parts.Count} meshes in {Time.GetTicksMsec() - t0} ms (main thread {mainMs:0.0} ms)");
+        GD.Print($"PartDamage: dented {Dented - d0} faces on {parts.Count} meshes in {Time.GetTicksMsec() - t0} ms (main thread {mainMs:0.0} ms, worst step {worst:0.0} ms), deepest {deep:0.00} m, coarsest edge {coarse:0.00} m");
     }
 
     // ------------------------------------------------------------------ bending
@@ -557,22 +579,37 @@ public partial class ShipPartDamage : Node
         Vector3 blast = _blast;
         if (m.Kind == Kind.Rail)
         {
-            // each point leans away from the blast by how close it is, more the higher it stands above the run's foot:
-            // stanchions bend at the deck, the top rail bows out in straight kinks between them
-            float max = s.RailBendMax * Mathf.Clamp(_cube, 0.4f, 1.3f);
+            // stanchions lean about their foot, away from the blast, by an angle set at each stanchion (spec: 60-90 deg
+            // within 5 m, 20-40 at 5-10 m, none by 15): between stanchions the run stays straight, so it kinks at each one
+            float near = s.RailReach * _cube, mid = s.RailBendMidDist * _cube, step = s.RailStanchion;
+            float Lean(float d)
+            {
+                if (d <= near) return s.RailBendMax;
+                if (d <= mid) return Mathf.Lerp(s.RailBendMax, s.RailBendMid, (d - near) / Mathf.Max(mid - near, 0.01f));
+                return d >= reach ? 0f : Mathf.Lerp(s.RailBendMid, 0f, (d - mid) / Mathf.Max(reach - mid, 0.01f));
+            }
+            var runAx = new Dictionary<int, int>();
+            foreach (int i in isl) { var bx = sp.IslandBox[i]; runAx[i] = bx.Size.X >= bx.Size.Z ? 0 : 2; }
             sp.Deform(isl, (i, p) =>
             {
-                float d = p.DistanceTo(blast);
-                if (d >= reach) return null;
                 var box = sp.IslandBox[i];
-                float h = Mathf.Clamp((p.Y - box.Position.Y) / Mathf.Max(box.Size.Y, 0.3f), 0f, 1f);
+                float h = p.Y - box.Position.Y;
                 if (h <= 0.001f) return null;
-                Vector3 away = p - blast; away.Y = 0;
+                int ax = runAx[i];
+                // stanchions either side along the run, and this point's place between them
+                float u = (p[ax] - box.Position[ax]) / step, u0 = Mathf.Floor(u), t = u - u0;
+                Vector3 s0 = p, s1 = p; s0[ax] = box.Position[ax] + u0 * step; s1[ax] = s0[ax] + step; s0.Y = s1.Y = box.Position.Y;
+                float ang = Mathf.DegToRad(Mathf.Lerp(Lean(s0.DistanceTo(blast)), Lean(s1.DistanceTo(blast)), t));
+                if (ang <= 0.001f) return null;
+                Vector3 foot = new(p.X, box.Position.Y, p.Z);
+                Vector3 away = foot - blast; away.Y = 0;
                 if (away.LengthSquared() < 1e-4f) return null;
                 away = away.Normalized();
-                float a = max * (1f - d / reach) * h;
-                float tilt = Mathf.Atan2(a, Mathf.Max(box.Size.Y, 0.3f));
-                return (p + away * a + Vector3.Down * a * 0.25f, new Basis(Vector3.Up.Cross(away).Normalized(), tilt));
+                var r = new Basis(Vector3.Up.Cross(away).Normalized(), ang);   // top goes away from the blast
+                var q = foot + r * (p - foot);
+                float lean = q.DistanceTo(p);
+                if (lean > RailLeanMax) RailLeanMax = lean;
+                return (q, r);
             });
         }
         else
