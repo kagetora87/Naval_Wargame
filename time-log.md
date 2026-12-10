@@ -311,4 +311,5 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | js3 review, emitter smear fix; waiting on script install | 78 |
 | 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | js4-js6: 15 m launch cap, 50 m turn circle, avoidance radius, FPS spawn, -Import lesson | 44 |
 | 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | Fable critic 2 run on the PC (images stay there), fixes: sideways-displaced surface for hull + fine wake, slick, spray | 37 |
-| 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | js7/js8 + FPS with per-system timing: staggered wake rebuild (5 -> 2 ms), V wake angle/width fix, main merge, js9 | 45 |
+| 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | js7-js9 + FPS with per-system timing: staggered wake rebuild (5 -> 2 ms), V wake angle/width fix, main merge | 45 |
+| 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | js10 V-line check via game MCP live settings (no branch switch), report page | 25 |
