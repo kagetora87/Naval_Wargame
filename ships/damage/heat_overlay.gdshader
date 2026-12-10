@@ -103,14 +103,16 @@ void fragment() {
 		em = vec3(0.6, 0.12, 0.03) * glow * (0.75 + 0.25 * n2) * 2.0;
 	} else if (material == 1) {
 		// aluminium: chalk-white / pale grey oxide where the paint burnt, with soot only round its rim
-		vec3 ox = mix(vec3(0.66, 0.66, 0.64), vec3(0.82, 0.81, 0.78), n2);
+		// dull and flat (hx4: brighter oxide streaked by the soot noise read as a waterfall, bright even in shadow)
+		vec3 ox = mix(vec3(0.4, 0.4, 0.39), vec3(0.5, 0.495, 0.48), n1);
 		float b = smoothstep(0.0, 0.6, burnt);
-		col = mix(col, ox, b * (0.8 + 0.2 * n1)); a = mix(a, 1.0, b);
-		rough = mix(rough, 0.85, b); metal = b * 0.15;
+		col = mix(col, ox, b * 0.9); a = mix(a, 1.0, b);
+		rough = mix(rough, 0.97, b); metal = 0.0;
 	} else {
 		// composite: black-brown char with blistered resin; pale glass fibre shows where it burnt through
 		vec3 ch = mix(vec3(0.045, 0.028, 0.016), vec3(0.1, 0.062, 0.035), n2);
-		float fib = smoothstep(0.55, 0.75, fract(sp.y * 6.0 + n1 * 2.0)) * smoothstep(0.6, 0.85, n1);
+		// fibre in patches where the char flaked off (a banded pattern read as ripple lines, hx4)
+		float fib = smoothstep(0.62, 0.74, n2) * smoothstep(0.55, 0.8, n1);
 		ch = mix(ch, vec3(0.55, 0.52, 0.44), fib * 0.55);
 		col = mix(col, ch, burnt); a = mix(a, 1.0, burnt);
 		rough = mix(rough, 0.92, burnt);
