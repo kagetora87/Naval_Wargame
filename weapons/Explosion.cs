@@ -273,6 +273,9 @@ public partial class Explosion : Node3D
             var f = new Fragment { Velocity = d * sp, Trail = i % 3 == 0, Hot = true, Seed = _rng.Randf(), Size = Mathf.Sqrt(z) };   // most are chunks, only some trail (ref1)
             world.AddChild(f);
             f.GlobalPosition = p + d * 1.5f * z;
+            // a few per frame: each brings its own trail/glow emitters, and all of a heavy hit's at once made one
+            // 57 ms frame (hx6f, no shader compiles, no GC). Later ones start a frame or two on, still in the flash.
+            if (i % 6 == 5 && !await NextFrame()) return;
         }
         if (!await NextFrame()) return;
         for (int i = 0, np = Skip.Contains("plates") ? 0 : Cnt(11); i < np; i++)

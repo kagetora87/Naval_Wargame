@@ -116,6 +116,10 @@ public partial class ShipPartDamage : Node
         if (_mastUnits == null) BuildMasts();
         mainMs += sw.Elapsed.TotalMilliseconds;
         yield return false;
+        sw.Restart();
+        EnsureHeatMats();
+        mainMs += sw.Elapsed.TotalMilliseconds;
+        yield return false;
         // the structure's triangle trees, used by shielding, landing and the fall sweep
         foreach (var mi in Weapons.Damage.HullProbe.Meshes(_ship))
         {

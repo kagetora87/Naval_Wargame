@@ -107,21 +107,7 @@ public partial class ShipPartDamage
     {
         if (_heat.Count == 0 || _vis == null) return;
         Catalogue();
-        if (_heatMat == null)
-        {
-            ShaderMaterial Make(PartMaterial m)
-            {
-                var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://ships/damage/heat_overlay.gdshader") };
-                mat.SetShaderParameter("noise_tex", Weapons.Fx.Fx.Noise);
-                mat.SetShaderParameter("material", (int)m);
-                mat.SetShaderParameter("up_stretch", PartDamageSettings.Shared.FireUpStretch);
-                return mat;
-            }
-            _heatMat = Make(Material);
-            // a composite deckhouse sits on a steel hull (Zumwalt): the hull's plates get the hull metal's marks
-            var hullMat = _ship?.Metal == HullMetal.Aluminium ? PartMaterial.Aluminium : PartMaterial.Steel;
-            _heatHull = hullMat == Material ? _heatMat : Make(hullMat);
-        }
+        EnsureHeatMats();
         var s = PartDamageSettings.Shared;
         void Try(MeshInstance3D mi, Aabb box, bool hull = false)
         {
@@ -134,11 +120,36 @@ public partial class ShipPartDamage
         }
         foreach (var m in _meshes) Try(m.Mi, m.Box);
         foreach (var m in _plates) Try(m.Mi, m.Box, true);
+        // a node that moved since (a toppled antenna) keeps its old box: close enough for "in reach"
+        foreach (var (mi, box) in _nodeMeshes) Try(mi, box);
+    }
+
+    /// <summary>The overlay materials and the antenna/mount meshes, made once (the prewarm does it before any hit:
+    /// at the hit it cost about 16 ms of the blast frame, hx6).</summary>
+    private void EnsureHeatMats()
+    {
+        if (_heatMat != null) return;
+
+            ShaderMaterial Make(PartMaterial m)
+            {
+                var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://ships/damage/heat_overlay.gdshader") };
+                mat.SetShaderParameter("noise_tex", Weapons.Fx.Fx.Noise);
+                mat.SetShaderParameter("material", (int)m);
+                mat.SetShaderParameter("up_stretch", PartDamageSettings.Shared.FireUpStretch);
+                return mat;
+            }
+            _heatMat = Make(Material);
+            // a composite deckhouse sits on a steel hull (Zumwalt): the hull's plates get the hull metal's marks
+            var hullMat = _ship?.Metal == HullMetal.Aluminium ? PartMaterial.Aluminium : PartMaterial.Steel;
+            _heatHull = hullMat == Material ? _heatMat : Make(hullMat);
+                _nodeMeshes = new List<(MeshInstance3D, Aabb)>();
         foreach (var np in _nodes)
             if (IsInstanceValid(np.Node))
                 foreach (Node c in np.Node.FindChildren("*", "MeshInstance3D", true, false))
-                    if (c is MeshInstance3D mi && !mi.Name.ToString().EndsWith("_Far")) Try(mi, ShipXf(mi) * mi.GetAabb());
+                    if (c is MeshInstance3D mi && !mi.Name.ToString().EndsWith("_Far")) _nodeMeshes.Add((mi, ShipXf(mi) * mi.GetAabb()));
     }
+    private List<(MeshInstance3D, Aabb)> _nodeMeshes;
+
 
     /// <summary>Every frame: follow the fires on this ship, grow their marks, push the uniforms; aluminium slumps.</summary>
     private void HeatProcess(float dt)

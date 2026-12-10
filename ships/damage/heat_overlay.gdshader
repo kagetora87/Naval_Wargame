@@ -28,16 +28,18 @@ void vertex() {
 }
 
 float nz(vec2 uv) { return texture(noise_tex, uv).r; }
+// the noise's fine octaves stripped: stretched along Y they became rows of short dashes ("rain", hx6)
+float nzs(vec2 uv) { return textureLod(noise_tex, uv, 3.0).r; }
 
 void fragment() {
 	// world-space noise without a seam on vertical walls: two planar lookups blended by the normal
 	float wx = abs(sn.x), wz = abs(sn.z), wy = abs(sn.y);
 	float n1 = (nz(sp.zy * 0.11) * wx + nz(sp.xy * 0.11) * wz + nz(sp.xz * 0.11) * wy) / max(wx + wy + wz, 1e-3);
-	float n2 = (nz(sp.zy * 0.43 + 0.3) * wx + nz(sp.xy * 0.43 + 0.3) * wz + nz(sp.xz * 0.43 + 0.3) * wy) / max(wx + wy + wz, 1e-3);
+	float n2 = (nzs(sp.zy * 0.43 + 0.3) * wx + nzs(sp.xy * 0.43 + 0.3) * wz + nzs(sp.xz * 0.43 + 0.3) * wy) / max(wx + wy + wz, 1e-3);
 	// vertical streaks (soot runs up, rust runs down): stretched along Y
 	// broad tongues about 1-2 m wide (at 2.2 per m the noise tile repeated every half metre: fine diagonal "rain" on
 	// the Zumwalt's sloped face)
-	float sv = nz(vec2((sp.x + sp.z) * 0.45, sp.y * 0.06));
+	float sv = nzs(vec2((sp.x + sp.z) * 0.45, sp.y * 0.06));
 
 	float soot = 0.0, scorch = 0.0, yellow = 0.0, burnt = 0.0, tintI = 0.0, glow = 0.0, late = 0.0;
 	for (int i = 0; i < MAXS; i++) {

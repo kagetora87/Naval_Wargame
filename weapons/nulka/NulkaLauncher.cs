@@ -136,6 +136,7 @@ public partial class NulkaLauncher : Node, IDefence
                 Rotation = new Vector3(0f, Mathf.DegToRad(yawDeg), 0f),
             };
             attachParent.AddChild(holder);
+            Callable.From(() => RestOnStructure(holder)).CallDeferred();
 
             Node3D visual = null;
             if (launcherScene != null)
@@ -161,6 +162,22 @@ public partial class NulkaLauncher : Node, IDefence
                 }
                 Tubes.Add(new Tube { MountName = mName, Index = k, SpawnNode = sp, CapNode = cap, Starboard = stbd });
             }
+        }
+    }
+
+    /// <summary>A launcher placed in the air drops onto the structure below it (LCS-2: both stood 4 m above the forward
+    /// deck beside the sloped deckhouse face, read as two white slabs floating off the side, part damage hx6).</summary>
+    private void RestOnStructure(Node3D holder)
+    {
+        if (!IsInstanceValid(holder) || !holder.IsInsideTree() || Ship == null) return;
+        Vector3 up = Ship.GlobalBasis.Y.Normalized();
+        var hit = Damage.HullProbe.Ray(Ship, holder.GlobalPosition - up * 0.05f, -up, 15f);
+        if (!hit.Ok) return;
+        float gap = (holder.GlobalPosition - hit.Point).Dot(up);
+        if (gap > 0.3f)
+        {
+            holder.GlobalPosition = hit.Point;
+            GD.Print($"Nulka: {Ship.Name} {holder.Name} was {gap:0.0} m above the structure; lowered onto {hit.Mesh?.Name}");
         }
     }
 
