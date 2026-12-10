@@ -53,6 +53,33 @@ Run the self-test for the class.
   (open edges that no other open edge lies along).
 - Review run adds `B_close`, `B_rails` (most bent rail) and `E_gun` / `E_barrel` (across the bent barrel).
 
+## Phase 3: heat (ShipPartDamage.Heat.cs, heat_overlay.gdshader, Heat group in the settings)
+
+- Material per ship: `SuperstructureByModel` (`lcs2=Aluminium,houbei=Aluminium,zumwalt=Composite,jetski=Composite`), else the
+  ship's hull metal. Hull plates always get the hull metal's marks (a composite deckhouse sits on a steel hull).
+- Heat sources (max 8, ship space): every blast adds a scorch (ScorchReach x cube root EU, 7 m); every `ShipFire` on the
+  ship (read from `ShipFire.Active`) becomes a fire source that grows with fire time (FireGrowTime), reaches further up than
+  sideways (FireUpStretch), burns the paint off after BurnOffTime and glows while it burns.
+- Marks are one `MaterialOverlay` per material per ship on the meshes in reach; uniforms pushed every frame. The overlay
+  reads stencil 0, so it never draws over a hull opening (HoleShaders writes refs 1..8).
+- Steel: soot, bare dull mill scale, rust only late, one buckle (DentJob, BuckleDepth 0.15) after BuckleTime. Aluminium:
+  grey scorch, dull chalky oxide, sag then slump toward the deck (SlumpJob). Composite: brown-black char, fibre patches.
+- Heat only follows the game's fires: a section the hit destroys never burns under the hull rules (HullState.Explosion),
+  so its hole fire goes out after 1.5 s and leaves no heat. The review run raises section HP so the hit section burns.
+- Review run: `NSM_RUN=blast BLAST_PART=heat PARTS_SHIP=<model> PARTS_HEATX=8 [PARTDMG_DEBUG=1] -- --capture-nsm <tag>`
+  (`--zumwalt` for the Zumwalt). Aims at the first 1.5 m run of non-hull parts from starboard; shots T2/T20/T45/T75, rts,
+  close; logs `HEAT T..` (sources, meshes, fire s, buckles, sag, collapse) and `HEAT debris:` per piece.
+- Self-test step 6: HeatTestFire with HeatTimeScale 20 on each ship: marks, jobs finish, steel buckles, aluminium sags.
+
+## Lessons (phase 3)
+
+- Measure what the fire really does before judging marks: in hx1 the fire died 1.5 s after the hit (destroyed section),
+  so every look problem was really "no fire".
+- Big scorch radii plus vertical streak noise read as rain over the whole ship; start small and let the fire grow them.
+- Material overlays draw over stencil hole cuts unless they test the stencil.
+- Bare metal must be duller than you expect: bright, shiny scale read as white paint chips; bright oxide read as water.
+- A face with normal.y < 0.55 is not somewhere debris can rest (it stood on end); slide it off.
+
 ## Lessons (phase 2)
 
 - Measure before tuning: the "invisible dents" were not too shallow, they were pushed outward on the

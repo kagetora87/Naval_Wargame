@@ -348,3 +348,7 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Part damage (bending) | critic passes 1+2 run on the PC (Fable), director + fixes (stanchion angles, hull dents, sliced barrel bend, review shots) | 20 |
 | 2026-12-10 | Part damage (bending) | dent crack hunt: crack counter in self-test; root causes = reversed winding (dents pushed outward) + refine depth cap | 15 |
 | 2026-12-10 | Part damage (bending) | phase 2 report page + time log/docs | 8 |
+| 2026-12-10 | Part damage (heat) | aluminium/composite superstructure check (web) | 6 |
+| 2026-12-10 | Part damage (heat) | phase 3 heat code: overlay shader, fire following, steel buckle, aluminium sag/slump, review run, self-test | 30 |
+| 2026-12-10 | Part damage (heat) | PC rounds hx1-hx5 via naval-game MCP (one RC session, no prompts) | 30 |
+| 2026-12-10 | Part damage (heat) | critic passes 1+2 on the PC + director; fixes (dead fire, scorch size, stencil, materials, debris on steep faces) | 25 |
