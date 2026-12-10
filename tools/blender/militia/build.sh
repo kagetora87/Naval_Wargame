@@ -17,7 +17,7 @@ if [ "$1" != "notex" ] && [ "$(cat tex/.texgen_hash 2>/dev/null)" != "$TH" ]; th
   # only mark textures current when texgen finished (a crash used to be skipped silently next run)
   echo "$TG" | grep -q "TEXGEN DONE" && echo "$TH" > tex/.texgen_hash || { echo "texgen failed:"; echo "$TG" | tail -8; exit 1; }
 else echo "textures unchanged, texgen skipped"; fi
-run -b militia.blend --python finish.py -- "$HERE/out/militia.gltf" ${AO_SIZE:-4096} ${AO_SAMPLES:-64} 2>&1 | grep -E "bakecache|bake device|AO baked|far tris|EXPORTED|Error|Traceback" || true
+run -b militia.blend --python finish.py -- "$HERE/out/militia.gltf" ${AO_SIZE:-4096} ${AO_SAMPLES:-64} 2>&1 | grep -E "bakecache|bake device|AO baked|grime|weather:|far tris|EXPORTED|Error|Traceback" || true
 A="${INSTALL_TO:-../../../assets/ships/militia}"
 mkdir -p "$A/textures"   # keep the .import files (BC7 settings); only the gltf, bin and pngs are replaced
 cp out/militia.gltf out/militia.bin "$A/" && cp out/textures/*.png "$A/textures/"

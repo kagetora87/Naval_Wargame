@@ -254,6 +254,11 @@ AO.pixels.foreach_set(a.ravel()); AO.update()
 AO.filepath_raw = os.path.join(TEX, "militia_ao.png"); AO.file_format = 'PNG'; AO.save()
 print("AO baked")
 
+# ------------------------------------------------------------------ weathering atlas on UV2 (weather.py + ../grime.py)
+import weather
+os.makedirs(os.path.join(os.path.dirname(OUT), "textures"), exist_ok=True)
+weather.paint(meshes, a, AO_SIZE, os.path.join(os.path.dirname(OUT), "textures", "militia_grime.png"))
+
 # ------------------------------------------------------------------ far LOD: joined, decimated silhouette mesh
 FAR_SRC = ["Hull", "Hull_Skeg", "House_A", "Boat_Deck", "Wheelhouse", "Compass_Deck", "House_D", "Funnel_Deck", "Funnel_P",
            "Funnel_S", "Foremast", "MainMast", "Crane_Pedestal", "Crane_Boom", "Windlass", "Tyres", "Glass", "Hatch_Coamings",

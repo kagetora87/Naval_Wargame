@@ -65,7 +65,8 @@ for s in (-1, 1):
         rings = []
         for y in np.linspace(ya, yb, 12):
             x = hb_de(y); z = shell_z(y)
-            rings.append([(s * (x + 0.02), y, z - 0.03), (s * (x + 0.02), y, z + 0.03), (s * (x - 0.15), y, z + 0.03), (s * (x - 0.15), y, z - 0.03)])
+            prof = [(0.03, -0.035), (0.04, 0.0), (0.03, 0.03), (0.0, 0.045), (-0.1, 0.045), (-0.14, 0.03), (-0.155, 0.0), (-0.145, -0.035)]
+            rings.append([(s * (x + dx), y, z + dz) for dx, dz in prof])                       # rounded capping rail (critic 3)
         CAP.rings(rings if s > 0 else [r[::-1] for r in rings], "M_HullFit")
 CAP.build(parent=ROOT)
 
@@ -179,11 +180,14 @@ for k in (-1, 1):
         p = a.lerp(b, t); CH.box(p, (0.07, 0.16, 0.05), "M_Chain", yaw=-math.degrees(math.atan2(b.x - a.x, b.y - a.y)), roll=45 if int(t * 8) % 2 else 0)
     CH.cyl(b + V((0, 0, 0.05)), b - V((0, 0, 0.04)), 0.2, "M_BlueFit", seg=12)                 # deck pipe
 fine(CH.build(parent=ROOT))
-BI = Part("Bitts_Covered")
-for s in (-1, 1):
+BI = Part("Bitts")
+for s_ in (-1, 1):
     for y in (23.4, 26.6):
-        x = s * (hb_de(y) - 0.45); z = fcsle_z(y)
-        BI.lathe([(0.0, 0.0), (0.3, 0.0), (0.33, 0.25), (0.3, 0.7), (0.22, 0.86), (0.0, 0.92)], (x, y, z), "M_Canvas", seg=12)
+        x = s_ * (hb_de(y) - 0.5); z = fcsle_z(y)
+        BI.box((x, y, z + 0.03), (0.42, 1.0, 0.06), "M_Black", bevel=0.02)                     # base plate
+        for d in (-0.28, 0.28):
+            BI.lathe([(0.0, 0.0), (0.15, 0.0), (0.14, 0.05), (0.13, 0.45), (0.15, 0.5), (0.19, 0.53), (0.19, 0.58), (0.15, 0.6),
+                      (0.0, 0.61)], (x, y + d, z + 0.05), "M_Black", seg=12)                      # bollard with a flared cap
 BI.build(parent=ROOT)
 JS = Part("Jackstaff")
 JS.cyl((0, 28.25, fcsle_z(28.25)), (0, 28.25, fcsle_z(28.25) + 2.0), 0.04, "M_Fit", r1=0.025, seg=6)
@@ -207,7 +211,8 @@ BRK.build(parent=ROOT)
 FM = Part("Foremast")
 my = 18.6
 mz0 = fcsle_z(my)
-FM.box((0, my, (mz0 + 10.6) / 2), (0.35, 0.35, 10.6 - mz0), "M_Fit", bevel=0.04)
+FM.cyl((0, my, mz0), (0, my, 10.62), 0.21, "M_Fit", r1=0.15, seg=18)                        # tapered tubular post
+FM.cyl((0, my, mz0), (0, my, mz0 + 0.08), 0.32, "M_Fit", seg=18)                               # deck flange
 FM.box((0, my - 0.1, 10.72), (1.3, 1.3, 0.08), "M_Fit")
 FM.cyl((0.2, my - 0.4, 10.76), (0.2, my - 0.4, 12.1), 0.05, "M_Fit", seg=6)                   # pole with the masthead light
 FM.lathe([(0.0, 0.0), (0.09, 0.0), (0.09, 0.18), (0.0, 0.2)], (0.2, my - 0.4, 12.1), "M_Light", seg=8)
@@ -265,6 +270,13 @@ for k, hy in ((1, 10.5), (2, 6.6)):          # spec -1.5 put hatch 2 under the v
     HC.rings([[(x, y, z0) for x, y in poly], [(x, y, z0 + 0.6) for x, y in poly]], "M_HullFit", cap0=False, cap1=False)
     HC.rings([[(x, y, z0 + 0.6) for x, y in poly], [(x, y, z0 + 0.6) for x, y in inner]], "M_HullFit", cap0=False, cap1=False)
     HC.rings([[(x, y, z0 + 0.6) for x, y in inner], [(x, y, z0 - 0.9) for x, y in inner]], "M_Interior", cap0=False, cap1=True)
+    lip = round_rect(-1.55, 1.55, hy - 1.55, hy + 1.55, 0.18, 2)                              # flat-bar lip round the coaming top
+    HC.rings([[(x, y, z0 + 0.52) for x, y in poly], [(x, y, z0 + 0.52) for x, y in lip], [(x, y, z0 + 0.58) for x, y in lip],
+              [(x, y, z0 + 0.58) for x, y in poly]], "M_HullFit", closed=True, cap0=False, cap1=False)
+    for d in (-0.9, 0.0, 0.9):                                                                 # coaming stiffening brackets
+        for sx in (-1, 1):
+            HC.box((sx * 1.53, hy + d, z0 + 0.27), (0.06, 0.05, 0.5), "M_HullFit")
+            HC.box((d, hy + sx * 1.53, z0 + 0.27), (0.05, 0.06, 0.5), "M_HullFit")
     # lid: hinged on the starboard top edge (cover rotates about its local X = ship Y), opens 85 deg to starboard, away
     # from the crane boom on the port side
     hp = V((1.58, hy, z0 + 0.78))
@@ -275,6 +287,11 @@ for k, hy in ((1, 10.5), (2, 6.6)):          # spec -1.5 put hatch 2 under the v
         LD.box((0, hy + d, z0 + 0.8), (3.0, 0.08, 0.05), "M_DeckGreen")
     for d in (-0.9, 0.9):
         LD.cyl((1.58, hy + d - 0.2, z0 + 0.74), (1.58, hy + d + 0.2, z0 + 0.74), 0.06, "M_Metal", seg=8)
+    for cx_ in (-1.35, 1.35):                                                                  # lifting lugs at the corners
+        for cy_ in (-1.35, 1.35):
+            LD.box((cx_, hy + cy_, z0 + 0.82), (0.04, 0.14, 0.1), "M_Metal", bevel=0.015)
+    for d in (-0.8, 0.8):                                                                      # quick-acting cleats on the free side
+        LD.box((-1.56, hy + d, z0 + 0.66), (0.08, 0.1, 0.14), "M_Metal", bevel=0.015)
     under(LD.build(pivot=hp), cv)
 HC.build(parent=ROOT)
 WD = Part("Well_Fittings")
@@ -299,9 +316,20 @@ WD.build(parent=ROOT)
 CX, CY = SEEN * 1.5, 4.3
 cz0 = deck_z(CY)
 CP = Part("Crane_Pedestal")
-CP.cyl((CX, CY, cz0), (CX, CY, 4.85), 0.45, "M_CraneBase", seg=16)
-CP.cyl((CX, CY, cz0), (CX, CY, cz0 + 0.12), 0.62, "M_CraneBase", seg=16)
-CP.cyl((CX, CY, 4.75), (CX, CY, 4.9), 0.58, "M_CraneBase", seg=16)
+CP.cyl((CX, CY, cz0), (CX, CY, 4.85), 0.45, "M_CraneBase", seg=24)
+CP.cyl((CX, CY, cz0), (CX, CY, cz0 + 0.06), 0.7, "M_CraneBase", seg=24)                         # deck doubler
+for k in range(4):                                                                             # base gussets
+    a_ = math.radians(45 + 90 * k)
+    d_ = V((math.cos(a_), math.sin(a_), 0))
+    q = V((CX, CY, cz0 + 0.06)) + d_ * 0.44
+    t_ = V((-d_.y, d_.x, 0)) * 0.015
+    CP.rings([[q + t_, q + d_ * 0.24 + t_, q + V((0, 0, 0.6)) + t_], [q - t_, q + d_ * 0.24 - t_, q + V((0, 0, 0.6)) - t_]], "M_CraneBase", closed=True)
+CP.cyl((CX, CY, 4.72), (CX, CY, 4.82), 0.56, "M_CraneBase", seg=24)                            # slewing ring flange
+for k in range(20):                                                                            # bolt circle
+    a_ = 2 * math.pi * k / 20
+    p_ = V((CX + 0.51 * math.cos(a_), CY + 0.51 * math.sin(a_), 4.82))
+    CP.cyl(p_, p_ + V((0, 0, 0.035)), 0.02, "M_Metal", seg=6)
+CP.cyl((CX, CY, 4.82), (CX, CY, 4.9), 0.5, "M_Metal", seg=24)                                  # slewing bearing
 CP.box((CX, CY - 0.95, 4.35), (1.0, 0.8, 0.06), "M_CraneBase")                               # operator platform
 CP.build(parent=ROOT)
 CPF = Part("Crane_Pedestal_Fine")
@@ -315,8 +343,16 @@ for dx in (-0.2, 0.2):
 fine(CPF.build(parent=ROOT))
 ctr = empty("Crane_Train", (CX, CY, 4.9), ROOT)
 CH_ = Part("Crane_Head")
-CH_.box((CX, CY + 0.05, 5.3), (0.95, 1.1, 0.8), "M_Canvas", bevel=0.22)                     # slewing housing under canvas
-CH_.cyl((CX, CY, 4.9), (CX, CY, 5.0), 0.52, "M_CraneBase", seg=16)
+CH_.cyl((CX, CY, 4.9), (CX, CY, 5.0), 0.52, "M_CraneBase", seg=24)                           # slewing plate
+for k in (-1, 1):                                                                              # boom foot cheek plates
+    CH_.rings([[(CX + k * 0.2, CY - 0.45, 5.0), (CX + k * 0.2, CY + 0.55, 5.0), (CX + k * 0.2, CY + 0.5, 5.75), (CX + k * 0.2, CY + 0.05, 5.75),
+                (CX + k * 0.2, CY - 0.45, 5.35)],
+               [(CX + k * 0.28, CY - 0.45, 5.0), (CX + k * 0.28, CY + 0.55, 5.0), (CX + k * 0.28, CY + 0.5, 5.75), (CX + k * 0.28, CY + 0.05, 5.75),
+                (CX + k * 0.28, CY - 0.45, 5.35)]], "M_CraneBase")
+CH_.box((CX, CY - 0.3, 5.225), (0.38, 0.3, 0.45), "M_CraneBase", bevel=0.04)    # (inside the slewing plate radius: clears the platform rail)                    # hydraulic tank / valve block
+for k in (-0.12, 0.12):
+    CH_.cyl((CX + k, CY - 0.22, 5.43), (CX + k, CY - 0.05, 5.62), 0.03, "M_Chrome", seg=6)         # hoses
+CH_.cyl((CX - 0.3, CY + 0.3, 5.45), (CX + 0.3, CY + 0.3, 5.45), 0.08, "M_Metal", seg=12)       # boom foot pin
 CH_.build(parent=ctr, pivot=(CX, CY, 4.9))
 EP = V((CX, CY + 0.3, 5.45))
 cel = empty("Crane_Elev", EP, ctr)
@@ -436,33 +472,91 @@ fine(WH.build(parent=ROOT))
 
 # ================================================================== funnels: louvred intake grilles, gooseneck exhausts, Exhaust empties
 FG = Part("Funnel_Gear")
+F_RAKE, F_TOP_F, F_TOP_A = 0.25, 10.25, 10.7          # as build_super.py (raked casings, sloped tops)
+
+
+def funnel_top(y):
+    return F_TOP_F + (F_TOP_A - F_TOP_F) * (FY + 1.3 - y) / 2.6
+
+
+zl = 8.85
+fr = (zl - (FUNNEL_DK - 0.02)) / (F_TOP_F - FUNNEL_DK + 0.02)
+FH = F_TOP_F - (FUNNEL_DK - 0.02)                                                             # casing height at the front
+nfw = V((0, FH, F_RAKE)).normalized()                                                        # raked forward face normal
 for s in (-1, 1):
     x = s * FX
-    plate(FG, (x, FY + 1.3, 8.85), (0, 1, 0), sq(1.2, 2.2), 0.04, "M_Louvre")
-    FG.box((x, FY + 1.33, 8.85), (1.32, 0.03, 2.32), "M_Grey")
-    base = V((x, FY - 0.6, 10.45))
+    yf = FY + 1.3 - F_RAKE * fr                                                               # forward face at the louvre
+    # intake grille: louvre plate set back in a 0.08 deep frame of flat bars (reads recessed), drip hood above
+    plate(FG, (x, yf + 0.005, zl), nfw, sq(1.2, 2.2), 0.02, "M_Louvre")
+    for (w, h, dx, dz) in ((1.36, 0.08, 0, 1.14), (1.36, 0.08, 0, -1.14), (0.08, 2.36, 0.64, 0), (0.08, 2.36, -0.64, 0)):
+        plate(FG, (x + dx, yf + 0.005 - dz * F_RAKE / FH, zl + dz), nfw, sq(w, h), 0.08, "M_Super")
+    FG.box((x, yf + 0.1 - 1.24 * F_RAKE / FH, zl + 1.24), (1.44, 0.22, 0.04), "M_Super", pitch=-12)                # drip hood
+    base = V((x, FY - 0.6, funnel_top(FY - 0.6 + F_RAKE) - 0.05))
+    FG.cyl(base, base + V((0, 0, 0.1)), 0.32, "M_Exhaust", seg=16)                            # deck collar on the casing top
     path = [base, base + V((0, 0, 0.55))]
     for k in range(1, 7):
-        a = math.radians(90 * k / 6)
-        path.append(base + V((0, -0.45 * (1 - math.cos(a)), 0.55 + 0.45 * math.sin(a))))
+        a_ = math.radians(90 * k / 6)
+        path.append(base + V((0, -0.45 * (1 - math.cos(a_)), 0.55 + 0.45 * math.sin(a_))))
     path.append(path[-1] + V((0, -0.3, 0)))
     for a_, b_ in zip(path[:-1], path[1:]):
-        FG.cyl(a_, b_, 0.22, "M_Exhaust", seg=14, cap0=False, cap1=False)
-    FG.cyl(path[-1], path[-1] + V((0, -0.06, 0)), 0.23, "M_Soot", seg=14, cap1=True)
+        FG.cyl(a_, b_, 0.22, "M_Exhaust", seg=16, cap0=False, cap1=False)
+    FG.cyl(path[-1] + V((0, 0.06, 0)), path[-1], 0.25, "M_Exhaust", seg=16, cap0=True, cap1=False)   # flange at the mouth
+    FG.lathe([(0.25, 0.0), (0.25, 0.04), (0.2, 0.04), (0.19, -0.3), (0.0, -0.3)], path[-1], "M_Soot", seg=16,
+             axis='Y', yaw=180, caps=False)                                                    # sooted lip and throat
+    for k in (2, 5):
+        FG.cyl(path[k] + (path[k + 1] - path[k]).normalized() * -0.03, path[k] + (path[k + 1] - path[k]).normalized() * 0.03,
+               0.245, "M_Exhaust", seg=16)                                                     # pipe joint flanges
     ex = empty("Exhaust_" + ("P" if s < 0 else "S"), path[-1] + V((0, -0.1, 0)), ROOT, rot=rotm(yaw=180))
-FG.lathe([(0.0, 0.0), (0.45, 0.0), (0.45, 0.6), (0.36, 0.7), (0.0, 0.7)], (0, FY + 0.3, FUNNEL_DK + 0.05), "M_Grey", seg=16)   # vent fan
-FG.box((0, FY + 0.3, FUNNEL_DK + 0.04), (1.1, 1.1, 0.1), "M_Grey")
-FG.box((0, FY - 1.6, FUNNEL_DK + 0.5), (1.2, 0.8, 1.0), "M_Fit", bevel=0.05)                 # storage locker
+# engine-room vent: mushroom head on a trunk, cowl gap under the head, flanged foot (was a cylinder on a plate)
+vc = V((0, FY + 0.3, FUNNEL_DK))
+FG.lathe([(0.0, 0.0), (0.55, 0.0), (0.55, 0.05), (0.36, 0.06), (0.34, 0.62), (0.3, 0.66), (0.0, 0.66)], vc, "M_Grey", seg=24)
+FG.lathe([(0.0, 0.72), (0.52, 0.72), (0.6, 0.78), (0.6, 0.84), (0.5, 0.95), (0.0, 1.0)], vc, "M_Grey", seg=24)
+for k in range(4):
+    a_ = math.radians(45 + 90 * k)
+    FG.box(vc + V((0.42 * math.cos(a_), 0.42 * math.sin(a_), 0.69)), (0.05, 0.05, 0.1), "M_Grey")     # head stays
+# storage locker: body, lid overhanging 3 cm with a lip, hinges, hasp, feet (was a bevelled cube)
+lc = V((0, FY - 1.6, FUNNEL_DK))
+for dx in (-0.5, 0.5):
+    for dy in (-0.32, 0.32):
+        FG.box(lc + V((dx, dy, 0.03)), (0.1, 0.1, 0.06), "M_Metal")
+FG.box(lc + V((0, 0, 0.5)), (1.2, 0.8, 0.88), "M_Fit", bevel=0.025)
+FG.box(lc + V((0, 0, 0.98)), (1.26, 0.86, 0.08), "M_Fit", bevel=0.02)
+for dx in (-0.35, 0.35):
+    FG.cyl(lc + V((dx - 0.08, -0.44, 0.93)), lc + V((dx + 0.08, -0.44, 0.93)), 0.025, "M_Metal", seg=8)     # hinges (aft)
+FG.box(lc + V((0, 0.43, 0.88)), (0.08, 0.03, 0.14), "M_Metal")                                # hasp
+FG.box(lc + V((-0.3, 0.41, 0.55)), (0.4, 0.02, 0.04), "M_Fit")                               # stiffeners on the door face
+FG.box(lc + V((0.3, 0.41, 0.55)), (0.4, 0.02, 0.04), "M_Fit")
 FG.build(parent=ROOT)
 LR = Part("Liferafts")
 for s in (-1, 1):
     c = V((s * 2.6, -20.0, FUNNEL_DK + 0.55))
-    LR.cyl(c - V((0, 0.6, 0)), c + V((0, 0.6, 0)), 0.3, "M_White", seg=14)
-    for d in (-0.45, 0.0, 0.45):
-        LR.cyl(c + V((0, d - 0.02, 0)), c + V((0, d + 0.02, 0)), 0.31, "M_Fit", seg=14)
-    for d in (-0.4, 0.4):
-        LR.box(c + V((0, d, -0.35)), (0.7, 0.08, 0.3), "M_Metal")
+    # GRP canister: two half-shells with a raised flange at the joint, domed ends
+    LR.lathe([(0.0, -0.66), (0.18, -0.64), (0.27, -0.58), (0.3, -0.5), (0.3, -0.03), (0.33, -0.02), (0.33, 0.02),
+              (0.3, 0.03), (0.3, 0.5), (0.27, 0.58), (0.18, 0.64), (0.0, 0.66)], c, "M_White", seg=16, axis='Y', yaw=0)
+    for d in (-0.32, 0.32):                                                                   # lashing straps
+        LR.lathe([(0.305, -0.025), (0.315, -0.025), (0.315, 0.025), (0.305, 0.025)], c + V((0, d, 0)), "M_Black", seg=16,
+                 axis='Y', yaw=0, caps=False)
+    # cradle: two curved saddles on legs, angled frame to the deck
+    for d in (-0.38, 0.38):
+        sad = []
+        for k in range(9):
+            a_ = math.radians(-60 + 120 * k / 8)
+            sad.append((c.x + 0.33 * math.sin(a_), c.y + d, c.z - 0.33 * math.cos(a_)))
+        LR.rings([[(px, py - 0.04, pz) for px, py, pz in sad], [(px, py + 0.04, pz) for px, py, pz in sad]], "M_Metal", closed=False)
+        for k in (-1, 1):
+            LR.cyl((c.x + k * 0.28, c.y + d, c.z - 0.18), (c.x + k * 0.36, c.y + d, FUNNEL_DK), 0.03, "M_Metal", seg=6)
+    LR.box(c + V((-s * 0.0, 0.0, -0.5)), (0.12, 0.2, 0.1), "M_Black")                         # hydrostatic release
 LR.build(parent=ROOT)
+
+
+
+def frame_bars(part, c, n, w, h, bar=0.06, thick=0.04, m="M_Fit"):
+    """Raised window frame as four flat bars round a w x h opening (a full plate would cover the glass)."""
+    c = V(c); n = V(n).normalized()
+    t = V((0, 0, 1)).cross(n).normalized(); up = n.cross(t).normalized()
+    for (dw, dh, ox, oz) in ((w + 2 * bar, bar, 0, h / 2 + bar / 2), (w + 2 * bar, bar, 0, -h / 2 - bar / 2),
+                             (bar, h, w / 2 + bar / 2, 0), (bar, h, -w / 2 - bar / 2, 0)):
+        plate(part, c + t * ox + up * oz, n, sq(dw, dh), thick, m)
 
 # ================================================================== windows, doors, portholes, pipes, house fittings
 GL = Part("Glass")
@@ -478,28 +572,49 @@ for k in range(5):
 for s in (-1, 1):
     for y in (-5.4, -6.8):                                                                    # C sides (ref1 via fitted camera)
         plate(GL, (s * (CW + 0.005), y, 6.95), (s, 0, 0), sq(0.75, 0.9), 0.02, "M_Glass")
+        frame_bars(FR, (s * (CW + 0.004), y, 6.95), (s, 0, 0), 0.75, 0.9)                     # raised frame round the pane
     plate(GL, (s * (CW + 0.005), -9.6, 5.9), (s, 0, 0), sq(0.35, 0.6), 0.02, "M_Glass")
     for y in (-15.5, -22.0):                                                                  # D sides
         plate(GL, (s * (CW + 0.005), y, 5.8), (s, 0, 0), round_rect(-0.2, 0.2, -0.35, 0.35, 0.08, 2), 0.02, "M_Glass")
+        frame_bars(FR, (s * (CW + 0.004), y, 5.8), (s, 0, 0), 0.4, 0.7, bar=0.05)
 for x in (-1.2, 1.2):                                                                         # C rear, over the funnel deck
     plate(GL, (x, -13.0 + 0.0, 6.95), (0, -1, 0), sq(0.75, 0.6), 0.02, "M_Glass")
 for x in (-1.5, 1.5):                                                                         # D rear (mm1 critic: blank from astern)
     plate(GL, (x, -24.5 - 0.005, 5.8), (0, -1, 0), round_rect(-0.4, 0.4, -0.35, 0.35, 0.08, 2), 0.02, "M_Glass")
-    plate(FR, (x, -24.5 - 0.004, 5.8), (0, -1, 0), round_rect(-0.46, 0.46, -0.41, 0.41, 0.1, 2), 0.035, "M_Fit")
+    frame_bars(FR, (x, -24.5 - 0.004, 5.8), (0, -1, 0), 0.8, 0.7)
 GL.build(parent=ROOT)
 fine(FR.build(parent=ROOT))
 DR = Part("Doors")
+DF = Part("Door_Fittings")
+
+
+def door(c, n, w=0.7, h=1.8, m="M_Door"):
+    """Weathertight door: leaf, raised frame, three hinges, two dog levers, sill (critic 3: flat slabs read as primitives)."""
+    c = V(c); n = V(n).normalized()
+    plate(DR, c, n, sq(w, h), 0.05, m)
+    t = V((0, 0, 1)).cross(n).normalized()
+    up = V((0, 0, 1))
+    for (dw, dh, ox, oz) in ((w + 0.16, 0.08, 0, h / 2 + 0.04), (0.08, h + 0.16, w / 2 + 0.04, 0), (0.08, h + 0.16, -w / 2 - 0.04, 0)):
+        plate(DF, c + t * ox + up * oz, n, sq(dw, dh), 0.07, "M_Super")
+    plate(DF, c - up * (h / 2 + 0.08), n, sq(w + 0.16, 0.16), 0.1, "M_Super")                 # sill
+    for k in (-0.6, 0.0, 0.6):                                                                # hinges on one side
+        DF.cyl(c + t * (-w / 2 + 0.02) + up * (k * h / 2) + n * 0.06 - up * 0.07, c + t * (-w / 2 + 0.02) + up * (k * h / 2) + n * 0.06 + up * 0.07,
+               0.025, "M_Metal", seg=8)
+    for k in (-0.35, 0.35):                                                                   # dog levers
+        DF.box(c + t * (w / 2 - 0.08) + up * (k * h) + n * 0.07, (0.03, 0.03, 0.14), "M_Metal")
+
 for x in (-1.2, 1.2):                                                                         # house A front, under the veranda
-    plate(DR, (x, -5.0 + 0.004, 3.2), (0, 1, 0), sq(0.7, 1.8), 0.05, "M_Door")
+    door((x, -5.0 + 0.004, 3.2), (0, 1, 0))
 plate(DR, (SEEN * 2.6, -5.0 + 0.004, 2.75), (0, 1, 0), sq(0.7, 0.7), 0.15, "M_Red")          # fire hose cabinet
 for s in (-1, 1):
-    plate(DR, (s * (CW + 0.004), -8.9, 5.35), (s, 0, 0), sq(0.7, 1.8), 0.05, "M_Door")        # C side doors
+    door((s * (CW + 0.004), -8.9, 5.35), (s, 0, 0))                                          # C side doors
     DR.box((s * (CW + 0.22), -8.9, 6.4), (0.45, 0.9, 0.04), "M_Fit")                          # drip canopy
-    plate(DR, (s * (CW + 0.004), -18.5, 5.25), (s, 0, 0), sq(0.7, 1.8), 0.05, "M_Door")       # D side doors
+    door((s * (CW + 0.004), -18.5, 5.25), (s, 0, 0))                                         # D side doors
     plate(DR, (s * (CW + 0.004), -11.5, 5.0), (s, 0, 0), sq(0.6, 0.6), 0.12, "M_Red")         # fire box
-plate(DR, (0, -25.0 - 0.004, 3.15), (0, -1, 0), sq(0.7, 1.8), 0.05, "M_Door")                 # house A aft door
+door((0, -25.0 - 0.004, 3.15), (0, -1, 0))                                                    # house A aft door
 DR.box((SEEN * (CW + 0.2), -10.3, 5.6), (0.35, 0.6, 0.4), "M_Grey", bevel=0.03)              # air-conditioner box
 DR.build(parent=ROOT)
+fine(DF.build(parent=ROOT))
 PH = Part("Portholes")
 for s in (-1, 1):
     for y in (-7.5, -9.5, -12.5, -15.0, -17.5, -21.0, -23.5):

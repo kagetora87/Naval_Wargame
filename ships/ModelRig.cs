@@ -523,6 +523,7 @@ public partial class ModelRig : Node
                 {
                     m.AOOnUV2 = true;               // the AO atlas is baked on UV2
                     m.AOLightAffect = 0.45f;
+                    ApplyGrime(m);
                 }
                 if (m.ResourceName.Contains("Net") || m.AlbedoTexture?.ResourceName?.Contains("net") == true)
                 {
@@ -533,6 +534,30 @@ public partial class ModelRig : Node
                 m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
             }
         }
+    }
+
+    // Weathering atlas (tools/blender/grime.py): "<ship>_grime.png" next to the AO atlas, same UV2 layout, colour +
+    // coverage in alpha. Laid over the tiled paint as a UV2 detail layer (mix by alpha), so rust runs, soot and dirt sit
+    // where they belong on this ship. Opt-in per ship (only when the file exists); GRIME=0 turns it off for A/B checks.
+    private static readonly Dictionary<string, Texture2D> GrimeCache = new();
+
+    private static void ApplyGrime(StandardMaterial3D m)
+    {
+        if (System.Environment.GetEnvironmentVariable("GRIME") == "0") return;
+        string ao = m.AOTexture?.ResourcePath ?? "";
+        if (!ao.EndsWith("_ao.png") || m.ResourceName.Contains("Glass")) return;
+        string path = ao[..^7] + "_grime.png";
+        if (!GrimeCache.TryGetValue(path, out var tex))
+        {
+            tex = ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
+            GrimeCache[path] = tex;
+            if (tex != null) GD.Print($"grime: {path}");
+        }
+        if (tex == null) return;
+        m.DetailEnabled = true;
+        m.DetailUVLayer = BaseMaterial3D.DetailUV.UV2;
+        m.DetailBlendMode = BaseMaterial3D.BlendModeEnum.Mix;
+        m.DetailAlbedo = tex;
     }
 
     // Parts that are fine detail: hidden early and never cast shadows.

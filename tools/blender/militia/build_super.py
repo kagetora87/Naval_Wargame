@@ -93,23 +93,35 @@ F = Part("Funnel_Deck")
 slab(F, crect(-24.6, -12.85, CW + 0.08, 0.32), FUNNEL_DK - 0.12, FUNNEL_DK)
 F.build(parent=ROOT)
 
-# ------------------------------------------------------------------ funnels: twin casings side by side, sloped caps
+# ------------------------------------------------------------------ funnels: twin casings side by side, raked, sloped tops
+# (critic 3: the flat box + overhanging slab lid read as primitives). Each casing is lofted from its foot to a sloped top
+# that rises aft (10.25 -> 10.7, as ref1), raked 0.25 m aft over its height, with a flanged foot and a drip lip round
+# the top edge; the corners are rounded (0.15) and post.py bevels the rest.
 FX, FY = 2.45, -16.4   # spec Y -15.0; ref1 puts the casings ~1.4 m further aft
+F_TOP_F, F_TOP_A, F_RAKE = 10.25, 10.7, 0.25
+FY0, FY1 = FY - 1.3, FY + 1.3
+
+
+def funnel_top_z(y):
+    """Height of the sloped casing top at ship y (rises aft)."""
+    return F_TOP_F + (F_TOP_A - F_TOP_F) * (FY1 - y) / (FY1 - FY0)
+
+
 for s, tag in ((-1, "P"), (1, "S")):
     fn = Part("Funnel_" + tag)
-    poly = round_rect(s * FX - 0.75, s * FX + 0.75, FY - 1.3, FY + 1.3, 0.15, 3)
-    slab(fn, poly, FUNNEL_DK - 0.02, 10.25)
-    # cap: thin plate overhanging 0.5 forward, sloping up aft 10.2 -> 10.7
-    cap = []
-    for y, z in ((FY + 1.8, 10.2), (FY - 1.35, 10.7)):
-        cap.append(None)
-    cx0, cx1 = s * FX - 0.8, s * FX + 0.8
-    y0, y1 = FY - 1.4, FY + 1.8
-    z0, z1 = 10.7, 10.2
-    fn.rings([[(cx0, y0, z0 - 0.06), (cx1, y0, z0 - 0.06), (cx1, y1, z1 - 0.06), (cx0, y1, z1 - 0.06)],
-              [(cx0, y0, z0), (cx1, y0, z0), (cx1, y1, z1), (cx0, y1, z1)]], "M_Super")
-    # side webs under the overhang
-    for xx in (cx0 + 0.02, cx1 - 0.02):
-        fn.face([(xx, FY + 1.3, 10.25), (xx, y1, z1 - 0.06), (xx, FY + 1.3, z1 - 0.06 + 0.02)], "M_Super")
+    poly = round_rect(s * FX - 0.75, s * FX + 0.75, FY0, FY1, 0.15, 3)
+    z0 = FUNNEL_DK - 0.02
+    def ring(dz_frac, out=0.0, dz=0.0):
+        r = []
+        for x, y in offset_poly(poly, -out):
+            yy = y - F_RAKE * dz_frac
+            zt = funnel_top_z(y)
+            r.append((x, yy, z0 + (zt - z0) * dz_frac + dz))
+        return r
+    rings = [ring(0.0, 0.06), ring(0.0, 0.06, 0.08), ring(0.0, 0.0, 0.08)]          # foot flange
+    rings += [ring(t) for t in (0.3, 0.7, 0.97)]
+    rings += [ring(0.97, 0.05), ring(1.0, 0.05), ring(1.0, 0.0, 0.0)]               # drip lip round the top
+    rings.append(ring(1.0, -0.06, -0.03))                                         # top plate, slightly dished
+    fn.rings(rings, "M_Super", cap0=False, cap1=True)
     fn.build(parent=ROOT)
 print("super done")

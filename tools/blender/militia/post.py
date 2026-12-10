@@ -39,6 +39,26 @@ def hull_rule(f, cur, mw):
     return "M_Hull"
 
 
+# critic 3: knife-edged blocks read as primitives. Round every sharp edge of the superstructure blocks (not the
+# foot edges that sit on a deck, which would open a groove) with a small two-segment bevel.
+def bevel_edges(ob, width, min_deg=40.0, segs=2):
+    bm = bmesh.new(); bm.from_mesh(ob.data); bm.normal_update()
+    zmin = min(v.co.z for v in bm.verts)
+    edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(min_deg)
+             and not (e.verts[0].co.z < zmin + 0.03 and e.verts[1].co.z < zmin + 0.03)]
+    if edges:
+        bmesh.ops.bevel(bm, geom=edges, offset=width, offset_type='OFFSET', segments=segs, profile=0.5, affect='EDGES',
+                        clamp_overlap=True)
+    bm.to_mesh(ob.data); bm.free()
+    return len(edges)
+
+
+for nm, w in (("House_A", 0.04), ("Boat_Deck", 0.025), ("Wheelhouse", 0.04), ("Compass_Deck", 0.03), ("House_D", 0.04),
+              ("Funnel_Deck", 0.03), ("Funnel_P", 0.03), ("Funnel_S", 0.03)):
+    o = bpy.data.objects.get(nm)
+    if o:
+        print("bevel", nm, bevel_edges(o, w))
+
 assign(bpy.data.objects["Hull"], hull_rule)
 
 
