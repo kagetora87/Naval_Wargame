@@ -95,13 +95,13 @@ public partial class PlaningSpray : Node3D
             InitialVelocityMin = 2.2f, InitialVelocityMax = 3.2f,
             Gravity = new Vector3(0f, -9.8f, 0f),
             InheritVelocityRatio = 0.08f,
-            ScaleMin = 0.08f, ScaleMax = 0.22f,
+            ScaleMin = 0.05f, ScaleMax = 0.14f,
             ScaleCurve = Curve(0f, 0.6f, 1f, 1.4f),
             ColorRamp = AlphaRamp(0.05f, 0.4f, 0.45f),
             AnimOffsetMin = 0f, AnimOffsetMax = 1f,
             ParticleFlagAlignY = true,
         };
-        _jet = Emitter(_jetPm, 320, 0.65f, _aligned, new Vector2(1f, 2.6f));
+        _jet = Emitter(_jetPm, 600, 0.45f, _aligned, new Vector2(1f, 2.6f));
 
         // Boiling mound behind a craft on the hump (nozzle buried): short-lived churn clumps at the transom.
         var moundPm = new ParticleProcessMaterial
@@ -172,7 +172,13 @@ public partial class PlaningSpray : Node3D
 
     public override void _Process(double delta)
     {
-        float dt = (float)delta;
+        long perf0 = PlaningPerf.Now;
+        Step((float)delta);
+        PlaningPerf.Spray += PlaningPerf.Ms(perf0);
+    }
+
+    private void Step(float dt)
+    {
         PlaningSettings s = Craft.P;
         float L = Craft.Length, B = Craft.Beam, v = Craft.Speed, kn = v / PlaningSettings.Knot;
         Light();
@@ -188,6 +194,7 @@ public partial class PlaningSpray : Node3D
         bool on = _lod > 0.01f && Craft.Shown > 0.01f;
         float plane = s.PlaningShare(v), hump = s.HumpShare(v);
         bool wet = !Craft.Airborne;
+        bool wetish = wet || Craft.AirTime < 0.35f;          // short skips in a hard carve keep the fan going
 
         // chine sheets: origin slides from forward (hump) to mid-seat (planing); thick and high on the hump
         float X = Mathf.Lerp(0.78f, 0.30f, plane);         // share of L forward of the transom
@@ -201,8 +208,8 @@ public partial class PlaningSpray : Node3D
             float sp = Mathf.Sqrt(up * up + outV * outV);
             _chinePm[i].InitialVelocityMin = sp * 0.8f;
             _chinePm[i].InitialVelocityMax = sp * 1.1f;
-            _chinePm[i].ScaleMin = Mathf.Lerp(0.12f, 0.06f, plane);
-            _chinePm[i].ScaleMax = Mathf.Lerp(0.28f, 0.16f, plane);
+            _chinePm[i].ScaleMin = Mathf.Lerp(0.07f, 0.05f, plane);
+            _chinePm[i].ScaleMax = Mathf.Lerp(0.16f, 0.12f, plane);
             _chine[i].Emitting = on && chine > 0.01f;
             _chine[i].AmountRatio = Mathf.Clamp(chine, 0f, 1f) * _lod;
         }
@@ -225,7 +232,7 @@ public partial class PlaningSpray : Node3D
 
         // turn fan: hard carve at speed, thrown to the outside of the turn
         float bank = Mathf.Abs(Craft.BankDeg);
-        Fan = Mathf.SmoothStep(s.TurnFanMinKn - 2f, s.TurnFanMinKn + 4f, kn) * Mathf.SmoothStep(s.TurnFanMinBankDeg, s.TurnFanMinBankDeg + 10f, bank) * (wet ? 1f : 0f);
+        Fan = Mathf.SmoothStep(s.TurnFanMinKn - 2f, s.TurnFanMinKn + 4f, kn) * Mathf.SmoothStep(s.TurnFanMinBankDeg, s.TurnFanMinBankDeg + 10f, bank) * (wetish ? 1f : 0f);
         FanSide = Craft.TurnRate > 0f ? -1f : 1f;                     // starboard turn: thrown to port
         float fanV = Mathf.Sqrt(2f * 9.8f * Mathf.Max(s.TurnFanHeight, 0.3f)) / 0.86f;
         for (int i = 0; i < 2; i++)

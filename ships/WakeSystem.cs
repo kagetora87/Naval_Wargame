@@ -169,10 +169,12 @@ public partial class WakeSystem : Node3D
             }
             if (ship is Planing.PlaningCraft pc && _fineMeshes.TryGetValue(ship, out var fmi))
             {
+                long perf0 = Planing.PlaningPerf.Now;
                 _geo.Clear();
                 RebuildPlaning(pc, _geo);
                 FadeForFog(ship, _geo);
                 Commit((ArrayMesh)fmi.Mesh, _geo);
+                Planing.PlaningPerf.Wake += Planing.PlaningPerf.Ms(perf0);
                 ((ArrayMesh)_meshes[ship].Mesh).ClearSurfaces();
                 continue;
             }

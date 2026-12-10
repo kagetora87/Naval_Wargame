@@ -62,8 +62,8 @@ public partial class WakeSystem
             float nA = Noise(a.D / 2.3f + seed), nB = Noise(b.D / 2.3f + seed);
             Color SlickCol(float age, float on, float n)
             {
-                float r = age < opaque ? 0.85f : age < streak ? Mathf.Lerp(0.85f, 0.3f, (age - opaque) / (streak - opaque))
-                    : 0.3f * Mathf.Max(0f, 1f - (age - streak) / (life - streak));
+                float r = age < opaque ? 0.85f : age < streak ? Mathf.Lerp(0.85f, 0.2f, (age - opaque) / (streak - opaque))
+                    : 0.2f * Mathf.Max(0f, 1f - (age - streak) / (life - streak));
                 r *= on * (0.45f + 0.75f * n);                    // along-track breakup from the start
                 float g = 0.75f * on * Mathf.Exp(-age / (opaque * 0.6f)) * (0.6f + 0.5f * n);
                 return new Color(Mathf.Min(r, 1f), g, 0f);
@@ -85,9 +85,9 @@ public partial class WakeSystem
                 float growA = Mathf.SmoothStep(0f, 2f * L, dA), growB = Mathf.SmoothStep(0f, 2f * L, dB);
                 float hA = s.RidgeHeight * Mathf.Exp(-ageA / (s.RidgeLifetime * 0.4f)) * Mathf.SmoothStep(2f, 8f, knA) * growA;
                 float hB = s.RidgeHeight * Mathf.Exp(-ageB / (s.RidgeLifetime * 0.4f)) * Mathf.SmoothStep(2f, 8f, knB) * growB;
-                float fA = 0.8f * Mathf.Exp(-ageA / Mathf.Max(s.RidgeFoamTime, 0.1f)) * Mathf.SmoothStep(4f, 12f, knA) * growA;
-                float fB = 0.8f * Mathf.Exp(-ageB / Mathf.Max(s.RidgeFoamTime, 0.1f)) * Mathf.SmoothStep(4f, 12f, knB) * growB;
-                float rwA = 0.5f + 0.02f * dA, rwB = 0.5f + 0.02f * dB;
+                float fA = 1f * Mathf.Exp(-ageA / Mathf.Max(s.RidgeFoamTime, 0.1f)) * Mathf.SmoothStep(4f, 12f, knA) * growA;
+                float fB = 1f * Mathf.Exp(-ageB / Mathf.Max(s.RidgeFoamTime, 0.1f)) * Mathf.SmoothStep(4f, 12f, knB) * growB;
+                float rwA = 0.8f + 0.03f * dA, rwB = 0.8f + 0.03f * dB;
                 foreach (float sgn in new[] { -1f, 1f })
                 {
                     float jA = 0.7f + 0.6f * Noise(a.D / 4.1f + sgn * 13f + seed), jB = 0.7f + 0.6f * Noise(b.D / 4.1f + sgn * 13f + seed);

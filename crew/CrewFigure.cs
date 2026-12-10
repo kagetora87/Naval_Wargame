@@ -167,6 +167,13 @@ void fragment() {
     // ---------------------------------------------------------------- loop
     public override void _Process(double delta)
     {
+        long perf0 = Riding ? NavalWargame.Ships.Planing.PlaningPerf.Now : 0;
+        StepFigure(delta);
+        if (Riding) NavalWargame.Ships.Planing.PlaningPerf.Rider += NavalWargame.Ships.Planing.PlaningPerf.Ms(perf0);
+    }
+
+    private void StepFigure(double delta)
+    {
         float dt = (float)delta;
         _t += dt;
         _recoil = Mathf.Max(0f, _recoil - dt * 12f);

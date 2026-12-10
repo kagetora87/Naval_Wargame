@@ -183,6 +183,7 @@ public partial class OceanTest
                 for (int k = 0; k < 30; k++) { _rig.SetView(_jetskis[0].GlobalPosition, YawTo(-f - r * 0.6f), dist, pitch); await WaitFrames(1); }
                 ulong f0 = (ulong)Engine.GetFramesDrawn(), t0 = Time.GetTicksUsec();
                 double cpu = 0;
+                Ships.Planing.PlaningPerf.Reset();
                 for (int k = 0; k < 180; k++)
                 {
                     _rig.SetView(_jetskis[0].GlobalPosition, YawTo(-f - r * 0.6f), dist, pitch);
@@ -190,7 +191,7 @@ public partial class OceanTest
                     cpu += Performance.GetMonitor(Performance.Monitor.TimeProcess);
                 }
                 double ms = (Time.GetTicksUsec() - t0) / 1000.0 / ((ulong)Engine.GetFramesDrawn() - f0);
-                res.Add($"{label} {(on ? "on" : "off")} {ms:0.00} ms (process {cpu / 180 * 1000:0.00} ms)");
+                res.Add($"{label} {(on ? "on" : "off")} {ms:0.00} ms (process {cpu / 180 * 1000:0.00} ms; craft {Ships.Planing.PlaningPerf.Craft / 180:0.00} spray {Ships.Planing.PlaningPerf.Spray / 180:0.00} wake {Ships.Planing.PlaningPerf.Wake / 180:0.00} rider {Ships.Planing.PlaningPerf.Rider / 180:0.00})");
             }
         }
         GD.Print($"jetski-fps (8 craft): {string.Join(", ", res)} (adapter: {RenderingServer.GetVideoAdapterName()})");

@@ -59,6 +59,7 @@ uniform vec3 sun_direction = vec3(0.4, 0.6, 0.3); // towards the sun
 uniform vec3 sun_color : source_color = vec3(1.0, 0.95, 0.85);
 
 varying vec3 v_world_flat;
+varying vec2 v_shift;   // sideways (choppy) displacement of this vertex: the fine wake is looked up where the water is drawn
 varying float v_spacing;
 varying float v_height;
 
@@ -115,12 +116,13 @@ void vertex() {
 		disp.y += srgb_to_lin(textureLod(wake_tex, wuv, 0.0).b) * hump_scale;
 	}
 	if (wake_fine_rect.z > 0.0) {
-		vec2 fuv = (wp.xz - wake_fine_rect.xy) / wake_fine_rect.zw;
+		vec2 fuv = (wp.xz + disp.xz - wake_fine_rect.xy) / wake_fine_rect.zw;
 		if (all(greaterThan(fuv, vec2(0.0))) && all(lessThan(fuv, vec2(1.0)))) {
 			disp.y += srgb_to_lin(textureLod(wake_fine_tex, fuv, 0.0).b) * fine_hump_scale;
 		}
 	}
 	v_world_flat = wp;
+	v_shift = disp.xz;
 	v_height = disp.y;
 	VERTEX = wp + disp;
 }
@@ -185,7 +187,7 @@ void fragment() {
 	vec2 fine_uv = vec2(0.0);
 	if (wake_fine_rect.z > 0.0) {
 		vec2 fwarp = wake_detail ? n.xz * 0.3 + (vec2(texture(foam_pattern, xz / 13.0).r, texture(foam_pattern, xz / 11.0 + 0.37).r) - 0.5) * 0.7 : vec2(0.0);
-		fine_uv = (xz + fwarp - wake_fine_rect.xy) / wake_fine_rect.zw;
+		fine_uv = (xz + v_shift + fwarp - wake_fine_rect.xy) / wake_fine_rect.zw;
 		vec2 fe = min(fine_uv, 1.0 - fine_uv);
 		fine_in = smoothstep(0.0, 0.04, min(fe.x, fe.y));
 		fwake = texture(wake_fine_tex, fine_uv) * fine_in;
@@ -247,7 +249,9 @@ void fragment() {
 	if (fr + fchurn > 0.001) {
 		float fgrain = texture(foam_pattern, xz / 1.9 + n.xz * 0.05).r * 0.6 + texture(foam_pattern, xz / 0.71).r * 0.4;
 		float fthr = 1.0 - fr * 0.9;
-		foam = max(foam, smoothstep(fthr, fthr + 0.18, fgrain) * clamp(fr * 2.5, 0.0, 1.0));
+		// soft milky sheet under the grain, and a wide threshold so the grain reads as streaky lace, not hard flakes
+		foam = max(foam, smoothstep(fthr - 0.1, fthr + 0.35, fgrain) * clamp(fr * 2.5, 0.0, 1.0));
+		foam = max(foam, fr * 0.4);
 		// churn stays broken by the grain (about 75% cover at most) so fresh slick is not one flat white band
 		foam = max(foam, smoothstep(0.3, 0.62, fchurn * (0.25 + fgrain * 1.1)) * (0.7 + 0.3 * fgrain));
 	}

@@ -78,9 +78,9 @@ public partial class PlaningSettings : Resource
     /// (Rabaud and Moisy 2013).</summary>
     [Export] public float WakeAngleCoeff = 0.2f;
     /// <summary>Height of the two diverging wake ridges near the craft (m). Estimate.</summary>
-    [Export] public float RidgeHeight = 0.16f;
+    [Export] public float RidgeHeight = 0.2f;
     /// <summary>Seconds the ridges keep a thin foam edge. Estimate.</summary>
-    [Export] public float RidgeFoamTime = 6f;
+    [Export] public float RidgeFoamTime = 4f;
     /// <summary>Seconds the ridges (swell lines) last. Estimate.</summary>
     [Export] public float RidgeLifetime = 15f;
     /// <summary>Height of the jet's water hump astern when planing (m). Estimate.</summary>

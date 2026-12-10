@@ -45,7 +45,7 @@ public partial class PlaningCraft : Ship
     // keep clear of ships by a few of their lengths, and of other small craft by a few boat lengths, not a fleet radius
     protected override float AvoidanceRadiusFor(Orders.FormationRules fr, Ship other) =>
         other is PlaningCraft ? Length * 3f : Mathf.Min(fr.AvoidanceRadius, Mathf.Max(other.Length * 1.5f, 40f));
-    protected override float TrailSpacing => Mathf.Clamp(Length * 0.45f, 0.8f, 3f);
+    protected override float TrailSpacing => Mathf.Clamp(Length * 0.9f, 1.5f, 4f);   // 3 m: half the strip vertices of 1.5 m, curves still smooth
     protected override float TrailLifetime => P.SlickLifetime + 2f;
     protected override bool UsesShipSpray => false;
 
@@ -70,7 +70,9 @@ public partial class PlaningCraft : Ship
 
     public override void _Process(double delta)
     {
+        long perf0 = PlaningPerf.Now;
         base._Process(delta);
+        PlaningPerf.Craft += PlaningPerf.Ms(perf0);
         float dt = (float)delta;
         float hdg = CurrentHeadingDeg;
         if (!float.IsNaN(_prevHeading) && dt > 1e-5f)
@@ -118,9 +120,9 @@ public partial class PlaningCraft : Ship
             var p = new Vector2(GlobalPosition.X, GlobalPosition.Z);
             var f2 = new Vector2(f.X, f.Z);
             // planing: the hull rides on its aft third, so the water under the aft body sets its height
-            float aft = Ocean.HeightAt(p - f2 * Length * 0.3f);
-            float mid = Ocean.HeightAt(p);
-            float bow = Ocean.HeightAt(p + f2 * Length * 0.4f);
+            float aft = Ocean.SurfaceHeightAt(p - f2 * Length * 0.3f);
+            float mid = Ocean.SurfaceHeightAt(p);
+            float bow = Ocean.SurfaceHeightAt(p + f2 * Length * 0.4f);
             float share = s.PlaningShare(Speed);
             water = Mathf.Lerp((aft + mid + bow) / 3f, aft * 0.7f + mid * 0.3f, share);
             slope = Mathf.Atan2(bow - aft, Length * 0.7f);
