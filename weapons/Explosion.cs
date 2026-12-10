@@ -753,6 +753,7 @@ public partial class ShipFire : Node3D
 {
     public Ship Ship;
     public Damage.ImpactHole Hole;
+    public int HullSectionIndex = -1;
     public float Strength = 1f;     // 1 = NSM hit; Hellfire ~0.2; patches 0.3-0.6
     public float Duration = 240f;
     public bool Burning => _t < Duration;
@@ -763,6 +764,18 @@ public partial class ShipFire : Node3D
     private Fx.Fx.FlashLight _light;
     private AudioStreamPlayer3D _sfx;
     private static readonly List<ShipFire> _active = new();
+
+    public static bool HasActiveFireInSection(Ship ship, int sectionIndex)
+    {
+        if (ship == null || sectionIndex < 0) return false;
+        for (int i = 0; i < _active.Count; i++)
+        {
+            var f = _active[i];
+            if (IsInstanceValid(f) && f.Ship == ship && f.Burning && f.HullSectionIndex == sectionIndex)
+                return true;
+        }
+        return false;
+    }
 
     public override void _EnterTree() { if (!_active.Contains(this)) _active.Add(this); }
     public override void _ExitTree() => _active.Remove(this);
@@ -776,6 +789,8 @@ public partial class ShipFire : Node3D
         var psw = System.Diagnostics.Stopwatch.StartNew();
         ProfLog = "";
         void M(string step) { if (Profile) { ProfLog += $" {step} {psw.Elapsed.TotalMilliseconds:0.0}"; psw.Restart(); } }
+        if (HullSectionIndex < 0 && Ship?.Damage?.State != null)
+            HullSectionIndex = Ship.Damage.State.SectionAt(Ship.Damage.Along(GlobalPosition));
         // Cap secondary smoke budgets when a ship already has multiple active fires (multi-missile salvos)
         int sameShip = 0;
         if (Ship != null)
@@ -864,15 +879,41 @@ public partial class ShipFire : Node3D
         }
         _column.Trail(dt, forcePerFrame: false);
         _low.Trail(dt, forcePerFrame: false);
-        // heavy output 90 s, then taper with the fire
-        float heavy = Mathf.Min(90f, Duration * 0.4f);
-        float k = _t < heavy ? 1f : Mathf.Clamp(1f - (_t - heavy) / (Duration - heavy), 0f, 1f);
+        float k;
+        var st = Ship?.Damage?.State;
+        if (st != null && Ships.Hulls.DamageSystem.Governs(Ship) && HullSectionIndex >= 0 && HullSectionIndex < st.Sections.Count)
+        {
+            float secFire = st.Sections[HullSectionIndex].Fire;
+            if (secFire > 0.001f)
+            {
+                // Keep visual fire alive and proportional to live HullState fire intensity
+                _t = Mathf.Min(_t, Duration - 5f);
+                k = Mathf.Clamp(secFire, 0.14f, 1f);
+            }
+            else if (_t > 1.5f)
+            {
+                // DC extinguished this section's fire — taper out cleanly
+                k = 0f;
+                _t = Duration + 1f;
+            }
+            else
+            {
+                k = 0.25f;
+            }
+        }
+        else
+        {
+            // Legacy/unmanaged hull: heavy output 90 s, then taper with the fire
+            float heavy = Mathf.Min(90f, Duration * 0.4f);
+            k = _t < heavy ? 1f : Mathf.Clamp(1f - (_t - heavy) / (Duration - heavy), 0f, 1f);
+        }
         Level = k;
         // a fire breathes: output swells and drops every few seconds, so the column comes out in puffs
         float puff = 0.6f + 0.4f * Mathf.Clamp(0.6f * Mathf.Sin(_t * 1.9f + _ph) + 0.4f * Mathf.Sin(_t * 0.73f + 2f * _ph), -1f, 1f);
-        _column.AmountRatio = Mathf.Max(k, 0.25f) * (_t < heavy ? 1f : 0.6f) * puff;
-        _flames.AmountRatio = Mathf.Max(k, 0.3f);
-        if (_t > 3f && _sfx != null && IsInstanceValid(_sfx)) _sfx.VolumeDb = Sfx.ShipFire.Db + Mathf.LinearToDb(Mathf.Max(k, 0.3f));
+        _column.AmountRatio = Mathf.Max(k, 0.15f) * puff;
+        _flames.AmountRatio = Mathf.Max(k, 0.15f);
+        if (_light != null && IsInstanceValid(_light)) _light.Steady = (Hole != null ? 2.5f : 4f) * Mathf.Max(k, 0.08f);
+        if (_t > 3f && _sfx != null && IsInstanceValid(_sfx)) _sfx.VolumeDb = Sfx.ShipFire.Db + Mathf.LinearToDb(Mathf.Max(k, 0.12f));
         if (_t > Duration)
         {
             Level = 0f;

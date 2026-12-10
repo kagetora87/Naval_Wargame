@@ -681,18 +681,34 @@ public partial class ImpactHole : Node3D
         float g;
         if (FirePatch)
         {
-            // lead-in: yellowing, browning and blistering ahead of the flames (15 s), then soot spreads
-            g = Age < StartDelay ? 0.45f * (Age / StartDelay) : Mathf.Min(1f, 0.45f + (Age - StartDelay) / 90f * (burning ? 1f : 0.3f));
-            if (Age >= StartDelay && Fire == null)
+            // lead-in: yellowing, browning and blistering ahead of the flames, then soot & steel heat grow with live fire level
+            float lvl = burning ? Fire.Level : 0f;
+            if (Age < StartDelay)
             {
-                if (Metal == HullMetal.Aluminium) Open();
-                Ignite(FireScale, Spec.FireDuration);
+                _growth = Mathf.Max(_growth, 0.45f * (Age / Mathf.Max(StartDelay, 0.1f)));
             }
-            if (Metal == HullMetal.Steel) _scorch.SetShaderParameter("glow", Mathf.Clamp((Age - StartDelay * 0.5f) / (StartDelay * 0.5f), 0f, 1f) * (burning || Age < StartDelay ? 1f : 0f));
+            else
+            {
+                if (Fire == null)
+                {
+                    if (Metal == HullMetal.Aluminium) Open();
+                    Ignite(FireScale, Spec.FireDuration);
+                }
+                _growth = Mathf.Min(1f, _growth + dt / 95f * (burning ? Mathf.Lerp(0.35f, 1.35f, lvl) : 0f));
+            }
+            g = _growth;
+            if (Metal == HullMetal.Steel)
+            {
+                float heatGlow = Age < StartDelay
+                    ? Mathf.Clamp((Age - StartDelay * 0.5f) / Mathf.Max(StartDelay * 0.5f, 0.1f), 0f, 0.8f)
+                    : (burning ? Mathf.Clamp(lvl * 1.15f, 0.15f, 1f) : 0f);
+                _scorch.SetShaderParameter("glow", heatGlow);
+            }
         }
         else
         {
-            float grow = burning ? dt / 120f : 0f;
+            float lvl = burning ? Fire.Level : 0f;
+            float grow = burning ? (dt / 120f) * Mathf.Lerp(0.35f, 1.35f, lvl) : 0f;
             _growth = Mathf.Min(1f, _growth + grow);
             g = _growth;
         }

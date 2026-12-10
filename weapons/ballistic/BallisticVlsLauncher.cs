@@ -29,6 +29,7 @@ public partial class BallisticVlsLauncher : Node
 
     public int ReadyCount { get; private set; }
     public int TotalCapacity => CellCount;
+    public void DestroyAllCells() => ReadyCount = 0;
     public string LastAlert { get; private set; } = "";
 
     private readonly List<Node3D> _cells = new();

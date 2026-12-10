@@ -67,9 +67,16 @@ public sealed class PestoState
     public ReadinessRating InitialOverallRating { get; private set; } = ReadinessRating.C1;
     public string PrimaryLimitation { get; private set; } = "None reported";
     public string ReportTimeLabel { get; set; } = "08 DEC / 1400Z";
+    public float DeploymentDay { get; set; } = 1f;
+    public readonly List<ReadinessHistoryPoint> History = new();
+    private float _underwayFailureCooldown;
+    private int _casrepSeq = 100;
+    private readonly RandomNumberGenerator _wearRng = new();
 
     // ---- Live Gameplay Modifiers (neutral = 1.0f / false when PestoRules.Enabled == false)
     public float DcEfficiencyFactor { get; private set; } = 1f;
+    /// <summary>Always-on PESTO Damage Control efficiency (MOB-D + repair locker staffing + DC consumables), active even if PestoRules.Enabled is false.</summary>
+    public float EffectiveDcEfficiencyFactor { get; private set; } = 1f;
     public float AwCadenceFactor { get; private set; } = 1f;
     public float SuwGunSpreadFactor { get; private set; } = 1f;
     public float UswSonarFactor { get; private set; } = 1f;
@@ -289,6 +296,8 @@ public sealed class PestoState
         state.RefreshFromShip(ship, rules);
         state.InitialOverallRating = state.OverallRating;
         state.PreviousOverallRating = state.OverallRating;
+        state._wearRng.Seed = hash ^ 0x5A17C3E9UL;
+        state.RecordHistoryEvent("Deployment baseline", force: true);
         return state;
     }
 
@@ -694,6 +703,13 @@ public sealed class PestoState
 
     private void UpdateLiveGameplayModifiers(PestoRules rules)
     {
+        var dcRules = rules ?? PestoRules.Load();
+        float mobD = Areas[MissionArea.MobD].Applicable ? Areas[MissionArea.MobD].EffectiveReadiness01 : 1f;
+        float dcBase = Mathf.Lerp(dcRules.MinDcEfficiency, dcRules.MaxDcEfficiency, mobD);
+        float lockerScale = Mathf.Lerp(0.75f, 1.05f, RepairLockerStaffing01);
+        float suppliesScale = Mathf.Lerp(0.80f, 1.00f, DcConsumables01);
+        EffectiveDcEfficiencyFactor = Mathf.Clamp(dcBase * lockerScale * suppliesScale, 0.30f, 1.25f);
+
         if (rules == null || !rules.Enabled)
         {
             DcEfficiencyFactor = 1f;
@@ -710,7 +726,6 @@ public sealed class PestoState
             return;
         }
 
-        float mobD = Areas[MissionArea.MobD].Applicable ? Areas[MissionArea.MobD].EffectiveReadiness01 : 1f;
         float aw = Areas[MissionArea.Aw].Applicable ? Areas[MissionArea.Aw].EffectiveReadiness01 : 1f;
         float suw = Areas[MissionArea.Suw].Applicable ? Areas[MissionArea.Suw].EffectiveReadiness01 : 1f;
         float usw = Areas[MissionArea.Usw].Applicable ? Areas[MissionArea.Usw].EffectiveReadiness01 : 1f;
@@ -718,10 +733,7 @@ public sealed class PestoState
         float mobN = Areas[MissionArea.MobN].Applicable ? Areas[MissionArea.MobN].EffectiveReadiness01 : 1f;
 
         // MOB-D + Personnel repair locker staffing + DC consumables drive DC efficiency
-        float dcBase = Mathf.Lerp(rules.MinDcEfficiency, rules.MaxDcEfficiency, mobD);
-        float lockerScale = Mathf.Lerp(0.75f, 1.05f, RepairLockerStaffing01);
-        float suppliesScale = Mathf.Lerp(0.80f, 1.00f, DcConsumables01);
-        DcEfficiencyFactor = Mathf.Clamp(dcBase * lockerScale * suppliesScale, 0.30f, 1.25f);
+        DcEfficiencyFactor = EffectiveDcEfficiencyFactor;
 
         AwCadenceFactor = Mathf.Lerp(rules.MinAwCadence, 1.05f, aw);
         SuwGunSpreadFactor = Mathf.Lerp(rules.MaxSuwGunSpread, 0.95f, suw);
@@ -867,6 +879,7 @@ public sealed class PestoState
                 active.Prioritized = false;
                 Evaluate(rules, ship?.Damage?.State);
                 changed = false; // already evaluated
+                RecordHistoryEvent($"Repairs completed ({active.Title})", force: before != OverallRating);
                 string detail = before != OverallRating
                     ? $"Ship's force repair completed. Readiness: {before.Code()} → {OverallRating.Code()}"
                     : "Ship's force repair completed.";
@@ -880,8 +893,227 @@ public sealed class PestoState
             }
         }
 
+        // 4. Phase 3: High-tempo Underway Material Failures (flank speed / combat stress weighted by E and MOB-E)
+        if (rules.EnableUnderwayFailures && !atFriendlyPort)
+        {
+            if (_underwayFailureCooldown > 0f)
+            {
+                _underwayFailureCooldown -= dt;
+            }
+            else if (OpenCasrepCount < 4)
+            {
+                float speedRatio = ship != null && ship.MaxSpeedMs > 1f ? ship.Speed / ship.MaxSpeedMs : 0f;
+                float tempoMult = speedRatio > 0.85f ? 3.0f : speedRatio > 0.65f ? 1.5f : 0.7f;
+                bool underFire = ship?.Damage?.State != null && !ship.Damage.State.Quiet;
+                if (underFire) tempoMult *= 2.2f;
+                float stressHours = (dt * rules.RepairTimeScale / 3600f) * tempoMult;
+                if (TriggerUnderwayFailureCheck(stressHours, ship, rules, _wearRng, underFire ? "Battle shock / combat stress" : "Underway high-tempo wear") != null)
+                {
+                    _underwayFailureCooldown = rules.UnderwayFailureCooldownSec;
+                    changed = false; // AddCasrep already evaluated
+                }
+            }
+        }
+
         if (changed)
             Evaluate(rules, ship?.Damage?.State);
+    }
+
+    public void RecordHistoryEvent(string summary, bool force = false)
+    {
+        if (!force && History.Count > 0 && History[^1].Rating == OverallRating && Mathf.Abs(History[^1].Day - DeploymentDay) < 0.05f)
+            return;
+        History.Add(new ReadinessHistoryPoint
+        {
+            Day = DeploymentDay,
+            Rating = OverallRating,
+            Summary = summary ?? "Readiness update",
+        });
+        if (History.Count > 24)
+            History.RemoveAt(0);
+    }
+
+    /// <summary>
+    /// Evaluates probabilistic underway equipment failure over <paramref name="stressHours"/>,
+    /// weighted by baseline material health (E) and engineering readiness (MOB-E).
+    /// Returns the newly opened CASREP if a failure occurred, else null.
+    /// </summary>
+    public CasrepRecord TriggerUnderwayFailureCheck(
+        float stressHours,
+        Ship ship,
+        PestoRules rules,
+        RandomNumberGenerator rng = null,
+        string origin = "Underway high-tempo wear")
+    {
+        if (rules == null || !rules.EnableUnderwayFailures || stressHours <= 0f) return null;
+        rng ??= _wearRng;
+
+        float mobE = Areas[MissionArea.MobE].Applicable ? Areas[MissionArea.MobE].EffectiveReadiness01 : 0.85f;
+        float wearFactor = Mathf.Clamp((1.35f - BaselineMaterial01) * (1.30f - mobE) * 2.2f, 0.25f, 4.0f);
+        float prob = Mathf.Clamp(rules.UnderwayFailureBaseRatePerHour * wearFactor * stressHours, 0f, 0.95f);
+        if (rng.Randf() >= prob) return null;
+
+        var activeKinds = new HashSet<CasrepSubsystemKind>(Casreps.Where(c => c.IsOpen).Select(c => c.Subsystem));
+        var pool = CasrepCatalog.EligibleSubsystems(Archetype).Where(k => !activeKinds.Contains(k)).ToList();
+        if (pool.Count == 0) return null;
+
+        var kind = pool[rng.RandiRange(0, pool.Count - 1)];
+        bool hasParts = rng.Randf() < CosalAvailability01 * 0.75f;
+        _casrepSeq++;
+        string id = $"{(Math.Abs(HullNumber.GetHashCode()) % 900) + 100:000}-{_casrepSeq:000}";
+        var rec = CasrepCatalog.Create(kind, id, hasParts);
+        rec.Origin = origin;
+        AddCasrep(rec, ship, rules);
+        RecordHistoryEvent($"New material casualty ({rec.Title})", force: true);
+        return rec;
+    }
+
+    /// <summary>Adjusts crew Training Proficiency (T) for one mission area without altering hardware state.</summary>
+    public void RecordTrainingExperience(MissionArea area, float delta01, PestoRules rules = null)
+    {
+        if (!Areas.TryGetValue(area, out var ar) || !ar.Applicable) return;
+        ar.TrainingProficiency01 = Mathf.Clamp(ar.TrainingProficiency01 + delta01, 0.25f, 0.99f);
+        Evaluate(rules ?? PestoRules.Load());
+    }
+
+    /// <summary>
+    /// Advances PESTO readiness across an inter-sortie campaign interval: progresses underway/port CASREP repairs,
+    /// restores Supply/Personnel when at port, evolves Mission Area Training (T), and logs Readiness History.
+    /// </summary>
+    public void AdvanceCampaignSortie(float elapsedHours, bool atFriendlyPort, bool combatSortie, PestoRules rules = null)
+    {
+        rules ??= PestoRules.Load();
+        if (elapsedHours <= 0f) return;
+
+        var before = OverallRating;
+        DeploymentDay += elapsedHours / 24f;
+
+        if (atFriendlyPort)
+        {
+            float portFrac = Mathf.Clamp(elapsedHours / 24f, 0.05f, 1f);
+            CosalAvailability01 = Mathf.Min(1f, CosalAvailability01 + 0.35f * portFrac);
+            EngineeringSpares01 = Mathf.Min(1f, EngineeringSpares01 + 0.35f * portFrac);
+            ElectronicsSpares01 = Mathf.Min(1f, ElectronicsSpares01 + 0.35f * portFrac);
+            DcConsumables01 = Mathf.Min(1f, DcConsumables01 + 0.45f * portFrac);
+            PersonnelFill01 = Mathf.Min(1f, PersonnelFill01 + 0.30f * portFrac);
+            PersonnelFit01 = Mathf.Min(PersonnelFill01, PersonnelFit01 + 0.28f * portFrac);
+            BilletOnboard = Mathf.RoundToInt(BilletAuthorized * PersonnelFill01);
+            RepairLockerStaffing01 = Mathf.Clamp(PersonnelFit01 * 0.6f + PersonnelFill01 * 0.4f, 0.50f, 1.00f);
+
+            foreach (var c in Casreps.Where(x => x.IsOpen))
+            {
+                if (c.Status == CasrepRepairStatus.AwaitingParts)
+                {
+                    c.PartsOnHand = c.PartsRequired;
+                    c.Status = CasrepRepairStatus.RepairInProgress;
+                }
+            }
+        }
+
+        // Advance active repairs (and PortRequired if at friendly port)
+        float repairBudgetHours = elapsedHours * (atFriendlyPort ? 1.5f : 1.0f);
+        foreach (var c in Casreps
+            .Where(x => x.IsOpen && (x.Status == CasrepRepairStatus.RepairInProgress || (atFriendlyPort && x.Status == CasrepRepairStatus.PortRequired)))
+            .OrderByDescending(x => x.Prioritized ? 1 : 0)
+            .ThenByDescending(x => (int)x.Category))
+        {
+            float remHours = Mathf.Max(0.1f, c.EstRestorationHours * (1f - c.RepairProgress01));
+            if (repairBudgetHours >= remHours)
+            {
+                repairBudgetHours -= remHours;
+                c.RepairProgress01 = 1f;
+                c.Status = CasrepRepairStatus.Restored;
+                c.Prioritized = false;
+            }
+            else
+            {
+                c.RepairProgress01 = Mathf.Clamp(c.RepairProgress01 + repairBudgetHours / Mathf.Max(0.25f, c.EstRestorationHours), 0f, 0.99f);
+                break;
+            }
+        }
+
+        // Evolving Mission Area Training (T)
+        if (rules.EnableTrainingEvolution)
+        {
+            float baseDelta = combatSortie ? rules.TrainingGainPerSortie : rules.TrainingGainPerSortie * 0.4f;
+            if (PersonnelFit01 < 0.75f) baseDelta -= 0.015f; // watchbill turnover drag
+            foreach (var ar in Areas.Values)
+            {
+                if (!ar.Applicable) continue;
+                ar.TrainingProficiency01 = Mathf.Clamp(ar.TrainingProficiency01 + baseDelta, 0.35f, 0.99f);
+            }
+        }
+
+        Evaluate(rules);
+        if (OverallRating != before)
+        {
+            string reason = atFriendlyPort
+                ? "Readiness restored at port"
+                : (int)OverallRating < (int)before ? "Repairs completed underway" : "Deployment wear";
+            RecordHistoryEvent(reason, force: true);
+        }
+    }
+
+    /// <summary>Computes a 3-horizon Readiness Forecast (active repairs -> parts delivery -> port availability).</summary>
+    public ReadinessForecast ComputeForecast(PestoRules rules = null, HullState hull = null)
+    {
+        rules ??= PestoRules.Load();
+        var fc = new ReadinessForecast { CurrentRating = OverallRating };
+
+        // Horizon 1: After all currently RepairInProgress CASREPs complete
+        float activeHours = Casreps
+            .Where(c => c.IsOpen && c.Status == CasrepRepairStatus.RepairInProgress)
+            .Sum(c => Mathf.Max(0.2f, c.EstRestorationHours * (1f - c.RepairProgress01)));
+        fc.HoursToActiveRepairs = activeHours;
+        fc.AfterActiveRepairs = SimulateRatingWith(rules, hull, clearInProgress: true, clearAwaitingParts: false, restorePort: false);
+
+        // Horizon 2: After AwaitingParts CASREPs receive parts and finish repairs
+        fc.AfterPartsAndRepairs = SimulateRatingWith(rules, hull, clearInProgress: true, clearAwaitingParts: true, restorePort: false);
+
+        // Horizon 3: After full Port/Shipyard availability (clears PortRequired, restores P & S)
+        fc.AfterPortAvailability = SimulateRatingWith(rules, hull, clearInProgress: true, clearAwaitingParts: true, restorePort: true);
+
+        if (OverallRating == ReadinessRating.C1)
+            fc.Summary = "Unit at C1 Full Readiness — no restoration actions required.";
+        else if (fc.AfterActiveRepairs < OverallRating)
+            fc.Summary = $"Active ship's-force repairs projected to lift readiness to {fc.AfterActiveRepairs.Code()} in ~{activeHours:0.0}h.";
+        else if (fc.AfterPartsAndRepairs < OverallRating)
+            fc.Summary = $"Parts delivery (UNREP/Pier) + repairs projected to restore {fc.AfterPartsAndRepairs.Code()}.";
+        else
+            fc.Summary = $"Port/Shipyard availability required to restore {fc.AfterPortAvailability.Code()} (personnel/depot work).";
+
+        return fc;
+    }
+
+    private ReadinessRating SimulateRatingWith(PestoRules rules, HullState hull, bool clearInProgress, bool clearAwaitingParts, bool restorePort)
+    {
+        // Save temporary state
+        var savedStatuses = Casreps.Select(c => c.Status).ToList();
+        float svFit = PersonnelFit01, svFill = PersonnelFill01, svCosal = CosalAvailability01, svEng = EngineeringSpares01, svElec = ElectronicsSpares01, svDc = DcConsumables01;
+
+        for (int i = 0; i < Casreps.Count; i++)
+        {
+            var c = Casreps[i];
+            if (!c.IsOpen) continue;
+            if (clearInProgress && c.Status == CasrepRepairStatus.RepairInProgress) c.Status = CasrepRepairStatus.Restored;
+            else if (clearAwaitingParts && c.Status == CasrepRepairStatus.AwaitingParts) c.Status = CasrepRepairStatus.Restored;
+            else if (restorePort && c.Status is CasrepRepairStatus.PortRequired or CasrepRepairStatus.Deferred) c.Status = CasrepRepairStatus.Restored;
+        }
+        if (restorePort)
+        {
+            PersonnelFit01 = 0.96f; PersonnelFill01 = 0.98f;
+            CosalAvailability01 = 0.96f; EngineeringSpares01 = 0.96f; ElectronicsSpares01 = 0.96f; DcConsumables01 = 0.98f;
+        }
+
+        ComputeCoreScores(rules, hull, ignoredCasrep: null,
+            out _, out _, out _, out _, out _,
+            out var projected, out _, out _, out _, out _);
+
+        // Restore original state
+        for (int i = 0; i < Casreps.Count; i++) Casreps[i].Status = savedStatuses[i];
+        PersonnelFit01 = svFit; PersonnelFill01 = svFill;
+        CosalAvailability01 = svCosal; EngineeringSpares01 = svEng; ElectronicsSpares01 = svElec; DcConsumables01 = svDc;
+        return projected;
     }
 
     /// <summary>Opens a new CASREP on this ship, re-evaluates readiness, and emits a tactical notification.</summary>

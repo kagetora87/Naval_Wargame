@@ -79,18 +79,28 @@ public partial class DamageRules : Resource, IReadout
 
     [ExportGroup("Fire")]
     /// <summary>Chance (0-1) that a 1-unit warhead starts a fire in a section inside its fire radius; scaled by explosion
-    /// units, the warhead's fire factor and distance. Placeholder.</summary>
+    /// units, the warhead's fire factor and distance.</summary>
     [Export(PropertyHint.Range, "0,2,0.01")] public float FireChancePerUnit = 0.5f;
-    /// <summary>Intensity (0-1) a new fire starts at. Placeholder.</summary>
+    /// <summary>Intensity (0-1) a new fire starts at.</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float FireStartIntensity = 0.3f;
-    /// <summary>Intensity a fire gains per second while nobody fights it (0-1). Placeholder.</summary>
-    [Export(PropertyHint.Range, "0,0.2,0.001")] public float FireGrowthRate = 0.01f;
-    /// <summary>Fire hit points per second (HP/s) to its section at full intensity (before the armour fire multiplier). Placeholder.</summary>
-    [Export] public float FireDamagePerSecond = 5f;
-    /// <summary>Chance per second (0-1) that a fire above half intensity spreads to each neighbouring section, at full intensity. Placeholder.</summary>
-    [Export(PropertyHint.Range, "0,1,0.001")] public float FireSpreadChance = 0.01f;
-    /// <summary>Seconds after which a fire burns itself out, fought or not. Placeholder.</summary>
-    [Export] public float FireMaxDuration = 600f;
+    /// <summary>Intensity a fire gains per second while uncontained (0-1). ~0.0022/s = ~5 min to full flashover.</summary>
+    [Export(PropertyHint.Range, "0,0.2,0.0005")] public float FireGrowthRate = 0.0022f;
+    /// <summary>Fire hit points per second (HP/s) to its section at full intensity (before the armour fire multiplier).</summary>
+    [Export] public float FireDamagePerSecond = 1.8f;
+    /// <summary>Chance per second (0-1) that a fire above half intensity spreads to each neighbouring section, at full intensity.</summary>
+    [Export(PropertyHint.Range, "0,1,0.0005")] public float FireSpreadChance = 0.0028f;
+    /// <summary>Seconds after which an uncontained fire burns itself out (3600 s = 60 min).</summary>
+    [Export] public float FireMaxDuration = 3600f;
+    /// <summary>Baseline time (s) for a nominal (1.0x PESTO) Rapid Response / hose team to dress out and get water on a new fire (~120 s real-world USN doctrine).</summary>
+    [Export(PropertyHint.Range, "0,300,5")] public float DcFireResponseDelaySec = 120f;
+    /// <summary>Global scale on per-hull FireFightRate into realistic minutes-long suppression (~0.22 -> 3-5 min knockdown for a well-trained crew).</summary>
+    [Export(PropertyHint.Range, "0.05,2,0.01")] public float DcFireFightScale = 0.22f;
+    /// <summary>Fire intensity (0-1) inside or adjacent to a magazine section above which magazine heat accumulates toward cook-off.</summary>
+    [Export(PropertyHint.Range, "0.1,0.9,0.05")] public float MagazineCookOffFireThreshold = 0.35f;
+    /// <summary>Rate (1/s) at which unattended fire heats a threatened magazine (0.0028/s -> ~6 min moderate / ~3 min roaring fire to cook-off).</summary>
+    [Export(PropertyHint.Range, "0.0005,0.05,0.0002")] public float MagazineHeatRisePerSec = 0.0028f;
+    /// <summary>Rate (1/s) at which a DC team holding thermal boundaries cools a threatened magazine.</summary>
+    [Export(PropertyHint.Range, "0.001,0.1,0.0005")] public float MagazineBoundaryCoolPerSec = 0.008f;
 
     [ExportGroup("Flooding")]
     /// <summary>A hit lower than this height above the waterline (m) opens a breach (waves wash over low holes). Placeholder.</summary>

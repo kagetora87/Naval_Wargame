@@ -31,11 +31,44 @@ public partial class FireSpread : Node
 
     public override void _Process(double delta)
     {
-        _t += (float)delta;
-        if (!GodotObject.IsInstanceValid(Origin) || Origin.Fire == null || !GodotObject.IsInstanceValid(Origin.Fire) || !Origin.Fire.Burning)
+        float dt = (float)delta;
+        if (Ship == null || !GodotObject.IsInstanceValid(Ship) || Ship.Sunk || !GodotObject.IsInstanceValid(Origin))
+        {
+            QueueFree();
+            return;
+        }
+
+        // Tie visual fire patch spreading directly to HullState DC suppression
+        var st = Ship.Damage?.State;
+        float speedScale = 1f;
+        if (st != null && Ships.Hulls.DamageSystem.Governs(Ship))
+        {
+            int secIdx = st.SectionAt(Ship.Damage.Along(Origin.GlobalPosition));
+            if (secIdx >= 0 && secIdx < st.Sections.Count)
+            {
+                float secFire = st.Sections[secIdx].Fire;
+                if (secFire <= 0.001f)
+                {
+                    if (_t > 2f) { QueueFree(); return; }
+                    return;
+                }
+                // DC is containing the fire (< 0.30) -> halt new breakout patches
+                if (secFire < 0.30f) return;
+                // Uncontained raging fire spreads faster and can push extra blistering patches
+                speedScale = Mathf.Lerp(0.55f, 1.55f, (secFire - 0.30f) / 0.70f);
+                if (_times.Count == 0 && secFire >= 0.72f && _extraPatches < 3)
+                {
+                    _extraPatches++;
+                    _times.Add(_t + _rng.RandfRange(65f, 110f));
+                }
+            }
+        }
+        else if (Origin.Fire == null || !GodotObject.IsInstanceValid(Origin.Fire) || !Origin.Fire.Burning)
         {
             if (_t > 5f) { QueueFree(); return; }
         }
+
+        _t += dt * speedScale;
         while (_times.Count > 0 && _t >= _times[0])
         {
             _times.RemoveAt(0);
@@ -46,8 +79,10 @@ public partial class FireSpread : Node
             }
             SpawnPatch();
         }
-        if (_times.Count == 0) QueueFree();
+        if (_times.Count == 0 && (st == null || !Ships.Hulls.DamageSystem.Governs(Ship))) QueueFree();
     }
+
+    private int _extraPatches;
 
     private void SpawnPatch()
     {

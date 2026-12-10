@@ -1145,6 +1145,26 @@ public static class AirbaseSelfTest
         Check(kbDdgHeavy >= 1.0f && kbRenhaiHeavy >= 0.85f && kbLhaFresh <= 0.55f && kbCruiserLight == 0f,
             $"KeelBreak torpedo tonnage scaling verified (DDG={kbDdgHeavy:0.00}, Renhai={kbRenhaiHeavy:0.00}, LHA_fresh={kbLhaFresh:0.00}, lightOnCruiser={kbCruiserLight:0.00})");
 
+        // 23. Verify unified fire spreading, realistic ~2 min DC response delay, PESTO DC containment vs uncontained magazine cook-off
+        var fireRules = Weapons.Damage.Rules.DamageRules.Load();
+        var renhaiHull = cg101.Damage.Hull;
+        var stGoodDc = new Ships.Hulls.HullState(renhaiHull, fireRules, seed: 4242) { DcEfficiencyMultiplier = 1.15f };
+        stGoodDc.IgniteSection(2, 0.30f);
+        for (int s = 0; s < 30; s++) stGoodDc.Step(1f); // 30 s: RRT still responding, fire should still be burning!
+        bool stillBurningDuringResponse = stGoodDc.Sections[2].Fire > 0.30f;
+        for (int s = 0; s < 420; s++) stGoodDc.Step(1f); // +7 min: high-DC crew knocks it out before cook-off
+        bool goodDcExtinguished = stGoodDc.Sections[2].Fire <= 0.001f && !stGoodDc.Sections.Exists(x => x.MagazineCookedOff);
+
+        var stBadDc = new Ships.Hulls.HullState(renhaiHull, fireRules, seed: 4243) { DcEfficiencyMultiplier = 0.30f };
+        bool badDcCookedOff = false;
+        int badDcSpreadCount = 0;
+        stBadDc.MagazineCookOff += _ => badDcCookedOff = true;
+        stBadDc.FireStarted += _ => badDcSpreadCount++;
+        stBadDc.IgniteSection(2, 0.40f); // bridge/mast adjacent to fwd VLS magazine (sec 1)
+        for (int s = 0; s < 1400 && !badDcCookedOff; s++) stBadDc.Step(1f);
+        Check(stillBurningDuringResponse && goodDcExtinguished && badDcCookedOff && badDcSpreadCount >= 2,
+            $"Unified fire/DC/magazine cook-off verified (respDelayOk={stillBurningDuringResponse}, highDcOut={goodDcExtinguished}, lowDcCookOff={badDcCookedOff}, spreadSections={badDcSpreadCount})");
+
         Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "P";
         Weapons.Doctrine.BdaTracker.ClearAll();
         Weapons.Doctrine.WarfareCommanderState.ClearAll();

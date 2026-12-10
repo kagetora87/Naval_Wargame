@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using NavalWargame.Ships.Readiness;
 using NavalWargame.Weapons.Damage.Rules;
@@ -17,9 +18,12 @@ public partial class ShipDamage : Node
     public HullState State { get; private set; }
     /// <summary>Print every hit, knock-out, fire and flooding event (on by default: the log is the test record).</summary>
     public bool Log = true;
+    private readonly List<(int SectionIdx, float Delay)> _pendingFireVisuals = new();
+    private readonly RandomNumberGenerator _fxRng = new();
 
     public override void _Ready()
     {
+        _fxRng.Randomize();
         State = new HullState(Hull, DamageRules.Load());
         string n = Ship.Name;
         State.SystemChanged += (sys, up) =>
@@ -28,15 +32,29 @@ public partial class ShipDamage : Node
             Ship.Rig?.SetSystemUp(sys, up);
         };
         State.SectionDestroyed += s => { if (Log) GD.Print($"damage {n}: {s.S.DisplayName} destroyed"); };
-        State.FireStarted += s => { if (Log) GD.Print($"damage {n}: fire in {s.S.DisplayName}"); };
+        State.FireStarted += s =>
+        {
+            if (Log) GD.Print($"damage {n}: fire in {s.S.DisplayName}");
+            _pendingFireVisuals.Add((s.Index, 0.35f));
+        };
         State.FireOut += s => { if (Log) GD.Print($"damage {n}: fire out in {s.S.DisplayName}"); };
         State.MagazineCookOff += s =>
         {
             if (Log) GD.Print($"damage {n}: MAGAZINE COOK-OFF in {s.S.DisplayName}!");
-            // Destroy remaining VLS cells on any SM-6 launcher fitted to this ship
+            Vector3 at = SectionWorldCenter(s);
+            Node fxParent = Ship.GetParent() ?? Ship;
+            if (GodotObject.IsInstanceValid(fxParent))
+                Weapons.Explosion.Visual(fxParent, at, Vector3.Up, Ship, Weapons.ShipBlastTier.Massive, secondary: true);
+            // Destroy embarked VLS & magazine cells
             foreach (Node ch in Ship.GetChildren())
+            {
                 if (ch is Weapons.Sm6.Sm6VlsLauncher vls)
                     vls.DestroyAllCells();
+                else if (ch is Weapons.Ballistic.BallisticVlsLauncher bvls)
+                    bvls.DestroyAllCells();
+                else if (ch is Weapons.NsmLauncher nsm && nsm.IsVls && nsm.ReadyCount > 0)
+                    nsm.ExpendCells(nsm.ReadyCount);
+            }
         };
         State.Foundered += () => { if (Log) GD.Print($"damage {n}: foundering ({State.Water:0} t of water)"); };
         State.WentUnder += () => { if (Log) GD.Print($"damage {n}: sunk at t={State.Time:0} s"); };
@@ -51,9 +69,11 @@ public partial class ShipDamage : Node
         if (!DamageRules.Load().Enabled || State == null) return;
         var pesto = PestoRules.Load();
         bool pestoOn = pesto.Enabled && Ship.Readiness != null;
-        State.DcEfficiencyMultiplier = pestoOn ? Ship.Readiness.DcEfficiencyFactor : 1f;
+        // Always apply PESTO DC efficiency whenever the ship has readiness data (MOB-D, locker staffing & DC consumables)
+        State.DcEfficiencyMultiplier = Ship.Readiness != null ? Ship.Readiness.EffectiveDcEfficiencyFactor : 1f;
         State.Services.ChilledWaterCapFactor = pestoOn ? Ship.Readiness.CasrepChilledWaterCap : 1f;
         State.Step((float)delta);
+        StepPendingFireVisuals((float)delta);
         Ship.DamageSettle = State.Settle(Ship.Draft);
         Ship.DamageTrimDeg = State.TrimDeg;
         Ship.SpeedFactor = State.SpeedFactor;
@@ -112,6 +132,93 @@ public partial class ShipDamage : Node
 
     /// <summary>Share of the hull length at a world point (0 = stem, 1 = stern).</summary>
     public float Along(Vector3 world) => (Local(world).Z + Ship.Length * 0.5f) / Mathf.Max(Ship.Length, 0.1f);
+
+    /// <summary>World-space center of hull section <paramref name="s"/> above the waterline.</summary>
+    public Vector3 SectionWorldCenter(HullState.Section s)
+    {
+        float midAlong = (s.S.From + s.S.To) * 0.5f;
+        float z = -Ship.Length * 0.5f + midAlong * Ship.Length;
+        float y = Mathf.Clamp(Hull.HullHeight * 0.42f, 3.5f, 11f);
+        return Ship.GlobalTransform * new Vector3(0f, y, z);
+    }
+
+    private void StepPendingFireVisuals(float dt)
+    {
+        if (_pendingFireVisuals.Count == 0 || Ship == null || Ship.Sunk) return;
+        for (int i = _pendingFireVisuals.Count - 1; i >= 0; i--)
+        {
+            var item = _pendingFireVisuals[i];
+            float rem = item.Delay - dt;
+            if (rem > 0f)
+            {
+                _pendingFireVisuals[i] = (item.SectionIdx, rem);
+                continue;
+            }
+            _pendingFireVisuals.RemoveAt(i);
+            if (item.SectionIdx < 0 || item.SectionIdx >= State.Sections.Count) continue;
+            var sec = State.Sections[item.SectionIdx];
+            if (sec.Fire <= 0.01f || Weapons.ShipFire.HasActiveFireInSection(Ship, sec.Index)) continue;
+            SpawnSectionSpreadVisual(sec);
+        }
+    }
+
+    private void SpawnSectionSpreadVisual(HullState.Section sec)
+    {
+        if (Ship == null || !GodotObject.IsInstanceValid(Ship) || Ship.Sunk) return;
+        float frac = Mathf.Lerp(sec.S.From, sec.S.To, _fxRng.RandfRange(0.25f, 0.75f));
+        float z = -Ship.Length * 0.5f + frac * Ship.Length;
+        float sideSign = _fxRng.Randf() < 0.5f ? -1f : 1f;
+        float yProbe = Mathf.Clamp(Hull.HullHeight * _fxRng.RandfRange(0.25f, 0.55f), 2.5f, 10f);
+        Vector3 sideStart = Ship.GlobalTransform * new Vector3(sideSign * (Ship.Beam * 0.5f + 12f), yProbe, z);
+        Vector3 sideTarget = Ship.GlobalTransform * new Vector3(0f, yProbe, z);
+        Vector3 sideDir = (sideTarget - sideStart).Normalized();
+
+        var hit = Weapons.Damage.HullProbe.Ray(Ship, sideStart, sideDir, Ship.Beam + 16f);
+        if (!hit.Ok || hit.Point.Y < 0.8f)
+        {
+            Vector3 topStart = Ship.GlobalTransform * new Vector3(_fxRng.RandfRange(-Ship.Beam * 0.2f, Ship.Beam * 0.2f), Hull.HullHeight + 18f, z);
+            hit = Weapons.Damage.HullProbe.Ray(Ship, topStart, Vector3.Down, Hull.HullHeight + 24f);
+        }
+
+        if (hit.Ok && hit.Point.Y >= 0.8f && hit.Mesh != null && GodotObject.IsInstanceValid(hit.Mesh))
+        {
+            var spec = new Weapons.Damage.HoleSpec
+            {
+                Name = "spread", DiameterMin = 1.6f, DiameterMax = 2.6f, AspectMin = 1f, AspectMax = 1.35f,
+                PetalsMin = 4, PetalsMax = 5, PetalLenMin = 0.25f, PetalLenMax = 0.45f,
+                InwardMin = 1f, InwardMax = 1f, RadialC = 4.2f, StreakMin = 6f, StreakMax = 9f,
+                Smoke = 0.65f, Fire = 0.65f, Vent = false, Cavity = "Light", FireDuration = 600f,
+            };
+            var patch = new Weapons.Damage.ImpactHole
+            {
+                Ship = Ship, Spec = spec, Metal = Ship.Metal, FlightDir = Ship.Forward,
+                FirePatch = true, StartDelay = 6f, FireScale = 0.65f,
+                Seed = (uint)_fxRng.Randi(), Name = $"SpreadFire_S{sec.Index}",
+            };
+            Vector3 nn = hit.Normal.Normalized();
+            Vector3 x = Vector3.Up.Cross(nn);
+            if (x.LengthSquared() < 0.01f) x = Ship.Forward.Cross(nn);
+            x = x.Normalized();
+            hit.Mesh.AddChild(patch);
+            patch.GlobalTransform = new Transform3D(new Basis(x, nn.Cross(x).Normalized(), nn), hit.Point);
+            patch.BuildDeferred();
+            Ship.AddChild(new Weapons.Damage.FireSpread
+            {
+                Ship = Ship, Origin = patch, Patches = 3, Name = $"FireSpread_S{sec.Index}",
+            });
+        }
+        else
+        {
+            // Placeholder hull fallback: attach a ShipFire directly at the section center
+            var fire = new Weapons.ShipFire
+            {
+                Ship = Ship, HullSectionIndex = sec.Index, Strength = 0.7f, Duration = 600f,
+                Name = $"SectionFire_S{sec.Index}",
+            };
+            Ship.AddChild(fire);
+            fire.GlobalPosition = SectionWorldCenter(sec);
+        }
+    }
 
     /// <summary>Distance (m) from a world point to a section's box (0 inside it).</summary>
     public float DistanceTo(int section, Vector3 world)
