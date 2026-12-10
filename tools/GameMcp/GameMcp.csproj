@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Stdio MCP bridge between Claude Code and the running game (dev/mcp/DevMcpServer.cs). Docs: docs/workflows/game-mcp.md.
+       Built by the game's own `dotnet build` (target BuildGameMcp in NavalWargame.csproj) into tools/GameMcp/bin/. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
+    <OutputPath>bin/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <CopyRetryCount>0</CopyRetryCount>
+  </PropertyGroup>
+</Project>

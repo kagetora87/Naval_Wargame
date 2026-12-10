@@ -56,6 +56,13 @@ permission prompts, without loosening safety anywhere else.
   `powershell -NoProfile -ExecutionPolicy Bypass -File .claude\capture-tools\<script>.ps1 ...`
   so the allow rules match. Put that exact form in RC briefs.
 
+## Game MCP (preferred for driven rounds)
+
+The same settings file also turns on the `naval-game` MCP server from `.mcp.json` and allows its
+tools (`mcp__naval-game`), so a Remote Control session can launch the game, move the camera, take
+screenshots and read values with no prompts and no shell commands. See [game-mcp.md](game-mcp.md).
+`capture-run.ps1` stays for scripted `--capture-*` runs.
+
 ## RC brief template
 
 > Work only in D:\Naval Wargame-deepseek (standing capture folder, Takeru's rule

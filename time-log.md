@@ -302,3 +302,4 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-08 | Bigger explosions (blast tiers, underwater, splashes) | Six-way smoke rounds b25-b31: framing, fire timing, card size, early orange, card-edge rings | 120 |
 | 2026-12-09 | Bigger explosions (blast tiers, underwater, splashes) | Repeat-blast hitch: probe, bisect, staggered burst (b32-b37) | 95 |
 | 2026-12-09 | Bigger explosions (blast tiers, underwater, splashes) | Smoke hybrid (old detail + six-way light) and debris flicker fix (b37-b41) | 50 |
+| 2026-12-09 | Let Claude see inside the running game | Looked for an existing Godot MCP (none fit), built in-game dev listener + stdio bridge (launch, time-out, log, build, 14 game tools), .mcp.json, allow-list entry, cloud test on a small test scene (full import too slow in the cloud), workflow write-up | 27 |
