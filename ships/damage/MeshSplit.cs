@@ -378,12 +378,12 @@ public sealed class MeshSplit
     /// <summary>Dishes plating in towards the structure around a blast (plain C#, any thread): faces that look at the
     /// blast within 'radius' are split to 'maxEdge' and pushed in, deepest at the centre, in pillows between frames
     /// 'frame' metres apart (the stiffeners hold, the plate between them gives). Returns the triangles changed.</summary>
-    public int Dent(Vector3 blast, float radius, float depth, float frame, float maxEdge)
+    public int Dent(Vector3 blast, float radius, float depth, float frame, float maxEdge, float pillowAmount = 0.1f)
     {
         var made = new List<(Vtx, Vtx, Vtx)>();
         int changed = 0;
-        // the plate's own edges (a crease, a corner, the end of the plating) stay put, so no seam opens there:
-        // the dish fades out over this width towards every edge not shared with a flat neighbour that dents too
+        // hard edges (a crease, a corner, the end of the plating) stay put, so no seam opens there:
+        // the dish fades out over this width towards every edge not shared smoothly with a neighbour that dents too
         float fade = Mathf.Max(frame * 0.6f, maxEdge);
         List<(Vector3 a, Vector3 b)> pinned = null;
         float Depth(Vector3 p, Vector3 n, Vector3 t1, Vector3 t2)
@@ -402,13 +402,16 @@ public sealed class MeshSplit
                     float d = p.DistanceTo(ea + ab * tt) / fade;
                     if (d < 1f) edge = Mathf.Min(edge, d * d * (3f - 2f * d));
                 }
-            return depth * fall * (0.8f + 0.2f * pillow) * edge;   // the dish reads from afar, the pillows between frames up close
+            // the dish reads from afar; the pillows between frames only add a little up close
+            return depth * fall * (1f - pillowAmount + pillowAmount * pillow) * edge;
         }
-        Vtx Push(Vtx x, Vector3 n)
+        // pushed along the vertex's own (smooth) normal, so neighbours sharing a smooth vertex move it alike
+        Vtx Push(Vtx x, Vector3 fn)
         {
+            Vector3 n = x.N.LengthSquared() > 0.5f && x.N.Dot(fn) > 0.3f ? x.N.Normalized() : fn;
             Vector3 t1 = Mathf.Abs(n.Y) < 0.9f ? n.Cross(Vector3.Up).Normalized() : n.Cross(Vector3.Right).Normalized();
             Vector3 t2 = n.Cross(t1);
-            const float h = 0.04f;
+            const float h = 0.05f;
             Vector3 P(Vector3 q) => q - n * Depth(q, n, t1, t2);
             var p0 = P(x.P);
             var nn = (P(x.P + t1 * h) - p0).Cross(P(x.P + t2 * h) - p0).Normalized();
@@ -417,7 +420,12 @@ public sealed class MeshSplit
             x.N = (x.N + (nn - n)).Normalized();   // keep the plate's own shading, bent by the dent
             return x;
         }
-        float OutsideBy(Vector3 p) { float d = p.DistanceTo(blast) - radius; return d > 0f ? d : 0f; }
+        bool Near(Vector3 p, Vector3 q)
+        {
+            Vector3 pq = q - p; float l2 = pq.LengthSquared();
+            float tt = l2 > 1e-10f ? Mathf.Clamp((blast - p).Dot(pq) / l2, 0f, 1f) : 0f;
+            return (p + pq * tt).DistanceTo(blast) < radius;
+        }
 
         // 1. which triangles dent: face the blast and come within reach
         var dent = new List<(int t, Vector3 n)>();
@@ -434,18 +442,21 @@ public sealed class MeshSplit
             if (near - span > radius) continue;
             dent.Add((t, fn));
         }
-        // 2. edges shared by two denting triangles of one flat plate are free; every other edge is pinned
+        // 2. an edge is free only when two denting triangles share it with the same vertex normals (a smooth plate);
+        // every other edge is pinned
         static (int, int, int) Q(Vector3 p) => ((int)MathF.Round(p.X * 500f), (int)MathF.Round(p.Y * 500f), (int)MathF.Round(p.Z * 500f));
-        var edges = new Dictionary<((int, int, int), (int, int, int)), (int count, Vector3 n, bool bent)>();
+        var edges = new Dictionary<((int, int, int), (int, int, int)), (int count, Vector3 n0, Vector3 n1, bool hard)>();
         foreach (var (t, fn) in dent)
         {
             var (a, b, c) = Tri(t);
-            foreach (var (u, w) in new[] { (a.P, b.P), (b.P, c.P), (c.P, a.P) })
+            foreach (var (u, w) in new[] { (a, b), (b, c), (c, a) })
             {
-                var ka = Q(u); var kb = Q(w);
-                var key = ka.CompareTo(kb) < 0 ? (ka, kb) : (kb, ka);
-                if (edges.TryGetValue(key, out var e)) edges[key] = (e.count + 1, e.n, e.bent || e.n.Dot(fn) < 0.98f);
-                else edges[key] = (1, fn, false);
+                var ku = Q(u.P); var kw = Q(w.P);
+                bool fwd = ku.CompareTo(kw) < 0;
+                var key = fwd ? (ku, kw) : (kw, ku);
+                Vector3 n0 = fwd ? u.N : w.N, n1 = fwd ? w.N : u.N;
+                if (edges.TryGetValue(key, out var e)) edges[key] = (e.count + 1, e.n0, e.n1, e.hard || e.n0.Dot(n0) < 0.995f || e.n1.Dot(n1) < 0.995f);
+                else edges[key] = (1, n0, n1, false);
             }
         }
         var pinnedAll = new Dictionary<int, List<(Vector3, Vector3)>>();
@@ -457,18 +468,19 @@ public sealed class MeshSplit
             {
                 var ka = Q(u); var kb = Q(w);
                 var e = edges[ka.CompareTo(kb) < 0 ? (ka, kb) : (kb, ka)];
-                if (e.count == 2 && !e.bent) continue;
+                if (e.count == 2 && !e.hard) continue;
                 (mine ??= new()).Add((u, w));
             }
             if (mine != null) pinnedAll[t] = mine;
         }
-        // 3. split finely inside the dent and push in
+        // 3. split finely inside the dent, deciding per EDGE (so neighbours split a shared edge alike: no T-junction
+        // cracks), and push in
         foreach (var (t, fn) in dent)
         {
             var (a, b, c) = Tri(t);
             int sIdx = _triSurf[t];
             made.Clear();
-            Subdivide(a, b, c, OutsideBy, maxEdge, made, 0, 9);   // fine only inside the dent, coarse clear of it
+            Refine(a, b, c, (p, q) => p.DistanceTo(q) > maxEdge && Near(p, q), made, 0);
             bool any = false;
             foreach (var (p, q, r) in made)
                 if (p.P.DistanceTo(blast) < radius || q.P.DistanceTo(blast) < radius || r.P.DistanceTo(blast) < radius) { any = true; break; }
@@ -483,6 +495,35 @@ public sealed class MeshSplit
             }
         }
         return changed;
+    }
+
+    /// <summary>Conforming split: each edge is halved when <paramref name="split"/> says so for its two end points alone,
+    /// so two triangles sharing an edge always split it at the same points (red-green refinement).</summary>
+    private static void Refine(in Vtx a, in Vtx b, in Vtx c, Func<Vector3, Vector3, bool> split, List<(Vtx, Vtx, Vtx)> outp, int depth)
+    {
+        bool sab = depth < 12 && split(a.P, b.P), sbc = depth < 12 && split(b.P, c.P), sca = depth < 12 && split(c.P, a.P);
+        int n = (sab ? 1 : 0) + (sbc ? 1 : 0) + (sca ? 1 : 0);
+        if (n == 0) { outp.Add((a, b, c)); return; }
+        var ab = Vtx.Lerp(a, b, 0.5f); var bc = Vtx.Lerp(b, c, 0.5f); var ca = Vtx.Lerp(c, a, 0.5f);
+        int d = depth + 1;
+        if (n == 3)
+        {
+            Refine(a, ab, ca, split, outp, d); Refine(ab, b, bc, split, outp, d);
+            Refine(ca, bc, c, split, outp, d); Refine(ab, bc, ca, split, outp, d);
+        }
+        else if (n == 1)
+        {
+            if (sab) { Refine(a, ab, c, split, outp, d); Refine(ab, b, c, split, outp, d); }
+            else if (sbc) { Refine(a, b, bc, split, outp, d); Refine(a, bc, c, split, outp, d); }
+            else { Refine(a, b, ca, split, outp, d); Refine(ca, b, c, split, outp, d); }
+        }
+        else
+        {
+            // two edges split: corner triangle at their shared vertex, the rest as two
+            if (!sca) { Refine(ab, b, bc, split, outp, d); Refine(a, ab, bc, split, outp, d); Refine(a, bc, c, split, outp, d); }
+            else if (!sab) { Refine(bc, c, ca, split, outp, d); Refine(a, b, bc, split, outp, d); Refine(a, bc, ca, split, outp, d); }
+            else { Refine(ca, a, ab, split, outp, d); Refine(b, c, ca, split, outp, d); Refine(b, ca, ab, split, outp, d); }
+        }
     }
 
     /// <summary>Bends whole islands (barrels) in a short curve: points before <paramref name="at"/> along <paramref name="dir"/>

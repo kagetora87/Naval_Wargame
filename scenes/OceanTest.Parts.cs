@@ -90,7 +90,7 @@ public partial class OceanTest
         var pdr = tg.GetNodeOrNull<ShipPartDamage>("PartDamage");
         // and the most bent rail, from outboard and a little above
         if (want("B_boats") && pdr != null && pdr.RailLeanMax > 0.2f)
-            await NsmShot($"{tag}_parts_B_rails", W(pdr.RailLeanAt + Vector3.Up * 0.6f), YawTo(side + f * 0.3f), 9f, -18f);
+            await NsmShot($"{tag}_parts_B_rails", W(pdr.RailLeanAt + Vector3.Up * 0.4f), YawTo(side + f * 0.3f), 8f, -35f);
         // C: light missile beside the forward radar antenna
         Node3D rot = null; float hi = float.MinValue;
         foreach (Node n in vis.FindChildren("*_Rot", "", true, false))
@@ -111,12 +111,14 @@ public partial class OceanTest
             await Hit("E_gun", gc + new Vector3(4f, 1f, 2f), -side, 0.3f, ShipBlastTier.Medium, gc, 13f, new[] { 0.5f, 3f }, side + f * 0.15f);
             // across the bent barrel, so the kink shows in profile
             var pdb = tg.GetNodeOrNull<ShipPartDamage>("PartDamage");
-            if (want("E_gun") && pdb != null && pdb.BarrelDir != Vector3.Zero)
+            if (want("E_gun") && pdb != null && pdb.BarrelMesh != null && IsInstanceValid(pdb.BarrelMesh))
             {
-                Vector3 bdW = vis.GlobalTransform.Basis * pdb.BarrelDir;
+                var bx = pdb.BarrelMesh.GlobalTransform;
+                Vector3 bdW = (bx.Basis * pdb.BarrelDir).Normalized();
+                Vector3 bAtW = bx * pdb.BarrelAt;
                 Vector3 across = bdW.Cross(Vector3.Up); if (across.LengthSquared() < 1e-3f) across = side; across = across.Normalized();
-                if (across.Dot(W(pdb.BarrelAt) - tg.GlobalPosition) < 0) across = -across;   // from outboard
-                await NsmShot($"{tag}_parts_E_barrel", W(pdb.BarrelAt), YawTo(across), 7f, -6f);
+                if (across.Dot(bAtW - tg.GlobalPosition) < 0) across = -across;   // from outboard
+                await NsmShot($"{tag}_parts_E_barrel", bAtW + bdW * 0.6f, YawTo(across), 6f, -4f);   // centred on the bend and the bent part
             }
         }
         // D: 57 mm shell on the forecastle rail, port side

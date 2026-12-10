@@ -128,6 +128,8 @@ public partial class PartDamageSettings : Resource
     [Export(PropertyHint.Range, "0,1.5,0.01")] public float DentDepth = 0.5f;
     /// <summary>Stiffener spacing: the plate pillows between frames this far apart (m). Spec: 0.6-0.8. Placeholder.</summary>
     [Export(PropertyHint.Range, "0.2,2,0.05")] public float DentFrame = 0.7f;
+    /// <summary>Share of the dish that pillows between frames (0 smooth dish, 1 all pillows). pd10 critic: pillows read as hammered plaster. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,1,0.05")] public float DentPillow = 0.1f;
     /// <summary>Skipped meshes that may still be dished in (the hull shell): never cut or thrown, holes handle that.</summary>
     [Export] public string DentPlateNames = "Hull";
     /// <summary>Of those, the ones left alone (below the waterline or not plating).</summary>

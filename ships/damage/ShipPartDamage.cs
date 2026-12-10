@@ -174,6 +174,7 @@ public partial class ShipPartDamage : Node
     public float RailLeanMax;
     /// <summary>Where the rail leaned most, and the last bent barrel's kink and direction (ship visual space), for review shots.</summary>
     public Vector3 RailLeanAt, BarrelAt, BarrelDir;
+    public MeshInstance3D BarrelMesh;
 
     public override void _Ready() => _rng.Randomize();
 
@@ -530,6 +531,7 @@ public partial class ShipPartDamage : Node
 
     private IEnumerator<bool> DentJob(List<MeshPart> parts, Vector3 blast, float radius, float depth, float frame)
     {
+        float pillow = PartDamageSettings.Shared.DentPillow;
         int d0 = Dented; ulong t0 = Time.GetTicksMsec(); double mainMs = 0; float coarse = 0f, deep = 0f; double worst = 0;
         foreach (var m in parts)
         {
@@ -542,7 +544,7 @@ public partial class ShipPartDamage : Node
             var task = System.Threading.Tasks.Task.Run(() =>
             {
                 var sp = have ?? new MeshSplit(mi, Kind.Structure, toShip, raw);
-                int n = sp.Dent(blast, radius, depth, frame, 0.35f);
+                int n = sp.Dent(blast, radius, depth, frame, 0.35f, pillow);
                 return (sp, n, n > 0 ? sp.PrepareCommit() : null);
             });
             while (!task.IsCompleted) yield return true;
@@ -681,7 +683,7 @@ public partial class ShipPartDamage : Node
                 if (axis.LengthSquared() < 1e-4f) continue;
                 var r = new Basis(axis.Normalized(), Mathf.DegToRad(_rng.RandfRange(s.BarrelBendMin, s.BarrelBendMax)));
                 int mv = sp.Kink(isl, at, bd, axis.Normalized(), r.GetRotationQuaternion().GetAngle(), Mathf.Max(0.15f, lenSum / isl.Count * 0.15f));
-                var mx = ShipXf(mi); BarrelAt = mx * at; BarrelDir = (mx.Basis * bd).Normalized();
+                BarrelMesh = mi; BarrelAt = at; BarrelDir = bd;   // the mesh's own space: it may still be slewing as it jams
                 if (OS.GetEnvironment("PARTDMG_DEBUG") == "1")
                 {
                     var sizes = new List<string>(); foreach (int i in isl) sizes.Add(sp.IslandBox[i].Size.ToString("0.00"));
