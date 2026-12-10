@@ -25,6 +25,14 @@ whole model can be changed by editing numbers.
 `tools/.gdignore` keeps Godot from importing the Blender outputs; `tools/blender/lcs2/.gitignore` keeps
 `out/`, `tex/` and `.blend` files out of git (they are rebuilt).
 
+## On Takeru's PC: use the Blender tools
+
+PC bakes, renders and live modelling go through the `blender` MCP tools ([blender-mcp.md](blender-mcp.md)) in the Remote
+Control session, not shell commands: `blender_build ship "<ship>"` runs the `build.sh` below (bake cache and GPU bake
+included) as a job, `blender_launch` opens the ship's .blend in a window Takeru can watch, `blender_run_script` runs
+`render_refs.py` / `sweep_check.py` / `geom_check.py` on it, and `blender_render` / `blender_screenshot` return pictures.
+Cloud builds keep using `BLENDER="python3 ../bpy_cli.py" ./build.sh`.
+
 ## Steps
 
 1. **Spec.** A Fable 5.2 subagent gets only the photos and the ask and writes the spec. Override it where

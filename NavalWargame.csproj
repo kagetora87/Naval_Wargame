@@ -15,4 +15,8 @@
   <Target Name="BuildGameMcp" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug' And Exists('tools/GameMcp/GameMcp.csproj')">
     <Exec Command="dotnet build &quot;$(MSBuildProjectDirectory)/tools/GameMcp/GameMcp.csproj&quot; -c Release --nologo -v q -clp:ErrorsOnly" ContinueOnError="true" />
   </Target>
+  <!-- Same for the Claude Code Blender bridge (tools/BlenderMcp, docs/workflows/blender-mcp.md). -->
+  <Target Name="BuildBlenderMcp" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug' And Exists('tools/BlenderMcp/BlenderMcp.csproj')">
+    <Exec Command="dotnet build &quot;$(MSBuildProjectDirectory)/tools/BlenderMcp/BlenderMcp.csproj&quot; -c Release --nologo -v q -clp:ErrorsOnly" ContinueOnError="true" />
+  </Target>
 </Project>
