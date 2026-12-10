@@ -385,7 +385,9 @@ public sealed class MeshSplit
         // hard edges (a crease, a corner, the end of the plating) stay put, so no seam opens there:
         // the dish fades out over this width towards every edge not shared smoothly with a neighbour that dents too
         float fade = Mathf.Max(frame * 0.6f, maxEdge);
-        List<(Vector3 a, Vector3 b)> pinned = null;
+        var pinned = new List<(Vector3 a, Vector3 b)>();
+        var grid = new Dictionary<(int, int, int), List<int>>();
+        (int, int, int) Cell(Vector3 p) => ((int)MathF.Floor(p.X / fade), (int)MathF.Floor(p.Y / fade), (int)MathF.Floor(p.Z / fade));
         float Depth(Vector3 p, Vector3 n, Vector3 t1, Vector3 t2)
         {
             float r = p.DistanceTo(blast) / radius;
@@ -393,15 +395,21 @@ public sealed class MeshSplit
             float fall = (1f - r * r) * (1f - r * r);   // one broad dish, flat-bottomed near the blast
             float u = p.Dot(t1) * Mathf.Pi / frame, v = p.Dot(t2) * Mathf.Pi / frame;
             float pillow = Mathf.Abs(Mathf.Sin(u) * Mathf.Sin(v));
+            // the same answer for a point whichever triangle asks (else a shared edge would split open)
             float edge = 1f;
-            if (pinned != null)
-                foreach (var (ea, eb) in pinned)
+            var cp = Cell(p);
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++)
+            {
+                if (!grid.TryGetValue((cp.Item1 + dx, cp.Item2 + dy, cp.Item3 + dz), out var list)) continue;
+                foreach (int k in list)
                 {
+                    var (ea, eb) = pinned[k];
                     Vector3 ab = eb - ea; float l2 = ab.LengthSquared();
                     float tt = l2 > 1e-10f ? Mathf.Clamp((p - ea).Dot(ab) / l2, 0f, 1f) : 0f;
                     float d = p.DistanceTo(ea + ab * tt) / fade;
                     if (d < 1f) edge = Mathf.Min(edge, d * d * (3f - 2f * d));
                 }
+            }
             // the dish reads from afar; the pillows between frames only add a little up close
             return depth * fall * (1f - pillowAmount + pillowAmount * pillow) * edge;
         }
@@ -436,6 +444,8 @@ public sealed class MeshSplit
             Vector3 fn = (b.P - a.P).Cross(c.P - a.P);
             if (fn.LengthSquared() < 1e-8f) continue;
             fn = fn.Normalized();
+            // outward: Godot's front faces wind clockwise, so the cross product points in; the vertex normals settle it
+            if ((a.N + b.N + c.N).Dot(fn) < 0f) fn = -fn;
             if (fn.Dot(blast - Cen[t]) <= 0f) continue;                   // faces away from the blast
             float near = Mathf.Min(Cen[t].DistanceTo(blast), Mathf.Min(a.P.DistanceTo(blast), Mathf.Min(b.P.DistanceTo(blast), c.P.DistanceTo(blast))));
             float span = Mathf.Max(a.P.DistanceTo(b.P), Mathf.Max(b.P.DistanceTo(c.P), c.P.DistanceTo(a.P)));
@@ -459,19 +469,37 @@ public sealed class MeshSplit
                 else edges[key] = (1, n0, n1, false);
             }
         }
-        var pinnedAll = new Dictionary<int, List<(Vector3, Vector3)>>();
+        var seen = new HashSet<((int, int, int), (int, int, int))>();
         foreach (var (t, fn) in dent)
         {
             var (a, b, c) = Tri(t);
-            List<(Vector3, Vector3)> mine = null;
             foreach (var (u, w) in new[] { (a.P, b.P), (b.P, c.P), (c.P, a.P) })
             {
                 var ka = Q(u); var kb = Q(w);
-                var e = edges[ka.CompareTo(kb) < 0 ? (ka, kb) : (kb, ka)];
-                if (e.count == 2 && !e.hard) continue;
-                (mine ??= new()).Add((u, w));
+                var key = ka.CompareTo(kb) < 0 ? (ka, kb) : (kb, ka);
+                var e = edges[key];
+                if ((e.count == 2 && !e.hard) || !seen.Add(key)) continue;
+                // only the part of the edge that the dent can reach matters
+                Vector3 uw = w - u; float l2 = uw.LengthSquared();
+                float tt = l2 > 1e-10f ? Mathf.Clamp((blast - u).Dot(uw) / l2, 0f, 1f) : 0f;
+                if ((u + uw * tt).DistanceTo(blast) > radius + fade) continue;
+                int id = pinned.Count; pinned.Add((u, w));
+                float len = Mathf.Sqrt(l2);
+                int n = Mathf.Max(1, Mathf.CeilToInt(len / (fade * 0.5f)));
+                if (n > 4000) n = 4000;
+                var cells = new HashSet<(int, int, int)>();
+                for (int i = 0; i <= n; i++)
+                {
+                    var q = u + uw * ((float)i / n);
+                    if (q.DistanceTo(blast) > radius + fade * 2f) continue;
+                    cells.Add(Cell(q));
+                }
+                foreach (var cc in cells)
+                {
+                    if (!grid.TryGetValue(cc, out var list)) grid[cc] = list = new List<int>();
+                    list.Add(id);
+                }
             }
-            if (mine != null) pinnedAll[t] = mine;
         }
         // 3. split finely inside the dent, deciding per EDGE (so neighbours split a shared edge alike: no T-junction
         // cracks), and push in
@@ -485,7 +513,6 @@ public sealed class MeshSplit
             foreach (var (p, q, r) in made)
                 if (p.P.DistanceTo(blast) < radius || q.P.DistanceTo(blast) < radius || r.P.DistanceTo(blast) < radius) { any = true; break; }
             if (!any) continue;
-            pinnedAll.TryGetValue(t, out pinned);
             Alive[t] = false; Dirty = true; changed++;
             foreach (var (p, q, r) in made)
             {
@@ -501,7 +528,8 @@ public sealed class MeshSplit
     /// so two triangles sharing an edge always split it at the same points (red-green refinement).</summary>
     private static void Refine(in Vtx a, in Vtx b, in Vtx c, Func<Vector3, Vector3, bool> split, List<(Vtx, Vtx, Vtx)> outp, int depth)
     {
-        bool sab = depth < 12 && split(a.P, b.P), sbc = depth < 12 && split(b.P, c.P), sca = depth < 12 && split(c.P, a.P);
+        bool ok = depth < 40;   // edges only split while longer than the limit, so this ends long before; a low cap would break conformity
+        bool sab = ok && split(a.P, b.P), sbc = ok && split(b.P, c.P), sca = ok && split(c.P, a.P);
         int n = (sab ? 1 : 0) + (sbc ? 1 : 0) + (sca ? 1 : 0);
         if (n == 0) { outp.Add((a, b, c)); return; }
         var ab = Vtx.Lerp(a, b, 0.5f); var bc = Vtx.Lerp(b, c, 0.5f); var ca = Vtx.Lerp(c, a, 0.5f);

@@ -95,6 +95,8 @@ public static class PartDamageSelfTest
         Vector3 edge = new(box.End.X - 0.5f, box.Position.Y + box.Size.Y * 0.35f, box.GetCenter().Z);
         foreach (var mi in Meshes(vis))
             if (ShipPartDamage.KindOf(mi.Name, s) == Kind.Boat) { var b = Box(mi, vis); edge = b.GetCenter() + Vector3.Right * 3f; break; }
+        var hullMi = vis.FindChild("Hull", true, false) as MeshInstance3D;
+        int open0 = hullMi != null ? OpenEdges(hullMi.Mesh) : 0;
         var pd2 = ShipPartDamage.Apply(ship, root, vis.ToGlobal(edge), 1f);
         bool loose = pd2 != null && pd2.LooseKinds > 0;
         Check(!loose || pd2.Pieces > 0, $"{cls}: deck-edge blast threw pieces ({pd2?.Pieces ?? 0} total)");
@@ -106,6 +108,11 @@ public static class PartDamageSelfTest
             Check(pd2.JobsRunning == 0, $"{cls}: edge blast jobs (dents) finished");
             GD.Print($"    plating dented: {pd2.Dented} faces");
             Check(pd2.Dented > 0, $"{cls}: heavy blast dents nearby plating");
+            if (hullMi != null && GodotObject.IsInstanceValid(hullMi))
+            {
+                Dbg = true; int open1 = OpenEdges(hullMi.Mesh); Dbg = false;
+                Check(open1 <= open0, $"{cls}: dents open no cracks in the hull ({open0} -> {open1} open edges)");
+            }
         }
         int after2 = Tris(root);
         Check(after2 >= after1, $"{cls}: no triangles lost after edge blast ({after1} -> {after2})");
@@ -166,6 +173,67 @@ public static class PartDamageSelfTest
         ship.QueueFree();
         foreach (Node c in root.GetChildren()) c.QueueFree();
         await Frames(tree, 2);
+    }
+
+    /// <summary>Open edges (used by one triangle) that no other open edge lies along: real borders and cracks, not T-junctions.</summary>
+    private static bool Dbg;
+    private static int OpenEdges(Mesh m)
+    {
+        if (m == null) return 0;
+        var count = new Dictionary<((int, int, int), (int, int, int)), int>();
+        static (int, int, int) Q(Vector3 p) => ((int)Mathf.Round(p.X * 500f), (int)Mathf.Round(p.Y * 500f), (int)Mathf.Round(p.Z * 500f));
+        for (int s = 0; s < m.GetSurfaceCount(); s++)
+        {
+            var arr = m.SurfaceGetArrays(s);
+            var v = arr[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var ix = arr[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.Index].AsInt32Array();
+            int n = ix != null ? ix.Length : v.Length;
+            for (int i = 0; i + 2 < n; i += 3)
+                for (int k = 0; k < 3; k++)
+                {
+                    var a = Q(v[ix != null ? ix[i + k] : i + k]); var b = Q(v[ix != null ? ix[i + (k + 1) % 3] : i + (k + 1) % 3]);
+                    var key = a.CompareTo(b) < 0 ? (a, b) : (b, a);
+                    count[key] = count.TryGetValue(key, out int c) ? c + 1 : 1;
+                }
+        }
+        // an open edge lying along another open edge is a T-junction (closed to the eye); count only the rest
+        var open = new List<(Vector3 a, Vector3 b)>();
+        foreach (var (k, c) in count)
+            if (c == 1) open.Add((new Vector3(k.Item1.Item1, k.Item1.Item2, k.Item1.Item3) / 500f, new Vector3(k.Item2.Item1, k.Item2.Item2, k.Item2.Item3) / 500f));
+        var grid = new Dictionary<(int, int, int), List<int>>();
+        for (int i = 0; i < open.Count; i++)
+        {
+            var (a, b) = open[i];
+            int n = Mathf.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / 0.25f));
+            for (int j = 0; j <= n; j++)
+            {
+                var q = a.Lerp(b, (float)j / n);
+                var cell = ((int)Mathf.Floor(q.X / 0.5f), (int)Mathf.Floor(q.Y / 0.5f), (int)Mathf.Floor(q.Z / 0.5f));
+                if (!grid.TryGetValue(cell, out var l)) grid[cell] = l = new List<int>();
+                if (l.Count == 0 || l[^1] != i) l.Add(i);
+            }
+        }
+        int bare = 0;
+        for (int i = 0; i < open.Count; i++)
+        {
+            var (a, b) = open[i];
+            bool matched = false;
+            foreach (var q in new[] { a.Lerp(b, 0.25f), a.Lerp(b, 0.5f), a.Lerp(b, 0.75f) })
+            {
+                var cell = ((int)Mathf.Floor(q.X / 0.5f), (int)Mathf.Floor(q.Y / 0.5f), (int)Mathf.Floor(q.Z / 0.5f));
+                if (!grid.TryGetValue(cell, out var l)) continue;
+                foreach (int j in l)
+                {
+                    if (j == i) continue;
+                    var (c, d) = open[j]; Vector3 cd = d - c; float l2 = cd.LengthSquared();
+                    float t = l2 > 1e-12f ? Mathf.Clamp((q - c).Dot(cd) / l2, 0f, 1f) : 0f;
+                    if ((c + cd * t).DistanceTo(q) < 0.004f) { matched = true; break; }
+                }
+                if (matched) break;
+            }
+            if (!matched) { bare++; if (Dbg && bare <= 6) GD.Print($"      bare edge {a} - {b} len {a.DistanceTo(b):0.000}"); }
+        }
+        return bare;
     }
 
     private static IEnumerable<Node3D> Nodes(Node n)
