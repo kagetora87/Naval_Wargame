@@ -135,7 +135,9 @@ public partial class PartDebris : Node3D
         Shape(out var meanL, out var thinL, out float half);
         Vector3 axis = (b * thinL).Normalized();
         var q = new Quaternion(axis.Dot(h.Normal) >= 0 ? axis : -axis, h.Normal);
-        var settled = (new Basis(q) * b).Orthonormalized();
+        // knocked about on landing: it comes to rest turned, never squared up as it stood
+        float yaw = (GD.Randf() * 2f - 1f) * Mathf.DegToRad(40f);
+        var settled = (new Basis(h.Normal, yaw) * new Basis(q) * b).Orthonormalized();
         var pos = h.Point + h.Normal * half - settled * meanL;
         var size = Vector3.One * half * 2f;
         int thin = 0;

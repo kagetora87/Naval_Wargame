@@ -856,7 +856,7 @@ public partial class ShipPartDamage : Node
             {
                 var w = v;
                 w.P -= v.N * 0.03f;
-                w.N = -v.N;
+                w.N = v.N;   // lit like the outside plating: a dim sooty inside, not a black hole
                 o.Add(w);
             }
         }
@@ -882,7 +882,7 @@ public partial class ShipPartDamage : Node
             foreach (int i in new[] { a, c, b })
             {
                 var v = gone.V[i];
-                v.P -= v.N * 0.03f; v.N = -v.N;
+                v.P -= v.N * 0.03f;
                 s.Add(gone.Add(v));
             }
     }
