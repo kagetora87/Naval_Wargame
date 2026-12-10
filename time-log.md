@@ -343,3 +343,8 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Part damage (parts off) | PC round pd3 + radar settle fix (vertex covariance) + self-test check | 18 |
 | 2026-12-10 | Part damage (parts off) | Mast break off the hit frame (worker cut, one-frame swap, sweep per frame) | 14 |
 | 2026-12-10 | Part damage (parts off) | PC rounds pd4/pd5 via naval-game MCP, tear lighting fix | 15 |
+| 2026-12-10 | Part damage (bending) | phase 2 bending code: rail lean, whip kink, barrel bend, plating dent job, self-test | 25 |
+| 2026-12-10 | Part damage (bending) | PC rounds pd7-pd13 via naval-game MCP (7 rounds, ~5 min each incl. one prompt each for pd7-pd9) | 35 |
+| 2026-12-10 | Part damage (bending) | critic passes 1+2 run on the PC (Fable), director + fixes (stanchion angles, hull dents, sliced barrel bend, review shots) | 20 |
+| 2026-12-10 | Part damage (bending) | dent crack hunt: crack counter in self-test; root causes = reversed winding (dents pushed outward) + refine depth cap | 15 |
+| 2026-12-10 | Part damage (bending) | phase 2 report page + time log/docs | 8 |

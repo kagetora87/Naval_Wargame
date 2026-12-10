@@ -36,7 +36,33 @@ Run the self-test for the class.
 - Timing lines: `PartDamage: ... [ms: cat masts nodes loose throw commit]` per blast, and
   `mast topple ... job N ms, swap frame N ms`.
 
-## Lessons
+## Phase 2: bending (same files, Bending group in the settings)
+
+- Rails/ladders that stay on lean about their foot by stanchion: angle from the distance at each stanchion
+  (spec 60-90 deg next to the torn span, 20-40 at 5-10 m, 0 by 15 m), straight between stanchions, so
+  runs kink. Whips kink once part way up. `RailLeanMax/RailLeanAt` give the review shot its target.
+- Barrels of a jammed mount: `*Barrel*` nodes rotate at their root; barrels inside the `_Elev` mesh are
+  found as long thin islands reaching the muzzle and bent together with `MeshSplit.Kink` (sliced across the
+  bend so it curves, not hinges). Spec 5-15 deg reads subtle; needs a view across the barrel.
+- Plating dents (`MeshSplit.Dent`, worker job `DentJob`): faces turned TO the blast (outward normal from
+  the vertex normals; Godot winds front faces clockwise, so the raw cross product points IN) dish in along
+  the smooth vertex normal. Hull shells (`DentPlateNames`) only dent, never cut. Split is per edge
+  (`Refine`, red-green, no depth cap) so neighbours never form T-junction cracks; hard edges and plate
+  borders are pinned from one global list so a shared edge gets one answer.
+- Self-test checks: rails/whips bent, barrels bent at a gun, dents done and no new hull cracks
+  (open edges that no other open edge lies along).
+- Review run adds `B_close`, `B_rails` (most bent rail) and `E_gun` / `E_barrel` (across the bent barrel).
+
+## Lessons (phase 2)
+
+- Measure before tuning: the "invisible dents" were not too shallow, they were pushed outward on the
+  faces turned away (winding sign). A crack counter in the self-test found the cause in two runs.
+- Keep one Remote Control session per job and use only allow-listed git: `git fetch origin
+  +claude/<branch>:claude/<round>` then `git checkout claude/<round>` (no merge/stash/checkout -B).
+- Run critics on the PC session (Fable subagent with images + spec only) so pictures don't need staging
+  between rounds; stop the session only at the end to pull report images.
+
+## Lessons (phase 1)
 
 - Box-based "thinnest side" is wrong for cube radars and node trees: use the vertex covariance.
 - Region tests on triangle centroids miss big faces: cut regions in plan only and let the surface decide.
