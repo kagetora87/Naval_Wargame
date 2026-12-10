@@ -313,3 +313,10 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | Fable critic 2 run on the PC (images stay there), fixes: sideways-displaced surface for hull + fine wake, slick, spray | 37 |
 | 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | js7-js9 + FPS with per-system timing: staggered wake rebuild (5 -> 2 ms), V wake angle/width fix, main merge | 45 |
 | 2026-12-09 | IRGCN jet ski placeholder + high-speed wake | js10 V-line check via game MCP live settings (no branch switch), report page | 25 |
+| 2026-12-09 | Show keel-break from underwater blast | Read code, Fable spec, build r1 (per-mesh skinning, motion, water, settings, torpedo/mine hooks, test mode) | 15 |
+| 2026-12-09 | Show keel-break from underwater blast | PC round k1 (captures 1.5 min; ~8 min waiting for Allow) | 10 |
+| 2026-12-09 | Show keel-break from underwater blast | Critic round 1 (Fable) + fixes r2 (station bones, prewarm, tears, spray, boil, plume) | 15 |
+| 2026-12-09 | Show keel-break from underwater blast | PC round k2 (run 2 min; ~65 min waiting for Allow) | 3 |
+| 2026-12-09 | Show keel-break from underwater blast | Critic round 2 (Fable) + fixes r3, KEEL_FPS mode | 12 |
+| 2026-12-09 | Show keel-break from underwater blast | PC round k3 (captures + FPS, 3 runs 2.2 min) | 5 |
+| 2026-12-09 | Show keel-break from underwater blast | Workflow write-up, time log, report page | 12 |

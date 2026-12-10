@@ -241,7 +241,12 @@ public partial class Torpedo : Node3D
             if (ang > halfCone && r > 220f) continue;
             if (r < bestScore) { bestScore = r; best = se.Body; }
         }
-        if (best != null) LockedShip = best;
+        if (best != null)
+        {
+            // skin the target's meshes for the keel break over the next frames, not in the hit frame
+            if (best != LockedShip && DisplayServer.GetName() != "headless") KeelBreak.Prewarm(best);
+            LockedShip = best;
+        }
     }
 
     private void CheckImpact()
@@ -280,6 +285,8 @@ public partial class Torpedo : Node3D
             BlastFx.Underwater(GetParent(), surfPos, UnderwaterBlastKind.Shallow);
             Vector3 hitPos = new(GlobalPosition.X, -2f, GlobalPosition.Z);
             Explosion.At(GetParent(), hitPos, Forward, target, warhead: Settings.Warhead, tier: ShipBlastTier.Medium);
+            // graphics: the bubble lifts and snaps the keel (docs/specs/keel_break_design_spec.md)
+            if (DisplayServer.GetName() != "headless") KeelBreak.Start(target, hitPos, 1f);
         }
         QueueFree();
     }

@@ -334,6 +334,8 @@ public partial class Ship : Node3D
     private Vector3 _lastDrop = Vector3.Inf;
     private float _heave, _pitch, _roll;
     protected Node3D _visual;
+    /// <summary>Node holding the ship's model (heave, pitch and damage settle are applied to it).</summary>
+    public Node3D Visual => _visual;
 
     public override void _Ready()
     {
