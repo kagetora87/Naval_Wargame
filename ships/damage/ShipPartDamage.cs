@@ -64,6 +64,69 @@ public partial class ShipPartDamage : Node
         return pd;
     }
 
+    /// <summary>Gets a ship ready for damage ahead of a likely hit (a missile locking on, a torpedo): catalogues it and
+    /// opens its breakable meshes a few ms per frame (array copy on the main thread, the rest on a worker), and warms the
+    /// structure ray tests, so the hit frame only decides what breaks. Safe to call often; does the work once.</summary>
+    public static void Prewarm(Ship ship)
+    {
+        var s = PartDamageSettings.Shared;
+        if (!s.Enabled || ship == null || !IsInstanceValid(ship) || ship.Visual == null || !ship.IsInsideTree()) return;
+        var pd = ship.GetNodeOrNull<ShipPartDamage>("PartDamage");
+        if (pd == null)
+        {
+            pd = new ShipPartDamage { Name = "PartDamage", _ship = ship };
+            ship.AddChild(pd);
+        }
+        if (pd._prewarmed) return;
+        pd._prewarmed = true;
+        pd._jobs.Add(pd.PrewarmJob());
+    }
+
+    private bool _prewarmed;
+    public bool Prewarmed => _prewarmed && _jobs.Count == 0;
+
+    private IEnumerator<bool> PrewarmJob()
+    {
+        var total = System.Diagnostics.Stopwatch.StartNew();
+        double mainMs = 0;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Catalogue();
+        mainMs += sw.Elapsed.TotalMilliseconds;
+        yield return false;
+        // masts first (a heavy hit topples them), then the rest of the breakable parts
+        var order = new List<MeshPart>();
+        foreach (var m in _meshes) if (m.Kind == Kind.Mast) order.Add(m);
+        foreach (var m in _meshes) if (m.Kind != Kind.Mast && m.Kind != Kind.Structure) order.Add(m);
+        int opened = 0;
+        foreach (var m in order)
+        {
+            if (m.Split != null || !IsInstanceValid(m.Mi) || m.Mi.Mesh == null) continue;
+            sw.Restart();
+            var raw = MeshSplit.Raw.Read(m.Mi);
+            var mi = m.Mi; var kind = m.Kind; var toShip = m.ToShip;
+            mainMs += sw.Elapsed.TotalMilliseconds;
+            var task = System.Threading.Tasks.Task.Run(() => new MeshSplit(mi, kind, toShip, raw));
+            while (!task.IsCompleted) yield return true;
+            if (task.IsFaulted) { GD.PrintErr($"PartDamage: prewarm open failed: {task.Exception}"); continue; }
+            if (m.Split == null) { m.Split = task.Result; opened++; }   // a blast may have opened it meanwhile
+            yield return false;
+        }
+        sw.Restart();
+        if (_mastUnits == null) BuildMasts();
+        mainMs += sw.Elapsed.TotalMilliseconds;
+        yield return false;
+        // the structure's triangle trees, used by shielding, landing and the fall sweep
+        foreach (var mi in Weapons.Damage.HullProbe.Meshes(_ship))
+        {
+            if (!IsInstanceValid(mi) || mi.Mesh == null) continue;
+            sw.Restart();
+            _ = new Weapons.Damage.HullProbe.Prepared(mi);
+            mainMs += sw.Elapsed.TotalMilliseconds;
+            yield return false;
+        }
+        GD.Print($"PartDamage: {_ship.Name} prewarmed: {opened} meshes opened in {total.Elapsed.TotalMilliseconds:0} ms ({mainMs:0.0} ms on the main thread, spread over frames)");
+    }
+
     private static float MaxReach(PartDamageSettings s) =>
         Mathf.Max(Mathf.Max(Mathf.Max(s.WhipReach, s.RailReach), Mathf.Max(s.BoatReach, s.RadomeReach)),
             Mathf.Max(Mathf.Max(s.FittingReach, s.AntennaTiltReach), Mathf.Max(s.MountJamReach, s.MastToppleReach)));
@@ -465,14 +528,18 @@ public partial class ShipPartDamage : Node
         if (_jobs.Count > 0)
         {
             var jsw = System.Diagnostics.Stopwatch.StartNew();
-            while (_jobs.Count > 0 && jsw.Elapsed.TotalMilliseconds < JobBudgetMs)
+            // newest first (a mast break outranks a prewarm); a job waiting on its worker lets the next one run
+            for (int i = _jobs.Count - 1; i >= 0 && jsw.Elapsed.TotalMilliseconds < JobBudgetMs; i--)
             {
-                var j = _jobs[0];
-                bool more;
-                try { more = j.MoveNext(); }
-                catch (Exception e) { GD.PrintErr($"PartDamage: mast break failed: {e}"); more = false; }
-                if (!more) { _jobs.RemoveAt(0); continue; }
-                if (j.Current) break;   // waiting on its worker
+                var j = _jobs[i];
+                while (jsw.Elapsed.TotalMilliseconds < JobBudgetMs)
+                {
+                    bool more;
+                    try { more = j.MoveNext(); }
+                    catch (Exception e) { GD.PrintErr($"PartDamage: job failed: {e}"); more = false; }
+                    if (!more) { _jobs.RemoveAt(i); break; }
+                    if (j.Current) break;   // waiting on its worker
+                }
             }
         }
         for (int i = _anims.Count - 1; i >= 0; i--)
@@ -510,8 +577,12 @@ public partial class ShipPartDamage : Node
             _pending.Clear(); _pending.AddRange(merged);
             grid *= 1.6f;
         }
-        foreach (var p in _pending) Spawn(p, s);
+        // pieces come out over the next frames (a few ms each frame), nearest first: under the flash nobody sees the
+        // one- or two-frame gap, and the hit frame doesn't pay for building every piece's mesh
+        var batch = new List<Pending>(_pending);
         _pending.Clear();
+        Pieces += batch.Count;
+        _jobs.Add(SpawnJob(batch, s, _blast, _cube));
     }
 
     private static void Merge(Pending into, Pending p)
@@ -528,7 +599,17 @@ public partial class ShipPartDamage : Node
         into.Centre = into.Soup.Bounds().GetCenter();
     }
 
-    private void Spawn(Pending p, PartDamageSettings s)
+    private IEnumerator<bool> SpawnJob(List<Pending> batch, PartDamageSettings s, Vector3 blast, float cube)
+    {
+        foreach (var p in batch)
+        {
+            if (!IsInstanceValid(_ship) || !IsInstanceValid(_world)) yield break;
+            Spawn(p, s, blast, cube);
+            yield return false;
+        }
+    }
+
+    private void Spawn(Pending p, PartDamageSettings s, Vector3 blast, float cube)
     {
         var deb = new PartDebris { Ship = _ship, TopLevel = true };
         _world.AddChild(deb);
@@ -573,8 +654,8 @@ public partial class ShipPartDamage : Node
             PartDebris.Weight.Light => Mathf.Lerp(s.LightSpeedNear, s.LightSpeedFar, k),
             PartDebris.Weight.Medium => Mathf.Lerp(s.MediumSpeedNear, s.MediumSpeedFar, k),
             _ => Mathf.Lerp(s.HeavySpeedNear, s.HeavySpeedFar, k),
-        } * Mathf.Clamp(Mathf.Sqrt(_cube), 0.5f, 1.3f) * _rng.RandfRange(0.75f, 1.2f);
-        Vector3 away = c - _blast;
+        } * Mathf.Clamp(Mathf.Sqrt(cube), 0.5f, 1.3f) * _rng.RandfRange(0.75f, 1.2f);
+        Vector3 away = c - blast;
         if (away.LengthSquared() < 1e-4f) away = Vector3.Up;
         away = away.Normalized();
         Vector3 dirShip = (away + Vector3.Up * _rng.RandfRange(0.35f, 0.9f) + new Vector3(_rng.RandfRange(-0.2f, 0.2f), 0, _rng.RandfRange(-0.2f, 0.2f))).Normalized();
@@ -584,7 +665,6 @@ public partial class ShipPartDamage : Node
             * _rng.RandfRange(0.6f, 1.3f) * Mathf.Tau;
         deb.Spin = new Vector3(_rng.RandfRange(-1, 1), _rng.RandfRange(-1, 1), _rng.RandfRange(-1, 1)).Normalized() * tumble;
         deb.Delay = s.Stagger * k + (w == PartDebris.Weight.Heavy ? 0.1f : 0f);
-        Pieces++;
     }
 
     private static Aabb SubtreeBoxOf(Node3D root)
@@ -785,8 +865,10 @@ public partial class ShipPartDamage : Node
         // fall away from the blast, turned as little as needed to come down ON the ship (deck, superstructure, or the
         // tip in the sea beside it): a mast that would swing through open air past the side tears free instead
         var axis = Vector3.Up.Cross(fall).Normalized();
-        float stop = -1f; bool hit = false;
+        float stop = -1f; bool hit = false, good = false;
         Vector3 fall0 = fall;
+        Vector3? free = null;          // first direction where nothing stops it before LandDeg
+        float early = -1f; Vector3 earlyFall = fall0;   // first direction that stops it almost at once (a lean)
         var sweep = new Sweep();
         foreach (float turn in new[] { 0f, 35f, -35f, 70f, -70f })
         {
@@ -795,20 +877,23 @@ public partial class ShipPartDamage : Node
             var it = ContactAngle(pts, hinge, a2, LandDeg, pivot, sweep);
             while (it.MoveNext()) yield return false;
             if (!IsInstanceValid(pivot)) yield break;
-            bool good = sweep.Hit && sweep.Deg >= 30f;
-            // first choice: the first turn that lands; else a contact that stops it early beats swinging free; else straight
-            bool better = stop < 0f || good || (sweep.Hit && !hit) || (sweep.Hit && hit && sweep.Deg > stop);
-            if (better) { stop = sweep.Deg; axis = a2; fall = f2; hit = sweep.Hit; }
-            if (good) break;
+            if (sweep.Hit && sweep.Deg >= 30f) { stop = sweep.Deg; axis = a2; fall = f2; hit = true; good = true; break; }
+            if (!sweep.Hit) free ??= f2;
+            else if (early < 0f) { early = sweep.Deg; earlyFall = f2; }
         }
-        if (!hit)
+        if (!good)
         {
-            // nothing within reach of a landing: straight away from the blast, past the side (tip in the sea, or torn free)
-            fall = fall0; axis = Vector3.Up.Cross(fall).Normalized();
-            var it = ContactAngle(pts, hinge, axis, HangDeg, pivot, sweep);
-            while (it.MoveNext()) yield return false;
-            if (!IsInstanceValid(pivot)) yield break;
-            stop = sweep.Deg; hit = sweep.Hit;
+            // no landing on the ship: past the side in the first open direction (tip in the sea, or torn free);
+            // only a mast boxed in on every side just leans where it first touches
+            if (free is Vector3 fv)
+            {
+                fall = fv; axis = Vector3.Up.Cross(fall).Normalized();
+                var it = ContactAngle(pts, hinge, axis, HangDeg, pivot, sweep);
+                while (it.MoveNext()) yield return false;
+                if (!IsInstanceValid(pivot)) yield break;
+                stop = sweep.Deg; hit = sweep.Hit;
+            }
+            else { fall = earlyFall; axis = Vector3.Up.Cross(fall).Normalized(); stop = Mathf.Max(early, 6f); hit = true; }
         }
         var fallNode = new MastFall
         {

@@ -151,22 +151,43 @@ public sealed class MeshSplit
     public Aabb Box;
     public bool Dirty;
 
-    public MeshSplit(MeshInstance3D mi, Kind kind, Transform3D toShip)
+    /// <summary>A mesh's arrays as read from Godot (main thread); the rest of opening is plain C# and can run on a worker.</summary>
+    public sealed class Raw
     {
-        Mi = mi; Kind = kind; Name = mi.Name; ToShip = toShip;
-        var mesh = mi.Mesh;
+        public readonly List<(Vector3[] Pos, Vector3[] Nrm, float[] Tan, Vector2[] UV, Vector2[] UV2, Color[] Col, int[] Idx, Material Mat)> Surfaces = new();
+        public string Name;
+        public static Raw Read(MeshInstance3D mi)
+        {
+            var r = new Raw { Name = mi.Name };
+            var mesh = mi.Mesh;
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                var arr = mesh.SurfaceGetArrays(s);
+                Variant A(Mesh.ArrayType t) => arr[(int)t];
+                r.Surfaces.Add((A(Mesh.ArrayType.Vertex).AsVector3Array(),
+                    A(Mesh.ArrayType.Normal).VariantType == Variant.Type.Nil ? null : A(Mesh.ArrayType.Normal).AsVector3Array(),
+                    A(Mesh.ArrayType.Tangent).VariantType == Variant.Type.Nil ? null : A(Mesh.ArrayType.Tangent).AsFloat32Array(),
+                    A(Mesh.ArrayType.TexUV).VariantType == Variant.Type.Nil ? null : A(Mesh.ArrayType.TexUV).AsVector2Array(),
+                    A(Mesh.ArrayType.TexUV2).VariantType == Variant.Type.Nil ? null : A(Mesh.ArrayType.TexUV2).AsVector2Array(),
+                    A(Mesh.ArrayType.Color).VariantType == Variant.Type.Nil ? null : A(Mesh.ArrayType.Color).AsColorArray(),
+                    A(Mesh.ArrayType.Index).VariantType == Variant.Type.Nil ? null : A(Mesh.ArrayType.Index).AsInt32Array(),
+                    mi.GetSurfaceOverrideMaterial(s) ?? mesh.SurfaceGetMaterial(s)));
+            }
+            return r;
+        }
+    }
+
+    public MeshSplit(MeshInstance3D mi, Kind kind, Transform3D toShip) : this(mi, kind, toShip, Raw.Read(mi)) { }
+
+    /// <summary>Opens from arrays already read; safe on a worker thread (touches no Godot object).</summary>
+    public MeshSplit(MeshInstance3D mi, Kind kind, Transform3D toShip, Raw raw)
+    {
+        Mi = mi; Kind = kind; Name = raw.Name; ToShip = toShip;
         Basis nb = toShip.Basis.Inverse().Transposed();
         int total = 0;
-        for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+        foreach (var (pos, nrm, tan, uv, uv2, col, idx0, mat) in raw.Surfaces)
         {
-            var arr = mesh.SurfaceGetArrays(s);
-            var pos = arr[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-            var nrm = arr[(int)Mesh.ArrayType.Normal].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.Normal].AsVector3Array();
-            var tan = arr[(int)Mesh.ArrayType.Tangent].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.Tangent].AsFloat32Array();
-            var uv = arr[(int)Mesh.ArrayType.TexUV].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.TexUV].AsVector2Array();
-            var uv2 = arr[(int)Mesh.ArrayType.TexUV2].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
-            var col = arr[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.Color].AsColorArray();
-            var idx = arr[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.Index].AsInt32Array();
+            var idx = idx0;
             if (idx == null) { idx = new int[pos.Length]; for (int i = 0; i < idx.Length; i++) idx[i] = i; }
             HasT |= tan != null && tan.Length >= pos.Length * 4; HasUV |= uv != null; HasUV2 |= uv2 != null; HasC |= col != null;
             var v = new Vtx[pos.Length];
@@ -181,7 +202,7 @@ public sealed class MeshSplit
                 if (uv2 != null && i < uv2.Length) v[i].UV2 = uv2[i];
                 v[i].C = col != null && i < col.Length ? col[i] : Colors.White;
             }
-            _surfs.Add(new Surf { V = v, Idx = idx, Mat = mi.GetSurfaceOverrideMaterial(s) ?? mesh.SurfaceGetMaterial(s) });
+            _surfs.Add(new Surf { V = v, Idx = idx, Mat = mat });
             total += idx.Length / 3;
         }
         TriCount = total;

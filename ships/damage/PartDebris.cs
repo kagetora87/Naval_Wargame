@@ -139,20 +139,28 @@ public partial class PartDebris : Node3D
         float yaw = (GD.Randf() * 2f - 1f) * Mathf.DegToRad(40f);
         var settled = (new Basis(h.Normal, yaw) * new Basis(q) * b).Orthonormalized();
         var pos = h.Point + h.Normal * half - settled * meanL;
-        var size = Vector3.One * half * 2f;
-        int thin = 0;
-        // the piece's middle must sit on something: one that would hang over an edge slides off and keeps falling
+        // it must rest on something under its middle and most of its footprint: one that would hang over an edge
+        // tips toward the open side and keeps falling
         if (Ship != null && IsInstanceValid(Ship) && _slides < 3)
         {
             var mid = settled * meanL + pos;
-            if (!ShipRay.Cast(Ship, mid + Vector3.Up * 0.3f, mid + Vector3.Down * (size[thin] + 0.8f), this).Ok)
+            Vector3 drop = Vector3.Down * (half * 2f + 0.8f);
+            bool Under(Vector3 p) => ShipRay.Cast(Ship, p + Vector3.Up * 0.3f, p + drop, this).Ok;
+            Vector3 open = Vector3.Zero; int missing = 0;
+            bool centre = Under(mid);
+            for (int k = 0; k < 4; k++)
+            {
+                Vector3 c = mid + (settled * _ax1) * _h1 * 0.7f * (k < 2 ? 1f : -1f) + (settled * _ax2) * _h2 * 0.7f * (k % 2 == 0 ? 1f : -1f);
+                if (!Under(c)) { missing++; open += c - mid; }
+            }
+            if (!centre || missing >= 2)
             {
                 _slides++;
-                Vector3 off = mid - h.Point; off.Y = 0;
+                Vector3 off = missing > 0 ? open : mid - h.Point; off.Y = 0;
                 if (off.LengthSquared() < 1e-4f) off = mid - Ship.GlobalPosition; off.Y = 0;
-                Velocity = off.Normalized() * 1.8f + Vector3.Down * 0.5f + Ship.Forward * Ship.Speed;
-                Spin = off.Normalized().Cross(Vector3.Up) * -1.2f;
-                GlobalPosition = h.Point + h.Normal * (Rest + 0.05f) + off.Normalized() * 0.2f;
+                Velocity = off.Normalized() * 2.2f + Vector3.Down * 0.5f + Ship.Forward * Ship.Speed;
+                Spin = off.Normalized().Cross(Vector3.Up) * -1.4f;
+                GlobalPosition = h.Point + h.Normal * (Rest + 0.05f) + off.Normalized() * 0.3f;
                 return;
             }
         }
@@ -175,7 +183,8 @@ public partial class PartDebris : Node3D
     private int _slides;
     private bool _shaped;
     private Vector3 _meanL, _thinL = Vector3.Up;
-    private float _half = 0.2f;
+    private float _half = 0.2f, _h1 = 0.2f, _h2 = 0.2f;
+    private Vector3 _ax1 = Vector3.Right, _ax2 = Vector3.Back;
 
     /// <summary>The piece's flattest direction in its own frame: smallest spread of its vertices (Jacobi on the
     /// covariance), with the half thickness along it and the vertex centre. Computed once.</summary>
@@ -219,6 +228,12 @@ public partial class PartDebris : Node3D
                 foreach (var p in pts) { float t = (p - m).Dot(_thinL); lo = Mathf.Min(lo, t); hi = Mathf.Max(hi, t); }
                 _half = Mathf.Max(0.03f, (hi - lo) * 0.5f);
                 _meanL += _thinL * (hi + lo) * 0.5f;   // centre of the slab, so it rests on its face
+                int k1 = (k + 1) % 3, k2 = (k + 2) % 3;
+                _ax1 = new Vector3((float)vec[0, k1], (float)vec[1, k1], (float)vec[2, k1]).Normalized();
+                _ax2 = new Vector3((float)vec[0, k2], (float)vec[1, k2], (float)vec[2, k2]).Normalized();
+                float m1 = 0f, m2 = 0f;
+                foreach (var p in pts) { var d = p - m; m1 = Mathf.Max(m1, Mathf.Abs(d.Dot(_ax1))); m2 = Mathf.Max(m2, Mathf.Abs(d.Dot(_ax2))); }
+                _h1 = m1; _h2 = m2;
             }
         }
         mean = _meanL; thin = _thinL; half = _half;

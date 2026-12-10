@@ -77,6 +77,7 @@ public partial class LightMissile : Node3D
 
     public override void _Ready()
     {
+        if (Target != null) Ships.PartDamage.ShipPartDamage.Prewarm(Target);   // open its breakable parts before the hit
         _model = GD.Load<PackedScene>("res://assets/weapons/light_missile/light_missile.gltf").Instantiate<Node3D>();
         AddChild(_model);
         _ex = _model.FindChild("Exhaust", true, false) as Node3D;

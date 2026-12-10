@@ -53,6 +53,13 @@ public static class PartDamageSelfTest
         ship.Length = box.Size.Z; ship.Beam = box.Size.X;
         int before = Tris(root);
         GD.Print($"--- {cls}: {box.Size.X:0.0} x {box.Size.Y:0.0} x {box.Size.Z:0.0} m, {before} triangles");
+        if (System.Environment.GetEnvironmentVariable("PARTDMG_PREWARM") == "1")
+        {
+            ShipPartDamage.Prewarm(ship);
+            var pw = ship.GetNodeOrNull<ShipPartDamage>("PartDamage");
+            for (int i = 0; i < 2000 && pw != null && !pw.Prewarmed; i++) await Frames(tree, 1);
+            Check(pw != null && pw.Prewarmed, $"{cls}: prewarm finished");
+        }
 
         // 1. heavy missile at the tallest mast-kind part
         var s = PartDamageSettings.Shared;

@@ -35,6 +35,13 @@ public partial class OceanTest
         }
         tg.TargetSpeed = 0f; tg.Speed = 0f;
         await WaitFrames(5);
+        // a missile locking on prewarms the target; PARTS_PREWARM=0 measures the cold hit
+        if (System.Environment.GetEnvironmentVariable("PARTS_PREWARM") != "0")
+        {
+            ShipPartDamage.Prewarm(tg);
+            var pdw = tg.GetNodeOrNull<ShipPartDamage>("PartDamage");
+            for (int i = 0; i < 600 && pdw != null && !pdw.Prewarmed; i++) await WaitFrames(1);
+        }
         bool fx = System.Environment.GetEnvironmentVariable("PARTS_FX") != "0";
         var vis = tg.Visual;
         var s = PartDamageSettings.Shared;

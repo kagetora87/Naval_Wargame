@@ -24,7 +24,8 @@ public static class TornMetal
             ResourceName = "M_TornInside",
             AlbedoTexture = _alb,
             NormalEnabled = true, NormalTexture = _nrm, NormalScale = 0.8f,
-            Roughness = 0.88f, Metallic = 0.35f,
+            // little metal and a wrapped diffuse: soot reads dim grey from the shaded side too, not as a black hole
+            Roughness = 0.88f, Metallic = 0.1f, DiffuseMode = BaseMaterial3D.DiffuseModeEnum.LambertWrap,
             Uv1Triplanar = true, Uv1Scale = new Vector3(0.6f, 0.6f, 0.6f), Uv1TriplanarSharpness = 2f,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
         };
@@ -49,7 +50,7 @@ public static class TornMetal
             float sc = S(scale, 40f) * 0.5f + 0.5f;
             float g = S(grain, 40f);
             // soot-black base, patches of burnt brown primer and grey mill scale, faint rust bloom
-            var col = new Color(0.13f, 0.125f, 0.12f);
+            var col = new Color(0.17f, 0.165f, 0.16f);
             col = col.Lerp(new Color(0.24f, 0.17f, 0.12f), Mathf.SmoothStep(0.55f, 0.8f, s) * 0.8f);
             col = col.Lerp(new Color(0.34f, 0.33f, 0.31f), Mathf.SmoothStep(0.7f, 0.95f, sc) * 0.5f);
             col = col.Lerp(new Color(0.32f, 0.17f, 0.09f), Mathf.SmoothStep(0.78f, 0.95f, s * sc) * 0.6f);
