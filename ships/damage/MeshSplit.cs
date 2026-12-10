@@ -384,7 +384,7 @@ public sealed class MeshSplit
         int changed = 0;
         // hard edges (a crease, a corner, the end of the plating) stay put, so no seam opens there:
         // the dish fades out over this width towards every edge not shared smoothly with a neighbour that dents too
-        float fade = Mathf.Max(frame * 0.6f, maxEdge);
+        float fade = Mathf.Max(Mathf.Max(frame * 0.6f, maxEdge), Mathf.Min(radius * 0.12f, 1f));   // wide enough that a pinned crease rolls in, not drops into a slot
         var pinned = new List<(Vector3 a, Vector3 b)>();
         var grid = new Dictionary<(int, int, int), List<int>>();
         (int, int, int) Cell(Vector3 p) => ((int)MathF.Floor(p.X / fade), (int)MathF.Floor(p.Y / fade), (int)MathF.Floor(p.Z / fade));
