@@ -52,6 +52,8 @@ public partial class OceanTest : Node3D
     private bool _shucha;
     /// <summary>--zumwalt / --capture-zumwalt / --fps-zumwalt: ship 0 becomes USS Zumwalt (DDG-1000) with its MH-60R, no Burke suite.</summary>
     private bool _zumwalt;
+    /// <summary>--militia / --capture-militia / --fps-militia: ship 0 becomes a Sansha maritime militia water-cannon vessel (FT-18 type).</summary>
+    private bool _militia;
     /// <summary>--lha / --capture-lha / --fps-lha: the big-deck slot becomes the LHA (America class) model.</summary>
     private bool _lha;
     /// <summary>--yuzhao / --capture-yuzhao / --fps-yuzhao: the big-deck slot becomes the Type 071 Yuzhao LPD.</summary>
@@ -146,6 +148,7 @@ public partial class OceanTest : Node3D
         _jiangdao = args.Any(a => a == "--jiangdao" || a == "--capture-jiangdao" || a == "--fps-jiangdao");
         _shucha = args.Any(a => a == "--shucha" || a == "--capture-shucha" || a == "--fps-shucha");
         _zumwalt = args.Any(a => a == "--zumwalt" || a == "--capture-zumwalt" || a == "--fps-zumwalt");
+        _militia = args.Any(a => a == "--militia" || a == "--capture-militia" || a == "--fps-militia");
         _lha = args.Any(a => a == "--lha" || a == "--capture-lha" || a == "--fps-lha");
         _yuzhao = args.Any(a => a == "--yuzhao" || a == "--capture-yuzhao" || a == "--fps-yuzhao");
         bool captureTheaterUi = args.Contains("--capture") && args.Contains("theater_moc_ui");
@@ -262,6 +265,16 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunYuzhaoCapture(); }).CallDeferred();
+        }
+        else if (args.Contains("--fps-militia"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunLcs2Fps(Ddg51Index, "militia"); }).CallDeferred();
+        }
+        else if (args.Contains("--capture-militia"))
+        {
+            _hud.Visible = false;
+            Callable.From(() => { _ = RunMilitiaCapture(); }).CallDeferred();
         }
         else if (args.Contains("--fps-zumwalt"))
         {
@@ -1822,6 +1835,13 @@ public partial class OceanTest : Node3D
                 s.ModelPath = "res://assets/ships/shucha/shucha.gltf";
                 s.Length = 98f; s.Beam = 15.2f; s.Draft = 5.0f;
             }
+            bool militiaSlot = _militia && si == Ddg51Index;   // maritime militia fishing vessel: no US suite or helo
+            if (militiaSlot)
+            {
+                s.Name = "Qiong San Sha Yu 00310 (maritime militia)";
+                s.ModelPath = "res://assets/ships/militia/militia.gltf";
+                s.Length = 57f; s.Beam = 9f; s.Draft = 3.6f;
+            }
             if (_zumwalt && si == Ddg51Index)   // DDG-1000: PVLS and AGS/Mk 46 sockets, no Burke weapon suite; keeps its MH-60R
             {
                 s.Name = "USS Zumwalt (DDG-1000)";
@@ -1869,7 +1889,7 @@ public partial class OceanTest : Node3D
                 LhaWeaponSuite.Attach(s, this);
             }
 
-            if ((si == Lcs2Index || Ddg51Slots.Contains(si) || yuzhaoSlot) && !jiangdaoSlot && !shuchaSlot)
+            if ((si == Lcs2Index || Ddg51Slots.Contains(si) || yuzhaoSlot) && !jiangdaoSlot && !shuchaSlot && !militiaSlot)
             {
                 var helo = new Aircraft.Helicopter
                 {
@@ -1884,7 +1904,7 @@ public partial class OceanTest : Node3D
             }
             // US weapon suite only on the Burkes: with --renhai / --luyang3 the DDG slot carries a Chinese destroyer, whose
             // CIWS_Fwd socket holds the Type 1130 module (a CiwsMount here would hide it and fit a Phalanx)
-            if (Ddg51Slots.Contains(si) && !((_renhai || _luyang3 || _jiangdao || _shucha || _zumwalt) && si == Ddg51Index))
+            if (Ddg51Slots.Contains(si) && !((_renhai || _luyang3 || _jiangdao || _shucha || _zumwalt || _militia) && si == Ddg51Index))
             {
                 // Forward Mk 41 VLS (32 cells): 16x SM-6 Blk IA (ARH), 8x SM-2MR Blk IIIB (SARH), 8x ESSM Blk 1 (SARH)
                 var sm6Vls = new Weapons.Sm6.Sm6VlsLauncher

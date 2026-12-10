@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Maritime militia vessel · foremast searchlight"
+MountName = "Searchlight_Fwd"
+TrainMin = -120.0
+TrainMax = 120.0
+StowYaw = 0.0
+TrainSpeed = 60.0
+ElevMin = -20.0
+ElevMax = 45.0
+ElevSpeed = 40.0

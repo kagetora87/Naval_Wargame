@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ClassMarkingLayout" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/markings/ClassMarkingLayout.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Hull markings · Sansha maritime militia vessel"
+TargetMeshes = PackedStringArray("Hull")
+FadeDistance = 1000.0
+PixelsPerMetre = 120.0
+ProjectionDepth = 0.5
+BowEnabled = true
+BowKind = 0
+BowStation = 19.1
+BowHeight = 3.02
+BowCharHeight = 0.72
+BowMaxWidth = 2.3
+BowScheme = 0
+QuarterEnabled = false
+TransomEnabled = false
+DeckEnabled = false
