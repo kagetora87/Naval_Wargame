@@ -222,7 +222,7 @@ public partial class OceanTest
             float bank = Mathf.RadToDeg(Mathf.Atan(vt * Mathf.DegToRad(rate) / 9.81f));
             GD.Print($"jetski-selftest full rudder at {vt / PlaningSettings.Knot:0} kn: {rate:0} deg/s, radius {mob.TurnRadius(0):0.0} m "
                 + $"({mob.TurnRadius(0) / 3.35f:0.0} L), lean {Mathf.Min(bank, s.MaxBankDeg):0} deg (uncapped {bank:0})");
-            ok &= mob.TurnRadius(0) / 3.35f is > 4f and < 9f   // about 1.5 g at 40 kn;
+            ok &= mob.TurnRadius(0) / 3.35f is > 4f and < 9f;   // about 1.5 g at 40 kn
         }
         GD.Print(ok ? "jetski-selftest PASS" : "jetski-selftest FAIL");
         return ok;
