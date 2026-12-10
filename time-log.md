@@ -328,3 +328,8 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-09 | Build maritime militia water-cannon ship | Critic round 2 (Fable, "close") + texture fixes | 5 |
 | 2026-12-09 | Build maritime militia water-cannon ship | PC round mm3 (cached AO 33 s, captures, FPS) | 11 |
 | 2026-12-09 | Build maritime militia water-cannon ship | Workflow write-up, time log, assets commit, report page | 12 |
+| 2026-12-10 | Militia critic pass 3 (Takeru: primitives, flat textures) | Fable critic 3 + remodel (funnels, doors, windows, crane, hatches, bitts, liferafts, vent, locker, mast, bevels) + new grime.py/weather.py weathering atlas + ModelRig detail layer, cloud previews | 21 |
+| 2026-12-10 | Militia critic pass 3 | PC round mm4 (full bake 5.9 min, import 6.6 min, captures + GRIME=0 A/B) | 17 |
+| 2026-12-10 | Militia critic pass 3 | Fable critic check on mm4 ("close") + fixes (rust hue/density, house/deck grime, soot fall, portholes, cabinets, float racks, name-board frames, vent, casing crown) | 8 |
+| 2026-12-10 | Militia critic pass 3 | PC round mm5 (full bake 5.7 min, captures) | 12 |
+| 2026-12-10 | Militia critic pass 3 | Assets commit, weathering write-up, time log, report | 10 |

@@ -60,3 +60,4 @@ Index of established workflows. Read this before starting a task and follow any 
 Lessons that apply to every workflow:
 - Quit the game only through `GameQuit.Request(GetTree())`, never `GetTree().Quit()`: a quit with an ocean GPU readback in flight crashes at exit (access violation) on a real GPU.
 - When the exit code matters on the PC, launch `Godot_v4.7.2-stable_mono_win64.exe`, not the `_console.exe` wrapper: the wrapper returns 0 even when the game crashed.
+- [ship-weathering.md](ship-weathering.md): per-ship weathering atlas on UV2 (rust runs, soot, deck dirt, chips, slime) painted from world position/AO by tools/blender/grime.py, applied by ModelRig as a UV2 detail layer; GRIME=0 A/B.
