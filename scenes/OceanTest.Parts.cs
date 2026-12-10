@@ -127,4 +127,51 @@ public partial class OceanTest
         await Hit("D_shell", dAt, side, 0.05f, ShipBlastTier.Light, dAt, 30f, new[] { 0.3f, 1.5f }, -side - f * 0.2f);
         await Wait(_gameT + 2f, 3f);
     }
+
+    /// <summary>
+    /// Heat marks review (phase 3): `NSM_RUN=blast BLAST_PART=heat [PARTS_SHIP=lcs2|zumwalt|...] [PARTS_HEATX=8]`.
+    /// A heavy missile into the superstructure side (fire and smoke on); fire time runs PARTS_HEATX times faster for the
+    /// marks so a 10-minute fire fits the run. Shots at 2, 20, 45 and 75 s, close and from RTS height.
+    /// </summary>
+    private async Task HeatRun(string tag)
+    {
+        string want0 = System.Environment.GetEnvironmentVariable("PARTS_SHIP");
+        Ship tg = _nsmTarget;
+        if (!string.IsNullOrEmpty(want0))
+        {
+            float best = float.MaxValue;
+            foreach (var sh in Ship.All)
+            {
+                if (!IsInstanceValid(sh) || sh.ModelPath == null || !sh.ModelPath.Contains("/" + want0 + "/")) continue;
+                float d = sh.GlobalPosition.DistanceSquaredTo(_nsmTarget.GlobalPosition);
+                if (d < best) { best = d; tg = sh; }
+            }
+            GD.Print($"HEAT: ship {want0} -> {tg.Name}");
+        }
+        tg.TargetSpeed = 0f; tg.Speed = 0f;
+        float x = float.TryParse(System.Environment.GetEnvironmentVariable("PARTS_HEATX"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var hx) ? hx : 8f;
+        PartDamageSettings.Shared.HeatTimeScale = x;
+        await WaitFrames(5);
+        ShipPartDamage.Prewarm(tg);
+        var vis = tg.Visual;
+        Vector3 f = tg.Forward, side = f.Cross(Vector3.Up).Normalized();
+        // the superstructure's starboard face, a third of the way up, a little forward of amidships
+        Vector3 hitShip = new(tg.Beam * 0.42f, 9f, -tg.Length * 0.08f);
+        var hp = Weapons.Damage.HullProbe.Ray(tg, vis.ToGlobal(hitShip + Vector3.Right * 30f), -vis.GlobalBasis.X.Normalized(), 60f);
+        Vector3 at = hp.Ok ? hp.Point : vis.ToGlobal(hitShip);
+        Explosion.At(this, at, -side, tg, null, 1f, null, false, ShipBlastTier.Heavy);
+        GD.Print($"HEAT: hit at {vis.ToLocal(at)} (probe {hp.Ok}), time x{x}");
+        float t0 = _gameT;
+        Vector3 focus = vis.ToLocal(at) + Vector3.Up * 3f;
+        foreach (float st in new[] { 2f, 20f, 45f, 75f })
+        {
+            await UntilGame(t0 + st);
+            var pd = tg.GetNodeOrNull<ShipPartDamage>("PartDamage");
+            GD.Print($"HEAT T{st}: {(pd == null ? "no part damage" : $"{pd.Material}, {pd.HeatSources} sources, {pd.HeatedMeshes} meshes, fire {pd.MaxFireTime:0} s, buckles {pd.Buckles}, sag {pd.SagApplied:0.00}, collapse {pd.CollapseApplied:0.00}")}");
+            await NsmShot($"{tag}_heat_T{st:0}", vis.ToGlobal(focus), YawTo(side + f * 0.25f), 45f, -12f);
+        }
+        await NsmShot($"{tag}_heat_rts", vis.ToGlobal(focus), YawTo(side + f * 0.4f), 420f, -35f);
+        await NsmShot($"{tag}_heat_close", vis.ToGlobal(focus + Vector3.Up * 2f), YawTo(side - f * 0.2f), 20f, -5f);
+        await Wait(_gameT + 1f, 2f);
+    }
 }

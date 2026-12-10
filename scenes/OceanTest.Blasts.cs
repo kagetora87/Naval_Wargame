@@ -135,6 +135,8 @@ public partial class OceanTest
         }
         else if (part == "parts")
             await PartsRun(tag, want);
+        else if (part == "heat")
+            await HeatRun(tag);
         else if (part == "keel")
         {
             // keel break under the stopped Type 054B: KEEL_COLUMN=0 leaves out the eruption to judge the hull alone

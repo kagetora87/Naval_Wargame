@@ -367,6 +367,9 @@ public partial class ShipPartDamage : Node
             if (dents.Count > 0) _jobs.Add(DentJob(dents, _blast, dr, s.DentDepth * _cube, s.DentFrame));
         }
         Mark("dent");
+        // 3d. scorch (heat marks; fires on the ship are picked up as they start)
+        HeatBlast(_blast, size);
+        Mark("heat");
         // 4. throw: cap the count by merging the farthest pieces of each kind
         Throw(s);
         Mark("throw");
@@ -529,9 +532,9 @@ public partial class ShipPartDamage : Node
         }
     }
 
-    private IEnumerator<bool> DentJob(List<MeshPart> parts, Vector3 blast, float radius, float depth, float frame)
+    private IEnumerator<bool> DentJob(List<MeshPart> parts, Vector3 blast, float radius, float depth, float frame, float pillowShare = -1f)
     {
-        float pillow = PartDamageSettings.Shared.DentPillow;
+        float pillow = pillowShare >= 0f ? pillowShare : PartDamageSettings.Shared.DentPillow;
         int d0 = Dented; ulong t0 = Time.GetTicksMsec(); double mainMs = 0; float coarse = 0f, deep = 0f; double worst = 0;
         foreach (var m in parts)
         {
@@ -775,6 +778,7 @@ public partial class ShipPartDamage : Node
 
     public override void _Process(double delta)
     {
+        HeatProcess((float)delta);
         if (_jobs.Count > 0)
         {
             var jsw = System.Diagnostics.Stopwatch.StartNew();

@@ -167,6 +167,28 @@ public static class PartDamageSelfTest
             }
         }
 
+        // 6. heat: a long fire amidships (time x20): marks spread, steel buckles once, aluminium sags then slumps
+        var pdh = ship.GetNodeOrNull<ShipPartDamage>("PartDamage");
+        if (pdh != null)
+        {
+            var hs = PartDamageSettings.Shared;
+            float scale0 = hs.HeatTimeScale;
+            hs.HeatTimeScale = 20f;
+            int trisH0 = Tris(root);
+            Vector3 fireAt = new(box.GetCenter().X, box.Position.Y + box.Size.Y * 0.35f, box.GetCenter().Z);
+            pdh.HeatTestFire(fireAt, 1f, 520f);
+            float until = (hs.CollapseFull + 40f) / hs.HeatTimeScale;
+            await tree.ToSignal(tree.CreateTimer(until), SceneTreeTimer.SignalName.Timeout);
+            for (int i = 0; i < 600 && pdh.JobsRunning > 0; i++) await Frames(tree, 1);
+            hs.HeatTimeScale = scale0;
+            GD.Print($"    heat ({pdh.Material}): {pdh.HeatSources} sources, {pdh.HeatedMeshes} meshes marked, fire {pdh.MaxFireTime:0} s, buckles {pdh.Buckles}, sag {pdh.SagApplied:0.00} m, collapse {pdh.CollapseApplied:0.00}");
+            Check(pdh.HeatedMeshes > 0, $"{cls}: heat marks reach some parts");
+            Check(pdh.JobsRunning == 0, $"{cls}: heat jobs finished");
+            if (pdh.Material == PartMaterial.Steel) Check(pdh.Buckles > 0, $"{cls}: steel buckles after a long fire");
+            if (pdh.Material == PartMaterial.Aluminium) Check(pdh.SagApplied > 0.1f && pdh.CollapseApplied > 0.1f, $"{cls}: aluminium sags and slumps");
+            Check(Tris(root) >= trisH0 - 10, $"{cls}: heat loses no triangles ({trisH0} -> {Tris(root)})");
+        }
+
         // pieces fly, land or splash without errors
         for (int i = 0; i < 20; i++) await Frames(tree, 1);
         GD.Print($"    debris alive after 20 frames: {PartDebris.Live}");

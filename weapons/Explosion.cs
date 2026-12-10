@@ -764,6 +764,8 @@ public partial class ShipFire : Node3D
     private Fx.Fx.FlashLight _light;
     private AudioStreamPlayer3D _sfx;
     private static readonly List<ShipFire> _active = new();
+    /// <summary>Fires alight now (any ship); part damage reads them for heat marks.</summary>
+    public static IReadOnlyList<ShipFire> Active => _active;
 
     public static bool HasActiveFireInSection(Ship ship, int sectionIndex)
     {

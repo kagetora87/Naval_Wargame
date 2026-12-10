@@ -137,6 +137,39 @@ public partial class PartDamageSettings : Resource
     /// <summary>Smallest blast that dents plating (explosion units). Placeholder.</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float DentMinSize = 0.1f;
 
+    [ExportGroup("Heat (soot, burn, tint; aluminium slump)")]
+    /// <summary>Superstructure material per model folder, overriding the ship's hull metal: "folder=Steel|Aluminium|Composite", comma separated.
+    /// Checked 2026-12-10: LCS-2 and Type 022 (Houbei) aluminium; Zumwalt DDG-1000/1001 composite deckhouse; the rest steel.</summary>
+    [Export] public string SuperstructureByModel = "lcs2=Aluminium,houbei=Aluminium,zumwalt=Composite,jetski=Composite";
+    /// <summary>A blast scorches paint out to here (m per cube-root EU): soot near, brown, then faint yellowing. Spec: scorch within 35 m at 1 EU. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,60,0.5")] public float ScorchReach = 22f;
+    /// <summary>A fire (strength 1) marks the structure out to here once grown (m). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,40,0.5")] public float FireReach = 12f;
+    /// <summary>Fire marks reach this many times further UP than sideways (soot tongues 2-8 m up from openings). Placeholder.</summary>
+    [Export(PropertyHint.Range, "1,5,0.1")] public float FireUpStretch = 2.2f;
+    /// <summary>Seconds of fire until its marks reach full size. Placeholder.</summary>
+    [Export(PropertyHint.Range, "1,600,1")] public float FireGrowTime = 90f;
+    /// <summary>Seconds of fire before paint burns off to bare steel / heat tint shows / aluminium goes chalky. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,600,1")] public float BurnOffTime = 60f;
+    /// <summary>Glow on metal in the fire fades over this many seconds after it goes out (spec 20-40). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,120,1")] public float GlowFade = 30f;
+    /// <summary>Steel plating near a fire buckles (small permanent pillows) after this many seconds (spec ~3 min). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,900,5")] public float BuckleTime = 150f;
+    /// <summary>Depth of heat buckling (m). Spec: 0.02-0.08. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,0.3,0.005")] public float BuckleDepth = 0.06f;
+    /// <summary>Aluminium: panels start to sag after this many seconds of fire, fully sagged at SagFull (spec 2-5 game minutes, compressed). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,900,5")] public float SagStart = 60f;
+    [Export(PropertyHint.Range, "0,900,5")] public float SagFull = 180f;
+    /// <summary>Aluminium sag between frames (m). Spec: 0.1-0.4. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,2,0.05")] public float SagMax = 0.4f;
+    /// <summary>Aluminium: the structure slumps down toward the steel deck from CollapseStart to CollapseFull (spec 10+ min, compressed). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,1800,10")] public float CollapseStart = 200f;
+    [Export(PropertyHint.Range, "0,1800,10")] public float CollapseFull = 420f;
+    /// <summary>Share of its height a fully collapsed aluminium block loses near the fire (spec: down to 1-2 m above the deck). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,1,0.05")] public float CollapseMax = 0.7f;
+    /// <summary>Dev/test only: fire time runs this many times faster for heat marks (1 in play).</summary>
+    [Export(PropertyHint.Range, "1,20,0.5")] public float HeatTimeScale = 1f;
+
     public static PartDamageSettings Shared => _shared ??=
         ResourceLoader.Exists(Path) ? GD.Load<PartDamageSettings>(Path) : new PartDamageSettings();
     private static PartDamageSettings _shared;
