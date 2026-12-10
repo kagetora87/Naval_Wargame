@@ -214,7 +214,7 @@ from mmlib import Y_STERN, Y_BOW
 
 # ------------------------------------------------------------------ colours (spec 4; sunlit whites kept below the clip that
 # greys hit, the Shucha white 230 read correctly in game, so white stays a little under it)
-WHITE = (232, 236, 234)          # mm1: superstructure read light grey in game; ref1 is clearly white (Shucha lesson)
+WHITE = (240, 241, 238)          # mm1: superstructure read light grey in game; ref1 is clearly white (Shucha lesson)
 BLUE = (34, 98, 168)              # ref1 sunlit 76,157,228 / shaded 6,50,122 -> estimated albedo
 DECK_RED = (88, 52, 42)
 DECK_GREEN = (46, 77, 62)          # mm1 critic: roofs read mint green from RTS height
@@ -279,7 +279,7 @@ L = YB - YS
 ZT, ZB = 5.4, -4.0
 W, H = 4096, 680
 ppu_u = W / L; ppu_v = H / (ZT - ZB)
-BOOT = 0.25
+BOOT = 0.0          # mm2 critic: ref1 shows blue down to the water (0.25 showed a red band in a seaway)
 BLK = (25, 25, 28)
 
 
@@ -403,8 +403,8 @@ save("transom_albedo", alb); save("transom_normal", normal_from_height(h, 3.0), 
 # ------------------------------------------------------------------ glass, louvres, grating, hold interior
 N = 128
 vv, uu = np.mgrid[0:N, 0:N] / N
-alb = np.ones((N, N, 3)) * srgb((18, 26, 30)) * (1 + (1 - vv)[..., None] * 0.35)
-save("glass_albedo", alb); save("glass_normal", normal_from_height(np.zeros((N, N)), 1.0), srgb=False); save("glass_orm", orm(np.full((N, N), 0.3)), srgb=False)   # mm1: 0.08 mirrored the bright sky, side windows read as grey panels
+alb = np.ones((N, N, 3)) * srgb((28, 40, 55)) * (1 + (1 - vv)[..., None] * 0.3)   # mm2: (18,26,30) read as black holes
+save("glass_albedo", alb); save("glass_normal", normal_from_height(np.zeros((N, N)), 1.0), srgb=False); save("glass_orm", orm(np.full((N, N), 0.18)), srgb=False)   # mm1: 0.08 mirrored the bright sky, side windows read as grey panels
 N = 256
 vv, uu = np.mgrid[0:N, 0:N] / N
 sl = (vv * 6) % 1.0

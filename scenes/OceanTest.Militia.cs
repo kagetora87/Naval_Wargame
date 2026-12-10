@@ -35,8 +35,8 @@ public partial class OceanTest
         if (Want("a")) await Shot($"{tag}_a_ref1_portbow", C() + up * 7f, YawFrom(ref1), 75f, -6f);
         if (Want("b")) await Shot($"{tag}_b_stbd_quarter", C() + up * 5f, YawFrom(r * 0.8f - f * 0.6f), 75f, -12f);
         if (Want("c")) await Shot($"{tag}_c_port_quarter_high", C() + up * 5f, YawFrom(-r * 0.75f - f * 0.66f), 80f, -28f);
-        if (Want("d")) await Shot($"{tag}_d_ahead", C() + up * 6f, YawFrom(f), 70f, -10f);
-        if (Want("e")) await Shot($"{tag}_e_astern", C() + up * 6f, YawFrom(-f), 70f, -14f);
+        if (Want("d")) await Shot($"{tag}_d_ahead", C() + up * 6f, YawFrom(-f), 70f, -10f);
+        if (Want("e")) await Shot($"{tag}_e_astern", C() + up * 6f, YawFrom(f), 70f, -14f);
         if (Want("g")) await Shot($"{tag}_g_rts300", C(), YawFrom(-f - r * 0.8f), 320f);
         if (Want("h")) await Shot($"{tag}_h_rts600", C(), YawFrom(f * 0.4f - r), 600f);
         if (Want("i")) await Shot($"{tag}_i_far", C(), YawFrom(-f - r * 0.8f), 1500f);
