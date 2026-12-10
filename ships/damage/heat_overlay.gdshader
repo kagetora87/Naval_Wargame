@@ -34,51 +34,59 @@ void fragment() {
 	// vertical streaks (soot runs up, rust runs down): stretched along Y
 	float sv = nz(vec2((sp.x + sp.z) * 0.9, sp.y * 0.07));
 
-	float soot = 0.0, brown = 0.0, yellow = 0.0, burnt = 0.0, tintI = 0.0, glow = 0.0;
+	float soot = 0.0, scorch = 0.0, yellow = 0.0, burnt = 0.0, tintI = 0.0, glow = 0.0, late = 0.0;
 	for (int i = 0; i < MAXS; i++) {
 		if (i >= count) break;
 		vec3 d = sp - src_pos[i].xyz;
 		float reach = max(src_pos[i].w, 0.01);
 		vec4 h = src_heat[i];
-		// surfaces turned away from the source get less (open-air shadowing, roughly)
+		// surfaces turned away get a little less; kept soft so marks run on across part and face edges (hx1: a
+		// strong facing term cut the marks off along every edge)
 		vec3 dn = normalize(d + vec3(0.0, 1e-3, 0.0));
-		float facing = clamp(dot(sn, -dn) * 0.6 + 0.55, 0.15, 1.0);
-		// blast: a sphere, a little taller than wide
-		float eb = length(d * vec3(1.0, 0.8, 1.0)) / reach;
-		eb += (n1 - 0.5) * 0.35 + (n2 - 0.5) * 0.12;
+		float facing = clamp(0.8 + 0.3 * dot(sn, -dn), 0.55, 1.0);
+		// hot gas rises: both marks reach further up than sideways and much less below
+		float above = clamp(d.y / reach, 0.0, 1.0);
+		// soot streaks running up from the source: vertical noise bites into the edge, more the higher it gets
+		float streak = (sv - 0.5) * (0.25 + 0.6 * above);
+		float edge = (n2 - 0.5) * 0.16 + (n1 - 0.5) * 0.1 + streak;
+		float upB = d.y > 0.0 ? d.y / 1.5 : d.y * 1.5;
+		float eb = length(vec3(d.x, upB, d.z)) / reach + edge;
 		float ib = h.x * clamp(1.0 - eb, 0.0, 1.0) * facing;
-		// fire: reaches further up than sideways, less below; fingers from the streak noise
-		float upY = d.y > 0.0 ? d.y / up_stretch : d.y * 1.6;
-		float ef = length(vec3(d.x, upY, d.z)) / (reach * max(h.y, 0.05));
-		ef += (n1 - 0.5) * 0.3 + (sv - 0.5) * 0.45 * clamp(d.y / 3.0, 0.0, 1.0);
+		float upY = d.y > 0.0 ? d.y / up_stretch : d.y * 1.8;
+		float ef = length(vec3(d.x, upY, d.z)) / (reach * max(h.y, 0.05)) + edge * 1.3;
 		float i_f = step(0.001, h.y) * clamp(1.0 - ef, 0.0, 1.0) * facing;
 		float I = max(ib, i_f);
-		soot = max(soot, smoothstep(0.55, 0.75, I));
-		brown = max(brown, smoothstep(0.3, 0.5, I));
-		yellow = max(yellow, smoothstep(0.05, 0.25, I));
+		// one continuous ramp, darkest at the source: faint yellowing, blistered paint, then soot
+		yellow = max(yellow, smoothstep(0.02, 0.2, I));
+		scorch = max(scorch, smoothstep(0.15, 0.5, I));
+		soot = max(soot, smoothstep(0.35, 0.85, I));
 		// paint burnt off close in, only from fires that have burnt a while
-		burnt = max(burnt, h.z * smoothstep(0.62, 0.82, i_f + (n2 - 0.5) * 0.15));
+		burnt = max(burnt, h.z * smoothstep(0.55, 0.85, i_f));
+		late = max(late, h.z);
 		// thin tint bands where the fire's heat fell off (steel)
-		tintI = max(tintI, h.z * smoothstep(0.35, 0.5, i_f) * (1.0 - smoothstep(0.55, 0.7, i_f)));
-		glow = max(glow, h.w * smoothstep(0.8, 0.95, i_f));
+		tintI = max(tintI, h.z * smoothstep(0.3, 0.45, i_f) * (1.0 - smoothstep(0.5, 0.65, i_f)));
+		glow = max(glow, h.w * smoothstep(0.78, 0.95, i_f));
 	}
 	if (yellow <= 0.001) discard;
 
-	vec3 cYellow = vec3(0.30, 0.27, 0.19);
-	vec3 cBrown = vec3(0.12, 0.065, 0.03);
-	vec3 cSoot = vec3(0.012, 0.011, 0.010) * (0.7 + 0.6 * n2);
+	// scorched paint per material: steel's grey paint browns and blisters; aluminium's paint greys (it is thin and
+	// the metal under it wicks the heat away); composite resin chars dark brown at once
+	vec3 cYellow = vec3(0.30, 0.28, 0.22);
+	vec3 cScorch = material == 2 ? vec3(0.07, 0.045, 0.03) : material == 1 ? vec3(0.2, 0.19, 0.18) : vec3(0.15, 0.125, 0.1);
+	vec3 cSoot = vec3(0.018, 0.017, 0.016) * (0.8 + 0.4 * n2);
 	vec3 col = cYellow;
-	float a = yellow * 0.22;
-	col = mix(col, cBrown, brown); a = mix(a, 0.75, brown);
-	col = mix(col, cSoot, soot); a = mix(a, 0.95, soot);
-	float rough = mix(0.85, 0.95, soot);
+	float a = yellow * 0.2;
+	col = mix(col, cScorch, scorch); a = mix(a, 0.7, scorch);
+	// soot is a deposit: a gradient that thickens toward the source, never a hard plate
+	col = mix(col, cSoot, soot * 0.95); a = mix(a, 0.97, soot);
+	float rough = mix(0.8, 0.97, soot);
 	float metal = 0.0;
 	vec3 em = vec3(0.0);
 	if (material == 0) {
-		// steel: dark mill scale with rust bloom running down, pale ash flecks
-		float rust = smoothstep(0.45, 0.75, n2 * 0.6 + (1.0 - sv) * 0.5);
-		vec3 bare = mix(vec3(0.07, 0.065, 0.06), vec3(0.24, 0.1, 0.04), rust * 0.8);
-		bare = mix(bare, vec3(0.45, 0.43, 0.4), smoothstep(0.8, 0.9, n1) * 0.5);
+		// steel: dark mill scale; rust only blooms late, running down from the bare patch
+		float rust = smoothstep(0.5, 0.8, n2 * 0.6 + (1.0 - sv) * 0.5) * smoothstep(0.5, 1.0, late);
+		vec3 bare = mix(vec3(0.06, 0.058, 0.055), vec3(0.22, 0.1, 0.045), rust * 0.75);
+		bare = mix(bare, vec3(0.42, 0.41, 0.39), smoothstep(0.8, 0.9, n1) * 0.4);
 		col = mix(col, bare, burnt); a = mix(a, 1.0, burnt);
 		rough = mix(rough, 0.7, burnt); metal = burnt * 0.5;
 		// heat tint: blue-purple to straw, subtle
@@ -87,14 +95,16 @@ void fragment() {
 		col = mix(col, tint, tintI * 0.45 * (1.0 - soot));
 		em = vec3(0.6, 0.12, 0.03) * glow * (0.75 + 0.25 * n2) * 2.0;
 	} else if (material == 1) {
-		// aluminium: chalk-white / pale grey oxide where the paint burnt (no glow: the light is the fire's)
-		vec3 ox = mix(vec3(0.62, 0.62, 0.6), vec3(0.78, 0.77, 0.74), n2);
-		col = mix(col, ox, burnt * (0.75 + 0.25 * n1)); a = mix(a, 1.0, burnt);
-		rough = mix(rough, 0.8, burnt); metal = burnt * 0.25;
+		// aluminium: chalk-white / pale grey oxide where the paint burnt, with soot only round its rim
+		vec3 ox = mix(vec3(0.66, 0.66, 0.64), vec3(0.82, 0.81, 0.78), n2);
+		float b = smoothstep(0.0, 0.6, burnt);
+		col = mix(col, ox, b * (0.8 + 0.2 * n1)); a = mix(a, 1.0, b);
+		rough = mix(rough, 0.85, b); metal = b * 0.15;
 	} else {
-		// composite: black-brown char, pale fibre showing in patches
-		vec3 ch = mix(vec3(0.03, 0.02, 0.012), vec3(0.08, 0.05, 0.03), n2);
-		ch = mix(ch, vec3(0.5, 0.47, 0.4), smoothstep(0.78, 0.9, n1) * 0.6);
+		// composite: black-brown char with blistered resin; pale glass fibre shows where it burnt through
+		vec3 ch = mix(vec3(0.045, 0.028, 0.016), vec3(0.1, 0.062, 0.035), n2);
+		float fib = smoothstep(0.55, 0.75, fract(sp.y * 6.0 + n1 * 2.0)) * smoothstep(0.6, 0.85, n1);
+		ch = mix(ch, vec3(0.55, 0.52, 0.44), fib * 0.55);
 		col = mix(col, ch, burnt); a = mix(a, 1.0, burnt);
 		rough = mix(rough, 0.92, burnt);
 	}
