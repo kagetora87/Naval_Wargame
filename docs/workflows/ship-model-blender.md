@@ -1,5 +1,9 @@
 # Ship model from reference photos (Blender scripts -> Godot)
 
+> Captures (2026-12-10): every ship now uses the standard ship review ([ship-review.md](ship-review.md)). Where the
+> sections below name `--capture-<ship> <tag>` with `SHOTS=` letters, that command now runs the review for that
+> class (`REVIEW_ONLY=` replaces `SHOTS=`), and the shots listed there live in `ships/review/classes/<class>.json`.
+
 Use for any new ship (or other rigged vehicle) model. First used for the Independence-class LCS 2,
 built in about 80 minutes from 5 photos. Every step is a script, so a rebuild is one command and the
 whole model can be changed by editing numbers.
@@ -43,8 +47,11 @@ whole model can be changed by editing numbers.
 5. **Textures and finish.** `./build.sh`. AO is baked once for the whole ship into one UV2 atlas, which
    every material reads (glTF occlusion on texCoord 1; `ModelRig` sets `ao_on_uv2`).
 6. **Godot.** Set `Ship.ModelPath` to the `.gltf`. Import with the GPU console exe
-   (`Godot_..._console.exe --path . --import`, not headless). Capture with `-- --capture-lcs2 <tag>`
-   (`SHOTS=abc` to pick shots).
+   (`Godot_..._console.exe --path . --import`, not headless). Capture with the standard ship review
+   ([ship-review.md](ship-review.md)): write `ships/review/classes/<class>.json` (model, size, one shot per
+   reference photo, detail and rig shots), then on the PC `game_ship_review ship "<class>"` through the game MCP
+   (or `-- --capture-review <class> <tag>`). No per-ship capture code any more; the old `--capture-<ship>` modes
+   below run the review.
 7. **Critics.** Up to 2 Fable 5.2 critic passes on in-game captures (images, references, bar only). On pass 2,
    list what was fixed so it is not re-raised. Act as director: keep what a player would notice.
 8. **FPS.** `-- --fps-lcs2` measures the model shown / hidden / shown at close, RTS and far zoom in one run.

@@ -1,0 +1,199 @@
+{
+ "model": "res://assets/ships/ddg51/ddg51.gltf",
+ "name": "Arleigh Burke Flight IIA",
+ "length": 155.3,
+ "beam": 20.1,
+ "draft": 6.6,
+ "class": "ddg51",
+ "shots": [
+  {
+   "name": "a_ref1_bowquarter",
+   "set": "ref",
+   "bearing": 60.0,
+   "distance": 235,
+   "pitch": -6,
+   "offset": [
+    0,
+    10,
+    0
+   ],
+   "ref": "res://docs/reference/ddg51/ref1_ddg80_side.png"
+  },
+  {
+   "name": "b_ref2_sternquarter",
+   "set": "ref",
+   "bearing": 155.0,
+   "distance": 150,
+   "pitch": -3,
+   "offset": [
+    -35,
+    14,
+    0
+   ],
+   "ref": "res://docs/reference/ddg51/ref2_ddg89_stern_quarter.png"
+  },
+  {
+   "name": "c_ref3_foredeck",
+   "set": "ref",
+   "bearing": 159.5,
+   "distance": 26.7,
+   "pitch": -23.2,
+   "offset": [
+    50,
+    8.5,
+    0
+   ],
+   "ref": "res://docs/reference/ddg51/ref3_gun_vls_from_bridge.png"
+  },
+  {
+   "name": "h_bridge_spy",
+   "set": "detail",
+   "bearing": 59.0,
+   "distance": 55,
+   "pitch": -12,
+   "offset": [
+    25,
+    15,
+    0
+   ]
+  },
+  {
+   "name": "i_mast_stacks",
+   "set": "detail",
+   "bearing": 281.3,
+   "distance": 60,
+   "pitch": -14,
+   "offset": [
+    5,
+    24,
+    0
+   ]
+  },
+  {
+   "name": "j_hangars",
+   "set": "detail",
+   "bearing": 194.0,
+   "distance": 45,
+   "pitch": -14,
+   "offset": [
+    -55,
+    7,
+    0
+   ]
+  },
+  {
+   "name": "k_trained",
+   "set": "detail",
+   "bearing": 73.3,
+   "distance": 170,
+   "pitch": -24,
+   "offset": [
+    0,
+    8,
+    0
+   ],
+   "deploy": {
+    "Hangar": 1
+   },
+   "mounts": {
+    "Mk45": [
+     0.08,
+     0.4
+    ],
+    "CIWS_Aft": [
+     0.12,
+     0.5
+    ],
+    "CIWS_Fwd": [
+     0.9,
+     0.3
+    ],
+    "SPG62_Fwd": [
+     0.15,
+     0.3
+    ],
+    "SPG62_Aft_P": [
+     0.1,
+     0.3
+    ],
+    "SPG62_Aft_S": [
+     0.9,
+     0.3
+    ],
+    "Mk38_S": [
+     0.05,
+     0.3
+    ],
+    "Torpedo_S": [
+     0.1,
+     0
+    ]
+   }
+  },
+  {
+   "name": "k2_hangars_open",
+   "set": "detail",
+   "bearing": 194.0,
+   "distance": 45,
+   "pitch": -14,
+   "offset": [
+    -55,
+    7,
+    0
+   ],
+   "deploy": {
+    "Hangar": 1
+   }
+  },
+  {
+   "name": "l_gun_vls",
+   "set": "detail",
+   "bearing": 296.6,
+   "distance": 28,
+   "pitch": -25,
+   "offset": [
+    50,
+    8,
+    0
+   ]
+  },
+  {
+   "name": "m_midships_boats",
+   "set": "detail",
+   "bearing": 90.0,
+   "distance": 40,
+   "pitch": -15,
+   "offset": [
+    -14,
+    8,
+    0
+   ]
+  },
+  {
+   "name": "n_ref6_sternquarter_stbd",
+   "set": "ref",
+   "bearing": 141.3,
+   "distance": 170,
+   "pitch": -24,
+   "offset": [
+    -15,
+    10,
+    0
+   ],
+   "ref": "res://docs/reference/ddg51/ref6_ddg81_model.png"
+  },
+  {
+   "name": "o_ref9_overhead_stbd",
+   "set": "ref",
+   "bearing": 90.0,
+   "distance": 200,
+   "pitch": -42,
+   "offset": [
+    -8,
+    6,
+    0
+   ],
+   "ref": "res://docs/reference/ddg51/ref9_ddg81_model.png"
+  }
+ ]
+}

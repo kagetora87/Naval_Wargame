@@ -1,0 +1,299 @@
+{
+ "model": "res://assets/ships/lha/lha.gltf",
+ "name": "USS America (LHA-6)",
+ "length": 257.3,
+ "beam": 32.3,
+ "draft": 7.9,
+ "class": "lha",
+ "shots": [
+  {
+   "name": "a_ref1_bow_high",
+   "set": "ref",
+   "bearing": 353.2,
+   "distance": 330,
+   "pitch": -30,
+   "offset": [
+    30,
+    15,
+    0
+   ],
+   "ref": "res://docs/reference/lha/ref1_lha6_bow_high.jpg"
+  },
+  {
+   "name": "b_ref2_stern_high",
+   "set": "ref",
+   "bearing": 185.7,
+   "distance": 330,
+   "pitch": -28,
+   "offset": [
+    -30,
+    15,
+    0
+   ],
+   "ref": "res://docs/reference/lha/ref2_lha6_stern_high.jpg"
+  },
+  {
+   "name": "c_ref3_stern_low",
+   "set": "ref",
+   "bearing": 166.0,
+   "distance": 170,
+   "pitch": -6,
+   "offset": [
+    -110,
+    12,
+    0
+   ],
+   "ref": "res://docs/reference/lha/ref3_lha6_stern_low.jpg"
+  },
+  {
+   "name": "d_ref4_port",
+   "set": "ref",
+   "bearing": 270.0,
+   "distance": 430,
+   "pitch": -5,
+   "offset": [
+    0,
+    12,
+    0
+   ],
+   "ref": "res://docs/reference/lha/ref4_lha6_port_side.jpg"
+  },
+  {
+   "name": "e_ref8_stbd",
+   "set": "ref",
+   "bearing": 90.0,
+   "distance": 430,
+   "pitch": -6,
+   "offset": [
+    0,
+    12,
+    0
+   ],
+   "ref": "res://docs/reference/lha/ref8_lha7_starboard_side_and_bow.jpg"
+  },
+  {
+   "name": "f_ref9_port_bow",
+   "set": "ref",
+   "bearing": 319.1,
+   "distance": 270,
+   "pitch": -14,
+   "offset": [
+    40,
+    18,
+    0
+   ],
+   "ref": "res://docs/reference/lha/ref9_lha7_port_bow_quarter.jpg"
+  },
+  {
+   "name": "k_island_port",
+   "set": "detail",
+   "bearing": 291.3,
+   "distance": 95,
+   "pitch": -14,
+   "offset": [
+    0,
+    6,
+    0
+   ],
+   "at": "Island"
+  },
+  {
+   "name": "l_elev_s_down",
+   "set": "detail",
+   "bearing": 109.3,
+   "distance": 75,
+   "pitch": -16,
+   "offset": [
+    0,
+    -4,
+    0
+   ],
+   "at": "Elevator_S",
+   "deploy": {
+    "Elevator": 1
+   }
+  },
+  {
+   "name": "l2_elev_p_down",
+   "set": "detail",
+   "bearing": 250.7,
+   "distance": 75,
+   "pitch": -16,
+   "offset": [
+    0,
+    -4,
+    0
+   ],
+   "at": "Elevator_P",
+   "deploy": {
+    "Elevator": 1
+   }
+  },
+  {
+   "name": "l3_hangar_through_s",
+   "set": "detail",
+   "bearing": 76.0,
+   "distance": 26,
+   "pitch": -4,
+   "offset": [
+    0,
+    -6,
+    -8
+   ],
+   "at": "Elevator_S",
+   "deploy": {
+    "Elevator": 1
+   }
+  },
+  {
+   "name": "l4_deck_holes",
+   "set": "detail",
+   "bearing": 253.3,
+   "distance": 150,
+   "pitch": -48,
+   "offset": [
+    -70,
+    10,
+    0
+   ],
+   "deploy": {
+    "Elevator": 1
+   }
+  },
+  {
+   "name": "m_elev_s_mid",
+   "set": "detail",
+   "bearing": 73.3,
+   "distance": 70,
+   "pitch": -14,
+   "offset": [
+    0,
+    -3,
+    0
+   ],
+   "at": "Elevator_S",
+   "deploy": {
+    "Elevator_S": 0.5
+   }
+  },
+  {
+   "name": "n_doors_closed_s",
+   "set": "detail",
+   "bearing": 109.3,
+   "distance": 75,
+   "pitch": -12,
+   "offset": [
+    0,
+    -4,
+    0
+   ],
+   "at": "Elevator_S",
+   "deploy": {
+    "HangarDoor": 1,
+    "Hangar_Crane": 1
+   },
+   "allMounts": [
+    0.08,
+    0.45
+   ]
+  },
+  {
+   "name": "n2_trained_island",
+   "set": "detail",
+   "bearing": 315.0,
+   "distance": 120,
+   "pitch": -18,
+   "offset": [
+    0,
+    8,
+    0
+   ],
+   "at": "Island",
+   "deploy": {
+    "HangarDoor": 1,
+    "Hangar_Crane": 1
+   },
+   "allMounts": [
+    0.08,
+    0.45
+   ]
+  },
+  {
+   "name": "n3_trained_stern",
+   "set": "detail",
+   "bearing": 212.0,
+   "distance": 75,
+   "pitch": -16,
+   "offset": [
+    -115,
+    10,
+    0
+   ],
+   "deploy": {
+    "HangarDoor": 1,
+    "Hangar_Crane": 1
+   },
+   "allMounts": [
+    0.08,
+    0.45
+   ]
+  },
+  {
+   "name": "o_stern_close",
+   "set": "detail",
+   "bearing": 191.3,
+   "distance": 60,
+   "pitch": -10,
+   "offset": [
+    -120,
+    13,
+    0
+   ]
+  },
+  {
+   "name": "q_fwd_house_close",
+   "set": "detail",
+   "bearing": 306.9,
+   "distance": 30,
+   "pitch": -16,
+   "offset": [
+    -3,
+    0,
+    0
+   ],
+   "at": "Socket_RAM_Fwd"
+  },
+  {
+   "name": "r_essm_aft_close",
+   "set": "detail",
+   "bearing": 216.9,
+   "distance": 24,
+   "pitch": -8,
+   "at": "Socket_ESSM_Aft"
+  },
+  {
+   "name": "p_bow_port_number",
+   "set": "detail",
+   "bearing": 284.0,
+   "distance": 55,
+   "pitch": -6,
+   "offset": [
+    100,
+    14,
+    0
+   ]
+  },
+  {
+   "name": "p2_deck_number",
+   "set": "detail",
+   "bearing": 180.0,
+   "distance": 70,
+   "pitch": -40,
+   "offset": [
+    110,
+    20,
+    0
+   ]
+  }
+ ]
+}

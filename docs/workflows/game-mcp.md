@@ -59,6 +59,7 @@ can be started and stopped any number of times within one session.
 | `game_wait` | Let the game run N s and get avg/p50/p95/p99/max/1% low frame times. |
 | `game_time_scale` | 0.05-4. |
 | `game_key` | Press a key (`M`, `F1`, with shift/ctrl/alt). |
+| `game_ship_review` | Standard ship review in one call ([ship-review.md](ship-review.md)): `ship` (class, model path or name), `tag`, `sets`, `only`, `speed_kn`. Returns the shot list and the contact sheets. |
 
 ## A round with it
 

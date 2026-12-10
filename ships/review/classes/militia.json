@@ -1,0 +1,155 @@
+{
+ "model": "res://assets/ships/militia/militia.gltf",
+ "name": "Qiong San Sha Yu 00310 (maritime militia)",
+ "length": 57,
+ "beam": 9,
+ "draft": 3.6,
+ "sandboxFlag": "--militia",
+ "class": "militia",
+ "shots": [
+  {
+   "name": "a_ref1_portbow",
+   "set": "ref",
+   "bearing": 238.8,
+   "distance": 75,
+   "pitch": -6,
+   "offset": [
+    0,
+    7,
+    0
+   ],
+   "ref": "res://docs/reference/maritime_militia/ref1_qiongsanshayu00310_stbd.jpg"
+  },
+  {
+   "name": "b_stbd_quarter",
+   "set": "detail",
+   "bearing": 53.1,
+   "distance": 75,
+   "pitch": -12,
+   "offset": [
+    0,
+    5,
+    0
+   ]
+  },
+  {
+   "name": "c_port_quarter_high",
+   "set": "detail",
+   "bearing": 311.3,
+   "distance": 80,
+   "pitch": -28,
+   "offset": [
+    0,
+    5,
+    0
+   ]
+  },
+  {
+   "name": "d_ahead",
+   "set": "detail",
+   "bearing": 0.0,
+   "distance": 70,
+   "pitch": -10,
+   "offset": [
+    0,
+    6,
+    0
+   ]
+  },
+  {
+   "name": "e_astern",
+   "set": "detail",
+   "bearing": 180.0,
+   "distance": 70,
+   "pitch": -14,
+   "offset": [
+    0,
+    6,
+    0
+   ]
+  },
+  {
+   "name": "j_bridge_mast",
+   "set": "detail",
+   "bearing": 225.0,
+   "distance": 24,
+   "pitch": -14,
+   "offset": [
+    -4,
+    11,
+    0
+   ]
+  },
+  {
+   "name": "k_funnels",
+   "set": "detail",
+   "bearing": 45.0,
+   "distance": 18,
+   "pitch": -22,
+   "offset": [
+    -16,
+    9,
+    0
+   ]
+  },
+  {
+   "name": "l0_welldeck",
+   "set": "detail",
+   "bearing": 243.4,
+   "distance": 20,
+   "pitch": -32,
+   "offset": [
+    5,
+    2,
+    0
+   ]
+  },
+  {
+   "name": "l1_welldeck_open",
+   "set": "detail",
+   "bearing": 243.4,
+   "distance": 22,
+   "pitch": -32,
+   "offset": [
+    5,
+    2,
+    0
+   ],
+   "deploy": {
+    "Hatch_1": 1,
+    "Hatch_2": 1,
+    "Crane": 1
+   },
+   "mounts": {
+    "Crane": [
+     0.75,
+     0.6
+    ]
+   }
+  },
+  {
+   "name": "p_bow_letters",
+   "set": "detail",
+   "bearing": 255.3,
+   "distance": 16,
+   "pitch": -6,
+   "offset": [
+    19,
+    3,
+    0
+   ]
+  },
+  {
+   "name": "q_bow_letters_stbd",
+   "set": "detail",
+   "bearing": 104.7,
+   "distance": 16,
+   "pitch": -6,
+   "offset": [
+    19,
+    3,
+    0
+   ]
+  }
+ ]
+}
