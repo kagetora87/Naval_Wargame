@@ -637,7 +637,7 @@ public partial class ShipPartDamage : Node
         }
     }
 
-    /// <summary>Bends the barrels of a jammed mount 5-15 deg at their root: nodes under X_Elev named *Barrel*, or, when the
+    /// <summary>Kinks the barrels of a jammed mount 5-15 deg part way out (nodes: at their root): nodes under X_Elev named *Barrel*, or, when the
     /// barrel is part of the elevating mesh, its long thin island that reaches the muzzle.</summary>
     private void BendBarrels(Node3D mount, PartDamageSettings s)
     {
@@ -659,7 +659,7 @@ public partial class ShipPartDamage : Node
                 Vector3 mz = mi.GlobalTransform.AffineInverse() * muzzle.GlobalPosition;
                 // all barrels of one mount bend together (a Gatling cluster is clamped as one), about their common root
                 var isl = new HashSet<int>();
-                Vector3 rootSum = Vector3.Zero, dirAll = Vector3.Zero;
+                Vector3 rootSum = Vector3.Zero, dirAll = Vector3.Zero; float lenSum = 0f;
                 for (int i = 0; i < sp.IslandCount; i++)
                 {
                     var b = sp.IslandBox[i];
@@ -668,15 +668,22 @@ public partial class ShipPartDamage : Node
                     if (len < 1f || len < 3f * Mathf.Max(sz.X, Mathf.Max(sz.Y, sz.Z)) || b.Grow(0.6f).HasPoint(mz) == false) continue;
                     Vector3 lo = b.GetCenter(), hi = b.GetCenter(); lo[ax] = b.Position[ax]; hi[ax] = b.End[ax];
                     Vector3 root = lo.DistanceTo(mz) > hi.DistanceTo(mz) ? lo : hi;
-                    isl.Add(i); rootSum += root;
-                    Vector3 d = Vector3.Zero; d[ax] = 1f; dirAll += d;
+                    isl.Add(i); rootSum += root; lenSum += len;
+                    Vector3 d = Vector3.Zero; d[ax] = 1f; if (d.Dot(mz - root) < 0) d = -d; dirAll += d;
                 }
                 if (isl.Count == 0) continue;
-                Vector3 at = rootSum / isl.Count;
-                var axis = dirAll.Normalized().Cross(new Vector3(_rng.RandfRange(-1f, 1f), _rng.RandfRange(-1f, 0.3f), _rng.RandfRange(-1f, 1f)));
+                // kinked part way out, not swung at the root (that reads as aim, not damage): the outer part goes off line
+                Vector3 bd = dirAll.Normalized();
+                Vector3 at = rootSum / isl.Count + bd * (lenSum / isl.Count) * _rng.RandfRange(0.3f, 0.5f);
+                var axis = bd.Cross(new Vector3(_rng.RandfRange(-1f, 1f), _rng.RandfRange(-1f, 0.3f), _rng.RandfRange(-1f, 1f)));
                 if (axis.LengthSquared() < 1e-4f) continue;
                 var r = new Basis(axis.Normalized(), Mathf.DegToRad(_rng.RandfRange(s.BarrelBendMin, s.BarrelBendMax)));
-                sp.Deform(isl, (i, p) => (at + r * (p - at), r));
+                int mv = sp.Kink(isl, at, bd, axis.Normalized(), r.GetRotationQuaternion().GetAngle(), Mathf.Max(0.15f, lenSum / isl.Count * 0.15f));
+                if (OS.GetEnvironment("PARTDMG_DEBUG") == "1")
+                {
+                    var sizes = new List<string>(); foreach (int i in isl) sizes.Add(sp.IslandBox[i].Size.ToString("0.00"));
+                    GD.Print($"PartDamage: barrels {mi.Name}: {isl.Count} islands [{string.Join(" ", sizes)}] about {at} by {Mathf.RadToDeg(r.GetRotationQuaternion().GetAngle()):0.0} deg, {mv} verts moved");
+                }
                 sp.Commit();
                 BarrelsBent += isl.Count;
             }

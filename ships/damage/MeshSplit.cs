@@ -382,6 +382,10 @@ public sealed class MeshSplit
     {
         var made = new List<(Vtx, Vtx, Vtx)>();
         int changed = 0;
+        // the plate's own edges (a crease, a corner, the end of the plating) stay put, so no seam opens there:
+        // the dish fades out over this width towards every edge not shared with a flat neighbour that dents too
+        float fade = Mathf.Max(frame * 0.6f, maxEdge);
+        List<(Vector3 a, Vector3 b)> pinned = null;
         float Depth(Vector3 p, Vector3 n, Vector3 t1, Vector3 t2)
         {
             float r = p.DistanceTo(blast) / radius;
@@ -389,7 +393,16 @@ public sealed class MeshSplit
             float fall = (1f - r) * (1f - r);
             float u = p.Dot(t1) * Mathf.Pi / frame, v = p.Dot(t2) * Mathf.Pi / frame;
             float pillow = Mathf.Abs(Mathf.Sin(u) * Mathf.Sin(v));
-            return depth * fall * (0.5f + 0.5f * pillow);
+            float edge = 1f;
+            if (pinned != null)
+                foreach (var (ea, eb) in pinned)
+                {
+                    Vector3 ab = eb - ea; float l2 = ab.LengthSquared();
+                    float tt = l2 > 1e-10f ? Mathf.Clamp((p - ea).Dot(ab) / l2, 0f, 1f) : 0f;
+                    float d = p.DistanceTo(ea + ab * tt) / fade;
+                    if (d < 1f) edge = Mathf.Min(edge, d * d * (3f - 2f * d));
+                }
+            return depth * fall * (0.5f + 0.5f * pillow) * edge;
         }
         Vtx Push(Vtx x, Vector3 n)
         {
@@ -405,6 +418,9 @@ public sealed class MeshSplit
             return x;
         }
         float OutsideBy(Vector3 p) { float d = p.DistanceTo(blast) - radius; return d > 0f ? d : 0f; }
+
+        // 1. which triangles dent: face the blast and come within reach
+        var dent = new List<(int t, Vector3 n)>();
         for (int t = 0; t < TriCount; t++)
         {
             if (!Alive[t]) continue;
@@ -413,10 +429,43 @@ public sealed class MeshSplit
             if (fn.LengthSquared() < 1e-8f) continue;
             fn = fn.Normalized();
             if (fn.Dot(blast - Cen[t]) <= 0f) continue;                   // faces away from the blast
-            // nearest point of the triangle's plane patch to the blast, roughly: its closest corner or centre
             float near = Mathf.Min(Cen[t].DistanceTo(blast), Mathf.Min(a.P.DistanceTo(blast), Mathf.Min(b.P.DistanceTo(blast), c.P.DistanceTo(blast))));
             float span = Mathf.Max(a.P.DistanceTo(b.P), Mathf.Max(b.P.DistanceTo(c.P), c.P.DistanceTo(a.P)));
             if (near - span > radius) continue;
+            dent.Add((t, fn));
+        }
+        // 2. edges shared by two denting triangles of one flat plate are free; every other edge is pinned
+        static (int, int, int) Q(Vector3 p) => ((int)MathF.Round(p.X * 500f), (int)MathF.Round(p.Y * 500f), (int)MathF.Round(p.Z * 500f));
+        var edges = new Dictionary<((int, int, int), (int, int, int)), (int count, Vector3 n, bool bent)>();
+        foreach (var (t, fn) in dent)
+        {
+            var (a, b, c) = Tri(t);
+            foreach (var (u, w) in new[] { (a.P, b.P), (b.P, c.P), (c.P, a.P) })
+            {
+                var ka = Q(u); var kb = Q(w);
+                var key = ka.CompareTo(kb) < 0 ? (ka, kb) : (kb, ka);
+                if (edges.TryGetValue(key, out var e)) edges[key] = (e.count + 1, e.n, e.bent || e.n.Dot(fn) < 0.98f);
+                else edges[key] = (1, fn, false);
+            }
+        }
+        var pinnedAll = new Dictionary<int, List<(Vector3, Vector3)>>();
+        foreach (var (t, fn) in dent)
+        {
+            var (a, b, c) = Tri(t);
+            List<(Vector3, Vector3)> mine = null;
+            foreach (var (u, w) in new[] { (a.P, b.P), (b.P, c.P), (c.P, a.P) })
+            {
+                var ka = Q(u); var kb = Q(w);
+                var e = edges[ka.CompareTo(kb) < 0 ? (ka, kb) : (kb, ka)];
+                if (e.count == 2 && !e.bent) continue;
+                (mine ??= new()).Add((u, w));
+            }
+            if (mine != null) pinnedAll[t] = mine;
+        }
+        // 3. split finely inside the dent and push in
+        foreach (var (t, fn) in dent)
+        {
+            var (a, b, c) = Tri(t);
             int sIdx = _triSurf[t];
             made.Clear();
             Subdivide(a, b, c, OutsideBy, maxEdge, made, 0, 9);   // fine only inside the dent, coarse clear of it
@@ -424,6 +473,7 @@ public sealed class MeshSplit
             foreach (var (p, q, r) in made)
                 if (p.P.DistanceTo(blast) < radius || q.P.DistanceTo(blast) < radius || r.P.DistanceTo(blast) < radius) { any = true; break; }
             if (!any) continue;
+            pinnedAll.TryGetValue(t, out pinned);
             Alive[t] = false; Dirty = true; changed++;
             foreach (var (p, q, r) in made)
             {
@@ -431,6 +481,75 @@ public sealed class MeshSplit
                 var pp = Push(p, fn); DentDeepest = Mathf.Max(DentDeepest, pp.P.DistanceTo(p.P));
                 _extraTris.Add((sIdx, pp, Push(q, fn), Push(r, fn)));
             }
+        }
+        return changed;
+    }
+
+    /// <summary>Bends whole islands (barrels) in a short curve: points before <paramref name="at"/> along <paramref name="dir"/>
+    /// stay, points past at + band turn by the full angle about <paramref name="axis"/>, in between the angle grows smoothly.
+    /// Triangles crossing the bend are split finely so it curves instead of hinging. Returns triangles changed.</summary>
+    public int Kink(HashSet<int> islands, Vector3 at, Vector3 dir, Vector3 axis, float angle, float band)
+    {
+        var made = new List<(Vtx, Vtx, Vtx)>();
+        float S(Vector3 p) => (p - at).Dot(dir);
+        // the bent centre line: arc over the band, straight past it
+        Vtx Move(Vtx x)
+        {
+            float sv = S(x.P);
+            if (sv <= 0f) return x;
+            float f = Mathf.Min(sv / band, 1f);
+            var r = new Basis(axis, angle * f);
+            // pivot so the bend is a curve: rotate about the point on the axis line at the start of this slice
+            Vector3 pivot = at + dir * Mathf.Min(sv, band) * 0.5f;
+            x.P = pivot + r * (x.P - pivot);
+            x.N = (r * x.N).Normalized();
+            x.T = new Plane((r * x.T.Normal).Normalized(), x.T.D);
+            return x;
+        }
+        int changed = 0;
+        for (int t = 0; t < TriCount; t++)
+        {
+            if (!Alive[t] || !islands.Contains(Island[t])) continue;
+            var (a, b, c) = Tri(t);
+            float sa = S(a.P), sb = S(b.P), sc = S(c.P);
+            if (sa <= 0f && sb <= 0f && sc <= 0f) continue;
+            made.Clear();
+            bool cross = Mathf.Min(sa, Mathf.Min(sb, sc)) < band && Mathf.Max(sa, Mathf.Max(sb, sc)) > 0f;
+            if (!cross) made.Add((a, b, c));
+            else
+            {
+                // slice across the bend at a few even steps (long thin barrel sides get rings only where they bend)
+                var polys = new List<List<Vtx>> { new() { a, b, c } };
+                const int steps = 5;
+                for (int k = 0; k <= steps; k++)
+                {
+                    float cut = band * k / steps;
+                    var next = new List<List<Vtx>>();
+                    foreach (var poly in polys)
+                    {
+                        var lo = new List<Vtx>(); var hi = new List<Vtx>();
+                        for (int i = 0; i < poly.Count; i++)
+                        {
+                            var u = poly[i]; var w = poly[(i + 1) % poly.Count];
+                            float su = S(u.P) - cut, sw = S(w.P) - cut;
+                            if (su <= 0f) lo.Add(u); else hi.Add(u);
+                            if ((su < 0f && sw > 0f) || (su > 0f && sw < 0f))
+                            {
+                                var m = Vtx.Lerp(u, w, su / (su - sw));
+                                lo.Add(m); hi.Add(m);
+                            }
+                        }
+                        if (lo.Count >= 3) next.Add(lo);
+                        if (hi.Count >= 3) next.Add(hi);
+                    }
+                    polys = next;
+                }
+                foreach (var poly in polys)
+                    for (int i = 1; i + 1 < poly.Count; i++) made.Add((poly[0], poly[i], poly[i + 1]));
+            }
+            Alive[t] = false; Dirty = true; changed++;
+            int sIdx = _triSurf[t];
+            foreach (var (p, q, r) in made) _extraTris.Add((sIdx, Move(p), Move(q), Move(r)));
         }
         return changed;
     }

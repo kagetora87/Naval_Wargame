@@ -150,10 +150,12 @@ public static class PartDamageSelfTest
         if (gunElev != null)
         {
             var gb = Box(gunElev, vis);
+            var gbOwn0 = Box(gunElev, gunElev);
             var pdg = ShipPartDamage.Apply(ship, root, vis.ToGlobal(gb.GetCenter() + new Vector3(gb.Size.X * 0.5f + 3f, 1f, 0)), 0.3f);
             if (pdg != null)
             {
                 GD.Print($"    gun blast at {gunElev.Name}: {pdg.LastLog}");
+                if (GodotObject.IsInstanceValid(gunElev)) GD.Print($"    gun {gunElev.Name} own box before {gbOwn0} after {Box(gunElev, gunElev)}; meshes: {string.Join(", ", System.Linq.Enumerable.Select(Meshes(gunElev), x => x.Name + (x == gunElev ? "*" : "")))}");
                 if (pdg.BarrelsBent == 0) GD.Print($"    NOTE {cls}: no barrel bent at {gunElev.Name}");
             }
         }
