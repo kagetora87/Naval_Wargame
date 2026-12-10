@@ -848,14 +848,22 @@ public partial class ShipPartDamage : Node
         foreach (var (m, _) in targets) m.Busy = false;
         if (task.IsFaulted) { GD.PrintErr($"PartDamage: mast cut failed: {task.Exception}"); if (IsInstanceValid(pivot)) pivot.QueueFree(); yield break; }
         if (!IsInstanceValid(pivot)) yield break;
-        // the falling part appears and the stump is cut in the same frame
-        var asw = System.Diagnostics.Stopwatch.StartNew();
-        int nParts = 0;
+        // build the Godot meshes one per frame (unseen), then show the falling part and cut the stump in one frame
+        var made = new List<(Cut cut, ArrayMesh gone, ArrayMesh stump)>();
         foreach (var cut in cuts)
         {
             if (!IsInstanceValid(cut.M.Mi)) continue;
-            if (cut.Gone != null) { pivot.AddChild(PartDebris.MakeVisual(cut.Gone.Make(), cut.M.Mi)); nParts++; }
-            if (cut.Stump != null) cut.M.Split.ApplyCommit(cut.Stump);
+            made.Add((cut, cut.Gone?.Make(), cut.Stump?.Make()));
+            yield return false;
+        }
+        if (!IsInstanceValid(pivot)) yield break;
+        var asw = System.Diagnostics.Stopwatch.StartNew();
+        int nParts = 0;
+        foreach (var (cut, gone, stump) in made)
+        {
+            if (!IsInstanceValid(cut.M.Mi)) continue;
+            if (gone != null) { pivot.AddChild(PartDebris.MakeVisual(gone, cut.M.Mi)); nParts++; }
+            if (stump != null) cut.M.Split.ApplyMesh(stump);
             GD.Print($"PartDamage:   topple part {cut.M.Mi.Name} ({cut.Tris} tris, {cut.M.Kind}) cut {cut.Ms:0.0} ms (worker)");
         }
         double applyMs = asw.Elapsed.TotalMilliseconds;

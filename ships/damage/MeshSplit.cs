@@ -425,11 +425,13 @@ public sealed class MeshSplit
     }
 
     /// <summary>Main thread: the mesh the ship shows now, from <see cref="PrepareCommit"/>.</summary>
-    public void ApplyCommit(Soup.Built b)
+    public void ApplyCommit(Soup.Built b) => ApplyMesh(b.Make());
+
+    /// <summary>Main thread: show an already made mesh, keeping the instance's override materials.</summary>
+    public void ApplyMesh(ArrayMesh mesh)
     {
         var overrides = new List<Material>();
         for (int s = 0; s < Mi.GetSurfaceOverrideMaterialCount(); s++) overrides.Add(Mi.GetSurfaceOverrideMaterial(s));
-        var mesh = b.Make();
         Mi.Mesh = mesh;
         for (int s = 0; s < overrides.Count && s < mesh.GetSurfaceCount(); s++)
             if (overrides[s] != null) Mi.SetSurfaceOverrideMaterial(s, overrides[s]);
