@@ -4,3 +4,29 @@
 
 [resource]
 script = ExtResource("1_7nv8k")
+DisplayName = "PESTO · Fleet Readiness & CASREPs"
+Enabled = true
+C1Threshold = 0.85
+C2Threshold = 0.7
+C3Threshold = 0.5
+GeneratePreExistingCasreps = true
+ShipCasrepChance = 0.65
+BlueBaselineReadiness = 0.84
+RedBaselineReadiness = 0.8
+MinDcEfficiency = 0.45
+MaxDcEfficiency = 1.15
+MinAwCadence = 0.55
+MaxSuwGunSpread = 1.65
+MinUswPerformance = 0.6
+MinEwPerformance = 0.6
+MinMobNHandling = 0.72
+RepairTimeScale = 60.0
+PriorityRepairBonus = 1.5
+UnrepPartsDeliverySec = 10.0
+SparesRestorePerMin = 0.25
+PortPersonnelRestorePerMin = 0.2
+EnableUnderwayFailures = true
+UnderwayFailureBaseRatePerHour = 0.015
+UnderwayFailureCooldownSec = 600.0
+EnableTrainingEvolution = true
+TrainingGainPerSortie = 0.03

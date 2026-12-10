@@ -199,5 +199,6 @@ for vv in (0.03, 0.62, 1.22):                          # ring rows
 bolts(hgt, alb, rp, 2.8, rust=0.12)
 save("mrivetcyl_albedo", alb); save("mrivetcyl_normal", normal_from_height(hgt, 1.6), srgb=False)
 save("mrivetcyl_orm", orm(np.clip(0.55 + (blot - 0.5) * 0.1 + st * 0.8, 0, 1)), srgb=False)
-paint_set("mbrass", (124, 96, 52), N=128, tile=0.5, rough0=0.48, metal=1.0, streak=0.0, wear=0.15)   # CIWS belt rounds (last: keeps the rng order of the sets above)
+paint_set("mbrass", (124, 96, 52), N=128, tile=0.5, rough0=0.48, metal=1.0, streak=0.0, wear=0.15)   # CIWS belt rounds
+paint_set("msafety", (150, 35, 28), N=128, tile=0.5, rough0=0.50, streak=0.1, wear=0.25)   # SVTT safety handles (last: keeps prior rng order)
 print("DONE textures", OUT)

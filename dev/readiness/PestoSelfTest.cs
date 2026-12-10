@@ -8,6 +8,7 @@ using NavalWargame.Ui.Readiness;
 using NavalWargame.Ui.Tactical;
 using NavalWargame.Ui.Theater;
 using NavalWargame.Weapons.Damage.Rules;
+using NavalWargame.World.Campaign;
 using NavalWargame.World.Scenarios;
 
 namespace NavalWargame.Dev.Readiness;
@@ -164,6 +165,39 @@ public static class PestoSelfTest
                 PestoEvents.NoticeRaised -= onNotice;
             }
 
+            // ---- Phase 3: Underway Failures, Evolving T, Readiness History, Forecast & CampaignState Persistence ----
+            GD.Print("--- A3: Phase 3 Underway Wear, Training Evolution, History, Forecast & Campaign Persistence ---");
+            var p3State = new PestoState { HullNumber = "DDG-05", ShipName = "USS PHASE3 (DDG-05)", BaselineMaterial01 = 0.78f, CosalAvailability01 = 0.85f };
+            p3State.ConfigureApplicability(PestoShipArchetype.MajorSurfaceCombatant);
+            p3State.Evaluate(activeRules);
+            p3State.RecordHistoryEvent("Deployment baseline", force: true);
+
+            // Underway failure under high tempo
+            var wearRng = new RandomNumberGenerator { Seed = 12345UL };
+            var newWear = p3State.TriggerUnderwayFailureCheck(stressHours: 200f, ship: null, rules: activeRules, rng: wearRng);
+            Check(newWear != null && newWear.Origin.Contains("Underway") && p3State.History.Count >= 2,
+                $"Underway high-tempo failure triggered '{newWear?.Title}' and logged Readiness History ({p3State.History.Count} pts)");
+
+            // Readiness Forecast
+            var fc = p3State.ComputeForecast(activeRules);
+            Check(fc.AfterPortAvailability <= fc.CurrentRating && !string.IsNullOrEmpty(fc.Summary),
+                $"Readiness Forecast computed: Current={fc.CurrentRating.Code()} -> Active={fc.AfterActiveRepairs.Code()} -> Parts={fc.AfterPartsAndRepairs.Code()} -> Port={fc.AfterPortAvailability.Code()}");
+
+            // Evolving Training (T) + inter-sortie progression
+            p3State.Areas[MissionArea.Aw].TrainingProficiency01 = 0.78f;
+            float awTrainBefore = p3State.Areas[MissionArea.Aw].TrainingProficiency01;
+            p3State.AdvanceCampaignSortie(elapsedHours: 24f, atFriendlyPort: true, combatSortie: true, rules: activeRules);
+            Check(p3State.Areas[MissionArea.Aw].TrainingProficiency01 > awTrainBefore && p3State.DeploymentDay >= 1.99f,
+                $"Campaign training evolved: AW Training {awTrainBefore * 100f:0.0}% -> {p3State.Areas[MissionArea.Aw].TrainingProficiency01 * 100f:0.0}% (Day {p3State.DeploymentDay:0.#})");
+
+            // CampaignState JSON round-trip with PestoSnapshot
+            var camp = new CampaignState { Seed = 11, CampaignClockHours = 48.0 };
+            camp.Units.Add(new CampaignState.UnitSnapshot { Name = "DDG-05", Side = 0, Pesto = CampaignState.PestoSnapshot.From(p3State) });
+            string json = camp.ToJson();
+            var roundTripped = CampaignState.FromJson(json);
+            Check(roundTripped.Units.Count == 1 && roundTripped.Units[0].Pesto != null && roundTripped.Units[0].Pesto.History.Count == p3State.History.Count,
+                $"CampaignState JSON round-trip preserved PestoSnapshot (Day={roundTripped.Units[0].Pesto?.DeploymentDay:0.#}, History={roundTripped.Units[0].Pesto?.History.Count} pts)");
+
             // ---- Part B: Live Blue + Red Ships, UI Windows, and Real Scenario Lifecycle Reset ----
             GD.Print("--- B: Live Ships, PESTO UI & Scenario Lifecycle ---");
             var host = new Node { Name = "PestoTestHost" };
@@ -197,7 +231,7 @@ public static class PestoSelfTest
 
             console.SetShip(blueShip);
             shipWin.OpenForShip(blueShip, ShipReadinessWindow.TabOverview);
-            for (int t = 0; t <= ShipReadinessWindow.TabOrdnance; t++)
+            for (int t = 0; t <= ShipReadinessWindow.TabHistory; t++)
                 shipWin.SelectTab(t);
             fleetWin.Open();
             casrepWin.Open(blueShip);

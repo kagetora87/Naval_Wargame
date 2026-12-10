@@ -84,6 +84,25 @@ public sealed class MissionAreaReadiness
     public string CertificationStatus = "CERTIFIED";
 }
 
+/// <summary>One recorded point on a ship's deployment readiness history timeline.</summary>
+public sealed class ReadinessHistoryPoint
+{
+    public float Day = 1f;
+    public ReadinessRating Rating = ReadinessRating.C1;
+    public string Summary = "Deployment baseline";
+}
+
+/// <summary>Projected readiness outcomes across active repairs, parts deliveries, and port availability.</summary>
+public sealed class ReadinessForecast
+{
+    public ReadinessRating CurrentRating = ReadinessRating.C1;
+    public ReadinessRating AfterActiveRepairs = ReadinessRating.C1;
+    public float HoursToActiveRepairs;
+    public ReadinessRating AfterPartsAndRepairs = ReadinessRating.C1;
+    public ReadinessRating AfterPortAvailability = ReadinessRating.C1;
+    public string Summary = "";
+}
+
 public static class PestoLabels
 {
     public static readonly MissionArea[] AllAreas =

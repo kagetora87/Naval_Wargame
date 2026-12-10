@@ -24,6 +24,7 @@ public partial class ShipReadinessWindow : PanelContainer
     public const int TabSupply = 3;
     public const int TabTraining = 4;
     public const int TabOrdnance = 5;
+    public const int TabHistory = 6;
 
     public Ship TargetShip { get; private set; }
     public int ActiveTab { get; private set; } = TabOverview;
@@ -35,7 +36,7 @@ public partial class ShipReadinessWindow : PanelContainer
     private P.ShipSilhouetteControl _silhouette;
     private Label _shipNameLbl, _shipClassLbl, _shipDescLbl;
     private Label _overallRatingLbl, _overallDeltaLbl;
-    private readonly Button[] _tabButtons = new Button[6];
+    private readonly Button[] _tabButtons = new Button[7];
     private VBoxContainer _bodyHost;
     private Label _footerLeftLbl;
     private float _refreshTimer;
@@ -56,7 +57,7 @@ public partial class ShipReadinessWindow : PanelContainer
     public void OpenForShip(Ship ship, int initialTab = TabOverview)
     {
         TargetShip = ship;
-        ActiveTab = Mathf.Clamp(initialTab, TabOverview, TabOrdnance);
+        ActiveTab = Mathf.Clamp(initialTab, TabOverview, TabHistory);
         SelectedBreakdownArea = null;
         Visible = true;
         MoveToFront();
@@ -66,7 +67,7 @@ public partial class ShipReadinessWindow : PanelContainer
 
     public void SelectTab(int tabIndex)
     {
-        ActiveTab = Mathf.Clamp(tabIndex, TabOverview, TabOrdnance);
+        ActiveTab = Mathf.Clamp(tabIndex, TabOverview, TabHistory);
         Refresh();
     }
 
@@ -158,11 +159,11 @@ public partial class ShipReadinessWindow : PanelContainer
         heroPanel.AddChild(heroRow);
         root.AddChild(heroPanel);
 
-        // ---- Tab Strip (Overview + P E S T O with icons)
+        // ---- Tab Strip (Overview + P E S T O with icons + History/Forecast)
         var tabRow = new HBoxContainer();
         tabRow.AddThemeConstantOverride("separation", 4);
-        string[] tabLabels = { "OVERVIEW", "PERSONNEL", "EQUIPMENT", "SUPPLY", "TRAINING", "ORDNANCE" };
-        for (int i = 0; i < 6; i++)
+        string[] tabLabels = { "OVERVIEW", "PERSONNEL", "EQUIPMENT", "SUPPLY", "TRAINING", "ORDNANCE", "HISTORY" };
+        for (int i = 0; i < 7; i++)
         {
             int idx = i;
             var btn = new Button
@@ -174,9 +175,9 @@ public partial class ShipReadinessWindow : PanelContainer
             var h = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
             h.SetAnchorsPreset(LayoutPreset.FullRect);
             h.AddThemeConstantOverride("separation", 5);
-            if (idx > 0)
+            if (idx >= 1 && idx <= 5)
                 h.AddChild(new P.PestoIconControl((PestoPillar)(idx - 1), 13f, S.CommandCyan));
-            var lbl = S.MakeMonoLabel(tabLabels[idx], 11, S.TextPrimary, medium: true);
+            var lbl = S.MakeMonoLabel(tabLabels[idx], 10, S.TextPrimary, medium: true);
             lbl.MouseFilter = MouseFilterEnum.Ignore;
             h.AddChild(lbl);
             btn.AddChild(h);
@@ -203,6 +204,11 @@ public partial class ShipReadinessWindow : PanelContainer
         _footerLeftLbl = S.MakeMonoLabel("REPORT 1400Z / 0 READINESS LIMITATIONS / 0 OPEN CASREPS", 10, S.TextMuted);
         _footerLeftLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         foot.AddChild(_footerLeftLbl);
+        var histBtn = new Button { Text = "READINESS HISTORY ›", Flat = true, FocusMode = FocusModeEnum.None };
+        histBtn.AddThemeFontSizeOverride("font_size", 10);
+        histBtn.AddThemeColorOverride("font_color", S.CommandCyan);
+        histBtn.Pressed += () => SelectTab(TabHistory);
+        foot.AddChild(histBtn);
         root.AddChild(foot);
     }
 
@@ -283,6 +289,7 @@ public partial class ShipReadinessWindow : PanelContainer
             case TabSupply: BuildSupplyTab(state, rules); break;
             case TabTraining: BuildTrainingTab(state, rules); break;
             case TabOrdnance: BuildOrdnanceTab(state, rules); break;
+            case TabHistory: BuildHistoryAndForecastTab(state, rules); break;
         }
     }
 
@@ -633,6 +640,72 @@ public partial class ShipReadinessWindow : PanelContainer
 
         panel.AddChild(col);
         _bodyHost.AddChild(panel);
+    }
+
+    private void BuildHistoryAndForecastTab(PestoState state, PestoRules rules)
+    {
+        // 1. Readiness Forecast Panel
+        var fc = state.ComputeForecast(rules, TargetShip?.Damage?.State);
+        var fcPanel = new PanelContainer();
+        fcPanel.AddThemeStyleboxOverride("panel", P.CardBox(S.CommandCyan with { A = 0.65f }, S.PanelSurface, 12, 10));
+        var fcCol = new VBoxContainer();
+        fcCol.AddThemeConstantOverride("separation", 6);
+        fcCol.AddChild(S.MakeSectionHeader("READINESS FORECAST — PROJECTED RESTORATION HORIZONS", S.CommandCyan));
+
+        var horizons = new HBoxContainer();
+        horizons.AddThemeConstantOverride("separation", 8);
+        AddForecastCard(horizons, "CURRENT", fc.CurrentRating, "Live status");
+        AddForecastCard(horizons, "AFTER ACTIVE REPAIRS", fc.AfterActiveRepairs, fc.HoursToActiveRepairs > 0.05f ? $"~{fc.HoursToActiveRepairs:0.0}h underway" : "No active repairs");
+        AddForecastCard(horizons, "AFTER PARTS DELIVERY", fc.AfterPartsAndRepairs, "UNREP / Pier spares");
+        AddForecastCard(horizons, "AFTER PORT AVAILABILITY", fc.AfterPortAvailability, "Shipyard + P/S top-off");
+        fcCol.AddChild(horizons);
+
+        var sumLbl = S.MakeLabel(fc.Summary, 11, S.TextPrimary);
+        sumLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        fcCol.AddChild(sumLbl);
+        fcPanel.AddChild(fcCol);
+        _bodyHost.AddChild(fcPanel);
+
+        // 2. Stepped Deployment Readiness History Chart
+        var histPanel = new PanelContainer();
+        histPanel.AddThemeStyleboxOverride("panel", P.CardBox(S.PanelBorder, S.PanelSurface, 12, 10));
+        var hCol = new VBoxContainer();
+        hCol.AddThemeConstantOverride("separation", 8);
+        hCol.AddChild(S.MakeSectionHeader($"{state.HullNumber} / DEPLOYMENT READINESS HISTORY (DAY {state.DeploymentDay:0.#})", S.CommandCyan));
+
+        var chart = new P.ReadinessHistoryChart { Points = new List<ReadinessHistoryPoint>(state.History) };
+        hCol.AddChild(chart);
+
+        for (int i = 0; i < state.History.Count; i++)
+        {
+            var pt = state.History[i];
+            var lrow = new HBoxContainer();
+            lrow.AddThemeConstantOverride("separation", 8);
+            lrow.AddChild(FixedMono($"[{i + 1}]", 28, P.ColorFor(pt.Rating)));
+            lrow.AddChild(FixedMono($"Day {pt.Day:0.#}", 56, S.TextMuted));
+            lrow.AddChild(FixedMono(pt.Rating.Code(), 34, P.ColorFor(pt.Rating)));
+            var desc = S.MakeLabel(pt.Summary, 11, S.TextPrimary);
+            desc.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            lrow.AddChild(desc);
+            hCol.AddChild(lrow);
+        }
+
+        histPanel.AddChild(hCol);
+        _bodyHost.AddChild(histPanel);
+    }
+
+    private static void AddForecastCard(HBoxContainer parent, string title, ReadinessRating rating, string sub)
+    {
+        var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        Color c = P.ColorFor(rating);
+        card.AddThemeStyleboxOverride("panel", P.CardBox(S.PanelBorder, S.PanelBgDeep, 8, 6));
+        var col = new VBoxContainer();
+        col.AddThemeConstantOverride("separation", 2);
+        col.AddChild(S.MakeMonoLabel(title, 9, S.TextMuted));
+        col.AddChild(S.MakeHeading(rating.Code(), 20, c, bold: true));
+        col.AddChild(S.MakeMonoLabel(sub, 9, S.TextMuted));
+        card.AddChild(col);
+        parent.AddChild(card);
     }
 
     private static Label FixedMono(string text, float minW, Color color)

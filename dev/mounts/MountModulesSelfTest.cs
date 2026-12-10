@@ -12,7 +12,7 @@ namespace NavalWargame.Dev.Mounts;
 /// </summary>
 public static class MountModulesSelfTest
 {
-    private static readonly string[] Kinds = { "ram", "essm", "mk38", "ciws" };
+    private static readonly string[] Kinds = { "ram", "essm", "mk38", "ciws", "svtt" };
 
     public static void Run(SceneTree tree)
     {
@@ -30,9 +30,19 @@ public static class MountModulesSelfTest
             Check(scene != null, $"{k}: module glTF loads");
             if (scene == null) continue;
             Check(scene.FindChild("MOUNT_Train", true, false) is Node3D, $"{k}: MOUNT_Train");
-            Check(scene.FindChild("MOUNT_Elev", true, false) is Node3D, $"{k}: MOUNT_Elev");
-            Check(scene.FindChild("MOUNT_Muzzle_01", true, false) is Node3D, $"{k}: MOUNT_Muzzle_01");
-            Check(scene.FindChild("MOUNT_ElevLod_Far", true, false) is MeshInstance3D, $"{k}: far LOD on the elevating group");
+            if (k == "svtt")
+            {
+                Check(scene.FindChild("MOUNT_Elev", true, false) == null, "svtt: fixed elevation");
+                Check(scene.FindChild("MOUNT_Muzzle_1", true, false) is Node3D, "svtt: MOUNT_Muzzle_1");
+                Check(scene.FindChild("MOUNT_TrainLod_Far", true, false) is MeshInstance3D, "svtt: far LOD on the training group");
+            }
+            else
+            {
+                Check(scene.FindChild("MOUNT_Elev", true, false) is Node3D, $"{k}: MOUNT_Elev");
+                Check(scene.FindChild("MOUNT_Muzzle_01", true, false) is Node3D, $"{k}: MOUNT_Muzzle_01");
+                Check(scene.FindChild("MOUNT_ElevLod_Far", true, false) is MeshInstance3D, $"{k}: far LOD on the elevating group");
+            }
+            Check(scene.FindChild("MOUNT_BaseLod_Far", true, false) is MeshInstance3D, $"{k}: far LOD on the fixed base");
             Check(MountModules.KindDefaults(k) != null, $"{k}: default limits file");
             if (k == "ciws")
             {
@@ -52,7 +62,7 @@ public static class MountModulesSelfTest
         }
         ddg?.Free();
 
-        // stand-in ship model with three sockets, one turned to stow facing starboard
+        // stand-in ship model with four sockets, one turned to stow facing starboard
         var ship = new Node3D { Name = "TestShip" };
         tree.Root.AddChild(ship);
         var model = new Node3D { Name = "Model" };
@@ -67,8 +77,27 @@ public static class MountModulesSelfTest
         Socket("RAM_Fwd", "ram", new Vector3(0, 10, -20), 0);
         Socket("ESSM_Aft", "essm", new Vector3(0, 10, 20), 180);
         Socket("Mk38_S", "mk38", new Vector3(5, 8, 0), 90);
+        Socket("Torpedo_Test", "svtt", new Vector3(-5, 8, 0), 0);
+        const string navRadarPath = "res://assets/radars/navradar/navradar.gltf";
+        var navRadar = ResourceLoader.Exists(navRadarPath) && GD.Load<PackedScene>(navRadarPath) is PackedScene navScene
+            ? navScene.Instantiate<Node3D>() : null;
+        if (navRadar != null) model.AddChild(navRadar);
         var rig = new ModelRig { Name = "ModelRig", Model = model, MountsDir = "" };
         ship.AddChild(rig);
+
+        var navRot = model.FindChild("NavRadar_Rot", true, false) as Node3D;
+        var navBase = model.FindChild("NavRadar_Base", true, false) as Node3D;
+        Check(navRadar != null, "navigation radar glTF loads");
+        Check(navRot != null && navBase != null, "navigation radar rotating and fixed nodes found");
+        if (navRot != null && navBase != null)
+        {
+            float navStart = navRot.Rotation.Y;
+            rig._Process(0.5);
+            float expected = -24f / 60f * Mathf.Tau * 0.5f;
+            Check(Mathf.Abs(navRot.Rotation.Y - navStart - expected) < 0.0001f,
+                $"navigation radar advances at 24 RPM (delta {navRot.Rotation.Y - navStart})");
+            Check(navBase.Basis.IsEqualApprox(Basis.Identity), "navigation radar base remains stationary");
+        }
 
         Check(rig.Mounts.ContainsKey("RAM_Fwd") && rig.Mounts["RAM_Fwd"].Train != null && rig.Mounts["RAM_Fwd"].Elev != null, "RAM_Fwd train and elevation found under its socket");
         Check(rig.Mounts.ContainsKey("ESSM_Aft") && rig.Mounts.ContainsKey("Mk38_S"), "ESSM_Aft and Mk38_S found");
@@ -76,6 +105,11 @@ public static class MountModulesSelfTest
         Check(rig.Mounts.TryGetValue("RAM_Fwd", out var ram) && ram.L.ElevMin == -25f && ram.L.ElevMax == 80f, "RAM_Fwd limits from the kind default file");
         Check(model.FindChild("RAM_Fwd_Muzzle_21", true, false) is Node3D, "RAM_Fwd has 21 renamed muzzles");
         Check(model.FindChild("ESSM_Aft_Muzzle_08", true, false) is Node3D, "ESSM_Aft has 8 renamed muzzles");
+        Check(rig.Mounts.TryGetValue("Torpedo_Test", out var torpedo) && torpedo.Train != null && torpedo.Elev == null,
+            "SVTT train found with fixed elevation under its socket");
+        Check(torpedo != null && torpedo.L.TrainMin == -90f && torpedo.L.TrainMax == 90f && torpedo.L.TrainSpeed == 20f,
+            "SVTT limits and slew rate from the kind default file");
+        Check(model.FindChild("Torpedo_Test_Muzzle_3", true, false) is Node3D, "SVTT has three renamed muzzles");
         Check(model.FindChild("MOUNT_Train", true, false) == null, "no MOUNT token left after renaming");
 
         // train 0.25 = 90 deg clockwise from above: the RAM muzzle (stowed toward -Z) points to +X (starboard)
@@ -83,6 +117,13 @@ public static class MountModulesSelfTest
         var mz = model.FindChild("RAM_Fwd_Muzzle_01", true, false) as Node3D;
         Vector3 fwd = mz != null ? -mz.GlobalTransform.Basis.Z : Vector3.Zero;
         Check(fwd.X > 0.95f, $"RAM_Fwd at train 0.25 points to starboard (muzzle forward {fwd})");
+        rig.SetMount("Torpedo_Test", 0.25f, 0f, instant: true);
+        var tm = model.FindChild("Torpedo_Test_Muzzle_1", true, false) as Node3D;
+        Vector3 tf = tm != null ? -tm.GlobalTransform.Basis.Z : Vector3.Zero;
+        Check(tf.X > 0.95f, $"SVTT train +90 deg points to starboard (muzzle forward {tf})");
+        rig.SetMount("Torpedo_Test", -0.25f, 0f, instant: true);
+        tf = tm != null ? -tm.GlobalTransform.Basis.Z : Vector3.Zero;
+        Check(tf.X < -0.95f, $"SVTT train -90 deg points to port (muzzle forward {tf})");
         // Mk38_S socket is turned 90: its stowed muzzle already points to starboard
         rig.SetMount("Mk38_S", 0f, 0f, instant: true);
         var gm = model.FindChild("Mk38_S_Muzzle_01", true, false) as Node3D;

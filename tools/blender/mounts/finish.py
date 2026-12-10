@@ -41,6 +41,7 @@ MATS = {
     "M_Radome": ("mradome", "mradome", "box", 2.4, False),
     "M_Flir": ("mflir", "mflir", "box", 1.0, False),
     "M_Brass": ("mbrass", None, "box", 0.5, False),
+    "M_SafetyRed": ("msafety", "msafety", "box", 0.5, False),
 }
 
 
@@ -114,7 +115,8 @@ for mname, spec in MATS.items():
     build_material(mname, spec)
 
 # ------------------------------------------------------------------ UV1: world box projection, explicit UVs kept
-meshes = [o for o in bpy.data.objects if o.type == 'MESH']
+meshes = [o for o in bpy.data.objects if o.type == 'MESH' and not o.name.endswith("_Far")]
+custom_fars = [o for o in bpy.data.objects if o.type == 'MESH' and o.name.endswith("_Far")]
 for ob in meshes:
     me = ob.data
     if "UVMap" not in me.uv_layers:
@@ -192,6 +194,16 @@ AO.filepath_raw = os.path.join(TEX, KIND + "_ao.png"); AO.file_format = 'PNG'; A
 bpy.data.objects.remove(ground, do_unlink=True)
 print("AO baked")
 
+for ob in custom_fars:
+    for name in ("UVMap", "UV2"):
+        if name not in ob.data.uv_layers:
+            ob.data.uv_layers.new(name=name)
+    for layer in ob.data.uv_layers:
+        for index, loop in enumerate(layer.data):
+            co = ob.data.vertices[ob.data.loops[index].vertex_index].co
+            loop.uv = (co.x * 0.25 + 0.5, co.y * 0.25 + 0.5)
+    ob.data.uv_layers.active = ob.data.uv_layers["UVMap"]
+
 # ------------------------------------------------------------------ far LODs: one decimated mesh per rig node (keeps train/elev)
 R = bpy.data.objects["MOUNT"]
 TR = bpy.data.objects.get("MOUNT_Train"); EL = bpy.data.objects.get("MOUNT_Elev")
@@ -215,6 +227,11 @@ for o in meshes:
     groups.setdefault(owner(o), []).append(o)
 total = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for g in groups.values() for o in g)
 for node, objs in groups.items():
+    tag = {R: "Base", TR: "Train", EL: "Elev"}[node]
+    custom = bpy.data.objects.get("MOUNT_%sLod_Far" % tag)
+    if custom is not None:
+        print("far custom", custom.name, sum(len(p.vertices) - 2 for p in custom.data.polygons))
+        continue
     copies = []
     for o in objs:
         c = o.copy(); c.data = o.data.copy(); c.parent = None
@@ -227,7 +244,6 @@ for node, objs in groups.items():
     if len(copies) > 1:
         bpy.ops.object.join()
     far = bpy.context.view_layer.objects.active
-    tag = {R: "Base", TR: "Train", EL: "Elev"}[node]
     far.name = far.data.name = "MOUNT_%sLod_Far" % tag
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     tris = sum(len(p.vertices) - 2 for p in far.data.polygons)

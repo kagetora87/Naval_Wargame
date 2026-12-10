@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Godot;
 using NavalWargame.Ships;
 using NavalWargame.Ships.Hulls;
+using NavalWargame.Ships.Readiness;
 using NavalWargame.Weapons;
 using NavalWargame.Weapons.Sm6;
 using NavalWargame.World.Theater;
@@ -82,6 +83,74 @@ public sealed class CampaignState
         public List<SectionSnapshot> HullSections = new();
         public List<string> DownSystems = new();
         public List<string> PermanentDownSystems = new();
+        public PestoSnapshot Pesto;
+    }
+
+    public sealed class PestoSnapshot
+    {
+        public float DeploymentDay = 1f;
+        public float PersonnelFit01 = 0.94f;
+        public float PersonnelFill01 = 0.96f;
+        public int CasualtiesSustained;
+        public float BaselineMaterial01 = 0.94f;
+        public float CosalAvailability01 = 0.92f;
+        public float EngineeringSpares01 = 0.92f;
+        public float ElectronicsSpares01 = 0.90f;
+        public float DcConsumables01 = 0.95f;
+        public Dictionary<string, float> Training = new();
+        public List<CasrepRecord> Casreps = new();
+        public List<ReadinessHistoryPoint> History = new();
+
+        public static PestoSnapshot From(PestoState st)
+        {
+            if (st == null) return null;
+            var snap = new PestoSnapshot
+            {
+                DeploymentDay = st.DeploymentDay,
+                PersonnelFit01 = st.PersonnelFit01,
+                PersonnelFill01 = st.PersonnelFill01,
+                CasualtiesSustained = st.CasualtiesSustained,
+                BaselineMaterial01 = st.BaselineMaterial01,
+                CosalAvailability01 = st.CosalAvailability01,
+                EngineeringSpares01 = st.EngineeringSpares01,
+                ElectronicsSpares01 = st.ElectronicsSpares01,
+                DcConsumables01 = st.DcConsumables01,
+            };
+            foreach (var kv in st.Areas)
+                if (kv.Value.Applicable)
+                    snap.Training[kv.Key.ToString()] = kv.Value.TrainingProficiency01;
+            foreach (var c in st.Casreps)
+                snap.Casreps.Add(c.Clone());
+            foreach (var h in st.History)
+                snap.History.Add(new ReadinessHistoryPoint { Day = h.Day, Rating = h.Rating, Summary = h.Summary });
+            return snap;
+        }
+
+        public void ApplyTo(PestoState st, Ship ship = null)
+        {
+            if (st == null) return;
+            st.DeploymentDay = DeploymentDay;
+            st.PersonnelFit01 = PersonnelFit01;
+            st.PersonnelFill01 = PersonnelFill01;
+            st.BilletOnboard = Mathf.RoundToInt(st.BilletAuthorized * PersonnelFill01);
+            st.CasualtiesSustained = CasualtiesSustained;
+            st.RepairLockerStaffing01 = Mathf.Clamp(PersonnelFit01 * 0.6f + PersonnelFill01 * 0.4f, 0.50f, 1.00f);
+            st.BaselineMaterial01 = BaselineMaterial01;
+            st.CosalAvailability01 = CosalAvailability01;
+            st.EngineeringSpares01 = EngineeringSpares01;
+            st.ElectronicsSpares01 = ElectronicsSpares01;
+            st.DcConsumables01 = DcConsumables01;
+            foreach (var kv in Training)
+                if (Enum.TryParse<MissionArea>(kv.Key, out var area) && st.Areas.TryGetValue(area, out var ar))
+                    ar.TrainingProficiency01 = Mathf.Clamp(kv.Value, 0.25f, 0.99f);
+            st.Casreps.Clear();
+            foreach (var c in Casreps)
+                st.Casreps.Add(c.Clone());
+            st.History.Clear();
+            foreach (var h in History)
+                st.History.Add(new ReadinessHistoryPoint { Day = h.Day, Rating = h.Rating, Summary = h.Summary });
+            st.RefreshFromShip(ship, PestoRules.Load());
+        }
     }
 
     /// <summary>Captures live theater sites and all active naval units from the scene tree.</summary>
@@ -187,6 +256,9 @@ public sealed class CampaignState
                     u.ShipyardRepairHoursRemaining = missingHp / rateHpPerHr;
                 }
             }
+
+            if (ship.Readiness != null)
+                u.Pesto = PestoSnapshot.From(ship.Readiness);
 
             state.Units.Add(u);
         }
@@ -295,6 +367,15 @@ public sealed class CampaignState
                     u.ShipyardRepairHoursRemaining = remainingMissing / rateHpPerHr;
                 }
             }
+
+            // Phase 3 PESTO inter-sortie progression (CASREP repairs, port P/S restoration, evolving Training T)
+            if (u.Pesto != null)
+            {
+                var tmp = new PestoState { HullNumber = u.Name, ShipName = u.Name, Side = u.Side };
+                u.Pesto.ApplyTo(tmp);
+                tmp.AdvanceCampaignSortie((float)hours, intactDock, combatSortie: !intactDock, PestoRules.Load());
+                u.Pesto = PestoSnapshot.From(tmp);
+            }
         }
     }
 
@@ -333,7 +414,10 @@ public sealed class CampaignState
             {
                 ship.Sunk = true;
                 ship.Visible = false;
-                restored++;
+                if (u.Pesto != null)
+                u.Pesto.ApplyTo(ship.EnsureReadiness(), ship);
+
+            restored++;
                 continue;
             }
 
@@ -395,6 +479,9 @@ public sealed class CampaignState
                 ship.DamageTrimDeg = hs.TrimDeg;
                 ship.SpeedFactor = hs.SpeedFactor;
             }
+            if (u.Pesto != null)
+                u.Pesto.ApplyTo(ship.EnsureReadiness(), ship);
+
             restored++;
         }
 

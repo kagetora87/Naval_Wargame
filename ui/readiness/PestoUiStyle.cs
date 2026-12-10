@@ -255,4 +255,93 @@ public static partial class PestoUiStyle
             DrawPolyline(poly, edge, 1.0f, true);
         }
     }
+
+    /// <summary>
+    /// Stepped C1–C4 deployment Readiness History timeline chart (Page 5 of PESTO visual spec):
+    /// subtle C1–C4 bands, crisp cyan stepped line, and numbered milestone markers.
+    /// </summary>
+    public partial class ReadinessHistoryChart : Control
+    {
+        public System.Collections.Generic.List<ReadinessHistoryPoint> Points = new();
+
+        public ReadinessHistoryChart()
+        {
+            CustomMinimumSize = new Vector2(460, 195);
+            MouseFilter = MouseFilterEnum.Ignore;
+        }
+
+        public override void _Draw()
+        {
+            float w = Size.X;
+            float h = Size.Y;
+            if (w < 80f || h < 80f) return;
+
+            float padL = 42f, padR = 18f, padT = 12f, padB = 26f;
+            float plotW = Mathf.Max(40f, w - padL - padR);
+            float plotH = Mathf.Max(40f, h - padT - padB);
+            float bandH = plotH / 4f;
+
+            ReadinessRating[] levels = { ReadinessRating.C1, ReadinessRating.C2, ReadinessRating.C3, ReadinessRating.C4 };
+            var font = ThemeDB.FallbackFont;
+
+            for (int i = 0; i < 4; i++)
+            {
+                float y0 = padT + i * bandH;
+                Color bc = ColorFor(levels[i]);
+                DrawRect(new Rect2(padL, y0, plotW, bandH), bc with { A = 0.08f }, true);
+                if (i > 0)
+                    DrawDashedLine(new Vector2(padL, y0), new Vector2(padL + plotW, y0), S.StructuralSteel with { A = 0.65f }, 1f, 5f);
+                DrawString(font, new Vector2(8f, y0 + bandH * 0.58f), levels[i].Code(), HorizontalAlignment.Left, -1, 11, bc);
+            }
+            DrawRect(new Rect2(padL, padT, plotW, plotH), S.PanelBorder, false, 1f);
+
+            if (Points == null || Points.Count == 0) return;
+
+            float minDay = Points[0].Day;
+            float maxDay = Mathf.Max(minDay + 1f, Points[^1].Day);
+            float span = Mathf.Max(1f, maxDay - minDay);
+
+            float XFor(float day) => padL + ((day - minDay) / span) * (plotW - 24f) + 12f;
+            float YFor(ReadinessRating r)
+            {
+                int idx = r switch
+                {
+                    ReadinessRating.C1 => 0,
+                    ReadinessRating.C2 => 1,
+                    ReadinessRating.C3 => 2,
+                    _ => 3,
+                };
+                return padT + (idx + 0.5f) * bandH;
+            }
+
+            // Stepped cyan polyline
+            var poly = new System.Collections.Generic.List<Vector2>();
+            for (int i = 0; i < Points.Count; i++)
+            {
+                float x = XFor(Points[i].Day);
+                float y = YFor(Points[i].Rating);
+                if (i > 0)
+                    poly.Add(new Vector2(x, poly[^1].Y));
+                poly.Add(new Vector2(x, y));
+            }
+            if (poly.Count == 1)
+                poly.Add(new Vector2(padL + plotW - 10f, poly[0].Y));
+
+            if (poly.Count >= 2)
+                DrawPolyline(poly.ToArray(), S.CommandCyan, 2.2f, true);
+
+            // Numbered event markers
+            for (int i = 0; i < Points.Count; i++)
+            {
+                Vector2 p = new(XFor(Points[i].Day), YFor(Points[i].Rating));
+                Color mc = ColorFor(Points[i].Rating);
+                DrawCircle(p, 8.5f, mc);
+                DrawString(font, p + new Vector2(-3.5f, 4f), (i + 1).ToString(), HorizontalAlignment.Left, -1, 10, S.DeepOcean);
+            }
+
+            // Day axis labels
+            DrawString(font, new Vector2(padL, h - 6f), $"Day {minDay:0}", HorizontalAlignment.Left, -1, 10, S.TextMuted);
+            DrawString(font, new Vector2(padL + plotW - 44f, h - 6f), $"Day {maxDay:0.#}", HorizontalAlignment.Left, -1, 10, S.TextMuted);
+        }
+    }
 }

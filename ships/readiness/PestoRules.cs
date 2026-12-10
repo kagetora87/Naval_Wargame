@@ -66,6 +66,18 @@ public partial class PestoRules : Resource, IReadout
     /// <summary>Personnel Fit/Fill restoration rate (0-1 per game-minute) while moored at a friendly Pier/Base/Shipyard.</summary>
     [Export(PropertyHint.Range, "0.02,1.0,0.02")] public float PortPersonnelRestorePerMin = 0.20f;
 
+    [ExportGroup("Underway Wear & Campaign Evolution (Phase 3)")]
+    /// <summary>When true, high-tempo operations (flank speed / combat stress) can trigger underway material CASREPs.</summary>
+    [Export] public bool EnableUnderwayFailures = true;
+    /// <summary>Base probability per operational hour of an underway casualty at nominal tempo (scaled by E and MOB-E).</summary>
+    [Export(PropertyHint.Range, "0.0,0.20,0.005")] public float UnderwayFailureBaseRatePerHour = 0.015f;
+    /// <summary>Minimum cooldown (seconds) between random underway failures on the same ship.</summary>
+    [Export(PropertyHint.Range, "30.0,1800.0,30.0")] public float UnderwayFailureCooldownSec = 600f;
+    /// <summary>When true, Mission Area Training (T) evolves across campaign sorties based on ops and personnel fit.</summary>
+    [Export] public bool EnableTrainingEvolution = true;
+    /// <summary>Training proficiency gain (0-1) per completed combat sortie / drill cycle for applicable areas.</summary>
+    [Export(PropertyHint.Range, "0.0,0.10,0.005")] public float TrainingGainPerSortie = 0.03f;
+
     private static PestoRules _cached;
     private static PestoRules _override;
 
