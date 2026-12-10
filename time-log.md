@@ -334,3 +334,9 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Militia critic pass 3 | PC round mm5 (full bake 5.7 min, captures) | 12 |
 | 2026-12-10 | Militia critic pass 3 | Assets commit, weathering write-up, time log, report | 10 |
 | 2026-12-10 | Militia critic pass 3 | PC FPS check mm5fps (release, on/off/on: +1.0 ms close and RTS, 0 far) | 6 |
+| 2026-12-10 | Build a standard ship test scene | Read workflows, game MCP, 11 per-ship capture modes (11:19-11:22 AM PT) | 3 |
+| 2026-12-10 | Build a standard ship test scene | ShipReview runner (standard/ref/detail/rig sets, side-by-side, overlay, sheets) + 11 class JSONs converted from the old modes, old modes removed/aliased | 7 |
+| 2026-12-10 | Build a standard ship test scene | --capture-review mode, game_ship_review MCP tool, cloud .NET install, build, box-ship test scene (PASS), MCP end-to-end test | 6 |
+| 2026-12-10 | Build a standard ship test scene | Workflow write-up (ship-review.md), ship workflow + game-mcp + README updates, time log | 3 |
+| 2026-12-10 | Build a standard ship test scene | PC round sr1 via RC (Zumwalt, DDG, militia; 5-8 s per review, ~40 s per launch; reimport needed after branch switch) (11:52 AM-12:03 PM PT) | 11 |
+| 2026-12-10 | Build a standard ship test scene | sr1 fixes: DDG ref3/ref9 sides, ref pose tuning, wider rig shots, doc lesson, cloud test rerun | 4 |

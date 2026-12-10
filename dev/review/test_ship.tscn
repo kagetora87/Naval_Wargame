@@ -1,0 +1,55 @@
+[gd_scene load_steps=8 format=3]
+
+[sub_resource type="BoxMesh" id="hull"]
+size = Vector3(14, 8, 100)
+
+[sub_resource type="BoxMesh" id="house"]
+size = Vector3(10, 10, 30)
+
+[sub_resource type="BoxMesh" id="door"]
+size = Vector3(8, 5, 0.4)
+
+[sub_resource type="BoxMesh" id="gun"]
+size = Vector3(3, 2, 8)
+
+[sub_resource type="StandardMaterial3D" id="red"]
+albedo_color = Color(0.9, 0.1, 0.1, 1)
+
+[sub_resource type="StandardMaterial3D" id="green"]
+albedo_color = Color(0.1, 0.8, 0.1, 1)
+
+[sub_resource type="BoxMesh" id="marker"]
+size = Vector3(2, 6, 6)
+
+[node name="TestShip" type="Node3D"]
+
+[node name="Hull" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("hull")
+
+[node name="House" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, 10)
+mesh = SubResource("house")
+
+[node name="Hangar_Slide_1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.5, 25.2)
+mesh = SubResource("door")
+
+[node name="Gun" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, -35)
+
+[node name="Gun_Train" type="Node3D" parent="Gun"]
+
+[node name="Gun_Elev" type="MeshInstance3D" parent="Gun/Gun_Train"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -3)
+mesh = SubResource("gun")
+
+[node name="BowMarkerRed" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, -48)
+mesh = SubResource("marker")
+surface_material_override/0 = SubResource("red")
+
+[node name="StarboardMarkerGreen" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 2, 0)
+mesh = SubResource("marker")
+surface_material_override/0 = SubResource("green")

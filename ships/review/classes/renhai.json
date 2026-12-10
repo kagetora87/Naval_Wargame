@@ -1,0 +1,246 @@
+{
+ "model": "res://assets/ships/renhai/renhai.gltf",
+ "name": "Type 055 Renhai",
+ "length": 180,
+ "beam": 20.4,
+ "draft": 5.9,
+ "sandboxFlag": "--renhai",
+ "class": "renhai",
+ "shots": [
+  {
+   "name": "a_ref2_portbow_low",
+   "set": "ref",
+   "bearing": 325.2,
+   "distance": 210,
+   "pitch": -6,
+   "offset": [
+    10,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/renhai/ref2_photo_port_bow.png"
+  },
+  {
+   "name": "b_ref3_portbow_high",
+   "set": "ref",
+   "bearing": 323.1,
+   "distance": 260,
+   "pitch": -30,
+   "offset": [
+    0,
+    6,
+    0
+   ],
+   "ref": "res://docs/reference/renhai/ref3_photo_port_bow_high.png"
+  },
+  {
+   "name": "c_ref4_stbd",
+   "set": "ref",
+   "bearing": 90.0,
+   "distance": 330,
+   "pitch": -18,
+   "offset": [
+    0,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/renhai/ref4_photo_starboard_broadside.jpg"
+  },
+  {
+   "name": "d_ref5_above",
+   "set": "ref",
+   "bearing": 209.7,
+   "distance": 330,
+   "pitch": -66,
+   "offset": [
+    0,
+    6,
+    0
+   ],
+   "ref": "res://docs/reference/renhai/ref5_photo_top_down.jpg"
+  },
+  {
+   "name": "e_ref6_stern",
+   "set": "ref",
+   "bearing": 205.2,
+   "distance": 90,
+   "pitch": -8,
+   "offset": [
+    -70,
+    7,
+    0
+   ],
+   "ref": "res://docs/reference/renhai/ref6_model_stern_quarter.png"
+  },
+  {
+   "name": "f_ref7_hangar_roof",
+   "set": "ref",
+   "bearing": 201.3,
+   "distance": 45,
+   "pitch": -22,
+   "offset": [
+    -50,
+    11,
+    0
+   ],
+   "ref": "res://docs/reference/renhai/ref7_model_hangar_roof.png"
+  },
+  {
+   "name": "j_dragon_eye",
+   "set": "detail",
+   "bearing": 318.7,
+   "distance": 60,
+   "pitch": -8,
+   "offset": [
+    18,
+    15,
+    0
+   ]
+  },
+  {
+   "name": "k_mast_aft_arrays",
+   "set": "detail",
+   "bearing": 233.1,
+   "distance": 55,
+   "pitch": -12,
+   "offset": [
+    11,
+    17,
+    0
+   ]
+  },
+  {
+   "name": "l0_hangars_0",
+   "set": "detail",
+   "bearing": 197.5,
+   "distance": 34,
+   "pitch": -8,
+   "offset": [
+    -63,
+    7,
+    0
+   ],
+   "deploy": {
+    "HangarDoor_P": 0,
+    "HangarDoor_S": 0
+   }
+  },
+  {
+   "name": "l1_hangars_50",
+   "set": "detail",
+   "bearing": 197.5,
+   "distance": 34,
+   "pitch": -8,
+   "offset": [
+    -63,
+    7,
+    0
+   ],
+   "deploy": {
+    "HangarDoor_P": 0.5,
+    "HangarDoor_S": 0.5
+   }
+  },
+  {
+   "name": "l2_hangars_100",
+   "set": "detail",
+   "bearing": 197.5,
+   "distance": 34,
+   "pitch": -8,
+   "offset": [
+    -63,
+    7,
+    0
+   ],
+   "deploy": {
+    "HangarDoor_P": 1,
+    "HangarDoor_S": 1
+   }
+  },
+  {
+   "name": "l3_hangar_inside",
+   "set": "detail",
+   "bearing": 166.1,
+   "distance": 18,
+   "pitch": -4,
+   "offset": [
+    -59,
+    7,
+    0
+   ],
+   "deploy": {
+    "HangarDoor_P": 1,
+    "HangarDoor_S": 1
+   }
+  },
+  {
+   "name": "m_vls_f_open",
+   "set": "detail",
+   "bearing": 315.0,
+   "distance": 30,
+   "pitch": -38,
+   "offset": [
+    47,
+    8,
+    0
+   ],
+   "deploy": {
+    "VLS_F": 1
+   }
+  },
+  {
+   "name": "m2_vls_a_open",
+   "set": "detail",
+   "bearing": 234.5,
+   "distance": 28,
+   "pitch": -38,
+   "offset": [
+    -34,
+    7,
+    0
+   ],
+   "deploy": {
+    "VLS_A": 1
+   }
+  },
+  {
+   "name": "n_boatbay_open",
+   "set": "detail",
+   "bearing": 72.5,
+   "distance": 26,
+   "pitch": -10,
+   "offset": [
+    3,
+    9,
+    0
+   ],
+   "deploy": {
+    "BoatBay_S": 1
+   }
+  },
+  {
+   "name": "p_bow_number",
+   "set": "detail",
+   "bearing": 287.5,
+   "distance": 45,
+   "pitch": -6,
+   "offset": [
+    74,
+    3,
+    0
+   ]
+  },
+  {
+   "name": "p2_deck_number",
+   "set": "detail",
+   "bearing": 180.0,
+   "distance": 50,
+   "pitch": -42,
+   "offset": [
+    -84,
+    5,
+    0
+   ]
+  }
+ ]
+}

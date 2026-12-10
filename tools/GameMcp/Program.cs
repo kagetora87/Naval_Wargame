@@ -143,7 +143,7 @@ public sealed class GameHost
         if (tool == null) throw new RpcException(-32602, $"unknown tool {name}");
         if (!Running) return ToolResult.Error("The game is not running. Start it with game_launch." + (_lastExit != "" ? " Last run: " + _lastExit : ""));
         JsonObject res;
-        try { res = await Send(tool, a, TimeSpan.FromSeconds(75)); }
+        try { res = await Send(tool, a, TimeSpan.FromSeconds(tool == "review" ? 175 : 75)); }
         catch (Exception e) { return ToolResult.Error($"No answer from the game ({e.Message}). Is it still loading? Try game_status, or game_log."); }
         return Convert(res);
     }
@@ -363,6 +363,9 @@ public sealed class GameHost
         content.Add(new JsonObject { ["type"] = "text", ["text"] = $"{text}\n(time-out in {Left()} s)" });
         if (res["image_jpeg_b64"] is JsonValue img)
             content.Add(new JsonObject { ["type"] = "image", ["data"] = img.GetValue<string>(), ["mimeType"] = "image/jpeg" });
+        if (res["images_jpeg_b64"] is JsonArray more)
+            foreach (var m in more.OfType<JsonValue>())
+                content.Add(new JsonObject { ["type"] = "image", ["data"] = m.GetValue<string>(), ["mimeType"] = "image/jpeg" });
         return new JsonObject { ["content"] = content, ["isError"] = false };
     }
 

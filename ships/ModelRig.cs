@@ -307,6 +307,15 @@ public partial class ModelRig : Node
 
     public IEnumerable<string> DeployGroups => _groups.Keys;
 
+    /// <summary>Nodes moved by a deploy group (covers, sliding and roller doors; same prefix match as SetDeploy).
+    /// Used to frame the ship review's rig shots.</summary>
+    public IEnumerable<Node3D> DeployGroupNodes(string group)
+    {
+        foreach (var c in _covers) if (c.group.StartsWith(group)) yield return c.node;
+        foreach (var s in _slides) if (s.group.StartsWith(group)) yield return s.node;
+        foreach (var r in _rolls) if (r.group.StartsWith(group)) yield return r.node;
+    }
+
     /// <summary>Chaff: hides the cartridge in tube n (1-based) of a launcher ("Chaff_S", "Chaff_P") once fired;
     /// reload shows it again. The tube stays open and empty.</summary>
     public void SetChaffRound(string launcher, int n, bool loaded)

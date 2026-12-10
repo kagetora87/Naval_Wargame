@@ -1,0 +1,319 @@
+{
+ "model": "res://assets/ships/lcs2/lcs2.gltf",
+ "name": "USS Independence (LCS 2)",
+ "length": 127.4,
+ "beam": 22,
+ "draft": 4.5,
+ "metal": "Aluminium",
+ "class": "lcs2",
+ "shots": [
+  {
+   "name": "b_bowquarter",
+   "set": "detail",
+   "bearing": 318.0,
+   "distance": 240,
+   "pitch": -33
+  },
+  {
+   "name": "c_frombow",
+   "set": "detail",
+   "bearing": 2.9,
+   "distance": 125,
+   "pitch": -40,
+   "offset": [
+    10,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "d_stern",
+   "set": "detail",
+   "bearing": 175.4,
+   "distance": 150,
+   "pitch": -10,
+   "offset": [
+    -20,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "f_weapons",
+   "set": "detail",
+   "bearing": 42.0,
+   "distance": 110,
+   "pitch": -30,
+   "offset": [
+    20,
+    0,
+    0
+   ],
+   "mounts": {
+    "Mk110": [
+     0.12,
+     0.3
+    ],
+    "SeaRAM": [
+     0.1,
+     0.35
+    ]
+   },
+   "doors": 1,
+   "deploy": {
+    "NSM": 1,
+    "SeaRAM": 1,
+    "Hangar": 1
+   }
+  },
+  {
+   "name": "h_smoke",
+   "set": "detail",
+   "bearing": 106.7,
+   "distance": 170,
+   "pitch": -22,
+   "offset": [
+    5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "i_bow_anchor",
+   "set": "detail",
+   "bearing": 38.7,
+   "distance": 16,
+   "pitch": -12,
+   "offset": [
+    63,
+    5,
+    0
+   ]
+  },
+  {
+   "name": "j_mast",
+   "set": "detail",
+   "bearing": 158.2,
+   "distance": 45,
+   "pitch": -12,
+   "offset": [
+    -12,
+    20,
+    0
+   ]
+  },
+  {
+   "name": "k_foredeck",
+   "set": "detail",
+   "bearing": 8.5,
+   "distance": 50,
+   "pitch": -38,
+   "offset": [
+    25,
+    8,
+    0
+   ]
+  },
+  {
+   "name": "o_gun_close",
+   "set": "detail",
+   "bearing": 19.3,
+   "distance": 9,
+   "pitch": -14,
+   "offset": [
+    30,
+    8.5,
+    0
+   ]
+  },
+  {
+   "name": "p_chaff",
+   "set": "detail",
+   "bearing": 59.0,
+   "distance": 6,
+   "pitch": -22,
+   "offset": [
+    -12.6,
+    9.8,
+    13.4
+   ]
+  },
+  {
+   "name": "q_gun_port",
+   "set": "detail",
+   "bearing": 298.8,
+   "distance": 7,
+   "pitch": -4,
+   "offset": [
+    31.6,
+    8.4,
+    0
+   ]
+  },
+  {
+   "name": "r_gun_elev40",
+   "set": "detail",
+   "bearing": 298.8,
+   "distance": 7,
+   "pitch": -4,
+   "offset": [
+    31.6,
+    8.4,
+    0
+   ],
+   "mounts": {
+    "Mk110": [
+     0,
+     0.4
+    ]
+   }
+  },
+  {
+   "name": "r_gun_front40",
+   "set": "detail",
+   "bearing": 19.3,
+   "distance": 9,
+   "pitch": -14,
+   "offset": [
+    30,
+    8.5,
+    0
+   ],
+   "mounts": {
+    "Mk110": [
+     0,
+     0.4
+    ]
+   }
+  },
+  {
+   "name": "r_gun_elev80",
+   "set": "detail",
+   "bearing": 298.8,
+   "distance": 7,
+   "pitch": -4,
+   "offset": [
+    31.6,
+    8.4,
+    0
+   ],
+   "mounts": {
+    "Mk110": [
+     0,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "r_gun_front80",
+   "set": "detail",
+   "bearing": 19.3,
+   "distance": 9,
+   "pitch": -14,
+   "offset": [
+    30,
+    8.5,
+    0
+   ],
+   "mounts": {
+    "Mk110": [
+     0,
+     0.8
+    ]
+   }
+  },
+  {
+   "name": "r_gun_elev100",
+   "set": "detail",
+   "bearing": 298.8,
+   "distance": 7,
+   "pitch": -4,
+   "offset": [
+    31.6,
+    8.4,
+    0
+   ],
+   "mounts": {
+    "Mk110": [
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "name": "r_gun_front100",
+   "set": "detail",
+   "bearing": 19.3,
+   "distance": 9,
+   "pitch": -14,
+   "offset": [
+    30,
+    8.5,
+    0
+   ],
+   "mounts": {
+    "Mk110": [
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "name": "l_open_cells",
+   "set": "detail",
+   "bearing": 329.0,
+   "distance": 22,
+   "pitch": -30,
+   "offset": [
+    22,
+    8,
+    0
+   ],
+   "deploy": {
+    "NSM": 1
+   },
+   "doors": 1
+  },
+  {
+   "name": "m_hangar_open",
+   "set": "detail",
+   "bearing": 168.7,
+   "distance": 40,
+   "pitch": -8,
+   "offset": [
+    -30,
+    10,
+    0
+   ],
+   "deploy": {
+    "NSM": 1,
+    "Hangar": 1
+   },
+   "doors": 1
+  },
+  {
+   "name": "n_muzzle_searam",
+   "set": "detail",
+   "bearing": 8.5,
+   "distance": 6,
+   "pitch": -4,
+   "offset": [
+    34.7,
+    8.8,
+    0
+   ],
+   "deploy": {
+    "NSM": 1,
+    "Hangar": 1,
+    "SeaRAM": 1
+   },
+   "doors": 1,
+   "mounts": {
+    "Mk110": [
+     0,
+     0.05
+    ]
+   }
+  }
+ ]
+}

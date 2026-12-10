@@ -1,0 +1,6 @@
+{
+ "model": "res://assets/ships/cargo_ship/cargo_ship.gltf",
+ "name": "Merchant cargo ship",
+ "class": "cargo_ship",
+ "shots": []
+}
