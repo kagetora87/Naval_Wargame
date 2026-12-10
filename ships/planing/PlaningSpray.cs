@@ -257,10 +257,10 @@ public partial class PlaningSpray : Node3D
         if (Fan > 0.3f && _fanStamp <= 0f)
         {
             // crescent of foam where the fan lands: ~5 m out, a little aft, long along the track
-            _fanStamp = 0.25f;
+            _fanStamp = Mathf.Max(0.06f, 2.5f / Mathf.Max(v, 1f));   // every ~2.5 m of track so the crescents overlap (0.25 s left 8-10 m gaps)
             Vector3 f = Craft.Forward, r = f.Cross(Vector3.Up).Normalized();
             Vector3 p = Craft.GlobalPosition + r * FanSide * (B * 0.5f + 0.6f * s.TurnFanHeight + 1.5f) - f * L * 0.6f;
-            Stamps.Add(new FoamStamp { P = p with { Y = 0f }, Forward = f, T = Craft.Time, Length = L * 1.6f, Width = 2.2f, Strength = 0.75f * Fan });
+            Stamps.Add(new FoamStamp { P = p with { Y = 0f }, Forward = f, T = Craft.Time, Length = L * 1.6f, Width = 2.2f, Strength = 0.45f * Fan });
         }
 
         // jet burst whenever the nozzle comes clear: leaving the water on a skip, or digging the outside chine in a
