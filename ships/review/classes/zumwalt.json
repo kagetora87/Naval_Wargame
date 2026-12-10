@@ -37,8 +37,8 @@
    "name": "c_ref3_stbdstern_top",
    "set": "ref",
    "bearing": 135.0,
-   "distance": 260,
-   "pitch": -50,
+   "distance": 210,
+   "pitch": -40,
    "offset": [
     0,
     6,
@@ -49,8 +49,8 @@
   {
    "name": "d_ref4_stbdbow_low",
    "set": "ref",
-   "bearing": 45.4,
-   "distance": 200,
+   "bearing": 20.0,
+   "distance": 160,
    "pitch": -2,
    "offset": [
     10,
@@ -63,8 +63,8 @@
    "name": "e_ref5_ahead_high",
    "set": "ref",
    "bearing": 0.0,
-   "distance": 170,
-   "pitch": -38,
+   "distance": 140,
+   "pitch": -28,
    "offset": [
     0,
     16,

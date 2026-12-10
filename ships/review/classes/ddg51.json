@@ -9,8 +9,8 @@
   {
    "name": "a_ref1_bowquarter",
    "set": "ref",
-   "bearing": 60.0,
-   "distance": 235,
+   "bearing": 80.0,
+   "distance": 190,
    "pitch": -6,
    "offset": [
     0,
@@ -27,7 +27,7 @@
    "pitch": -3,
    "offset": [
     -35,
-    14,
+    6,
     0
    ],
    "ref": "res://docs/reference/ddg51/ref2_ddg89_stern_quarter.png"
@@ -35,15 +35,16 @@
   {
    "name": "c_ref3_foredeck",
    "set": "ref",
-   "bearing": 159.5,
-   "distance": 26.7,
-   "pitch": -23.2,
+   "bearing": 204.4,
+   "distance": 23.8,
+   "pitch": -28.9,
    "offset": [
     50,
     8.5,
     0
    ],
-   "ref": "res://docs/reference/ddg51/ref3_gun_vls_from_bridge.png"
+   "ref": "res://docs/reference/ddg51/ref3_gun_vls_from_bridge.png",
+   "note": "sr1: was mirrored (photo is from the port bridge wing) and sat against the bridge face"
   },
   {
    "name": "h_bridge_spy",
@@ -85,7 +86,7 @@
    "name": "k_trained",
    "set": "detail",
    "bearing": 73.3,
-   "distance": 170,
+   "distance": 110,
    "pitch": -24,
    "offset": [
     0,
@@ -174,7 +175,7 @@
    "set": "ref",
    "bearing": 141.3,
    "distance": 170,
-   "pitch": -24,
+   "pitch": -8,
    "offset": [
     -15,
     10,
@@ -185,7 +186,7 @@
   {
    "name": "o_ref9_overhead_stbd",
    "set": "ref",
-   "bearing": 90.0,
+   "bearing": 270.0,
    "distance": 200,
    "pitch": -42,
    "offset": [
@@ -193,7 +194,8 @@
     6,
     0
    ],
-   "ref": "res://docs/reference/ddg51/ref9_ddg81_model.png"
+   "ref": "res://docs/reference/ddg51/ref9_ddg81_model.png",
+   "note": "sr1: the reference render shows the port side (bow left)"
   }
  ]
 }

@@ -289,14 +289,14 @@ public static class ShipReview
                 : (ahead > 0f ? 20f : 165f);
             list.Add(new ReviewShot
             {
-                Name = $"{Safe(g)}_open", Set = "rig", Bearing = bearing, Distance = Mathf.Clamp(size * 2.5f, 14f, len * 0.6f),
+                Name = $"{Safe(g)}_open", Set = "rig", Bearing = bearing, Distance = Mathf.Clamp(Mathf.Max(size * 3.5f, len * 0.22f), 16f, len * 0.6f),   // sr1: 2.5x size cut doors off
                 Pitch = -28f, Offset = new[] { ahead, c.Y, stbd }, Deploy = new() { [g] = 1f }, Note = $"deploy group {g} at 1",
             });
         }
         if (rig.Mounts.Count > 0)
             list.Add(new ReviewShot
             {
-                Name = "mounts_trained", Set = "rig", Bearing = 60f, Distance = Mathf.Max(len * 0.9f, 40f), Pitch = -26f,
+                Name = "mounts_trained", Set = "rig", Bearing = 60f, Distance = Mathf.Max(len * 0.5f, 30f), Pitch = -30f,   // sr1: 0.9 L too far to read the mounts
                 Offset = new[] { 0f, top * 0.3f, 0f }, AllMounts = new[] { 0.12f, 0.45f }, Note = "every mount trained 43 deg, elevated 45%",
             });
         return list;

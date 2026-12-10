@@ -42,7 +42,8 @@ The ship is held stopped (no bow spray over the hull or numbers) unless `speed_k
 **On the PC through the game MCP (default, rule 15).** RC brief:
 
 > Work only in D:\Naval Wargame-deepseek (standing capture folder, Takeru's rule 14b). `git fetch origin <branch>`;
-> `git checkout -B <branch> FETCH_HEAD`; `dotnet build`. game_launch args "<sandbox flag> --sandbox" (e.g.
+> `git checkout -B <branch> FETCH_HEAD`; `dotnet build`; game_import (the folder's import cache
+> must match the branch, or models load as the grey placeholder hull). game_launch args "<sandbox flag> --sandbox" (e.g.
 > "--zumwalt --sandbox"; no flag for ddg51/lcs2/lha or for classes without one), then game_ship_review ship "<class>"
 > tag "<round>", then game_stop. Review the contact sheets against the references and send back findings only.
 
@@ -80,3 +81,9 @@ needed: size comes from the model).
 - The cloud can't import the game's assets in time (rule 13: captures run on the PC), so the cloud check uses the
   box test ship in `dev/review/review_test.tscn` (xvfb + lavapipe): 22 shots in 8 s, all bearing sides verified in
   numbers.
+- First PC round (sr1, 2026-12-10, Zumwalt/DDG/militia): 29-37 shots in 5-8 s per ship, ~40 s per launch including
+  load. The RC session started with the old bridge, so it ran `game_launch args "--capture-review <class> sr1"`
+  instead of `game_ship_review` (works with any bridge). Without game_import after the branch switch the militia and
+  LHA models failed to load. Ref pairs: every Zumwalt/militia pair on the right end and side (5-30 deg off, tuned);
+  DDG ref3 foredeck was mirrored (photo is from the port bridge wing) and ref9 shows the port side; both fixed in the
+  JSON. Auto rig shots were too tight and mounts_trained too far; widened.
