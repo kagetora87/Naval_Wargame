@@ -587,33 +587,9 @@ public partial class MainMenuMontageDirector : Node
     private void SpawnShipImpactFx(Vector3 at)
     {
         if (DisplayServer.GetName() == "headless" || _vignetteRoot == null || !IsInstanceValid(_vignetteRoot)) return;
-        F.Burst(_vignetteRoot, new F.Spec
-        {
-            Amount = 34, LifeMin = 1.5f, LifeMax = 2.4f, SpeedMin = 14f, SpeedMax = 34f, Spread = 120f, Gravity = new Vector3(0f, -6f, 0f),
-            SizeStart = 6f, SizeEnd = 18f,
-            ColorStart = new Color(1.0f, 0.62f, 0.18f, 0.96f),
-            ColorEnd = new Color(0.15f, 0.12f, 0.10f, 0f),
-            Draw = F.Draw.Fireball,
-        }, at, Basis.Identity, "MontageImpactFire");
-
-        F.Burst(_vignetteRoot, new F.Spec
-        {
-            Amount = 28, LifeMin = 3.2f, LifeMax = 4.8f, SpeedMin = 8f, SpeedMax = 18f, Spread = 65f, Gravity = new Vector3(0f, 3.5f, 0f),
-            SizeStart = 7f, SizeEnd = 22f,
-            ColorStart = new Color(0.12f, 0.12f, 0.14f, 0.88f),
-            ColorEnd = new Color(0.08f, 0.08f, 0.10f, 0f),
-            Draw = F.Draw.Smoke,
-        }, at + Vector3.Up * 3f, Basis.Identity, "MontageImpactSmoke");
-
-        F.Burst(_vignetteRoot, new F.Spec
-        {
-            Amount = 24, LifeMin = 1.8f, LifeMax = 2.8f, SpeedMin = 14f, SpeedMax = 30f, Spread = 40f, Gravity = new Vector3(0f, -14f, 0f),
-            SizeStart = 5f, SizeEnd = 15f,
-            ColorStart = new Color(0.88f, 0.94f, 0.98f, 0.78f),
-            ColorEnd = new Color(0.85f, 0.92f, 0.96f, 0f),
-            Draw = F.Draw.Smoke,
-        }, at with { Y = 1.5f }, Basis.Identity, "MontageImpactSplash");
-
-        F.Light(_vignetteRoot, at + Vector3.Up * 4f, new Color(1.0f, 0.65f, 0.25f), 320f, 24f, 0.05f, 0.65f);
+        Vector3 dir = _incomingMissile != null && IsInstanceValid(_incomingMissile) && _incomingMissile.Velocity.LengthSquared() > 1f
+            ? _incomingMissile.Velocity.Normalized()
+            : Vector3.Forward;
+        Explosion.Visual(_vignetteRoot, at, dir, _targetShip, ShipBlastTier.Heavy, secondary: false);
     }
 }

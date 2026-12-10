@@ -23,6 +23,12 @@ public partial class Torpedo : Node3D
     public float HeadingDeg { get; private set; }
     public float DepthMeters { get; private set; } = 12f;
     public float TargetDepthMeters = 8f;
+    /// <summary>Recorded surface-projected trail points for the high-res FineWakeLayer torpedo bubble slick.</summary>
+    public readonly List<Ships.TrailPoint> FineWakeTrail = new();
+    public float FineWakeTime { get; private set; }
+    public float FineWakeOdometer { get; private set; }
+    private Vector3 _lastFineTrailPos;
+    private bool _hasFineTrailPos;
     public float DistanceRun { get; private set; }
     public bool SeekerActive { get; private set; }
     public bool Detonated { get; private set; }
@@ -125,7 +131,8 @@ public partial class Torpedo : Node3D
             AlbedoColor = new Color(0.92f, 0.97f, 1.0f, 0.72f),
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
         };
-        _surfaceWakeMesh = new MeshInstance3D { Mesh = _surfaceWakeImm, MaterialOverride = sMat, TopLevel = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        // Surface wake is now rendered natively on the 3D FFT ocean surface via WakeSystem.FineWakeLayer (RebuildTorpedoWakes)
+        _surfaceWakeMesh = new MeshInstance3D { Mesh = _surfaceWakeImm, MaterialOverride = sMat, TopLevel = true, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_surfaceWakeMesh);
     }
 
@@ -213,6 +220,18 @@ public partial class Torpedo : Node3D
         GlobalPosition = new Vector3(GlobalPosition.X + step.X, -DepthMeters, GlobalPosition.Z + step.Z);
         Rotation = new Vector3(Mathf.Clamp(-depthStep * 0.08f, -0.35f, 0.35f), -Mathf.DegToRad(HeadingDeg), 0f);
         DistanceRun += speedMs * dt;
+        FineWakeTime += dt;
+        FineWakeOdometer = DistanceRun;
+        Vector3 flatNow = GlobalPosition with { Y = 0f };
+        if (!_hasFineTrailPos || flatNow.DistanceTo(_lastFineTrailPos) >= 2.5f)
+        {
+            Vector3 side = Forward.Cross(Vector3.Up);
+            if (side.LengthSquared() < 1e-4f) side = Vector3.Right;
+            FineWakeTrail.Insert(0, new Ships.TrailPoint(flatNow, side.Normalized(), FineWakeTime, FineWakeOdometer));
+            if (FineWakeTrail.Count > 140) FineWakeTrail.RemoveAt(FineWakeTrail.Count - 1);
+            _lastFineTrailPos = flatNow;
+            _hasFineTrailPos = true;
+        }
 
         UpdateWake(dt);
         CheckImpact();
@@ -284,11 +303,44 @@ public partial class Torpedo : Node3D
             // surface ship, under-keel: the eruption round the hull, and a fire burst inside the water mass
             BlastFx.Underwater(GetParent(), surfPos, UnderwaterBlastKind.Shallow);
             Vector3 hitPos = new(GlobalPosition.X, -2f, GlobalPosition.Z);
-            Explosion.At(GetParent(), hitPos, Forward, target, warhead: Settings.Warhead, tier: ShipBlastTier.Medium);
-            // graphics: the bubble lifts and snaps the keel (docs/specs/keel_break_design_spec.md)
-            if (DisplayServer.GetName() != "headless") KeelBreak.Start(target, hitPos, 1f);
+            bool heavyTorp = Settings != null && (Settings.DisplayName.Contains("Mk 48", System.StringComparison.OrdinalIgnoreCase) || (Settings.Warhead != null && Settings.Warhead.ExplosionUnits >= 1.5f));
+            Explosion.At(GetParent(), hitPos, Forward, target, warhead: Settings.Warhead, tier: heavyTorp ? ShipBlastTier.Heavy : ShipBlastTier.Medium);
+            // graphics: heavy under-keel bubble lifts and snaps the keel scaled realistically by warhead mass & ship size
+            float kbStrength = ComputeKeelBreakStrength(target, heavyTorp);
+            if (kbStrength > 0.05f && DisplayServer.GetName() != "headless")
+                KeelBreak.Start(target, hitPos, kbStrength);
         }
         QueueFree();
+    }
+
+    public static float ComputeKeelBreakStrength(Ship target, bool heavyTorpedo)
+    {
+        if (target == null) return 0f;
+        float len = Mathf.Max(target.Length, 20f);
+        float rb = target.Damage?.Hull?.ReserveBuoyancy ?? 0f;
+        if (!heavyTorpedo)
+        {
+            // Lightweight ASW torpedoes (Mk 54 / Yu-7 ~45 kg) can only snap small patrol craft / corvettes (<= 75 m / <= 800 t reserve buoyancy)
+            bool smallCraft = rb > 0f ? rb <= 800f : len <= 75f;
+            return smallCraft ? 0.85f : 0f;
+        }
+        // Heavyweight torpedo (Mk 48 ADCAP ~295 kg under-keel bubble):
+        //   - Small/medium warships (FFG/DDG/LCS: rb <= 2800 or len <= 165 m) -> full keel break (1.10)
+        //   - Large cruisers (Type 055 Renhai rb=3400, CG: rb <= 4500 or len <= 195 m) -> heavy break (0.90)
+        //   - Capital ships (LHA-6 rb=6500, CVN: rb > 4500 or len > 195 m) -> 0.50 whip on fresh hull, full 1.0 break if already heavily damaged (< 55% HP)
+        bool isSmallOrMedium = rb > 0f ? rb <= 2800f : len <= 165f;
+        if (isSmallOrMedium) return 1.10f;
+        bool isCruiser = rb > 0f ? rb <= 4500f : len <= 195f;
+        if (isCruiser) return 0.90f;
+        float integrity = 1f;
+        var st = target.Damage?.State;
+        if (st != null && st.Sections.Count > 0)
+        {
+            float hpSum = 0f, maxSum = 0f;
+            foreach (var sec in st.Sections) { hpSum += sec.Hp; maxSum += sec.MaxHp; }
+            if (maxSum > 1f) integrity = hpSum / maxSum;
+        }
+        return integrity < 0.55f ? 1.0f : 0.50f;
     }
 
     private void BuildDrogueChute()

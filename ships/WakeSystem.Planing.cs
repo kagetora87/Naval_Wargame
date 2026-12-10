@@ -124,4 +124,63 @@ public partial class WakeSystem
             }
         }
     }
+
+    /// <summary>
+    /// Draws narrow, aerated bubble-slick torpedo wakes directly into the ocean's high-resolution
+    /// <see cref="FineWakeLayer"/> texture for every shallow-running <see cref="Weapons.Torpedo"/>.
+    /// Depth-attenuated (strong at 4–10 m attack depth, fading smoothly out by 18 m).
+    /// </summary>
+    private void RebuildTorpedoWakes(WakeGeo im)
+    {
+        const float opaqueSec = 2.5f;
+        const float streakSec = 9.0f;
+        const float lifeSec = 18.0f;
+
+        foreach (var torp in Weapons.Torpedo.Torpedo.All)
+        {
+            if (torp == null || !IsInstanceValid(torp) || torp.Detonated) continue;
+            float depthVis = Mathf.SmoothStep(18f, 4f, torp.DepthMeters);
+            if (depthVis <= 0.02f || torp.FineWakeTrail.Count < 1) continue;
+
+            float now = torp.FineWakeTime;
+            Vector3 fwd = torp.Forward;
+            Vector3 side = fwd.Cross(Vector3.Up);
+            if (side.LengthSquared() < 1e-4f) side = Vector3.Right;
+            side = side.Normalized();
+
+            _pts.Clear();
+            _pts.Add(new TrailPoint(torp.GlobalPosition with { Y = 0f }, side, now, torp.FineWakeOdometer));
+            _pts.AddRange(torp.FineWakeTrail);
+            float seed = torp.GetInstanceId() % 997 * 0.41f;
+
+            for (int i = 0; i < _pts.Count - 1; i++)
+            {
+                TrailPoint a = _pts[i], b = _pts[i + 1];
+                float ageA = now - a.T, ageB = now - b.T;
+                if (ageA > lifeSec) break;
+                float dA = torp.FineWakeOdometer - a.D, dB = torp.FineWakeOdometer - b.D;
+
+                // Narrow high-speed torpedo bubble ribbon (~0.85 m expanding gently to ~2.8 m over 160 m)
+                float wA = Mathf.Lerp(0.85f, 2.8f, Mathf.SmoothStep(0f, 160f, dA)) + 0.02f * ageA;
+                float wB = Mathf.Lerp(0.85f, 2.8f, Mathf.SmoothStep(0f, 160f, dB)) + 0.02f * ageB;
+                float nA = Noise(a.D / 2.6f + seed), nB = Noise(b.D / 2.6f + seed);
+
+                Color TorpCol(float age, float n)
+                {
+                    float r = age < opaqueSec ? 0.78f
+                        : age < streakSec ? Mathf.Lerp(0.78f, 0.24f, (age - opaqueSec) / (streakSec - opaqueSec))
+                        : 0.24f * Mathf.Max(0f, 1f - (age - streakSec) / (lifeSec - streakSec));
+                    r *= depthVis * (0.50f + 0.65f * n);
+                    float g = 0.72f * depthVis * Mathf.Exp(-age / (opaqueSec * 0.8f)) * (0.65f + 0.45f * n);
+                    return new Color(Mathf.Min(r, 1f), g, 0f);
+                }
+
+                StripFlat(im, a.P, a.Side, 0f, wA, TorpCol(ageA, nA), b.P, b.Side, 0f, wB, TorpCol(ageB, nB));
+                // Subtle calm slick border on either side of the bubble line
+                float cA = wA * 1.65f + 0.35f, cB = wB * 1.65f + 0.35f;
+                Strip(im, a.P, a.Side, 0f, cA, new Color(0f, SlickG * depthVis * Mathf.Exp(-ageA / lifeSec), 0f),
+                    b.P, b.Side, 0f, cB, new Color(0f, SlickG * depthVis * Mathf.Exp(-ageB / lifeSec), 0f));
+            }
+        }
+    }
 }

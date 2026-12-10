@@ -587,11 +587,11 @@ public partial class BallisticMissile : Node3D, IThreat
         if (struck != null && IsInstanceValid(struck) && struck.Damage?.State != null)
         {
             ApplyBallisticDamage(struck, hitWorld);
-            SpawnImpactFx(hitWorld, hitShip: true);
+            SpawnImpactFx(hitWorld, struck);
         }
         else
         {
-            SpawnImpactFx(hitWorld, hitShip: false);
+            SpawnImpactFx(hitWorld, null);
         }
 
         AnyImpacted?.Invoke(this, hitWorld, struck != null);
@@ -625,34 +625,19 @@ public partial class BallisticMissile : Node3D, IThreat
         }
     }
 
-    private void SpawnImpactFx(Vector3 at, bool hitShip)
+    private void SpawnImpactFx(Vector3 at, Ship struck)
     {
         if (DisplayServer.GetName() == "headless") return;
         Node parent = GetParent();
         if (parent == null || !IsInstanceValid(parent)) return;
 
-        if (hitShip)
+        if (struck != null && IsInstanceValid(struck))
         {
-            float scale = Settings.WarheadKg >= 200f ? 1.55f : 1.05f;
-            F.Burst(parent, new F.Spec
-            {
-                Amount = 40, LifeMin = 1.6f, LifeMax = 2.8f, SpeedMin = 18f * scale, SpeedMax = 44f * scale, Spread = 120f, Gravity = new Vector3(0f, -7f, 0f),
-                SizeStart = 7f * scale, SizeEnd = 22f * scale,
-                ColorStart = new Color(1.0f, 0.72f, 0.25f, 0.98f),
-                ColorEnd = new Color(0.15f, 0.12f, 0.10f, 0f),
-                Draw = F.Draw.Fireball,
-            }, at, Basis.Identity, "AsbmImpactFire");
-
-            F.Burst(parent, new F.Spec
-            {
-                Amount = 32, LifeMin = 4.0f, LifeMax = 6.5f, SpeedMin = 10f, SpeedMax = 22f, Spread = 75f, Gravity = new Vector3(0f, 4f, 0f),
-                SizeStart = 8f * scale, SizeEnd = 28f * scale,
-                ColorStart = new Color(0.10f, 0.10f, 0.12f, 0.90f),
-                ColorEnd = new Color(0.08f, 0.08f, 0.10f, 0f),
-                Draw = F.Draw.Smoke,
-            }, at + Vector3.Up * 4f, Basis.Identity, "AsbmImpactSmoke");
-
-            F.Light(parent, at + Vector3.Up * 5f, new Color(1.0f, 0.68f, 0.25f), 420f * scale, 28f, 0.04f, 0.75f);
+            // Use the upgraded Explosion.Visual (smoke6 hybrid, Defilade starburst fragments, embers-through-smoke, persistent fire & scorch decal)
+            // Damage was already applied via ApplyBallisticDamage above, so secondary=false gives full visual FX without double-reporting Blasts.
+            ShipBlastTier tier = WarheadDud ? ShipBlastTier.Light : (Settings.WarheadKg >= 200f ? ShipBlastTier.VeryHeavy : ShipBlastTier.Heavy);
+            Vector3 dir = Velocity.LengthSquared() > 1f ? Velocity.Normalized() : Vector3.Down;
+            Explosion.Visual(parent, at, dir, struck, tier, secondary: false);
         }
         else
         {

@@ -40,6 +40,7 @@ public partial class WakeSystem : Node3D
     private readonly SubViewport _fineViewport = new();
     private readonly Camera3D _fineCam = new();
     private readonly Dictionary<Ship, MeshInstance3D> _fineMeshes = new();
+    private MeshInstance3D _torpedoFineMesh;
     private readonly ShaderMaterial _mat = new();
     private readonly List<TrailPoint> _pts = new();
 
@@ -94,6 +95,17 @@ public partial class WakeSystem : Node3D
         Ocean?.Material.SetShaderParameter("wake_fine_tex", _fineViewport.GetTexture());
         Ocean?.Material.SetShaderParameter("fine_hump_scale", FineHumpScale);
         Ocean?.Material.SetShaderParameter("wake_fine_rect", Vector4.Zero);
+
+        _torpedoFineMesh = new MeshInstance3D
+        {
+            Name = "TorpedoFineWakeMesh",
+            Mesh = new ArrayMesh(),
+            MaterialOverride = _mat,
+            Layers = 1u << (FineWakeLayer - 1),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            ExtraCullMargin = 50000f,
+        };
+        AddChild(_torpedoFineMesh);
     }
 
     public void ClearShips()
@@ -140,7 +152,8 @@ public partial class WakeSystem : Node3D
         _cam.GlobalPosition = center;
         Rect = new Vector4(center.X - Coverage * 0.5f, center.Z - Coverage * 0.5f, Coverage, Coverage);
         Ocean?.Material.SetShaderParameter("wake_rect", Rect);
-        bool fine = _fineMeshes.Count > 0;
+        bool hasTorps = Weapons.Torpedo.Torpedo.All.Count > 0;
+        bool fine = _fineMeshes.Count > 0 || hasTorps;
         _fineViewport.RenderTargetUpdateMode = fine ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
         if (fine)
         {
@@ -198,6 +211,14 @@ public partial class WakeSystem : Node3D
                 }
             }
             Commit((ArrayMesh)_meshes[ship].Mesh, _geo);
+        }
+
+        // High-resolution torpedo bubble-slick wakes on the FineWakeLayer (adapted from planing fine-wake layer)
+        if (_torpedoFineMesh != null && IsInstanceValid(_torpedoFineMesh))
+        {
+            _geo.Clear();
+            if (hasTorps) RebuildTorpedoWakes(_geo);
+            Commit((ArrayMesh)_torpedoFineMesh.Mesh, _geo);
         }
     }
 

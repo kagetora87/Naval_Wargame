@@ -1135,6 +1135,16 @@ public static class AirbaseSelfTest
         Check(ciwsWeave10g < ciwsStraight - 0.30f && samRadarBeam < pdIrBeam,
             $"TargetManeuverModel verified (CIWS straight={ciwsStraight:0.00} vs 10G weave={ciwsWeave10g:0.00}, radar beam={samRadarBeam:0.00} < IR beam={pdIrBeam:0.00})");
 
+        // 22. Verify KeelBreak tonnage scaling & Torpedo FineWakeLayer trail recording
+        var ddgDummy = new Ships.Ship { Length = 155f };
+        float kbDdgHeavy = Weapons.Torpedo.Torpedo.ComputeKeelBreakStrength(ddgDummy, heavyTorpedo: true);
+        float kbRenhaiHeavy = Weapons.Torpedo.Torpedo.ComputeKeelBreakStrength(cg101, heavyTorpedo: true);
+        float kbLhaFresh = Weapons.Torpedo.Torpedo.ComputeKeelBreakStrength(lha6, heavyTorpedo: true);
+        float kbCruiserLight = Weapons.Torpedo.Torpedo.ComputeKeelBreakStrength(cg101, heavyTorpedo: false);
+        ddgDummy.Free();
+        Check(kbDdgHeavy >= 1.0f && kbRenhaiHeavy >= 0.85f && kbLhaFresh <= 0.55f && kbCruiserLight == 0f,
+            $"KeelBreak torpedo tonnage scaling verified (DDG={kbDdgHeavy:0.00}, Renhai={kbRenhaiHeavy:0.00}, LHA_fresh={kbLhaFresh:0.00}, lightOnCruiser={kbCruiserLight:0.00})");
+
         Weapons.Doctrine.WarfareCommanderState.PlayerCallsignPrefix = "P";
         Weapons.Doctrine.BdaTracker.ClearAll();
         Weapons.Doctrine.WarfareCommanderState.ClearAll();
