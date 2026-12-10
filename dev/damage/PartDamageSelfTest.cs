@@ -100,6 +100,13 @@ public static class PartDamageSelfTest
         Check(!loose || pd2.Pieces > 0, $"{cls}: deck-edge blast threw pieces ({pd2?.Pieces ?? 0} total)");
         if (pd2 != null) { GD.Print($"    edge blast: {pd2.LastLog} in {pd2.LastMs:0.0} ms"); Check(pd2.LastMs < 400, $"{cls}: edge blast under 400 ms (cloud CPU)"); }
         await Frames(tree, 3);
+        for (int i = 0; i < 900 && pd2 != null && pd2.JobsRunning > 0; i++) await Frames(tree, 1);
+        if (pd2 != null)
+        {
+            Check(pd2.JobsRunning == 0, $"{cls}: edge blast jobs (dents) finished");
+            GD.Print($"    plating dented: {pd2.Dented} faces");
+            Check(pd2.Dented > 0, $"{cls}: heavy blast dents nearby plating");
+        }
         int after2 = Tris(root);
         Check(after2 >= after1, $"{cls}: no triangles lost after edge blast ({after1} -> {after2})");
 
@@ -133,6 +140,21 @@ public static class PartDamageSelfTest
                     Check(deb.StateName != "Flying" && deb.StateName != "Waiting", $"{cls}: torn-off radar came to rest ({deb.StateName})");
                     Check(deb.StateName != "OnDeck" || upDot > 0.7f, $"{cls}: torn-off radar lies flat on deck (|dot| {upDot:0.00})");
                 }
+            }
+        }
+
+        // 5. light missile beside a gun: the mount jams and its barrel bends
+        Node3D gunElev = null;
+        foreach (var n in Nodes(vis))
+            if (n.Name.ToString().EndsWith("_Elev") && n is MeshInstance3D && n.FindChild("*Muzzle*", false, false) != null && GodotObject.IsInstanceValid(n) && n.IsInsideTree()) { gunElev = n; break; }
+        if (gunElev != null)
+        {
+            var gb = Box(gunElev, vis);
+            var pdg = ShipPartDamage.Apply(ship, root, vis.ToGlobal(gb.GetCenter() + new Vector3(gb.Size.X * 0.5f + 3f, 1f, 0)), 0.3f);
+            if (pdg != null)
+            {
+                GD.Print($"    gun blast at {gunElev.Name}: {pdg.LastLog}");
+                if (pdg.BarrelsBent == 0) GD.Print($"    NOTE {cls}: no barrel bent at {gunElev.Name}");
             }
         }
 

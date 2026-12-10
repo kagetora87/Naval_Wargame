@@ -145,6 +145,7 @@ public partial class ShipPartDamage : Node
 
     private sealed class NodePart
     {
+        public bool Bent;
         public Node3D Node;
         public string Key;            // spinner key (radar) or mount name
         public bool Antenna;          // else a mount (or a fitted socket module)
@@ -166,6 +167,7 @@ public partial class ShipPartDamage : Node
     /// <summary>Counts for test runs.</summary>
     public int LooseKinds;
     public int Pieces, Toppled, Tilted, TornOff, Jammed;
+    public int BentParts, BarrelsBent, Dented;
 
     public override void _Ready() => _rng.Randomize();
 
@@ -306,7 +308,7 @@ public partial class ShipPartDamage : Node
         var s = PartDamageSettings.Shared;
         _blast = at; _blastWorld = atWorld; _size = size; _cube = Mathf.Pow(size, 1f / 3f);
         _pending.Clear();
-        int p0 = Pieces, t0 = Toppled, a0 = Tilted, o0 = TornOff, j0 = Jammed;
+        int p0 = Pieces, t0 = Toppled, a0 = Tilted, o0 = TornOff, j0 = Jammed, b0 = BentParts, g0 = BarrelsBent;
 
         // 1. masts first, so what stands on a toppling mast goes with it
         if (size >= s.MastToppleMinSize) Masts(s);
@@ -324,12 +326,31 @@ public partial class ShipPartDamage : Node
             Loose(m, reach, s);
         }
         Mark("loose");
+        // 3b. what stayed on but was close: rails lean away, whips kink (straight segments, not rubber)
+        foreach (var m in _meshes)
+        {
+            if (m.Busy || !IsInstanceValid(m.Mi) || m.Kind is not (Kind.Rail or Kind.Whip)) continue;
+            float br = (m.Kind == Kind.Rail ? s.RailBendReach : s.WhipBendReach) * _cube;
+            if (br <= 0f || Dist(m.Box, _blast) > br) continue;
+            Bend(m, br, s);
+        }
+        Mark("bend");
+        // 3c. plating facing the blast dishes in (split and pushed on a worker, shown a few frames later)
+        if (size >= s.DentMinSize && s.DentReach > 0f)
+        {
+            float dr = s.DentReach * _cube;
+            var dents = new List<MeshPart>();
+            foreach (var m in _meshes)
+                if (m.Kind == Kind.Structure && !m.Busy && IsInstanceValid(m.Mi) && Dist(m.Box, _blast) < dr) { m.Busy = true; dents.Add(m); }
+            if (dents.Count > 0) _jobs.Add(DentJob(dents, _blast, dr, s.DentDepth * _cube, s.DentFrame));
+        }
+        Mark("dent");
         // 4. throw: cap the count by merging the farthest pieces of each kind
         Throw(s);
         Mark("throw");
         foreach (var m in _meshes) if (!m.Busy) m.Split?.Commit();
         Mark("commit");
-        LastLog = $"{Pieces - p0} pieces, {Toppled - t0} masts toppled, {Tilted - a0} antennas tilted, {TornOff - o0} torn off, {Jammed - j0} mounts jammed [ms:{prof} open(total) {OpenMs:0.0} shield(total) {ShieldMs:0.0} ]";
+        LastLog = $"{Pieces - p0} pieces, {Toppled - t0} masts toppled, {Tilted - a0} antennas tilted, {TornOff - o0} torn off, {Jammed - j0} mounts jammed, {BentParts - b0} rails/whips bent, {BarrelsBent - g0} barrels bent [ms:{prof} open(total) {OpenMs:0.0} shield(total) {ShieldMs:0.0} ]";
     }
 
     private static float ReachOf(Kind k, PartDamageSettings s) => k switch
@@ -477,11 +498,191 @@ public partial class ShipPartDamage : Node
         // mounts: jam at an odd angle, or leave the ring
         foreach (var name in MountNames(np))
             rig?.Jam(name, _rng.RandfRange(-35f, 35f), _rng.RandfRange(-12f, 18f), tearOff);
+        if (!tearOff && !np.Bent) { np.Bent = true; BendBarrels(np.Node, s); }
         if (!np.Done && !tearOff) Jammed++;
         if (tearOff)
         {
             np.Done = true; TornOff++;
             _pending.Add(new Pending { Nodes = new List<Node3D> { np.Node }, Kind = Kind.Boat, Dist = d, Reach = tear, Centre = np.Box.GetCenter() });
+        }
+    }
+
+    private IEnumerator<bool> DentJob(List<MeshPart> parts, Vector3 blast, float radius, float depth, float frame)
+    {
+        int d0 = Dented; ulong t0 = Time.GetTicksMsec(); double mainMs = 0;
+        foreach (var m in parts)
+        {
+            if (!IsInstanceValid(m.Mi)) { m.Busy = false; continue; }
+            ulong r0 = Time.GetTicksUsec();
+            MeshSplit.Raw raw = m.Split == null ? MeshSplit.Raw.Read(m.Mi) : null;
+            mainMs += (Time.GetTicksUsec() - r0) / 1000.0;
+            var mi = m.Mi; var toShip = m.ToShip; var have = m.Split;
+            if (raw != null) yield return false;
+            var task = System.Threading.Tasks.Task.Run(() =>
+            {
+                var sp = have ?? new MeshSplit(mi, Kind.Structure, toShip, raw);
+                int n = sp.Dent(blast, radius, depth, frame, 0.35f);
+                return (sp, n, n > 0 ? sp.PrepareCommit() : null);
+            });
+            while (!task.IsCompleted) yield return true;
+            m.Busy = false;
+            if (task.IsFaulted) { GD.PrintErr($"PartDamage: dent failed: {task.Exception}"); continue; }
+            var (split, changed, built) = task.Result;
+            m.Split ??= split;
+            if (built == null || !IsInstanceValid(m.Mi)) continue;
+            ulong k0 = Time.GetTicksUsec();
+            var mesh = built.Make();
+            mainMs += (Time.GetTicksUsec() - k0) / 1000.0;
+            yield return false;
+            if (!IsInstanceValid(m.Mi)) continue;
+            k0 = Time.GetTicksUsec();
+            m.Split.ApplyMesh(mesh);
+            mainMs += (Time.GetTicksUsec() - k0) / 1000.0;
+            Dented += changed;
+            yield return false;
+        }
+        GD.Print($"PartDamage: dented {Dented - d0} faces on {parts.Count} meshes in {Time.GetTicksMsec() - t0} ms (main thread {mainMs:0.0} ms)");
+    }
+
+    // ------------------------------------------------------------------ bending
+
+    private void Bend(MeshPart m, float reach, PartDamageSettings s)
+    {
+        var sp = Open(m);
+        if (sp == null) return;
+        var isl = new HashSet<int>();
+        for (int i = 0; i < sp.IslandCount; i++) if (Dist(sp.IslandBox[i], _blast) <= reach) isl.Add(i);
+        if (isl.Count == 0) return;
+        BentParts += isl.Count;
+        Vector3 blast = _blast;
+        if (m.Kind == Kind.Rail)
+        {
+            // each point leans away from the blast by how close it is, more the higher it stands above the run's foot:
+            // stanchions bend at the deck, the top rail bows out in straight kinks between them
+            float max = s.RailBendMax * Mathf.Clamp(_cube, 0.4f, 1.3f);
+            sp.Deform(isl, (i, p) =>
+            {
+                float d = p.DistanceTo(blast);
+                if (d >= reach) return null;
+                var box = sp.IslandBox[i];
+                float h = Mathf.Clamp((p.Y - box.Position.Y) / Mathf.Max(box.Size.Y, 0.3f), 0f, 1f);
+                if (h <= 0.001f) return null;
+                Vector3 away = p - blast; away.Y = 0;
+                if (away.LengthSquared() < 1e-4f) return null;
+                away = away.Normalized();
+                float a = max * (1f - d / reach) * h;
+                float tilt = Mathf.Atan2(a, Mathf.Max(box.Size.Y, 0.3f));
+                return (p + away * a + Vector3.Down * a * 0.25f, new Basis(Vector3.Up.Cross(away).Normalized(), tilt));
+            });
+        }
+        else
+        {
+            // whips kink once, part way up, the top part straight: the closer, the sharper
+            var kinks = new Dictionary<int, (Vector3 at, Basis r)>();
+            foreach (int i in isl)
+            {
+                var box = sp.IslandBox[i];
+                if (box.Size.Y < 1f) continue;
+                float d = Dist(box, blast);
+                float k = 1f - d / reach;
+                float ang = Mathf.DegToRad(Mathf.Lerp(s.WhipBendMin, s.WhipBendMax, k) * _rng.RandfRange(0.8f, 1.1f));
+                Vector3 c = box.GetCenter();
+                Vector3 away = c - blast; away.Y = 0;
+                away = away.LengthSquared() < 1e-4f ? Vector3.Right : away.Normalized();
+                var at = new Vector3(c.X, box.Position.Y + box.Size.Y * _rng.RandfRange(0.3f, 0.6f), c.Z);
+                kinks[i] = (at, new Basis(Vector3.Up.Cross(away).Normalized(), ang));
+            }
+            sp.Deform(isl, (i, p) =>
+            {
+                if (!kinks.TryGetValue(i, out var kk) || p.Y <= kk.at.Y) return null;
+                return (kk.at + kk.r * (p - kk.at), kk.r);
+            });
+        }
+    }
+
+    /// <summary>Bends the barrels of a jammed mount 5-15 deg at their root: nodes under X_Elev named *Barrel*, or, when the
+    /// barrel is part of the elevating mesh, its long thin island that reaches the muzzle.</summary>
+    private void BendBarrels(Node3D mount, PartDamageSettings s)
+    {
+        int before = BarrelsBent;
+        BendBarrelNodes(mount, s);
+        if (BarrelsBent > before) return;
+        foreach (Node x in mount.FindChildren("*_Elev", "Node3D", true, false))
+        {
+            var elev = (Node3D)x;
+            Node3D muzzle = null;
+            foreach (Node c in elev.GetChildren()) if (c is Node3D cn && cn.Name.ToString().Contains("Muzzle")) { muzzle = cn; break; }
+            if (muzzle == null) continue;
+            var meshes = new List<MeshInstance3D>();
+            if (elev is MeshInstance3D em && em.Mesh != null) meshes.Add(em);
+            foreach (Node c in elev.GetChildren()) if (c is MeshInstance3D cm && cm.Mesh != null && !cm.Name.ToString().EndsWith("_Far")) meshes.Add(cm);
+            foreach (var mi in meshes)
+            {
+                var sp = new MeshSplit(mi, Kind.Fitting, Transform3D.Identity);   // the mesh's own space
+                Vector3 mz = mi.GlobalTransform.AffineInverse() * muzzle.GlobalPosition;
+                // all barrels of one mount bend together (a Gatling cluster is clamped as one), about their common root
+                var isl = new HashSet<int>();
+                Vector3 rootSum = Vector3.Zero, dirAll = Vector3.Zero;
+                for (int i = 0; i < sp.IslandCount; i++)
+                {
+                    var b = sp.IslandBox[i];
+                    int ax = (int)b.GetLongestAxisIndex();
+                    var sz = b.Size; float len = sz[ax]; sz[ax] = 0f;
+                    if (len < 1f || len < 3f * Mathf.Max(sz.X, Mathf.Max(sz.Y, sz.Z)) || b.Grow(0.6f).HasPoint(mz) == false) continue;
+                    Vector3 lo = b.GetCenter(), hi = b.GetCenter(); lo[ax] = b.Position[ax]; hi[ax] = b.End[ax];
+                    Vector3 root = lo.DistanceTo(mz) > hi.DistanceTo(mz) ? lo : hi;
+                    isl.Add(i); rootSum += root;
+                    Vector3 d = Vector3.Zero; d[ax] = 1f; dirAll += d;
+                }
+                if (isl.Count == 0) continue;
+                Vector3 at = rootSum / isl.Count;
+                var axis = dirAll.Normalized().Cross(new Vector3(_rng.RandfRange(-1f, 1f), _rng.RandfRange(-1f, 0.3f), _rng.RandfRange(-1f, 1f)));
+                if (axis.LengthSquared() < 1e-4f) continue;
+                var r = new Basis(axis.Normalized(), Mathf.DegToRad(_rng.RandfRange(s.BarrelBendMin, s.BarrelBendMax)));
+                sp.Deform(isl, (i, p) => (at + r * (p - at), r));
+                sp.Commit();
+                BarrelsBent += isl.Count;
+            }
+        }
+    }
+
+    private void BendBarrelNodes(Node3D mount, PartDamageSettings s)
+    {
+        var st = new Stack<Node>(); st.Push(mount);
+        while (st.Count > 0)
+        {
+            var n = st.Pop();
+            foreach (Node c in n.GetChildren()) st.Push(c);
+            if (n is not Node3D b || !b.Name.ToString().Contains("Barrel")) continue;
+            if (b.GetParent() is Node3D pp && pp.Name.ToString().Contains("Barrel")) continue;   // the top-most barrel node only
+            Node3D elev = null;
+            for (Node a = b.GetParent(); a != null && a != mount.GetParent(); a = a.GetParent())
+                if (a is Node3D an && an.Name.ToString().EndsWith("_Elev")) { elev = an; break; }
+            if (elev == null || b.GetParent() is not Node3D parent) continue;
+            // the barrel's extent in its parent's space; it bends at the end nearest the elevating mass
+            var inv = parent.GlobalTransform.AffineInverse();
+            Aabb box = default; bool first = true;
+            if (b is VisualInstance3D bv) { box = (inv * bv.GlobalTransform) * bv.GetAabb(); first = false; }
+            foreach (Node x in b.FindChildren("*", "VisualInstance3D", true, false))
+            {
+                var v = (VisualInstance3D)x;
+                var a = (inv * v.GlobalTransform) * v.GetAabb();
+                box = first ? a : box.Merge(a); first = false;
+            }
+            if (first) continue;
+            int ax = (int)box.GetLongestAxisIndex();
+            Vector3 dir = Vector3.Zero; dir[ax] = 1f;
+            Vector3 elevAt = inv * elev.GlobalPosition;
+            Vector3 lo = box.GetCenter(), hi = box.GetCenter();
+            lo[ax] = box.Position[ax]; hi[ax] = box.End[ax];
+            Vector3 pivot = lo.DistanceTo(elevAt) < hi.DistanceTo(elevAt) ? lo : hi;
+            Vector3 side = new Vector3(_rng.RandfRange(-1f, 1f), _rng.RandfRange(-1f, 0.3f), _rng.RandfRange(-1f, 1f));
+            Vector3 axis = dir.Cross(side);
+            if (axis.LengthSquared() < 1e-4f) continue;
+            float ang = Mathf.DegToRad(_rng.RandfRange(s.BarrelBendMin, s.BarrelBendMax));
+            var rot = new Transform3D(new Basis(axis.Normalized(), ang), Vector3.Zero);
+            b.Transform = new Transform3D(Basis.Identity, pivot) * rot * new Transform3D(Basis.Identity, -pivot) * b.Transform;
+            BarrelsBent++;
         }
     }
 

@@ -103,6 +103,29 @@ public partial class PartDamageSettings : Resource
     /// <summary>Mast pieces falling further than this (deg from upright) count as over the side: they hang by the torn plating, tip in the sea. Placeholder.</summary>
     [Export(PropertyHint.Range, "60,150,1")] public float OverSideDeg = 108f;
 
+    [ExportGroup("Bending (m per cube-root explosion unit)")]
+    /// <summary>Rail runs, stanchions and ladders that stay on bend away from the blast out to here. Spec: bend/dish within 20 m at 1 EU. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,40,0.5")] public float RailBendReach = 12f;
+    /// <summary>Largest lean of a rail top right next to the torn-out span (m). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,2,0.05")] public float RailBendMax = 0.7f;
+    /// <summary>Whips and flagstaffs that stay on are kinked out to here. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,40,0.5")] public float WhipBendReach = 20f;
+    /// <summary>Kink angle of a whip far out / close in (deg). Spec: 20-90. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,90,1")] public float WhipBendMin = 20f;
+    [Export(PropertyHint.Range, "0,120,1")] public float WhipBendMax = 90f;
+    /// <summary>Barrels of a jammed mount bend by this much (deg). Spec: 5-15. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,30,0.5")] public float BarrelBendMin = 5f;
+    [Export(PropertyHint.Range, "0,30,0.5")] public float BarrelBendMax = 15f;
+
+    /// <summary>Superstructure plating that faces the blast is dished in out to here. Spec: dish within 20 m at 1 EU (visible mainly close in). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,30,0.5")] public float DentReach = 9f;
+    /// <summary>Deepest dish at the blast centre (m, per cube-root EU). Spec: pillows 0.05-0.2 m, mast faces 0.3-0.8 m. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,1.5,0.01")] public float DentDepth = 0.35f;
+    /// <summary>Stiffener spacing: the plate pillows between frames this far apart (m). Spec: 0.6-0.8. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0.2,2,0.05")] public float DentFrame = 0.7f;
+    /// <summary>Smallest blast that dents plating (explosion units). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,1,0.01")] public float DentMinSize = 0.1f;
+
     public static PartDamageSettings Shared => _shared ??=
         ResourceLoader.Exists(Path) ? GD.Load<PartDamageSettings>(Path) : new PartDamageSettings();
     private static PartDamageSettings _shared;

@@ -278,6 +278,41 @@ public sealed class MeshSplit
     // ------------------------------------------------------------------ taking pieces out
 
     /// <summary>Moves the given triangles into a new soup (they leave the ship mesh at the next <see cref="Commit"/>).</summary>
+    /// <summary>Moves the vertices of live triangles in the given islands (bending): f gets the island and ship-space
+    /// position and returns the new position and the rotation for its normal and tangent, or null to leave it.</summary>
+    public int Deform(HashSet<int> islands, Func<int, Vector3, (Vector3 P, Basis R)?> f)
+    {
+        var done = new HashSet<long>();
+        int moved = 0;
+        for (int t = 0; t < TriCount; t++)
+        {
+            if (!Alive[t] || !islands.Contains(Island[t])) continue;
+            int sIdx = _triSurf[t], b = _triBase[t];
+            var sf = _surfs[sIdx];
+            for (int k = 0; k < 3; k++)
+            {
+                int vi = sf.Idx[b + k];
+                if (!done.Add(((long)sIdx << 32) | (uint)vi)) continue;
+                var r = f(Island[t], sf.V[vi].P);
+                if (r == null) continue;
+                var (np, rot) = r.Value;
+                sf.V[vi].P = np;
+                sf.V[vi].N = (rot * sf.V[vi].N).Normalized();
+                sf.V[vi].T = new Plane((rot * sf.V[vi].T.Normal).Normalized(), sf.V[vi].T.D);
+                moved++;
+            }
+        }
+        if (moved == 0) return 0;
+        for (int t = 0; t < TriCount; t++)
+        {
+            if (!islands.Contains(Island[t])) continue;
+            var sf = _surfs[_triSurf[t]]; int b = _triBase[t];
+            Cen[t] = (sf.V[sf.Idx[b]].P + sf.V[sf.Idx[b + 1]].P + sf.V[sf.Idx[b + 2]].P) / 3f;
+        }
+        Dirty = true;
+        return moved;
+    }
+
     public void Take(IEnumerable<int> tris, Soup into)
     {
         CopyFlags(into);
@@ -338,6 +373,61 @@ public sealed class MeshSplit
             if (band > 0) keptBand?.Add(new[] { a, b, c });
             _extraTris.Add((s, a, b, c));
         }
+    }
+
+    /// <summary>Dishes plating in towards the structure around a blast (plain C#, any thread): faces that look at the
+    /// blast within 'radius' are split to 'maxEdge' and pushed in, deepest at the centre, in pillows between frames
+    /// 'frame' metres apart (the stiffeners hold, the plate between them gives). Returns the triangles changed.</summary>
+    public int Dent(Vector3 blast, float radius, float depth, float frame, float maxEdge)
+    {
+        var made = new List<(Vtx, Vtx, Vtx)>();
+        int changed = 0;
+        float Depth(Vector3 p, Vector3 n, Vector3 t1, Vector3 t2)
+        {
+            float r = p.DistanceTo(blast) / radius;
+            if (r >= 1f) return 0f;
+            float fall = (1f - r) * (1f - r);
+            float u = p.Dot(t1) * Mathf.Pi / frame, v = p.Dot(t2) * Mathf.Pi / frame;
+            float pillow = Mathf.Abs(Mathf.Sin(u) * Mathf.Sin(v));
+            return depth * fall * (0.5f + 0.5f * pillow);
+        }
+        Vtx Push(Vtx x, Vector3 n)
+        {
+            Vector3 t1 = Mathf.Abs(n.Y) < 0.9f ? n.Cross(Vector3.Up).Normalized() : n.Cross(Vector3.Right).Normalized();
+            Vector3 t2 = n.Cross(t1);
+            const float h = 0.04f;
+            Vector3 P(Vector3 q) => q - n * Depth(q, n, t1, t2);
+            var p0 = P(x.P);
+            var nn = (P(x.P + t1 * h) - p0).Cross(P(x.P + t2 * h) - p0).Normalized();
+            if (nn.Dot(n) < 0) nn = -nn;
+            x.P = p0;
+            x.N = (x.N + (nn - n)).Normalized();   // keep the plate's own shading, bent by the dent
+            return x;
+        }
+        float OutsideBy(Vector3 p) { float d = p.DistanceTo(blast) - radius; return d > 0f ? d : 0f; }
+        for (int t = 0; t < TriCount; t++)
+        {
+            if (!Alive[t]) continue;
+            var (a, b, c) = Tri(t);
+            Vector3 fn = (b.P - a.P).Cross(c.P - a.P);
+            if (fn.LengthSquared() < 1e-8f) continue;
+            fn = fn.Normalized();
+            if (fn.Dot(blast - Cen[t]) <= 0f) continue;                   // faces away from the blast
+            // nearest point of the triangle's plane patch to the blast, roughly: its closest corner or centre
+            float near = Mathf.Min(Cen[t].DistanceTo(blast), Mathf.Min(a.P.DistanceTo(blast), Mathf.Min(b.P.DistanceTo(blast), c.P.DistanceTo(blast))));
+            float span = Mathf.Max(a.P.DistanceTo(b.P), Mathf.Max(b.P.DistanceTo(c.P), c.P.DistanceTo(a.P)));
+            if (near - span > radius) continue;
+            int sIdx = _triSurf[t];
+            made.Clear();
+            Subdivide(a, b, c, OutsideBy, maxEdge, made, 0);   // fine only inside the dent, coarse clear of it
+            bool any = false;
+            foreach (var (p, q, r) in made)
+                if (p.P.DistanceTo(blast) < radius || q.P.DistanceTo(blast) < radius || r.P.DistanceTo(blast) < radius) { any = true; break; }
+            if (!any) continue;
+            Alive[t] = false; Dirty = true; changed++;
+            foreach (var (p, q, r) in made) _extraTris.Add((sIdx, Push(p, fn), Push(q, fn), Push(r, fn)));
+        }
+        return changed;
     }
 
     private readonly List<(int surf, Vtx a, Vtx b, Vtx c)> _extraTris = new();
