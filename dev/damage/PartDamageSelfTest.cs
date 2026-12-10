@@ -77,6 +77,10 @@ public static class PartDamageSelfTest
         }
         else GD.Print($"    {cls}: no mast-kind part");
         await Frames(tree, 3);
+        // the break finishes over the next frames (worker cut, then the sweep a few ms per frame)
+        var pdj = ship.GetNodeOrNull<ShipPartDamage>("PartDamage");
+        for (int i = 0; i < 600 && pdj != null && pdj.JobsRunning > 0; i++) await Frames(tree, 1);
+        Check(pdj == null || pdj.JobsRunning == 0, $"{cls}: mast break job finished");
         int after1 = Tris(root);
         Check(after1 >= before, $"{cls}: no triangles lost after mast blast ({before} -> {after1})");
 
@@ -99,12 +103,47 @@ public static class PartDamageSelfTest
         int thrown = (pd3?.Pieces ?? p0) - p0;
         Check(thrown <= 8, $"{cls}: 57 mm shell throws a few pieces at most ({thrown})");
 
+        // 4. light missile right beside the highest radar: torn off, it must come to rest lying down, not standing up
+        Node3D radar = null; float rTop = -1f;
+        foreach (var n in Nodes(vis))
+            if (n.Name.ToString().EndsWith("_Rot") && !n.Name.ToString().Contains("Nav"))
+            { var b = Box(n, vis); if (b.Size.Y > 0.5f && b.End.Y > rTop) { rTop = b.End.Y; radar = n; } }
+        if (radar != null && GodotObject.IsInstanceValid(radar) && radar.IsInsideTree())
+        {
+            var rb = Box(radar, vis);
+            var pd4 = ShipPartDamage.Apply(ship, root, vis.ToGlobal(rb.GetCenter() + new Vector3(0.6f, rb.Size.Y * 0.5f + 1.2f, 0)), 0.3f);
+            if (pd4 != null && pd4.TornOff > 0)
+            {
+                await tree.ToSignal(tree.CreateTimer(7.0), SceneTreeTimer.SignalName.Timeout);   // let it fly and land (game time)
+                PartDebris deb = null;
+                for (Node a = radar; a != null; a = a.GetParent()) if (a is PartDebris d) { deb = d; break; }
+                if (deb == null) GD.Print($"    NOTE {cls}: torn-off radar {radar.Name} not in a debris piece");
+                else
+                {
+                    var rbW = Box(radar, radar);   // own frame
+                    float upDot = Mathf.Abs(deb.FlatAxis.Dot(Vector3.Up));
+                    GD.Print($"    radar {radar.Name}: debris {deb.Name} {deb.StateName} v {deb.Velocity} delay {deb.Delay}, size {rbW.Size}, thin axis |dot up| {upDot:0.00}, at {vis.ToLocal(radar.GlobalPosition)}");
+                    Check(deb.StateName != "Flying" && deb.StateName != "Waiting", $"{cls}: torn-off radar came to rest ({deb.StateName})");
+                    Check(deb.StateName != "OnDeck" || upDot > 0.7f, $"{cls}: torn-off radar lies flat on deck (|dot| {upDot:0.00})");
+                }
+            }
+        }
+
         // pieces fly, land or splash without errors
         for (int i = 0; i < 20; i++) await Frames(tree, 1);
         GD.Print($"    debris alive after 20 frames: {PartDebris.Live}");
         ship.QueueFree();
         foreach (Node c in root.GetChildren()) c.QueueFree();
         await Frames(tree, 2);
+    }
+
+    private static IEnumerable<Node3D> Nodes(Node n)
+    {
+        foreach (Node c in n.GetChildren())
+        {
+            if (c is Node3D x) yield return x;
+            foreach (var y in Nodes(c)) yield return y;
+        }
     }
 
     private static IEnumerable<MeshInstance3D> Meshes(Node n)

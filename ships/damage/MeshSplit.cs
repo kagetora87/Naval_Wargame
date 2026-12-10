@@ -50,9 +50,36 @@ public sealed class Soup
     }
 
     /// <summary>Mesh with positions relative to origin, in the frame given by toLocal (ship space -> mesh space).</summary>
-    public ArrayMesh ToMesh(Transform3D toLocal, bool keepEmpty = false)
+    /// <summary>Surface arrays ready for a mesh (plain C#, so they can be built off the main thread).</summary>
+    public sealed class Built
     {
-        var mesh = new ArrayMesh();
+        public readonly List<(Material Mat, Vector3[] V, Vector3[] N, float[] T, Vector2[] UV, Vector2[] UV2, Color[] C, int[] I)> Surfaces = new();
+        public ArrayMesh Make()
+        {
+            var mesh = new ArrayMesh();
+            foreach (var sf in Surfaces)
+            {
+                var arr = new Godot.Collections.Array();
+                arr.Resize((int)Mesh.ArrayType.Max);
+                arr[(int)Mesh.ArrayType.Vertex] = sf.V;
+                arr[(int)Mesh.ArrayType.Normal] = sf.N;
+                if (sf.T != null) arr[(int)Mesh.ArrayType.Tangent] = sf.T;
+                if (sf.UV != null) arr[(int)Mesh.ArrayType.TexUV] = sf.UV;
+                if (sf.UV2 != null) arr[(int)Mesh.ArrayType.TexUV2] = sf.UV2;
+                if (sf.C != null) arr[(int)Mesh.ArrayType.Color] = sf.C;
+                arr[(int)Mesh.ArrayType.Index] = sf.I;
+                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
+                mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, sf.Mat);
+            }
+            return mesh;
+        }
+    }
+
+    public ArrayMesh ToMesh(Transform3D toLocal, bool keepEmpty = false) => Build(toLocal, keepEmpty).Make();
+
+    public Built Build(Transform3D toLocal, bool keepEmpty = false)
+    {
+        var built = new Built();
         Basis nb = toLocal.Basis.Inverse().Transposed();
         foreach (var (mat, idx) in Surfaces)
         {
@@ -82,19 +109,10 @@ public sealed class Soup
                 puv.Add(Vector2.Zero); puv2.Add(Vector2.Zero); pc.Add(Colors.White);
                 ix = new[] { 0, 0, 0 };
             }
-            var arr = new Godot.Collections.Array();
-            arr.Resize((int)Mesh.ArrayType.Max);
-            arr[(int)Mesh.ArrayType.Vertex] = pv.ToArray();
-            arr[(int)Mesh.ArrayType.Normal] = pn.ToArray();
-            if (HasT) arr[(int)Mesh.ArrayType.Tangent] = pt.ToArray();
-            if (HasUV) arr[(int)Mesh.ArrayType.TexUV] = puv.ToArray();
-            if (HasUV2) arr[(int)Mesh.ArrayType.TexUV2] = puv2.ToArray();
-            if (HasC) arr[(int)Mesh.ArrayType.Color] = pc.ToArray();
-            arr[(int)Mesh.ArrayType.Index] = ix;
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
-            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, mat);
+            built.Surfaces.Add((mat, pv.ToArray(), pn.ToArray(), HasT ? pt.ToArray() : null, HasUV ? puv.ToArray() : null,
+                HasUV2 ? puv2.ToArray() : null, HasC ? pc.ToArray() : null, ix));
         }
-        return mesh;
+        return built;
     }
 }
 
@@ -381,7 +399,25 @@ public sealed class MeshSplit
     /// <summary>Writes the live triangles back as the instance's own mesh (same surfaces and materials, in order).</summary>
     public void Commit()
     {
-        if (!Dirty) return;
+        var b = PrepareCommit();
+        if (b != null) ApplyCommit(b);
+    }
+
+    /// <summary>Main thread: the mesh the ship shows now, from <see cref="PrepareCommit"/>.</summary>
+    public void ApplyCommit(Soup.Built b)
+    {
+        var overrides = new List<Material>();
+        for (int s = 0; s < Mi.GetSurfaceOverrideMaterialCount(); s++) overrides.Add(Mi.GetSurfaceOverrideMaterial(s));
+        var mesh = b.Make();
+        Mi.Mesh = mesh;
+        for (int s = 0; s < overrides.Count && s < mesh.GetSurfaceCount(); s++)
+            if (overrides[s] != null) Mi.SetSurfaceOverrideMaterial(s, overrides[s]);
+    }
+
+    /// <summary>The arrays of what is left (plain C#, any thread); null when nothing changed.</summary>
+    public Soup.Built PrepareCommit()
+    {
+        if (!Dirty) return null;
         Dirty = false;
         var soup = new Soup();
         CopyFlags(soup);
@@ -408,12 +444,7 @@ public sealed class MeshSplit
             soup.Surfaces.Add((ex.Mat, l));
             foreach (int i in ex.Idx) l.Add(soup.Add(ex.V[i]));
         }
-        var overrides = new List<Material>();
-        for (int s = 0; s < Mi.GetSurfaceOverrideMaterialCount(); s++) overrides.Add(Mi.GetSurfaceOverrideMaterial(s));
-        var mesh = soup.ToMesh(ToShip.AffineInverse(), keepEmpty: true);
-        Mi.Mesh = mesh;
-        for (int s = 0; s < overrides.Count && s < mesh.GetSurfaceCount(); s++)
-            if (overrides[s] != null) Mi.SetSurfaceOverrideMaterial(s, overrides[s]);
+        return soup.Build(ToShip.AffineInverse(), keepEmpty: true);
     }
 
     public int LiveTris { get { int n = 0; for (int t = 0; t < TriCount; t++) if (Alive[t]) n++; return n + _extraTris.Count; } }

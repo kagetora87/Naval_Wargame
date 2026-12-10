@@ -77,6 +77,7 @@ public partial class ShipPartDamage : Node
         public Aabb Box;              // ship space
         public Transform3D ToShip;
         public MeshSplit Split;       // opened on first need
+        public bool Busy;             // a mast break is cutting it on a worker thread
     }
 
     private sealed class NodePart
@@ -256,13 +257,14 @@ public partial class ShipPartDamage : Node
             float reach = ReachOf(m.Kind, s) * _cube;
             if (reach <= 0f || !IsInstanceValid(m.Mi)) continue;
             if (Dist(m.Box, _blast) > reach * s.ShieldFactor) continue;
+            if (m.Busy) continue;
             Loose(m, reach, s);
         }
         Mark("loose");
         // 4. throw: cap the count by merging the farthest pieces of each kind
         Throw(s);
         Mark("throw");
-        foreach (var m in _meshes) m.Split?.Commit();
+        foreach (var m in _meshes) if (!m.Busy) m.Split?.Commit();
         Mark("commit");
         LastLog = $"{Pieces - p0} pieces, {Toppled - t0} masts toppled, {Tilted - a0} antennas tilted, {TornOff - o0} torn off, {Jammed - j0} mounts jammed [ms:{prof} open(total) {OpenMs:0.0} shield(total) {ShieldMs:0.0} ]";
     }
@@ -453,8 +455,26 @@ public partial class ShipPartDamage : Node
         _anims.Add((n, n.Transform, toParent * shipNew, 0f, 0.45f));
     }
 
+    /// <summary>Mast breaks in progress: plain-C# cutting runs on a worker, the rest a few ms per frame.</summary>
+    private readonly List<IEnumerator<bool>> _jobs = new();
+    public int JobsRunning => _jobs.Count;
+    private const double JobBudgetMs = 3.0;
+
     public override void _Process(double delta)
     {
+        if (_jobs.Count > 0)
+        {
+            var jsw = System.Diagnostics.Stopwatch.StartNew();
+            while (_jobs.Count > 0 && jsw.Elapsed.TotalMilliseconds < JobBudgetMs)
+            {
+                var j = _jobs[0];
+                bool more;
+                try { more = j.MoveNext(); }
+                catch (Exception e) { GD.PrintErr($"PartDamage: mast break failed: {e}"); more = false; }
+                if (!more) { _jobs.RemoveAt(0); continue; }
+                if (j.Current) break;   // waiting on its worker
+            }
+        }
         for (int i = _anims.Count - 1; i >= 0; i--)
         {
             var (n, a, b, t, dur) = _anims[i];
@@ -639,6 +659,7 @@ public partial class ShipPartDamage : Node
 
     private void Topple(MastUnit u, PartDamageSettings s)
     {
+        // on the blast frame: where it breaks, which way it falls, what rides along; the cutting runs as a job
         var box = u.Box;
         float yb = box.Position.Y + box.Size.Y * _rng.RandfRange(s.BreakLow, Mathf.Max(s.BreakLow, s.BreakHigh));
         Vector3 c = box.GetCenter();
@@ -646,7 +667,7 @@ public partial class ShipPartDamage : Node
         if (fall.LengthSquared() < 1e-3f) fall = new Vector3(_rng.RandfRange(-1, 1), 0, _rng.RandfRange(-1, 1));
         fall = fall.Normalized();
         float seed = _rng.RandfRange(0f, 100f);
-        float jag = s.TearJag;
+        float jag = s.TearJag, curl = s.TearCurl;
         // the tear runs lower on the blast side (that side was cut), ragged along its length
         float F(Vector3 p) => p.Y - yb - jag * Noise2(p.X * 2.4f + p.Z * 0.8f + seed, p.Z * 2.1f - p.X * 0.5f)
             - 0.25f * jag * (p - c).Dot(fall);
@@ -659,55 +680,25 @@ public partial class ShipPartDamage : Node
         var pivot = new Node3D { Name = "Debris_MastFall" };
         _vis.AddChild(pivot);
         pivot.Position = hinge;
-        var toPivot = new Transform3D(Basis.Identity, -hinge);
-        var pts = new List<Vector3>();
-        float band = 1.2f;
-        int nParts = 0;
+        var targets = new List<(MeshPart m, MeshSplit sp)>();
         foreach (var m in _meshes)
         {
-            if (!IsInstanceValid(m.Mi) || m.Kind == Kind.Structure) continue;
+            if (!IsInstanceValid(m.Mi) || m.Kind == Kind.Structure || m.Busy) continue;
             if (!PlanOverlap(m.Box, foot, 0f) || m.Box.End.Y < yb - 1f) continue;
             var sp = Open(m);
             if (sp == null) continue;
-            var gone = new Soup();
-            if (m.Kind == Kind.Mast)
-            {
-                var edges = new List<(bool, int)>();
-                var keptBand = new List<Vtx[]>();
-                sp.CutBy(F, InFoot, gone, 0.6f, edges, keptBand, band);
-                // curl the torn plating outward on both sides of the tear
-                foreach (var (_, i) in edges) gone.V[i] = Curl(gone.V[i], c, s.TearCurl, +1f);
-                var rem = sp.CutRemainder;
-                for (int i = 0; i < rem.Count; i++)
-                {
-                    var (sf, a, b, cc) = rem[i];
-                    rem[i] = (sf, CurlIfEdge(a, F, c, s.TearCurl), CurlIfEdge(b, F, c, s.TearCurl), CurlIfEdge(cc, F, c, s.TearCurl));
-                }
-                // soot-black insides behind the tear on the stump and on the falling part
-                sp.AddExtra(TornMetal.Inside, Shell(keptBand, F, band, true));
-                AddShell(gone, F, band);
-            }
-            else
-            {
-                var tris = new List<int>();
-                for (int t = 0; t < sp.TriCount; t++)
-                    if (sp.Alive[t] && InFoot(sp.Cen[t]) && F(sp.Cen[t]) > 0f) tris.Add(t);
-                sp.Take(tris, gone);
-            }
-            if (gone.TriCount == 0) continue;
-            var mi = PartDebris.MakeVisual(gone.ToMesh(toPivot), m.Mi);
-            // the fallen mast reads from far: let it keep the structure's visibility
-            pivot.AddChild(mi);
-            nParts++;
-            for (int i = 0; i < gone.V.Count; i += Mathf.Max(1, gone.V.Count / 60)) pts.Add(gone.V[i].P - hinge);
+            if (sp.Dirty) sp.Commit();   // earlier damage first, so the worker owns a clean split
+            m.Busy = true;
+            targets.Add((m, sp));
         }
         // antennas and mounts standing on the falling part ride along
+        int riders = 0;
         foreach (var np in _nodes)
         {
             if (np.Done || !IsInstanceValid(np.Node)) continue;
             var nc = np.Box.GetCenter();
             if (!InFoot(nc) || F(nc) <= 0f) continue;
-            np.Done = true;
+            np.Done = true; riders++;
             if (np.Antenna) _ship.Rig?.SetSystemUp(np.Key, false);
             else foreach (var name in MountNames(np)) _ship.Rig?.Jam(name, 0, 0, true);
             var g = np.Node.GlobalTransform;
@@ -715,40 +706,118 @@ public partial class ShipPartDamage : Node
             pivot.AddChild(np.Node);
             np.Node.GlobalTransform = g;
         }
-        if (nParts == 0 && pivot.GetChildCount() == 0) { pivot.QueueFree(); return; }
+        if (targets.Count == 0 && riders == 0) { pivot.QueueFree(); return; }
         Toppled++;
+        var hes = s.Hesitate * _rng.RandfRange(0.7f, 1.3f);
+        var lean = s.HesitateLean * _rng.RandfRange(0.6f, 1.2f);
+        _jobs.Add(ToppleJob(targets, F, InFoot, c, curl, hinge, fall, pivot, hes, lean, yb, box));
+    }
+
+    private sealed class Cut { public MeshPart M; public Soup.Built Gone, Stump; public double Ms; public int Tris; }
+
+    private IEnumerator<bool> ToppleJob(List<(MeshPart m, MeshSplit sp)> targets, Func<Vector3, float> F, Func<Vector3, bool> InFoot,
+        Vector3 c, float curl, Vector3 hinge, Vector3 fall, Node3D pivot, float hesitate, float lean, float yb, Aabb box)
+    {
+        var total = System.Diagnostics.Stopwatch.StartNew();
+        var inside = TornMetal.Inside;   // made on the main thread
+        var toPivot = new Transform3D(Basis.Identity, -hinge);
+        var pts = new List<Vector3>();
+        var cuts = new List<Cut>();
+        const float band = 1.2f;
+        var task = System.Threading.Tasks.Task.Run(() =>
+        {
+            foreach (var (m, sp) in targets)
+            {
+                var msw = System.Diagnostics.Stopwatch.StartNew();
+                var gone = new Soup();
+                if (m.Kind == Kind.Mast)
+                {
+                    var edges = new List<(bool, int)>();
+                    var keptBand = new List<Vtx[]>();
+                    sp.CutBy(F, InFoot, gone, 0.6f, edges, keptBand, band);
+                    // curl the torn plating outward on both sides of the tear
+                    foreach (var (_, i) in edges) gone.V[i] = Curl(gone.V[i], c, curl, +1f);
+                    var rem = sp.CutRemainder;
+                    for (int i = 0; i < rem.Count; i++)
+                    {
+                        var (sf, a, b, cc) = rem[i];
+                        rem[i] = (sf, CurlIfEdge(a, F, c, curl), CurlIfEdge(b, F, c, curl), CurlIfEdge(cc, F, c, curl));
+                    }
+                    // dark insides behind the tear on the stump and on the falling part
+                    sp.AddExtra(inside, Shell(keptBand, F, band, true));
+                    AddShell(gone, F, band, inside);
+                }
+                else
+                {
+                    var tris = new List<int>();
+                    for (int t = 0; t < sp.TriCount; t++)
+                        if (sp.Alive[t] && InFoot(sp.Cen[t]) && F(sp.Cen[t]) > 0f) tris.Add(t);
+                    sp.Take(tris, gone);
+                }
+                var cut = new Cut { M = m, Stump = sp.PrepareCommit(), Tris = sp.TriCount };
+                if (gone.TriCount > 0)
+                {
+                    cut.Gone = gone.Build(toPivot);
+                    lock (pts) for (int i = 0; i < gone.V.Count; i += Mathf.Max(1, gone.V.Count / 60)) pts.Add(gone.V[i].P - hinge);
+                }
+                cut.Ms = msw.Elapsed.TotalMilliseconds;
+                cuts.Add(cut);
+            }
+        });
+        while (!task.IsCompleted) yield return true;
+        foreach (var (m, _) in targets) m.Busy = false;
+        if (task.IsFaulted) { GD.PrintErr($"PartDamage: mast cut failed: {task.Exception}"); if (IsInstanceValid(pivot)) pivot.QueueFree(); yield break; }
+        if (!IsInstanceValid(pivot)) yield break;
+        // the falling part appears and the stump is cut in the same frame
+        var asw = System.Diagnostics.Stopwatch.StartNew();
+        int nParts = 0;
+        foreach (var cut in cuts)
+        {
+            if (!IsInstanceValid(cut.M.Mi)) continue;
+            if (cut.Gone != null) { pivot.AddChild(PartDebris.MakeVisual(cut.Gone.Make(), cut.M.Mi)); nParts++; }
+            if (cut.Stump != null) cut.M.Split.ApplyCommit(cut.Stump);
+            GD.Print($"PartDamage:   topple part {cut.M.Mi.Name} ({cut.Tris} tris, {cut.M.Kind}) cut {cut.Ms:0.0} ms (worker)");
+        }
+        double applyMs = asw.Elapsed.TotalMilliseconds;
+        yield return false;
+
         float len = 1f; foreach (var p in pts) len = Mathf.Max(len, p.Length());
-        var cw = System.Diagnostics.Stopwatch.StartNew();
         // fall away from the blast, turned as little as needed to come down ON the ship (deck, superstructure, or the
         // tip in the sea beside it): a mast that would swing through open air past the side tears free instead
         var axis = Vector3.Up.Cross(fall).Normalized();
         float stop = -1f; bool hit = false;
         Vector3 fall0 = fall;
+        var sweep = new Sweep();
         foreach (float turn in new[] { 0f, 35f, -35f, 70f, -70f })
         {
             var f2 = new Basis(Vector3.Up, Mathf.DegToRad(turn)) * fall0;
             var a2 = Vector3.Up.Cross(f2).Normalized();
-            float st2 = ContactAngle(pts, hinge, a2, LandDeg, pivot, out bool h2);
-            bool good = h2 && st2 >= 30f;
+            var it = ContactAngle(pts, hinge, a2, LandDeg, pivot, sweep);
+            while (it.MoveNext()) yield return false;
+            if (!IsInstanceValid(pivot)) yield break;
+            bool good = sweep.Hit && sweep.Deg >= 30f;
             // first choice: the first turn that lands; else a contact that stops it early beats swinging free; else straight
-            bool better = stop < 0f || good || (h2 && !hit) || (h2 && hit && st2 > stop);
-            if (better) { stop = st2; axis = a2; fall = f2; hit = h2; }
+            bool better = stop < 0f || good || (sweep.Hit && !hit) || (sweep.Hit && hit && sweep.Deg > stop);
+            if (better) { stop = sweep.Deg; axis = a2; fall = f2; hit = sweep.Hit; }
             if (good) break;
         }
         if (!hit)
         {
             // nothing within reach of a landing: straight away from the blast, past the side (tip in the sea, or torn free)
             fall = fall0; axis = Vector3.Up.Cross(fall).Normalized();
-            stop = ContactAngle(pts, hinge, axis, HangDeg, pivot, out hit);
+            var it = ContactAngle(pts, hinge, axis, HangDeg, pivot, sweep);
+            while (it.MoveNext()) yield return false;
+            if (!IsInstanceValid(pivot)) yield break;
+            stop = sweep.Deg; hit = sweep.Hit;
         }
         var fallNode = new MastFall
         {
             Name = "Fall", Ship = _ship, Pivot = pivot, Axis = axis, Length = len, StopDeg = stop, World = _world,
-            Hesitate = s.Hesitate * _rng.RandfRange(0.7f, 1.3f), Lean = s.HesitateLean * _rng.RandfRange(0.6f, 1.2f), OverSide = !hit,
+            // the creak started at the blast: the time spent cutting counts toward it
+            Hesitate = Mathf.Max(0.12f, hesitate - (float)total.Elapsed.TotalSeconds), Lean = lean, OverSide = !hit,
         };
         pivot.AddChild(fallNode);
-        GD.Print($"PartDamage: contact sweep {cw.Elapsed.TotalMilliseconds:0.0} ms, opened meshes so far {OpenMs:0.0} ms");
-        GD.Print($"PartDamage: mast topple at y {yb:0.0} (unit {box.Position.Y:0.0}-{box.End.Y:0.0}), {nParts} parts, falls {fall}, stops {stop:0} deg{(fallNode.OverSide ? " (over the side)" : "")}");
+        GD.Print($"PartDamage: mast topple at y {yb:0.0} (unit {box.Position.Y:0.0}-{box.End.Y:0.0}), {nParts} parts, falls {fall}, stops {stop:0} deg{(fallNode.OverSide ? " (over the side)" : "")}; job {total.Elapsed.TotalMilliseconds:0} ms, swap frame {applyMs:0.0} ms");
     }
 
     /// <summary>Cheap value noise in -1..1 (two octaves), pure C# so the tear can be sampled thousands of times.</summary>
@@ -794,13 +863,13 @@ public partial class ShipPartDamage : Node
         return o;
     }
 
-    private static void AddShell(Soup gone, Func<Vector3, float> f, float band)
+    private static void AddShell(Soup gone, Func<Vector3, float> f, float band, Material inside)
     {
         var dst = new List<int>();
         var tris = new List<(int, int, int)>();
         foreach (var (mat, idx) in gone.Surfaces)
         {
-            if (mat == TornMetal.Inside) continue;
+            if (mat == inside) continue;
             for (int i = 0; i + 2 < idx.Count; i += 3)
             {
                 var cen = (gone.V[idx[i]].P + gone.V[idx[i + 1]].P + gone.V[idx[i + 2]].P) / 3f;
@@ -808,7 +877,7 @@ public partial class ShipPartDamage : Node
             }
         }
         if (tris.Count == 0) return;
-        var s = gone.Surface(TornMetal.Inside);
+        var s = gone.Surface(inside);
         foreach (var (a, b, c) in tris)
             foreach (int i in new[] { a, c, b })
             {
@@ -829,27 +898,32 @@ public partial class ShipPartDamage : Node
     private const float LandDeg = 135f;   // a fall that stops by here comes to rest on the ship
     private const float HangDeg = 150f;   // no contact by here: the mast swings through open air and tears free
 
-    private float ContactAngle(List<Vector3> pts, Vector3 hinge, Vector3 axis, float maxDeg, Node3D skip, out bool hit)
+    private sealed class Sweep { public float Deg; public bool Hit; }
+
+    /// <summary>Steps the falling part's sweep a few degrees per step (yields between), result in <paramref name="res"/>.</summary>
+    private IEnumerator<bool> ContactAngle(List<Vector3> pts, Vector3 hinge, Vector3 axis, float maxDeg, Node3D skip, Sweep res)
     {
-        hit = false;
-        if (pts.Count == 0) return maxDeg;
+        res.Hit = false; res.Deg = maxDeg;
+        if (pts.Count == 0) yield break;
         // a handful of points: the farthest ones and some along the length
         pts.Sort((a, b) => b.Length().CompareTo(a.Length()));
         var key = new List<Vector3>();
         for (int i = 0; i < pts.Count && key.Count < 5; i += Mathf.Max(1, pts.Count / 5)) key.Add(pts[i]);
-        var vis = _vis.GlobalTransform;
+        int n = 0;
         for (float deg = 6f; deg <= maxDeg; deg += 5f)
         {
+            if (!IsInstanceValid(_vis)) yield break;
+            var vis = _vis.GlobalTransform;
             var r0 = new Basis(axis, Mathf.DegToRad(deg - 5f));
             var r1 = new Basis(axis, Mathf.DegToRad(deg));
             foreach (var p in key)
             {
                 Vector3 a = vis * (hinge + r0 * p), b = vis * (hinge + r1 * p);
-                if (ShipRay.Cast(_ship, a, b, skip, Solid).Ok) { hit = true; return deg - 2f; }
-                if ((hinge + r1 * p).Y < 0.3f) { hit = true; return deg - 2f; }   // tip reached the sea: it hangs over the side by its torn plating
+                if (ShipRay.Cast(_ship, a, b, skip, Solid).Ok) { res.Hit = true; res.Deg = deg - 2f; yield break; }
+                if ((hinge + r1 * p).Y < 0.3f) { res.Hit = true; res.Deg = deg - 2f; yield break; }   // tip reached the sea
             }
+            if (++n % 2 == 0) yield return false;
         }
-        return maxDeg;
     }
 }
 

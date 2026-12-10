@@ -24,6 +24,9 @@ public partial class PartDebris : Node3D
     public float Size = 1f;
 
     private enum State { Waiting, Flying, OnDeck, Floating, Sinking }
+    public string StateName => _st.ToString();
+    /// <summary>World direction of the piece's flattest side (tests).</summary>
+    public Vector3 FlatAxis { get { Shape(out _, out var t, out _); return (GlobalBasis.Orthonormalized() * t).Normalized(); } }
     private State _st = State.Waiting;
     private Transform3D _local;       // relative to the ship visual while waiting
     private int _bounces;
@@ -107,9 +110,11 @@ public partial class PartDebris : Node3D
         }
     }
 
+    private static readonly bool Dbg = OS.GetEnvironment("PARTDMG_DEBUG") == "1";
     private void Land(Weapons.Damage.HullProbe.Hit h)
     {
         float speed = Velocity.Length();
+        if (Dbg && Size > 2.5f) GD.Print($"debris land {Name} at {h.Point} n {h.Normal} v {Velocity} bounces {_bounces} slides {_slides} rest {Rest} mesh {h.Mesh?.Name}");
         if (h.Normal.Y < 0.55f || (_bounces == 0 && speed > 6f))
         {
             // wall, or the first hard landing: lose most of the speed, glance off once
@@ -125,19 +130,19 @@ public partial class PartDebris : Node3D
 
     private void Settle(Weapons.Damage.HullProbe.Hit h)
     {
-        // lie down: turn the piece so its thinnest side faces the deck, keep its heading
+        // lie down on its flattest side (from the shape of its vertices, not its box: a radar's box is a cube), keep its heading
         var b = GlobalBasis.Orthonormalized();
-        int thin = 0; var size = Extent();
-        if (size.Y < size[thin]) thin = 1;
-        if (size.Z < size[thin]) thin = 2;
-        Vector3 axis = b[thin];
+        Shape(out var meanL, out var thinL, out float half);
+        Vector3 axis = (b * thinL).Normalized();
         var q = new Quaternion(axis.Dot(h.Normal) >= 0 ? axis : -axis, h.Normal);
         var settled = (new Basis(q) * b).Orthonormalized();
-        var pos = h.Point + h.Normal * (size[thin] * 0.5f);
+        var pos = h.Point + h.Normal * half - settled * meanL;
+        var size = Vector3.One * half * 2f;
+        int thin = 0;
         // the piece's middle must sit on something: one that would hang over an edge slides off and keeps falling
         if (Ship != null && IsInstanceValid(Ship) && _slides < 3)
         {
-            var mid = settled * _centre + pos;
+            var mid = settled * meanL + pos;
             if (!ShipRay.Cast(Ship, mid + Vector3.Up * 0.3f, mid + Vector3.Down * (size[thin] + 0.8f), this).Ok)
             {
                 _slides++;
@@ -166,29 +171,85 @@ public partial class PartDebris : Node3D
     }
 
     private int _slides;
-    private Vector3 _centre;
-    private int _flat = -1;
+    private bool _shaped;
+    private Vector3 _meanL, _thinL = Vector3.Up;
+    private float _half = 0.2f;
 
-    private Vector3 Extent()
+    /// <summary>The piece's flattest direction in its own frame: smallest spread of its vertices (Jacobi on the
+    /// covariance), with the half thickness along it and the vertex centre. Computed once.</summary>
+    private void Shape(out Vector3 mean, out Vector3 thin, out float half)
     {
-        var box = new Aabb();
-        bool first = true;
-        // every mesh below the piece (a torn-off radar or mount is a node tree), in the piece's own frame
-        var inv = GlobalTransform.AffineInverse();
-        var st = new System.Collections.Generic.Stack<Node>();
-        foreach (Node c in GetChildren()) st.Push(c);
-        while (st.Count > 0)
+        if (!_shaped)
         {
-            var c = st.Pop();
-            foreach (Node k in c.GetChildren()) st.Push(k);
-            if (c is VisualInstance3D vi && vi.Visible)
+            _shaped = true;
+            var pts = new System.Collections.Generic.List<Vector3>();
+            var inv = GlobalTransform.AffineInverse();
+            var st = new System.Collections.Generic.Stack<Node>();
+            foreach (Node c in GetChildren()) st.Push(c);
+            while (st.Count > 0)
             {
-                var a = (inv * vi.GlobalTransform) * vi.GetAabb();
-                box = first ? a : box.Merge(a); first = false;
+                var c = st.Pop();
+                foreach (Node k in c.GetChildren()) st.Push(k);
+                if (c is not MeshInstance3D mi || mi.Mesh == null || !mi.Visible || mi.Name.ToString().EndsWith("_Far")) continue;
+                var xf = inv * mi.GlobalTransform;
+                for (int si = 0; si < mi.Mesh.GetSurfaceCount(); si++)
+                {
+                    var arr = mi.Mesh.SurfaceGetArrays(si);
+                    var v = arr[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    int step = Mathf.Max(1, v.Length / 1500);
+                    for (int i = 0; i < v.Length; i += step) pts.Add(xf * v[i]);
+                }
+            }
+            if (pts.Count >= 4)
+            {
+                Vector3 m = Vector3.Zero; foreach (var p in pts) m += p; m /= pts.Count;
+                var a = new double[3, 3];
+                foreach (var p in pts)
+                {
+                    var d = p - m;
+                    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) a[i, j] += d[i] * d[j];
+                }
+                var ev = Jacobi(a, out var vec);
+                int k = 0; if (ev[1] < ev[k]) k = 1; if (ev[2] < ev[k]) k = 2;
+                _thinL = new Vector3((float)vec[0, k], (float)vec[1, k], (float)vec[2, k]).Normalized();
+                _meanL = m;
+                float lo = 0f, hi = 0f;
+                foreach (var p in pts) { float t = (p - m).Dot(_thinL); lo = Mathf.Min(lo, t); hi = Mathf.Max(hi, t); }
+                _half = Mathf.Max(0.03f, (hi - lo) * 0.5f);
+                _meanL += _thinL * (hi + lo) * 0.5f;   // centre of the slab, so it rests on its face
             }
         }
-        _centre = first ? Vector3.Zero : box.GetCenter();
-        return first ? Vector3.One * 0.4f : box.Size;
+        mean = _meanL; thin = _thinL; half = _half;
+    }
+
+    private static double[] Jacobi(double[,] a, out double[,] v)
+    {
+        v = new double[3, 3] { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
+        for (int sweep = 0; sweep < 24; sweep++)
+        {
+            int p = 0, q = 1; double big = System.Math.Abs(a[0, 1]);
+            if (System.Math.Abs(a[0, 2]) > big) { p = 0; q = 2; big = System.Math.Abs(a[0, 2]); }
+            if (System.Math.Abs(a[1, 2]) > big) { p = 1; q = 2; big = System.Math.Abs(a[1, 2]); }
+            if (big < 1e-12) break;
+            double th = 0.5 * System.Math.Atan2(2 * a[p, q], a[q, q] - a[p, p]);
+            double c = System.Math.Cos(th), s = System.Math.Sin(th);
+            for (int k = 0; k < 3; k++)
+            {
+                double akp = a[k, p], akq = a[k, q];
+                a[k, p] = c * akp - s * akq; a[k, q] = s * akp + c * akq;
+            }
+            for (int k = 0; k < 3; k++)
+            {
+                double apk = a[p, k], aqk = a[q, k];
+                a[p, k] = c * apk - s * aqk; a[q, k] = s * apk + c * aqk;
+            }
+            for (int k = 0; k < 3; k++)
+            {
+                double vkp = v[k, p], vkq = v[k, q];
+                v[k, p] = c * vkp - s * vkq; v[k, q] = s * vkp + c * vkq;
+            }
+        }
+        return new[] { a[0, 0], a[1, 1], a[2, 2] };
     }
 
     private void Float(float dt)
@@ -203,13 +264,8 @@ public partial class PartDebris : Node3D
         p.Y = Mathf.Lerp(p.Y, sea + ride, Mathf.Min(1f, 3f * dt));
         GlobalPosition = p;
         // lie flat on the swell: the piece's thinnest side faces up (plates, boats and spars float flat, never on end)
-        if (_flat < 0)
-        {
-            var size = Extent(); _flat = 0;
-            if (size.Y < size[_flat]) _flat = 1;
-            if (size.Z < size[_flat]) _flat = 2;
-        }
-        var up = GlobalBasis[_flat].Normalized();
+        Shape(out _, out var thinL, out _);
+        var up = (GlobalBasis.Orthonormalized() * thinL).Normalized();
         if (up.Y < 0f) up = -up;
         var target = new Basis(new Quaternion(up, Vector3.Up)) * GlobalBasis;
         GlobalBasis = GlobalBasis.Slerp(target.Orthonormalized(), Mathf.Min(1f, 0.6f * dt)).Orthonormalized();
