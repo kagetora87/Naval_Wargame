@@ -157,7 +157,8 @@ public partial class OceanTest : Node3D
         bool captureMainMenuUi = args.Contains("--capture") && args.Contains("main_menu_ui");
         bool hasAutomationArg = args.Any(a =>
             a.StartsWith("--capture") || a.StartsWith("--fps") || a == "--flythrough" || a == "--tree-clip" || a.EndsWith("-selftest"));
-        bool startOnMainMenu = !hasAutomationArg || captureMainMenuUi;
+        // --sandbox: skip the main menu and play the development sandbox (used by the GameMcp bridge for driven rounds).
+        bool startOnMainMenu = (!hasAutomationArg && !args.Contains("--sandbox")) || captureMainMenuUi;
 
         if (!startOnMainMenu)
             SpawnDevelopmentSandbox();

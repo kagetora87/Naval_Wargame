@@ -6,4 +6,13 @@
     <Nullable>disable</Nullable>
     <LangVersion>12</LangVersion>
   </PropertyGroup>
+  <!-- tools/ holds separate programs (GameMcp bridge, Blender scripts): not part of the game assembly. -->
+  <ItemGroup>
+    <Compile Remove="tools/**" />
+  </ItemGroup>
+  <!-- Keep the Claude Code game bridge (tools/GameMcp, docs/workflows/game-mcp.md) built with every editor build. Never fails the
+       game build: while a Claude session runs the bridge its dll is in use and cannot be replaced (warning only). -->
+  <Target Name="BuildGameMcp" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug' And Exists('tools/GameMcp/GameMcp.csproj')">
+    <Exec Command="dotnet build &quot;$(MSBuildProjectDirectory)/tools/GameMcp/GameMcp.csproj&quot; -c Release --nologo -v q -clp:ErrorsOnly" ContinueOnError="true" />
+  </Target>
 </Project>
