@@ -12,7 +12,7 @@ namespace NavalWargame.Scenes;
 /// `NSM_RUN=blast BLAST_PART=parts -- --capture-nsm <tag>` (add `--fixed-fps 30` so shot times are game seconds).
 /// On the stopped Type 054B (PARTS_SHIP=<model folder>, e.g. renhai or ddg51, for another ship): A a heavy missile at the mast (topple), B a heavy
 /// missile at the boats and rails, C a light missile beside a radar (tilt / tear-off), D a 57 mm shell on the
-/// forecastle rails. PARTS_FX=0 sets the blasts off without fireball and smoke, to judge the parts alone.
+/// forecastle rails, E a light missile beside a gun (bent barrels). PARTS_FX=0 sets the blasts off without fireball and smoke, to judge the parts alone.
 /// SHOTS=A,B limits the sequences.
 /// </summary>
 public partial class OceanTest
@@ -85,6 +85,8 @@ public partial class OceanTest
         var boats = BoxOf(Kind.Boat, false);
         Vector3 bAt = new(boats.End.X + 1f, boats.GetCenter().Y, boats.GetCenter().Z);
         await Hit("B_boats", bAt, -side, 1f, ShipBlastTier.Heavy, boats.GetCenter(), 70f, new[] { 0.3f, 1.0f, 2.5f, 6f }, side - f * 0.2f);
+        // close look at the bent rails and dented plating left by B
+        if (want("B_boats")) await NsmShot($"{tag}_parts_B_close", W(bAt - new Vector3(1f, 0, 0)), YawTo(side - f * 0.35f), 26f, -8f);
         // C: light missile beside the forward radar antenna
         Node3D rot = null; float hi = float.MinValue;
         foreach (Node n in vis.FindChildren("*_Rot", "", true, false))
@@ -94,6 +96,15 @@ public partial class OceanTest
         {
             Vector3 rc = vis.ToLocal(rot.GlobalPosition);
             await Hit("C_radar", rc + new Vector3(-6f, -2f, 3f), side, 0.3f, ShipBlastTier.Medium, rc, 45f, new[] { 0.3f, 1.0f, 3f }, -side + f * 0.3f);
+        }
+        // E: light missile beside the first gun with a muzzle (barrels bend, mount jams)
+        Node3D gElev = null;
+        foreach (Node n in vis.FindChildren("*_Elev", "", true, false))
+            if (n is Node3D e && e.FindChild("*Muzzle*", false, false) != null) { gElev = e; break; }
+        if (gElev != null)
+        {
+            Vector3 gc = vis.ToLocal(gElev.GlobalPosition);
+            await Hit("E_gun", gc + new Vector3(4f, 1f, 2f), -side, 0.3f, ShipBlastTier.Medium, gc, 22f, new[] { 0.5f, 3f }, side + f * 0.5f);
         }
         // D: 57 mm shell on the forecastle rail, port side
         var hull = new Aabb(new Vector3(-tg.Beam / 2, 0, -tg.Length / 2), new Vector3(tg.Beam, 10, tg.Length));
