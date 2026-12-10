@@ -104,7 +104,8 @@ public sealed class GameHost
     private static readonly Regex EnvValue = new(@"^[A-Za-z0-9._:,/+-]{0,120}$");
     private static readonly Regex EnvBanned = new(@"^(PATH|PATHEXT|COMSPEC|PSMODULEPATH|DOTNET_.*|GODOT_.*|NW_DEVMCP_.*)$");
     private static readonly Regex TagOk = new(@"^[A-Za-z0-9._-]{1,40}$");
-    private static readonly Regex Problem = new(@"ERROR|SCRIPT ERROR|Unhandled exception|shader compil", RegexOptions.IgnoreCase);
+    // Error headers only (Godot "ERROR:"/"USER ERROR:"/"SCRIPT ERROR:", .NET exception lines), not the stack frames under them.
+    private static readonly Regex Problem = new(@"^\s*(USER |SCRIPT )?ERROR:|Unhandled exception|^\s*[A-Za-z_.]+Exception\b|shader compil");
 
     private readonly string _root = FindRoot();
     private readonly string _godot = Environment.GetEnvironmentVariable("GODOT_EXE") is { Length: > 0 } g ? g

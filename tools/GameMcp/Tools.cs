@@ -52,6 +52,7 @@ public static class Tools
            ("distance", N("Metres from focus to camera.")),
            ("pitch", N("Degrees; negative looks down. Omit to keep, or auto_pitch=true for the game's height-based pitch.")),
            ("auto_pitch", B("Use the RTS pitch for the distance.")),
+           ("follow", B("With ship: keep the camera on the ship as it sails (until the next game_camera call). Default false.")),
            ("fov", N("Vertical field of view in degrees.")),
            ("hold_height", B("Keep the focus height (default true; false lets the rig ease it back to sea level)."))), null),
         ("game_ships", "ships", "List ships: name, display name, node path, model, side, position, heading, speed, length, rig deploy groups.", P(), null),

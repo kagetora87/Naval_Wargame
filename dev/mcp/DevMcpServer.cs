@@ -52,6 +52,8 @@ public partial class DevMcpServer : Node
     private ulong _startTicks;
     private List<TuningFile> _tuning;
     private bool _quitAfterReply;
+    private Ship _follow;            // camera follows this ship (game_camera follow=true) until the next camera call
+    private Vector3 _followOffset;   // focus minus ship position, world axes
 
     public static bool Active { get; private set; }
 
@@ -97,7 +99,13 @@ public partial class DevMcpServer : Node
         _frameMs[_frames % FrameRing] = (now - _lastTicks) / 1000.0;
         _frames++;
         _lastTicks = now;
-        while (_queue.TryDequeue(out var job)) _ = Run(job);
+        if (_follow != null)
+        {
+            if (!IsInstanceValid(_follow)) _follow = null;
+            else if (FindRts() is RtsCamera rts) rts.Focus = _follow.GlobalPosition + _followOffset;   // before the rig's own _Process
+        }
+        if (_frames == 90) _tuning ??= TuningCatalog.Discover();   // scan the 290+ settings files during loading, not mid-test (~0.8 s)
+                while (_queue.TryDequeue(out var job)) _ = Run(job);
     }
 
     // ---- network (background thread) -------------------------------------------------------------------------
@@ -216,7 +224,8 @@ public partial class DevMcpServer : Node
             ["nodes"] = Performance.GetMonitor(Performance.Monitor.ObjectNodeCount),
             ["time_scale"] = Engine.TimeScale,
             ["paused"] = GetTree().Paused,
-            ["window"] = Arr(vp.GetVisibleRect().Size),
+            ["window"] = Arr((Vector2)DisplayServer.WindowGetSize()),
+            ["viewport"] = Arr(vp.GetVisibleRect().Size),   // what screenshots capture (can differ from the window: stretch)
             ["ships"] = Ship.All.Count,
         };
         if (cam != null)
@@ -330,7 +339,11 @@ public partial class DevMcpServer : Node
         if (a["fov"] != null) rts.Camera.Fov = Mathf.Clamp(a["fov"].GetValue<float>(), 5f, 120f);
         rts.HoldFocusY = Bool(a, "hold_height", true);
         rts.SetView(focus, yawDeg, dist, pitch);
-        return Ok(RtsView(rts));
+        _follow = ship != null && Bool(a, "follow", false) ? ship : null;
+        _followOffset = _follow != null ? focus - ship.GlobalPosition : Vector3.Zero;
+        var view = RtsView(rts);
+        if (_follow != null) view["following"] = ship.Name.ToString();
+        return Ok(view);
     }
 
     private JsonObject Ships()
@@ -520,7 +533,12 @@ public partial class DevMcpServer : Node
 
     // ---- helpers ---------------------------------------------------------------------------------------------
 
-    private RtsCamera FindRts() => AllNodes(GetTree().Root).OfType<RtsCamera>().FirstOrDefault();
+    private RtsCamera _rts;
+    private RtsCamera FindRts()
+    {
+        if (_rts == null || !IsInstanceValid(_rts) || !_rts.IsInsideTree()) _rts = AllNodes(GetTree().Root).OfType<RtsCamera>().FirstOrDefault();
+        return _rts;
+    }
 
     private static JsonObject RtsView(RtsCamera r) => new()
     {

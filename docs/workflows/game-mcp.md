@@ -51,7 +51,7 @@ can be started and stopped any number of times within one session.
 | `game_build` / `game_import` | `dotnet build` / GPU-less `--headless --import` with the console exe (game must be stopped). |
 | `game_status` | Frame times (last 120 frames), draw calls, VRAM, camera and RTS view. |
 | `game_screenshot` | `name`, `folder`, `hide_ui`, `show`, `max_width`, `wait_frames`. Full PNG saved; JPEG returned to Claude. |
-| `game_camera` | `ship` + `bearing` (0 bow, 90 starboard, 180 stern) + `distance` + `pitch` + `offset [ahead, up, stbd]`; or `focus` + `yaw/distance/pitch`; or `focus` + `from`. No args: read. |
+| `game_camera` | `ship` + `bearing` (0 bow, 90 starboard, 180 stern) + `distance` + `pitch` + `offset [ahead, up, stbd]`; or `focus` + `yaw/distance/pitch`; or `focus` + `from`. `follow: true` keeps the camera on a moving ship until the next camera call. No args: read. |
 | `game_ships` | Name, display name, path, model, side, position, heading, speed, rig groups. |
 | `game_tree` / `game_get` / `game_set` | Scene tree, read values (Godot properties, or public C# members), set one value. Paths: `/root/...`, `ship:<name>/Sub/Path`, or a node name. |
 | `game_rig` | Ship rig deploy groups 0-1 (doors, elevators, hangars). |
@@ -72,9 +72,11 @@ can be started and stopped any number of times within one session.
 2. One run tests one thing. Compare several values of a setting in one run with
    `game_settings_set` between screenshots, instead of adding a temporary Settings adjuster and
    relaunching (rule 6's adjuster is only needed when Takeru himself wants to compare by eye).
-3. FPS checks: launch without `fixed_fps`, frame the view, `game_wait` 10 s, read p95 and
+3. The Tuning catalog (290+ settings files) is scanned once, 90 frames after start (~0.8 s
+   hitch, during loading), so `game_settings_*` calls don't stall a measurement later.
+4. FPS checks: launch without `fixed_fps`, frame the view, `game_wait` 10 s, read p95 and
    1% low; compare within one run. Blender closed (rule 10).
-4. Pictures for the cloud thread are already on disk in `captures\mcp\<topic>\<round>\`: the
+5. Pictures for the cloud thread are already on disk in `captures\mcp\<topic>\<round>\`: the
    thread stages them with read-only folder access after the round (rule 14a).
 
 ## Installing or updating on the PC
@@ -91,6 +93,15 @@ can be started and stopped any number of times within one session.
   use the `.mcp.json` server and asks before each tool.
 - In `D:\Naval Wargame` (no such settings file) Claude Code asks once whether to trust the
   `naval-game` server; either answer is fine.
+
+## First PC round (mcp1, 2026-12-09)
+
+Zumwalt in the sandbox, 14 tool calls, no permission prompt at all after the one Allow for the
+session. Launch to ready 28.6 s; camera, screenshot, rig, settings and key calls about 1 s each;
+clean quit. Ship-bearing framing matched (135 = starboard quarter). Found and fixed: the camera
+did not follow the sailing ship (now `follow`), the stop report listed stack frames instead of
+error lines, a 0.8 s hitch on the first settings search (now scanned during loading), and the
+status reported the viewport size as the window size (now both).
 
 ## Testing the bridge without the game
 
