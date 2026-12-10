@@ -25,7 +25,7 @@ public partial class PartDamageSettings : Resource
 
     [ExportGroup("Part names")]
     /// <summary>Comma list: meshes and nodes whose name contains any of these are never damaged by this system (hull, far LOD, glass, interiors).</summary>
-    [Export] public string SkipNames = "_Far,Hull,Bulb,Skeg,Appendage,SonarDome,Glass,Interior,WaterMask,Lights,Spot_,Muzzle,Exhaust_,Crew,MG_Mount,Hole,Debris";
+    [Export] public string SkipNames = "_Far,Hull,Bulb,Skeg,Appendage,SonarDome,Glass,Interior,WaterMask,Lights,Spot_,Muzzle,Exhaust_,Crew,MG_Mount,Hole,Debris,Array";
     /// <summary>Comma list: guard rails, lifelines, nets, ladders (torn out in sections near the blast).</summary>
     [Export] public string RailNames = "Rail,Lifeline,Net,Stanchion,Ladder,Stair,Catwalk";
     /// <summary>Comma list: whip antennas, flag staffs, halyards (snap off and fly).</summary>
@@ -43,13 +43,13 @@ public partial class PartDamageSettings : Resource
     /// <summary>Whips and staffs within this scaled distance snap off. Spec: light parts within 12 m of a heavy missile. Placeholder.</summary>
     [Export(PropertyHint.Range, "0,40,0.5")] public float WhipReach = 12f;
     /// <summary>Rails within this scaled distance are torn out (spec: the nearest 2-6 m go). Placeholder.</summary>
-    [Export(PropertyHint.Range, "0,40,0.5")] public float RailReach = 3.5f;
+    [Export(PropertyHint.Range, "0,40,0.5")] public float RailReach = 5f;
     /// <summary>Boats and rafts within this scaled distance are blown off. Placeholder.</summary>
     [Export(PropertyHint.Range, "0,40,0.5")] public float BoatReach = 12f;
     /// <summary>Radomes within this scaled distance shatter. Placeholder.</summary>
     [Export(PropertyHint.Range, "0,40,0.5")] public float RadomeReach = 12f;
     /// <summary>Small fittings within this scaled distance fly off. Placeholder.</summary>
-    [Export(PropertyHint.Range, "0,40,0.5")] public float FittingReach = 7f;
+    [Export(PropertyHint.Range, "0,40,0.5")] public float FittingReach = 9f;
     /// <summary>Radar antennas (spinning parts) within this scaled distance are torn off their pedestal. Placeholder.</summary>
     [Export(PropertyHint.Range, "0,40,0.5")] public float AntennaReach = 8f;
     /// <summary>Radar antennas within this scaled distance (but past the tear-off reach) stop and tilt 20-45 deg on their yoke. Placeholder.</summary>
@@ -100,7 +100,7 @@ public partial class PartDamageSettings : Resource
     [Export(PropertyHint.Range, "0,2,0.05")] public float TearJag = 0.45f;
     /// <summary>How far the torn plating curls outward at the break (m). Spec: curled out 30-60 deg. Placeholder.</summary>
     [Export(PropertyHint.Range, "0,1,0.02")] public float TearCurl = 0.22f;
-    /// <summary>Mast pieces falling further than this (deg from upright) without landing on the ship go over the side. Placeholder.</summary>
+    /// <summary>Mast pieces falling further than this (deg from upright) count as over the side: they hang by the torn plating, tip in the sea. Placeholder.</summary>
     [Export(PropertyHint.Range, "60,150,1")] public float OverSideDeg = 108f;
 
     public static PartDamageSettings Shared => _shared ??=

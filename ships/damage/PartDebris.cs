@@ -132,8 +132,25 @@ public partial class PartDebris : Node3D
         if (size.Z < size[thin]) thin = 2;
         Vector3 axis = b[thin];
         var q = new Quaternion(axis.Dot(h.Normal) >= 0 ? axis : -axis, h.Normal);
-        GlobalBasis = (new Basis(q) * b).Orthonormalized();
-        GlobalPosition = h.Point + h.Normal * (size[thin] * 0.5f);
+        var settled = (new Basis(q) * b).Orthonormalized();
+        var pos = h.Point + h.Normal * (size[thin] * 0.5f);
+        // the piece's middle must sit on something: one that would hang over an edge slides off and keeps falling
+        if (Ship != null && IsInstanceValid(Ship) && _slides < 3)
+        {
+            var mid = settled * _centre + pos;
+            if (!ShipRay.Cast(Ship, mid + Vector3.Up * 0.3f, mid + Vector3.Down * (size[thin] + 0.8f), this).Ok)
+            {
+                _slides++;
+                Vector3 off = mid - h.Point; off.Y = 0;
+                if (off.LengthSquared() < 1e-4f) off = mid - Ship.GlobalPosition; off.Y = 0;
+                Velocity = off.Normalized() * 1.8f + Vector3.Down * 0.5f + Ship.Forward * Ship.Speed;
+                Spin = off.Normalized().Cross(Vector3.Up) * -1.2f;
+                GlobalPosition = h.Point + h.Normal * (Rest + 0.05f) + off.Normalized() * 0.2f;
+                return;
+            }
+        }
+        GlobalBasis = settled;
+        GlobalPosition = pos;
         Velocity = Vector3.Zero; Spin = Vector3.Zero;
         _st = State.OnDeck;
         // ride the ship from now on
@@ -148,6 +165,10 @@ public partial class PartDebris : Node3D
         SetProcess(false);
     }
 
+    private int _slides;
+    private Vector3 _centre;
+    private int _flat = -1;
+
     private Vector3 Extent()
     {
         var box = new Aabb();
@@ -158,6 +179,7 @@ public partial class PartDebris : Node3D
                 var a = vi.Transform * vi.GetAabb();
                 box = first ? a : box.Merge(a); first = false;
             }
+        _centre = first ? Vector3.Zero : box.GetCenter();
         return first ? Vector3.One * 0.4f : box.Size;
     }
 
@@ -172,8 +194,15 @@ public partial class PartDebris : Node3D
         float ride = -Rest * 0.6f;
         p.Y = Mathf.Lerp(p.Y, sea + ride, Mathf.Min(1f, 3f * dt));
         GlobalPosition = p;
-        // settle level with a slow roll on the swell
-        var up = GlobalBasis.Y;
+        // lie flat on the swell: the piece's thinnest side faces up (plates, boats and spars float flat, never on end)
+        if (_flat < 0)
+        {
+            var size = Extent(); _flat = 0;
+            if (size.Y < size[_flat]) _flat = 1;
+            if (size.Z < size[_flat]) _flat = 2;
+        }
+        var up = GlobalBasis[_flat].Normalized();
+        if (up.Y < 0f) up = -up;
         var target = new Basis(new Quaternion(up, Vector3.Up)) * GlobalBasis;
         GlobalBasis = GlobalBasis.Slerp(target.Orthonormalized(), Mathf.Min(1f, 0.6f * dt)).Orthonormalized();
         if (_floatT > PartDamageSettings.Shared.FloatTime) _st = State.Sinking;

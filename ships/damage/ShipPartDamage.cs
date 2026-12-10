@@ -651,7 +651,7 @@ public partial class ShipPartDamage : Node
         float F(Vector3 p) => p.Y - yb - jag * Noise2(p.X * 2.4f + p.Z * 0.8f + seed, p.Z * 2.1f - p.X * 0.5f)
             - 0.25f * jag * (p - c).Dot(fall);
         Aabb foot = box.Grow(0.6f);
-        bool InFoot(Vector3 p) => p.X >= foot.Position.X && p.X <= foot.End.X && p.Z >= foot.Position.Z && p.Z <= foot.End.Z && p.Y > yb - jag * 2f - 0.2f;
+        bool InFoot(Vector3 p) => p.X >= foot.Position.X && p.X <= foot.End.X && p.Z >= foot.Position.Z && p.Z <= foot.End.Z;   // plan only: the tear surface F decides height (large faces have low centroids)
 
         // pivot on the break line at the edge the mast falls toward
         float half = Mathf.Abs(fall.X) * box.Size.X * 0.5f + Mathf.Abs(fall.Z) * box.Size.Z * 0.5f;
@@ -721,13 +721,13 @@ public partial class ShipPartDamage : Node
         var cw = System.Diagnostics.Stopwatch.StartNew();
         // fall away from the blast; if structure stops it at once, it twists toward the side that is open
         var axis = Vector3.Up.Cross(fall).Normalized();
-        float stop = ContactAngle(pts, hinge, axis, s.OverSideDeg, pivot);
+        float stop = ContactAngle(pts, hinge, axis, HangDeg, pivot);
         foreach (float turn in new[] { 35f, -35f, 70f, -70f })
         {
             if (stop >= 30f) break;
             var f2 = new Basis(Vector3.Up, Mathf.DegToRad(turn)) * fall;
             var a2 = Vector3.Up.Cross(f2).Normalized();
-            float st2 = ContactAngle(pts, hinge, a2, s.OverSideDeg, pivot);
+            float st2 = ContactAngle(pts, hinge, a2, HangDeg, pivot);
             if (st2 > stop) { stop = st2; axis = a2; fall = f2; }
         }
         var fallNode = new MastFall
@@ -815,6 +815,8 @@ public partial class ShipPartDamage : Node
     }
 
     /// <summary>The angle (deg from upright) at which the falling part first meets the ship, sampled along its sweep.</summary>
+    private const float HangDeg = 140f;   // torn plating holds an over-the-side mast drooping, not hanging straight down
+
     private float ContactAngle(List<Vector3> pts, Vector3 hinge, Vector3 axis, float maxDeg, Node3D skip)
     {
         if (pts.Count == 0) return maxDeg;
@@ -831,7 +833,7 @@ public partial class ShipPartDamage : Node
             {
                 Vector3 a = vis * (hinge + r0 * p), b = vis * (hinge + r1 * p);
                 if (ShipRay.Cast(_ship, a, b, skip, Solid).Ok) return deg - 2f;
-                if ((hinge + r1 * p).Y < 0.3f) return maxDeg;   // reached the sea: it goes over the side
+                if ((hinge + r1 * p).Y < 0.3f) return deg - 2f;   // tip reached the sea: it hangs over the side by its torn plating
             }
         }
         return maxDeg;
@@ -839,7 +841,7 @@ public partial class ShipPartDamage : Node
 }
 
 /// <summary>A broken mast leaning, then falling about its hinge until it lands on the ship (one small rebound) or
-/// goes over the side, where it drops into the sea as loose wreckage.</summary>
+/// goes over the side, where it hangs by its torn plating with the tip in the sea.</summary>
 public partial class MastFall : Node
 {
     public Ship Ship;
@@ -848,6 +850,7 @@ public partial class MastFall : Node
     public Vector3 Axis;
     public float Length = 10f, StopDeg = 90f, Hesitate = 0.8f, Lean = 6f;
     public bool OverSide;
+    public float KickRad = 0.25f;
     private float _t, _th, _w;
     private int _bounce;
     private Basis _rest;
@@ -865,7 +868,7 @@ public partial class MastFall : Node
             // creak over a few degrees while the last legs give way
             float k = _t / Mathf.Max(Hesitate, 0.01f);
             _th = Mathf.DegToRad(Lean) * k * k;
-            _w = 0f;
+            _w = KickRad;   // the blast's push: the fall starts moving, not from rest (falls in about 2.5-4 s)
         }
         else
         {
@@ -876,34 +879,11 @@ public partial class MastFall : Node
             if (_th >= stop)
             {
                 _th = stop;
-                if (OverSide) { Release(); return; }
-                if (_bounce == 0 && _w > 0.6f) { _w = -0.12f * _w; _bounce++; }
+                // over the side it stays hanging by the torn plating, tip in the water (no rebound off the sea)
+                if (!OverSide && _bounce == 0 && _w > 0.6f) { _w = -0.12f * _w; _bounce++; }
                 else { _w = 0f; _done = true; }
             }
         }
         Pivot.Basis = new Basis(Axis, _th) * _rest;
-    }
-
-    private void Release()
-    {
-        _done = true;
-        // the tip's speed carries the wreck over the side
-        var deb = new PartDebris { Ship = Ship, TopLevel = true, W = PartDebris.Weight.Heavy, Delay = 0f, Rest = 0.5f, Size = Length };
-        World.AddChild(deb);
-        var g = Pivot.GlobalTransform;
-        deb.GlobalTransform = g;
-        foreach (Node c in Pivot.GetChildren())
-        {
-            if (c == this || c is not Node3D n) continue;
-            var cg = n.GlobalTransform;
-            Pivot.RemoveChild(n);
-            deb.AddChild(n);
-            n.GlobalTransform = cg;
-        }
-        Vector3 worldAxis = (Pivot.GlobalBasis * Axis).Normalized();
-        Vector3 mid = g.Basis * (Vector3.Up * Length * 0.5f);
-        deb.Velocity = worldAxis.Cross(mid).Normalized() * _w * Length * 0.5f + Ship.Forward * Ship.Speed;
-        deb.Spin = worldAxis * _w * 0.6f;
-        Pivot.QueueFree();
     }
 }

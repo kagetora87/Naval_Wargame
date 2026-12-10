@@ -10,7 +10,7 @@ namespace NavalWargame.Scenes;
 /// <summary>
 /// Parts coming off ships (ships/damage, docs/specs/part_damage_design_spec.md), review run:
 /// `NSM_RUN=blast BLAST_PART=parts -- --capture-nsm <tag>` (add `--fixed-fps 30` so shot times are game seconds).
-/// On the stopped Type 054B (PARTS_SHIP=renhai for the Type 055): A a heavy missile at the mast (topple), B a heavy
+/// On the stopped Type 054B (PARTS_SHIP=<model folder>, e.g. renhai or ddg51, for another ship): A a heavy missile at the mast (topple), B a heavy
 /// missile at the boats and rails, C a light missile beside a radar (tilt / tear-off), D a 57 mm shell on the
 /// forecastle rails. PARTS_FX=0 sets the blasts off without fireball and smoke, to judge the parts alone.
 /// SHOTS=A,B limits the sequences.
@@ -19,7 +19,20 @@ public partial class OceanTest
 {
     private async Task PartsRun(string tag, Func<string, bool> want)
     {
-        Ship tg = System.Environment.GetEnvironmentVariable("PARTS_SHIP") == "renhai" && _renhaiTarget != null ? _renhaiTarget : _nsmTarget;
+        // PARTS_SHIP=<model folder> (renhai, ddg51, ...) picks the nearest ship of that model; default the Type 054B
+        string want0 = System.Environment.GetEnvironmentVariable("PARTS_SHIP");
+        Ship tg = _nsmTarget;
+        if (!string.IsNullOrEmpty(want0))
+        {
+            float best = float.MaxValue;
+            foreach (var sh in Ship.All)
+            {
+                if (!IsInstanceValid(sh) || sh.ModelPath == null || !sh.ModelPath.Contains("/" + want0 + "/")) continue;
+                float d = sh.GlobalPosition.DistanceSquaredTo(_nsmTarget.GlobalPosition);
+                if (d < best) { best = d; tg = sh; }
+            }
+            GD.Print($"PARTS: ship {want0} -> {tg.Name}");
+        }
         tg.TargetSpeed = 0f; tg.Speed = 0f;
         await WaitFrames(5);
         bool fx = System.Environment.GetEnvironmentVariable("PARTS_FX") != "0";
