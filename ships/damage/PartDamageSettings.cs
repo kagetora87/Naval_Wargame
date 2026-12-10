@@ -1,0 +1,110 @@
+using Godot;
+
+namespace NavalWargame.Ships.PartDamage;
+
+/// <summary>
+/// Which parts of a ship come off, topple or tilt when a blast goes off near them (graphics only; the damage rules
+/// keep their own numbers). Works on every ship model from part names: each mesh or node is sorted into a kind by the
+/// name lists below (first list that matches wins), and every kind has its own reach. Reach is a scaled distance
+/// (Hopkinson): metres from the blast divided by the cube root of the blast size in explosion units (1 = heavy
+/// anti-ship missile, 0.3 = light missile, 0.05 = 57 mm shell), so a 57 mm shell reaches 0.37 of what a heavy missile
+/// reaches. Spec: docs/specs/part_damage_design_spec.md. Shared file: res://ships/part_damage_settings.tres.
+/// Every reach and speed is a Placeholder for Takeru to tune.
+/// </summary>
+[GlobalClass]
+public partial class PartDamageSettings : Resource
+{
+    /// <summary>Parts come off, topple and tilt when blasts go off near them.</summary>
+    [Export] public bool Enabled = true;
+    /// <summary>Most loose pieces one blast throws; past this, nearby pieces are thrown together as bigger chunks. Placeholder.</summary>
+    [Export(PropertyHint.Range, "4,80,1")] public int MaxPieces = 30;
+    /// <summary>Reach is multiplied by this when ship structure stands between the blast and the part (it shields it). Placeholder.</summary>
+    [Export(PropertyHint.Range, "1,4,0.05")] public float ShieldFactor = 1.6f;
+    /// <summary>Seconds over which one blast's pieces leave, nearest and lightest first. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,2,0.05")] public float Stagger = 0.4f;
+
+    [ExportGroup("Part names")]
+    /// <summary>Comma list: meshes and nodes whose name contains any of these are never damaged by this system (hull, far LOD, glass, interiors).</summary>
+    [Export] public string SkipNames = "_Far,Hull,Bulb,Skeg,Appendage,SonarDome,Glass,Interior,WaterMask,Lights,Spot_,Muzzle,Exhaust_,Crew,MG_Mount,Hole,Debris";
+    /// <summary>Comma list: guard rails, lifelines, nets, ladders (torn out in sections near the blast).</summary>
+    [Export] public string RailNames = "Rail,Lifeline,Net,Stanchion,Ladder,Stair,Catwalk";
+    /// <summary>Comma list: whip antennas, flag staffs, halyards (snap off and fly).</summary>
+    [Export] public string WhipNames = "Whip,Staff,Halyard,Flag,Rigging";
+    /// <summary>Comma list: boats, RHIBs, life rafts (blown off whole, float).</summary>
+    [Export] public string BoatNames = "Boat,RHIB,Raft,Lifesaving,Workboat";
+    /// <summary>Comma list: radomes and composite covers (shatter into shards).</summary>
+    [Export] public string RadomeNames = "Dome,Radome,Cones";
+    /// <summary>Comma list: masts (topple at a torn break near big blasts; their fittings fly off near smaller ones).</summary>
+    [Export] public string MastNames = "Mast";
+    /// <summary>Comma list: small fittings (fly off near the blast).</summary>
+    [Export] public string FittingNames = "Fine_,Fitting,Gear,Detail,Bollard,Bitts,Davit,Searchlight,Tyre,Decoy,Locker,Pedestals,Fairlead";
+
+    [ExportGroup("Reach (m per cube-root explosion unit)")]
+    /// <summary>Whips and staffs within this scaled distance snap off. Spec: light parts within 12 m of a heavy missile. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,40,0.5")] public float WhipReach = 12f;
+    /// <summary>Rails within this scaled distance are torn out (spec: the nearest 2-6 m go). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,40,0.5")] public float RailReach = 3.5f;
+    /// <summary>Boats and rafts within this scaled distance are blown off. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,40,0.5")] public float BoatReach = 12f;
+    /// <summary>Radomes within this scaled distance shatter. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,40,0.5")] public float RadomeReach = 12f;
+    /// <summary>Small fittings within this scaled distance fly off. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,40,0.5")] public float FittingReach = 7f;
+    /// <summary>Radar antennas (spinning parts) within this scaled distance are torn off their pedestal. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,40,0.5")] public float AntennaReach = 8f;
+    /// <summary>Radar antennas within this scaled distance (but past the tear-off reach) stop and tilt 20-45 deg on their yoke. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,40,0.5")] public float AntennaTiltReach = 16f;
+    /// <summary>Gun and missile mounts within this scaled distance jam at an odd angle. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,40,0.5")] public float MountJamReach = 12f;
+    /// <summary>Gun and missile mounts within this scaled distance are lifted off their ring (only from a big enough blast). Spec: 1 EU within 5 m. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,40,0.5")] public float MountTearReach = 5f;
+    /// <summary>Smallest blast (explosion units) that can lift a mount off its ring. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,3,0.05")] public float MountTearMinSize = 1f;
+    /// <summary>Masts within this scaled distance topple at a torn break. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,40,0.5")] public float MastToppleReach = 10f;
+    /// <summary>Smallest blast (explosion units) that can topple a mast. Spec: a direct hit of 0.6 EU or more. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,3,0.05")] public float MastToppleMinSize = 0.6f;
+
+    [ExportGroup("Pieces")]
+    /// <summary>Rails are torn into sections about this long (m). Spec: 2-6 m. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0.5,8,0.1")] public float RailSection = 2.5f;
+    /// <summary>Small fittings close together leave as one piece about this size (m). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0.2,6,0.1")] public float FittingChunk = 1.2f;
+    /// <summary>Radome shard size (m). Spec: 6-12 curved shards 0.5-2 m. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0.2,4,0.1")] public float RadomeShard = 1.1f;
+    /// <summary>Launch speed range of light pieces (whips, small fittings) at the blast and at the edge of their reach (m/s). Spec: 20-50. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,80,1")] public float LightSpeedNear = 45f;
+    [Export(PropertyHint.Range, "0,80,1")] public float LightSpeedFar = 15f;
+    /// <summary>Launch speed of rail sections and radome shards near / far (m/s). Spec: 8-25. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,80,1")] public float MediumSpeedNear = 22f;
+    [Export(PropertyHint.Range, "0,80,1")] public float MediumSpeedFar = 8f;
+    /// <summary>Launch speed of boats, antennas and mounts near / far (m/s). Spec: 3-12. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,80,1")] public float HeavySpeedNear = 11f;
+    [Export(PropertyHint.Range, "0,80,1")] public float HeavySpeedFar = 3f;
+    /// <summary>Tumble of light / medium / heavy pieces (turns per second). Spec: 3-6, 0.5-2, 0.2-0.6. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,10,0.05")] public float LightTumble = 4f;
+    [Export(PropertyHint.Range, "0,10,0.05")] public float MediumTumble = 1.2f;
+    [Export(PropertyHint.Range, "0,10,0.05")] public float HeavyTumble = 0.4f;
+    /// <summary>Seconds a floating boat or raft drifts before it sinks. Placeholder.</summary>
+    [Export(PropertyHint.Range, "5,600,5")] public float FloatTime = 120f;
+
+    [ExportGroup("Mast topple")]
+    /// <summary>Break height as a share of the mast's height, lowest and highest. Spec: lower third. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0.05,0.9,0.01")] public float BreakLow = 0.25f;
+    [Export(PropertyHint.Range, "0.05,0.9,0.01")] public float BreakHigh = 0.42f;
+    /// <summary>Seconds the mast hangs before it starts to fall, leaning a few degrees. Spec: 0.5 s lattice, 3-6 s enclosed. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,8,0.1")] public float Hesitate = 0.8f;
+    /// <summary>Lean during the hesitation (deg). Spec: 5-15. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,20,0.5")] public float HesitateLean = 6f;
+    /// <summary>Height of the jagged tear above and below the break line (m). Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,2,0.05")] public float TearJag = 0.45f;
+    /// <summary>How far the torn plating curls outward at the break (m). Spec: curled out 30-60 deg. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,1,0.02")] public float TearCurl = 0.22f;
+    /// <summary>Mast pieces falling further than this (deg from upright) without landing on the ship go over the side. Placeholder.</summary>
+    [Export(PropertyHint.Range, "60,150,1")] public float OverSideDeg = 108f;
+
+    public static PartDamageSettings Shared => _shared ??=
+        ResourceLoader.Exists(Path) ? GD.Load<PartDamageSettings>(Path) : new PartDamageSettings();
+    private static PartDamageSettings _shared;
+    public const string Path = "res://ships/part_damage_settings.tres";
+}

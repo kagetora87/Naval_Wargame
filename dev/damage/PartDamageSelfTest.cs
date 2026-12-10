@@ -1,0 +1,151 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using NavalWargame.Ships;
+using NavalWargame.Ships.PartDamage;
+using NavalWargame.World;
+
+namespace NavalWargame.Dev.Damage;
+
+/// <summary>
+/// Check of parts coming off ships on every ship model: `godot --path . -- --partdamage-selftest` (needs a renderer
+/// for mesh data: xvfb + lavapipe in the cloud). For each class it spawns the ship, checks that its parts are sorted
+/// into kinds, then sets off blasts: a heavy missile at the tallest mast (topples it), a heavy missile at the deck edge
+/// by the boats, and a 57 mm shell on the deck. No triangle may disappear (pieces + ship >= before) and every blast's
+/// work time is printed. PARTDMG_SHIPS=ddg51,renhai limits the classes. Quits with 1 on any failure.
+/// </summary>
+public static class PartDamageSelfTest
+{
+    private static int _fails;
+    private static void Check(bool ok, string what)
+    {
+        GD.Print($"{(ok ? "PASS" : "FAIL")} {what}");
+        if (!ok) _fails++;
+    }
+
+    public static async void Run(SceneTree tree)
+    {
+        var root = new Node3D { Name = "PartDamageTest" };
+        tree.Root.AddChild(root);
+        var only = System.Environment.GetEnvironmentVariable("PARTDMG_SHIPS");
+        var dirs = DirAccess.GetDirectoriesAt("res://assets/ships");
+        foreach (var d in dirs)
+        {
+            if (!string.IsNullOrEmpty(only) && !only.Split(',').Contains(d)) continue;
+            string path = $"res://assets/ships/{d}/{d}.gltf";
+            if (!ResourceLoader.Exists(path)) continue;
+            await OneShip(tree, root, d, path);
+        }
+        GD.Print($"partdamage-selftest: {_fails} failures");
+        GameQuit.Request(tree, _fails == 0 ? 0 : 1);
+    }
+
+    private static async Task Frames(SceneTree tree, int n) { for (int i = 0; i < n; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame); }
+
+    private static async Task OneShip(SceneTree tree, Node3D root, string cls, string path)
+    {
+        var ship = new Ship { Name = $"Test_{cls}", ModelPath = path, Speed = 0f, Length = 150f, Beam = 20f };
+        root.AddChild(ship);
+        await Frames(tree, 2);
+        var vis = ship.Visual;
+        var box = Box(vis, vis);
+        ship.Length = box.Size.Z; ship.Beam = box.Size.X;
+        int before = Tris(root);
+        GD.Print($"--- {cls}: {box.Size.X:0.0} x {box.Size.Y:0.0} x {box.Size.Z:0.0} m, {before} triangles");
+
+        // 1. heavy missile at the tallest mast-kind part
+        var s = PartDamageSettings.Shared;
+        MeshInstance3D mast = null; float top = -1f;
+        foreach (var mi in Meshes(vis))
+            if (ShipPartDamage.KindOf(mi.Name, s) == Kind.Mast)
+            {
+                var b = Box(mi, vis);
+                if (b.End.Y > top) { top = b.End.Y; mast = mi; }
+            }
+        if (mast != null)
+        {
+            var b = Box(mast, vis);
+            Vector3 at = new(b.GetCenter().X + b.Size.X * 0.5f + 2f, b.Position.Y + b.Size.Y * 0.35f, b.GetCenter().Z);
+            var pd = ShipPartDamage.Apply(ship, root, vis.ToGlobal(at), 1f);
+            Check(pd != null, $"{cls}: mast blast handled");
+            if (pd != null)
+            {
+                GD.Print($"    mast blast: {pd.LastLog} in {pd.LastMs:0.0} ms");
+                if (pd.Toppled == 0) GD.Print($"    NOTE {cls}: no mast toppled (no free-standing mast found)");
+            }
+        }
+        else GD.Print($"    {cls}: no mast-kind part");
+        await Frames(tree, 3);
+        int after1 = Tris(root);
+        Check(after1 >= before, $"{cls}: no triangles lost after mast blast ({before} -> {after1})");
+
+        // 2. heavy missile at the deck edge next to the boats (or amidships)
+        Vector3 edge = new(box.End.X - 0.5f, box.Position.Y + box.Size.Y * 0.35f, box.GetCenter().Z);
+        foreach (var mi in Meshes(vis))
+            if (ShipPartDamage.KindOf(mi.Name, s) == Kind.Boat) { var b = Box(mi, vis); edge = b.GetCenter() + Vector3.Right * 3f; break; }
+        var pd2 = ShipPartDamage.Apply(ship, root, vis.ToGlobal(edge), 1f);
+        bool loose = pd2 != null && pd2.LooseKinds > 0;
+        Check(!loose || pd2.Pieces > 0, $"{cls}: deck-edge blast threw pieces ({pd2?.Pieces ?? 0} total)");
+        if (pd2 != null) { GD.Print($"    edge blast: {pd2.LastLog} in {pd2.LastMs:0.0} ms"); Check(pd2.LastMs < 400, $"{cls}: edge blast under 400 ms (cloud CPU)"); }
+        await Frames(tree, 3);
+        int after2 = Tris(root);
+        Check(after2 >= after1, $"{cls}: no triangles lost after edge blast ({after1} -> {after2})");
+
+        // 3. 57 mm shell on the foredeck: only what it touches
+        int p0 = pd2?.Pieces ?? 0;
+        Vector3 fwd = new(box.GetCenter().X, box.End.Y * 0.0f + box.Position.Y + box.Size.Y * 0.3f, box.Position.Z + box.Size.Z * 0.15f);
+        var pd3 = ShipPartDamage.Apply(ship, root, vis.ToGlobal(fwd), 0.05f);
+        int thrown = (pd3?.Pieces ?? p0) - p0;
+        Check(thrown <= 8, $"{cls}: 57 mm shell throws a few pieces at most ({thrown})");
+
+        // pieces fly, land or splash without errors
+        for (int i = 0; i < 20; i++) await Frames(tree, 1);
+        GD.Print($"    debris alive after 20 frames: {PartDebris.Live}");
+        ship.QueueFree();
+        foreach (Node c in root.GetChildren()) c.QueueFree();
+        await Frames(tree, 2);
+    }
+
+    private static IEnumerable<MeshInstance3D> Meshes(Node n)
+    {
+        foreach (Node c in n.GetChildren())
+        {
+            if (c is MeshInstance3D mi && mi.Mesh != null) yield return mi;
+            foreach (var x in Meshes(c)) yield return x;
+        }
+    }
+
+    private static Aabb Box(Node3D n, Node3D space)
+    {
+        var inv = space.GlobalTransform.AffineInverse();
+        if (n is MeshInstance3D m) return (inv * m.GlobalTransform) * m.GetAabb();
+        var b = new Aabb(); bool first = true;
+        foreach (var mi in Meshes(n))
+        {
+            if (mi.Name.ToString().EndsWith("_Far")) continue;
+            var a = (inv * mi.GlobalTransform) * mi.GetAabb();
+            b = first ? a : b.Merge(a); first = false;
+        }
+        return b;
+    }
+
+    /// <summary>Triangles drawn under a node (all meshes but far LODs and the torn-inside shells cuts add).</summary>
+    private static int Tris(Node n)
+    {
+        int t = 0;
+        foreach (var mi in Meshes(n))
+        {
+            if (mi.Name.ToString().EndsWith("_Far")) continue;
+            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+            {
+                if (mi.Mesh.SurfaceGetMaterial(s) == TornMetal.Inside) continue;
+                var arr = mi.Mesh.SurfaceGetArrays(s);
+                var idx = arr[(int)Mesh.ArrayType.Index];
+                int c = idx.VariantType == Variant.Type.Nil ? arr[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length : idx.AsInt32Array().Length;
+                t += c / 3;
+            }
+        }
+        return t;
+    }
+}

@@ -62,6 +62,8 @@ public partial class ModelRig : Node
         public float Train01, Elev01;          // commanded
         public float TrainDeg, ElevDeg;        // current (slewing)
         public bool Instant;
+        /// <summary>Jammed by blast damage (ships/damage): frozen where it was left, commands are ignored.</summary>
+        public bool Jammed;
     }
 
     public Node3D Model;
@@ -280,7 +282,7 @@ public partial class ModelRig : Node
     /// <summary>Commands a mount (train01, elev01 in the 0-1 convention). instant skips slewing.</summary>
     public void SetMount(string name, float train01, float elev01, bool instant = false)
     {
-        if (!Mounts.TryGetValue(name, out var m)) return;
+        if (!Mounts.TryGetValue(name, out var m) || m.Jammed) return;
         m.Train01 = train01;
         m.Elev01 = elev01;
         m.Instant = instant;
@@ -290,6 +292,18 @@ public partial class ModelRig : Node
             m.ElevDeg = ElevDegFor(m);
             Apply(m);
         }
+    }
+
+    /// <summary>Blast damage (ships/damage/ShipPartDamage.cs): the mount stops where it is, knocked off by trainDeg
+    /// and elevDeg (an odd angle), and ignores every later command. detached: it has been torn off, leave it alone.</summary>
+    public void Jam(string name, float trainDeg, float elevDeg, bool detached = false)
+    {
+        if (!Mounts.TryGetValue(name, out var m) || m.Jammed) return;
+        m.Jammed = true;
+        if (detached) return;
+        m.TrainDeg += trainDeg;
+        m.ElevDeg = Mathf.Clamp(m.ElevDeg + elevDeg, -15f, 85f);
+        Apply(m);
     }
 
     /// <summary>Opens (1) or closes (0) one deployable group: launcher covers by mount ("NSM_S", "SeaRAM"),
@@ -381,6 +395,7 @@ public partial class ModelRig : Node
         float dt = (float)delta;
         foreach (var m in Mounts.Values)
         {
+            if (m.Jammed) continue;
             m.Settings?.CopyTo(m.L);           // Tuning-screen edits apply live
             m.TrainDeg = Mathf.MoveToward(m.TrainDeg, TrainDegFor(m), m.L.TrainSpeed * dt);
             m.ElevDeg = Mathf.MoveToward(m.ElevDeg, ElevDegFor(m), m.L.ElevSpeed * dt);

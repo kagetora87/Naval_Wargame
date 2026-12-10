@@ -1,0 +1,420 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace NavalWargame.Ships.PartDamage;
+
+/// <summary>One vertex with every attribute a ship mesh carries (positions and normals in ship space).</summary>
+public struct Vtx
+{
+    public Vector3 P, N;
+    public Plane T;          // tangent xyz + binormal sign in D
+    public Vector2 UV, UV2;
+    public Color C;
+
+    public static Vtx Lerp(in Vtx a, in Vtx b, float t) => new()
+    {
+        P = a.P.Lerp(b.P, t), N = a.N.Lerp(b.N, t).Normalized(),
+        T = new Plane(a.T.Normal.Lerp(b.T.Normal, t), t < 0.5f ? a.T.D : b.T.D),
+        UV = a.UV.Lerp(b.UV, t), UV2 = a.UV2.Lerp(b.UV2, t), C = a.C.Lerp(b.C, t),
+    };
+}
+
+/// <summary>
+/// A bag of triangles grouped by material, built from pieces of ship meshes, that turns into an ArrayMesh.
+/// Vertices are stored in ship space (<see cref="Ship.Visual"/> local); <see cref="ToMesh"/> moves them to a new origin.
+/// </summary>
+public sealed class Soup
+{
+    public readonly List<Vtx> V = new();
+    public readonly List<(Material Mat, List<int> Idx)> Surfaces = new();
+    public bool HasT, HasUV, HasUV2, HasC;
+
+    public List<int> Surface(Material m)
+    {
+        foreach (var s in Surfaces) if (s.Mat == m) return s.Idx;
+        var l = new List<int>();
+        Surfaces.Add((m, l));
+        return l;
+    }
+
+    public int Add(in Vtx v) { V.Add(v); return V.Count - 1; }
+    public int TriCount { get { int n = 0; foreach (var s in Surfaces) n += s.Idx.Count / 3; return n; } }
+
+    public Aabb Bounds()
+    {
+        if (V.Count == 0) return new Aabb();
+        var b = new Aabb(V[0].P, Vector3.Zero);
+        foreach (var v in V) b = b.Expand(v.P);
+        return b;
+    }
+
+    /// <summary>Mesh with positions relative to origin, in the frame given by toLocal (ship space -> mesh space).</summary>
+    public ArrayMesh ToMesh(Transform3D toLocal, bool keepEmpty = false)
+    {
+        var mesh = new ArrayMesh();
+        Basis nb = toLocal.Basis.Inverse().Transposed();
+        foreach (var (mat, idx) in Surfaces)
+        {
+            if (idx.Count < 3 && !keepEmpty) continue;
+            // compact: only the vertices this surface uses
+            var map = new Dictionary<int, int>();
+            var ix = new int[Math.Max(idx.Count, 3)];
+            var pv = new List<Vector3>(); var pn = new List<Vector3>(); var pt = new List<float>();
+            var puv = new List<Vector2>(); var puv2 = new List<Vector2>(); var pc = new List<Color>();
+            for (int i = 0; i < idx.Count; i++)
+            {
+                if (!map.TryGetValue(idx[i], out int k))
+                {
+                    k = pv.Count; map[idx[i]] = k;
+                    var v = V[idx[i]];
+                    pv.Add(toLocal * v.P);
+                    pn.Add((nb * v.N).Normalized());
+                    if (HasT) { Vector3 t = (toLocal.Basis * v.T.Normal).Normalized(); pt.Add(t.X); pt.Add(t.Y); pt.Add(t.Z); pt.Add(v.T.D); }
+                    puv.Add(v.UV); puv2.Add(v.UV2); pc.Add(v.C);
+                }
+                ix[i] = k;
+            }
+            if (idx.Count < 3)
+            {
+                // a surface emptied by damage keeps its slot (override materials are indexed by surface): one degenerate triangle
+                pv.Add(Vector3.Zero); pn.Add(Vector3.Up); if (HasT) { pt.Add(1); pt.Add(0); pt.Add(0); pt.Add(1); }
+                puv.Add(Vector2.Zero); puv2.Add(Vector2.Zero); pc.Add(Colors.White);
+                ix = new[] { 0, 0, 0 };
+            }
+            var arr = new Godot.Collections.Array();
+            arr.Resize((int)Mesh.ArrayType.Max);
+            arr[(int)Mesh.ArrayType.Vertex] = pv.ToArray();
+            arr[(int)Mesh.ArrayType.Normal] = pn.ToArray();
+            if (HasT) arr[(int)Mesh.ArrayType.Tangent] = pt.ToArray();
+            if (HasUV) arr[(int)Mesh.ArrayType.TexUV] = puv.ToArray();
+            if (HasUV2) arr[(int)Mesh.ArrayType.TexUV2] = puv2.ToArray();
+            if (HasC) arr[(int)Mesh.ArrayType.Color] = pc.ToArray();
+            arr[(int)Mesh.ArrayType.Index] = ix;
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
+            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, mat);
+        }
+        return mesh;
+    }
+}
+
+/// <summary>
+/// A ship mesh opened up for damage: its triangles in ship space, grouped into islands (connected pieces: one rail
+/// run, one whip, one boat part), with the means to take triangles out (they leave as loose pieces), cut it along a
+/// torn line, and write the rest back as the mesh the ship shows. The first change gives the instance its own copy,
+/// so other ships of the class keep the original.
+/// </summary>
+public sealed class MeshSplit
+{
+    public readonly MeshInstance3D Mi;
+    public readonly Kind Kind;
+    public readonly string Name;
+    /// <summary>Mesh space -> ship space at the time the mesh was opened (the parts are static under the visual).</summary>
+    public readonly Transform3D ToShip;
+
+    private sealed class Surf
+    {
+        public Vtx[] V;
+        public int[] Idx;
+        public Material Mat;
+    }
+    private readonly List<Surf> _surfs = new();
+    private readonly List<Surf> _extra = new();         // surfaces added by cuts (torn insides)
+    public bool HasT, HasUV, HasUV2, HasC;
+
+    // per triangle
+    public int TriCount;
+    private int[] _triSurf, _triBase;
+    public Vector3[] Cen;
+    public int[] Island;
+    public bool[] Alive;
+    /// <summary>Ship-space bounds of each island (index = island id).</summary>
+    public readonly List<Aabb> IslandBox = new();
+    public Aabb Box;
+    public bool Dirty;
+
+    public MeshSplit(MeshInstance3D mi, Kind kind, Transform3D toShip)
+    {
+        Mi = mi; Kind = kind; Name = mi.Name; ToShip = toShip;
+        var mesh = mi.Mesh;
+        Basis nb = toShip.Basis.Inverse().Transposed();
+        int total = 0;
+        for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+        {
+            var arr = mesh.SurfaceGetArrays(s);
+            var pos = arr[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var nrm = arr[(int)Mesh.ArrayType.Normal].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.Normal].AsVector3Array();
+            var tan = arr[(int)Mesh.ArrayType.Tangent].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.Tangent].AsFloat32Array();
+            var uv = arr[(int)Mesh.ArrayType.TexUV].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            var uv2 = arr[(int)Mesh.ArrayType.TexUV2].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+            var col = arr[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.Color].AsColorArray();
+            var idx = arr[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.Index].AsInt32Array();
+            if (idx == null) { idx = new int[pos.Length]; for (int i = 0; i < idx.Length; i++) idx[i] = i; }
+            HasT |= tan != null && tan.Length >= pos.Length * 4; HasUV |= uv != null; HasUV2 |= uv2 != null; HasC |= col != null;
+            var v = new Vtx[pos.Length];
+            for (int i = 0; i < pos.Length; i++)
+            {
+                v[i].P = toShip * pos[i];
+                v[i].N = nrm != null && i < nrm.Length ? (nb * nrm[i]).Normalized() : Vector3.Up;
+                if (tan != null && tan.Length >= (i + 1) * 4)
+                    v[i].T = new Plane((toShip.Basis * new Vector3(tan[i * 4], tan[i * 4 + 1], tan[i * 4 + 2])).Normalized(), tan[i * 4 + 3]);
+                else v[i].T = new Plane(Vector3.Right, 1f);
+                if (uv != null && i < uv.Length) v[i].UV = uv[i];
+                if (uv2 != null && i < uv2.Length) v[i].UV2 = uv2[i];
+                v[i].C = col != null && i < col.Length ? col[i] : Colors.White;
+            }
+            _surfs.Add(new Surf { V = v, Idx = idx, Mat = mi.GetSurfaceOverrideMaterial(s) ?? mesh.SurfaceGetMaterial(s) });
+            total += idx.Length / 3;
+        }
+        TriCount = total;
+        _triSurf = new int[total]; _triBase = new int[total]; Cen = new Vector3[total]; Island = new int[total]; Alive = new bool[total];
+        int t = 0;
+        for (int s = 0; s < _surfs.Count; s++)
+        {
+            var sf = _surfs[s];
+            for (int i = 0; i + 2 < sf.Idx.Length; i += 3, t++)
+            {
+                _triSurf[t] = s; _triBase[t] = i; Alive[t] = true;
+                Cen[t] = (sf.V[sf.Idx[i]].P + sf.V[sf.Idx[i + 1]].P + sf.V[sf.Idx[i + 2]].P) / 3f;
+            }
+        }
+        BuildIslands();
+    }
+
+    // ------------------------------------------------------------------ islands
+
+    private void BuildIslands()
+    {
+        // weld by position (glTF splits vertices at UV seams and hard edges), then union triangles that share a vertex
+        var weld = new Dictionary<(int, int, int), int>();
+        var parent = new List<int>();
+        int Find(int a) { while (parent[a] != a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; }
+        void Union(int a, int b) { a = Find(a); b = Find(b); if (a != b) parent[a] = b; }
+        var ids = new List<int[]>();
+        foreach (var sf in _surfs)
+        {
+            var id = new int[sf.V.Length];
+            for (int i = 0; i < sf.V.Length; i++)
+            {
+                var p = sf.V[i].P;
+                var key = ((int)MathF.Round(p.X * 500f), (int)MathF.Round(p.Y * 500f), (int)MathF.Round(p.Z * 500f));
+                if (!weld.TryGetValue(key, out int w)) { w = parent.Count; parent.Add(w); weld[key] = w; }
+                id[i] = w;
+            }
+            ids.Add(id);
+        }
+        for (int t = 0; t < TriCount; t++)
+        {
+            var sf = _surfs[_triSurf[t]]; var id = ids[_triSurf[t]]; int b = _triBase[t];
+            Union(id[sf.Idx[b]], id[sf.Idx[b + 1]]);
+            Union(id[sf.Idx[b]], id[sf.Idx[b + 2]]);
+        }
+        var remap = new Dictionary<int, int>();
+        Box = new Aabb();
+        bool first = true;
+        for (int t = 0; t < TriCount; t++)
+        {
+            var sf = _surfs[_triSurf[t]]; int b = _triBase[t];
+            int r = Find(ids[_triSurf[t]][sf.Idx[b]]);
+            if (!remap.TryGetValue(r, out int isl)) { isl = remap.Count; remap[r] = isl; IslandBox.Add(new Aabb(sf.V[sf.Idx[b]].P, Vector3.Zero)); }
+            Island[t] = isl;
+            var bx = IslandBox[isl];
+            for (int k = 0; k < 3; k++) bx = bx.Expand(sf.V[sf.Idx[b + k]].P);
+            IslandBox[isl] = bx;
+            Box = first ? bx : Box.Merge(bx);
+            first = false;
+        }
+    }
+
+    public int IslandCount => IslandBox.Count;
+
+    /// <summary>The three vertices of a triangle (ship space).</summary>
+    public (Vtx a, Vtx b, Vtx c) Tri(int t)
+    {
+        var sf = _surfs[_triSurf[t]]; int b = _triBase[t];
+        return (sf.V[sf.Idx[b]], sf.V[sf.Idx[b + 1]], sf.V[sf.Idx[b + 2]]);
+    }
+    public Material MatOf(int t) => _surfs[_triSurf[t]].Mat;
+
+    // ------------------------------------------------------------------ taking pieces out
+
+    /// <summary>Moves the given triangles into a new soup (they leave the ship mesh at the next <see cref="Commit"/>).</summary>
+    public void Take(IEnumerable<int> tris, Soup into)
+    {
+        CopyFlags(into);
+        var maps = new Dictionary<(int, int), int>();
+        foreach (int t in tris)
+        {
+            if (!Alive[t]) continue;
+            Alive[t] = false; Dirty = true;
+            int s = _triSurf[t], b = _triBase[t];
+            var sf = _surfs[s];
+            var dst = into.Surface(sf.Mat);
+            for (int k = 0; k < 3; k++)
+            {
+                int vi = sf.Idx[b + k];
+                if (!maps.TryGetValue((s, vi), out int n)) { n = into.Add(sf.V[vi]); maps[(s, vi)] = n; }
+                dst.Add(n);
+            }
+        }
+    }
+
+    public void CopyFlags(Soup s) { s.HasT |= HasT; s.HasUV |= HasUV; s.HasUV2 |= HasUV2; s.HasC |= HasC; }
+
+    /// <summary>
+    /// Cuts the live triangles whose centroids lie inside 'region' along the torn surface f = 0 (f &lt; 0 stays,
+    /// f &gt; 0 goes into 'gone'). Triangles crossing the line are split first (subdivided so the jagged line can
+    /// show, then clipped). Returns the new vertices that lie on the line, on both sides, for curling the torn edge.
+    /// </summary>
+    public void CutBy(Func<Vector3, float> f, Func<Vector3, bool> region, Soup gone, float maxEdge,
+        List<(bool gone, int idx)> edgeVerts, List<Vtx[]> keptBand, float band)
+    {
+        CopyFlags(gone);
+        var stay = new List<(int surf, Vtx a, Vtx b, Vtx c)>();
+        for (int t = 0; t < TriCount; t++)
+        {
+            if (!Alive[t] || !region(Cen[t])) continue;
+            var (a, b, c) = Tri(t);
+            float fa = f(a.P), fb = f(b.P), fc = f(c.P);
+            if (fa <= 0 && fb <= 0 && fc <= 0)
+            {
+                if (band > 0 && (fa > -band || fb > -band || fc > -band)) keptBand?.Add(new[] { a, b, c });
+                continue;
+            }
+            Alive[t] = false; Dirty = true;
+            int s = _triSurf[t];
+            if (fa > 0 && fb > 0 && fc > 0)
+            {
+                var g = gone.Surface(_surfs[s].Mat);
+                g.Add(gone.Add(a)); g.Add(gone.Add(b)); g.Add(gone.Add(c));
+                continue;
+            }
+            // straddles the line: subdivide, then clip each small triangle
+            _small.Clear();
+            Subdivide(a, b, c, f, maxEdge, _small, 0);
+            foreach (var (p, q, r) in _small) Clip(p, q, r, f, s, gone, stay, edgeVerts);
+        }
+        foreach (var (s, a, b, c) in stay)
+        {
+            if (band > 0) keptBand?.Add(new[] { a, b, c });
+            _extraTris.Add((s, a, b, c));
+        }
+    }
+
+    private readonly List<(int surf, Vtx a, Vtx b, Vtx c)> _extraTris = new();
+
+    private readonly List<(Vtx, Vtx, Vtx)> _small = new();
+
+    /// <summary>Splits a triangle into four until its edges are short, but only where the torn line can pass
+    /// (pieces lying clear of it, by more than their own size, are kept whole).</summary>
+    private static void Subdivide(in Vtx a, in Vtx b, in Vtx c, Func<Vector3, float> f, float maxEdge, List<(Vtx, Vtx, Vtx)> outp, int depth)
+    {
+        float e = Mathf.Max(a.P.DistanceTo(b.P), Mathf.Max(b.P.DistanceTo(c.P), c.P.DistanceTo(a.P)));
+        if (e <= maxEdge || depth >= 5) { outp.Add((a, b, c)); return; }
+        float fa = f(a.P), fb = f(b.P), fc = f(c.P);
+        float m = Mathf.Min(Mathf.Abs(fa), Mathf.Min(Mathf.Abs(fb), Mathf.Abs(fc)));
+        if (depth > 0 && (fa > 0) == (fb > 0) && (fb > 0) == (fc > 0) && m > e * 0.6f) { outp.Add((a, b, c)); return; }
+        var ab = Vtx.Lerp(a, b, 0.5f); var bc = Vtx.Lerp(b, c, 0.5f); var ca = Vtx.Lerp(c, a, 0.5f);
+        Subdivide(a, ab, ca, f, maxEdge, outp, depth + 1);
+        Subdivide(ab, b, bc, f, maxEdge, outp, depth + 1);
+        Subdivide(ca, bc, c, f, maxEdge, outp, depth + 1);
+        Subdivide(ab, bc, ca, f, maxEdge, outp, depth + 1);
+    }
+
+    private readonly Vtx[] _cv = new Vtx[3];
+    private readonly float[] _cd = new float[3];
+    private readonly List<Vtx> _lo = new(4), _hi = new(4);
+    private readonly List<bool> _loE = new(4), _hiE = new(4);
+
+    private void Clip(in Vtx a, in Vtx b, in Vtx c, Func<Vector3, float> f, int s, Soup gone,
+        List<(int, Vtx, Vtx, Vtx)> stay, List<(bool gone, int idx)> edgeVerts)
+    {
+        _cv[0] = a; _cv[1] = b; _cv[2] = c;
+        var v = _cv;
+        var d = _cd; d[0] = f(a.P); d[1] = f(b.P); d[2] = f(c.P);
+        var lo = _lo; var hi = _hi; var loEdge = _loE; var hiEdge = _hiE;
+        lo.Clear(); hi.Clear(); loEdge.Clear(); hiEdge.Clear();
+        if (d[0] <= 0 && d[1] <= 0 && d[2] <= 0) { stay.Add((s, a, b, c)); return; }
+        if (d[0] > 0 && d[1] > 0 && d[2] > 0)
+        {
+            var g0 = gone.Surface(_surfs[s].Mat);
+            g0.Add(gone.Add(a)); g0.Add(gone.Add(b)); g0.Add(gone.Add(c));
+            return;
+        }
+        for (int i = 0; i < 3; i++)
+        {
+            int j = (i + 1) % 3;
+            if (d[i] <= 0) { lo.Add(v[i]); loEdge.Add(false); } else { hi.Add(v[i]); hiEdge.Add(false); }
+            if ((d[i] <= 0) != (d[j] <= 0))
+            {
+                float t = d[i] / (d[i] - d[j]);
+                var m = Vtx.Lerp(v[i], v[j], Mathf.Clamp(t, 0f, 1f));
+                lo.Add(m); loEdge.Add(true); hi.Add(m); hiEdge.Add(true);
+            }
+        }
+        for (int i = 1; i + 1 < lo.Count; i++) stay.Add((s, lo[0], lo[i], lo[i + 1]));
+        if (hi.Count >= 3)
+        {
+            var g = gone.Surface(_surfs[s].Mat);
+            Span<int> ids = stackalloc int[4];
+            for (int i = 0; i < hi.Count; i++)
+            {
+                ids[i] = gone.Add(hi[i]);
+                if (hiEdge[i]) edgeVerts?.Add((true, ids[i]));
+            }
+            for (int i = 1; i + 1 < hi.Count; i++) { g.Add(ids[0]); g.Add(ids[i]); g.Add(ids[i + 1]); }
+        }
+    }
+
+    /// <summary>Adds triangles (ship space) to the ship mesh under a material of their own (torn insides).</summary>
+    public void AddExtra(Material mat, List<Vtx> tris)
+    {
+        if (tris.Count < 3) return;
+        _extra.Add(new Surf { V = tris.ToArray(), Idx = Seq(tris.Count), Mat = mat });
+        Dirty = true;
+    }
+    private static int[] Seq(int n) { var a = new int[n]; for (int i = 0; i < n; i++) a[i] = i; return a; }
+
+    /// <summary>Straddling triangles kept on the ship side of a cut (ship space), for edge curling before commit.</summary>
+    public List<(int surf, Vtx a, Vtx b, Vtx c)> CutRemainder => _extraTris;
+
+    /// <summary>Writes the live triangles back as the instance's own mesh (same surfaces and materials, in order).</summary>
+    public void Commit()
+    {
+        if (!Dirty) return;
+        Dirty = false;
+        var soup = new Soup();
+        CopyFlags(soup);
+        // keep the surface order: override materials and other systems index surfaces
+        var lists = new List<List<int>>();
+        foreach (var sf in _surfs) { var l = new List<int>(); soup.Surfaces.Add((sf.Mat, l)); lists.Add(l); }
+        var maps = new Dictionary<(int, int), int>();
+        for (int t = 0; t < TriCount; t++)
+        {
+            if (!Alive[t]) continue;
+            int s = _triSurf[t], b = _triBase[t];
+            var sf = _surfs[s];
+            for (int k = 0; k < 3; k++)
+            {
+                int vi = sf.Idx[b + k];
+                if (!maps.TryGetValue((s, vi), out int n)) { n = soup.Add(sf.V[vi]); maps[(s, vi)] = n; }
+                lists[s].Add(n);
+            }
+        }
+        foreach (var (s, a, b, c) in _extraTris) { lists[s].Add(soup.Add(a)); lists[s].Add(soup.Add(b)); lists[s].Add(soup.Add(c)); }
+        foreach (var ex in _extra)
+        {
+            var l = new List<int>();
+            soup.Surfaces.Add((ex.Mat, l));
+            foreach (int i in ex.Idx) l.Add(soup.Add(ex.V[i]));
+        }
+        var overrides = new List<Material>();
+        for (int s = 0; s < Mi.GetSurfaceOverrideMaterialCount(); s++) overrides.Add(Mi.GetSurfaceOverrideMaterial(s));
+        var mesh = soup.ToMesh(ToShip.AffineInverse(), keepEmpty: true);
+        Mi.Mesh = mesh;
+        for (int s = 0; s < overrides.Count && s < mesh.GetSurfaceCount(); s++)
+            if (overrides[s] != null) Mi.SetSurfaceOverrideMaterial(s, overrides[s]);
+    }
+
+    public int LiveTris { get { int n = 0; for (int t = 0; t < TriCount; t++) if (Alive[t]) n++; return n + _extraTris.Count; } }
+}
