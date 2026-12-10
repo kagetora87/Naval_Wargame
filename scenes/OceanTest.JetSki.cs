@@ -162,7 +162,7 @@ public partial class OceanTest
     private async Task RunJetSkiFps()
     {
         await WaitFrames(30);
-        var (at, hdg) = JetSkiStart(350f);
+        var (at, hdg) = JetSkiStart(1500f);
         Vector3 f = _ships[0].Forward, r = f.Cross(Vector3.Up).Normalized();
         for (int i = 0; i < 8; i++)
         {
