@@ -169,6 +169,12 @@ public partial class WakeSystem : Node3D
             }
             if (ship is Planing.PlaningCraft pc && _fineMeshes.TryGetValue(ship, out var fmi))
             {
+                // The trail is fixed in the world and only ages: rebuilding every 2nd (near) or 4th (far) frame, staggered
+                // per craft, halves to quarters the CPU cost (2-3 ms a frame for 8 craft, measured js7).
+                Camera3D wcam = GetViewport()?.GetCamera3D();
+                float wd = wcam != null ? wcam.GlobalPosition.DistanceTo(pc.GlobalPosition) : 0f;
+                ulong every = wd < 250f ? 2UL : 4UL;
+                if ((Engine.GetProcessFrames() + pc.GetInstanceId()) % every != 0) { ((ArrayMesh)_meshes[ship].Mesh).ClearSurfaces(); continue; }
                 long perf0 = Planing.PlaningPerf.Now;
                 _geo.Clear();
                 RebuildPlaning(pc, _geo);

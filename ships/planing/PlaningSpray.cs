@@ -101,7 +101,7 @@ public partial class PlaningSpray : Node3D
             AnimOffsetMin = 0f, AnimOffsetMax = 1f,
             ParticleFlagAlignY = true,
         };
-        _jet = Emitter(_jetPm, 600, 0.45f, _aligned, new Vector2(1f, 2.6f));
+        _jet = Emitter(_jetPm, 600, 0.35f, _aligned, new Vector2(1f, 1.5f));   // short droplets: long quads read as leaves
 
         // Boiling mound behind a craft on the hump (nozzle buried): short-lived churn clumps at the transom.
         var moundPm = new ParticleProcessMaterial
@@ -135,7 +135,7 @@ public partial class PlaningSpray : Node3D
             AnimOffsetMin = 0f, AnimOffsetMax = 1f,
             ParticleFlagAlignY = true,
         };
-        _burst = Emitter(burstPm, 110, 1.0f, _aligned, new Vector2(1f, 2.8f), oneShot: true, explosiveness: 0.4f);
+        _burst = Emitter(burstPm, 110, 0.6f, _aligned, new Vector2(1f, 2.2f), oneShot: true, explosiveness: 0.4f);
 
         // Bow burst on a hard re-entry: thrown out both sides and up, 1-1.5 m high, 2-3 beams wide.
         var bowPm = new ParticleProcessMaterial
@@ -145,14 +145,14 @@ public partial class PlaningSpray : Node3D
             Direction = new Vector3(0f, 1f, 0.15f).Normalized(), Spread = 62f,
             InitialVelocityMin = 3.2f, InitialVelocityMax = 5.2f,
             Gravity = new Vector3(0f, -9.8f, 0f),
-            InheritVelocityRatio = 0.7f,
+            InheritVelocityRatio = 0.35f,               // re-entry water stays where it hit, it does not chase the craft
             ScaleMin = 0.08f, ScaleMax = 0.22f,
             ScaleCurve = Curve(0f, 0.7f, 1f, 1.2f),
             ColorRamp = AlphaRamp(0.03f, 0.4f, 0.6f),
             AnimOffsetMin = 0f, AnimOffsetMax = 1f,
             ParticleFlagAlignY = true,
         };
-        _bow = Emitter(bowPm, 150, 0.9f, _aligned, new Vector2(1f, 2.6f), oneShot: true, explosiveness: 0.85f);
+        _bow = Emitter(bowPm, 150, 0.6f, _aligned, new Vector2(1f, 2.2f), oneShot: true, explosiveness: 0.85f);
 
         // Visibility spout (optional, off by default): thin arc 2-3 m high landing 3-5 m astern.
         var spoutPm = new ParticleProcessMaterial
@@ -218,7 +218,7 @@ public partial class PlaningSpray : Node3D
         Vector3 outlet = new Vector3(0f, -0.16f, L * 0.5f + 0.14f);
         _jet.Position = outlet;
         float jet = plane * (wet ? 1f : 0.2f);
-        float lift = Mathf.Lerp(3.2f, 2.4f, Mathf.SmoothStep(20f, s.TopSpeedKn, kn));
+        float lift = Mathf.Lerp(2.6f, 1.8f, Mathf.SmoothStep(20f, s.TopSpeedKn, kn));
         _jetPm.InitialVelocityMin = lift * 0.8f;
         _jetPm.InitialVelocityMax = lift * 1.05f;
         _jet.Emitting = on && jet > 0.01f;

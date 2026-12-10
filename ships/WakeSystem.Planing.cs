@@ -62,7 +62,7 @@ public partial class WakeSystem
             float nA = Noise(a.D / 2.3f + seed), nB = Noise(b.D / 2.3f + seed);
             Color SlickCol(float age, float on, float n)
             {
-                float r = age < opaque ? 0.85f : age < streak ? Mathf.Lerp(0.85f, 0.2f, (age - opaque) / (streak - opaque))
+                float r = age < opaque ? 0.7f : age < streak ? Mathf.Lerp(0.7f, 0.2f, (age - opaque) / (streak - opaque))
                     : 0.2f * Mathf.Max(0f, 1f - (age - streak) / (life - streak));
                 r *= on * (0.45f + 0.75f * n);                    // along-track breakup from the start
                 float g = 0.75f * on * Mathf.Exp(-age / (opaque * 0.6f)) * (0.6f + 0.5f * n);
@@ -81,14 +81,15 @@ public partial class WakeSystem
             if (ageA < s.RidgeLifetime)
             {
                 float thA = s.WakeHalfAngle(va, L), thB = s.WakeHalfAngle(vb, L);
-                float oA = B * 0.5f + dA * Mathf.Tan(thA), oB = B * 0.5f + dB * Mathf.Tan(thB);
+                // the diverging lines leave from the slick's edge, so at speed (half-angle ~2 deg) they stay outside the white
+                float oA = wA + 0.3f + dA * Mathf.Tan(thA), oB = wB + 0.3f + dB * Mathf.Tan(thB);
                 float growA = Mathf.SmoothStep(0f, 2f * L, dA), growB = Mathf.SmoothStep(0f, 2f * L, dB);
                 float hA = s.RidgeHeight * Mathf.Exp(-ageA / (s.RidgeLifetime * 0.4f)) * Mathf.SmoothStep(2f, 8f, knA) * growA;
                 float hB = s.RidgeHeight * Mathf.Exp(-ageB / (s.RidgeLifetime * 0.4f)) * Mathf.SmoothStep(2f, 8f, knB) * growB;
                 float fA = 1f * Mathf.Exp(-ageA / Mathf.Max(s.RidgeFoamTime, 0.1f)) * Mathf.SmoothStep(4f, 12f, knA) * growA;
                 float fB = 1f * Mathf.Exp(-ageB / Mathf.Max(s.RidgeFoamTime, 0.1f)) * Mathf.SmoothStep(4f, 12f, knB) * growB;
                 float rwA = 0.8f + 0.03f * dA, rwB = 0.8f + 0.03f * dB;
-                foreach (float sgn in new[] { -1f, 1f })
+                for (float sgn = -1f; sgn <= 1f; sgn += 2f)   // no array allocation per segment
                 {
                     float jA = 0.7f + 0.6f * Noise(a.D / 4.1f + sgn * 13f + seed), jB = 0.7f + 0.6f * Noise(b.D / 4.1f + sgn * 13f + seed);
                     Strip(im, a.P, a.Side, sgn * oA, rwA, new Color(fA * jA, 0f, hA / FineHumpScale),

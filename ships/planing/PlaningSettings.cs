@@ -35,7 +35,7 @@ public partial class PlaningSettings : Resource
     /// <summary>Speed for the top-speed trim (kn). Published (governed 58 kn on current flagship PWCs).</summary>
     [Export] public float TopSpeedKn = 58f;
     /// <summary>How far the hull lifts out of the water on the plane (m). Estimate.</summary>
-    [Export] public float PlaningRise = 0.15f;
+    [Export] public float PlaningRise = 0.25f;
     /// <summary>How far the stern digs in on the hump (m). Estimate.</summary>
     [Export] public float HumpSquat = 0.08f;
     /// <summary>Distance forward of the transom the hull trims about: the wetted aft part (m). Estimate.</summary>
