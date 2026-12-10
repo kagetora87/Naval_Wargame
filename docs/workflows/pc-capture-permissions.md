@@ -74,6 +74,11 @@ all fell outside the list. `-Branch` and `-Import` now do the branch, build and
 import inside the allowed script, and the log path is quoted (it used to land in
 a stray `D:\Naval` file).
 
+Always pass `-Import` with `-Branch`: the branch step stashes the tracked
+`.import` files the last import rewrote, and without a fresh import new models
+fail to load ("Failed loading resource", grey stand-in hull; js5, 2026-12-09).
+For FPS runs add `-NoFixedFps` (the default `--fixed-fps 30` skews frame times).
+
 ## Pulling the captures into the cloud thread
 
 - Preferred since 2026-12-09: keep ONE Remote Control session open for the
