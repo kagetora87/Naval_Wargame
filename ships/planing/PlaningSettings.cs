@@ -80,7 +80,7 @@ public partial class PlaningSettings : Resource
     /// <summary>Height of the two diverging wake ridges near the craft (m). Estimate.</summary>
     [Export] public float RidgeHeight = 0.2f;
     /// <summary>Seconds the ridges keep a thin foam edge. Estimate.</summary>
-    [Export] public float RidgeFoamTime = 4f;
+    [Export] public float RidgeFoamTime = 1.5f;   // V lines read by their slope and light, only briefly white (white lines = three bands)
     /// <summary>Seconds the ridges (swell lines) last. Estimate.</summary>
     [Export] public float RidgeLifetime = 15f;
     /// <summary>Height of the jet's water hump astern when planing (m). Estimate.</summary>
