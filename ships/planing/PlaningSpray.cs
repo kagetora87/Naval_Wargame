@@ -237,6 +237,15 @@ public partial class PlaningSpray : Node3D
             _fan[i].Emitting = on && side && Fan > 0.02f;
             _fan[i].AmountRatio = Mathf.Clamp(Fan, 0f, 1f) * Mathf.Max(_lod, 0.4f);
         }
+        // Emitters move a metre per frame at speed; all of a frame's particles would start at one point and the
+        // trail would read as a dotted row of clumps. Stretch each box back over the path covered since last frame.
+        float travel = v * dt;
+        for (int i = 0; i < 2; i++)
+        {
+            Smear(_chinePm[i], L * 0.06f, travel);
+            Smear((ParticleProcessMaterial)_fan[i].ProcessMaterial, L * 0.22f, travel);
+        }
+        Smear(_jetPm, 0.1f, travel);
         _fanStamp -= dt;
         if (Fan > 0.3f && _fanStamp <= 0f)
         {
@@ -308,6 +317,12 @@ public partial class PlaningSpray : Node3D
         // thin water sheets and droplets, not lumps: flatter shading (round shading reads as cotton wool)
         m.SetShaderParameter("roundness", 0.35f);
         return m;
+    }
+
+    private static void Smear(ParticleProcessMaterial pm, float baseZ, float travel)
+    {
+        pm.EmissionBoxExtents = pm.EmissionBoxExtents with { Z = baseZ + travel * 0.5f };
+        pm.EmissionShapeOffset = new Vector3(0f, 0f, travel * 0.5f);      // +Z is aft
     }
 
     private GpuParticles3D Emitter(ParticleProcessMaterial pm, int amount, float lifetime, Material mat, Vector2 quad,
