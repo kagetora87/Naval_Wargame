@@ -60,6 +60,7 @@ public partial class ShipPartDamage : Node
         var sw = System.Diagnostics.Stopwatch.StartNew();
         pd.Blast(local, at, size);
         pd.LastMs = sw.Elapsed.TotalMilliseconds;
+        Weapons.Fx.FrameProbe.Note("part blast", pd.LastMs);
         GD.Print($"PartDamage: {ship.Name} blast {size:0.00} EU at {local} -> {pd.LastLog} ({pd.LastMs:0.0} ms)");
         return pd;
     }
@@ -778,10 +779,13 @@ public partial class ShipPartDamage : Node
 
     public override void _Process(double delta)
     {
+        var hsw = System.Diagnostics.Stopwatch.StartNew();
         HeatProcess((float)delta);
+        Weapons.Fx.FrameProbe.Note("heat", hsw.Elapsed.TotalMilliseconds);
         if (_jobs.Count > 0)
         {
             var jsw = System.Diagnostics.Stopwatch.StartNew();
+            try {
             // newest first (a mast break outranks a prewarm); a job waiting on its worker lets the next one run
             for (int i = _jobs.Count - 1; i >= 0 && jsw.Elapsed.TotalMilliseconds < JobBudgetMs; i--)
             {
@@ -795,6 +799,7 @@ public partial class ShipPartDamage : Node
                     if (j.Current) break;   // waiting on its worker
                 }
             }
+            } finally { Weapons.Fx.FrameProbe.Note("part jobs", jsw.Elapsed.TotalMilliseconds); }
         }
         for (int i = _anims.Count - 1; i >= 0; i--)
         {

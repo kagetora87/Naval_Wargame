@@ -59,6 +59,16 @@ public partial class FxPrewarm : Node
         // first-use loads of the models a big hit instantiates (b18/b19: cavity model 13 ms at the first hit)
         Damage.HoleTex.Cavity("Light", 0)?.QueueFree();
         GD.Load<PackedScene>("res://assets/effects/debris/debris.gltf");
+        // part-damage heat marks: one material overlay per ship, first drawn at the first hit (compile there otherwise)
+        {
+            var heat = new ShaderMaterial { Shader = GD.Load<Shader>("res://ships/damage/heat_overlay.gdshader") };
+            heat.SetShaderParameter("count", 1);
+            heat.SetShaderParameter("noise_tex", Fx.Noise);
+            var box = new MeshInstance3D { Mesh = new BoxMesh { Size = Vector3.One * 0.01f }, MaterialOverlay = heat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Name = "PrewarmHeat" };
+            world.AddChild(box);
+            box.GlobalPosition = at;
+            Fx.FreeAfter(box, 0.3f);
+        }
         GD.Print($"fx-prewarm holes {sw.Elapsed.TotalMilliseconds:0.0} ms (main thread)");
         Fx.Light(world, at, new Color(1f, 0.8f, 0.6f), 1f, 0.001f, 0.05f, 0.2f);
     }

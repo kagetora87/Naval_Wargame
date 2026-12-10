@@ -387,6 +387,7 @@ public sealed class MeshSplit
         float fade = Mathf.Max(Mathf.Max(frame * 0.6f, maxEdge), Mathf.Min(radius * 0.12f, 1f));   // wide enough that a pinned crease rolls in, not drops into a slot
         var pinned = new List<(Vector3 a, Vector3 b)>();
         var grid = new Dictionary<(int, int, int), List<int>>();
+        var edgeMemo = new Dictionary<(int, int, int), float>();
         (int, int, int) Cell(Vector3 p) => ((int)MathF.Floor(p.X / fade), (int)MathF.Floor(p.Y / fade), (int)MathF.Floor(p.Z / fade));
         float Depth(Vector3 p, Vector3 n, Vector3 t1, Vector3 t2)
         {
@@ -395,7 +396,16 @@ public sealed class MeshSplit
             float fall = (1f - r * r) * (1f - r * r);   // one broad dish, flat-bottomed near the blast
             float u = p.Dot(t1) * Mathf.Pi / frame, v = p.Dot(t2) * Mathf.Pi / frame;
             float pillow = Mathf.Abs(Mathf.Sin(u) * Mathf.Sin(v));
-            // the same answer for a point whichever triangle asks (else a shared edge would split open)
+            // the same answer for a point whichever triangle asks (else a shared edge would split open). Memoised by
+            // position: every vertex is asked about by each triangle using it, 3 times each (hx3: 3000 LCS faces with
+            // many creases took 18-25 s on the worker, nearly all of it here)
+            var qk = ((int)MathF.Round(p.X * 2000f), (int)MathF.Round(p.Y * 2000f), (int)MathF.Round(p.Z * 2000f));
+            if (!edgeMemo.TryGetValue(qk, out float edge)) { edge = EdgeTerm(p); edgeMemo[qk] = edge; }
+            // the dish reads from afar; the pillows between frames only add a little up close
+            return depth * fall * (1f - pillowAmount + pillowAmount * pillow) * edge;
+        }
+        float EdgeTerm(Vector3 p)
+        {
             float edge = 1f;
             var cp = Cell(p);
             for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++)
@@ -408,10 +418,10 @@ public sealed class MeshSplit
                     float tt = l2 > 1e-10f ? Mathf.Clamp((p - ea).Dot(ab) / l2, 0f, 1f) : 0f;
                     float d = p.DistanceTo(ea + ab * tt) / fade;
                     if (d < 1f) edge = Mathf.Min(edge, d * d * (3f - 2f * d));
+                    if (edge <= 0f) return 0f;
                 }
             }
-            // the dish reads from afar; the pillows between frames only add a little up close
-            return depth * fall * (1f - pillowAmount + pillowAmount * pillow) * edge;
+            return edge;
         }
         // pushed along the vertex's own (smooth) normal, so neighbours sharing a smooth vertex move it alike
         Vtx Push(Vtx x, Vector3 fn)

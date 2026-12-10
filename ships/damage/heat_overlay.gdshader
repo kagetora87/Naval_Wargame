@@ -35,7 +35,9 @@ void fragment() {
 	float n1 = (nz(sp.zy * 0.11) * wx + nz(sp.xy * 0.11) * wz + nz(sp.xz * 0.11) * wy) / max(wx + wy + wz, 1e-3);
 	float n2 = (nz(sp.zy * 0.43 + 0.3) * wx + nz(sp.xy * 0.43 + 0.3) * wz + nz(sp.xz * 0.43 + 0.3) * wy) / max(wx + wy + wz, 1e-3);
 	// vertical streaks (soot runs up, rust runs down): stretched along Y
-	float sv = nz(vec2((sp.x + sp.z) * 2.2, sp.y * 0.16));
+	// broad tongues about 1-2 m wide (at 2.2 per m the noise tile repeated every half metre: fine diagonal "rain" on
+	// the Zumwalt's sloped face)
+	float sv = nz(vec2((sp.x + sp.z) * 0.45, sp.y * 0.06));
 
 	float soot = 0.0, scorch = 0.0, yellow = 0.0, burnt = 0.0, tintI = 0.0, glow = 0.0, late = 0.0;
 	for (int i = 0; i < MAXS; i++) {
@@ -62,7 +64,7 @@ void fragment() {
 		// one continuous ramp, darkest at the source: faint yellowing, blistered paint, then soot
 		yellow = max(yellow, smoothstep(0.02, 0.2, I));
 		scorch = max(scorch, smoothstep(0.15, 0.5, I));
-		soot = max(soot, smoothstep(0.35, 0.85, I));
+		soot = max(soot, smoothstep(0.28, 0.8, I));
 		// paint burnt off close in, only from fires that have burnt a while
 		burnt = max(burnt, h.z * smoothstep(0.4, 0.75, i_f));
 		late = max(late, h.z);
@@ -104,7 +106,7 @@ void fragment() {
 	} else if (material == 1) {
 		// aluminium: chalk-white / pale grey oxide where the paint burnt, with soot only round its rim
 		// dull and flat (hx4: brighter oxide streaked by the soot noise read as a waterfall, bright even in shadow)
-		vec3 ox = mix(vec3(0.4, 0.4, 0.39), vec3(0.5, 0.495, 0.48), n1);
+		vec3 ox = mix(vec3(0.33, 0.33, 0.325), vec3(0.42, 0.415, 0.405), n1);
 		float b = smoothstep(0.0, 0.6, burnt);
 		col = mix(col, ox, b * 0.9); a = mix(a, 1.0, b);
 		rough = mix(rough, 0.97, b); metal = 0.0;

@@ -95,6 +95,14 @@ public static class PartDamageSelfTest
         Vector3 edge = new(box.End.X - 0.5f, box.Position.Y + box.Size.Y * 0.35f, box.GetCenter().Z);
         foreach (var mi in Meshes(vis))
             if (ShipPartDamage.KindOf(mi.Name, s) == Kind.Boat) { var b = Box(mi, vis); edge = b.GetCenter() + Vector3.Right * 3f; break; }
+        // PARTDMG_EDGE_AT=x,y,z (ship space) puts this blast somewhere else, e.g. where a review run hit
+        var edgeAt = System.Environment.GetEnvironmentVariable("PARTDMG_EDGE_AT");
+        if (!string.IsNullOrEmpty(edgeAt))
+        {
+            var v = edgeAt.Split(',');
+            float F(int i) => float.Parse(v[i], System.Globalization.CultureInfo.InvariantCulture);
+            edge = new Vector3(F(0), F(1), F(2));
+        }
         var hullMi = vis.FindChild("Hull", true, false) as MeshInstance3D;
         int open0 = hullMi != null ? OpenEdges(hullMi.Mesh) : 0;
         var pd2 = ShipPartDamage.Apply(ship, root, vis.ToGlobal(edge), 1f);

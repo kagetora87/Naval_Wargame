@@ -154,6 +154,13 @@ public partial class OceanTest
         await WaitFrames(5);
         ShipPartDamage.Prewarm(tg);
         var vis = tg.Visual;
+        // frame spikes (hx4f: one ~510 ms frame near the hit, which came 1 s after launch): let the scene and the part
+        // prewarm settle, measure a quiet window, then the hit with every frame over 40 ms itemised
+        var pd0 = tg.GetNodeOrNull<ShipPartDamage>("PartDamage");
+        for (int i = 0; i < 600 && pd0 != null && !pd0.Prewarmed; i++) await WaitFrames(1);
+        await WaitSeconds(2f);
+        NavalWargame.Weapons.Fx.FrameProbe.On = true;
+        GD.Print($"HEAT spikes before: {await SpikeWatch("before", 4f)}");
         Vector3 f = tg.Forward, side = f.Cross(Vector3.Up).Normalized();
         // the superstructure's starboard face near amidships: step up from the waterline until the ray from starboard
         // meets non-hull parts for 1.5 m running (hx2: one low fitting stopped the scan and the Zumwalt was hit on its
@@ -191,8 +198,11 @@ public partial class OceanTest
         if (sec >= 0 && hs != null && hs.Sections[sec].Fire <= 0f) hs.IgniteSection(sec, 0.8f);
         GD.Print($"HEAT: hit at {vis.ToLocal(at)} on {(hp.Ok ? hp.Mesh?.Name.ToString() : "no probe")}, hole fire section {sec} fire {(sec >= 0 && hs != null ? hs.Sections[sec].Fire : 0f):0.00}, time x{x}");
         float t0 = _gameT;
+        // the T2 shot waits until the watch ends (shots start at T4 at the earliest)
+        GD.Print($"HEAT spikes hit: {await SpikeWatch("hit", 3.5f)}");
+        NavalWargame.Weapons.Fx.FrameProbe.On = false;
         Vector3 focus = vis.ToLocal(at) + Vector3.Up * 3f;
-        foreach (float st in new[] { 2f, 20f, 45f, 75f })
+        foreach (float st in new[] { 4f, 20f, 45f, 75f })
         {
             await UntilGame(t0 + st);
             var pd = tg.GetNodeOrNull<ShipPartDamage>("PartDamage");
@@ -204,5 +214,28 @@ public partial class OceanTest
         await NsmShot($"{tag}_heat_rts", vis.ToGlobal(focus), YawTo(side + f * 0.4f), 420f, -35f);
         await NsmShot($"{tag}_heat_close", vis.ToGlobal(focus + Vector3.Up * 2f), YawTo(side - f * 0.2f), 20f, -5f);
         await Wait(_gameT + 1f, 2f);
+    }
+
+    /// <summary>Watches frames for 'secs': prints every frame over 40 ms with what ran in it, returns avg/worst.</summary>
+    private async Task<string> SpikeWatch(string label, float secs)
+    {
+        Rid vp = GetViewport().GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(vp, true);
+        NavalWargame.Weapons.Fx.FrameProbe.Take();
+        ulong t0 = Time.GetTicksUsec(), last = t0; int n = 0; double worst = 0;
+        string prev = "";
+        while (Time.GetTicksUsec() - t0 < (ulong)(secs * 1_000_000))
+        {
+            await WaitFrames(1);
+            ulong now = Time.GetTicksUsec();
+            double ms = (now - last) / 1000.0; last = now; n++;
+            worst = Math.Max(worst, ms);
+            string probe = NavalWargame.Weapons.Fx.FrameProbe.Take();
+            if (ms > 40.0) GD.Print($"HEAT spike {label} frame {n} at {(now - t0) / 1000.0:0} ms: {ms:0.0} ms, process {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms, " +
+                $"vp cpu {RenderingServer.ViewportGetMeasuredRenderTimeCpu(vp):0.0} gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(vp):0.0}, " +
+                $"pipelines compiling {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsDraw)}, this [{probe}], prev [{prev}]");
+            prev = probe;
+        }
+        return $"{label} avg {(Time.GetTicksUsec() - t0) / 1000.0 / Math.Max(n, 1):0.0} ms, worst {worst:0.0} ms over {n} frames";
     }
 }
