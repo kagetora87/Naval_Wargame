@@ -87,6 +87,10 @@ public partial class OceanTest
         await Hit("B_boats", bAt, -side, 1f, ShipBlastTier.Heavy, boats.GetCenter(), 70f, new[] { 0.3f, 1.0f, 2.5f, 6f }, side - f * 0.2f);
         // close look at the bent rails and dented plating left by B
         if (want("B_boats")) await NsmShot($"{tag}_parts_B_close", W(bAt - new Vector3(1f, 0, 0)), YawTo(side - f * 0.35f), 26f, -8f);
+        var pdr = tg.GetNodeOrNull<ShipPartDamage>("PartDamage");
+        // and the most bent rail, from outboard and a little above
+        if (want("B_boats") && pdr != null && pdr.RailLeanMax > 0.2f)
+            await NsmShot($"{tag}_parts_B_rails", W(pdr.RailLeanAt + Vector3.Up * 0.6f), YawTo(side + f * 0.3f), 9f, -18f);
         // C: light missile beside the forward radar antenna
         Node3D rot = null; float hi = float.MinValue;
         foreach (Node n in vis.FindChildren("*_Rot", "", true, false))
@@ -105,6 +109,15 @@ public partial class OceanTest
         {
             Vector3 gc = vis.ToLocal(gElev.GlobalPosition);
             await Hit("E_gun", gc + new Vector3(4f, 1f, 2f), -side, 0.3f, ShipBlastTier.Medium, gc, 13f, new[] { 0.5f, 3f }, side + f * 0.15f);
+            // across the bent barrel, so the kink shows in profile
+            var pdb = tg.GetNodeOrNull<ShipPartDamage>("PartDamage");
+            if (want("E_gun") && pdb != null && pdb.BarrelDir != Vector3.Zero)
+            {
+                Vector3 bdW = vis.GlobalTransform.Basis * pdb.BarrelDir;
+                Vector3 across = bdW.Cross(Vector3.Up); if (across.LengthSquared() < 1e-3f) across = side; across = across.Normalized();
+                if (across.Dot(W(pdb.BarrelAt) - tg.GlobalPosition) < 0) across = -across;   // from outboard
+                await NsmShot($"{tag}_parts_E_barrel", W(pdb.BarrelAt), YawTo(across), 7f, -6f);
+            }
         }
         // D: 57 mm shell on the forecastle rail, port side
         var hull = new Aabb(new Vector3(-tg.Beam / 2, 0, -tg.Length / 2), new Vector3(tg.Beam, 10, tg.Length));

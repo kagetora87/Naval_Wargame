@@ -172,6 +172,8 @@ public partial class ShipPartDamage : Node
     public int BentParts, BarrelsBent, Dented;
     /// <summary>Largest rail lean of the last blast (m), for the logs.</summary>
     public float RailLeanMax;
+    /// <summary>Where the rail leaned most, and the last bent barrel's kink and direction (ship visual space), for review shots.</summary>
+    public Vector3 RailLeanAt, BarrelAt, BarrelDir;
 
     public override void _Ready() => _rng.Randomize();
 
@@ -608,7 +610,7 @@ public partial class ShipPartDamage : Node
                 var r = new Basis(Vector3.Up.Cross(away).Normalized(), ang);   // top goes away from the blast
                 var q = foot + r * (p - foot);
                 float lean = q.DistanceTo(p);
-                if (lean > RailLeanMax) RailLeanMax = lean;
+                if (lean > RailLeanMax) { RailLeanMax = lean; RailLeanAt = foot; }
                 return (q, r);
             });
         }
@@ -679,6 +681,7 @@ public partial class ShipPartDamage : Node
                 if (axis.LengthSquared() < 1e-4f) continue;
                 var r = new Basis(axis.Normalized(), Mathf.DegToRad(_rng.RandfRange(s.BarrelBendMin, s.BarrelBendMax)));
                 int mv = sp.Kink(isl, at, bd, axis.Normalized(), r.GetRotationQuaternion().GetAngle(), Mathf.Max(0.15f, lenSum / isl.Count * 0.15f));
+                var mx = ShipXf(mi); BarrelAt = mx * at; BarrelDir = (mx.Basis * bd).Normalized();
                 if (OS.GetEnvironment("PARTDMG_DEBUG") == "1")
                 {
                     var sizes = new List<string>(); foreach (int i in isl) sizes.Add(sp.IslandBox[i].Size.ToString("0.00"));

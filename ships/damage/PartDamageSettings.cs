@@ -124,8 +124,8 @@ public partial class PartDamageSettings : Resource
 
     /// <summary>Superstructure plating that faces the blast is dished in out to here. Spec: dish within 20 m at 1 EU (visible mainly close in). Placeholder.</summary>
     [Export(PropertyHint.Range, "0,30,0.5")] public float DentReach = 9f;
-    /// <summary>Deepest dish at the blast centre (m, per cube-root EU). Spec: pillows 0.05-0.2 m, mast faces 0.3-0.8 m. Placeholder.</summary>
-    [Export(PropertyHint.Range, "0,1.5,0.01")] public float DentDepth = 0.35f;
+    /// <summary>Deepest dish at the blast centre (m, per cube-root EU). Spec: pillows 0.05-0.2 m, mast faces 0.3-0.8 m; pd9 critic: 0.2 m dish unreadable. Placeholder.</summary>
+    [Export(PropertyHint.Range, "0,1.5,0.01")] public float DentDepth = 0.5f;
     /// <summary>Stiffener spacing: the plate pillows between frames this far apart (m). Spec: 0.6-0.8. Placeholder.</summary>
     [Export(PropertyHint.Range, "0.2,2,0.05")] public float DentFrame = 0.7f;
     /// <summary>Skipped meshes that may still be dished in (the hull shell): never cut or thrown, holes handle that.</summary>

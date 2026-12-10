@@ -390,7 +390,7 @@ public sealed class MeshSplit
         {
             float r = p.DistanceTo(blast) / radius;
             if (r >= 1f) return 0f;
-            float fall = (1f - r) * (1f - r);
+            float fall = (1f - r * r) * (1f - r * r);   // one broad dish, flat-bottomed near the blast
             float u = p.Dot(t1) * Mathf.Pi / frame, v = p.Dot(t2) * Mathf.Pi / frame;
             float pillow = Mathf.Abs(Mathf.Sin(u) * Mathf.Sin(v));
             float edge = 1f;
@@ -402,7 +402,7 @@ public sealed class MeshSplit
                     float d = p.DistanceTo(ea + ab * tt) / fade;
                     if (d < 1f) edge = Mathf.Min(edge, d * d * (3f - 2f * d));
                 }
-            return depth * fall * (0.5f + 0.5f * pillow) * edge;
+            return depth * fall * (0.8f + 0.2f * pillow) * edge;   // the dish reads from afar, the pillows between frames up close
         }
         Vtx Push(Vtx x, Vector3 n)
         {
