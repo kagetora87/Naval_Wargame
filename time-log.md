@@ -334,3 +334,12 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Militia critic pass 3 | PC round mm5 (full bake 5.7 min, captures) | 12 |
 | 2026-12-10 | Militia critic pass 3 | Assets commit, weathering write-up, time log, report | 10 |
 | 2026-12-10 | Militia critic pass 3 | PC FPS check mm5fps (release, on/off/on: +1.0 ms close and RTS, 0 far) | 6 |
+| 2026-12-10 | Part damage (parts off) | Fable design spec from written damage accounts | 3 |
+| 2026-12-10 | Part damage (parts off) | Build catalogue, MeshSplit, masts, antennas/mounts, debris, settings, self-test (cloud) | 46 |
+| 2026-12-10 | Part damage (parts off) | PC round pd1 (054B, FX on/off) | 7 |
+| 2026-12-10 | Part damage (parts off) | Critic pass 1 + director + fixes (tear region, over-side, reaches, slide-off, float flat, PARTS_SHIP) | 14 |
+| 2026-12-10 | Part damage (parts off) | PC round pd2 (054B, DDG) | 6 |
+| 2026-12-10 | Part damage (parts off) | Critic pass 2 + fixes (landing direction, tear colour, radar settle) | 13 |
+| 2026-12-10 | Part damage (parts off) | PC round pd3 + radar settle fix (vertex covariance) + self-test check | 18 |
+| 2026-12-10 | Part damage (parts off) | Mast break off the hit frame (worker cut, one-frame swap, sweep per frame) | 14 |
+| 2026-12-10 | Part damage (parts off) | PC rounds pd4/pd5 via naval-game MCP, tear lighting fix | 15 |
