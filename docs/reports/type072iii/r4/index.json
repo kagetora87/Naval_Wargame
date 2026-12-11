@@ -1,0 +1,165 @@
+{
+  "class": "type072iii",
+  "ship": "Putuo Shan (LST-939)",
+  "model": "res://assets/ships/type072iii/type072iii.gltf",
+  "tag": "r4",
+  "folder": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r4",
+  "shots_taken": 7,
+  "seconds": 1.9,
+  "bounds": {
+    "length": 120.1,
+    "beam": 16.9,
+    "top": 25.9,
+    "bottom": -4.3
+  },
+  "deploy_groups": [
+    "Ballast",
+    "Bow",
+    "Stern"
+  ],
+  "mounts": [],
+  "shots": [
+    {
+      "name": "07_bow",
+      "set": "standard",
+      "pose": {
+        "Name": "07_bow",
+        "Set": "standard",
+        "Bearing": 0,
+        "Distance": 90.12018,
+        "Pitch": -10,
+        "Offset": [
+          -0.3273201,
+          7.9763646,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r4/standard_07_bow.jpg"
+    },
+    {
+      "name": "12_close_aft",
+      "set": "standard",
+      "pose": {
+        "Name": "12_close_aft",
+        "Set": "standard",
+        "Bearing": 220,
+        "Distance": 36.048073,
+        "Pitch": -24,
+        "Offset": [
+          -38.778595,
+          13.293941,
+          0
+        ],
+        "Note": "close quarters, aft third"
+      },
+      "note": "close quarters, aft third",
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r4/standard_12_close_aft.jpg"
+    },
+    {
+      "name": "g_ref10_bow_open",
+      "set": "ref",
+      "pose": {
+        "Name": "g_ref10_bow_open",
+        "Set": "ref",
+        "Ref": "res://docs/reference/type072iii/photos/10_947_bow_doors_open_underway.jpg",
+        "Bearing": 300,
+        "Distance": 170,
+        "Pitch": -5,
+        "Offset": [
+          0,
+          5,
+          0
+        ],
+        "Deploy": {
+          "Bow": 1
+        }
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r4/ref_g_ref10_bow_open.jpg",
+      "side_by_side": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r4/ref_g_ref10_bow_open_side.jpg",
+      "overlay": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r4/ref_g_ref10_bow_open_overlay.jpg"
+    },
+    {
+      "name": "h_bow_doors_half",
+      "set": "detail",
+      "pose": {
+        "Name": "h_bow_doors_half",
+        "Set": "detail",
+        "Bearing": 25,
+        "Distance": 60,
+        "Pitch": -10,
+        "Offset": [
+          45,
+          5,
+          0
+        ],
+        "Deploy": {
+          "Bow": 0.35
+        }
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r4/detail_h_bow_doors_half.jpg"
+    },
+    {
+      "name": "i_bow_hold_inside",
+      "set": "detail",
+      "pose": {
+        "Name": "i_bow_hold_inside",
+        "Set": "detail",
+        "Bearing": 0,
+        "Distance": 45,
+        "Pitch": -4,
+        "Offset": [
+          30,
+          3,
+          0
+        ],
+        "Deploy": {
+          "Bow": 1
+        }
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r4/detail_i_bow_hold_inside.jpg"
+    },
+    {
+      "name": "m_helideck",
+      "set": "detail",
+      "pose": {
+        "Name": "m_helideck",
+        "Set": "detail",
+        "Bearing": 180,
+        "Distance": 55,
+        "Pitch": -40,
+        "Offset": [
+          -40,
+          8,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r4/detail_m_helideck.jpg"
+    },
+    {
+      "name": "Bow_open",
+      "set": "rig",
+      "pose": {
+        "Name": "Bow_open",
+        "Set": "rig",
+        "Bearing": 20,
+        "Distance": 46.171116,
+        "Pitch": -28,
+        "Offset": [
+          50.752106,
+          4.1245375,
+          -0.001953125
+        ],
+        "Deploy": {
+          "Bow": 1
+        },
+        "Note": "deploy group Bow at 1"
+      },
+      "note": "deploy group Bow at 1",
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r4/rig_Bow_open.jpg"
+    }
+  ],
+  "sheet": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r4/sheet.jpg",
+  "sheet_order": "row by row, in the order of \u0060shots\u0060 (entries with a file)",
+  "sheet_refs": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r4/sheet_refs.jpg",
+  "sheet_refs_order": "pairs (reference | game), two per row, in the order of the ref shots"
+}
