@@ -1,0 +1,299 @@
+{
+ "model": "res://assets/ships/yuzhao/yuzhao.gltf",
+ "name": "Type 071 Yuzhao LPD",
+ "length": 210,
+ "beam": 28,
+ "draft": 7,
+ "sandboxFlag": "--yuzhao",
+ "class": "yuzhao",
+ "shots": [
+  {
+   "name": "a_ref14_port",
+   "set": "ref",
+   "bearing": 270.0,
+   "distance": 340,
+   "pitch": -5,
+   "offset": [
+    0,
+    9,
+    0
+   ],
+   "ref": "res://docs/reference/yuzhao/ref14.jpg"
+  },
+  {
+   "name": "b_ref13_top",
+   "set": "ref",
+   "bearing": 262.4,
+   "distance": 330,
+   "pitch": -82,
+   "offset": [
+    0,
+    6,
+    0
+   ],
+   "ref": "res://docs/reference/yuzhao/ref13.jpg"
+  },
+  {
+   "name": "c_ref1_portquarter",
+   "set": "ref",
+   "bearing": 224.2,
+   "distance": 270,
+   "pitch": -14,
+   "offset": [
+    -15,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/yuzhao/ref1.jpg"
+  },
+  {
+   "name": "d_ref3_portbow",
+   "set": "ref",
+   "bearing": 323.1,
+   "distance": 270,
+   "pitch": -12,
+   "offset": [
+    15,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/yuzhao/ref3.jpg"
+  },
+  {
+   "name": "e_ref12_high",
+   "set": "ref",
+   "bearing": 123.5,
+   "distance": 330,
+   "pitch": -40,
+   "offset": [
+    0,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/yuzhao/ref12.jpg"
+  },
+  {
+   "name": "j_bridge_mast",
+   "set": "detail",
+   "bearing": 306.9,
+   "distance": 75,
+   "pitch": -10,
+   "offset": [
+    32,
+    24,
+    0
+   ]
+  },
+  {
+   "name": "k_stern",
+   "set": "detail",
+   "bearing": 199.9,
+   "distance": 80,
+   "pitch": -8,
+   "offset": [
+    -100,
+    6,
+    0
+   ]
+  },
+  {
+   "name": "m_gun_fwd",
+   "set": "detail",
+   "bearing": 303.5,
+   "distance": 26,
+   "pitch": -14,
+   "offset": [
+    64,
+    14,
+    0
+   ]
+  },
+  {
+   "name": "n_ciws_fwd_director",
+   "set": "detail",
+   "bearing": 287.5,
+   "distance": 30,
+   "pitch": -16,
+   "offset": [
+    2,
+    18,
+    0
+   ]
+  },
+  {
+   "name": "o_ciws_aft_director",
+   "set": "detail",
+   "bearing": 239.8,
+   "distance": 32,
+   "pitch": -18,
+   "offset": [
+    -31,
+    19,
+    0
+   ]
+  },
+  {
+   "name": "l0_hangar_0",
+   "set": "detail",
+   "bearing": 197.5,
+   "distance": 42,
+   "pitch": -9,
+   "offset": [
+    -40,
+    14,
+    0
+   ],
+   "deploy": {
+    "HangarDoor_P": 0,
+    "HangarDoor_S": 0
+   }
+  },
+  {
+   "name": "l1_hangar_50",
+   "set": "detail",
+   "bearing": 197.5,
+   "distance": 42,
+   "pitch": -9,
+   "offset": [
+    -40,
+    14,
+    0
+   ],
+   "deploy": {
+    "HangarDoor_P": 0.5,
+    "HangarDoor_S": 0.5
+   }
+  },
+  {
+   "name": "l2_hangar_100",
+   "set": "detail",
+   "bearing": 197.5,
+   "distance": 42,
+   "pitch": -9,
+   "offset": [
+    -40,
+    14,
+    0
+   ],
+   "deploy": {
+    "HangarDoor_P": 1,
+    "HangarDoor_S": 1
+   }
+  },
+  {
+   "name": "l3_hangar_inside",
+   "set": "detail",
+   "bearing": 166.1,
+   "distance": 20,
+   "pitch": -4,
+   "offset": [
+    -35,
+    14,
+    0
+   ],
+   "deploy": {
+    "HangarDoor_P": 1,
+    "HangarDoor_S": 1
+   }
+  },
+  {
+   "name": "w0_wellgate_0",
+   "set": "detail",
+   "bearing": 206.1,
+   "distance": 55,
+   "pitch": -10,
+   "offset": [
+    -104,
+    5,
+    0
+   ],
+   "deploy": {
+    "WellGate": 0
+   }
+  },
+  {
+   "name": "w1_wellgate_50",
+   "set": "detail",
+   "bearing": 206.1,
+   "distance": 55,
+   "pitch": -10,
+   "offset": [
+    -104,
+    5,
+    0
+   ],
+   "deploy": {
+    "WellGate": 0.5
+   }
+  },
+  {
+   "name": "w2_wellgate_100",
+   "set": "detail",
+   "bearing": 206.1,
+   "distance": 55,
+   "pitch": -10,
+   "offset": [
+    -104,
+    5,
+    0
+   ],
+   "deploy": {
+    "WellGate": 1
+   }
+  },
+  {
+   "name": "w3_well_inside",
+   "set": "detail",
+   "bearing": 180.0,
+   "distance": 40,
+   "pitch": -4,
+   "offset": [
+    -95,
+    4.5,
+    0
+   ],
+   "deploy": {
+    "WellGate": 1
+   }
+  },
+  {
+   "name": "w4_well_high",
+   "set": "detail",
+   "bearing": 180.0,
+   "distance": 70,
+   "pitch": -22,
+   "offset": [
+    -96,
+    9,
+    0
+   ],
+   "deploy": {
+    "WellGate": 1
+   }
+  },
+  {
+   "name": "p_bow_number",
+   "set": "detail",
+   "bearing": 287.5,
+   "distance": 55,
+   "pitch": -6,
+   "offset": [
+    86,
+    5,
+    0
+   ]
+  },
+  {
+   "name": "p2_deck_number",
+   "set": "detail",
+   "bearing": 180.0,
+   "distance": 55,
+   "pitch": -42,
+   "offset": [
+    -90,
+    10,
+    0
+   ]
+  }
+ ]
+}

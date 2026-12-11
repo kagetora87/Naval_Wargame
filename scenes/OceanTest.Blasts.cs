@@ -133,6 +133,10 @@ public partial class OceanTest
                 await NsmShot($"{tag}_ladder_T{st:0.0}", c + Vector3.Up * 30f, YawTo(side + f * 0.1f), 470f, -14f);
             }
         }
+        else if (part == "parts")
+            await PartsRun(tag, want);
+        else if (part == "heat")
+            await HeatRun(tag);
         else if (part == "keel")
         {
             // keel break under the stopped Type 054B: KEEL_COLUMN=0 leaves out the eruption to judge the hull alone

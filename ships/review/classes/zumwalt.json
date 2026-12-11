@@ -1,0 +1,236 @@
+{
+ "model": "res://assets/ships/zumwalt/zumwalt.gltf",
+ "name": "USS Zumwalt (DDG-1000)",
+ "length": 185.9,
+ "beam": 24.6,
+ "draft": 8.4,
+ "sandboxFlag": "--zumwalt",
+ "class": "zumwalt",
+ "shots": [
+  {
+   "name": "a_ref1_portbow_high",
+   "set": "ref",
+   "bearing": 315.0,
+   "distance": 230,
+   "pitch": -28,
+   "offset": [
+    0,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/zumwalt/ref1.jpg"
+  },
+  {
+   "name": "b_ref2_portstern_high",
+   "set": "ref",
+   "bearing": 220.9,
+   "distance": 220,
+   "pitch": -26,
+   "offset": [
+    -20,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/zumwalt/ref2.jpg"
+  },
+  {
+   "name": "c_ref3_stbdstern_top",
+   "set": "ref",
+   "bearing": 135.0,
+   "distance": 210,
+   "pitch": -40,
+   "offset": [
+    0,
+    6,
+    0
+   ],
+   "ref": "res://docs/reference/zumwalt/ref3.jpg"
+  },
+  {
+   "name": "d_ref4_stbdbow_low",
+   "set": "ref",
+   "bearing": 20.0,
+   "distance": 160,
+   "pitch": -2,
+   "offset": [
+    10,
+    10,
+    0
+   ],
+   "ref": "res://docs/reference/zumwalt/ref4.jpg"
+  },
+  {
+   "name": "e_ref5_ahead_high",
+   "set": "ref",
+   "bearing": 0.0,
+   "distance": 140,
+   "pitch": -28,
+   "offset": [
+    0,
+    16,
+    0
+   ],
+   "ref": "res://docs/reference/zumwalt/ref5.jpg"
+  },
+  {
+   "name": "f_ref9_flightdeck",
+   "set": "ref",
+   "bearing": 180.0,
+   "distance": 80,
+   "pitch": -8,
+   "offset": [
+    -40,
+    13,
+    0
+   ],
+   "ref": "res://docs/reference/zumwalt/ref9.jpg"
+  },
+  {
+   "name": "j_bridge",
+   "set": "detail",
+   "bearing": 315.0,
+   "distance": 45,
+   "pitch": -12,
+   "offset": [
+    8,
+    18,
+    0
+   ]
+  },
+  {
+   "name": "k_roof",
+   "set": "detail",
+   "bearing": 294.0,
+   "distance": 42,
+   "pitch": -35,
+   "offset": [
+    -8,
+    30,
+    0
+   ]
+  },
+  {
+   "name": "l0_hangar_0",
+   "set": "detail",
+   "bearing": 197.5,
+   "distance": 30,
+   "pitch": -8,
+   "offset": [
+    -46,
+    10.5,
+    0
+   ],
+   "deploy": {
+    "Hangar": 0
+   }
+  },
+  {
+   "name": "l1_hangar_50",
+   "set": "detail",
+   "bearing": 197.5,
+   "distance": 30,
+   "pitch": -8,
+   "offset": [
+    -46,
+    10.5,
+    0
+   ],
+   "deploy": {
+    "Hangar": 0.5
+   }
+  },
+  {
+   "name": "l2_hangar_100",
+   "set": "detail",
+   "bearing": 197.5,
+   "distance": 30,
+   "pitch": -8,
+   "offset": [
+    -46,
+    10.5,
+    0
+   ],
+   "deploy": {
+    "Hangar": 1
+   }
+  },
+  {
+   "name": "l3_hangar_inside",
+   "set": "detail",
+   "bearing": 180.0,
+   "distance": 6,
+   "pitch": -6,
+   "offset": [
+    -46,
+    10,
+    0
+   ],
+   "deploy": {
+    "Hangar": 1
+   }
+  },
+  {
+   "name": "m0_boatbay_closed",
+   "set": "detail",
+   "bearing": 204.0,
+   "distance": 28,
+   "pitch": -8,
+   "offset": [
+    -92,
+    3.5,
+    0
+   ]
+  },
+  {
+   "name": "m1_boatbay_open",
+   "set": "detail",
+   "bearing": 204.0,
+   "distance": 28,
+   "pitch": -8,
+   "offset": [
+    -92,
+    3.5,
+    0
+   ],
+   "deploy": {
+    "BoatBay": 1
+   }
+  },
+  {
+   "name": "n_pvls_fwd",
+   "set": "detail",
+   "bearing": 300.5,
+   "distance": 26,
+   "pitch": -35,
+   "offset": [
+    30,
+    11,
+    -8
+   ]
+  },
+  {
+   "name": "p_bow_number",
+   "set": "detail",
+   "bearing": 287.5,
+   "distance": 40,
+   "pitch": -6,
+   "offset": [
+    69,
+    5,
+    -3
+   ]
+  },
+  {
+   "name": "p2_flightdeck",
+   "set": "detail",
+   "bearing": 180.0,
+   "distance": 40,
+   "pitch": -55,
+   "offset": [
+    -68,
+    8,
+    0
+   ]
+  }
+ ]
+}

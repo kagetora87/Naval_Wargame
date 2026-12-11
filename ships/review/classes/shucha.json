@@ -1,0 +1,221 @@
+{
+ "model": "res://assets/ships/shucha/shucha.gltf",
+ "name": "China Coast Guard 1301 (Shucha II)",
+ "length": 98,
+ "beam": 15.2,
+ "draft": 5.0,
+ "sandboxFlag": "--shucha",
+ "class": "shucha",
+ "shots": [
+  {
+   "name": "a_ref4_portquarter",
+   "set": "ref",
+   "bearing": 233.1,
+   "distance": 130,
+   "pitch": -14,
+   "offset": [
+    0,
+    6,
+    0
+   ],
+   "ref": "res://docs/reference/shucha/ref4.jpg"
+  },
+  {
+   "name": "b_ref3_stbdquarter",
+   "set": "ref",
+   "bearing": 126.9,
+   "distance": 130,
+   "pitch": -14,
+   "offset": [
+    0,
+    6,
+    0
+   ],
+   "ref": "res://docs/reference/shucha/ref3.jpg"
+  },
+  {
+   "name": "c_ref5_port",
+   "set": "ref",
+   "bearing": 270.0,
+   "distance": 95,
+   "pitch": -8,
+   "offset": [
+    0,
+    7,
+    0
+   ],
+   "ref": "res://docs/reference/shucha/ref5.jpg"
+  },
+  {
+   "name": "d_ref7_portbow",
+   "set": "ref",
+   "bearing": 308.5,
+   "distance": 120,
+   "pitch": -16,
+   "offset": [
+    0,
+    5,
+    0
+   ],
+   "ref": "res://docs/reference/shucha/ref7.jpg"
+  },
+  {
+   "name": "e_ref10_astern",
+   "set": "ref",
+   "bearing": 180.0,
+   "distance": 90,
+   "pitch": -16,
+   "offset": [
+    -10,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/shucha/ref10.jpg"
+  },
+  {
+   "name": "f_ref11_ahead",
+   "set": "ref",
+   "bearing": 0.0,
+   "distance": 90,
+   "pitch": -12,
+   "offset": [
+    10,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/shucha/ref11.jpg"
+  },
+  {
+   "name": "j_bridge",
+   "set": "detail",
+   "bearing": 318.7,
+   "distance": 30,
+   "pitch": -12,
+   "offset": [
+    3,
+    12,
+    0
+   ]
+  },
+  {
+   "name": "k_mast_funnel",
+   "set": "detail",
+   "bearing": 107.5,
+   "distance": 36,
+   "pitch": -10,
+   "offset": [
+    -6,
+    15,
+    0
+   ]
+  },
+  {
+   "name": "l0_shutter_0",
+   "set": "detail",
+   "bearing": 197.5,
+   "distance": 22,
+   "pitch": -10,
+   "offset": [
+    -22,
+    8,
+    0
+   ],
+   "deploy": {
+    "Hangar": 0
+   }
+  },
+  {
+   "name": "l1_shutter_50",
+   "set": "detail",
+   "bearing": 197.5,
+   "distance": 22,
+   "pitch": -10,
+   "offset": [
+    -22,
+    8,
+    0
+   ],
+   "deploy": {
+    "Hangar": 0.5
+   }
+  },
+  {
+   "name": "l2_shutter_100",
+   "set": "detail",
+   "bearing": 197.5,
+   "distance": 22,
+   "pitch": -10,
+   "offset": [
+    -22,
+    8,
+    0
+   ],
+   "deploy": {
+    "Hangar": 1
+   }
+  },
+  {
+   "name": "l3_store_inside",
+   "set": "detail",
+   "bearing": 180.0,
+   "distance": 6,
+   "pitch": -6,
+   "offset": [
+    -26,
+    8,
+    0
+   ],
+   "deploy": {
+    "Hangar": 1
+   }
+  },
+  {
+   "name": "q_sidebay_port",
+   "set": "detail",
+   "bearing": 246.5,
+   "distance": 18,
+   "pitch": -6,
+   "offset": [
+    8.85,
+    7.6,
+    -7
+   ]
+  },
+  {
+   "name": "q2_sidebay_port_close",
+   "set": "detail",
+   "bearing": 306.9,
+   "distance": 9,
+   "pitch": -4,
+   "offset": [
+    8.85,
+    7.6,
+    -6
+   ]
+  },
+  {
+   "name": "p_bow_letters",
+   "set": "detail",
+   "bearing": 287.5,
+   "distance": 50,
+   "pitch": -10,
+   "offset": [
+    18,
+    4,
+    0
+   ]
+  },
+  {
+   "name": "p2_helideck",
+   "set": "detail",
+   "bearing": 180.0,
+   "distance": 30,
+   "pitch": -50,
+   "offset": [
+    -40,
+    6,
+    0
+   ]
+  }
+ ]
+}

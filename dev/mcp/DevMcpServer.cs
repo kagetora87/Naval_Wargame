@@ -147,8 +147,9 @@ public partial class DevMcpServer : Node
                 if (req == null || !TokenOk(req["token"]?.GetValue<string>())) return;
                 var job = new Pending { Request = req };
                 _queue.Enqueue(job);
-                var done = await Task.WhenAny(job.Done.Task, Task.Delay(TimeSpan.FromSeconds(60)));
-                JsonObject res = done == job.Done.Task ? job.Done.Task.Result : Err("timed out in the game (60 s)");
+                int limit = req["tool"]?.GetValue<string>() == "review" ? 170 : 60;   // a full ship review takes ~20-60 s
+                var done = await Task.WhenAny(job.Done.Task, Task.Delay(TimeSpan.FromSeconds(limit)));
+                JsonObject res = done == job.Done.Task ? job.Done.Task.Result : Err($"timed out in the game ({limit} s)");
                 byte[] outBytes = Encoding.UTF8.GetBytes(res.ToJsonString() + "\n");
                 await s.WriteAsync(outBytes);
                 await s.FlushAsync();
@@ -185,6 +186,7 @@ public partial class DevMcpServer : Node
                 "wait" => await Wait(a),
                 "time_scale" => TimeScale(a),
                 "key" => await Key(a),
+                "review" => await Review(a),
                 "quit" => Quit(),
                 _ => Err($"unknown tool '{tool}'"),
             };
@@ -523,6 +525,67 @@ public partial class DevMcpServer : Node
         up.Pressed = false;
         Input.ParseInputEvent(up);
         return Ok(new JsonObject { ["key"] = OS.GetKeycodeString(code), ["held_ms"] = hold });
+    }
+
+    /// <summary>Standard ship review (ships/review/ShipReview.cs): the fixed shot set, the class's reference and detail
+    /// shots, rig shots; returns the contact sheet (and the reference sheet) as pictures.</summary>
+    private async Task<JsonObject> Review(JsonObject a)
+    {
+        string q = Str(a, "ship", "");
+        if (q == "")
+        {
+            var classes = new JsonArray();
+            foreach (string c in NavalWargame.Ships.Review.ReviewClass.All())
+            {
+                var rc = NavalWargame.Ships.Review.ReviewClass.Load(c);
+                classes.Add(new JsonObject
+                {
+                    ["class"] = c, ["name"] = rc?.Name, ["shots"] = rc?.Shots.Count ?? 0,
+                    ["sandbox_flag"] = rc?.SandboxFlag, ["in_scene"] = NavalWargame.Ships.Review.ShipReview.Find(c) != null,
+                });
+            }
+            return Ok(new JsonObject { ["classes"] = classes, ["hint"] = "pass ship = a class, a res:// model path, or a ship name from game_ships" });
+        }
+        string tag = Str(a, "tag", "r1");
+        if (!SafeName(tag)) return Err("tag: letters, digits, '.', '_' and '-' only");
+        var spec = NavalWargame.Ships.Review.ReviewClass.Resolve(q);
+        Ship s = NavalWargame.Ships.Review.ShipReview.Find(q);
+        if (s == null && spec == null) return Err($"no ship or class '{q}' (call with no ship for the list)");
+        if (s == null)
+        {
+            Ship any = Ship.All.FirstOrDefault(IsInstanceValid);
+            Node parent = any?.GetParent() ?? GetTree().CurrentScene;
+            s = NavalWargame.Ships.Review.ShipReview.Spawn(parent, spec, any?.Ocean, any?.Islands, any?.GlobalPosition ?? Vector3.Zero);
+            for (int i = 0; i < 30; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        else if (spec == null) spec = NavalWargame.Ships.Review.ReviewClass.Load(NavalWargame.Ships.Review.ShipReview.ClassOf(s));
+        var rts = FindRts();
+        if (rts == null) return Err("no RtsCamera in the scene");
+        _follow = null;
+        var o = new NavalWargame.Ships.Review.ReviewOptions
+        {
+            Tag = tag,
+            Sets = NavalWargame.Ships.Review.ReviewOptions.ParseSets(Str(a, "sets", "")),
+            Only = (a["only"] as JsonArray)?.Select(x => x.GetValue<string>()).ToArray(),
+            WaitFrames = Math.Clamp(Int(a, "wait_frames", 10), 2, 60),
+            Png = Bool(a, "png", false),
+            SpeedKn = (float)(a["speed_kn"]?.GetValue<double>() ?? 0.0),
+            Sheet = true,
+        };
+        var r = await NavalWargame.Ships.Review.ShipReview.Run(this, rts, s, spec, o);
+        // Claude gets a short list (name: file name); the full poses are in the folder's index.json
+        var brief = (JsonObject)r.Summary.DeepClone();
+        var list = new JsonArray();
+        foreach (var e in r.Summary["shots"].AsArray().OfType<JsonObject>())
+            list.Add($"{e["set"]}/{e["name"]}: " + (e["file"] is JsonNode f ? System.IO.Path.GetFileName(f.GetValue<string>()) : e["error"]?.GetValue<string>())
+                     + (e["side_by_side"] != null ? " (+ _side, _overlay)" : "") + (e["ref_error"] is JsonNode re ? $" [{re.GetValue<string>()}]" : ""));
+        brief["shots"] = list;
+        brief["index"] = r.Summary["folder"].GetValue<string>() + "/index.json";
+        var res = Ok(brief);
+        bool show = Bool(a, "show", true);
+        if (show && r.SheetJpeg != null) res["image_jpeg_b64"] = Convert.ToBase64String(r.SheetJpeg);
+        if (show && r.RefSheetJpeg != null) res["images_jpeg_b64"] = new JsonArray(Convert.ToBase64String(r.RefSheetJpeg));
+        return res;
     }
 
     private JsonObject Quit()

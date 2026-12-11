@@ -163,7 +163,8 @@ public partial class Explosion : Node3D
 
     private async System.Threading.Tasks.Task<bool> NextFrame()
     {
-        if (!Stagger || Tier < ShipBlastTier.Heavy) return true;
+        // every tier: a Light blast made 24 emitters in one 47 ms frame (part damage hx9, Zumwalt)
+        if (!Stagger) return true;
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         return IsInstanceValid(this) && IsInsideTree();
     }
@@ -273,6 +274,14 @@ public partial class Explosion : Node3D
             var f = new Fragment { Velocity = d * sp, Trail = i % 3 == 0, Hot = true, Seed = _rng.Randf(), Size = Mathf.Sqrt(z) };   // most are chunks, only some trail (ref1)
             world.AddChild(f);
             f.GlobalPosition = p + d * 1.5f * z;
+            // a few per frame: each brings its own trail/glow emitters, and all of a heavy hit's at once made one
+            // 57 ms frame (hx6f, no shader compiles, no GC). Later ones start a frame or two on, still in the flash.
+            // (every tier: the LCS's 48 ms frame in hx7 was a lighter, later blast that NextFrame does not stagger)
+            if (i % 6 == 5 && Stagger)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (!IsInstanceValid(this) || !IsInsideTree()) return;
+            }
         }
         if (!await NextFrame()) return;
         for (int i = 0, np = Skip.Contains("plates") ? 0 : Cnt(11); i < np; i++)
@@ -764,6 +773,8 @@ public partial class ShipFire : Node3D
     private Fx.Fx.FlashLight _light;
     private AudioStreamPlayer3D _sfx;
     private static readonly List<ShipFire> _active = new();
+    /// <summary>Fires alight now (any ship); part damage reads them for heat marks.</summary>
+    public static IReadOnlyList<ShipFire> Active => _active;
 
     public static bool HasActiveFireInSection(Ship ship, int sectionIndex)
     {

@@ -1011,6 +1011,7 @@ public partial class Missile : Node3D
                         LockedShip = cand;
                         LockedByHoj = hoj;
                         Target = cand;
+                        Ships.PartDamage.ShipPartDamage.Prewarm(cand);   // open its breakable parts before the hit
                         RollAimOffset(cand, settings);
                         _candShip = null;
                         _candTime = 0f;
@@ -1028,6 +1029,7 @@ public partial class Missile : Node3D
         {
             _locked = true;
             LockedShip = Target;
+            Ships.PartDamage.ShipPartDamage.Prewarm(Target);   // open its breakable parts before the hit
             RollAimOffset(Target, settings);
             GD.Print($"{settings.ShortName} seeker locked the ship t={t:0.00} at {pos.DistanceTo(Target.GlobalPosition):0} m aimZ={_aimOffsetLocal.Z:+0;-0} m");
         }

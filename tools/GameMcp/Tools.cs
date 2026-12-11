@@ -76,6 +76,22 @@ public static class Tools
          P(("seconds", N("0.05-30, default 1."))), null),
         ("game_time_scale", "time_scale", "Slow down or speed up game time, 0.05-4 (never 0: game time keeps going). No value: read it.",
          P(("value", N("New time scale."))), null),
+        ("game_ship_review", "review",
+         "Standard ship review in one call: puts one ship through the fixed shot set (port/starboard bow and stern quarters, beams, " +
+         "bow, stern, top, three close-quarters views, waterline, bow waterline, underwater show-through, RTS 300 m and 600 m, far LOD), " +
+         "then the class's reference-photo angles (each saved with a reference|game side-by-side and a 50% overlay), its detail shots " +
+         "(rig states from ships/review/classes/<class>.json) and one shot per deploy group plus every mount trained. The ship is held " +
+         "stopped. Returns the list of files and shows you a contact sheet of all shots (and a reference sheet). Pictures go to " +
+         "captures/mcp/review/<class>/<tag>/. Without ship: lists the review classes. A class with a sandbox flag needs that flag at " +
+         "launch for its full fit (e.g. game_launch args \"--zumwalt --sandbox\"); other classes are spawned in open water.",
+         P(("ship", S("Class (zumwalt, ddg51, ...), res:// model path, or ship name/index from game_ships. Empty = list classes.")),
+           ("tag", S("Round name, e.g. \"zw10\" (folder name). Default r1.")),
+           ("sets", S("Comma list of standard, ref, detail, rig. Default all.")),
+           ("only", A("Only shots whose name contains one of these, e.g. [\"hangar\", \"bow\"].")),
+           ("speed_kn", N("Hold the ship at this speed during the review (default 0, stopped).")),
+           ("png", B("Save PNG instead of JPEG (quality 92). Default false.")),
+           ("wait_frames", N("Frames rendered after each camera move, default 10.")),
+           ("show", B("Return the contact sheets as pictures. Default true."))), null),
         ("game_key", "key", "Press and release a key in the game (e.g. M for crew, F1 Tuning).",
          P(("key", S("Godot key name: M, F1, Space, Escape, Up, Key1...")), ("shift", B("")), ("ctrl", B("")), ("alt", B("")), ("hold_ms", N("Hold time, default 60."))), new[] { "key" }),
     };

@@ -1,0 +1,6 @@
+{
+ "model": "res://assets/ships/houbei/houbei.gltf",
+ "name": "Type 022 Houbei",
+ "class": "houbei",
+ "shots": []
+}

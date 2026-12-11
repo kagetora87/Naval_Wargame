@@ -1,0 +1,306 @@
+{
+ "model": "res://assets/ships/type054b/type054b.gltf",
+ "name": "Type 054B Jiangkai III",
+ "length": 147,
+ "beam": 17.4,
+ "draft": 5.3,
+ "sandboxFlag": "--type054b",
+ "class": "type054b",
+ "shots": [
+  {
+   "name": "a_ref1_bowquarter",
+   "set": "ref",
+   "bearing": 50.0,
+   "distance": 190,
+   "pitch": -14,
+   "offset": [
+    5,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/type054b/ref1_main.png"
+  },
+  {
+   "name": "b_ref2_sternquarter",
+   "set": "ref",
+   "bearing": 160.0,
+   "distance": 150,
+   "pitch": -20,
+   "offset": [
+    -35,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/type054b/ref2_stern.png"
+  },
+  {
+   "name": "c_ref4_overhead",
+   "set": "ref",
+   "bearing": 35.2,
+   "distance": 210,
+   "pitch": -36,
+   "ref": "res://docs/reference/type054b/ref4_luohe03.jpg"
+  },
+  {
+   "name": "h_foredeck",
+   "set": "detail",
+   "bearing": 55.0,
+   "distance": 45,
+   "pitch": -24,
+   "offset": [
+    40,
+    8,
+    0
+   ]
+  },
+  {
+   "name": "i_bridge_mast",
+   "set": "detail",
+   "bearing": 63.4,
+   "distance": 55,
+   "pitch": -10,
+   "offset": [
+    8,
+    18,
+    0
+   ]
+  },
+  {
+   "name": "j_well_stack",
+   "set": "detail",
+   "bearing": 108.4,
+   "distance": 50,
+   "pitch": -30,
+   "offset": [
+    -15,
+    10,
+    0
+   ]
+  },
+  {
+   "name": "k_hangar",
+   "set": "detail",
+   "bearing": 196.7,
+   "distance": 40,
+   "pitch": -16,
+   "offset": [
+    -55,
+    8,
+    0
+   ]
+  },
+  {
+   "name": "l_trained_open",
+   "set": "detail",
+   "bearing": 63.4,
+   "distance": 160,
+   "pitch": -26,
+   "offset": [
+    10,
+    8,
+    0
+   ],
+   "deploy": {
+    "VLS": 1,
+    "Hangar": 1,
+    "BoatBay": 1,
+    "Torpedo": 1,
+    "VDS": 1
+   },
+   "mounts": {
+    "Gun100": [
+     0.1,
+     0.4
+    ],
+    "CIWS": [
+     0.9,
+     0.5
+    ],
+    "HHQ10": [
+     0.12,
+     0.4
+    ],
+    "Decoy_S": [
+     0.05,
+     1
+    ],
+    "Decoy_P": [
+     0.95,
+     1
+    ],
+    "Director_Fwd": [
+     0.08,
+     0.3
+    ],
+    "CIWS_Radar": [
+     0,
+     0.5
+    ],
+    "CIWS_EO": [
+     0,
+     0.5
+    ]
+   }
+  },
+  {
+   "name": "l2_vls_open",
+   "set": "detail",
+   "bearing": 39.8,
+   "distance": 22,
+   "pitch": -40,
+   "offset": [
+    39,
+    7,
+    0
+   ],
+   "deploy": {
+    "VLS": 1,
+    "Hangar": 1,
+    "BoatBay": 1,
+    "Torpedo": 1,
+    "VDS": 1
+   },
+   "mounts": {
+    "Gun100": [
+     0.1,
+     0.4
+    ],
+    "CIWS": [
+     0.9,
+     0.5
+    ],
+    "HHQ10": [
+     0.12,
+     0.4
+    ],
+    "Decoy_S": [
+     0.05,
+     1
+    ],
+    "Decoy_P": [
+     0.95,
+     1
+    ],
+    "Director_Fwd": [
+     0.08,
+     0.3
+    ],
+    "CIWS_Radar": [
+     0,
+     0.5
+    ],
+    "CIWS_EO": [
+     0,
+     0.5
+    ]
+   }
+  },
+  {
+   "name": "l3_aft_open",
+   "set": "detail",
+   "bearing": 239.0,
+   "distance": 45,
+   "pitch": -20,
+   "offset": [
+    -45,
+    8,
+    0
+   ],
+   "deploy": {
+    "VLS": 1,
+    "Hangar": 1,
+    "BoatBay": 1,
+    "Torpedo": 1,
+    "VDS": 1
+   },
+   "mounts": {
+    "Gun100": [
+     0.1,
+     0.4
+    ],
+    "CIWS": [
+     0.9,
+     0.5
+    ],
+    "HHQ10": [
+     0.12,
+     0.4
+    ],
+    "Decoy_S": [
+     0.05,
+     1
+    ],
+    "Decoy_P": [
+     0.95,
+     1
+    ],
+    "Director_Fwd": [
+     0.08,
+     0.3
+    ],
+    "CIWS_Radar": [
+     0,
+     0.5
+    ],
+    "CIWS_EO": [
+     0,
+     0.5
+    ]
+   }
+  },
+  {
+   "name": "m0_gun_elev",
+   "set": "detail",
+   "bearing": 45.0,
+   "distance": 26,
+   "pitch": -28,
+   "offset": [
+    48,
+    8.5,
+    0
+   ],
+   "mounts": {
+    "Gun100": [
+     0,
+     0.035
+    ]
+   }
+  },
+  {
+   "name": "m1_gun_elev",
+   "set": "detail",
+   "bearing": 45.0,
+   "distance": 26,
+   "pitch": -28,
+   "offset": [
+    48,
+    8.5,
+    0
+   ],
+   "mounts": {
+    "Gun100": [
+     0,
+     0.55
+    ]
+   }
+  },
+  {
+   "name": "m2_gun_elev",
+   "set": "detail",
+   "bearing": 45.0,
+   "distance": 26,
+   "pitch": -28,
+   "offset": [
+    48,
+    8.5,
+    0
+   ],
+   "mounts": {
+    "Gun100": [
+     0,
+     1
+    ]
+   }
+  }
+ ]
+}

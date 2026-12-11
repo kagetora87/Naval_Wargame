@@ -339,6 +339,7 @@ public partial class Ship : Node3D
 
     public override void _Ready()
     {
+        PartDamage.ShipPartDamage.Hook();      // parts come off near blasts (ships/damage)
         _visual = new Node3D();
         AddChild(_visual);
         if (ModelPath != "" && GD.Load<PackedScene>(ModelPath) is PackedScene ps)

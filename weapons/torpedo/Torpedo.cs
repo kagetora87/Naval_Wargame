@@ -264,6 +264,7 @@ public partial class Torpedo : Node3D
         {
             // skin the target's meshes for the keel break over the next frames, not in the hit frame
             if (best != LockedShip && DisplayServer.GetName() != "headless") KeelBreak.Prewarm(best);
+            if (best != LockedShip) Ships.PartDamage.ShipPartDamage.Prewarm(best);
             LockedShip = best;
         }
     }
