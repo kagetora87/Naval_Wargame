@@ -12,7 +12,7 @@ rng = np.random.default_rng(11)
 T.paint_set("paintfit", (138, 144, 148), N=512, tile=2.4, seams=False)      # base for the plain tints
 T.small_sets()                                                               # glass
 
-ORANGE = (226, 98, 22)                 # safety orange gelcoat (sRGB); spec (235, 110, 20), kept off the clip point
+ORANGE = (230, 122, 28)                # safety orange gelcoat (sRGB); tb1 critic + ref photos: hue ~27 deg, more yellow than (226, 98, 22)
 
 # ------------------------------------------------------------------ gelcoat (tile 2.4 m): gloss, mould waviness, scuffs
 N = 1024; ppu = N / 2.4
@@ -31,7 +31,7 @@ save("gel_orm", orm(np.clip(0.28 + (blot - 0.5) * 0.08 + fade * 0.15 + sc * 0.3,
 # painted tube frames: same orange, satin, chipped to grey metal in spots
 chip = np.clip(fbm((N, N), (48, 48), 3) - 0.74, 0, 1) * 6
 chip = np.clip(chip, 0, 1)
-fa = np.ones((N, N, 3)) * srgb((220, 94, 22)) * (1 + (blot - 0.5) * 0.06)[..., None]
+fa = np.ones((N, N, 3)) * srgb((224, 116, 28)) * (1 + (blot - 0.5) * 0.06)[..., None]
 fa = fa * (1 - chip[..., None]) + chip[..., None] * srgb((120, 120, 118))
 save("frame_albedo", fa); save("frame_orm", orm(0.40 + chip * 0.1, chip * 0.8), srgb=False)
 
@@ -43,7 +43,7 @@ d = np.abs(((xx + yy) % p) / p - 0.5) + np.abs(((xx - yy) % p) / p - 0.5)
 dia = np.clip((0.55 - d) * 6, 0, 1)
 grit = fbm((N, N), (128, 128), 2)
 wear = np.clip(fbm((N, N), (3, 3), 5) - 0.55, 0, 1) * 2.0
-alb = np.ones((N, N, 3)) * srgb((206, 88, 22)) * (1 - dia * 0.06 + (grit - 0.5) * 0.05)[..., None]
+alb = np.ones((N, N, 3)) * srgb((202, 102, 26)) * (1 - dia * 0.06 + (grit - 0.5) * 0.05)[..., None]
 alb = alb * (1 - wear[..., None] * 0.2) + wear[..., None] * 0.2 * srgb((150, 100, 80))
 save("nonskid_albedo", alb); save("nonskid_normal", normal_from_height(dia * 0.9 + grit * 0.2, 2.5), srgb=False)
 save("nonskid_orm", orm(np.clip(0.72 - dia * 0.08 + wear * 0.1, 0, 1)), srgb=False)
@@ -69,6 +69,8 @@ save("cowl_orm", orm(0.22 + (blot - 0.5) * 0.05), srgb=False)
 sp = np.clip(fbm((N, N), (32, 32), 3) - 0.7, 0, 1) * 3
 save("leg_albedo", np.ones((N, N, 3)) * srgb((160, 162, 162)) * (1 + (blot - 0.5) * 0.06 - sp * 0.2)[..., None])
 save("leg_orm", orm(0.40 + sp * 0.2), srgb=False)
+save("cowllow_albedo", np.ones((N, N, 3)) * srgb((58, 60, 63)) * (1 + (blot - 0.5) * 0.05)[..., None])   # graphite lower cowl (tb1 K7)
+save("cowllow_orm", orm(0.35 + (blot - 0.5) * 0.05), srgb=False)
 
 # ------------------------------------------------------------------ marine vinyl (black, stitched panels)
 N = 512; ppu = N / 0.6
@@ -124,14 +126,14 @@ cov = np.maximum(cov, np.clip((0.035 - np.abs(yy - 0.5)) * 60, 0, 1) * ((xx > 1.
 save("badge_albedo", np.ones((H, W, 3)) * srgb((40, 44, 52)), alpha=cov)
 
 # ------------------------------------------------------------------ cowl graphic: "250" and two stripes (generic)
-H, W = 320, 1024
+H, W = 480, 1024                       # strip 0.48 x 0.23 m on the cowl side (tb1 K7: larger mark)
 yy, xx = np.mgrid[0:H, 0:W]
 cov = np.zeros((H, W))
 m = text_mask("250", 512, 0.42)
 ys, xs = np.nonzero(m > 0.3)
 m = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-cov = np.maximum(cov, stamp(np.zeros((H, W)), m, 760, 150, 300, 150))
-for y0, th in ((222, 16), (252, 8)):
-    cov[(yy > y0) & (yy < y0 + th) & (xx > 60) & (xx < 980)] = 1.0
+cov = np.maximum(cov, stamp(np.zeros((H, W)), m, 700, 190, 440, 240))
+for y0, th in ((350, 26), (396, 12)):
+    cov[(yy > y0) & (yy < y0 + th) & (xx > 50) & (xx < 990)] = 1.0
 save("cowlmark_albedo", np.ones((H, W, 3)) * srgb((60, 62, 66)), alpha=np.clip(cov, 0, 1))
 print("TEXGEN DONE")

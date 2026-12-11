@@ -7,7 +7,7 @@ import bpy
 from mathutils import Vector, Matrix
 from shipkit.geo import Part, root, fine, empty, cover, under
 from shipkit.hullform import propeller
-from test_boatlib import (Y, DECK, sheer, hbo, rblock, fillet, sweep_tube, BAND_TOP, collar_inner)
+from test_boatlib import (Y, DECK, sheer, hbo, rblock, fillet, sweep_tube, BAND_TOP, collar_inner, deck_z, hull_half)
 
 ROOT = root()
 
@@ -33,33 +33,53 @@ def remap(part):
         v.co.z = Z(v.co.z)
 
 
+COWL_S0, COWL_S1 = -0.16, -0.94
+APRON = 0.92          # lower cowl tucked in under the parting line (tb1 K7: a visible step, was 0.96)
+
+
+def cowl_frame(u):
+    """Cowl section at u (0 front .. 1 back): half-width, top, base and parting-line (shoulder) heights."""
+    e = max(0.0, 1 - abs(2 * u - 1) ** 3.2) ** (1 / 3.2)            # rounded front/back ends
+    e = max(e, 0.04)
+    hw = 0.275 * (1.0 - 0.15 * u) * (0.35 + 0.65 * e)
+    ztop = 1.10 - 0.07 * u ** 1.6 - (1 - e) * 0.16
+    zb = 0.50 + (1 - e) * 0.10
+    return hw, ztop, zb, zb + (ztop - zb) * 0.60
+
+
+def cowl_half(u, z):
+    """Half-width of the cowl surface at u and (pre-remap) height z."""
+    hw, ztop, zb, zsh = cowl_frame(u)
+    if z >= zsh:
+        sa = min(1.0, ((z - zsh) / (ztop - zsh)) ** (1 / 0.7))
+        return hw * ((1 - sa * sa) ** 0.5) ** 0.45
+    sa = min(1.0, ((zsh - z) / (zsh - zb)) ** 2)
+    return hw * APRON * ((1 - sa * sa) ** 0.5) ** 0.3
+
+
 def cowl(part, xc, m="M_Cowl"):
-    """Cowling: domed top falling to the rear, shoulder crease at 60 %, narrower at the back, rounded ends."""
-    s0, s1 = -0.16, -0.94
-    rings = []
+    """Upper cowling: domed top falling to the rear, narrower at the back, rounded ends, down to the parting line;
+    the lower cowl (apron) is a separate grey moulding tucked in under it, so the split reads as a step."""
+    up, lo = [], []
     n = 22
     for k in range(n + 1):
-        u = k / n                                   # 0 front .. 1 back
-        s = s0 + (s1 - s0) * u
-        e = max(0.0, 1 - abs(2 * u - 1) ** 3.2) ** (1 / 3.2)            # rounded front/back ends
-        e = max(e, 0.04)
-        hw = 0.275 * (1.0 - 0.15 * u) * (0.35 + 0.65 * e)
-        ztop = 1.10 - 0.07 * u ** 1.6 - (1 - e) * 0.16
-        zb = 0.50 + (1 - e) * 0.10
-        zsh = zb + (ztop - zb) * 0.60
-        ring = []
-        for j in range(24):
-            a = 2 * math.pi * j / 24
+        u = k / n
+        s = COWL_S0 + (COWL_S1 - COWL_S0) * u
+        hw, ztop, zb, zsh = cowl_frame(u)
+        ru, rl = [], []
+        for j in range(13):                                  # upper: superellipse dome, lip 12 mm below the line
+            a = math.pi * j / 12
             ca, sa = math.cos(a), math.sin(a)
-            if sa >= 0:                                  # upper: superellipse dome above the shoulder
-                x = hw * math.copysign(abs(ca) ** 0.45, ca)
-                z = zsh + (ztop - zsh) * abs(sa) ** 0.7
-            else:                                        # lower apron: slightly tucked in
-                x = hw * 0.96 * math.copysign(abs(ca) ** 0.3, ca)
-                z = zsh + (zb - zsh) * abs(sa) ** 0.5
-            ring.append(P(xc + x, s, z))
-        rings.append(ring)
-    part.rings(rings, m, smooth=True)
+            ru.append(P(xc + hw * math.copysign(abs(ca) ** 0.45, ca), s, zsh + (ztop - zsh) * sa ** 0.7))
+        ru = [P(xc + hw * 1.0, s, zsh - 0.012)] + ru + [P(xc - hw * 1.0, s, zsh - 0.012)]
+        ru += [P(xc - hw * APRON, s, zsh - 0.012), P(xc + hw * APRON, s, zsh - 0.012)]   # underside lip
+        for j in range(13):                                  # lower apron
+            a = math.pi + math.pi * j / 12
+            ca, sa = math.cos(a), math.sin(a)
+            rl.append(P(xc + hw * APRON * math.copysign(abs(ca) ** 0.3, ca), s, zsh + (zb - zsh) * abs(sa) ** 0.5))
+        up.append(ru); lo.append(rl)
+    part.rings(up, m, smooth=True)
+    part.rings(lo, "M_CowlLow", smooth=True)
 
 
 def leg(part, xc):
@@ -73,8 +93,9 @@ def leg(part, xc):
             pts.append(P(xc + t, s_lead - u * chord, z))
         return pts
     rings = []
-    for z, ch, th, sl in ((0.52, 0.46, 0.20, -0.26), (0.36, 0.44, 0.17, -0.27), (0.10, 0.40, 0.14, -0.30),
-                          (-0.20, 0.38, 0.13, -0.33), (-0.44, 0.40, 0.12, -0.33)):
+    # tb1 K7: thick midsection tapering to a slim leg above the gearcase
+    for z, ch, th, sl in ((0.52, 0.50, 0.24, -0.25), (0.36, 0.46, 0.19, -0.26), (0.10, 0.40, 0.14, -0.30),
+                          (-0.20, 0.36, 0.115, -0.33), (-0.44, 0.38, 0.11, -0.33)):
         rings.append(foil(z, ch, th, sl))
     part.rings(rings, "M_Leg", smooth=True)
     for z, w, l, s0 in ((-0.42, 0.13, 0.44, -0.24), (-0.30, 0.09, 0.30, -0.27)):       # plates
@@ -104,13 +125,15 @@ for nm, sg, cn in (("P", -1, 1), ("S", 1, 2)):
     leg(eng, xc)
     remap(eng)
     under(eng.build(parent=ROOT), steer)
-    gr = Part("Outboard_%s_Graphic" % nm)                    # generic "250" + stripes on both cowl sides
+    gr = Part("Outboard_%s_Graphic" % nm)                    # generic "250" + stripes, conforming to both cowl sides
     for side in (-1, 1):
-        x = xc + side * 0.272
-        q = [P(x, -0.78, 0.80), P(x, -0.30, 0.80), P(x, -0.30, 0.95), P(x, -0.78, 0.95)]
-        if side < 0:
-            q = [P(x, -0.30, 0.80), P(x, -0.78, 0.80), P(x, -0.78, 0.95), P(x, -0.30, 0.95)]
-        gr.face(q, "M_CowlMark")
+        us = [(su - COWL_S0) / (COWL_S1 - COWL_S0) for su in (-0.34, -0.46, -0.58, -0.70, -0.82)]
+        zs = (0.76, 0.84, 0.92, 0.99)
+        grid = [[P(xc + side * (cowl_half(u, z) + 0.008), COWL_S0 + (COWL_S1 - COWL_S0) * u, z) for z in zs] for u in us]
+        for i in range(len(us) - 1):
+            for j in range(len(zs) - 1):
+                a, b, c, d = grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]
+                gr.face([b, a, d, c] if side > 0 else [a, b, c, d], "M_CowlMark")
     remap(gr)
     under(gr.build(parent=ROOT, recalc=False), steer)
     prop = propeller("Prop_" + nm, P(xc, -0.68, Z(-0.56)), 0.20, side=sg, blades=3, m="M_Steel")
@@ -129,7 +152,7 @@ fine(ho.build(parent=ROOT))
 import test_boatlib  # noqa
 from mathutils import Matrix
 whl = Part("Helm_Wheel")
-hub = P(-0.18, 3.17, 1.13)
+hub = P(-0.18, 3.17, 1.21)            # console raised 0.10 (tb1 K6); hub follows the dash slope
 ax = Vector((0, -math.cos(math.radians(35)), math.sin(math.radians(35))))        # wheel shaft: aft and up
 u = ax.orthogonal().normalized(); v = ax.cross(u)
 rim = [hub + ax * 0.03 + (u * math.cos(2 * math.pi * k / 28) + v * math.sin(2 * math.pi * k / 28)) * 0.17 for k in range(28)]
@@ -140,10 +163,10 @@ for k in range(3):
 whl.cyl(hub - ax * 0.06, hub + ax * 0.05, 0.03, "M_Black", seg=12)
 fine(whl.build(parent=ROOT))
 th = Part("Throttle_Box")
-rblock(th, 0.20, 0.36, 3.38, 3.56, 1.255, 1.34, "M_Black", r=0.02, top_r=0.02, k=2)
+rblock(th, 0.20, 0.36, 3.38, 3.56, 1.355, 1.44, "M_Black", r=0.02, top_r=0.02, k=2)
 for dx in (0.25, 0.31):
-    sweep_tube(th, fillet([P(dx, 3.47, 1.33), P(dx, 3.44, 1.46), P(dx, 3.38, 1.49)], 0.03), 0.009, "M_Steel", seg=6)
-th.dome(P(0.0, 3.50, 1.26), 0.06, 0.07, "M_Glass", seg=16, rings=5, skirt=0.02)               # compass bubble
+    sweep_tube(th, fillet([P(dx, 3.47, 1.43), P(dx, 3.44, 1.56), P(dx, 3.38, 1.59)], 0.03), 0.009, "M_Steel", seg=6)
+th.dome(P(0.0, 3.50, 1.36), 0.06, 0.07, "M_Glass", seg=16, rings=5, skirt=0.02)               # compass bubble
 fine(th.build(parent=ROOT))
 gt = Part("Console_Grabs")
 for sg in (-1, 1):
@@ -216,3 +239,24 @@ mk.build(parent=ROOT, recalc=False)
 # ------------------------------------------------------------------ crew spot: the driver stands at the wheel
 # PlaningCraft stands a crew figure 0.35 m forward of Rider_Stand (its jet-ski footwell offset).
 empty("Rider_Stand", P(-0.18, 2.60, DECK), ROOT)
+
+# ------------------------------------------------------------------ sea masks over the open cockpit
+# tb1 critic K2: the deck sits only 0.11-0.20 m above the waterline, so in a seaway the ocean surface drew foam across
+# the cockpit floor. ModelRig registers WaterMask_* empties with Water.Ocean (surface discarded inside each box; half
+# sizes in Godot local axes x = starboard, up, fwd = bow). Each box starts just under the deck and stays inside the
+# hull liner (hull_half's inner point), so open sea beside the hull is never cut away.
+def sea_mask(name, s0, s1, top=1.9):
+    ss = [s0 + (s1 - s0) * i / 12 for i in range(13)]
+    z0 = min(deck_z(s) for s in ss) - 0.03
+    hx = min(hull_half(s)[-4][0] for s in ss) - 0.04
+    wm = empty("WaterMask_" + name, P(0.0, 0.5 * (s0 + s1), 0.5 * (z0 + top)), ROOT)
+    wm["half_x"] = round(hx, 3)
+    wm["half_up"] = round(0.5 * (top - z0), 3)
+    wm["half_fwd"] = round(0.5 * (s1 - s0), 3)
+    print("sea mask", name, "s %.2f..%.2f z %.2f..%.2f half_x %.2f" % (s0, s1, z0, top, hx))
+
+
+sea_mask("Aft", 0.0, 3.0)
+sea_mask("Mid", 3.0, 5.5)
+sea_mask("Fwd", 5.5, 6.6)
+print("fittings done")

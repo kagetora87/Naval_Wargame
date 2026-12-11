@@ -77,7 +77,10 @@ cu.build(parent=ROOT)
 
 # ------------------------------------------------------------------ centre console: faceted pedestal, extruded across
 co = Part("Console")
-prof = [(3.05, D0), (3.88, D0), (3.70, 1.26), (3.36, 1.26), (3.10, 1.02)]        # (s, z) CCW seen from starboard
+# tb1 critic K6 + ref3: the console box stands ~0.6 m above the collar and its screen/hoop ~1.05 m (was 0.10 lower)
+CT = 1.36                                                                         # console top
+DA = (3.10, 1.10)                                                                 # foot of the aft (dash) slope
+prof = [(3.05, D0), (3.88, D0), (3.72, CT), (3.36, CT), DA]                        # (s, z) CCW seen from starboard
 
 
 def ring_at(x, inset):
@@ -90,7 +93,7 @@ co.rings([ring_at(-0.45, 0.035), ring_at(-0.42, 0.0), ring_at(0.42, 0.0), ring_a
 co.build(parent=ROOT)
 # dash panel on the aft slope (instrument face), 12 mm proud
 da = Part("Dash")
-a, b = Vector((Y(3.10), 1.02)), Vector((Y(3.36), 1.26))
+a, b = Vector((Y(DA[0]), DA[1])), Vector((Y(3.36), CT))
 t = (b - a).normalized(); n = Vector((-t.y, t.x))          # outward (aft-up) normal in (y, z)
 if n.x > 0:
     n = -n
@@ -107,13 +110,25 @@ DASH_A, DASH_T, DASH_N = a, t, n
 ws = Part("Windscreen_Frame")
 base_s, h, rake = 3.64, 0.42, math.radians(25)
 ts = base_s - h * math.tan(rake)
-pane = [P(-0.44, base_s, 1.265), P(-0.35, ts, 1.265 + h), P(0.35, ts, 1.265 + h), P(0.44, base_s, 1.265)]
+WB = CT + 0.005                                 # windscreen base
+pane = [P(-0.44, base_s, WB), P(-0.35, ts, WB + h), P(0.35, ts, WB + h), P(0.44, base_s, WB)]
 sweep_tube(ws, fillet(pane, 0.06), 0.020, "M_Frame", seg=10)
 for x in (-0.44, 0.44):                      # side wings back to the dash corners
-    sweep_tube(ws, fillet([P(x, base_s, 1.265), P(x * 0.98, 3.42, 1.34), P(x * 0.94, 3.30, 1.275)], 0.05), 0.016, "M_Frame", seg=8)
+    sweep_tube(ws, fillet([P(x, base_s, WB), P(x * 0.98, 3.42, WB + 0.075), P(x * 0.94, 3.30, WB + 0.01)], 0.05), 0.016, "M_Frame", seg=8)
 ws.build(parent=ROOT)
+# grab hoop (ref1/ref3): orange tube from the console's aft shoulders, up and over the windscreen, down to the console front
+hp = Part("Console_Hoop")
+for sg in (-1, 1):
+    x = sg * 0.48
+    sweep_tube(hp, fillet([P(x, 3.14, DA[1] + 0.06), P(x, 3.26, CT + 0.44), P(x * 0.96, 3.50, CT + 0.50),
+                           P(x * 0.96, 3.64, CT + 0.36), P(x, 3.70, CT - 0.04)], 0.12), 0.022, "M_Frame", seg=10)
+sweep_tube(hp, fillet([P(-0.46, 3.42, CT + 0.495), P(0.0, 3.43, CT + 0.52), P(0.46, 3.42, CT + 0.495)], 0.2), 0.022, "M_Frame", seg=10)
+for sg in (-1, 1):                                    # foot pads on the console sides
+    hp.box(P(sg * 0.468, 3.14, DA[1] + 0.06), (0.03, 0.07, 0.07), "M_Frame", bevel=0.01)
+    hp.box(P(sg * 0.468, 3.70, CT - 0.04), (0.03, 0.07, 0.07), "M_Frame", bevel=0.01)
+hp.build(parent=ROOT)
 gl = Part("Windscreen_Glass")
-gq = [P(-0.42, base_s - 0.01, 1.275), P(0.42, base_s - 0.01, 1.275), P(0.335, ts + 0.01, 1.255 + h), P(-0.335, ts + 0.01, 1.255 + h)]
+gq = [P(-0.42, base_s - 0.01, WB + 0.01), P(0.42, base_s - 0.01, WB + 0.01), P(0.335, ts + 0.01, WB - 0.01 + h), P(-0.335, ts + 0.01, WB - 0.01 + h)]
 gl.face(gq, "M_Glass")
 gl.face(list(reversed(gq)), "M_Glass")
 gl.build(parent=ROOT, recalc=False)

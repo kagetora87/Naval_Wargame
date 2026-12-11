@@ -4,6 +4,8 @@
  "length": 8.0,
  "beam": 2.85,
  "draft": 0.36,
+ "planing": "res://ships/planing/test_boat_planing.tres",
+ "metal": "Aluminium",
  "class": "test_boat",
  "shots": [
   {"name": "a_ref1_stbd_quarter_high", "set": "ref", "bearing": 132, "distance": 15, "pitch": -30, "fov": 32,

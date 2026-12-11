@@ -9,7 +9,7 @@ pre = args[0] if args else os.path.join(HERE, "out", "chk")
 os.makedirs(os.path.dirname(pre), exist_ok=True)
 REF = os.path.join(HERE, "..", "..", "..", "docs", "reference", "test_boat")
 COL = {"M_Gel": (0.80, 0.16, 0.012), "M_NonSkid": (0.62, 0.12, 0.01), "M_Band": (0.03, 0.03, 0.035), "M_Cowl": (0.8, 0.8, 0.78),
-       "M_Leg": (0.45, 0.46, 0.46), "M_Black": (0.02, 0.02, 0.02), "M_Vinyl": (0.02, 0.02, 0.022), "M_Steel": (0.6, 0.6, 0.62),
+       "M_Leg": (0.45, 0.46, 0.46), "M_CowlLow": (0.04, 0.045, 0.05), "M_Black": (0.02, 0.02, 0.02), "M_Vinyl": (0.02, 0.02, 0.022), "M_Steel": (0.6, 0.6, 0.62),
        "M_Glass": (0.05, 0.08, 0.1), "M_Dash": (0.05, 0.05, 0.05), "M_Frame": (0.78, 0.15, 0.012), "M_Num": (0.0, 0.0, 0.0)}
 for m in bpy.data.materials:
     m.use_nodes = True

@@ -23,7 +23,8 @@ MATS = {
     "M_Band": ("band", "band", "band", 1.2, False),
     "M_Cowl": ("cowl", "cowl", "box", 1.2, False),
     "M_Leg": ("leg", "cowl", "box", 1.2, False),
-    "M_CowlMark": ("cowlmark", None, "decal", None, True),
+    "M_CowlLow": ("cowllow", "cowl", "box", 1.2, False),     # lower cowl under the parting line (tb1 K7: dark trim)
+    "M_CowlMark": ("cowlmark", None, "cowlmark", None, True),
     "M_Vinyl": ("vinyl", "vinyl", "box", 0.6, False),
     "M_Dash": ("dash", None, "decal", None, False),
     "M_Num": ("num800", None, "num", None, True),
@@ -38,6 +39,12 @@ MATS = {
 
 NUM = (6.45, 7.15, 0.20, 0.02)                       # s from, s to, depth below the collar top: bottom, top
 BADGE = (0.55, 0.95, 0.21, 0.07)
+OB_X = 0.36                                          # outboard centrelines (build_fittings.OB_X)
+COWLMARK = (-0.82, -0.34, 0.76, 0.99)                # s aft, s fore, cowl height bottom, top (before the outboard Z remap)
+
+
+def _zmap(z):
+    return -0.62 + (z + 0.77) * (1.32 / 1.27)        # build_fittings.Z
 
 
 def _strip(p, rng):
@@ -55,10 +62,16 @@ def uv(mode, p, cen, n, tile, f, me, mw):
         return _strip(p, NUM)
     if mode == "badge":
         return _strip(p, BADGE)
+    if mode == "cowlmark":                           # one mark over the whole conforming strip, reads left to right
+        s0, s1, z0, z1 = COWLMARK
+        xc = OB_X if p.x > 0 else -OB_X
+        s = S(p.y)
+        u = (s - s0) / (s1 - s0) if p.x > xc else (s1 - s) / (s1 - s0)
+        return u, (p.z - _zmap(z0)) / (_zmap(z1) - _zmap(z0))
     return None
 
 
 def far_sources():
     """Silhouette at range: hull, collar, deck blocks, frame and its top, rail top bar, both outboards."""
     return ["Hull", "Collar", "Transom", "Aft_Lockers", "Aft_Frame", "Helm_Seat", "Helm_Cushions", "Console",
-            "Windscreen_Frame", "Fwd_Seat", "Bow_Locker", "Bow_Post", "Stern_Rail", "Outboard_P", "Outboard_S"]
+            "Windscreen_Frame", "Console_Hoop", "Fwd_Seat", "Bow_Locker", "Bow_Post", "Stern_Rail", "Outboard_P", "Outboard_S"]
