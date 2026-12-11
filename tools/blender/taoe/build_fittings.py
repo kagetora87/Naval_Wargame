@@ -23,7 +23,9 @@ def post(name, s, y, top, girder=False, platform=True):
     x = s * PX
     P = Part(name)
     P.box((x, y, (UN_Z - 0.1 + top) / 2), (2.2, 2.2, top - UN_Z + 0.1), "M_Super", bevel=0.2)
-    P.box((x + s * 1.06, y, 18.5), (0.12, 0.7, 13.0), "M_FitDark")            # padeye track recess (dark strip)
+    for dy in (-0.3, 0.3):                                                    # padeye track: two raised guide rails
+        P.box((x + s * 1.14, y + dy, 18.5), (0.12, 0.14, 13.0), "M_Metal", bevel=0.03)
+    P.box((x + s * 1.11, y, 18.5), (0.04, 0.46, 13.0), "M_Fit")
     for z in (12.2, 24.8):
         P.box((x + s * 1.2, y, z), (0.3, 0.9, 0.25), "M_Fit", bevel=0.05)      # track end stops
     P.box((x, y + 1.6, 16.0), (1.5, 1.0, 0.2), "M_Super")                     # bracket platform on the fore side
@@ -98,9 +100,9 @@ def rails_on(Rp, a, b, dy=0.65, h=1.0):
 
 def hose_bights(H, s, y, z_top, n=4, drop=None, x=None):
     """Stowed hose: n hanging loops (catenary bights) between saddles along the post outboard of the track."""
-    x = s * (PX + 1.65) if x is None else x
+    x = s * (PX + 1.75) if x is None else x
     pts = []
-    ys = [y - 1.0 + 2.0 * k / n for k in range(n + 1)]
+    ys = [y - 1.5 + 3.0 * k / n for k in range(n + 1)]
     for k in range(n):
         ya, yb = ys[k], ys[k + 1]
         dz = (drop or 9.0) * (0.75 + 0.25 * ((k * 7) % 3) / 2)
@@ -108,11 +110,12 @@ def hose_bights(H, s, y, z_top, n=4, drop=None, x=None):
         for j in range(13):
             t = j / 12
             zz = z_top - dz * (1 - (2 * t - 1) ** 2) ** 0.9
-            seg.append(V((x + s * 0.12 * math.sin(math.pi * t), ya + (yb - ya) * t, zz)))
+            seg.append(V((x + s * 0.35 * math.sin(math.pi * t), ya + (yb - ya) * t, zz)))
         pts += seg if not pts else seg[1:]
-    H.tube(pts, 0.13, "M_Hose", seg=8)
-    for yy in ys:                                                            # saddles
-        H.box((x, yy, z_top + 0.12), (0.5, 0.6, 0.22), "M_Metal", bevel=0.05)
+    H.tube(pts, 0.17, "M_Hose", seg=10)
+    for yy in ys:                                                            # saddles on brackets off the post face
+        H.box((x, yy, z_top + 0.12), (0.5, 0.5, 0.22), "M_Metal", bevel=0.05)
+        H.box((x - s * 0.45, yy, z_top + 0.12), (0.5, 0.12, 0.12), "M_Metal")
 
 
 def fuel_rig(name, unrep, s, ys, radome_on=True):
@@ -129,30 +132,56 @@ def fuel_rig(name, unrep, s, ys, radome_on=True):
     G.build(parent=ROOT); fine(Rg.build(parent=ROOT))
     Hs = Part(name + "_Hoses")
     for k, y in enumerate(ys):
-        hose_bights(Hs, s, y, 24.6, n=4, drop=10.5 - 1.5 * k)
+        hose_bights(Hs, s, y, 22.2, n=3, drop=7.6 - 1.2 * k)
     Hs.build(parent=ROOT)
     if radome_on:
         radome(name + "_Radome", s * PX, ys[0], top + 0.2)
-    # outrigger arm per post: hinged at the post head outboard face (local X along the ship), 0 upright, 1 = 60 deg out
+    # telescoping outrigger per post (STREAM-style hose boom): hinged at the post head outboard face, 0 = upright along
+    # the post, rig 0..0.55 swings it 85 deg outboard, 0.55..1 runs the inner section 6 m out of the outer one; a hose
+    # trolley with the hose drop and probe hangs from the tip on its own pivot, turned back by the same angle so it
+    # always hangs plumb. Rigged: arm reaches ~11 m past the ship side with the probe hanging at the end.
     for k, y in enumerate(ys):
         hp = V((s * (PX + 1.9), y, 23.0))
         sfx = "" if k == 0 else "B"
-        cv = cover(name + "_Cover_%d" % (k + 1), hp, 90, 60.0 * s, rate=0.12)
+        OUT, IN_, TRAV = 7.0, 6.3, 6.0
+        cv = cover(name + "_Cover_%d" % (k + 1), hp, 90, 85.0 * s, rate=0.12, win0=0.0, win1=0.55)
         HB = Part(name + "_Hinge%s" % ("" if k == 0 else "B"))
         for dy in (-0.72, 0.72):
             HB.box((s * (PX + 1.45), y + dy, 23.0), (1.1, 0.14, 0.9), "M_Super", bevel=0.04)
         HB.build(parent=ROOT)
-        A = Part(name + "_Arm%s" % sfx)
-        A.box(hp + V((0, 0, 3.0)), (0.7, 0.7, 6.4), "M_Super", bevel=0.08)
+        A = Part(name + "_Arm%s" % sfx)                                         # outer box section with stiffener bands
+        A.box(hp + V((0, 0, OUT / 2)), (0.8, 0.8, OUT), "M_Super", bevel=0.08)
+        for zz in (1.6, 3.4, 5.2):
+            A.box(hp + V((0, 0, zz)), (0.86, 0.86, 0.14), "M_Super", bevel=0.03)
+        A.box(hp + V((0, 0, OUT - 0.35)), (0.9, 0.9, 0.2), "M_Yellow", bevel=0.03)
         A.cyl(hp + V((0, -0.6, 0)), hp + V((0, 0.6, 0)), 0.3, "M_Metal", seg=12)   # hinge pin
-        for zz in (2.4, 4.0, 5.6):                                         # saddles on wire hangers
-            A.cyl(hp + V((s * 0.36, 0, zz)), hp + V((s * 0.9, 0, zz - 0.4)), 0.03, "M_Wire", seg=4)
-            A.box(hp + V((s * 0.9, 0, zz - 0.47)), (0.5, 1.2, 0.18), "M_Metal", bevel=0.05)
+        for zz in (2.5, 4.6):                                                  # hose saddles riding on the outboard face
+            A.box(hp + V((s * 0.5, 0, zz)), (0.2, 0.9, 0.35), "M_Metal", bevel=0.04)
         under(A.build(pivot=hp), cv)
-        tip = hp + V((0, 0, 6.0))
+        sl = under(empty(name + "_Slide_%d" % (k + 1), hp, ROOT), cv)          # inner section telescopes along the arm
+        sl["lift_m"] = TRAV; sl["win0"] = 0.55; sl["win1"] = 1.0
+        I = Part(name + "_ArmIn%s" % sfx)
+        I.box(hp + V((0, 0, OUT - IN_ / 2 + 0.25)), (0.56, 0.56, IN_), "M_Fit", bevel=0.05)
+        I.box(hp + V((0, 0, OUT + 0.3)), (0.7, 0.7, 0.3), "M_Metal", bevel=0.05)   # head block
+        under(I.build(pivot=hp), sl)
+        tip = hp + V((0, 0, OUT + 0.3))
+        tr = cover(name + "_Cover_%d" % (k + 3), tip, 90, -85.0 * s, win0=0.0, win1=0.55)
+        under(tr, sl)
+        T = Part(name + "_Trolley%s" % sfx)                                    # plumb: block, hose drop, probe
+        o = tip + V((s * 1.0, 0, 0))
+        T.cyl(tip + V((s * 0.3, 0, 0)), o + V((s * 0.15, 0, 0)), 0.09, "M_Metal", seg=8)
+        T.box(o + V((0, 0, -0.35)), (0.45, 0.7, 0.6), "M_Metal", bevel=0.06)
+        T.lathe([(0.0, -0.3), (0.28, -0.3), (0.28, 0.3), (0.0, 0.3)], o + V((0, 0, -0.35)), "M_Fit", seg=14, axis='Y', caps=True)
+        pts = [o + V((s * 0.05 * math.sin(math.pi * t), 0.25 * math.sin(2 * math.pi * t), -0.7 - 2.6 * t)) for t in np.linspace(0, 1, 9)]
+        T.tube(pts, 0.16, "M_Hose", seg=10)
+        pb = o + V((0, 0, -3.3))
+        T.lathe([(0.0, 0.0), (0.24, 0.0), (0.24, -0.3), (0.34, -0.35), (0.34, -0.9), (0.2, -1.2), (0.12, -1.6), (0.0, -1.75)],
+                pb, "M_Yellow", seg=14)                                        # probe body, nose down
+        T.lathe([(0.35, -0.45), (0.35, -0.75), (0.0, -0.75)], pb, "M_Black", seg=14, caps=False)
+        under(T.build(pivot=tip), tr)
         tag = unrep if k == 0 else unrep + "B"
-        under(empty("Unrep_%s_Span" % tag, tip + V((s * 0.4, 0, 0)), ROOT, rot=rotm(yaw=90 * s)), cv)
-        under(empty("Unrep_%s_Hose" % tag, tip + V((s * 0.9, 0, -1.0)), ROOT, rot=rotm(yaw=90 * s)), cv)
+        under(empty("Unrep_%s_Span" % tag, o + V((0, 0, 0.1)), ROOT, rot=rotm(yaw=90 * s)), tr)
+        under(empty("Unrep_%s_Hose" % tag, pb - V((0, 0, 1.75)), ROOT, rot=rotm(yaw=90 * s)), tr)
 
 
 for s in (1, -1):
@@ -370,11 +399,19 @@ for s in (-1, 1):
     ny = (hull_hb(y + 0.5, z) - hull_hb(y - 0.5, z))
     n = V((s, -ny * s, 0.0)).normalized() if s > 0 else V((s, ny, 0)).normalized()
     plate(AN, (s * (xh - 0.05), y, z), n, round_rect(-1.4, 1.4, -1.6, 1.6, 0.6, 3), 0.12, "M_HullDark")       # recessed pocket
-    c = V((s * (xh + 0.05), y, z - 0.2))
-    AN.box(c + V((0, 0, 0.6)), (0.35, 0.35, 1.8), "M_Black", yaw=0)                                      # shank
-    AN.box(c - V((0, 0, 0.4)), (0.4, 2.2, 0.5), "M_Black", bevel=0.15)                                   # crown + flukes
-    for dy in (-0.9, 0.9):
-        AN.box(c + V((0, dy, -0.05)), (0.35, 0.5, 0.9), "M_Black", bevel=0.1)
+    c = V((s * (xh + 0.18), y, z - 0.35))                                  # stockless anchor (critic 1): shank, crown, 2 flukes
+    t = s * 0.0
+    AN.rings([[c + V((dx, dy, 0.0)) for dx, dy in ((-0.17, -0.2), (0.17, -0.2), (0.17, 0.2), (-0.17, 0.2))],
+              [c + V((dx, dy, 2.0)) for dx, dy in ((-0.12, -0.14), (0.12, -0.14), (0.12, 0.14), (-0.12, 0.14))]], "M_Black")
+    AN.box(c + V((0, 0, -0.05)), (0.42, 1.3, 0.42), "M_Black", bevel=0.14)                              # crown
+    for sy in (-1, 1):
+        b0 = [c + V((dx, sy * 0.45 + dy, -0.15)) for dx, dy in ((-0.17, -0.3), (0.17, -0.3), (0.17, 0.3), (-0.17, 0.3))]
+        b1 = [c + V((dx * 0.5, sy * 0.95 + dy * 0.35, 1.15)) for dx, dy in ((-0.17, -0.3), (0.17, -0.3), (0.17, 0.3), (-0.17, 0.3))]
+        AN.rings([b0, b1], "M_Black")
+    ring = [c + V((0, 0.22 * math.cos(a), 2.25 + 0.22 * math.sin(a))) for a in np.linspace(0, 2 * math.pi, 13)]
+    AN.tube(ring, 0.06, "M_Black", seg=6)                                                               # shackle
+    AN.lathe([(0.55, 0.0), (0.55, 0.25), (0.42, 0.25), (0.42, 0.0)], V((s * (hull_hb(y, z + 2.25) - 0.1), y, z + 2.25)), "M_Metal", seg=16,
+             axis='Y', yaw=90, caps=False)                                                              # hawse lip
 AN.build(parent=ROOT)
 
 # ================================================================== rails (spec 7: 3-bar rails on decks and roofs)
@@ -401,11 +438,17 @@ for s in (-1, 1):
     for (x0, y0), (x1, y1) in zip(pts[:-1], pts[1:]):
         NT.face([(x0, y0, FD_Z - 0.2), (x1, y1, FD_Z - 0.2), (x1 + s * 1.5, y1, FD_Z - 0.05), (x0 + s * 1.5, y0, FD_Z - 0.05)], "M_Net")
     for x, y in pts:
-        NT.cyl((x, y, FD_Z - 0.2), (x + s * 1.5, y, FD_Z - 0.05), 0.04, "M_Fit", seg=4)
+        NT.cyl((x, y, FD_Z - 0.2), (x + s * 1.5, y, FD_Z - 0.05), 0.05, "M_Fit", seg=6)
+    NT.tube([V((x + s * 1.5, y, FD_Z - 0.05)) for x, y in pts], 0.06, "M_Fit", seg=6)         # outer frame rail
+    NT.tube([V((x, y, FD_Z - 0.22)) for x, y in pts], 0.07, "M_Fit", seg=6)                   # hinge bar
 xs = np.linspace(-11.5, 11.5, 10)
 for x0, x1 in zip(xs[:-1], xs[1:]):
     y0, y1 = transom_y(FD_Z) + 0.05, transom_y(FD_Z) + 0.05
     NT.face([(x1, y1, FD_Z - 0.2), (x0, y0, FD_Z - 0.2), (x0, y0 - 1.5, FD_Z - 0.05), (x1, y1 - 1.5, FD_Z - 0.05)], "M_Net")
+    NT.cyl((x0, y0, FD_Z - 0.2), (x0, y0 - 1.5, FD_Z - 0.05), 0.05, "M_Fit", seg=6)
+yt = transom_y(FD_Z) + 0.05
+NT.cyl((-11.5, yt - 1.5, FD_Z - 0.05), (11.5, yt - 1.5, FD_Z - 0.05), 0.06, "M_Fit", seg=6)
+NT.cyl((11.5, yt, FD_Z - 0.2), (11.5, yt - 1.5, FD_Z - 0.05), 0.05, "M_Fit", seg=6)
 fine(NT.build(parent=ROOT))
 PL = Part("Vertrep_Pallets")                                                    # staged cargo (netted pallets) forward row
 for k, x in enumerate((-9.0, -5.5, 5.5, 9.0)):
@@ -414,7 +457,9 @@ for k, x in enumerate((-9.0, -5.5, 5.5, 9.0)):
 fine(PL.build(parent=ROOT))
 FDL = Part("Deck_Lights")
 for x in (-6.0, 6.0):
-    FDL.box((x, -85.1, 18.0), (0.6, 0.2, 0.4), "M_Light")
+    FDL.box((x, -85.15, 17.95), (0.7, 0.3, 0.5), "M_Fit", bevel=0.04)                    # lamp housing on the fascia
+    FDL.box((x, -85.31, 17.95), (0.5, 0.03, 0.3), "M_Light")                              # lens
+    FDL.box((x, -85.25, 18.23), (0.8, 0.45, 0.06), "M_Fit")                               # hood
 fine(FDL.build(parent=ROOT))
 
 spot("Spot_1", 0.0, -100.0, FD_Z)

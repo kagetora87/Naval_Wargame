@@ -15,7 +15,7 @@ def c(r, g, b):
     return tuple(np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4))
 
 
-RUST0, RUST1 = c(128, 70, 34), c(92, 58, 38)
+RUST0, RUST1 = c(104, 74, 54), c(80, 62, 50)        # brown, not orange (critic 1)
 SOOT = c(28, 26, 24)
 
 
@@ -41,10 +41,10 @@ def paint(meshes, ao, ao_size, path, size=None):
     g.band(outer & (z > BOOT + 0.5), BOOT + 0.5, BOOT + 1.6, 0.08, c(205, 208, 206), seed=24, noise=0.8)   # salt
     g.patches(dry & (z > 4.0), 0.1, c(160, 166, 170), scale=6.0, cover=0.35, seed=21)    # touch-up paint patches
     g.edge_streaks(dry, density=0.06, length=(1.5, 5.0), strength=0.25, width=0.25, seed=35, c0=c(100, 104, 104), c1=c(120, 124, 124))
-    g.edge_streaks(dry, density=0.04, length=(1.0, 4.0), strength=0.9, width=0.12, seed=31, c0=RUST0, c1=RUST1)
+    g.edge_streaks(dry, density=0.008, length=(2.0, 5.0), strength=0.45, width=0.3, seed=31, c0=RUST0, c1=RUST1)
     g.edge_streaks(blocks | funnels | posts, density=0.25, length=(0.5, 2.5), strength=0.35, width=0.14, seed=34,
                    c0=c(98, 100, 98), c1=c(126, 128, 128))
-    g.edge_streaks(blocks | posts, density=0.12, length=(0.3, 1.5), strength=0.6, width=0.07, seed=32, c0=RUST0, c1=RUST1)
+    g.edge_streaks(blocks | posts, density=0.04, length=(0.5, 2.0), strength=0.4, width=0.12, seed=32, c0=RUST0, c1=RUST1)
     # point runs: scuppers / discharges along the side (about 12 a side, Z +2..+7), hawse pipes, anchor pockets, stern openings
     rng = np.random.default_rng(5)
     pts = []
@@ -53,10 +53,10 @@ def paint(meshes, ao, ao_size, path, size=None):
             zz = float(rng.uniform(2.5, 7.0))
             pts.append((s * hb_de(y), y, zz))
         pts += [(s * hb_de(100.0) * 0.82, 100.0, 7.4), (s * hb_de(102.0) * 0.6, 102.0, 13.8)]
-        pts += [(s * hb_de(y), y, 8.9) for y in (-111.0, -106.5, -102.0, -97.5, -93.0)]
-    g.point_streaks(pts, dry, length=3.2, width=0.3, strength=1.1, seed=41, c0=RUST0, c1=RUST1)
+        pts += [(s * hb_de(y), y, 8.9) for y in (-109.8, -105.6, -101.4, -97.2, -93.0)]
+    g.point_streaks(pts, dry, length=3.2, width=0.45, strength=0.8, seed=41, c0=RUST0, c1=RUST1)
     g.radial([p for p in pts if abs(p[1] - 100.0) < 0.1], 0.3, 2.0, dry, 0.6, RUST1, seed=43)
-    g.chips(dry | blocks | posts, top_band=0.08, strength=0.6, rgb=c(110, 70, 46), cover=0.08, seed=51)
+    g.chips(dry | blocks | posts, top_band=0.08, strength=0.4, rgb=c(100, 74, 56), cover=0.04, seed=51)
     g.crevice_dirt(blocks | posts, strength=0.3, rgb=c(80, 78, 72), ao_lo=0.4, ao_hi=0.75, seed=53)
     g.crevice_dirt(decks, strength=0.7, rgb=c(45, 40, 34), ao_lo=0.5, ao_hi=0.97, seed=61)
     g.patches(decks, 0.3, c(60, 56, 50), scale=2.0, cover=0.3, seed=62)

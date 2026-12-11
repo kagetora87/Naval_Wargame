@@ -30,20 +30,21 @@ for o in bpy.data.objects:
     m = re.match(r"(.+)_(Slide|Cover)_\d+$", o.name)
     if m:
         groups.setdefault(m.group(1), []).append(o)
-base_mw = {o.name: o.matrix_world.copy() for g in groups.values() for o in g}
+base_mb = {o.name: o.matrix_basis.copy() for g in groups.values() for o in g}
 
 
 def pose(group, v):
+    """Local (parent-space) poses, as ModelRig does them, so nested rigs (a slide on a cover, a plumb cover on the slide)
+    follow their parents; win0/win1 window each part inside the group's 0-1."""
     for e in groups[group]:
-        e.matrix_world = base_mw[e.name]
+        mb = base_mb[e.name]
+        w0, w1 = e.get("win0", 0.0), e.get("win1", 1.0)
+        k = min(1.0, max(0.0, (v - w0) / max(1e-3, w1 - w0)))
         if "lift_m" in e:
-            w0, w1 = e.get("win0", 0.0), e.get("win1", 1.0)
-            k = min(1.0, max(0.0, (v - w0) / max(1e-3, w1 - w0)))
-            up = base_mw[e.name].to_3x3() @ Vector((0, 0, 1))
-            e.matrix_world = Matrix.Translation(up.normalized() * e["lift_m"] * k) @ base_mw[e.name]
+            up = mb.to_3x3() @ Vector((0, 0, 1))
+            e.matrix_basis = Matrix.Translation(up.normalized() * e["lift_m"] * k) @ mb
         elif "open_deg" in e:
-            R = Matrix.Rotation(math.radians(e["open_deg"] * v), 4, 'X')
-            e.matrix_world = base_mw[e.name] @ R
+            e.matrix_basis = mb @ Matrix.Rotation(math.radians(e["open_deg"] * k), 4, 'X')
     bpy.context.view_layer.update()
 
 
@@ -64,7 +65,7 @@ for g, es in sorted(groups.items()):
                     out.add(f"{m.name} x {n}")
         return out
     pose(g, 0.0); base = hits()
-    for v in (0.25, 0.5, 0.75, 1.0):
+    for v in (0.15, 0.3, 0.45, 0.55, 0.7, 0.85, 1.0):
         pose(g, v)
         for h in hits() - base:
             problems.setdefault(h, []).append(v)

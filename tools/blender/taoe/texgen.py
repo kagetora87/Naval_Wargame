@@ -216,7 +216,7 @@ _s.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # ------------------------------------------------------------------ colours (spec 9). Haze grey kept under the in-game clip
 # (~165 sRGB sunlit greys clip to white; DDG lesson): the spec's #9AA1A6 is used as the sunlit look target.
 HAZE = (138, 144, 148)
-DECK = (88, 91, 93)
+DECK = (70, 68, 64)                  # dark warm non-skid: decks must separate from the haze grey from above (critic 1)
 FDECK = (66, 69, 71)
 
 paint_set("paint", HAZE)
@@ -224,7 +224,7 @@ paint_set("soffit", (112, 116, 118), N=512, seams=False)
 paint_set("paintfit", (138, 144, 148), N=512, tile=2.4, seams=False)
 paint_set("radome", (228, 228, 222), N=512, tile=4.0, seams=False, rough0=0.45)
 paint_set("rooflight", (186, 190, 190), N=512, tile=4.8, seams=False, rough0=0.6)
-paint_set("hangarint", (200, 202, 196), N=512, tile=4.8, seams=True, rough0=0.7)
+paint_set("hangarint", (142, 146, 147), N=512, tile=4.8, seams=True, rough0=0.8)
 
 # hull shell: strakes 2.4 m, butts 9.6 m, frame dishing; scupper/discharge ports and draught marks come from the
 # weathering atlas (positions) - the paint itself tiles (box mode, tile 9.6 m)
@@ -264,7 +264,7 @@ alb = alb * (1 - wear[..., None] * 0.3) + wear[..., None] * 0.3 * srgb((120, 122
 tie = np.clip(1 - np.hypot(((xx + 1.2) % 2.4) - 1.2, ((yy + 1.2) % 2.4) - 1.2) / 0.06, 0, 1)
 h += tie * 1.5; alb *= (1 - tie * 0.25)[..., None]
 save("deck_albedo", alb); save("deck_normal", normal_from_height(h, 3.0), srgb=False); save("deck_orm", orm(rough), srgb=False)
-alb, h, rough, _, _ = nonskid(N, N, ppu, base=(96, 99, 101))
+alb, h, rough, _, _ = nonskid(N, N, ppu, base=(78, 77, 74))
 save("decktop_albedo", alb); save("decktop_normal", normal_from_height(h, 3.0), srgb=False); save("decktop_orm", orm(rough), srgb=False)
 
 # ------------------------------------------------------------------ flight deck (spec 6): own map over X -16..16, Y -115..-85

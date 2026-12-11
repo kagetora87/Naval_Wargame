@@ -3,6 +3,7 @@
 # houses, two banded funnel casings with uptakes, hangar block (2 bays, real interior, roll-up doors as sequenced
 # slide panels into drum housings), wing decks on posts, helo control station.
 import math
+import numpy as np
 import bpy
 from mathutils import Vector
 from tolib import (Part, hb_de, ROOTNAME, round_rect, empty, FD_Z, UN_Z, BR_Z, fine, plate, sq, deck_z, fcsle_z)
@@ -163,8 +164,20 @@ HI.build(parent=ROOT, recalc=False)
 for nm, x0, x1 in BAYS:                                                # light strips in the overhead
     LT = Part("Hangar_Lights_" + nm)
     for xx in (x0 + 1.5, x1 - 1.5):
-        LT.box((xx, -75.5, HZ1 - 0.555), (0.25, 14.0, 0.08), "M_Light")
+        LT.box((xx, -75.5, HZ1 - 0.95), (0.25, 14.0, 0.06), "M_Light")
+        LT.box((xx, -75.5, HZ1 - 0.87), (0.4, 14.2, 0.16), "M_Fit")             # fitting body under the frames
     fine(LT.build(parent=ROOT))
+HF = Part("Hangar_Frames")                                             # web frames on the walls and deck beams overhead
+for _, x0, x1 in BAYS:
+    xa, xb = (0.16, 9.69) if x0 > 0 else (-9.69, -0.16)
+    for y in np.arange(-82.4, -67.0, 2.4):
+        for x in (xa + 0.12, xb - 0.12):
+            HF.box((x, y, (HZ0 + HZ1 - 0.51) / 2), (0.24, 0.2, HZ1 - 0.51 - HZ0 - 0.04), "M_HangarInt")
+        HF.box(((xa + xb) / 2, y, HZ1 - 0.51 - 0.15), (xb - xa - 0.02, 0.2, 0.3), "M_HangarInt")
+    for y in (-81.2, -71.6):                                            # tool lockers along the inboard wall
+        xl = xa + 0.5 if x0 > 0 else xb - 0.5
+        HF.box((xl, y, HZ0 + 0.95), (0.7, 1.6, 1.9), "M_Fit", bevel=0.04)
+HF.build(parent=ROOT)
 
 # roll-up doors: each bay's curtain is 11 horizontal panels; panel k slides up (lift_m) into a drum housing above the
 # opening inside the hangar; win1 = its travel / the bottom panel's travel, so all panels move together (Renhai rig)
@@ -209,4 +222,52 @@ for x in (-3.0, -2.0, -1.0):
     plate(GL, (x, -84.5, 19.9), (0, -1, 0), sq(0.8, 1.0), 0.03, "M_Glass")
 for s in (-1, 1):
     plate(GL, (-2.0 + s * 1.5, -83.2, 19.9), (s, 0, 0), sq(1.6, 1.0), 0.03, "M_Glass")
+# ------------------------------------------------------------------ wall detail (critic 1): watertight doors, vent grilles,
+# ladders on the house sides that were bare boxes
+WDT = Part("Wall_Details")
+
+
+def door(c, n):
+    n = Vector(n)
+    plate(WDT, c, n, round_rect(-0.52, 0.52, -1.08, 1.08, 0.18, 3), 0.03, "M_Fit")          # frame / coaming
+    plate(WDT, Vector(c) + n * 0.03, n, round_rect(-0.4, 0.4, -0.95, 0.95, 0.15, 3), 0.04, "M_Fit")   # leaf
+    t = Vector((0, 0, 1)).cross(n).normalized()
+    for dz in (-0.6, 0.0, 0.6):                                                               # dogs
+        WDT.box(Vector(c) + n * 0.1 + t * 0.32 + Vector((0, 0, dz)), (0.08, 0.08, 0.08), "M_Metal")
+
+
+def vent(c, n, w=0.9, h=0.6):
+    plate(WDT, c, n, sq(w + 0.12, h + 0.12), 0.03, "M_Fit")
+    plate(WDT, Vector(c) + Vector(n) * 0.03, Vector(n), sq(w, h), 0.02, "M_Louvre")
+
+
+def ladder(x, y, z0, z1, n):
+    n = Vector(n); t = Vector((0, 0, 1)).cross(n).normalized()
+    b = Vector((x, y, 0)) + n * 0.2
+    for d in (-0.22, 0.22):
+        WDT.cyl(b + t * d + Vector((0, 0, z0)), b + t * d + Vector((0, 0, z1 + 1.0)), 0.03, "M_Fit", seg=6)
+        for z in (z0 + 0.6, z1 - 0.4):
+            WDT.cyl(b + t * d + Vector((0, 0, z)), b + t * d - n * 0.2 + Vector((0, 0, z)), 0.025, "M_Fit", seg=4)
+    for z in np.arange(z0 + 0.3, z1, 0.3):
+        WDT.cyl(b - t * 0.22 + Vector((0, 0, z)), b + t * 0.22 + Vector((0, 0, z)), 0.018, "M_Fit", seg=4)
+
+
+for s_ in (-1, 1):
+    nx = (s_, 0, 0)
+    for y in (-24.0, -31.0, -47.0, -58.0):                                    # aft house sides, main deck level
+        door((s_ * 11.0, y, UN_Z + 1.1), nx)
+    for y in (-27.0, -44.0, -52.0, -61.0):
+        vent((s_ * 11.0, y, 16.5), nx)
+    ladder(s_ * 11.0, -64.6, 15.0, 20.0, nx)
+    for y in (41.0, 20.0, 3.0, -12.0):                                        # spine sides above the shoulders
+        door((s_ * 4.5, y, 13.0 + 1.1), nx)
+    for y in (35.0, 7.0, -3.0):
+        vent((s_ * 4.5, y, 16.2), nx, 1.2, 0.5)
+    for y in (40.0, 21.0, 4.0, -2.0):                                         # shoulder sides on the UNREP deck
+        door((s_ * 9.5, y, UN_Z + 1.1), nx)
+    ladder(s_ * 9.5, 36.0, UN_Z, 13.0, nx)
+    door((s_ * 8.3, -20.0, 13.0 + 1.1), (0, 1, 0))                            # aft house forward face, on the shoulder roof
+    vent((s_ * 9.6, -20.0, 17.6), (0, 1, 0), 1.0, 0.7)
+WDT.build(parent=ROOT)
+
 GL.build(parent=ROOT)

@@ -10,6 +10,7 @@
   {
    "name": "a_ref1_bow_high",
    "set": "ref",
+   "fov": 20,
    "bearing": 352,
    "distance": 260,
    "pitch": -24,
@@ -23,6 +24,7 @@
   {
    "name": "b_ref2_port_bow",
    "set": "ref",
+   "fov": 20,
    "bearing": 300,
    "distance": 330,
    "pitch": -12,
@@ -36,6 +38,7 @@
   {
    "name": "c_ref6_stbd_quarter",
    "set": "ref",
+   "fov": 20,
    "bearing": 118,
    "distance": 330,
    "pitch": -14,
@@ -49,6 +52,7 @@
   {
    "name": "d_ref7_stbd_bow",
    "set": "ref",
+   "fov": 20,
    "bearing": 40,
    "distance": 300,
    "pitch": -24,
@@ -62,6 +66,7 @@
   {
    "name": "e_ref12_port_quarter_high",
    "set": "ref",
+   "fov": 20,
    "bearing": 215,
    "distance": 300,
    "pitch": -30,

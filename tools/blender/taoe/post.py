@@ -44,8 +44,8 @@ def stadium(c, n, w, h, depth):
 hull = bpy.data.objects["Hull"]
 cuts = []
 for s in (-1, 1):
-    for y in (-111.0, -106.5, -102.0, -97.5, -93.0):
-        cuts.append(stadium(Vector((s * hb_de(y), y, 9.65)), Vector((s, 0, 0)), 3.6, 1.5, 1.2))
+    for y in (-109.8, -105.6, -101.4, -97.2, -93.0):
+        cuts.append(stadium(Vector((s * hb_de(y), y, 9.65)), Vector((s, 0, 0)), 3.4, 1.5, 1.2))
 for x in (-9.4, -3.6, 3.6, 9.4):
     cuts.append(stadium(Vector((x, transom_y(9.65), 9.65)), Vector((0, -1, 0)), 4.0, 1.5, 1.2))
 bpy.ops.object.select_all(action='DESELECT')
@@ -56,6 +56,7 @@ bpy.context.view_layer.objects.active = cuts[0]
 bpy.ops.object.join()
 cutter = bpy.context.view_layer.objects.active
 mod = hull.modifiers.new("cut", 'BOOLEAN'); mod.operation = 'DIFFERENCE'; mod.object = cutter; mod.solver = 'EXACT'
+mod.material_mode = 'TRANSFER'                      # pocket faces keep the cutter's dark M_Interior
 bpy.context.view_layer.objects.active = hull
 bpy.ops.object.modifier_apply(modifier="cut")
 bpy.data.objects.remove(cutter, do_unlink=True)
