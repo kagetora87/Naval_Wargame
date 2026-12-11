@@ -3,9 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dsd5qb1u3oj0q"
+path="res://.godot/imported/militia.gltf-bd884384d5527a37054407a0fd56d26a.scn"
 
 [deps]
 
+source_file="res://assets/ships/militia/militia.gltf"
+dest_files=["res://.godot/imported/militia.gltf-bd884384d5527a37054407a0fd56d26a.scn"]
 
 [params]
 

@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dhnlcl3weri1n"
+path.bptc="res://.godot/imported/soot_albedo.png-b07a666736c495edd0bcd04ce6130a61.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/soot_albedo.png"
+dest_files=["res://.godot/imported/soot_albedo.png-b07a666736c495edd0bcd04ce6130a61.bptc.ctex"]
 
 [params]
 

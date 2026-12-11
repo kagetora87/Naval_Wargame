@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c4dw8d1rt3i22"
+path.bptc="res://.godot/imported/door_normal.png-98e735d66c0e725eb19897f051e23200.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/door_normal.png"
+dest_files=["res://.godot/imported/door_normal.png-98e735d66c0e725eb19897f051e23200.bptc.ctex"]
 
 [params]
 

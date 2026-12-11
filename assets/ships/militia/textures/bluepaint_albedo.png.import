@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dlsxrnk7b61xg"
+path.bptc="res://.godot/imported/bluepaint_albedo.png-9a69998655314e6b2ae8d2dedb5d9303.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/bluepaint_albedo.png"
+dest_files=["res://.godot/imported/bluepaint_albedo.png-9a69998655314e6b2ae8d2dedb5d9303.bptc.ctex"]
 
 [params]
 

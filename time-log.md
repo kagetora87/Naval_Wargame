@@ -374,3 +374,7 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Build the T-AOE logistics ship | Ship review isolation (traffic through the hull), ref poses, PC round tr3 (cache hit) | 20 |
 | 2026-12-10 | Build the T-AOE logistics ship | Critic pass 2 (Fable) + director, fixes (hull side crease at sheer steps, values, pipe runs, roof), workflow write-up | 12 |
 | 2026-12-10 | Build the T-AOE logistics ship | PC round tr4 (blender_build 8.5 min, final review, FPS check), final report page | 22 |
+| 2026-12-11 | Speed up PC capture rounds | Measured the per-round .import churn (stash diffs read on the PC), tools/godot_imports.py (complete .import files, checked 411/411 against Godot's PC output), 315 files completed, .gitattributes, docs | 8 |
+| 2026-12-11 | Speed up PC capture rounds | PC: capture2 worktree, cache seed, build, two timed imports (found 329 never-committed generated files + 11 re-assigned uids) | 8 |
+| 2026-12-11 | Speed up PC capture rounds | Pulled Godot's generated files from capture2, uid check over .uid files too, migration list, commit | 11 |
+| 2026-12-11 | Speed up PC capture rounds | PC re-test after Takeru's OK: exclude list, checkout, two imports + build all left capture2 clean (0 changed, 0 untracked) | 10 |

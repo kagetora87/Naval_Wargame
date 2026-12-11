@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bl3mrt5crn7sq"
+path.bptc="res://.godot/imported/soffit_orm.png-b295260d08cca8f0b093d48a03ebf161.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/soffit_orm.png"
+dest_files=["res://.godot/imported/soffit_orm.png-b295260d08cca8f0b093d48a03ebf161.bptc.ctex"]
 
 [params]
 

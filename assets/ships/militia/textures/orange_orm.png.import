@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c4sspdh5liaak"
+path.bptc="res://.godot/imported/orange_orm.png-d4ffbfa859567d6a776fe6ef44a3da8d.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/orange_orm.png"
+dest_files=["res://.godot/imported/orange_orm.png-d4ffbfa859567d6a776fe6ef44a3da8d.bptc.ctex"]
 
 [params]
 

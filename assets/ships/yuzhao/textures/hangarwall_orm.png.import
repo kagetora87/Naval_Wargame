@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c8shbya6a87uo"
+path.bptc="res://.godot/imported/hangarwall_orm.png-f6bce281b788e4e713c360967284e3e4.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/hangarwall_orm.png"
+dest_files=["res://.godot/imported/hangarwall_orm.png-f6bce281b788e4e713c360967284e3e4.bptc.ctex"]
 
 [params]
 

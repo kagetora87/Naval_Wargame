@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://okmcq2umqnos"
+path.bptc="res://.godot/imported/door_orm.png-5c58db2387714d9b2ad782c1889d2b88.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/door_orm.png"
+dest_files=["res://.godot/imported/door_orm.png-5c58db2387714d9b2ad782c1889d2b88.bptc.ctex"]
 
 [params]
 

@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bgbrd6e5k8c4v"
+path.bptc="res://.godot/imported/hull_normal.png-341c22bddd453ade54739affe42c68c6.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/luyang3/textures/hull_normal.png"
+dest_files=["res://.godot/imported/hull_normal.png-341c22bddd453ade54739affe42c68c6.bptc.ctex"]
 
 [params]
 

@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c51vau6rug0b6"
+path.bptc="res://.godot/imported/slathull_orm.png-bdbf0d6bacc3e4cccb62a00d9eb741ca.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/luyang3/textures/slathull_orm.png"
+dest_files=["res://.godot/imported/slathull_orm.png-bdbf0d6bacc3e4cccb62a00d9eb741ca.bptc.ctex"]
 
 [params]
 

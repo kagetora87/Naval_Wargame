@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://jcle21wrdvvp"
+path.bptc="res://.godot/imported/light_albedo.png-2d0211baad996c6e4496510956b2da56.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/light_albedo.png"
+dest_files=["res://.godot/imported/light_albedo.png-2d0211baad996c6e4496510956b2da56.bptc.ctex"]
 
 [params]
 

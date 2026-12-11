@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bvtkfa7rgrwg"
+path.bptc="res://.godot/imported/chrome_albedo.png-4a1e3a5f44168cba9a5c10d66eb9d846.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/chrome_albedo.png"
+dest_files=["res://.godot/imported/chrome_albedo.png-4a1e3a5f44168cba9a5c10d66eb9d846.bptc.ctex"]
 
 [params]
 

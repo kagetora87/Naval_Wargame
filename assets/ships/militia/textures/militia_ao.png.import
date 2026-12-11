@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://xwe2yfvownaf"
+path.bptc="res://.godot/imported/militia_ao.png-9e7018babbc6784ef74351aec72bb37a.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/militia_ao.png"
+dest_files=["res://.godot/imported/militia_ao.png-9e7018babbc6784ef74351aec72bb37a.bptc.ctex"]
 
 [params]
 

@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cp2tiykgx3xco"
+path.bptc="res://.godot/imported/canvas_orm.png-fdb85d8fe64f623c5881d09f4cdf84d7.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/canvas_orm.png"
+dest_files=["res://.godot/imported/canvas_orm.png-fdb85d8fe64f623c5881d09f4cdf84d7.bptc.ctex"]
 
 [params]
 

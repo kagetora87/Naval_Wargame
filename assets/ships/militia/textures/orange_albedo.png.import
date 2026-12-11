@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d1gibgk0sotqu"
+path.bptc="res://.godot/imported/orange_albedo.png-dd312be57e37424e619f77dc19abf582.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/orange_albedo.png"
+dest_files=["res://.godot/imported/orange_albedo.png-dd312be57e37424e619f77dc19abf582.bptc.ctex"]
 
 [params]
 

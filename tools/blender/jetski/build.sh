@@ -1,6 +1,7 @@
 #!/bin/sh
 # Jet ski asset build: geometry + textures + AO + far LOD -> glTF, then install into assets/ships/jetski with
-# path-less BC7 .import files for new textures (existing .import files are kept).
+# complete BC7 .import files for new textures (existing .import files are kept; tools/godot_imports.py
+# fills in a fresh uid, path and dest so a Godot import never rewrites them).
 # BLENDER overrides the Blender binary; in the cloud: BLENDER="python3 ../bpy_cli.py" ./build.sh
 set -e
 B="${BLENDER:-/d/Blender/blender.exe}"
@@ -20,4 +21,5 @@ done
 if [ ! -f "$A/jetski.gltf.import" ]; then
   grep -vE '^(uid|path|source_file|dest_files)=' ../../../assets/ships/shucha/shucha.gltf.import > "$A/jetski.gltf.import"
 fi
+python3 ../../godot_imports.py fix "$A"
 echo "installed to assets/ships/jetski"

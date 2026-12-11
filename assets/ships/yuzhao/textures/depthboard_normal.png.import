@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dbhnfekti5fce"
+path.bptc="res://.godot/imported/depthboard_normal.png-4089502353cf003926fdae2675d4f0e8.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/depthboard_normal.png"
+dest_files=["res://.godot/imported/depthboard_normal.png-4089502353cf003926fdae2675d4f0e8.bptc.ctex"]
 
 [params]
 

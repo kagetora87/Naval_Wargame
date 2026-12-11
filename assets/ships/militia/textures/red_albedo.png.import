@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dutxejk5ofs82"
+path.bptc="res://.godot/imported/red_albedo.png-670e1845aa604f958fd006225a81a38c.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/red_albedo.png"
+dest_files=["res://.godot/imported/red_albedo.png-670e1845aa604f958fd006225a81a38c.bptc.ctex"]
 
 [params]
 

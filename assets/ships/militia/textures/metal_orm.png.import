@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://depe3p6suy00f"
+path.bptc="res://.godot/imported/metal_orm.png-b103b7b736b314867deb5571b998fed1.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/metal_orm.png"
+dest_files=["res://.godot/imported/metal_orm.png-b103b7b736b314867deb5571b998fed1.bptc.ctex"]
 
 [params]
 

@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://pnyyke1twt51"
+path.bptc="res://.godot/imported/chain_orm.png-5132acccfb66f33e907d1f9d473dd458.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/chain_orm.png"
+dest_files=["res://.godot/imported/chain_orm.png-5132acccfb66f33e907d1f9d473dd458.bptc.ctex"]
 
 [params]
 

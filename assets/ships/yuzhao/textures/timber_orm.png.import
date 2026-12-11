@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bks340e35o183"
+path.bptc="res://.godot/imported/timber_orm.png-b98cab8d22de3be291b5689ff6bb313a.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/timber_orm.png"
+dest_files=["res://.godot/imported/timber_orm.png-b98cab8d22de3be291b5689ff6bb313a.bptc.ctex"]
 
 [params]
 

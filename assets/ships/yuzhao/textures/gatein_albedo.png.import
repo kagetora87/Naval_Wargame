@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ddakxscvyhgb6"
+path.bptc="res://.godot/imported/gatein_albedo.png-c7883d6cb61774367f4e286b15ea1acd.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/gatein_albedo.png"
+dest_files=["res://.godot/imported/gatein_albedo.png-c7883d6cb61774367f4e286b15ea1acd.bptc.ctex"]
 
 [params]
 

@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dy73f7po2bp2q"
+path.bptc="res://.godot/imported/smoke6_a.png-bed2ca0d9e54889ff21d51d941cd1c4d.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/effects/smoke6_a.png"
+dest_files=["res://.godot/imported/smoke6_a.png-bed2ca0d9e54889ff21d51d941cd1c4d.bptc.ctex"]
 
 [params]
 

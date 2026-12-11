@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bebmthd86b8q5"
+path.bptc="res://.godot/imported/timber_albedo.png-c797fc8a6405fc1001d1e42c5e9667cf.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/timber_albedo.png"
+dest_files=["res://.godot/imported/timber_albedo.png-c797fc8a6405fc1001d1e42c5e9667cf.bptc.ctex"]
 
 [params]
 

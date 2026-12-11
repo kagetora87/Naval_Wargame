@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cl4tq2o876jdl"
+path.bptc="res://.godot/imported/tyre_orm.png-86257455434b6c0859be8f5740d44814.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/tyre_orm.png"
+dest_files=["res://.godot/imported/tyre_orm.png-86257455434b6c0859be8f5740d44814.bptc.ctex"]
 
 [params]
 

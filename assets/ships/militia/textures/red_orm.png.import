@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://5fvxxfq0b8yf"
+path.bptc="res://.godot/imported/red_orm.png-6ef35c76c68afa80a4bbb10de3c33e86.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/red_orm.png"
+dest_files=["res://.godot/imported/red_orm.png-6ef35c76c68afa80a4bbb10de3c33e86.bptc.ctex"]
 
 [params]
 

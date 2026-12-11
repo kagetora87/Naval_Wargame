@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b7ka131mnpi74"
+path.bptc="res://.godot/imported/boom_orm.png-64597e15da864ff3663e76237881481a.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/boom_orm.png"
+dest_files=["res://.godot/imported/boom_orm.png-64597e15da864ff3663e76237881481a.bptc.ctex"]
 
 [params]
 

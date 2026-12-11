@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bxetlxfb1dgty"
+path.bptc="res://.godot/imported/gatein_orm.png-8b05a94eccc594d59b049d753a6a1038.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/gatein_orm.png"
+dest_files=["res://.godot/imported/gatein_orm.png-8b05a94eccc594d59b049d753a6a1038.bptc.ctex"]
 
 [params]
 

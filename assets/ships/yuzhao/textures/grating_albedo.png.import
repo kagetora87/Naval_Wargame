@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bnt46m2tk0rdy"
+path.bptc="res://.godot/imported/grating_albedo.png-55f4b675bdc5993452af08e72b07f12f.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/grating_albedo.png"
+dest_files=["res://.godot/imported/grating_albedo.png-55f4b675bdc5993452af08e72b07f12f.bptc.ctex"]
 
 [params]
 
