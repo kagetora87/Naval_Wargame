@@ -837,8 +837,8 @@ public partial class Ship : Node3D
     {
         if (Ocean == null)
         {
-            _visual.Position = new Vector3(0f, -DamageSettle, 0f);
-            _visual.Rotation = new Vector3(Mathf.DegToRad(DamageTrimDeg), 0f, 0f);
+            _visual.Position = new Vector3(0f, -DamageSettle - (Rig?.BallastSettle ?? 0f), 0f);
+            _visual.Rotation = new Vector3(Mathf.DegToRad(DamageTrimDeg + (Rig?.BallastTrimDeg ?? 0f)), 0f, 0f);
             return;
         }
         Vector3 f = Forward;
@@ -856,7 +856,7 @@ public partial class Ship : Node3D
         _heave = Mathf.Lerp(_heave, heave * 0.8f, k);
         _pitch = Mathf.Lerp(_pitch, Mathf.Atan2(bow - stern, Length * 0.7f) * 0.7f, k);
         _roll = Mathf.Lerp(_roll, Mathf.Atan2(stbd - port, Beam * 0.9f) * 0.35f + Mathf.Sin(Time * 0.55f) * 0.01f, k);
-        _visual.Position = new Vector3(0f, _heave - DamageSettle, 0f);
+        _visual.Position = new Vector3(0f, _heave - DamageSettle - (Rig?.BallastSettle ?? 0f), 0f);
         // Stem tip (local z = -L/2) after pitch: y = heave + (L/2) sin(pitch).
         // The water height comes from an async GPU readback whose two cascades update in steps on
         // different frames, so a frame-to-frame difference spikes. The plunge rate is the least-squares
@@ -869,7 +869,7 @@ public partial class Ship : Node3D
         while (_immHistory.Count > 2 && Time - _immHistory.Peek().t > 0.35f)
             _immHistory.Dequeue();
         StemPlungeSpeed = Slope(_immHistory);
-        _visual.Rotation = new Vector3(_pitch + Mathf.DegToRad(DamageTrimDeg), 0f, _roll);
+        _visual.Rotation = new Vector3(_pitch + Mathf.DegToRad(DamageTrimDeg + (Rig?.BallastTrimDeg ?? 0f)), 0f, _roll);
     }
 
     /// <summary>Spawns 1-2 seeded survivor life rafts onto the ocean near a sunken hull.</summary>

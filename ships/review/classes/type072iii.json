@@ -1,0 +1,192 @@
+{
+ "model": "res://assets/ships/type072iii/type072iii.gltf",
+ "name": "Type 072-III Yuting (Putuo Shan)",
+ "length": 119.5,
+ "beam": 16.4,
+ "draft": 2.8,
+ "class": "type072iii",
+ "shots": [
+  {
+   "name": "a_ref0000_port_beam",
+   "set": "ref",
+   "bearing": 282,
+   "distance": 185,
+   "pitch": -8,
+   "offset": [
+    0,
+    6,
+    0
+   ],
+   "ref": "res://docs/reference/type072iii/turbosquid/0000-1.jpg"
+  },
+  {
+   "name": "b_ref003_stbdbow_low",
+   "set": "ref",
+   "bearing": 38,
+   "distance": 105,
+   "pitch": -8,
+   "offset": [
+    10,
+    6,
+    0
+   ],
+   "ref": "res://docs/reference/type072iii/turbosquid/003.jpg"
+  },
+  {
+   "name": "c_ref008_astern",
+   "set": "ref",
+   "bearing": 195,
+   "distance": 95,
+   "pitch": -10,
+   "offset": [
+    0,
+    7,
+    0
+   ],
+   "ref": "res://docs/reference/type072iii/turbosquid/008.jpg"
+  },
+  {
+   "name": "d_ref010_port_high",
+   "set": "ref",
+   "bearing": 300,
+   "distance": 175,
+   "pitch": -45,
+   "offset": [
+    0,
+    4,
+    0
+   ],
+   "ref": "res://docs/reference/type072iii/turbosquid/010.jpg"
+  },
+  {
+   "name": "e_ref06_overhead_bow",
+   "set": "ref",
+   "bearing": 5,
+   "distance": 190,
+   "pitch": -50,
+   "offset": [
+    0,
+    4,
+    0
+   ],
+   "ref": "res://docs/reference/type072iii/photos/06_overhead_bow_on_deck_layout.jpg"
+  },
+  {
+   "name": "f_ref03_stern_door_open",
+   "set": "ref",
+   "bearing": 190,
+   "distance": 170,
+   "pitch": -40,
+   "offset": [
+    0,
+    4,
+    0
+   ],
+   "ref": "res://docs/reference/type072iii/photos/03_aerial_stern_door_open.jpg",
+   "deploy": {
+    "Stern": 1.0
+   }
+  },
+  {
+   "name": "g_ref10_bow_open",
+   "set": "ref",
+   "bearing": 300,
+   "distance": 170,
+   "pitch": -5,
+   "offset": [
+    0,
+    5,
+    0
+   ],
+   "ref": "res://docs/reference/type072iii/photos/10_947_bow_doors_open_underway.jpg",
+   "deploy": {
+    "Bow": 1.0
+   }
+  },
+  {
+   "name": "h_bow_doors_half",
+   "set": "detail",
+   "bearing": 25,
+   "distance": 60,
+   "pitch": -10,
+   "offset": [
+    45,
+    5,
+    0
+   ],
+   "deploy": {
+    "Bow": 0.35
+   }
+  },
+  {
+   "name": "i_bow_hold_inside",
+   "set": "detail",
+   "bearing": 0,
+   "distance": 45,
+   "pitch": -4,
+   "offset": [
+    30,
+    3,
+    0
+   ],
+   "deploy": {
+    "Bow": 1.0
+   }
+  },
+  {
+   "name": "j_stern_dock_inside",
+   "set": "detail",
+   "bearing": 180,
+   "distance": 40,
+   "pitch": -12,
+   "offset": [
+    -45,
+    2,
+    0
+   ],
+   "deploy": {
+    "Stern": 1.0
+   }
+  },
+  {
+   "name": "k_ballast_flooded",
+   "set": "detail",
+   "bearing": 135,
+   "distance": 110,
+   "pitch": -12,
+   "offset": [
+    -25,
+    3,
+    0
+   ],
+   "deploy": {
+    "Stern": 1.0,
+    "Ballast": 1.0
+   }
+  },
+  {
+   "name": "l_bridge_mast",
+   "set": "detail",
+   "bearing": 40,
+   "distance": 50,
+   "pitch": -12,
+   "offset": [
+    -12,
+    12,
+    0
+   ]
+  },
+  {
+   "name": "m_helideck",
+   "set": "detail",
+   "bearing": 180,
+   "distance": 55,
+   "pitch": -40,
+   "offset": [
+    -40,
+    8,
+    0
+   ]
+  }
+ ]
+}

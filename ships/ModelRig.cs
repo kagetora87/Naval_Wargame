@@ -102,6 +102,19 @@ public partial class ModelRig : Node
     private readonly Dictionary<string, (float cur, float target)> _coverOverrides = new();
     private readonly List<GpuParticles3D> _smoke = new();
     private float _deploy, _deployTarget;
+    /// <summary>Ballast (an empty named "Ballast" with extras settle_m, trim_deg, rate): deploy group "Ballast" 0-1 sinks
+    /// the ship by settle_m and trims it by trim_deg (positive = bow up, as DamageTrimDeg) at 1; Ship adds these to its
+    /// visual pose. Type 072-III: stern-down trim that floods the stern dock.</summary>
+    private float _ballastSettle, _ballastTrim;
+    private bool _hasBallast;
+    public float BallastSettle => _hasBallast ? _ballastSettle * _groups["Ballast"].cur : 0f;
+    public float BallastTrimDeg => _hasBallast ? _ballastTrim * _groups["Ballast"].cur : 0f;
+    /// <summary>Water masks that switch off with a group (extras wet_group = group name, wet_above = 0-1 value above
+    /// which the sea is let in): a dock that floods when the ship ballasts down.</summary>
+    private readonly List<(Node3D node, string group, float above)> _wetMasks = new();
+    /// <summary>Interiors (a node named "Interior_*" with extras show_groups = "Bow,Stern" and show_dist in metres):
+    /// drawn only while one of those groups is open, and only within show_dist of the camera.</summary>
+    private readonly List<(Node3D node, string[] groups, float dist)> _interiors = new();
 
     public override void _Ready()
     {
@@ -113,6 +126,7 @@ public partial class ModelRig : Node
         SetupMaterials(Model);
         foreach (var socket in Mounts_.MountModules.FindSockets(Model)) MatchMountPaint(socket);
         SetupLods(Model);
+        ApplyGroups();
         foreach (Node3D e in FindAll(Model, n => n.Name.ToString().StartsWith("Exhaust_")))
             AddSmoke(e);
         GD.Print($"ModelRig: {Mounts.Count} mounts, {_spinners.Count} spinners, {_doors.Count} doors, {_covers.Count} covers, {_slides.Count} sliding doors, {_rolls.Count} roller doors, {_smoke.Count} smoke emitters");
@@ -168,7 +182,19 @@ public partial class ModelRig : Node
                     c3.SetMeta("half_up", Extra(c3, "half_up", 1f));
                     c3.SetMeta("half_fwd", Extra(c3, "half_fwd", 1f));
                     Water.Ocean.DryVolumes.Add(c3);
+                    string wg = ExtraStr(c3, "wet_group");
+                    if (wg != "") _wetMasks.Add((c3, wg, Extra(c3, "wet_above", 0.5f)));
                 }   // hinge on the outboard edge, open up and out
+                else if (nm == "Ballast")
+                {
+                    _hasBallast = true;
+                    _ballastSettle = Extra(c3, "settle_m", 0f);
+                    _ballastTrim = Extra(c3, "trim_deg", 0f);
+                    _groups.TryAdd("Ballast", (0f, 0f));
+                    if (HasExtra(c3, "rate")) _groupRates["Ballast"] = Extra(c3, "rate", 0.02f);
+                }
+                else if (nm.StartsWith("Interior_") && !(c3 is MeshInstance3D) && HasExtra(c3, "show_groups"))
+                    _interiors.Add((c3, ExtraStr(c3, "show_groups").Split(','), Extra(c3, "show_dist", 250f)));
             }
             if (c is Node3D r3 && HasExtra(r3, "rate") && (nm.Contains("_Cover_") || nm.Contains("_Slide_") || nm.EndsWith("_Roll")))
             {
@@ -185,6 +211,14 @@ public partial class ModelRig : Node
         if (n.HasMeta("extras") && n.GetMeta("extras").AsGodotDictionary() is { } d && d.ContainsKey(key))
             return (float)d[key].AsDouble();
         return fallback;
+    }
+
+    /// <summary>A string from the node's glTF extras, or "".</summary>
+    private static string ExtraStr(Node n, string key)
+    {
+        if (n.HasMeta("extras") && n.GetMeta("extras").AsGodotDictionary() is { } d && d.ContainsKey(key))
+            return d[key].AsString();
+        return "";
     }
 
     private static (Node3D, Vector3, string, Vector3, float, float) SlideOf(Node3D n, string group)
@@ -364,6 +398,16 @@ public partial class ModelRig : Node
             n.Position = rest + travel * Mathf.Clamp((_groups[g].cur - w0) / (w1 - w0), 0f, 1f);
         foreach (var (n, g) in _rolls)
             n.Scale = new Vector3(1f, Mathf.Max(0.04f, 1f - _groups[g].cur), 1f);
+        foreach (var (n, g, above) in _wetMasks)
+            n.Visible = !(_groups.TryGetValue(g, out var gv) && gv.cur > above);   // hidden masks are skipped by the ocean
+        foreach (var (n, gs, _) in _interiors)
+        {
+            bool open = false;
+            foreach (var g in gs)
+                foreach (var kv in _groups)
+                    if (kv.Key.StartsWith(g) && kv.Value.cur > 0.001f) open = true;
+            n.Visible = open;
+        }
     }
 
     /// <summary>Opens (1) or closes (0) the Hellfire VLS hatch doors.</summary>
@@ -611,6 +655,17 @@ public partial class ModelRig : Node
                 mi.VisibilityRangeBegin = FarDistance;
                 mi.VisibilityRangeBeginMargin = 60f;
                 mi.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
+                continue;
+            }
+            if (nm.StartsWith("Interior_"))
+            {
+                float dist = 250f;
+                for (Node p = mi.GetParent(); p != null && p != root; p = p.GetParent())
+                    foreach (var it in _interiors) if (it.node == p) dist = it.dist;
+                mi.VisibilityRangeEnd = dist;
+                mi.VisibilityRangeEndMargin = 20f;
+                mi.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
+                mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 continue;
             }
             bool fine = System.Array.Exists(Fine, f => nm.StartsWith(f));

@@ -59,6 +59,15 @@
     { "Id": "plan-793", "ClassId": "type815", "Navy": "plan", "Prefix": "", "Name": "Tianwangxing", "LocalName": "天王星", "Designation": "AGI", "HullNumber": "793" },
     { "Id": "plan-792", "ClassId": "type815", "Navy": "plan", "Prefix": "", "Name": "Haiwangxing", "LocalName": "海王星", "Designation": "AGI", "HullNumber": "792" },
     { "Id": "plan-794", "ClassId": "type815", "Navy": "plan", "Prefix": "", "Name": "Tianlangxing", "LocalName": "天狼星", "Designation": "AGI", "HullNumber": "794" },
-    { "Id": "plan-795", "ClassId": "type815", "Navy": "plan", "Prefix": "", "Name": "Tianshuxing", "LocalName": "天枢星", "Designation": "AGI", "HullNumber": "795" }
+    { "Id": "plan-795", "ClassId": "type815", "Navy": "plan", "Prefix": "", "Name": "Tianshuxing", "LocalName": "天枢星", "Designation": "AGI", "HullNumber": "795" },
+    { "Id": "plan-939", "ClassId": "type072iii", "Navy": "plan", "Prefix": "", "Name": "Putuo Shan", "LocalName": "普陀山", "Designation": "LST", "HullNumber": "939" },
+    { "Id": "plan-940", "ClassId": "type072iii", "Navy": "plan", "Prefix": "", "Name": "Tiantai Shan", "LocalName": "天台山", "Designation": "LST", "HullNumber": "940" },
+    { "Id": "plan-991", "ClassId": "type072iii", "Navy": "plan", "Prefix": "", "Name": "Emei Shan", "LocalName": "峨眉山", "Designation": "LST", "HullNumber": "991" },
+    { "Id": "plan-934", "ClassId": "type072iii", "Navy": "plan", "Prefix": "", "Name": "Danxia Shan", "LocalName": "丹霞山", "Designation": "LST", "HullNumber": "934" },
+    { "Id": "plan-935", "ClassId": "type072iii", "Navy": "plan", "Prefix": "", "Name": "Xuefeng Shan", "LocalName": "雪峰山", "Designation": "LST", "HullNumber": "935" },
+    { "Id": "plan-937", "ClassId": "type072iii", "Navy": "plan", "Prefix": "", "Name": "Qingcheng Shan", "LocalName": "青城山", "Designation": "LST", "HullNumber": "937" },
+    { "Id": "plan-908", "ClassId": "type072iii", "Navy": "plan", "Prefix": "", "Name": "Yandang Shan", "LocalName": "雁荡山", "Designation": "LST", "HullNumber": "908" },
+    { "Id": "plan-909", "ClassId": "type072iii", "Navy": "plan", "Prefix": "", "Name": "Jiuhua Shan", "LocalName": "九华山", "Designation": "LST", "HullNumber": "909" },
+    { "Id": "plan-910", "ClassId": "type072iii", "Navy": "plan", "Prefix": "", "Name": "Huanggang Shan", "LocalName": "黄岗山", "Designation": "LST", "HullNumber": "910" }
   ]
 }

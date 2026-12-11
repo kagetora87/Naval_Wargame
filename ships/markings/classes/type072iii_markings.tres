@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="ClassMarkingLayout" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/markings/ClassMarkingLayout.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Hull markings · Type 072-III Yuting"
+TargetMeshes = PackedStringArray("Hull")
+FadeDistance = 1400.0
+PixelsPerMetre = 90.0
+ProjectionDepth = 0.5
+BowEnabled = true
+BowKind = 0
+BowStation = 40.0
+BowHeight = 4.4
+BowCharHeight = 2.2
+BowMaxWidth = 5.0
+BowScheme = 0
+QuarterEnabled = false
+QuarterKind = 0
+QuarterStation = -50.0
+QuarterHeight = 5.0
+QuarterCharHeight = 0.9
+QuarterMaxWidth = 2.2
+QuarterScheme = 2
+TransomEnabled = false
+TransomKind = 1
+TransomHeight = 3.0
+TransomLateral = 0.0
+TransomCharHeight = 0.55
+TransomMaxWidth = 5.0
+TransomScheme = 3
+DeckEnabled = false
+DeckKind = 0
+DeckStation = -56.5
+DeckLateral = 0.0
+DeckCharHeight = 1.8
+DeckMaxWidth = 3.5
+DeckScheme = 0
