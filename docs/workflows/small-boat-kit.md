@@ -46,3 +46,15 @@ collar, outboards, conforming markings) are in the boat's own folder. First used
   goes flat.
 - Outboard tilt as a cover with a negative `open_deg` keeps every parent unrotated, so the kit's parenting helpers
   and the sweep check work unchanged; steering inside the tilt is the real hierarchy (swivel tilts with the engine).
+- Review class: add `"planing": "res://ships/planing/<boat>_planing.tres"` so `game_ship_review` spawns a
+  `PlaningCraft`; a plain `Ship`'s damped big-hull heave leaves a small boat hanging over troughs and flooded on
+  crests. Close shots follow the hull's heave (origin Y = model Y), so they frame a small boat in a big swell.
+- An open cockpit sits only 0.1-0.2 m above the waterline: give it `WaterMask_*` boxes from just under the deck
+  to the tube top (inside the liner). Lower boxes let the swell show in the cockpit.
+- Check every text decal face-on in a textured glTF render (all faces, both engines): "800" is mirror-symmetric
+  and hides a wrong u direction; "250" does not.
+- Measured, not guessed: a stopped boat launched ~2.6 m after `ShipReview.Isolate` teleported it (stale water
+  history read as a fast-rising surface); `PlaningCraft` now resets on a jump. Cyan under the water and white
+  flecks at the waterline come from the ocean shader on every hull, not from the boat.
+- If Takeru is away from the PC, folder-access prompts can't be approved from the phone; with his OK the RC
+  session can commit the GPU build and report shots to the boat branch (`docs/reports/<boat>/` with `.gdignore`).
