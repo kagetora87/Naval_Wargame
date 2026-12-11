@@ -368,7 +368,7 @@ save("hose_albedo", np.ones((N, N, 3)) * srgb((20, 20, 21)) * (0.85 + 0.25 * rib
 save("hose_normal", normal_from_height(rib, 2.0), srgb=False); save("hose_orm", orm(0.72 + rib * 0.06), srgb=False)
 mesh_ = np.maximum(line_mask(xx, 0.25, 4.0, ppu), line_mask(yy, 0.25, 4.0, ppu))
 box_ = (fbm((N, N), (3, 3), 3) > 0.5).astype(float)
-a = (srgb((150, 126, 90)) * box_[..., None] + srgb((124, 116, 100)) * (1 - box_[..., None]))   # plain stores, not camo (tr2) * (0.85 + 0.25 * fbm((N, N), (8, 8), 3))[..., None]
+a = (srgb((150, 126, 90)) * box_[..., None] + srgb((124, 116, 100)) * (1 - box_[..., None])) * (0.85 + 0.25 * fbm((N, N), (8, 8), 3))[..., None]   # plain stores, not camo (tr2)
 a = a * (1 - mesh_[..., None]) + mesh_[..., None] * srgb((40, 40, 36))
 save("cargo_albedo", a); save("cargo_normal", normal_from_height(mesh_ * 0.8 + box_ * 0.4, 2.0), srgb=False); save("cargo_orm", orm(np.full((N, N), 0.85)), srgb=False)
 grain = fbm((N, N), (2, 40), 4)
