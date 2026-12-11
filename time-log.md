@@ -384,3 +384,10 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-11 | Add automatic pre-merge checks | premerge_check.py (in-memory merge, build of merged tree, refs/.import/.uid, imports) + gltf_checks.py (BC7, AO, far LOD, tris, coplanar, gaps, wet), budgets | 15 |
 | 2026-12-11 | Add automatic pre-merge checks | Tests: 46345ae replay, synthetic 7-fault branch, T-AOE replay, baseline of 164 models on main (3 runs, coplanar/GLB fixes) | 13 |
 | 2026-12-11 | Add automatic pre-merge checks | Workflow doc, README + ship workflow lines, time log | 5 |
+| 2026-12-10 | Build the shared ship kit | Survey of 10 ship build folders + workflow docs (identical helpers, finish.py diff) | 6 |
+| 2026-12-10 | Build the shared ship kit | Kit code: geo, hullform, fittings, post, finish from shipcfg, materials resolver, texlib, weathering preset, run_all, build/install, checks | 14 |
+| 2026-12-10 | Build the shared ship kit | T-AOE port + cloud A/B builds (old vs kit, 8.5 min each in parallel with coding): byte-identical | 6 |
+| 2026-12-10 | Build the shared ship kit | Texture library/decal slots, pinning + records for every ship (69 Nano Banana maps), install line in all build.sh | 5 |
+| 2026-12-10 | Build the shared ship kit | new_ship.py scaffold, cloud dry run (1 min build, gltf/sweep/geom checks, library + pin tests), docs | 8 |
+| 2026-12-10 | Build the shared ship kit | PC round kit1 on capture2 (build, import 9, taoe GPU bake 16.5, ffgx 2.5, reviews 5) | 35 |
+| 2026-12-10 | Build the shared ship kit | Fix from kit1 (baked AO/grime out of the record), test ship removed, pre-merge check, report | 8 |
