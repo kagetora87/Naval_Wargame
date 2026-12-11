@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://clggqql58j0vn"
+path.bptc="res://.godot/imported/transom_orm.png-f3245c0c9b4b403a4be2ad05c9da8032.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/transom_orm.png"
+dest_files=["res://.godot/imported/transom_orm.png-f3245c0c9b4b403a4be2ad05c9da8032.bptc.ctex"]
 
 [params]
 

@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ccgskxhg8tnug"
+path.bptc="res://.godot/imported/lampgreen_orm.png-698437af49e870d164f4e744fc90bba6.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/lampgreen_orm.png"
+dest_files=["res://.godot/imported/lampgreen_orm.png-698437af49e870d164f4e744fc90bba6.bptc.ctex"]
 
 [params]
 

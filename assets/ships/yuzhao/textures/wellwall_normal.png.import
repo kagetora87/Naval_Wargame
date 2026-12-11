@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dh2v163c5ghwo"
+path.bptc="res://.godot/imported/wellwall_normal.png-a889e144410d4dbc96235a95e24712c9.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/wellwall_normal.png"
+dest_files=["res://.godot/imported/wellwall_normal.png-a889e144410d4dbc96235a95e24712c9.bptc.ctex"]
 
 [params]
 

@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://w23jrwioshvw"
+path.bptc="res://.godot/imported/antifoul_albedo.png-0438e385ee687647196ac2ef4aed4628.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/antifoul_albedo.png"
+dest_files=["res://.godot/imported/antifoul_albedo.png-0438e385ee687647196ac2ef4aed4628.bptc.ctex"]
 
 [params]
 

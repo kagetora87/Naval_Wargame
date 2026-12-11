@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b5e634jk6bwno"
+path.bptc="res://.godot/imported/grey_albedo.png-5d49a09ebe5482fdb5299b2f9da2b6be.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/grey_albedo.png"
+dest_files=["res://.godot/imported/grey_albedo.png-5d49a09ebe5482fdb5299b2f9da2b6be.bptc.ctex"]
 
 [params]
 

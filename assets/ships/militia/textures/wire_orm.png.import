@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dfv7sobc8vuf3"
+path.bptc="res://.godot/imported/wire_orm.png-91cf6f6a67386427b5877ddb584a5279.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/wire_orm.png"
+dest_files=["res://.godot/imported/wire_orm.png-91cf6f6a67386427b5877ddb584a5279.bptc.ctex"]
 
 [params]
 

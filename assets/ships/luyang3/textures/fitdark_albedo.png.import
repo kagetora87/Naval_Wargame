@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dyl4tr0n07xsf"
+path.bptc="res://.godot/imported/fitdark_albedo.png-94115a1a32623d16cb224b300cdf4192.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/luyang3/textures/fitdark_albedo.png"
+dest_files=["res://.godot/imported/fitdark_albedo.png-94115a1a32623d16cb224b300cdf4192.bptc.ctex"]
 
 [params]
 

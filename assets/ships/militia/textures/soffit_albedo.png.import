@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://h8wjcjmrumid"
+path.bptc="res://.godot/imported/soffit_albedo.png-1a982a03a6ee14ec685a7c02e47ef36e.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/soffit_albedo.png"
+dest_files=["res://.godot/imported/soffit_albedo.png-1a982a03a6ee14ec685a7c02e47ef36e.bptc.ctex"]
 
 [params]
 

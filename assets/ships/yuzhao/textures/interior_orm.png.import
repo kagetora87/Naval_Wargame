@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bivi151jvva2u"
+path.bptc="res://.godot/imported/interior_orm.png-adcb9100414bc60a1363e3bb0c44a67b.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/interior_orm.png"
+dest_files=["res://.godot/imported/interior_orm.png-adcb9100414bc60a1363e3bb0c44a67b.bptc.ctex"]
 
 [params]
 

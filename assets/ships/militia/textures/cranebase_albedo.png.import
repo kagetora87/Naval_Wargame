@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://diu3v2ccv0taj"
+path.bptc="res://.godot/imported/cranebase_albedo.png-acbece86e9a04442a4626dd4753a4c7f.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/cranebase_albedo.png"
+dest_files=["res://.godot/imported/cranebase_albedo.png-acbece86e9a04442a4626dd4753a4c7f.bptc.ctex"]
 
 [params]
 

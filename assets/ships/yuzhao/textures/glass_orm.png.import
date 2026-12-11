@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://yofqwb84nbrt"
+path.bptc="res://.godot/imported/glass_orm.png-a679a3cdfcf0a9f1be3406de7b1c8659.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/glass_orm.png"
+dest_files=["res://.godot/imported/glass_orm.png-a679a3cdfcf0a9f1be3406de7b1c8659.bptc.ctex"]
 
 [params]
 

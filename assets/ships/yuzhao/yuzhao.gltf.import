@@ -3,6 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://bauf0c2id41jc"
+path="res://.godot/imported/yuzhao.gltf-f45bf398ab858f3e9130df55d43720b5.scn"
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/yuzhao.gltf"
+dest_files=["res://.godot/imported/yuzhao.gltf-f45bf398ab858f3e9130df55d43720b5.scn"]
 
 [params]
 

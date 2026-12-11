@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c58juf1uyflx5"
+path.bptc="res://.godot/imported/depthboard_albedo.png-0ab99bb98fdf4f254aa9f81b82aed20d.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/depthboard_albedo.png"
+dest_files=["res://.godot/imported/depthboard_albedo.png-0ab99bb98fdf4f254aa9f81b82aed20d.bptc.ctex"]
 
 [params]
 

@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cvj8w537so1cm"
+path.bptc="res://.godot/imported/gateout_albedo.png-74e3534b8284c9fbb6a076a206a4481f.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/gateout_albedo.png"
+dest_files=["res://.godot/imported/gateout_albedo.png-74e3534b8284c9fbb6a076a206a4481f.bptc.ctex"]
 
 [params]
 

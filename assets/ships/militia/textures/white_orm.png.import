@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bcnd28fsnuro"
+path.bptc="res://.godot/imported/white_orm.png-72e7ff6f2672f0ceb7a03321b38c0aa9.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/white_orm.png"
+dest_files=["res://.godot/imported/white_orm.png-72e7ff6f2672f0ceb7a03321b38c0aa9.bptc.ctex"]
 
 [params]
 

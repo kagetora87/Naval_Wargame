@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://djrh3paxyv20w"
+path.bptc="res://.godot/imported/deck_albedo.png-dc522dc65581c22ed145dbe4351db34f.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/deck_albedo.png"
+dest_files=["res://.godot/imported/deck_albedo.png-dc522dc65581c22ed145dbe4351db34f.bptc.ctex"]
 
 [params]
 

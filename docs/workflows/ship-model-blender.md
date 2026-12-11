@@ -220,7 +220,7 @@ n boat bay open, p/p2 numbers), `-- --fps-renhai`.
 - Open water inside a hull: add a `WaterMask_*` empty with extras `half_x`, `half_up`, `half_fwd`. ModelRig registers it in `Ocean.DryVolumes` and the ocean shader discards inside (max 8 boxes nearest the camera).
 - Plan views: check which edge of a top-plan reference is starboard before placing side gear (ref13's top edge was starboard).
 - Traps found here:
-  - New texture `.import` files must be copied from a path-less template. Copying one with `uid=`, `path=` and `source_file=` lines gave six textures the same UID, so Godot drew the wrong texture (solid yellow rings).
+  - New texture `.import` files must be copied from a path-less template. Copying one with `uid=`, `path=` and `source_file=` lines gave six textures the same UID, so Godot drew the wrong texture (solid yellow rings). Then run `python3 tools/godot_imports.py fix assets/ships/<ship>` before committing: it fills in a fresh unique uid, path and dest exactly as Godot writes them. A path-less file left in git is rewritten by every PC import and blocks branch switches (2026-12-10: ~315 files per round).
   - `lathe()` caps a 2-point annulus into a filled disc; pass `caps=False` for painted rings.
   - Material rules keyed on a room's box (hangar, boat bay) also catch the outer wall's boolean-cut triangles. Exclude faces that face out of the room, or the wall shows triangles in a second paint.
   - Hard-edge rule: measure the area of the whole flat region, not each triangle.

@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dekrenou2xc4y"
+path.bptc="res://.godot/imported/slat_orm.png-22b7c9789b0ee21ae74af865e9da9543.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/luyang3/textures/slat_orm.png"
+dest_files=["res://.godot/imported/slat_orm.png-22b7c9789b0ee21ae74af865e9da9543.bptc.ctex"]
 
 [params]
 

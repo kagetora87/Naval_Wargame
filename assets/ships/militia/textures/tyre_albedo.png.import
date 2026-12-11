@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d34abbxdaduei"
+path.bptc="res://.godot/imported/tyre_albedo.png-4d3efc84805d0a0f2fba579e902d58d0.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/tyre_albedo.png"
+dest_files=["res://.godot/imported/tyre_albedo.png-4d3efc84805d0a0f2fba579e902d58d0.bptc.ctex"]
 
 [params]
 

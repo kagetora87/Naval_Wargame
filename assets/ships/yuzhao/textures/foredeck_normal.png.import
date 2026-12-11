@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cy7leflfgfpm3"
+path.bptc="res://.godot/imported/foredeck_normal.png-7ddd73d578ba7188e283c0bf984ba5fa.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/foredeck_normal.png"
+dest_files=["res://.godot/imported/foredeck_normal.png-7ddd73d578ba7188e283c0bf984ba5fa.bptc.ctex"]
 
 [params]
 

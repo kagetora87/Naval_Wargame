@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://mnwy2sos7kxl"
+path.bptc="res://.godot/imported/hull_orm.png-92918c52ab427a59ea7f89a66a09662b.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/hull_orm.png"
+dest_files=["res://.godot/imported/hull_orm.png-92918c52ab427a59ea7f89a66a09662b.bptc.ctex"]
 
 [params]
 

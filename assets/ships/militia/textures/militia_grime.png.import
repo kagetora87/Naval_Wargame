@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cear8gomeb3qh"
+path.bptc="res://.godot/imported/militia_grime.png-f0f5202082f03aeb2b057f03056dc3a5.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/militia_grime.png"
+dest_files=["res://.godot/imported/militia_grime.png-f0f5202082f03aeb2b057f03056dc3a5.bptc.ctex"]
 
 [params]
 

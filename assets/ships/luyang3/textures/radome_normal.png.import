@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cxd74t5akdv8s"
+path.bptc="res://.godot/imported/radome_normal.png-f0958ce282edf8d55ee97a52b4d71531.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/luyang3/textures/radome_normal.png"
+dest_files=["res://.godot/imported/radome_normal.png-f0958ce282edf8d55ee97a52b4d71531.bptc.ctex"]
 
 [params]
 

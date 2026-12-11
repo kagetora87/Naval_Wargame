@@ -3,6 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://botyymkaa2qok"
+path="res://.godot/imported/luyang3.gltf-d0729decadb8a214d2dfa5b6ea48c99c.scn"
+
+[deps]
+
+source_file="res://assets/ships/luyang3/luyang3.gltf"
+dest_files=["res://.godot/imported/luyang3.gltf-d0729decadb8a214d2dfa5b6ea48c99c.scn"]
 
 [params]
 

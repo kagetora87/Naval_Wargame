@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://fhw8ab3jgwp0"
+path.bptc="res://.godot/imported/hull_albedo.png-743ab35d33dfd34e029f9b3dde3995f4.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/hull_albedo.png"
+dest_files=["res://.godot/imported/hull_albedo.png-743ab35d33dfd34e029f9b3dde3995f4.bptc.ctex"]
 
 [params]
 

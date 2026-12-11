@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cuekyp2wod3op"
+path.bptc="res://.godot/imported/slathull_albedo.png-a50ac31dd9e6f5da079082f83d41a34a.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/luyang3/textures/slathull_albedo.png"
+dest_files=["res://.godot/imported/slathull_albedo.png-a50ac31dd9e6f5da079082f83d41a34a.bptc.ctex"]
 
 [params]
 

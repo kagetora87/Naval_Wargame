@@ -3,9 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dw3e02kdhvey4"
+path="res://.godot/imported/jetski.gltf-22998be505b997f45e2b0768d36489dc.scn"
 
 [deps]
 
+source_file="res://assets/ships/jetski/jetski.gltf"
+dest_files=["res://.godot/imported/jetski.gltf-22998be505b997f45e2b0768d36489dc.scn"]
 
 [params]
 

@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d4kg7nhr54v60"
+path.bptc="res://.godot/imported/hazard_albedo.png-5ddca3e76ba3d456222e9fade7e8ef12.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/hazard_albedo.png"
+dest_files=["res://.godot/imported/hazard_albedo.png-5ddca3e76ba3d456222e9fade7e8ef12.bptc.ctex"]
 
 [params]
 

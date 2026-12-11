@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bnh5b33uc5xxd"
+path.bptc="res://.godot/imported/light_albedo.png-dab6200c131d1466c362c108ed38be51.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/light_albedo.png"
+dest_files=["res://.godot/imported/light_albedo.png-dab6200c131d1466c362c108ed38be51.bptc.ctex"]
 
 [params]
 

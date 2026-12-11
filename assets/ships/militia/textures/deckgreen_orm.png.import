@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c3bhoyw4kxpi1"
+path.bptc="res://.godot/imported/deckgreen_orm.png-b15c84ce0f08b774ef9b80f7c77d5e00.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/deckgreen_orm.png"
+dest_files=["res://.godot/imported/deckgreen_orm.png-b15c84ce0f08b774ef9b80f7c77d5e00.bptc.ctex"]
 
 [params]
 

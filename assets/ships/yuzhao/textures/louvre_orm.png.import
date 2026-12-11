@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://kd27jitjh3xt"
+path.bptc="res://.godot/imported/louvre_orm.png-22a63291994d1f71b424fe08596826a5.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/louvre_orm.png"
+dest_files=["res://.godot/imported/louvre_orm.png-22a63291994d1f71b424fe08596826a5.bptc.ctex"]
 
 [params]
 

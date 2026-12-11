@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c48uitfaln88g"
+path.bptc="res://.godot/imported/yuzhao_ao.png-0aa2a5c3cb1a3e9d9d264817c4eeb4f8.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/yuzhao_ao.png"
+dest_files=["res://.godot/imported/yuzhao_ao.png-0aa2a5c3cb1a3e9d9d264817c4eeb4f8.bptc.ctex"]
 
 [params]
 
