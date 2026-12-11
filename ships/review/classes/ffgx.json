@@ -1,0 +1,9 @@
+{
+ "model": "res://assets/ships/ffgx/ffgx.gltf",
+ "name": "Kit test frigate (scaffold dry run)",
+ "length": 151.0,
+ "beam": 19.8,
+ "draft": 5.4,
+ "class": "ffgx",
+ "shots": []
+}
