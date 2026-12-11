@@ -192,7 +192,17 @@ public sealed class BlenderHost
         if (!Running) return ToolResult.Error("Blender is not running. Start it with blender_launch." + (_lastExit != "" ? " Last session: " + _lastExit : ""));
         int secs = Math.Clamp(Int(a, "timeout_sec", def.timeout), 10, 3600);
         JsonObject res;
-        try { res = await Send(def.tool, a, TimeSpan.FromSeconds(secs)); }
+        try
+        {
+            var until = DateTime.Now.AddSeconds(secs);
+            res = await Send(def.tool, a, TimeSpan.FromSeconds(secs));
+            // the window is still compiling shaders (first Material/Rendered view): try again until it has drawn
+            while (res["retry"]?.GetValue<bool>() == true && DateTime.Now < until)
+            {
+                await Task.Delay(1000);
+                res = await Send(def.tool, a, until - DateTime.Now);
+            }
+        }
         catch (OperationCanceledException)
         {
             return ToolResult.Error($"No answer within {secs} s. Blender is still working on it (it finishes in Blender; later calls wait behind it). " +
@@ -211,11 +221,12 @@ public sealed class BlenderHost
             return ToolResult.Error($"Blender not found ({_blender}). Set BLENDER_EXE for server \"blender\" in .mcp.json.");
         string tag = Str(a, "tag", "blender");
         if (!NameOk.IsMatch(tag)) return ToolResult.Error("tag: letters, digits, '.', '_', '-' (max 40).");
-        string blend = null;
+        string blend = null, gltf = null;
         if (Str(a, "file", "") is { Length: > 0 } f)
         {
             try { blend = Inside(f); } catch (Exception e) { return ToolResult.Error(e.Message); }
-            if (!blend.EndsWith(".blend") || !File.Exists(blend)) return ToolResult.Error($"No .blend file at {f}");
+            if (!File.Exists(blend) || !Regex.IsMatch(blend, @"\.(blend|gltf|glb)$", RegexOptions.IgnoreCase)) return ToolResult.Error($"No .blend/.gltf/.glb file at {f}");
+            if (!blend.EndsWith(".blend")) { gltf = blend; blend = null; }   // imported after start-up (blender_open)
         }
         _background = Bool(a, "background", false);
         _idleMin = Math.Clamp(Int(a, "idle_timeout_min", DefaultIdleMin), 5, MaxIdleMin);
@@ -264,6 +275,11 @@ public sealed class BlenderHost
             try
             {
                 var st = await Send("status", new JsonObject(), TimeSpan.FromSeconds(3));
+                if (st["ok"]?.GetValue<bool>() == true && gltf != null)
+                {
+                    st = await Send("open", new JsonObject { ["path"] = gltf }, TimeSpan.FromSeconds(300));
+                    if (st["ok"]?.GetValue<bool>() != true) return ToolResult.Error($"Blender started but the glTF import failed: {st["error"]}");
+                }
                 if (st["ok"]?.GetValue<bool>() == true)
                     return ToolResult.Text($"Blender running ({(_background ? "background, no window" : "window")}, tag {tag}). Ready after {sw.Elapsed.TotalSeconds:0.0} s. " +
                                            $"It closes after {_idleMin} min without tool calls (unsaved work is saved to captures/blender/autosave first).\n" +
@@ -357,9 +373,9 @@ public sealed class BlenderHost
         if (Bool(a, "notex", false)) psi.ArgumentList.Add("notex");
         psi.Environment["BLENDER"] = _blender.Replace('\\', '/');
         foreach (string k in new[] { "AO_SIZE", "AO_SAMPLES" })
-            if (a[k.ToLowerInvariant()] is JsonValue v)
+            if (a[k.ToLowerInvariant()] is JsonValue)
             {
-                int n = (int)v.GetValue<double>();
+                int n = Int(a, k.ToLowerInvariant(), 0);
                 if (n < 1 || n > 16384) return ToolResult.Error($"{k.ToLowerInvariant()} out of range");
                 psi.Environment[k] = n.ToString();
             }
@@ -403,9 +419,11 @@ public sealed class BlenderHost
             var st = await Send("status", new JsonObject(), TimeSpan.FromSeconds(20));
             string file = st["data"]?["file"]?.GetValue<string>() ?? "";
             if (file.StartsWith("(") || !Path.GetFullPath(file).StartsWith(Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase)) return "";
-            if (st["data"]?["unsaved_changes"]?.GetValue<bool>() == true) return $"; {Path.GetFileName(file)} has unsaved changes in Blender, so it was not reloaded";
+            // The build rewrote this .blend from the scripts, so changes made in the window are out of date either way
+            // (and views, renders and checks mark the file changed too): keep a copy of them, then reload.
+            string kept = await Autosave(TimeSpan.FromSeconds(120));
             var r = await Send("open", new JsonObject { ["path"] = file }, TimeSpan.FromSeconds(300));
-            return r["ok"]?.GetValue<bool>() == true ? $"; reloaded {Path.GetFileName(file)} in Blender" : $"; reload failed: {r["error"]}";
+            return (r["ok"]?.GetValue<bool>() == true ? $"; reloaded {Path.GetFileName(file)} in Blender" : $"; reload failed: {r["error"]}") + kept;
         }
         catch (Exception e) { return $"; reload failed: {e.Message}"; }
     }
@@ -514,8 +532,11 @@ public sealed class BlenderHost
 
     private static string SafeExit(Process p) { try { return p.ExitCode.ToString(); } catch { return "?"; } }
     private static string Str(JsonObject a, string k, string d) => a[k] is JsonValue v && v.TryGetValue(out string s) ? s : d;
-    private static int Int(JsonObject a, string k, int d) => a[k] is JsonValue v && v.TryGetValue(out double x) ? (int)x : d;
-    private static bool Bool(JsonObject a, string k, bool d) => a[k] is JsonValue v && v.TryGetValue(out bool b) ? b : d;
+    // Clients sometimes send numbers and booleans as strings ("300", "true"): accept both.
+    private static int Int(JsonObject a, string k, int d) => a[k] is JsonValue v
+        ? (v.TryGetValue(out double x) ? (int)x : v.TryGetValue(out string s) && double.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, out double y) ? (int)y : d) : d;
+    private static bool Bool(JsonObject a, string k, bool d) => a[k] is JsonValue v
+        ? (v.TryGetValue(out bool b) ? b : v.TryGetValue(out string s) && bool.TryParse(s, out bool c) ? c : d) : d;
 
     private static int FreePort()
     {

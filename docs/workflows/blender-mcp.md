@@ -29,19 +29,24 @@ knows the ship build and bake cache. If Takeru wants the official one for API lo
 
 | Tool | Use |
 |---|---|
-| `blender_launch` | `file` (a .blend in the repo), `background` (default false: a normal window Takeru can watch and use), `idle_timeout_min` (5-240, default 30), `tag`. |
+| `blender_launch` | `file` (a .blend in the repo, or an exported `.gltf` for the textured model), `background` (default false: a normal window Takeru can watch and use), `idle_timeout_min` (5-240, default 30), `tag`. |
 | `blender_stop` | Close. Unsaved changes go to `captures/blender/autosave/` as a copy unless `save: true`; `force` ends the process. |
 | `blender_log` | Blender's console output (`grep`, `lines`). |
-| `blender_build` | `ship` (folder under `tools/blender`), `notex`, `ao_size`, `ao_samples`, `ao_full`, `reload` (default true), `wait_sec`. Runs `build.sh` with this Blender in Git Bash as a background job (log `captures/logs/build-<ship>-<time>.log`); reports bake-cache lines and timings. Afterwards reloads the ship's .blend in the window if nothing there is unsaved. |
+| `blender_build` | `ship` (folder under `tools/blender`), `notex`, `ao_size`, `ao_samples`, `ao_full`, `reload` (default true), `wait_sec`. Runs `build.sh` with this Blender in Git Bash as a background job (log `captures/logs/build-<ship>-<time>.log`); reports bake-cache lines and timings. Afterwards reloads the ship's .blend in the window (changes made there are first saved as a copy in `captures/blender/autosave/`). |
 | `blender_job` | Wait for (`wait_sec` up to 600), look at, or `cancel` the build. |
 | `blender_status` | File, unsaved changes, objects, triangles, engine, version. |
 | `blender_scene` | Objects by name pattern/type: parent, world location, tris, materials, size, custom properties (`open_deg`, `slide_m`, ...). |
 | `blender_exec` | Python in the live session (`bpy`, `C`, `D`; variables persist). Set `result` to return a value. The window is busy while it runs. |
 | `blender_run_script` | A repo script under `tools/` inside the live session with args (cwd = its folder): `render_refs.py`, `sweep_check.py`, `geom_check.py`, `grime.py` steps. |
-| `blender_open` / `blender_save` | Open a repo .blend; save, or save a copy to a repo path. |
+| `blender_open` / `blender_save` | Open a repo .blend, or a `.gltf`/`.glb` into a fresh scene; save, or save a copy to a repo path. |
 | `blender_view` | Frame the viewport like the game camera: `object`, `bearing` (0 bow, 90 starboard, 180 stern, 270 port), `pitch`, `distance`, `focus`, `offset`, `from`, `shading`. |
-| `blender_screenshot` | The window (or `viewport_only`) as Takeru sees it. PNG under `captures/blender/<folder>/`, JPEG returned. |
-| `blender_render` | Workbench/Eevee/Cycles render of a framed view (or `use_scene_camera`), any resolution; works in background mode. |
+| `blender_screenshot` | The window (or `viewport_only`) as Takeru sees it, after a redraw and once shaders have compiled. PNG under `captures/blender/<folder>/`, JPEG returned. |
+| `blender_render` | Workbench/Eevee/Cycles render of a framed view (or `use_scene_camera`), any resolution; works in background mode. The camera backs off until every part fits the frame and centres the model. Scenes with no lights get a temporary sun and grey sky (`lighting: "auto"`). |
+
+## What the files hold
+
+A ship's `<ship>.blend` is the build's geometry before `finish.py`: no textures, no AO, no lights. For a textured look
+open the exported glTF (`blender_launch file "assets/ships/<ship>/<ship>.gltf"`). Renders of either get auto lighting.
 
 ## Safety
 
@@ -85,6 +90,16 @@ Remote Control session in `D:\Naval Wargame-deepseek` (standing capture folder, 
   into `.claude`). Without it Claude Code asks once whether to use the `blender` server and asks before each tool.
 - If Blender is somewhere unusual, set `BLENDER_EXE` under the `blender` server's `env` in `.mcp.json` (Takeru's PC
   default is found automatically; `blender_launch` says which exe it used).
+
+## First PC round (r1, 2026-12-10)
+
+Militia, Blender 5.3.0 found automatically in `C:\Program Files\Blender Foundation\Blender 5.3`. No permission prompt after
+the session's one Allow. `blender_build militia` with nothing changed: 2.1 min (texgen skipped, 0 of 68 parts re-baked,
+OptiX); window ready in 7.7 s; exec, sweep check, stop and autosave fine. Found and fixed: render framing cut the bow and
+stern and the build .blend rendered black (fit-to-frame + auto lighting; textured view through the glTF), a screenshot
+taken while Eevee shaders compiled showed no ship (now waits), the reload after a build never happened because views and
+renders mark the file changed (now keeps a copy and reloads), and `wait_sec` sent as a string fell back to 60 s.
+Blender 5.3's first-run "Import 5.2 Preferences / Save New Preferences" splash covers the window until Takeru answers it once.
 
 ## Testing without a PC
 

@@ -18,7 +18,7 @@ public static class Tools
         ("blender_launch", null, 0,
          "Open Blender with the Claude listener. One session at a time. It closes itself after idle_timeout_min without tool calls " +
          "(unsaved work is saved as a copy in captures/blender/autosave first) and when this Claude session ends.",
-         P(("file", S("Optional .blend in the repo, e.g. tools/blender/zumwalt/zumwalt.blend.")),
+         P(("file", S("Optional .blend in the repo (e.g. tools/blender/zumwalt/zumwalt.blend: geometry only, untextured), or the exported .gltf (assets/ships/zumwalt/zumwalt.gltf: textured, as in game).")),
            ("background", B("Run without a window (-b). Default false: a normal window Takeru can watch and use.")),
            ("idle_timeout_min", N("Close after this many minutes without tool calls, 5-240, default 30.")),
            ("tag", S("Short name for the log file (captures/logs/blender-<tag>-<time>.log)."))), null),
@@ -29,8 +29,8 @@ public static class Tools
         ("blender_build", null, 0,
          "Run tools/blender/<ship>/build.sh with this Blender as a background job: geometry, textures (skipped when unchanged), " +
          "AO bake (only changed parts, bake cache in out/ao_cache, GPU), far LOD, glTF export and install into assets/ships/<ship>. " +
-         "Waits wait_sec, then reports progress; blender_job waits more. If the window has that ship's .blend open with no unsaved " +
-         "changes, it is reloaded afterwards.",
+         "Waits wait_sec, then reports progress; blender_job waits more. If the " +
+         "window has that ship's .blend open, it is reloaded afterwards (changes made in the window are saved as a copy in captures/blender/autosave first).",
          P(("ship", S("Folder under tools/blender, e.g. zumwalt.")),
            ("notex", B("Skip textures (build.sh notex).")),
            ("ao_size", N("AO atlas size (AO_SIZE), default from build.sh (4096).")),
@@ -56,8 +56,8 @@ public static class Tools
          "For checks and renders on the open file (render_refs.py, sweep_check.py, geom_check.py). Use blender_build for full ship builds.",
          P(("path", S("Script path from the repo root, e.g. tools/blender/zumwalt/sweep_check.py.")), ("args", A("Arguments after --.")),
            ("timeout_sec", N("Seconds to wait, default 1800."))), new[] { "path" }),
-        ("blender_open", "open", 300, "Open a .blend from the repo in the session (replaces the open file; save first if needed).",
-         P(("path", S("e.g. tools/blender/renhai/renhai.blend."))), new[] { "path" }),
+        ("blender_open", "open", 300, "Open a .blend from the repo, or a .gltf/.glb into a fresh empty scene (textured, as exported). Replaces the open file; save first if needed.",
+         P(("path", S("e.g. tools/blender/renhai/renhai.blend or assets/ships/renhai/renhai.gltf."))), new[] { "path" }),
         ("blender_save", "save", 300, "Save the open file, or save to a path in the repo (copy=true by default keeps the open file's name).",
          P(("path", S("Optional .blend path in the repo.")), ("copy", B("With path: save a copy (default true)."))), null),
         ("blender_view", "view", 30,
@@ -69,7 +69,7 @@ public static class Tools
            ("offset", A("Added to the focus [x,y,z].")), ("from", A("Camera position [x,y,z] instead of bearing/pitch/distance.")),
            ("shading", S("SOLID, MATERIAL or RENDERED."))), null),
         ("blender_screenshot", "screenshot", 60,
-         "Grab Blender's window (or just the 3D viewport) as Takeru sees it. Saves a PNG under captures/blender/[folder]/<name>.png and returns a JPEG.",
+         "Grab Blender's window (or just the 3D viewport) as Takeru sees it, after the next redraw (waits while shaders compile). Saves a PNG under captures/blender/[folder]/<name>.png and returns a JPEG.",
          P(("name", S("File name without extension.")), ("folder", S("Sub folder under captures/blender, e.g. \"zumwalt/r2\".")),
            ("viewport_only", B("Only the 3D viewport.")), ("show", B("Return the image, default true.")), ("max_width", N("JPEG width, default 1280."))), null),
         ("blender_render", "render", 900,
@@ -80,7 +80,8 @@ public static class Tools
            ("resolution", S("WxH, default 1600x900.")), ("lens", N("Focal length mm, default 50.")),
            ("object", S("Frame this object.")), ("bearing", N("Default 135.")), ("pitch", N("Default -20.")), ("distance", N("Metres.")),
            ("focus", A("[x,y,z]")), ("offset", A("[x,y,z]")), ("from", A("Camera position [x,y,z].")),
-           ("use_scene_camera", B("Use the scene's camera instead.")), ("show", B("Return the image, default true.")),
+           ("use_scene_camera", B("Use the scene's camera instead.")), ("lighting", S("auto (default: a sun and grey sky when the scene has no lights, as in the build .blend files) or scene.")),
+           ("margin", N("Framing margin, default 1.08.")), ("show", B("Return the image, default true.")),
            ("max_width", N("JPEG width, default 1280.")), ("timeout_sec", N("Seconds to wait, default 900."))), null),
     };
 

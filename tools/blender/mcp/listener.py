@@ -111,9 +111,19 @@ def _bbox(objs):
     return lo, hi
 
 
-def _framing(a):
-    """Camera position, rotation and distance from ship-style arguments. Ship space: +Y bow, +X starboard, +Z up.
-    bearing: where the camera stands (0 ahead, 90 starboard, 180 astern, 270 port); pitch < 0 looks down."""
+def _corners(objs):
+    from mathutils import Vector
+    pts = []
+    for o in objs:
+        if o.type == "MESH" and not o.name.endswith("_Far"):
+            pts += [o.matrix_world @ Vector(c) for c in o.bound_box]
+    return pts
+
+
+def _framing(a, aspect=16 / 9, lens=50.0):
+    """Camera position, rotation, distance and focus from ship-style arguments. Ship space: +Y bow, +X starboard, +Z up.
+    bearing: where the camera stands (0 ahead, 90 starboard, 180 astern, 270 port); pitch < 0 looks down.
+    Without a distance the camera backs off until every bounding-box corner fits the frame (aspect, lens on a 36 mm sensor)."""
     from mathutils import Vector
     target = a.get("object")
     if target:
@@ -123,19 +133,42 @@ def _framing(a):
         objs = [ob] + [c for c in ob.children_recursive if c.type == "MESH"]
     else:
         objs = _meshes()
+    pts = _corners(objs)
     lo, hi = _bbox(objs)
     focus = Vector(a["focus"]) if a.get("focus") else (lo + hi) / 2
     if a.get("offset"):
         focus += Vector(a["offset"])
-    size = max((hi - lo).length, 1.0)
-    dist = float(a.get("distance") or size * 1.1)
     b = math.radians(float(a.get("bearing", 135)))
     p = math.radians(float(a.get("pitch", -20)))
     d = Vector((math.sin(b) * math.cos(p), math.cos(b) * math.cos(p), -math.sin(p)))
     if a.get("from"):
         pos = Vector(a["from"])
+        d = (pos - focus).normalized()
+    fwd = -d
+    right = fwd.cross(Vector((0, 0, 1)))
+    right = right.normalized() if right.length > 1e-6 else Vector((1, 0, 0))
+    up = right.cross(fwd)
+    if a.get("from"):
         dist = (pos - focus).length
+    elif a.get("distance"):
+        dist = float(a["distance"])
     else:
+        t = 18.0 / lens                     # tan(half fov) across the wider side (sensor fit AUTO, 36 mm)
+        tw, tv = (t, t / aspect) if aspect >= 1 else (t * aspect, t)
+        m = float(a.get("margin") or 1.08)
+        pts = pts or [lo, hi]
+        for _ in range(3):   # fit, then centre the model's picture in the frame and fit again
+            dist = 1.0
+            for c in pts:
+                q = c - focus
+                z = q.dot(d)
+                dist = max(dist, z + abs(q.dot(right)) * m / tw, z + abs(q.dot(up)) * m / tv)
+            if a.get("focus"):
+                break
+            xs = [(c - focus).dot(right) / max(dist - (c - focus).dot(d), 0.1) for c in pts]
+            ys = [(c - focus).dot(up) / max(dist - (c - focus).dot(d), 0.1) for c in pts]
+            focus = focus + right * ((min(xs) + max(xs)) / 2 * dist) + up * ((min(ys) + max(ys)) / 2 * dist)
+    if not a.get("from"):
         pos = focus + d * dist
     rot = (focus - pos).to_track_quat("-Z", "Y")
     return pos, rot, dist, focus
@@ -237,9 +270,18 @@ def t_run_script(a):
 
 def t_open(a):
     path = _inside(a.get("path") or "")
-    if not path.endswith(".blend") or not os.path.isfile(path):
-        raise ValueError("path must be an existing .blend file in the repo")
+    if not os.path.isfile(path) or not path.lower().endswith((".blend", ".gltf", ".glb")):
+        raise ValueError("path must be an existing .blend, .gltf or .glb file in the repo")
     win = _window()
+    if not path.endswith(".blend"):
+        # the exported model with its textures: a fresh empty scene plus the glTF import
+        if win:
+            with bpy.context.temp_override(window=win):
+                bpy.ops.wm.read_homefile(use_empty=True)
+        else:
+            bpy.ops.wm.read_homefile(use_empty=True)
+        bpy.ops.import_scene.gltf(filepath=path)
+        return t_status({})
     if win:
         with bpy.context.temp_override(window=win):
             bpy.ops.wm.open_mainfile(filepath=path, load_ui=False)
@@ -267,17 +309,46 @@ def t_view(a):
     win, area, region = _view3d()
     if not area:
         raise ValueError("no 3D viewport (background mode has no window: use blender_render)")
-    pos, rot, dist, focus = _framing(a)
-    r3d = area.spaces.active.region_3d
+    sp = area.spaces.active
+    pos, rot, dist, focus = _framing(a, aspect=max(region.width, 1) / max(region.height, 1), lens=sp.lens)
+    r3d = sp.region_3d
     r3d.view_perspective = "PERSP"
     r3d.view_location = focus
     r3d.view_rotation = rot
     r3d.view_distance = dist
     sh = a.get("shading")
     if sh:
-        area.spaces.active.shading.type = sh.upper()
+        sp.shading.type = sh.upper()
     area.tag_redraw()
     return {"focus": list(focus), "distance": dist}
+
+
+def _temp_lighting(sc, a):
+    """A sun from the camera's side (40 deg up) and a grey sky for scenes with no lights, like the build .blend files.
+    Returns a function that removes them again."""
+    b = math.radians(float(a.get("bearing", 135)) + 35)
+    ld = bpy.data.lights.new("MCP_Sun", "SUN")
+    ld.energy = 3.5
+    ld.angle = math.radians(2)
+    sun = bpy.data.objects.new("MCP_Sun", ld)
+    sc.collection.objects.link(sun)
+    sun.rotation_mode = "XYZ"
+    sun.rotation_euler = (math.radians(50), 0, math.pi - b)   # 40 deg up, on the camera's side (35 deg round)
+    old_world = sc.world
+    w = bpy.data.worlds.new("MCP_World")
+    w.use_nodes = True
+    bg = w.node_tree.nodes.get("Background")
+    if bg:
+        bg.inputs[0].default_value = (0.42, 0.47, 0.55, 1)
+        bg.inputs[1].default_value = 0.8
+    sc.world = w
+
+    def undo():
+        sc.world = old_world
+        bpy.data.worlds.remove(w)
+        bpy.data.objects.remove(sun)
+        bpy.data.lights.remove(ld)
+    return undo
 
 
 def t_render(a):
@@ -290,6 +361,7 @@ def t_render(a):
     eng = (a.get("engine") or "").upper()
     eng = {"WORKBENCH": "BLENDER_WORKBENCH", "EEVEE": "BLENDER_EEVEE", "CYCLES": "CYCLES"}.get(eng, eng)
     cam_ob = None
+    temp = None
     try:
         if eng:
             r.engine = eng
@@ -302,9 +374,12 @@ def t_render(a):
         if a.get("samples") and r.engine == "BLENDER_EEVEE":
             sc.eevee.taa_render_samples = int(a["samples"])
         if not (a.get("use_scene_camera") and sc.camera):
-            pos, rot, dist, focus = _framing(a)
+            lens = float(a.get("lens") or 50)
+            pos, rot, dist, focus = _framing(a, aspect=r.resolution_x / r.resolution_y, lens=lens)
             cd = bpy.data.cameras.new("MCP_Cam")
-            cd.lens = float(a.get("lens") or 50)
+            cd.lens = lens
+            cd.sensor_fit = "AUTO"
+            cd.sensor_width = 36
             cd.clip_end = max(1000.0, dist * 4)
             cam_ob = bpy.data.objects.new("MCP_Cam", cd)
             sc.collection.objects.link(cam_ob)
@@ -312,6 +387,8 @@ def t_render(a):
             cam_ob.rotation_mode = "QUATERNION"
             cam_ob.rotation_quaternion = rot
             sc.camera = cam_ob
+        if a.get("lighting", "auto") == "auto" and not any(o.type == "LIGHT" and o.visible_get() for o in sc.objects):
+            temp = _temp_lighting(sc, a)
         t = time.time()
         r.filepath = png
         bpy.ops.render.render(write_still=True)
@@ -322,6 +399,8 @@ def t_render(a):
         sc.camera = keep["cam"]
         if keep_samples is not None:
             sc.cycles.samples = keep_samples
+        if temp:
+            temp()
         if cam_ob:
             cd = cam_ob.data
             bpy.data.objects.remove(cam_ob)
@@ -332,10 +411,18 @@ def t_render(a):
     return out
 
 
+class _Retry(Exception):
+    pass
+
+
 def t_screenshot(a):
     win = _window()
     if not win:
         raise ValueError("no window in background mode: use blender_render")
+    if hasattr(bpy.app, "is_job_running") and bpy.app.is_job_running("SHADER_COMPILATION"):
+        raise _Retry("shaders still compiling")
+    with bpy.context.temp_override(window=win, screen=win.screen):
+        bpy.ops.wm.redraw_timer(type="DRAW_WIN_SWAP", iterations=1)
     png = _out_png(a.get("name") or "screen", a.get("folder"))
     if a.get("viewport_only"):
         w, area, region = _view3d()
@@ -383,6 +470,8 @@ def _run(req):
         if img:
             res["image_jpeg_b64"] = img
         return res
+    except _Retry as e:
+        return {"ok": False, "retry": True, "error": str(e)}
     except Exception as e:
         log("error in", tool, traceback.format_exc())
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}

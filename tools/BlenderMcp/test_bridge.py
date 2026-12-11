@@ -76,6 +76,11 @@ print("wrong token answer:", got)
 if got not in (b"", b"(timeout)"):
     fails.append("token")
 
+# textured preview: the exported glTF in a fresh scene, auto lighting and fitted framing (side and quarter)
+call("blender_open", path="assets/ships/militia/militia.gltf")
+call("blender_render", name="gltf090", folder="selftest", engine="CYCLES", samples="8", resolution="800x450", bearing=90, pitch=-8)
+call("blender_render", name="gltf135", folder="selftest", engine="CYCLES", samples=8, resolution="800x450", bearing=135, pitch=-20)
+
 if len(sys.argv) > 1:
     call("blender_build", ship=sys.argv[1], ao_size=256, ao_samples=4, wait_sec=5)
     call("blender_job", wait_sec=600)
