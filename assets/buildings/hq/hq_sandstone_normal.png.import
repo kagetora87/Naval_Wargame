@@ -3,27 +3,28 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2xtcfs5c62hb"
-path="res://.godot/imported/hq_sandstone_normal.png-7b80b3634a7c9aa1d59a735b9e7b1aba.ctex"
+path.bptc="res://.godot/imported/hq_sandstone_normal.png-7b80b3634a7c9aa1d59a735b9e7b1aba.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/buildings/hq/hq_sandstone_normal.png"
-dest_files=["res://.godot/imported/hq_sandstone_normal.png-7b80b3634a7c9aa1d59a735b9e7b1aba.ctex"]
+dest_files=["res://.godot/imported/hq_sandstone_normal.png-7b80b3634a7c9aa1d59a735b9e7b1aba.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

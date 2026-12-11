@@ -3,27 +3,28 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://301vfu38k0mi"
-path="res://.godot/imported/nameplate_02.png-7ab201d933af2e7ffcefb0eb0b455a5d.ctex"
+path.bptc="res://.godot/imported/nameplate_02.png-7ab201d933af2e7ffcefb0eb0b455a5d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/ships/cargo_ship/textures/nameplates/nameplate_02.png"
-dest_files=["res://.godot/imported/nameplate_02.png-7ab201d933af2e7ffcefb0eb0b455a5d.ctex"]
+dest_files=["res://.godot/imported/nameplate_02.png-7ab201d933af2e7ffcefb0eb0b455a5d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

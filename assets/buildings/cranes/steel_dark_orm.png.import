@@ -3,27 +3,28 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dyskljnafv4ul"
-path="res://.godot/imported/steel_dark_orm.png-5a3181a92ece6c9827942c4c74294b50.ctex"
+path.bptc="res://.godot/imported/steel_dark_orm.png-5a3181a92ece6c9827942c4c74294b50.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/buildings/cranes/steel_dark_orm.png"
-dest_files=["res://.godot/imported/steel_dark_orm.png-5a3181a92ece6c9827942c4c74294b50.ctex"]
+dest_files=["res://.godot/imported/steel_dark_orm.png-5a3181a92ece6c9827942c4c74294b50.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

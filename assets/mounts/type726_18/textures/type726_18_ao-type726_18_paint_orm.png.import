@@ -3,27 +3,28 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://lrt4f5roq37a"
-path="res://.godot/imported/type726_18_ao-type726_18_paint_orm.png-cdf4d9eddb0b676ad98ff0cb7884e7a8.ctex"
+path.bptc="res://.godot/imported/type726_18_ao-type726_18_paint_orm.png-cdf4d9eddb0b676ad98ff0cb7884e7a8.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/mounts/type726_18/textures/type726_18_ao-type726_18_paint_orm.png"
-dest_files=["res://.godot/imported/type726_18_ao-type726_18_paint_orm.png-cdf4d9eddb0b676ad98ff0cb7884e7a8.ctex"]
+dest_files=["res://.godot/imported/type726_18_ao-type726_18_paint_orm.png-cdf4d9eddb0b676ad98ff0cb7884e7a8.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

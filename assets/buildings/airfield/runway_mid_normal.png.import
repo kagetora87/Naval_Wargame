@@ -3,27 +3,28 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ciqchjim7x7by"
-path="res://.godot/imported/runway_mid_normal.png-21cf9d4112ac9d0d9088b44016fca263.ctex"
+path.bptc="res://.godot/imported/runway_mid_normal.png-21cf9d4112ac9d0d9088b44016fca263.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/buildings/airfield/runway_mid_normal.png"
-dest_files=["res://.godot/imported/runway_mid_normal.png-21cf9d4112ac9d0d9088b44016fca263.ctex"]
+dest_files=["res://.godot/imported/runway_mid_normal.png-21cf9d4112ac9d0d9088b44016fca263.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

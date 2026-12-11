@@ -3,27 +3,28 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgouparef7gbx"
-path="res://.godot/imported/kolonka1_ao.png-9a545f2492781500914be2f4fcd3265d.ctex"
+path.bptc="res://.godot/imported/kolonka1_ao.png-9a545f2492781500914be2f4fcd3265d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/mounts/kolonka1/textures/kolonka1_ao.png"
-dest_files=["res://.godot/imported/kolonka1_ao.png-9a545f2492781500914be2f4fcd3265d.ctex"]
+dest_files=["res://.godot/imported/kolonka1_ao.png-9a545f2492781500914be2f4fcd3265d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

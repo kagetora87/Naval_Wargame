@@ -3,27 +3,28 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cw7f6dcxvfcrw"
-path="res://.godot/imported/warehouse_roof_orm.png-c6b39041d17026dba7452b4f1c5c9421.ctex"
+path.bptc="res://.godot/imported/warehouse_roof_orm.png-c6b39041d17026dba7452b4f1c5c9421.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/buildings/hq/warehouse_roof_orm.png"
-dest_files=["res://.godot/imported/warehouse_roof_orm.png-c6b39041d17026dba7452b4f1c5c9421.ctex"]
+dest_files=["res://.godot/imported/warehouse_roof_orm.png-c6b39041d17026dba7452b4f1c5c9421.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

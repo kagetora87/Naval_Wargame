@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfobc50gehkv6"
-path.s3tc="res://.godot/imported/lcs2_ao.png-5acdafe493e95819fbd67d1a926b910f.s3tc.ctex"
+path.bptc="res://.godot/imported/lcs2_ao.png-5acdafe493e95819fbd67d1a926b910f.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,12 +12,12 @@ metadata={
 [deps]
 
 source_file="res://assets/ships/lcs2/textures/lcs2_ao.png"
-dest_files=["res://.godot/imported/lcs2_ao.png-5acdafe493e95819fbd67d1a926b910f.s3tc.ctex"]
+dest_files=["res://.godot/imported/lcs2_ao.png-5acdafe493e95819fbd67d1a926b910f.bptc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,27 +3,28 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2i0sn1lkvkf0"
-path="res://.godot/imported/essm_albedo.png-1138dc6f1677460f985c9d968cad7bbd.ctex"
+path.bptc="res://.godot/imported/essm_albedo.png-1138dc6f1677460f985c9d968cad7bbd.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/weapons/essm/essm_albedo.png"
-dest_files=["res://.godot/imported/essm_albedo.png-1138dc6f1677460f985c9d968cad7bbd.ctex"]
+dest_files=["res://.godot/imported/essm_albedo.png-1138dc6f1677460f985c9d968cad7bbd.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

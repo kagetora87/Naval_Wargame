@@ -3,27 +3,28 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5mo0ly0aaqfn"
-path="res://.godot/imported/roof_tile_slate_albedo.png-9de028e91029d4fc8f9d3455ba88c626.ctex"
+path.bptc="res://.godot/imported/roof_tile_slate_albedo.png-9de028e91029d4fc8f9d3455ba88c626.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/buildings/textures/roof_tile_slate_albedo.png"
-dest_files=["res://.godot/imported/roof_tile_slate_albedo.png-9de028e91029d4fc8f9d3455ba88c626.ctex"]
+dest_files=["res://.godot/imported/roof_tile_slate_albedo.png-9de028e91029d4fc8f9d3455ba88c626.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

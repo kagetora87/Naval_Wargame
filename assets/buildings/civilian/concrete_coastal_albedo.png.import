@@ -3,27 +3,28 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b5ldro7s0i06h"
-path="res://.godot/imported/concrete_coastal_albedo.png-0c04e4ba7c10a65510a81a1b58c91a9c.ctex"
+path.bptc="res://.godot/imported/concrete_coastal_albedo.png-0c04e4ba7c10a65510a81a1b58c91a9c.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/buildings/civilian/concrete_coastal_albedo.png"
-dest_files=["res://.godot/imported/concrete_coastal_albedo.png-0c04e4ba7c10a65510a81a1b58c91a9c.ctex"]
+dest_files=["res://.godot/imported/concrete_coastal_albedo.png-0c04e4ba7c10a65510a81a1b58c91a9c.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

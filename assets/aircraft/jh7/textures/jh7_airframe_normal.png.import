@@ -3,27 +3,28 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://e5mpk4srvq68"
-path="res://.godot/imported/jh7_airframe_normal.png-41978afe68b9d48373b52b669cd2ef4d.ctex"
+path.bptc="res://.godot/imported/jh7_airframe_normal.png-41978afe68b9d48373b52b669cd2ef4d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/aircraft/jh7/textures/jh7_airframe_normal.png"
-dest_files=["res://.godot/imported/jh7_airframe_normal.png-41978afe68b9d48373b52b669cd2ef4d.ctex"]
+dest_files=["res://.godot/imported/jh7_airframe_normal.png-41978afe68b9d48373b52b669cd2ef4d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
