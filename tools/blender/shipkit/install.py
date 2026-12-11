@@ -43,6 +43,8 @@ def save(asset, rec):
         f.write("\n")
 
 
+BAKED = ("_ao.png", "_grime.png")      # per-build bakes: always replaced, never recorded (the record stays clean)
+
 TEMPLATE = """[remap]
 
 importer="texture"
@@ -71,6 +73,8 @@ def install(out, asset, name):
     os.makedirs(tex_dst, exist_ok=True)
     rec = load(asset)
     pinned, gen = rec.setdefault("pinned", {}), rec.setdefault("generated", {})
+    for fn in [f for f in gen if f.endswith(BAKED)]:
+        gen.pop(fn)
     for fn in sorted(gen):                        # replaced by hand since the last build -> pin it
         p = os.path.join(tex_dst, fn)
         if fn not in pinned and os.path.exists(p) and sha(p) != gen[fn]:
@@ -89,7 +93,8 @@ def install(out, asset, name):
             gen.pop(fn, None)
             continue
         shutil.copyfile(os.path.join(tex_out, fn), dst)
-        gen[fn] = sha(dst)
+        if not fn.endswith(BAKED):
+            gen[fn] = sha(dst)
         copied += 1
         if not os.path.exists(dst + ".import"):
             write_import(dst, taken)
