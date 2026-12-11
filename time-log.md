@@ -391,3 +391,5 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Build the shared ship kit | new_ship.py scaffold, cloud dry run (1 min build, gltf/sweep/geom checks, library + pin tests), docs | 8 |
 | 2026-12-10 | Build the shared ship kit | PC round kit1 on capture2 (build, import 9, taoe GPU bake 16.5, ffgx 2.5, reviews 5) | 35 |
 | 2026-12-10 | Build the shared ship kit | Fix from kit1 (baked AO/grime out of the record), test ship removed, pre-merge check, report | 8 |
+| 2026-12-11 | Cut PC permission prompts for good | Read permission setup, workflows and Claude Code permission/auto-mode docs; list every PC round step; found cause (script rules dropped in auto mode, ask rules on commit/push) | 4 |
+| 2026-12-11 | Cut PC permission prompts for good | Consolidated settings.local.json (allow/ask/deny for Bash + PowerShell), rule-matching check of 35 commands, pc-capture-permissions.md rewrite, brief templates in 4 docs, README line | 5 |

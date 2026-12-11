@@ -1,109 +1,133 @@
-# PC capture runs without permission prompts
+# PC rounds without permission prompts
 
-How Remote Control (RC) capture rounds on Takeru's PC run without stopping for
-permission prompts, without loosening safety anywhere else.
+How Remote Control (RC) rounds on Takeru's PC (game MCP captures, Blender MCP bakes and renders, PC critic,
+git fetch/checkout, committing bakes and report shots to the job's `claude/*` branch, pre-merge check) run
+without stopping for permission prompts, and without loosening anything outside those steps.
 
-## Why the PC kept prompting
+Current file: [pc-capture-permissions/settings.local.json](pc-capture-permissions/settings.local.json)
+(2026-12-11, replaces the 2026-12-08 file). Takeru installs it by hand, once, in both capture folders.
 
-1. **RC sessions started in the wrong folder.** Only `D:\Naval Wargame` was set
-   up as a Remote Control folder, so every RC session started there and then
-   worked in `D:\Naval Wargame-deepseek`. That folder was outside the session's
-   working directory, so file writes and commands there needed approval, and
-   the session did not read any settings from it.
-2. **Auto mode's safety check sees Godot runs, kills and pushes as risky** when
-   they are written as free-form commands (long exe paths, env vars, `taskkill`,
-   `git push --force` to a new branch).
-3. **A thread loses its folder tools while Remote Control is on.** Requesting or
-   running an RC session turns that thread's PC folder tools off ("a permissions
-   deny rule now blocks this tool"). A session that merely finishes its work is
-   still "on". Fix: call `stop_remote_control` when the PC round is done. The
-   folder tools come back on the thread's next turn (not the same turn),
-   verified 2026-12-08.
+## Install (Takeru, once)
 
-## The fix
+Copy `settings.local.json` over `.claude\settings.local.json` in **both** `D:\Naval Wargame-deepseek` and
+`D:\Naval Wargame-capture2`. Then start a new RC session in each (a running session keeps the old rules).
+Claude can't do this step: `.claude` is a protected folder that Claude on the PC and the folder tools refuse to
+write, on purpose, so Claude can never widen its own permissions.
 
-- `D:\Naval Wargame-deepseek` is its own Remote Control folder (Claude desktop
-  app > Settings > Claude Code > Remote Control > Add folder). RC capture
-  sessions start there: `start_remote_control` with folder
-  `D:\Naval Wargame-deepseek`.
-- That folder has `.claude\settings.local.json` (copy of
-  [pc-capture-permissions/settings.local.json](pc-capture-permissions/settings.local.json)).
-  On Windows Claude Code reads the local settings file from the folder the
-  session starts in, so it applies only to sessions started in the capture
-  folder. It is untracked, so branch checkouts never change it.
-  - **Allowed without asking:** `git fetch origin`, checkout/switch of
-    `claude/*` branches, `git stash push`, read-only git, `dotnet build`, the two
-    scripts below, and edits under `captures\`.
-  - **Still asks Takeru:** any other `git push`, `git merge`, `git commit`,
-    `git reset`.
-  - **Never:** `git clean`, dropping/clearing stashes, removing worktrees,
-    editing `.claude\` (also a protected path), reading `~/.ssh` or the
-    ElevenLabs key.
-  - Anything not listed goes to auto mode's normal check as before.
-- Two fixed scripts in `D:\Naval Wargame-deepseek\.claude\capture-tools\`
-  (copies of the ones in [pc-capture-permissions/](pc-capture-permissions/)).
-  `.claude\` is a protected path, so Claude cannot quietly change them:
-  - `capture-run.ps1 -Tag <t> -Env "A=1;B=2" -GameArgs "--capture-x t" [-OutDir sub\dir] [-TimeoutSec 120] [-Headless]`
-    runs the mono Godot exe at 1920x1080, `--fixed-fps 30`, with a hard
-    time-out (max 180 s) that ends the game's process tree, saves the log to
-    `captures\logs\`, prints ERROR lines, and optionally moves `<Tag>_*.png`
-    into `captures\<OutDir>\`. It refuses `--script`, editor and export flags.
-  - `push-captures.ps1 -Name <topic> -From captures\a,captures\b` pushes only
-    image/log files from under `captures\` to the branch `captures/<topic>`,
-    using a temporary index, so the working tree, the index and the checked-out
-    branch are untouched. It cannot push code, `main` or `claude/*`.
-- Both are run exactly as
-  `powershell -NoProfile -ExecutionPolicy Bypass -File .claude\capture-tools\<script>.ps1 ...`
-  so the allow rules match. Put that exact form in RC briefs.
+One-time Python packages for `tools/premerge_check.py` (the PC lacked `trimesh`): the first RC session that needs
+the check runs `python -m pip install --user numpy scipy trimesh rtree` (allowed, exactly that line).
 
-## Game MCP (preferred for driven rounds)
+## Why the PC kept prompting (measured 2026-12-11)
 
-The same settings file also turns on the `naval-game` MCP server from `.mcp.json` and allows its
-tools (`mcp__naval-game`), so a Remote Control session can launch the game, move the camera, take
-screenshots and read values with no prompts and no shell commands. See [game-mcp.md](game-mcp.md).
-`capture-run.ps1` stays for scripted `--capture-*` runs.
+1. **Script rules are switched off in auto mode.** RC sessions run in auto mode. On entering auto mode Claude
+   Code drops allow rules that start an interpreter or a script path with a wildcard (`powershell ... -File
+   x.ps1 *`, `.claude\capture-tools\x.ps1 *`), see
+   [auto mode: how the classifier evaluates actions](https://code.claude.com/docs/en/permission-modes). So
+   `capture-run.ps1` and `push-captures.ps1` were never pre-approved; each run went to the safety check, which
+   sometimes refused (the "PC safety check blocked the upload" rounds).
+2. **The old file forced a prompt for every commit and push.** It had `git commit *` and `git push *` as `ask`
+   rules. An ask rule prompts even in auto mode, so every bake or report-shot commit cost an Allow.
+3. **Steps nobody listed:** `git checkout --detach` (refused 2026-12-10), copying shots into `docs\reports`,
+   `git add`, the pre-merge check, reading references in `D:\Naval Wargame\Generated Assets`.
+4. Still true: a thread's PC folder tools are off while an RC session is requested or running, and folder-read
+   prompts can only be approved at the PC, not from Takeru's phone. That is why the default route below no
+   longer uses folder access.
 
-## RC brief template
+The fix: only plain, narrow command rules (they stay on in auto mode and are decided before the safety check),
+explicit deny rules for everything risky, no scripts.
 
-> Work only in D:\Naval Wargame-deepseek (standing capture folder, Takeru's rule
-> 14b). Run exactly one command per round, in exactly this form:
-> `powershell -NoProfile -ExecutionPolicy Bypass -File .claude\capture-tools\capture-run.ps1 -Branch <claude/branch> [-Import] -Tag <t> -Env "<VARS>" -GameArgs "<args>" -OutDir <topic>\<t>`
-> then
-> `powershell -NoProfile -ExecutionPolicy Bypass -File .claude\capture-tools\push-captures.ps1 -Name <topic> -From captures\<topic>\<t>`.
-> Report the script output. Do not run git, Godot, dotnet, copy, taskkill or
-> git push any other way, and do not shorten the powershell form.
+## What each rule does
 
-Every command outside the allow-list is a prompt for Takeru. Lessons from
-2026-12-09 (jet ski thread, two prompts per round): briefs that asked for a
-free-form fast-forward (`git merge --ff-only`), a direct Godot `--import`, a log
-copy, or `powershell -File ...` without `-NoProfile -ExecutionPolicy Bypass`
-all fell outside the list. `-Branch` and `-Import` now do the branch, build and
-import inside the allowed script, and the log path is quoted (it used to land in
-a stray `D:\Naval` file).
+Every rule exists twice, once for the Bash tool and once for the PowerShell tool (same text; PowerShell also
+accepts `\` paths). `*` stands for any text.
 
-Always pass `-Import` with `-Branch`: the branch step stashes the tracked
-`.import` files the last import rewrote, and without a fresh import new models
-fail to load ("Failed loading resource", grey stand-in hull; js5, 2026-12-09).
-For FPS runs add `-NoFixedFps` (the default `--fixed-fps 30` skews frame times).
+**Allowed without asking**
 
-## Pulling the captures into the cloud thread
+| Rule | What it lets Claude do | Why it is safe |
+|---|---|---|
+| `mcp__naval-game`, `mcp__blender` (+ `enabledMcpjsonServers`) | the game and Blender MCP tools: launch, camera, screenshots, settings, ship review, import, bakes, renders, live modelling | local tools on this PC only |
+| `git fetch`, `git fetch origin *` | download branches from GitHub | changes no file in the folder |
+| `git checkout -B claude/*`, `git checkout claude/*`, `git switch [-C] claude/*` | put the folder on a Claude job branch | only `claude/` branches; git refuses if it would overwrite uncommitted work |
+| `git checkout --detach *`, `git switch --detach *` | leave a branch (e.g. back to plain main for Takeru's other app) | moves no branch; refuses to overwrite work |
+| `git stash`, `git stash -u`, `git stash push *`, `git stash list` | park leftover changes before a switch | nothing is lost; drop/clear stay denied |
+| `git status/log/diff/show/rev-parse *`, `git branch --show-current` | read-only checks | read only |
+| `git add assets/*`, `git add docs/reports/*` | stage baked models/textures and report shots | only those two folders; `git add .`, `-A`, `-u`, anything with `.claude` are denied |
+| `git add -f captures/mcp/*` | stage chosen capture images (captures are git-ignored, hence `-f`) | only under `captures\mcp` |
+| `git commit -m *` | commit what was staged, on the current branch | local only; `-a`, `--all`, `--amend` denied |
+| `git push origin claude/*`, `git push -u origin claude/*` | push the job branch to GitHub | only `claude/` names; see the push deny list |
+| `cp captures/mcp/* docs/reports/*` (`Copy-Item` in PowerShell), `mkdir -p docs/reports/*` | copy report shots into the branch's report folder | copies from captures into reports only |
+| `dotnet build [*]` | build the game and both MCP bridges | same as before |
+| `python tools/premerge_check.py [claude/*]` (also `py`) | the pre-merge gate | read-only check, changes nothing |
+| `python -m pip install --user numpy scipy trimesh rtree` (also `py`) | one-time packages for the gate | exactly these four packages, user folder |
+| `Edit(./captures/**)`, `Edit(./docs/reports/**)` | write `findings.md`, notes, logs | only those folders |
+| `Read(//d/Naval Wargame/Generated Assets/**)` | open Takeru's reference images for critics | read only |
 
-- Preferred since 2026-12-09: keep ONE Remote Control session open for the
-  whole job and pull each round by branch (push-captures.ps1 + `git archive`,
-  below). Takeru gave a standing OK for uploading captures to `captures/<topic>`
-  (explosions thread, 2026-12-08). Stopping the session after every round costs
-  him a fresh Allow card each round.
+**Asks Takeru (rare; briefs never use them):** `git merge`, `git rebase`, `git reset`, `git stash pop/apply`.
 
-- Without a push (rule 14a): after the RC round reports, call `stop_remote_control`,
-  end the turn, then on the next turn stage the files from
-  `D:\Naval Wargame-deepseek\captures\...` with read-only folder access.
-- Fallback, only with Takeru's OK (rule 14a says no PC pushes) - by branch: `git fetch origin captures/<topic> && git archive FETCH_HEAD captures/<topic>/<t> | tar -x -C <dir>`
-  (same pattern as `terrain-captures`).
+**Never (denied, even if asked):**
+
+| Rule | Blocks |
+|---|---|
+| `git push` and `git push origin` bare, `*main*`, `*master*`, `*HEAD*`, `*:*` | any push to main, or a push whose target isn't spelled out as a `claude/` branch |
+| `*--force*`, `-f`, `*+*`, `*--delete*`, `-d`, `*--mirror*`, `*--all*`, `*--tags*`, `*--prune*` | force pushes, deletes and bulk pushes |
+| `git commit -a*`, `*--all*`, `*--amend*` | folder-wide commits (project rule) and rewriting commits |
+| `git add .`, `* .`, `-A`, `--all`, `-u`, `--force`, `*.claude*`, `*settings.local*` | folder-wide adds (project rule) and committing the allow-list |
+| `git clean`, `git stash drop/clear`, `git worktree remove`, `git branch -D`, `git restore`, `git checkout --`, `checkout/switch -f`, `--discard-changes`, `git update-ref` | anything that throws away work |
+| `git remote *`, `git config *` | changing where pushes go or git's behaviour |
+| `Edit(./.claude/**)`, `Read(~/.ssh/**)`, `Read(~/.elevenlabs/**)` | editing its own permissions, reading keys |
+
+Anything not listed (e.g. `git checkout main`) goes to auto mode's safety check as before.
+
+Limits, said plainly: rules match the command as written. A push written another way (`git -C dir push ...`)
+isn't matched by these rules; it goes to the safety check instead, which by default allows pushes to this repo,
+so briefs must use the exact forms below. Run commands from the folder itself, one per line; never `git -C`,
+`cd x &&`, or a script.
+
+## Default route: PC commits to the job branch, cloud pulls from git
+
+Since 2026-12-11 (Takeru approved) this replaces folder-access staging and `push-captures.ps1`:
+
+- **Critic rounds:** the PC critic (`pc-critic` skill) sends back findings only. No images move.
+- **Bakes:** the RC session commits the baked files under `assets/` to the job branch and pushes it.
+- **Pictures the cloud needs** (final report shots, or a few images the thread must see itself): the RC session
+  copies the chosen ones into `docs/reports/<job>/` (final shots) or stages them from `captures/mcp/...` with
+  `git add -f`, commits and pushes. Keep it to the shots needed (about 10 JPGs a round, no full review folders):
+  everything committed stays in the repo history.
+- **Cloud thread:** `git pull` (or `git fetch origin <branch> && git merge --ff-only FETCH_HEAD`) before its next
+  change. The cloud's own pushes and the PC's go to the same branch, so push from one side at a time; if the PC's
+  push is refused as not fast-forward, the RC session reports it and the cloud thread re-sends the round.
+- Folder access (rule 14a's old route) stays a fallback only when Takeru is at the PC.
+- No new branch names per round: the RC session checks out the job branch itself. Only if both capture folders
+  work on one job at once does the second folder use `claude/<job>-b` (a branch can be checked out in one folder
+  at a time).
+
+## RC brief (standard; copy and fill in)
+
+> Work only in <D:\Naval Wargame-capture2 | D:\Naval Wargame-deepseek> (standing capture folder, Takeru's rule
+> 14b). Run each command on its own, exactly as written, from that folder (no `git -C`, no `cd ... &&`, no
+> scripts). `git fetch origin <claude/branch>`; `git checkout -B <claude/branch> FETCH_HEAD` (if it refuses
+> because of local changes: `git stash push -m "<round> leftovers <date>"`, then again); `dotnet build`;
+> game_import. Then <the round: naval-game tools / game_ship_review / blender tools / pc-critic skill>.
+> <If files go back:> `git add assets/ships/<ship>` / `cp captures/mcp/<...>.jpg docs/reports/<job>/` then
+> `git add docs/reports/<job>`; `git commit -m "<ship>: <what> (PC round <round>)"`;
+> `git push origin <claude/branch>`. Reply with the findings block / commit id. Keep this session open for the
+> next round.
+
+Keep one RC session open per job (one Allow card for the session); later rounds are new messages to it. The
+workflow docs ([game-mcp.md](game-mcp.md), [blender-mcp.md](blender-mcp.md), [pc-critic.md](pc-critic.md),
+[ship-review.md](ship-review.md)) use this template.
+
+## Retired (kept for old branches)
+
+`capture-run.ps1` and `push-captures.ps1` in [pc-capture-permissions/](pc-capture-permissions/) are no longer
+installed in the capture folders (rule 15: rounds use the MCP tools) and their allow rules were never active in
+auto mode anyway. `push-captures.ps1` pushed to `captures/<topic>` branches; old ones can still be read with
+`git fetch origin captures/<topic> && git archive FETCH_HEAD ... | tar -x`.
 
 ## Two capture folders
 
 Since 2026-12-11 there are two standing capture folders, both git worktrees of
-`D:\Naval Wargame` with the same `.claude` folder (allow-list + capture-tools):
+`D:\Naval Wargame` with the same `.claude\settings.local.json` (the allow-list above):
 
 | Folder | Use |
 | --- | --- |
@@ -113,14 +137,14 @@ Since 2026-12-11 there are two standing capture folders, both git worktrees of
 - The coordinator hands each PC job one folder; two jobs can run rounds at the
   same time. Each folder is its own Remote Control folder: start the RC session
   with the folder the job was given. Rule 14b's standing approval covers both.
-- Nothing in the tools names a folder: `capture-run.ps1` works from the folder it
-  sits in, `.mcp.json` uses relative bridge paths, and the game and Blender MCP
+- Nothing in the tools names a folder: `.mcp.json` uses relative bridge paths, and the game and Blender MCP
   servers pick a free port and a fresh token per launch, so two sessions never
   collide.
 - Both share one GPU (8 GB). Two capture rounds at once are fine; FPS checks and
   GPU bakes need the other folder idle (no game or Blender running there).
 - Both share one `.git` (in `D:\Naval Wargame`), so a branch can be checked out
-  in only one folder at a time. Use a round branch per folder (`claude/<job>-<round>`).
+  in only one folder at a time. A job uses its own branch in the folder it was given;
+  a second folder on the same job uses `claude/<job>-b`.
 - Setting up another one: on the PC, `git fetch origin` then
   `git worktree add --detach "D:\Naval Wargame-<name>" origin/main` from
   `D:\Naval Wargame`, `dotnet build` and one headless Godot `--import` in the new
@@ -169,12 +193,3 @@ Fix (branch `claude/project-thread-svd7jd`):
   (Takeru's OK), so the deepseek folder and `D:\Naval Wargame` take the new files on
   their next checkout or pull.
 
-## Installing or updating on the PC
-
-Copy `settings.local.json` to `D:\Naval Wargame-deepseek\.claude\` and the two
-scripts to `D:\Naval Wargame-deepseek\.claude\capture-tools\`. Takeru has to
-place `settings.local.json` himself: remote folder tools refuse writes into
-`.claude`, and Claude on the PC won't write its own allow-list even when asked.
-It can copy the scripts (one prompt). Since 2026-12-10 the file also enables the `blender` server and allows
-`mcp__blender` ([blender-mcp.md](blender-mcp.md)). Installed 2026-12-08; the capture folder
-was added as a Remote Control folder the same night.

@@ -3,8 +3,8 @@
 Use for every critic pass on in-game pictures (project rules 8c and 9): ship models, fix rounds, effects,
 terrain. The Remote Control (RC) session on Takeru's PC takes the captures, runs a fresh Fable 5.2 critic on
 them right there, acts as director, and sends the cloud thread only the kept findings. The cloud thread never
-pulls images between rounds (no folder hand-back, no extra Allow card); it stages pictures once, at the end,
-for the report page.
+pulls images between rounds (no folder hand-back, no extra Allow card); at the end the RC session commits the
+report shots to the job branch and the thread pulls them from git ([pc-capture-permissions.md](pc-capture-permissions.md)).
 
 ## Pieces
 
@@ -34,7 +34,7 @@ tells it to fall back to `general-purpose` with `model: fable` and the agent fil
 ## RC brief (copy and fill in)
 
 > Work only in D:\Naval Wargame-capture2 (standing capture folder, Takeru's rule 14b; or D:\Naval Wargame-deepseek
-> if the coordinator says so). `git fetch origin <branch>`; `git checkout -B <branch> FETCH_HEAD`; `dotnet build`;
+> if the coordinator says so). Run each command on its own, exactly as written (no `git -C`, `cd &&` or scripts). `git fetch origin <branch>`; `git checkout -B <branch> FETCH_HEAD`; `dotnet build`;
 > game_import. game_launch args "<sandbox flag> --sandbox"; game_ship_review ship "<class>" tag "<tag>"; game_stop.
 > Then do a critic pass with the pc-critic skill (`.claude/skills/pc-critic/SKILL.md`): kind ship, folder
 > captures\mcp\review\<class>\<tag>\, pass <1|2>, notes for the critic: "<facts, e.g. weapon sockets are empty
@@ -45,7 +45,8 @@ For a non-ship look check, replace the review call with the job's camera and scr
 `kind visual`, the folder, the images to judge and the question.
 
 Keep one RC session open per job (one Allow card); later rounds reuse it with a new brief message. Stop it only
-when the job is done, then stage the final pictures with folder access for the report (rule 14a).
+when the job is done. Final pictures: last brief has the RC session `cp captures/mcp/<...>.jpg docs/reports/<job>/`,
+`git add docs/reports/<job>`, `git commit -m "..."`, `git push origin <claude/branch>`; the thread pulls from git.
 
 ## Findings format
 
