@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://7u1jtvipdp0y"
+path.bptc="res://.godot/imported/nameboard_albedo.png-7544671c3bd3460d9475504d728fff9c.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/nameboard_albedo.png"
+dest_files=["res://.godot/imported/nameboard_albedo.png-7544671c3bd3460d9475504d728fff9c.bptc.ctex"]
 
 [params]
 

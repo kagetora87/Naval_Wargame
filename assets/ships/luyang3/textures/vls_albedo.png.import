@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bochleicbdin1"
+path.bptc="res://.godot/imported/vls_albedo.png-4a5897afa4e333fc178b747c2bbc8371.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/luyang3/textures/vls_albedo.png"
+dest_files=["res://.godot/imported/vls_albedo.png-4a5897afa4e333fc178b747c2bbc8371.bptc.ctex"]
 
 [params]
 

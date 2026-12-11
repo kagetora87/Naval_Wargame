@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bjlrlsga61fb6"
+path.bptc="res://.godot/imported/flightdeck_normal.png-f11e5afc9b493aa5fd146a7b6c312d07.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/luyang3/textures/flightdeck_normal.png"
+dest_files=["res://.godot/imported/flightdeck_normal.png-f11e5afc9b493aa5fd146a7b6c312d07.bptc.ctex"]
 
 [params]
 

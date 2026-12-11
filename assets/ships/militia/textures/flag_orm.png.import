@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cq0rktjhhkwmx"
+path.bptc="res://.godot/imported/flag_orm.png-7e86cf8c6727ed3bd12a4f2fece5ed93.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/flag_orm.png"
+dest_files=["res://.godot/imported/flag_orm.png-7e86cf8c6727ed3bd12a4f2fece5ed93.bptc.ctex"]
 
 [params]
 

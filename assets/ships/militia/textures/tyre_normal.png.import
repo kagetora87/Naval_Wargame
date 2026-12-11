@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b0tgn57ne4e1n"
+path.bptc="res://.godot/imported/tyre_normal.png-c14ef48a2bde3609b5ce9c610a97f840.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/tyre_normal.png"
+dest_files=["res://.godot/imported/tyre_normal.png-c14ef48a2bde3609b5ce9c610a97f840.bptc.ctex"]
 
 [params]
 

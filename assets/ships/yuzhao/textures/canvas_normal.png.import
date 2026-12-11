@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dbqtf0tjpp5kx"
+path.bptc="res://.godot/imported/canvas_normal.png-650c1579f093d68a2cbaeeff4c17d070.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/canvas_normal.png"
+dest_files=["res://.godot/imported/canvas_normal.png-650c1579f093d68a2cbaeeff4c17d070.bptc.ctex"]
 
 [params]
 

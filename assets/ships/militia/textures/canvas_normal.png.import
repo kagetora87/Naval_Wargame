@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bby0wbfneh3ep"
+path.bptc="res://.godot/imported/canvas_normal.png-75bcbc54712e0dd777a166bcfe9bbd49.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/canvas_normal.png"
+dest_files=["res://.godot/imported/canvas_normal.png-75bcbc54712e0dd777a166bcfe9bbd49.bptc.ctex"]
 
 [params]
 

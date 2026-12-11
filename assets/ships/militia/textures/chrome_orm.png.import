@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dsct5juvr2k84"
+path.bptc="res://.godot/imported/chrome_orm.png-1ef9db8c80375b88da09e3ceec814eca.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/chrome_orm.png"
+dest_files=["res://.godot/imported/chrome_orm.png-1ef9db8c80375b88da09e3ceec814eca.bptc.ctex"]
 
 [params]
 

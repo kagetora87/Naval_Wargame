@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cuth1qi3wdmok"
+path.bptc="res://.godot/imported/boathull_normal.png-87aeca437018ba749c61973f70dbef7b.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/boathull_normal.png"
+dest_files=["res://.godot/imported/boathull_normal.png-87aeca437018ba749c61973f70dbef7b.bptc.ctex"]
 
 [params]
 

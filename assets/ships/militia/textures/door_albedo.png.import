@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://blbaxixtf730i"
+path.bptc="res://.godot/imported/door_albedo.png-f380af6e6227e5be2d9d58be1494fba0.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/door_albedo.png"
+dest_files=["res://.godot/imported/door_albedo.png-f380af6e6227e5be2d9d58be1494fba0.bptc.ctex"]
 
 [params]
 

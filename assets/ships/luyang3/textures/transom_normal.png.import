@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bs4ryjxwpv6da"
+path.bptc="res://.godot/imported/transom_normal.png-96690f96c220c6996f61bd0cf59ea100.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/luyang3/textures/transom_normal.png"
+dest_files=["res://.godot/imported/transom_normal.png-96690f96c220c6996f61bd0cf59ea100.bptc.ctex"]
 
 [params]
 

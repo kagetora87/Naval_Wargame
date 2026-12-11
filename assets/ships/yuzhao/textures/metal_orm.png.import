@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://wxllj2dbwscf"
+path.bptc="res://.godot/imported/metal_orm.png-c5ca2f23f28fcda3b353a1e4f0f3a724.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/metal_orm.png"
+dest_files=["res://.godot/imported/metal_orm.png-c5ca2f23f28fcda3b353a1e4f0f3a724.bptc.ctex"]
 
 [params]
 

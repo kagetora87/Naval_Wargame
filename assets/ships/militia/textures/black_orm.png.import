@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cmllixt161jhv"
+path.bptc="res://.godot/imported/black_orm.png-80176a60ad22800084d656bfc768bc9f.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/black_orm.png"
+dest_files=["res://.godot/imported/black_orm.png-80176a60ad22800084d656bfc768bc9f.bptc.ctex"]
 
 [params]
 

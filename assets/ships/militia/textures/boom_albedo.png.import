@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://hu1vboo7dgm0"
+path.bptc="res://.godot/imported/boom_albedo.png-9a00b942c0df0492b74cfedba10b5764.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/boom_albedo.png"
+dest_files=["res://.godot/imported/boom_albedo.png-9a00b942c0df0492b74cfedba10b5764.bptc.ctex"]
 
 [params]
 

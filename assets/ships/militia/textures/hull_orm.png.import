@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bfbhrx41ysjxj"
+path.bptc="res://.godot/imported/hull_orm.png-923a543068cd4af2b378f8c49557f291.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/hull_orm.png"
+dest_files=["res://.godot/imported/hull_orm.png-923a543068cd4af2b378f8c49557f291.bptc.ctex"]
 
 [params]
 

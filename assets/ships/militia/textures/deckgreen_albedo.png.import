@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://daqfa5h4k46sd"
+path.bptc="res://.godot/imported/deckgreen_albedo.png-33c451e73c63d4823a9e8480ea11631b.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/deckgreen_albedo.png"
+dest_files=["res://.godot/imported/deckgreen_albedo.png-33c451e73c63d4823a9e8480ea11631b.bptc.ctex"]
 
 [params]
 

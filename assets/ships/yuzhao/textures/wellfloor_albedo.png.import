@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b1l31e40c51fw"
+path.bptc="res://.godot/imported/wellfloor_albedo.png-c98c83d9181bfc36f228ab715d24f760.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/wellfloor_albedo.png"
+dest_files=["res://.godot/imported/wellfloor_albedo.png-c98c83d9181bfc36f228ab715d24f760.bptc.ctex"]
 
 [params]
 

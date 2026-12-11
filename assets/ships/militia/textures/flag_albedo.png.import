@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://evi32ne2unih"
+path.bptc="res://.godot/imported/flag_albedo.png-88879160087bbdcfd5caeb362106d813.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/flag_albedo.png"
+dest_files=["res://.godot/imported/flag_albedo.png-88879160087bbdcfd5caeb362106d813.bptc.ctex"]
 
 [params]
 

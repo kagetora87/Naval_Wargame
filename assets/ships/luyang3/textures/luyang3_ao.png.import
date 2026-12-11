@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d18x7gdwabc2k"
+path.bptc="res://.godot/imported/luyang3_ao.png-9a54acf2c6e5fadf6efe28d4b8b2bec3.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/luyang3/textures/luyang3_ao.png"
+dest_files=["res://.godot/imported/luyang3_ao.png-9a54acf2c6e5fadf6efe28d4b8b2bec3.bptc.ctex"]
 
 [params]
 

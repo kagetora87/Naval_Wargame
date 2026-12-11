@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b2blcpyb3sy2r"
+path.bptc="res://.godot/imported/rope_normal.png-ffbd47e3498e06083e9622053c2d7f67.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/rope_normal.png"
+dest_files=["res://.godot/imported/rope_normal.png-ffbd47e3498e06083e9622053c2d7f67.bptc.ctex"]
 
 [params]
 

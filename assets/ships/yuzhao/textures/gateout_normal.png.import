@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bxw2ld5yvtnli"
+path.bptc="res://.godot/imported/gateout_normal.png-ee45f21f2ad21cedfa12b7458c4f9448.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/gateout_normal.png"
+dest_files=["res://.godot/imported/gateout_normal.png-ee45f21f2ad21cedfa12b7458c4f9448.bptc.ctex"]
 
 [params]
 

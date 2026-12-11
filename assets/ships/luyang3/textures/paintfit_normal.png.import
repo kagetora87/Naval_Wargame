@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bnd1472b0dn0q"
+path.bptc="res://.godot/imported/paintfit_normal.png-33702bf8ecc2ee3b37d4c05d873cfc7d.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/luyang3/textures/paintfit_normal.png"
+dest_files=["res://.godot/imported/paintfit_normal.png-33702bf8ecc2ee3b37d4c05d873cfc7d.bptc.ctex"]
 
 [params]
 

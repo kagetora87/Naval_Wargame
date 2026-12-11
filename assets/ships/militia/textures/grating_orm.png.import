@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://8rtd3eqxtaa0"
+path.bptc="res://.godot/imported/grating_orm.png-028b743c3c71c3190244cf633e7dda8b.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/grating_orm.png"
+dest_files=["res://.godot/imported/grating_orm.png-028b743c3c71c3190244cf633e7dda8b.bptc.ctex"]
 
 [params]
 

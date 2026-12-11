@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ft1yb7mpl2la"
+path.bptc="res://.godot/imported/radome_normal.png-ffc0642ff61162aaca796ec2075d5562.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/radome_normal.png"
+dest_files=["res://.godot/imported/radome_normal.png-ffc0642ff61162aaca796ec2075d5562.bptc.ctex"]
 
 [params]
 

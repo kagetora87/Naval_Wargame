@@ -1,0 +1,6 @@
+# Line endings: store and check out text as LF everywhere, so a tool on the PC
+# that rewrites a file with CRLF (project.godot did) never shows up as a change.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

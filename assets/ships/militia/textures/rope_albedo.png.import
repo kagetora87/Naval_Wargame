@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://2to4h0ackm8i"
+path.bptc="res://.godot/imported/rope_albedo.png-2c12fb159c2bef76bc6cb69c96ce1d24.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/rope_albedo.png"
+dest_files=["res://.godot/imported/rope_albedo.png-2c12fb159c2bef76bc6cb69c96ce1d24.bptc.ctex"]
 
 [params]
 

@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://0wdwn3t2gf2p"
+path.bptc="res://.godot/imported/exhaust_orm.png-03073aca2aad5409769186ea47036a27.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/exhaust_orm.png"
+dest_files=["res://.godot/imported/exhaust_orm.png-03073aca2aad5409769186ea47036a27.bptc.ctex"]
 
 [params]
 

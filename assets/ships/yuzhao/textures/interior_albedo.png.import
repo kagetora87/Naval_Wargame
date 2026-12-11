@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c3hfmwfcmeq4j"
+path.bptc="res://.godot/imported/interior_albedo.png-99f9b6fa6927c409149e49b5069d8b7b.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/yuzhao/textures/interior_albedo.png"
+dest_files=["res://.godot/imported/interior_albedo.png-99f9b6fa6927c409149e49b5069d8b7b.bptc.ctex"]
 
 [params]
 

@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://yvhn47ljso0a"
+path.bptc="res://.godot/imported/bluepaint_orm.png-0a2dfab8ac884de9df5dbb3379f2eaea.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/militia/textures/bluepaint_orm.png"
+dest_files=["res://.godot/imported/bluepaint_orm.png-0a2dfab8ac884de9df5dbb3379f2eaea.bptc.ctex"]
 
 [params]
 

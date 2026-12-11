@@ -2,6 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c4j7i0j8pp4lv"
+path.bptc="res://.godot/imported/portal_orm.png-b899c2da56b56d75f7e97c710bfb979a.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/ships/luyang3/textures/portal_orm.png"
+dest_files=["res://.godot/imported/portal_orm.png-b899c2da56b56d75f7e97c710bfb979a.bptc.ctex"]
 
 [params]
 
