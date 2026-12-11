@@ -407,3 +407,15 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-11 | Build the Type 815 spy ship model | Fixes from critic 2 (radome seam mask bug, plinth), premerge geometry items, workflow write-up | 12 |
 | 2026-12-11 | Build the Type 815 spy ship model | PC rounds t3 (bake, final review, report shots, FPS) and t4 (bake) | 18 |
 | 2026-12-11 | Build the Type 815 spy ship model | Untrack build output, premerge check, report page | 10 |
+| 2026-12-11 | Build the Type 072-III landing ship | PC round 0: download TurboSquid previews + 13 photos (proxy blocks them in the cloud) | 14 |
+| 2026-12-11 | Build the Type 072-III landing ship | Fable spec, kit scaffold, hull + bmesh bow opening, doors/ramp, hold, stern door/dock, super, fittings, Ballast/wet-mask/interior rig hooks, review JSON, registry | 40 |
+| 2026-12-11 | Build the Type 072-III landing ship | PC round r1 (compile, GPU bake 7.0 min, review, rig checks) + critic pass 1 (Fable, 10 kept) | 16 |
+| 2026-12-11 | Build the Type 072-III landing ship | Fixes from critic 1 (paint, door seam, deck gear, cranes, radome, masts, boats, portholes, galleries, ramp, transom corners) | 8 |
+| 2026-12-11 | Build the Type 072-III landing ship | PC round r2 (bake 5.7 min, review) + critic pass 2 (Fable, 11 kept) | 23 |
+| 2026-12-11 | Build the Type 072-III landing ship | Fixes from critic 2 (plane-trimmed door shells, bow number, decks, ramp, transom recess) + workflow write-up | 3 |
+| 2026-12-11 | Build the Type 072-III landing ship | PC round r3 (bake 3.7 min, final review, FPS) | 8 |
+| 2026-12-11 | Build the Type 072-III landing ship | r3 fixes (soffit zigzag, helideck text) + premerge coplanar fixes | 4 |
+| 2026-12-11 | Build the Type 072-III landing ship | PC round r4 (bake 4.4 min, bow/helideck check, reference .import) | 19 |
+| 2026-12-11 | Build the Type 072-III landing ship | Helideck text measured + fixed in cloud, premerge gap fixes | 6 |
+| 2026-12-11 | Build the Type 072-III landing ship | PC round r5 after allow-list install (bake 5.0 min, 0 prompts) | 7 |
+| 2026-12-11 | Build the Type 072-III landing ship | Premerge check (PASS), time log, report page | 12 |
