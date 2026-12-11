@@ -199,15 +199,15 @@ def files_from(args):
 
 
 def all_uids():
-    """uid -> file, over every .import file under the project (tracked or not)."""
+    """uid -> files, over every .import and .uid file under the project (tracked or not)."""
     seen = {}
     for d, dirs, fs in os.walk(ROOT):
         dirs[:] = [x for x in dirs if x not in (".git", ".godot", "build")]
         for x in fs:
-            if x.endswith(".import"):
+            if x.endswith(".import") or x.endswith(".uid"):
                 p = os.path.join(d, x)
                 with open(p, encoding="utf-8", errors="replace") as h:
-                    m = re.search(r'^uid="(uid://[^"]+)"', h.read(), re.M)
+                    m = re.search(r'^uid="?(uid://[a-z0-9]+)', h.read(), re.M)
                 if m:
                     seen.setdefault(m.group(1), []).append(p)
     return seen

@@ -147,6 +147,22 @@ Fix (branch `claude/project-thread-svd7jd`):
   rewrites no longer count as changes.
 - A branch cut before this fix still holds the old templates; merge main into it
   (or run `fix` on it) and its rounds stay clean too.
+- Second gap, found by the capture2 test (2026-12-11): 329 files Godot generates
+  were never committed (`.import` for music, UI fonts, `docs/reference` photos and
+  3 LHA files; `.uid` for 105 scripts/shaders). Each folder wrote its own copies as
+  untracked files, with different random uids per folder. They are now committed
+  from the capture2 import. Every importable file and script now has its
+  `.import`/`.uid` in git; keep it that way (commit the `.uid` Godot writes next to
+  a new script).
+- Migration: git refuses to overwrite an untracked file on checkout or pull, even an
+  identical one, unless it is ignored. So the paths are listed in
+  [generated-files-2026-12-11.txt](pc-capture-permissions/generated-files-2026-12-11.txt);
+  append that list once to `D:\Naval Wargame\.git\info\exclude` (shared by every
+  worktree of that repo), and the old untracked copies are replaced on the next
+  checkout. The entries are harmless afterwards (exclude never affects tracked files).
+- 11 building/prop textures got a new uid on a second full import in capture2
+  (only the uid line changed; no clash in any folder's uid cache or file). The
+  committed files carry Godot's new uids.
 
 ## Installing or updating on the PC
 
