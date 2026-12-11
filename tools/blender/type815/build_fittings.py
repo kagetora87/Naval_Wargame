@@ -74,7 +74,7 @@ for s in (-1, 1):
     for y in (-5.0, 16.0):
         F.lifebuoy(buoys, (s * (hb_de(y) - 0.38), y, Z_01 + 0.65), Vector((s, 0, 0)))
     F.lifebuoy(buoys, (s * (hb_de(46.0) - 0.33), 46.0, deck_z(46.0) + 0.65), Vector((s, 0, 0)))
-    F.lifebuoy(buoys, (s * 5.93, 15.0, 13.65), Vector((s, 0, 0)))
+    F.lifebuoy(buoys, (s * 5.77, 15.0, 13.65), Vector((s, 0, 0)))
 fine(buoys.build(parent=ROOT))
 
 lad = Part("Ladders")                                        # inclined ladders (spec 4)

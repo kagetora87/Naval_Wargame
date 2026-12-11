@@ -110,7 +110,7 @@ for x0, x1 in ((5.6, 6.9), (2.0, 5.0), (-5.0, -2.0), (-6.9, -5.6)):   # transom 
     a, b = u_at_x(x1), u_at_x(x0)
     holes.append((min(a, b), max(a, b), SLOT_Z[0], SLOT_Z[1], 0.5))
 stern = Part("Hull_Stern")
-pierced_wall(stern, s_path, s_in, stations_for(0.0, SL[-1], holes, step=0.8), Z_MOOR, Z_HELO, holes, t=0.2,
+pierced_wall(stern, s_path, s_in, sorted(set(stations_for(0.0, SL[-1], holes, step=0.8)) | set(SL)), Z_MOOR, Z_HELO, holes, t=0.2,
              m="M_Hull", caps=True)
 # helideck slab 5.2 .. 5.4 inside the walls
 inner = [(x + s_in(u)[0] * 0.2, y + s_in(u)[1] * 0.2) for u, (x, y) in zip(SL, SP)]
