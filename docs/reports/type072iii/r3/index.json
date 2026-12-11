@@ -1,0 +1,653 @@
+{
+  "class": "type072iii",
+  "ship": "Putuo Shan (LST-939)",
+  "model": "res://assets/ships/type072iii/type072iii.gltf",
+  "tag": "r3",
+  "folder": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3",
+  "shots_taken": 33,
+  "seconds": 8.6,
+  "bounds": {
+    "length": 120,
+    "beam": 16.9,
+    "top": 25.9,
+    "bottom": -4
+  },
+  "deploy_groups": [
+    "Ballast",
+    "Bow",
+    "Stern"
+  ],
+  "mounts": [],
+  "shots": [
+    {
+      "name": "01_bow_quarter_port",
+      "set": "standard",
+      "pose": {
+        "Name": "01_bow_quarter_port",
+        "Set": "standard",
+        "Bearing": 315,
+        "Distance": 138.0535,
+        "Pitch": -12,
+        "Offset": [
+          -0.26501465,
+          7.520016,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_01_bow_quarter_port.jpg"
+    },
+    {
+      "name": "02_beam_port",
+      "set": "standard",
+      "pose": {
+        "Name": "02_beam_port",
+        "Set": "standard",
+        "Bearing": 270,
+        "Distance": 114.04419,
+        "Pitch": -5,
+        "Offset": [
+          -0.26501465,
+          7.520016,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_02_beam_port.jpg"
+    },
+    {
+      "name": "03_stern_quarter_port",
+      "set": "standard",
+      "pose": {
+        "Name": "03_stern_quarter_port",
+        "Set": "standard",
+        "Bearing": 225,
+        "Distance": 138.0535,
+        "Pitch": -15,
+        "Offset": [
+          -0.26501465,
+          7.520016,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_03_stern_quarter_port.jpg"
+    },
+    {
+      "name": "04_bow_quarter_stbd",
+      "set": "standard",
+      "pose": {
+        "Name": "04_bow_quarter_stbd",
+        "Set": "standard",
+        "Bearing": 45,
+        "Distance": 138.0535,
+        "Pitch": -12,
+        "Offset": [
+          -0.26501465,
+          7.520016,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_04_bow_quarter_stbd.jpg"
+    },
+    {
+      "name": "05_beam_stbd",
+      "set": "standard",
+      "pose": {
+        "Name": "05_beam_stbd",
+        "Set": "standard",
+        "Bearing": 90,
+        "Distance": 114.04419,
+        "Pitch": -5,
+        "Offset": [
+          -0.26501465,
+          7.520016,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_05_beam_stbd.jpg"
+    },
+    {
+      "name": "06_stern_quarter_stbd",
+      "set": "standard",
+      "pose": {
+        "Name": "06_stern_quarter_stbd",
+        "Set": "standard",
+        "Bearing": 135,
+        "Distance": 138.0535,
+        "Pitch": -15,
+        "Offset": [
+          -0.26501465,
+          7.520016,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_06_stern_quarter_stbd.jpg"
+    },
+    {
+      "name": "07_bow",
+      "set": "standard",
+      "pose": {
+        "Name": "07_bow",
+        "Set": "standard",
+        "Bearing": 0,
+        "Distance": 90.03489,
+        "Pitch": -10,
+        "Offset": [
+          -0.26501465,
+          7.520016,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_07_bow.jpg"
+    },
+    {
+      "name": "08_stern",
+      "set": "standard",
+      "pose": {
+        "Name": "08_stern",
+        "Set": "standard",
+        "Bearing": 180,
+        "Distance": 90.03489,
+        "Pitch": -14,
+        "Offset": [
+          -0.26501465,
+          7.520016,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_08_stern.jpg"
+    },
+    {
+      "name": "09_top",
+      "set": "standard",
+      "pose": {
+        "Name": "09_top",
+        "Set": "standard",
+        "Bearing": 90,
+        "Distance": 102.03954,
+        "Pitch": -88,
+        "Offset": [
+          -0.26501465,
+          7.520016,
+          0
+        ],
+        "Note": "plan view from above the starboard side, bow to the right"
+      },
+      "note": "plan view from above the starboard side, bow to the right",
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_09_top.jpg"
+    },
+    {
+      "name": "10_close_fwd",
+      "set": "standard",
+      "pose": {
+        "Name": "10_close_fwd",
+        "Set": "standard",
+        "Bearing": 300,
+        "Distance": 36.013958,
+        "Pitch": -24,
+        "Offset": [
+          35.748943,
+          13.7866955,
+          0
+        ],
+        "Note": "close quarters, forward third"
+      },
+      "note": "close quarters, forward third",
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_10_close_fwd.jpg"
+    },
+    {
+      "name": "11_close_mid",
+      "set": "standard",
+      "pose": {
+        "Name": "11_close_mid",
+        "Set": "standard",
+        "Bearing": 60,
+        "Distance": 36.013958,
+        "Pitch": -24,
+        "Offset": [
+          -0.26501465,
+          15.040032,
+          0
+        ],
+        "Note": "close quarters, midships"
+      },
+      "note": "close quarters, midships",
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_11_close_mid.jpg"
+    },
+    {
+      "name": "12_close_aft",
+      "set": "standard",
+      "pose": {
+        "Name": "12_close_aft",
+        "Set": "standard",
+        "Bearing": 220,
+        "Distance": 36.013958,
+        "Pitch": -24,
+        "Offset": [
+          -38.679897,
+          12.53336,
+          0
+        ],
+        "Note": "close quarters, aft third"
+      },
+      "note": "close quarters, aft third",
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_12_close_aft.jpg"
+    },
+    {
+      "name": "13_waterline_stbd",
+      "set": "standard",
+      "pose": {
+        "Name": "13_waterline_stbd",
+        "Set": "standard",
+        "Bearing": 90,
+        "Distance": 66.02559,
+        "Pitch": -2,
+        "Offset": [
+          -0.26501465,
+          0.5,
+          0
+        ],
+        "Note": "eye just above the water: waterline, boot top, turquoise shards"
+      },
+      "note": "eye just above the water: waterline, boot top, turquoise shards",
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_13_waterline_stbd.jpg"
+    },
+    {
+      "name": "14_waterline_bow",
+      "set": "standard",
+      "pose": {
+        "Name": "14_waterline_bow",
+        "Set": "standard",
+        "Bearing": 330,
+        "Distance": 48.01861,
+        "Pitch": -3,
+        "Offset": [
+          41.751266,
+          0.5,
+          0
+        ],
+        "Note": "bow at the waterline"
+      },
+      "note": "bow at the waterline",
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_14_waterline_bow.jpg"
+    },
+    {
+      "name": "15_showthrough",
+      "set": "standard",
+      "pose": {
+        "Name": "15_showthrough",
+        "Set": "standard",
+        "Bearing": 75,
+        "Distance": 42.01628,
+        "Pitch": -50,
+        "Offset": [
+          11.739637,
+          0,
+          8.472053
+        ],
+        "Note": "looking down past the side: hull showing through the water surface"
+      },
+      "note": "looking down past the side: hull showing through the water surface",
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_15_showthrough.jpg"
+    },
+    {
+      "name": "16_rts300",
+      "set": "standard",
+      "pose": {
+        "Name": "16_rts300",
+        "Set": "standard",
+        "Bearing": 40,
+        "Distance": 320,
+        "Offset": [
+          -0.26501465,
+          7.520016,
+          0
+        ],
+        "Note": "RTS height, game pitch"
+      },
+      "note": "RTS height, game pitch",
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_16_rts300.jpg"
+    },
+    {
+      "name": "17_rts600",
+      "set": "standard",
+      "pose": {
+        "Name": "17_rts600",
+        "Set": "standard",
+        "Bearing": 110,
+        "Distance": 600,
+        "Offset": [
+          -0.26501465,
+          7.520016,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_17_rts600.jpg"
+    },
+    {
+      "name": "18_far",
+      "set": "standard",
+      "pose": {
+        "Name": "18_far",
+        "Set": "standard",
+        "Bearing": 40,
+        "Distance": 1800,
+        "Offset": [
+          -0.26501465,
+          7.520016,
+          0
+        ],
+        "Note": "past the far LOD switch"
+      },
+      "note": "past the far LOD switch",
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/standard_18_far.jpg"
+    },
+    {
+      "name": "a_ref0000_port_beam",
+      "set": "ref",
+      "pose": {
+        "Name": "a_ref0000_port_beam",
+        "Set": "ref",
+        "Ref": "res://docs/reference/type072iii/turbosquid/0000-1.jpg",
+        "Bearing": 282,
+        "Distance": 185,
+        "Pitch": -8,
+        "Offset": [
+          0,
+          6,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_a_ref0000_port_beam.jpg",
+      "side_by_side": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_a_ref0000_port_beam_side.jpg",
+      "overlay": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_a_ref0000_port_beam_overlay.jpg"
+    },
+    {
+      "name": "b_ref003_stbdbow_low",
+      "set": "ref",
+      "pose": {
+        "Name": "b_ref003_stbdbow_low",
+        "Set": "ref",
+        "Ref": "res://docs/reference/type072iii/turbosquid/003.jpg",
+        "Bearing": 38,
+        "Distance": 105,
+        "Pitch": -8,
+        "Offset": [
+          10,
+          6,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_b_ref003_stbdbow_low.jpg",
+      "side_by_side": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_b_ref003_stbdbow_low_side.jpg",
+      "overlay": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_b_ref003_stbdbow_low_overlay.jpg"
+    },
+    {
+      "name": "c_ref008_astern",
+      "set": "ref",
+      "pose": {
+        "Name": "c_ref008_astern",
+        "Set": "ref",
+        "Ref": "res://docs/reference/type072iii/turbosquid/008.jpg",
+        "Bearing": 195,
+        "Distance": 95,
+        "Pitch": -10,
+        "Offset": [
+          0,
+          7,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_c_ref008_astern.jpg",
+      "side_by_side": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_c_ref008_astern_side.jpg",
+      "overlay": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_c_ref008_astern_overlay.jpg"
+    },
+    {
+      "name": "d_ref010_port_high",
+      "set": "ref",
+      "pose": {
+        "Name": "d_ref010_port_high",
+        "Set": "ref",
+        "Ref": "res://docs/reference/type072iii/turbosquid/010.jpg",
+        "Bearing": 300,
+        "Distance": 175,
+        "Pitch": -45,
+        "Offset": [
+          0,
+          4,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_d_ref010_port_high.jpg",
+      "side_by_side": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_d_ref010_port_high_side.jpg",
+      "overlay": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_d_ref010_port_high_overlay.jpg"
+    },
+    {
+      "name": "e_ref06_overhead_bow",
+      "set": "ref",
+      "pose": {
+        "Name": "e_ref06_overhead_bow",
+        "Set": "ref",
+        "Ref": "res://docs/reference/type072iii/photos/06_overhead_bow_on_deck_layout.jpg",
+        "Bearing": 5,
+        "Distance": 190,
+        "Pitch": -50,
+        "Offset": [
+          0,
+          4,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_e_ref06_overhead_bow.jpg",
+      "side_by_side": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_e_ref06_overhead_bow_side.jpg",
+      "overlay": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_e_ref06_overhead_bow_overlay.jpg"
+    },
+    {
+      "name": "f_ref03_stern_door_open",
+      "set": "ref",
+      "pose": {
+        "Name": "f_ref03_stern_door_open",
+        "Set": "ref",
+        "Ref": "res://docs/reference/type072iii/photos/03_aerial_stern_door_open.jpg",
+        "Bearing": 190,
+        "Distance": 170,
+        "Pitch": -40,
+        "Offset": [
+          0,
+          4,
+          0
+        ],
+        "Deploy": {
+          "Stern": 1
+        }
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_f_ref03_stern_door_open.jpg",
+      "side_by_side": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_f_ref03_stern_door_open_side.jpg",
+      "overlay": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_f_ref03_stern_door_open_overlay.jpg"
+    },
+    {
+      "name": "g_ref10_bow_open",
+      "set": "ref",
+      "pose": {
+        "Name": "g_ref10_bow_open",
+        "Set": "ref",
+        "Ref": "res://docs/reference/type072iii/photos/10_947_bow_doors_open_underway.jpg",
+        "Bearing": 300,
+        "Distance": 170,
+        "Pitch": -5,
+        "Offset": [
+          0,
+          5,
+          0
+        ],
+        "Deploy": {
+          "Bow": 1
+        }
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_g_ref10_bow_open.jpg",
+      "side_by_side": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_g_ref10_bow_open_side.jpg",
+      "overlay": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/ref_g_ref10_bow_open_overlay.jpg"
+    },
+    {
+      "name": "h_bow_doors_half",
+      "set": "detail",
+      "pose": {
+        "Name": "h_bow_doors_half",
+        "Set": "detail",
+        "Bearing": 25,
+        "Distance": 60,
+        "Pitch": -10,
+        "Offset": [
+          45,
+          5,
+          0
+        ],
+        "Deploy": {
+          "Bow": 0.35
+        }
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/detail_h_bow_doors_half.jpg"
+    },
+    {
+      "name": "i_bow_hold_inside",
+      "set": "detail",
+      "pose": {
+        "Name": "i_bow_hold_inside",
+        "Set": "detail",
+        "Bearing": 0,
+        "Distance": 45,
+        "Pitch": -4,
+        "Offset": [
+          30,
+          3,
+          0
+        ],
+        "Deploy": {
+          "Bow": 1
+        }
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/detail_i_bow_hold_inside.jpg"
+    },
+    {
+      "name": "j_stern_dock_inside",
+      "set": "detail",
+      "pose": {
+        "Name": "j_stern_dock_inside",
+        "Set": "detail",
+        "Bearing": 180,
+        "Distance": 40,
+        "Pitch": -12,
+        "Offset": [
+          -45,
+          2,
+          0
+        ],
+        "Deploy": {
+          "Stern": 1
+        }
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/detail_j_stern_dock_inside.jpg"
+    },
+    {
+      "name": "k_ballast_flooded",
+      "set": "detail",
+      "pose": {
+        "Name": "k_ballast_flooded",
+        "Set": "detail",
+        "Bearing": 135,
+        "Distance": 110,
+        "Pitch": -12,
+        "Offset": [
+          -25,
+          3,
+          0
+        ],
+        "Deploy": {
+          "Stern": 1,
+          "Ballast": 1
+        }
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/detail_k_ballast_flooded.jpg"
+    },
+    {
+      "name": "l_bridge_mast",
+      "set": "detail",
+      "pose": {
+        "Name": "l_bridge_mast",
+        "Set": "detail",
+        "Bearing": 40,
+        "Distance": 50,
+        "Pitch": -12,
+        "Offset": [
+          -12,
+          12,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/detail_l_bridge_mast.jpg"
+    },
+    {
+      "name": "m_helideck",
+      "set": "detail",
+      "pose": {
+        "Name": "m_helideck",
+        "Set": "detail",
+        "Bearing": 180,
+        "Distance": 55,
+        "Pitch": -40,
+        "Offset": [
+          -40,
+          8,
+          0
+        ]
+      },
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/detail_m_helideck.jpg"
+    },
+    {
+      "name": "Bow_open",
+      "set": "rig",
+      "pose": {
+        "Name": "Bow_open",
+        "Set": "rig",
+        "Bearing": 20,
+        "Distance": 46.114983,
+        "Pitch": -28,
+        "Offset": [
+          50.8443,
+          0.48747993,
+          0.001953125
+        ],
+        "Deploy": {
+          "Bow": 1
+        },
+        "Note": "deploy group Bow at 1"
+      },
+      "note": "deploy group Bow at 1",
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/rig_Bow_open.jpg"
+    },
+    {
+      "name": "Stern_open",
+      "set": "rig",
+      "pose": {
+        "Name": "Stern_open",
+        "Set": "rig",
+        "Bearing": 165,
+        "Distance": 26.410233,
+        "Pitch": -28,
+        "Offset": [
+          -59.746872,
+          -1.0022974,
+          0
+        ],
+        "Deploy": {
+          "Stern": 1
+        },
+        "Note": "deploy group Stern at 1"
+      },
+      "note": "deploy group Stern at 1",
+      "file": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/rig_Stern_open.jpg"
+    }
+  ],
+  "sheet": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/sheet.jpg",
+  "sheet_order": "row by row, in the order of \u0060shots\u0060 (entries with a file)",
+  "sheet_refs": "D:/Naval Wargame-capture2/captures/mcp/review/type072iii/r3/sheet_refs.jpg",
+  "sheet_refs_order": "pairs (reference | game), two per row, in the order of the ref shots"
+}
