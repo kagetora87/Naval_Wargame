@@ -338,39 +338,39 @@
 		{
 			"extras":{
 				"half_x":0.935,
-				"half_up":0.211,
+				"half_up":0.266,
 				"half_fwd":1.5
 			},
 			"name":"WaterMask_Aft",
 			"translation":[
 				0,
-				0.289000004529953,
+				0.3440000116825104,
 				2.5
 			]
 		},
 		{
 			"extras":{
 				"half_x":0.657,
-				"half_up":0.3,
+				"half_up":0.355,
 				"half_fwd":0.55
 			},
 			"name":"WaterMask_Fwd",
 			"translation":[
 				0,
-				0.4699999988079071,
+				0.5249999761581421,
 				-2.049999952316284
 			]
 		},
 		{
 			"extras":{
 				"half_x":0.884,
-				"half_up":0.211,
+				"half_up":0.266,
 				"half_fwd":1.25
 			},
 			"name":"WaterMask_Mid",
 			"translation":[
 				0,
-				0.3700840473175049,
+				0.42508402466773987,
 				-0.25
 			]
 		},

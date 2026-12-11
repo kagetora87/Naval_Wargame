@@ -247,7 +247,7 @@ empty("Rider_Stand", P(-0.18, 2.60, DECK), ROOT)
 # hull liner (hull_half's inner point), so open sea beside the hull is never cut away.
 def sea_mask(name, s0, s1):
     ss = [s0 + (s1 - s0) * i / 12 for i in range(13)]
-    top = min(sheer(s) for s in ss) - 0.12          # tb2 K2: keep the box below the tube top (a pale sheet showed above it)
+    top = min(sheer(s) for s in ss) - 0.01          # up to the tube top (tb3: 0.12 lower let the swell show in the aft cockpit; 1.9 m drew a pale sheet in tb2)
     z0 = min(deck_z(s) for s in ss) - 0.03
     hx = min(hull_half(s)[-4][0] for s in ss) - 0.04
     wm = empty("WaterMask_" + name, P(0.0, 0.5 * (s0 + s1), 0.5 * (z0 + top)), ROOT)
