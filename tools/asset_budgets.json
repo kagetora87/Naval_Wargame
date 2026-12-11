@@ -1,0 +1,19 @@
+{
+  "_doc": "Budgets for tools/gltf_checks.py (pre-merge asset checks). Longest matching path prefix wins; keys not given come from default. tris = full model (far LOD excluded), far_tris = the *_Far mesh, far_lod = a *_Far node is required, coplanar_fail_m2 = same-plane overlap allowed between parts, gap_fail = a floating piece further than this (m) from everything fails (closer ones warn). Set from the models on main 2026-12-11 (largest ship LHA 105k / far 14.5k).",
+  "default": {"kind": "asset", "tris": 20000, "far_tris": 2000, "far_lod": false, "require_ao": true, "textured": true,
+              "coplanar": true, "coplanar_fail_m2": 0.05, "gaps": true, "gap_tol": 0.03, "gap_fail": 0.05},
+  "budgets": {
+    "assets/ships/":     {"kind": "ship",     "tris": 160000, "far_tris": 20000, "far_lod": true},
+    "assets/aircraft/":  {"kind": "aircraft", "tris": 40000,  "far_tris": 2000,  "far_lod": true},
+    "assets/mounts/":    {"kind": "mount",    "tris": 40000,  "far_tris": 1500,  "far_lod": true},
+    "assets/radars/":    {"kind": "mount",    "tris": 25000,  "far_tris": 1500,  "far_lod": true},
+    "assets/weapons/":   {"kind": "weapon",   "tris": 50000,  "far_tris": 1500},
+    "assets/vehicles/":  {"kind": "vehicle",  "tris": 80000,  "far_tris": 3000},
+    "assets/buildings/": {"kind": "building", "tris": 20000,  "far_tris": 2000},
+    "assets/props/":     {"kind": "prop",     "tris": 15000,  "far_tris": 1500},
+    "assets/crew/":      {"kind": "crew",     "tris": 5000,   "gaps": false},
+    "assets/effects/":   {"kind": "effect",   "tris": 60000,  "gaps": false, "coplanar": false, "require_ao": false},
+    "assets/trees/":     {"kind": "tree",     "tris": 20000,  "gaps": false, "coplanar": false, "require_ao": false},
+    "assets/test/":      {"kind": "test",     "tris": 20000,  "gaps": false, "coplanar": false, "require_ao": false}
+  }
+}
