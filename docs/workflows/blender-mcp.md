@@ -83,7 +83,8 @@ Remote Control session in `D:\Naval Wargame-deepseek` (standing capture folder, 
 ## Installing or updating on the PC
 
 - The bridge is built by the game's own `dotnet build` (target `BuildBlenderMcp` in `NavalWargame.csproj`). While a session
-  runs it, its dll is locked; the build warns and keeps the old one, and changes take effect next session.
+  runs it, its dll is locked; on Windows the build moves it aside and writes the new one (both bridges do this now), so
+  changes take effect in the next session without closing anything.
 - The first session in a folder must start after one `dotnet build` there, or the server has no dll and its tools are
   missing (`/mcp` to check).
 - Takeru copies the updated `settings.local.json` into `D:\Naval Wargame-deepseek\.claude\` by hand (Claude can't write
@@ -100,6 +101,17 @@ stern and the build .blend rendered black (fit-to-frame + auto lighting; texture
 taken while Eevee shaders compiled showed no ship (now waits), the reload after a build never happened because views and
 renders mark the file changed (now keeps a copy and reloads), and `wait_sec` sent as a string fell back to 60 s.
 Blender 5.3's first-run "Import 5.2 Preferences / Save New Preferences" splash covers the window until Takeru answers it once.
+
+## Second PC round (r2, 2026-12-10)
+
+All checks passed with no prompts: launch 3.8 s (no splash once preferences were imported), viewport framing centred,
+a Material-view screenshot right after switching waited for shaders (1-2 s), Eevee render lit with bow and stern in frame,
+build waited to the end and reloaded the .blend in the window, the glTF opened textured, and a `dotnet build` while the
+bridge was running moved the locked dll aside (`BlenderMcp.dll.old<ticks>`) and wrote the new one. Fixed after it: the
+viewport fit assumed a 36 mm sensor (the viewport's lens is on 72 mm, so ships filled only 40% of the width), flat render
+lighting (lower sky fill), and glTF imports left everything selected with long empty axes over the ship.
+`blender_build` changes tracked files under `assets/ships/<ship>` (same as `build.sh`); `git checkout -- assets/ships/<ship>`
+undoes it when the build was only a test.
 
 ## Testing without a PC
 

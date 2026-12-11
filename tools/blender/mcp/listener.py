@@ -120,7 +120,7 @@ def _corners(objs):
     return pts
 
 
-def _framing(a, aspect=16 / 9, lens=50.0):
+def _framing(a, aspect=16 / 9, lens=50.0, sensor=36.0):
     """Camera position, rotation, distance and focus from ship-style arguments. Ship space: +Y bow, +X starboard, +Z up.
     bearing: where the camera stands (0 ahead, 90 starboard, 180 astern, 270 port); pitch < 0 looks down.
     Without a distance the camera backs off until every bounding-box corner fits the frame (aspect, lens on a 36 mm sensor)."""
@@ -153,7 +153,7 @@ def _framing(a, aspect=16 / 9, lens=50.0):
     elif a.get("distance"):
         dist = float(a["distance"])
     else:
-        t = 18.0 / lens                     # tan(half fov) across the wider side (sensor fit AUTO, 36 mm)
+        t = sensor / 2 / lens               # tan(half fov) across the wider side (sensor fit AUTO)
         tw, tv = (t, t / aspect) if aspect >= 1 else (t * aspect, t)
         m = float(a.get("margin") or 1.08)
         pts = pts or [lo, hi]
@@ -281,6 +281,11 @@ def t_open(a):
         else:
             bpy.ops.wm.read_homefile(use_empty=True)
         bpy.ops.import_scene.gltf(filepath=path)
+        for o in bpy.context.scene.objects:
+            o.select_set(False)
+        if o_empty := [o for o in bpy.context.scene.objects if o.type == "EMPTY"]:
+            for o in o_empty:
+                o.empty_display_size = min(o.empty_display_size, 0.3)   # socket/emitter empties: small markers, not long axis lines
         return t_status({})
     if win:
         with bpy.context.temp_override(window=win):
@@ -310,7 +315,7 @@ def t_view(a):
     if not area:
         raise ValueError("no 3D viewport (background mode has no window: use blender_render)")
     sp = area.spaces.active
-    pos, rot, dist, focus = _framing(a, aspect=max(region.width, 1) / max(region.height, 1), lens=sp.lens)
+    pos, rot, dist, focus = _framing(a, aspect=max(region.width, 1) / max(region.height, 1), lens=sp.lens, sensor=72.0)   # the viewport's lens is on a 72 mm sensor
     r3d = sp.region_3d
     r3d.view_perspective = "PERSP"
     r3d.view_location = focus
@@ -328,7 +333,7 @@ def _temp_lighting(sc, a):
     Returns a function that removes them again."""
     b = math.radians(float(a.get("bearing", 135)) + 35)
     ld = bpy.data.lights.new("MCP_Sun", "SUN")
-    ld.energy = 3.5
+    ld.energy = 4.5
     ld.angle = math.radians(2)
     sun = bpy.data.objects.new("MCP_Sun", ld)
     sc.collection.objects.link(sun)
@@ -340,7 +345,7 @@ def _temp_lighting(sc, a):
     bg = w.node_tree.nodes.get("Background")
     if bg:
         bg.inputs[0].default_value = (0.42, 0.47, 0.55, 1)
-        bg.inputs[1].default_value = 0.8
+        bg.inputs[1].default_value = 0.35   # low sky fill so the sun side and shade side read
     sc.world = w
 
     def undo():
