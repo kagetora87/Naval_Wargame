@@ -58,6 +58,8 @@ Index of established workflows. Read this before starting a task and follow any 
 - [keel-break.md](keel-break.md): ship bending at runtime with no new modelling: keel snapped by an under-keel torpedo/mine (lift and hog, slam, whip, broken-back V), per-mesh station skinning on any ship, followers for holes/decals, prewarm on torpedo lock, tears, water off the hull, boil and vent; runs and FPS mode.
 - [blender-mcp.md](blender-mcp.md): Claude drives Takeru's own Blender on the PC through MCP tools (`blender`): open a .blend in a window he can watch, run Python live, frame the viewport like the game camera, screenshots and renders it sees directly, a ship's whole `build.sh` (bake cache, GPU AO) as a background job; localhost-only, token per launch, idle close with autosave; install and RC brief.
 
+- [premerge-check.md](premerge-check.md): one command before every merge to main (`python3 tools/premerge_check.py`): in-memory merge, `dotnet build` of the merged tree from committed files only (catches files that exist only on one PC), res:// refs and missing `.import`/`.uid`, `.import` completeness, and the end-of-job model checklist (BC7, baked AO, far LOD, triangle budget, coplanar overlaps, floating pieces, waterline) against a baseline of known issues; FPS stays a PC step.
+
 Lessons that apply to every workflow:
 - Quit the game only through `GameQuit.Request(GetTree())`, never `GetTree().Quit()`: a quit with an ocean GPU readback in flight crashes at exit (access violation) on a real GPU.
 - When the exit code matters on the PC, launch `Godot_v4.7.2-stable_mono_win64.exe`, not the `_console.exe` wrapper: the wrapper returns 0 even when the game crashed.

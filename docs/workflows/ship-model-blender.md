@@ -66,6 +66,9 @@ Cloud builds keep using `BLENDER="python3 ../bpy_cli.py" ./build.sh`.
    skill on its own `game_ship_review` folder and sends back only the kept findings, so no images are pulled
    between rounds.
 8. **FPS.** `-- --fps-lcs2` measures the model shown / hidden / shown at close, RTS and far zoom in one run.
+9. **Checks before merge.** `python3 tools/gltf_checks.py assets/ships/<ship>/<ship>.gltf` after each export (BC7,
+   AO, far LOD, triangles, coplanar, floating pieces, waterline); the merge itself goes through
+   `python3 tools/premerge_check.py` (docs/workflows/premerge-check.md).
 
 ## Rig conventions (ships/ModelRig.cs)
 
