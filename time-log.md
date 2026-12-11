@@ -397,3 +397,4 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-11 | Build the orange test boat | PC round tb2 (GPU bake 1.2, review 26, K1 shader A/B) + critic pass 2 | 12 |
 | 2026-12-11 | Build the orange test boat | Fixes from critic 2 (teleport launch in PlaningCraft, windscreen, floor, decal UV check renders) | 10 |
 | 2026-12-11 | Build the orange test boat | PC rounds tb3 (ride-height trace, mask A/B) and tb4 (smear A/B, FPS check, final shots) + mask/review-heave fixes | 11 |
+| 2026-12-11 | Build the orange test boat | Boat leftovers: launch margin by speed, wave pitch about the middle (measured 10 Hz on PC, rounds tb5-tb7), shot re-aims, report update | 45 |
