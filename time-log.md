@@ -366,3 +366,11 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Let Claude drive Blender on the PC | PC round r1: militia GPU build 2.1 min (cache hit), window, view, screenshots, render, exec, sweep check, autosave | 8 |
 | 2026-12-10 | Let Claude drive Blender on the PC | Fixes from r1 (fit-to-frame framing, auto lighting, glTF preview, reload after build, shader-compile wait, string args) + cloud re-test | 13 |
 | 2026-12-10 | Let Claude drive Blender on the PC | Locked bridge dll move-aside (both bridges), PC round r2 (install + all checks passed), small fixes (viewport sensor, light contrast, glTF selection) | 14 |
+| 2026-12-10 | Build the T-AOE logistics ship | Refs copied, Fable 5.2 design spec | 7 |
+| 2026-12-10 | Build the T-AOE logistics ship | Cloud Blender build (hull, superstructure, 2-bay roll-up hangar, kingposts, fuel rigs, padeyes, booms, davits, VERTREP deck/hooks), sweep + geom checks, mount files, markings, review class, --taoe slot, helo hangar | 17 |
+| 2026-12-10 | Build the T-AOE logistics ship | PC round tr1 (full GPU bake 16 min, review 48 shots) | 25 |
+| 2026-12-10 | Build the T-AOE logistics ship | Critic pass 1 (Fable) + director, fixes (telescoping outriggers with plumb hose trolleys, hoses, decks, stern pockets, anchors, rust, wall detail), nested-rig sweep check | 14 |
+| 2026-12-10 | Build the T-AOE logistics ship | PC round tr2 (bake 10.8 min, review) | 23 |
+| 2026-12-10 | Build the T-AOE logistics ship | Ship review isolation (traffic through the hull), ref poses, PC round tr3 (cache hit) | 20 |
+| 2026-12-10 | Build the T-AOE logistics ship | Critic pass 2 (Fable) + director, fixes (hull side crease at sheer steps, values, pipe runs, roof), workflow write-up | 12 |
+| 2026-12-10 | Build the T-AOE logistics ship | PC round tr4 (blender_build 8.5 min, final review, FPS check), final report page | 22 |

@@ -12,7 +12,8 @@ namespace NavalWargame.Scenes;
 /// Classes with a sandbox flag (--zumwalt, --renhai, ...) are reviewed in their sandbox slot with their full fit; any other
 /// class (or a res:// model path) is spawned stopped in open water. The old per-ship modes (`--capture-zumwalt &lt;tag&gt;`,
 /// `--capture-lha`, ...) now run this too. Environment: REVIEW_SETS=standard,ref,detail,rig (default all),
-/// REVIEW_ONLY=hangar,bow (name filter), REVIEW_PNG=1, REVIEW_SPEED=kn. Pictures: captures/mcp/review/&lt;class&gt;/&lt;tag&gt;/.
+/// REVIEW_ONLY=hangar,bow (name filter), REVIEW_PNG=1, REVIEW_SPEED=kn, REVIEW_ISOLATE=0 (keep traffic; by default nearby ships stop and
+/// the reviewed ship moves to clear water). Pictures: captures/mcp/review/&lt;class&gt;/&lt;tag&gt;/.
 /// Docs: docs/workflows/ship-review.md.
 /// </summary>
 public partial class OceanTest
@@ -40,6 +41,7 @@ public partial class OceanTest
             Sets = ReviewOptions.ParseSets(env("REVIEW_SETS")),
             Only = env("REVIEW_ONLY") is { Length: > 0 } only ? only.Split(',', System.StringSplitOptions.RemoveEmptyEntries) : null,
             Png = env("REVIEW_PNG") == "1",
+            Isolate = env("REVIEW_ISOLATE") != "0",
             SpeedKn = float.TryParse(env("REVIEW_SPEED"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float kn) ? kn : 0f,
         };
         await ShipReview.Run(this, _rig, s, spec, o);

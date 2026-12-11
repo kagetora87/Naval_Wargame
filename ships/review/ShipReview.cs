@@ -119,6 +119,10 @@ public sealed class ReviewOptions
     /// <summary>Speed the ship is held at during the review (knots). 0 = stopped (no bow spray over the hull).</summary>
     public float SpeedKn;
     public bool Sheet = true;
+    /// <summary>Clear the scene round the reviewed ship first: other ships within 3 km are stopped and the ship is moved to
+    /// open water at least 2.5 km from any of them, its old wake dropped (T-AOE tr2: sandbox traffic sailed through the hull
+    /// in the ref and RTS shots). Off with REVIEW_ISOLATE=0.</summary>
+    public bool Isolate = true;
 
     public static HashSet<string> ParseSets(string s) =>
         string.IsNullOrWhiteSpace(s) || s == "all" ? null
@@ -185,6 +189,33 @@ public static class ShipReview
         }
         GD.Print($"ShipReview: spawned {c.Class} at {s.GlobalPosition}");
         return s;
+    }
+
+    /// <summary>Stops the other ships near `s` and moves `s` to open water clear of all of them (wake trail dropped).
+    /// Returns true when it moved the ship.</summary>
+    public static bool Isolate(Ship s, float stopWithin = 3000f, float keepAway = 2500f)
+    {
+        var others = Ship.All.Where(GodotObject.IsInstanceValid).Where(o => o != s && !o.Sunk).ToList();
+        Vector3 at = s.GlobalPosition;
+        foreach (var o in others.Where(o => o.GlobalPosition.DistanceTo(at) < stopWithin))
+        {
+            o.ClearOrders();
+            o.Speed = o.TargetSpeed = 0f;
+        }
+        if (others.All(o => o.GlobalPosition.DistanceTo(at) >= keepAway)) return false;
+        float clear = Mathf.Max(s.Length, 120f) * 2f;
+        for (float r = keepAway; r <= 15000f; r += 500f)
+            for (int k = 0; k < 16; k++)
+            {
+                float a = k * Mathf.Tau / 16f;
+                Vector3 p = OpenWater(at + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r, clear);
+                if (others.Any(o => o.GlobalPosition.DistanceTo(p) < keepAway)) continue;
+                s.GlobalPosition = p;
+                s.Trail.Clear();
+                GD.Print($"ShipReview: moved {s.Name} {at.DistanceTo(p):0} m to clear water at {p}");
+                return true;
+            }
+        return false;
     }
 
     /// <summary>Nearest point (rings of 600 m around `near`) with no land within `clear` metres.</summary>
@@ -327,6 +358,8 @@ public static class ShipReview
         // hold the ship still (or at the asked speed) so every class is seen the same way
         s.ClearOrders();
         s.Speed = s.TargetSpeed = o.SpeedKn * Mobility.MobilitySettings.Knot;
+        if (o.Isolate && Isolate(s))
+            await Frames(240);   // ~4 s: water, foam and wake settle
         var rig = s.Rig;
         float farLod = rig?.FarDistance ?? 1400f;
 

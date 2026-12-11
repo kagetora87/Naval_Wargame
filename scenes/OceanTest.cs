@@ -50,6 +50,8 @@ public partial class OceanTest : Node3D
     private bool _jiangdao;
     /// <summary>--shucha / --capture-shucha / --fps-shucha: ship 0 becomes the China Coast Guard Shucha II cutter (hull 1301).</summary>
     private bool _shucha;
+    /// <summary>--taoe / --fps-taoe: ship 0 becomes USNS Supply (T-AOE-6), the fast combat support ship (no weapons), with an MH-60R in its port hangar bay.</summary>
+    private bool _taoe;
     /// <summary>--zumwalt / --capture-zumwalt / --fps-zumwalt: ship 0 becomes USS Zumwalt (DDG-1000) with its MH-60R, no Burke suite.</summary>
     private bool _zumwalt;
     /// <summary>--militia / --capture-militia / --fps-militia: ship 0 becomes a Sansha maritime militia water-cannon vessel (FT-18 type).</summary>
@@ -154,6 +156,7 @@ public partial class OceanTest : Node3D
         _shucha = args.Any(a => a == "--shucha" || a == "--capture-shucha" || a == "--fps-shucha") || Rv("shucha");
         _zumwalt = args.Any(a => a == "--zumwalt" || a == "--capture-zumwalt" || a == "--fps-zumwalt") || Rv("zumwalt");
         _militia = args.Any(a => a == "--militia" || a == "--capture-militia" || a == "--fps-militia") || Rv("militia");
+        _taoe = args.Any(a => a == "--taoe" || a == "--fps-taoe") || Rv("taoe");
         _lha = args.Any(a => a == "--lha" || a == "--capture-lha" || a == "--fps-lha") || Rv("lha");
         _yuzhao = args.Any(a => a == "--yuzhao" || a == "--capture-yuzhao" || a == "--fps-yuzhao") || Rv("yuzhao");
         bool captureTheaterUi = args.Contains("--capture") && args.Contains("theater_moc_ui");
@@ -286,6 +289,10 @@ public partial class OceanTest : Node3D
         {
             _hud.Visible = false;
             Callable.From(() => { _ = RunShipReview("militia", legacy: true); }).CallDeferred();   // old per-ship mode: now the standard review
+        }
+        else if (args.Contains("--fps-taoe"))
+        {
+            Callable.From(() => { _ = RunLcs2Fps(Ddg51Index, "taoe"); }).CallDeferred();
         }
         else if (args.Contains("--fps-zumwalt"))
         {
@@ -1694,6 +1701,12 @@ public partial class OceanTest : Node3D
                 s.ModelPath = "res://assets/ships/zumwalt/zumwalt.gltf";
                 s.Length = 185.9f; s.Beam = 24.6f; s.Draft = 8.4f;
             }
+            if (_taoe && si == Ddg51Index)   // T-AOE-6: MSC fit, no weapons (empty sockets), MH-60R in the port hangar bay
+            {
+                s.Name = "USNS Supply (T-AOE-6)";
+                s.ModelPath = "res://assets/ships/taoe/taoe.gltf";
+                s.Length = 229.8f; s.Beam = 32.6f; s.Draft = 11.9f;
+            }
             if (si == LhaIndex)
             {
                 s.Name = "USS America (LHA-6)";
@@ -1750,7 +1763,7 @@ public partial class OceanTest : Node3D
             }
             // US weapon suite only on the Burkes: with --renhai / --luyang3 the DDG slot carries a Chinese destroyer, whose
             // CIWS_Fwd socket holds the Type 1130 module (a CiwsMount here would hide it and fit a Phalanx)
-            if (Ddg51Slots.Contains(si) && !((_renhai || _luyang3 || _jiangdao || _shucha || _zumwalt || _militia) && si == Ddg51Index))
+            if (Ddg51Slots.Contains(si) && !((_renhai || _luyang3 || _jiangdao || _shucha || _zumwalt || _militia || _taoe) && si == Ddg51Index))
             {
                 // Forward Mk 41 VLS (32 cells): 16x SM-6 Blk IA (ARH), 8x SM-2MR Blk IIIB (SARH), 8x ESSM Blk 1 (SARH)
                 var sm6Vls = new Weapons.Sm6.Sm6VlsLauncher
