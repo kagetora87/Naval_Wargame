@@ -462,14 +462,36 @@ public partial class OceanTest : Node3D
         if (args.Contains("--jetski")) Callable.From(StartJetSkiDemo).CallDeferred();
     }
 
+    private ShaderMaterial _skyMat;
+    private Environment _worldEnv;
+    private float _lastWeatherDarkening = -1f;
+    private bool _forceStorm;
+
     private void BuildEnvironment()
     {
+        _forceStorm = System.Array.Exists(OS.GetCmdlineUserArgs(), a => a == "--storm");
         var skyMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://world/sky.gdshader") };
-        skyMat.SetShaderParameter("cloud_noise", new NoiseTexture2D
-        {
-            Width = 512, Height = 512, Seamless = true, GenerateMipmaps = true,
-            Noise = new FastNoiseLite { Frequency = 0.012f, FractalOctaves = 5 },
-        });
+        Texture2D cumulusDens = ResourceLoader.Exists("res://assets/sky/cumulus_density.png")
+            ? GD.Load<Texture2D>("res://assets/sky/cumulus_density.png")
+            : new NoiseTexture2D
+            {
+                Width = 512, Height = 512, Seamless = true, GenerateMipmaps = true,
+                Noise = new FastNoiseLite { Frequency = 0.012f, FractalOctaves = 5 },
+            };
+        skyMat.SetShaderParameter("cloud_noise", cumulusDens);
+        if (ResourceLoader.Exists("res://assets/sky/cumulus_normal.png"))
+            skyMat.SetShaderParameter("cumulus_normal", GD.Load<Texture2D>("res://assets/sky/cumulus_normal.png"));
+        if (ResourceLoader.Exists("res://assets/sky/cirrus_density.png"))
+            skyMat.SetShaderParameter("cirrus_tex", GD.Load<Texture2D>("res://assets/sky/cirrus_density.png"));
+        if (ResourceLoader.Exists("res://assets/sky/storm_density.png"))
+            skyMat.SetShaderParameter("storm_density", GD.Load<Texture2D>("res://assets/sky/storm_density.png"));
+        if (ResourceLoader.Exists("res://assets/sky/storm_normal.png"))
+            skyMat.SetShaderParameter("storm_normal", GD.Load<Texture2D>("res://assets/sky/storm_normal.png"));
+        if (ResourceLoader.Exists("res://assets/sky/cumulonimbus_atlas.png"))
+            skyMat.SetShaderParameter("cumulonimbus_tex", GD.Load<Texture2D>("res://assets/sky/cumulonimbus_atlas.png"));
+        if (ResourceLoader.Exists("res://assets/sky/cumulonimbus_normal.png"))
+            skyMat.SetShaderParameter("cumulonimbus_normal", GD.Load<Texture2D>("res://assets/sky/cumulonimbus_normal.png"));
+        _skyMat = skyMat;
         var env = new Environment
         {
             Sky = new Sky { SkyMaterial = skyMat, RadianceSize = Sky.RadianceSizeEnum.Size256 },
@@ -492,6 +514,7 @@ public partial class OceanTest : Node3D
             AdjustmentEnabled = true,
             AdjustmentSaturation = 1.08f,
         };
+        _worldEnv = env;
         AddChild(new WorldEnvironment { Environment = env });
 
         _sun = new DirectionalLight3D
@@ -503,10 +526,31 @@ public partial class OceanTest : Node3D
             RotationDegrees = new Vector3(-38f, -75f, 0f),
         };
         AddChild(_sun);
+        SyncSkyWeather();
+    }
+
+    private void SyncSkyWeather()
+    {
+        if (_skyMat == null || _worldEnv == null || _sun == null) return;
+        float darkening = _forceStorm ? 0.6f : Mathf.Clamp(Conditions.Settings?.Weather?.Darkening ?? 0f, 0f, 1f);
+        if (Mathf.IsEqualApprox(darkening, _lastWeatherDarkening)) return;
+        _lastWeatherDarkening = darkening;
+
+        float storm = Mathf.Clamp((darkening - 0.12f) / 0.48f, 0f, 1f);
+        _skyMat.SetShaderParameter("storminess", storm);
+        _skyMat.SetShaderParameter("cloud_cover", Mathf.Lerp(0.50f, 0.92f, storm));
+        _skyMat.SetShaderParameter("cumulonimbus_amount", Mathf.Lerp(0.65f, 1.0f, storm));
+
+        _sun.LightEnergy = Mathf.Lerp(1.25f, 0.55f, storm);
+        _sun.LightColor = new Color(1f, 0.95f, 0.86f).Lerp(new Color(0.76f, 0.82f, 0.88f), storm);
+        _worldEnv.AmbientLightEnergy = Mathf.Lerp(0.90f, 0.68f, storm);
+        _worldEnv.FogLightColor = new Color(0.62f, 0.74f, 0.86f).Lerp(new Color(0.35f, 0.41f, 0.48f), storm);
+        _worldEnv.FogDensity = Mathf.Lerp(0.000028f, 0.000095f, storm);
     }
 
     public override void _Process(double delta)
     {
+        SyncSkyWeather();
         if (_rig == null) return;
         if (_appMode == AppMode.MainMenu)
         {
