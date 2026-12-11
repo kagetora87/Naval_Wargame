@@ -1,0 +1,28 @@
+# Type 072-III (Yuting I) photos
+
+Visual reference only. Most of these are Chinese military/press photos found on public news pages; they are not freely licensed and must not be shipped or redistributed. Only 12 is public domain.
+
+Naming note: Type 072-III is NATO **Yuting I** (pennants 908, 909, 910, 934-940, 991; ~120 m). NATO **Yuting II** is the later Type 072A (911-913, 992-999 etc.), which has a big enclosed superstructure and cranes forward of the bridge. The TurboSquid model is 939 Putuo Shan, a 072-III.
+
+| File | Hull | Shows | Source (page / image) | Licence |
+|---|---|---|---|---|
+| 01_939_side_profile_underway.jpg | 939 Putuo Shan (072-III) | Full port side profile underway, escorted. Best overall proportions. | Eastern Theater Command WeChat photo, via Bing images (yunnan.cn): https://society.yunnan.cn/system/2021/04/21/031407393.shtml / https://society.yunnan.cn/pic/003/036/405/00303640501_82d729ea.jpg | PLA press photo, ref only |
+| 02_aerial_stern_quarter_z10.jpg | 072-III (number not readable) | Aerial port stern quarter: helideck, open canopy aft, stern door (closed), boats, mast, Z-10 overhead. | 81.cn photo via zhihu: https://zhuanlan.zhihu.com/p/2024824561460363553 / https://pic3.zhimg.com/v2-899e234117798cfa772b9167e22ad53a_r.jpg | Press photo, ref only |
+| 03_aerial_stern_door_open.jpg | 072-III | Aerial from astern: stern door lowered open, showing the stern opening into the vehicle deck / small stern dock. Full deck plan, helideck markings, davits. | xuexi.cn: https://www.xuexi.cn/lgpage/detail/index.html?id=13846277453966852964 / https://boot-img.xuexi.cn/image/1006/process/78bdb99346304a768c1fcc35e2b2138a.jpg | Press photo, ref only |
+| 04_stern_door_down_amphibs_launching.jpg | 072-III | Stern door down to the waterline, amphibious tracked vehicles swimming out from the stern; Z-8 on the helideck. | zhihu: https://zhuanlan.zhihu.com/p/2024824561460363553 / https://pic4.zhimg.com/v2-666ed89f4d9bcbf00bac2378f58f79c5_r.jpg | Press photo, ref only |
+| 05_991_aerial_stern_quarter_alongside.jpg | 991 Emei Shan (072-III lead ship) | Aerial stern quarter at the shipyard: helideck, superstructure blocks, funnel, boats, foredeck hatches. | mdc.idv.tw: http://mdc.idv.tw/mdc/navy/china/072-991.jpg | Unknown, ref only |
+| 06_overhead_bow_on_deck_layout.jpg | 072-III | Almost straight down from ahead: foredeck gun, hatch covers, superstructure face, cargo booms. Good for deck plan. | sohu gallery: https://www.sohu.com/picture/275811946 / https://5b0988e595225.cdn.sohucs.com/images/20181116/7a1f8025ff604a19b50faf47bca38ab9.jpeg | Press photo, ref only |
+| 07_aerial_stern_quarter_underway.jpg | 072-III | Aerial starboard stern quarter at speed: helideck with stern door frame, open-sided canopy deck below it. | sohu gallery (as 06) / https://5b0988e595225.cdn.sohucs.com/images/20181116/50ebe566cd614b7db794318f1024be4b.jpeg | Press photo, ref only |
+| 08_aerial_anchored_helideck.jpg | 072-III | Aerial starboard quarter at anchor: overall plan, helideck, stern gate frame. | kknews "山河壯麗 072Ⅲ型玉亭級" gallery / https://i2.kknews.cc/oHrnRm68sYDJDBkCihigglZyx3hyd9kEHQ/0.jpg | Press photo, ref only |
+| 09_bow_doors_open_ramp_down_pier.jpg | Yuting-class (072-III style masts), at pier | **Bow doors open**: two side doors swung outward to port and starboard, ramp lowered flat at the bow opening. Second ship alongside has doors shut. | sina 2006 "海军登陆舰队渡海演练" set: http://image2.sina.com.cn/jc/p/2006-12-06/U1335P27T1D417384F3DT20061206074843.jpg | Press photo, ref only |
+| 10_947_bow_doors_open_underway.jpg | 947 (not in the ONI 072-III list; Yuting-family, probably a renumbered hull, type not confirmed) | Bow doors open underway with amphibious craft ahead: starboard door swung out flat against the bow flare. | xuexi.cn (as 03) / https://boot-img.xuexi.cn/image/1005/process/34acf8d65ea04f4b9591059fa62086d0.jpg | Press photo, ref only |
+| 11_913_072A_bow_doors_open_ramp.jpg | 913 (Type 072A / Yuting II, same bow design) | Bow doors open at the fitting-out quay: both doors swung out on vertical hinges at the outer edges; the ramp is down, with a separate tip section. Clearest bow-door photo. | Baidu Baike 072型登陆舰: https://baike.baidu.com/item/072型登陆舰/8573570 / https://bkimg.cdn.bcebos.com/pic/00e93901213fb80e059dac273ed12f2eb83894f6 | Press photo, ref only |
+| 12_oni_profile_yuting1.jpg | Yuting I class | ONI line profile, 120 m, hull list. | Wikimedia Commons: https://commons.wikimedia.org/wiki/File:Type_072III_landing_ship.jpg | Public domain (US ONI) |
+| 13_type724_hovercraft_well_dock_craft.jpg | Type 724 air-cushion landing craft | The small hovercraft the 072-III's stern dock was built to carry (2 of them). | The Paper 铸剑 gallery: https://www.thepaper.cn/newsDetail_forward_1423347 / https://image.thepaper.cn/depository/image/4/753/217.jpg | Press photo, ref only |
+
+## Facts from the sources
+
+- Bow: two side-hinged bow doors that swing outward to port and starboard (clamshell), with a vehicle ramp behind them. The Paper's 072-series history (gallery image 212) says the 072 ramp is a **two-section folding ramp**, so it fits in the short bow; Baidu says the 072 bow ramp is 17 m and the doors, stern door and ramp are all hydraulic, fully open within a few minutes.
+- Stern: a stern door/ramp at the transom under the helideck (photos 03, 04, 07).
+- The Paper (gallery image 217): the 072-III added a **small stern dock (坞舱) for two Type 724 hovercraft** behind the vehicle deck. Photo 04 shows amphibious vehicles swimming out of the lowered stern door at sea.
+- Wikipedia (Type 072III landing ship): vehicles load and unload over the bow ramp or the stern ramp.
