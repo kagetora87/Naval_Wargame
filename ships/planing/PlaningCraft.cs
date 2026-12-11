@@ -13,7 +13,8 @@ namespace NavalWargame.Ships.Planing;
 ///   wake      drawn by <see cref="WakeSystem"/> into its fine layer (needle V wake, white slick, jet hump), not the
 ///             ship-sized wake
 ///   spray     <see cref="PlaningSpray"/> (chine sheets, jet tail, turn fan, bow burst), not ShipSpray
-/// The model's Steer_Nozzle empty turns with the turn rate. A rider (crew figure) stands at Rider_Stand.
+/// Every Steer_* node in the model (jet nozzle, outboard swivels) turns with the turn rate. A rider (crew figure) stands
+/// at Rider_Stand.
 /// </summary>
 public partial class PlaningCraft : Ship
 {
@@ -52,14 +53,16 @@ public partial class PlaningCraft : Ship
     private bool _started;
     private float _y, _vy, _pitchWave, _prevHeading = float.NaN;
     private readonly System.Collections.Generic.Queue<(float t, float v)> _waterHist = new();
-    private Node3D _nozzle;
+    private readonly System.Collections.Generic.List<Node3D> _steer = new();
 
     public override void _Ready()
     {
         base._Ready();
         PSpray = new PlaningSpray { Craft = this, Name = "PlaningSpray" };
         AddChild(PSpray);
-        _nozzle = Rig?.Model?.FindChild("Steer_Nozzle", true, false) as Node3D;
+        if (Rig?.Model != null)
+            foreach (Node n in Rig.Model.FindChildren("Steer_*", "Node3D", true, false))
+                _steer.Add((Node3D)n);
         if (Rider && Rig?.Model?.FindChild("Rider_Stand", true, false) is Node3D stand)
         {
             RiderFigure = new Crew.CrewFigure { Ship = this, Ocean = Ocean, FaceIndex = (int)(GetInstanceId() % 8), Name = "Rider", Riding = true };
@@ -81,11 +84,13 @@ public partial class PlaningCraft : Ship
             TurnRate = Mathf.Lerp(TurnRate, r, 1f - Mathf.Exp(-dt / 0.08f));
         }
         _prevHeading = hdg;
-        if (_nozzle != null)
+        if (_steer.Count > 0)
         {
-            // nozzle swings with the turn (+-22 deg); nozzle points aft, so a starboard turn pushes the stern to port
-            float share = Mathf.Clamp(TurnRate / 40f, -1f, 1f);
-            _nozzle.Rotation = new Vector3(0f, Mathf.DegToRad(22f) * share, 0f);
+            // nozzle / outboards swing with the turn; they push aft, so a starboard turn swings them to push the stern
+            // to port (positive turn about up for both)
+            PlaningSettings ps = P;
+            float share = Mathf.Clamp(TurnRate / Mathf.Max(ps.SteerFullTurnRate, 1f), -1f, 1f);
+            foreach (Node3D n in _steer) n.Rotation = new Vector3(0f, Mathf.DegToRad(ps.SteerMaxDeg) * share, 0f);
         }
         if (RiderFigure != null) RiderFigure.RideLean = BankDeg;
     }

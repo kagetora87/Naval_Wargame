@@ -140,7 +140,7 @@ public partial class PartDamageSettings : Resource
     [ExportGroup("Heat (soot, burn, tint; aluminium slump)")]
     /// <summary>Superstructure material per model folder, overriding the ship's hull metal: "folder=Steel|Aluminium|Composite", comma separated.
     /// Checked 2026-12-10: LCS-2 and Type 022 (Houbei) aluminium; Zumwalt DDG-1000/1001 composite deckhouse; the rest steel.</summary>
-    [Export] public string SuperstructureByModel = "lcs2=Aluminium,houbei=Aluminium,zumwalt=Composite,jetski=Composite";
+    [Export] public string SuperstructureByModel = "lcs2=Aluminium,houbei=Aluminium,zumwalt=Composite,jetski=Composite,test_boat=Composite";
     /// <summary>A blast scorches paint out to here (m per cube-root EU): soot near, brown, then faint yellowing. The spec's 35 m read as streaks over the whole ship at the hit (hx2), so marks start small and the fire grows them. Placeholder.</summary>
     [Export(PropertyHint.Range, "0,60,0.5")] public float ScorchReach = 7f;
     /// <summary>A fire (strength 1) marks the structure out to here once grown (m). Placeholder.</summary>

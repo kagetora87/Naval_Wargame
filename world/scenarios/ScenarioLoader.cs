@@ -824,6 +824,17 @@ public static class ScenarioLoader
                 ApplyShipPostSpawn(s, sp, fuelShare, ammoShare, index);
                 return s;
             }
+            case "test_boat":
+            case "testboat":
+            {
+                // the orange test boat (8 m RIB-style workboat, twin outboards): planing craft, driver at the wheel
+                var s = CreateSurfaceShip(safeName, sp.Side, Testing.TestBoat.ModelPath, Testing.TestBoat.Length, Testing.TestBoat.Beam,
+                    Testing.TestBoat.Draft, HullMetal.Aluminium, SmallBoatHull, SmallBoatMob, SmallBoatVision, SmallBoatRadar, pos,
+                    sp.HeadingDeg, sp.SpeedKn, runtime, options, terrain, planing: true);
+                if (s is NavalWargame.Ships.Planing.PlaningCraft pc) pc.PlaningPath = Testing.TestBoat.PlaningPath;
+                ApplyShipPostSpawn(s, sp, fuelShare, ammoShare, index);
+                return s;
+            }
             case "jetski":
             case "irgcn_jetski":
             {

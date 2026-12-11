@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="PlaningSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/planing/PlaningSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Test boat (800) · Planing, wake and spray"
+DisplacementTrimDeg = 1.0
+HumpStartKn = 7.0
+HumpPeakKn = 12.0
+HumpTrimDeg = 6.5
+PlaningKn = 20.0
+PlaningTrimDeg = 4.0
+TopSpeedTrimDeg = 2.5
+TopSpeedKn = 45.0
+PlaningRise = 0.15
+HumpSquat = 0.12
+TrimPivot = 1.6
+MaxBankDeg = 14.0
+BankTime = 0.5
+SteerMaxDeg = 28.0
+SteerFullTurnRate = 25.0
+WaterStiffness = 90.0
+WaterDamping = 12.0
+CrestHold = 6.0
+LaunchMargin = 1.0
+ReentrySpeed = 1.3
+WaveSlopeFollow = 0.75
+SlickWidthStern = 0.9
+SlickWidthSpread = 2.0
+SlickSpreadLengths = 8.0
+RidgeHeight = 0.35
+JetHumpHeight = 0.55
+JetHumpAft = 1.2
+HumpMoundHeight = 0.4
+ChineSpray = 1.3
+TurnFanMinKn = 25.0
+TurnFanMinBankDeg = 9.0
+TurnFanHeight = 2.5

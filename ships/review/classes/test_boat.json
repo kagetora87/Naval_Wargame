@@ -1,0 +1,21 @@
+{
+ "model": "res://assets/ships/test_boat/test_boat.gltf",
+ "name": "Test boat (800)",
+ "length": 8.0,
+ "beam": 2.85,
+ "draft": 0.36,
+ "class": "test_boat",
+ "shots": [
+  {"name": "a_ref1_stbd_quarter_high", "set": "ref", "bearing": 132, "distance": 15, "pitch": -30, "fov": 32,
+   "offset": [0.3, 0.8, 0], "ref": "res://docs/reference/test_boat/ref1_stbd_quarter_high.jpg"},
+  {"name": "b_ref2_stbd_side_high", "set": "ref", "bearing": 97, "distance": 16, "pitch": -12, "fov": 32,
+   "offset": [0.2, 0.6, 0], "ref": "res://docs/reference/test_boat/ref2_stbd_side_high.jpg"},
+  {"name": "c_ref3_stbd_side", "set": "ref", "bearing": 92, "distance": 16, "pitch": -5, "fov": 32,
+   "offset": [0.2, 0.6, 0], "ref": "res://docs/reference/test_boat/ref3_stbd_side.jpg"},
+  {"name": "d_helm", "set": "detail", "bearing": 160, "distance": 4.5, "pitch": -35, "offset": [-0.8, 1.2, -0.2]},
+  {"name": "e_outboards", "set": "detail", "bearing": 150, "distance": 5.5, "pitch": -12, "offset": [-4.3, 0.6, 0]},
+  {"name": "f_outboards_tilted", "set": "detail", "bearing": 120, "distance": 6, "pitch": -10, "offset": [-4.3, 0.6, 0],
+   "deploy": {"Tilt": 1}},
+  {"name": "g_bow_number_port", "set": "detail", "bearing": 300, "distance": 7, "pitch": -12, "offset": [2.8, 0.8, 0]}
+ ]
+}

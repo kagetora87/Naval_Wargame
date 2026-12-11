@@ -45,6 +45,11 @@ public partial class PlaningSettings : Resource
     /// <summary>Seconds the lean takes to follow the turn. Estimate.</summary>
     [Export] public float BankTime = 0.3f;
 
+    /// <summary>Largest swing of the steering parts (jet nozzle, outboards: nodes named Steer_*) in a full turn (deg).</summary>
+    [Export] public float SteerMaxDeg = 22f;
+    /// <summary>Turn rate (deg/s) that swings the steering parts all the way.</summary>
+    [Export] public float SteerFullTurnRate = 40f;
+
     [ExportGroup("Seaway")]
     /// <summary>Stiffness pulling the hull to the water surface while it is in the water (1/s²). Estimate.</summary>
     [Export] public float WaterStiffness = 160f;
