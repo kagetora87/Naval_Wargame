@@ -47,6 +47,10 @@ The ship is held stopped (no bow spray over the hull or numbers) unless `speed_k
 > "--zumwalt --sandbox"; no flag for ddg51/lcs2/lha or for classes without one), then game_ship_review ship "<class>"
 > tag "<round>", then game_stop. Review the contact sheets against the references and send back findings only.
 
+For a critic pass, end the brief with the `pc-critic` skill instead of "review the contact sheets" (template in
+[pc-critic.md](pc-critic.md)): a fresh Fable 5.2 critic judges the review folder on the PC, the RC session acts
+as director, and only the kept findings come back.
+
 The tool returns the shot list and shows the contact sheet (and the reference sheet). Pictures stay on the PC in
 `captures\mcp\review\<class>\<tag>\` for the cloud thread to stage (rule 14a). `sets` and `only` narrow a re-check
 (`only: ["hangar"]`). With no `ship` it lists the classes.
