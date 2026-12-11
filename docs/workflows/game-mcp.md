@@ -70,6 +70,8 @@ can be started and stopped any number of times within one session.
    > args "<mode> --sandbox", frame with game_camera, game_screenshot with folder
    > "<topic>/<round>" and hide_ui true, ... game_stop. Review the pictures yourself against
    > <reference> and send back findings only.
+   For a critic pass (rules 8c/9) end the brief with the `pc-critic` skill instead
+   ([pc-critic.md](pc-critic.md)).
 2. One run tests one thing. Compare several values of a setting in one run with
    `game_settings_set` between screenshots, instead of adding a temporary Settings adjuster and
    relaunching (rule 6's adjuster is only needed when Takeru himself wants to compare by eye).

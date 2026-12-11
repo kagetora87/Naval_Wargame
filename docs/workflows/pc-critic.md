@@ -68,4 +68,14 @@ med = visible at 100-200 m; low = extreme close-up only (usually dropped).
 
 ## Lessons
 
-(First PC round below.)
+- First PC round (pc1, 2026-12-10 evening PT, T-AOE on main, capture2): checkout + build + import 0.5 min,
+  review 1 min (48 shots in 11 s), critic 2.5 min, director 1.5 min; about 5.5 min from brief to findings, no
+  permission prompt, no image pulled to the cloud. 10 critic lines, 7 kept, 3 dropped (one contradicted the
+  reference, two extreme close-ups); the director downgraded one high to med. The kept list matched the T-AOE's
+  known open item (turquoise hull under the water) and added real new ones (flat values at RTS, a bright bridge
+  roof, missing bridge galleries).
+- The RC session started before the checkout, so `visual-critic` was not in its agent list yet and the fallback
+  (`general-purpose` + `model: fable` + agent body pasted) ran; the agent type showed up a few minutes after the
+  checkout. Either route gives the same fresh Fable critic. Once this workflow is on main every capture folder
+  has the agent at session start.
+- `findings.md` writes need the `Edit(./captures/**)` allow rule that the capture folders' settings already have.
