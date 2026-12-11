@@ -55,10 +55,12 @@ for s in (-1, 1):
         t = 2 * math.pi * k / 5
         gear.box((gx + s * 0.25, 51.5 + 0.44 * math.cos(t), zw + 0.75 + 0.44 * math.sin(t)), (0.3, 0.1, 0.1), "M_Black",
                  pitch=math.degrees(t))
-    gear.lathe([(0.56, -0.08), (0.56, 0.08)], (gx + s * 0.62, 51.5, zw + 0.75), "M_Red", seg=20, axis='Y', yaw=90, caps=False)  # brake band
+    gear.lathe([(0.13, -0.08), (0.5, -0.08), (0.5, 0.08), (0.13, 0.08)], (gx + s * 0.62, 51.5, zw + 0.75), "M_Red", seg=20,
+               axis='Y', yaw=90)                                                          # brake drum on the shaft
     gear.lathe([(0.12, 0.0), (0.34, 0.05), (0.26, 0.2), (0.26, 0.45), (0.36, 0.52), (0.0, 0.55)],
-               (gx + s * 0.75, 51.5, zw + 0.75), "M_Black", seg=16, axis='Y', yaw=-90 * s)         # warping drum
+               (gx + s * 0.68, 51.5, zw + 0.75), "M_Black", seg=16, axis='Y', yaw=-90 * s)         # warping drum
     gear.cyl((gx + s * 0.25, 51.5, zw + 0.25), (gx + s * 0.25, 51.5, zw + 0.75), 0.18, "M_Fit", seg=10)   # gypsy pedestal
+    gear.cyl((gx - s * 0.2, 51.5, zw + 0.75), (gx + s * 0.85, 51.5, zw + 0.75), 0.13, "M_Metal", seg=12)  # main shaft
     chain(gear, (gx + s * 0.25, 51.5 - 0.48, zw + 0.75), (s * 3.9, 46.6, deck_z(46.6) + 0.1))        # to the hawse pipe
     gear.cyl((s * 4.0, 46.2, deck_z(46.2) - 0.05), (s * 4.0, 46.2, deck_z(46.2) + 0.12), 0.34, "M_Black", seg=14)
     gear.lathe([(0.34, 0.12), (0.4, 0.14), (0.0, 0.16)], (s * 4.0, 46.2, deck_z(46.2)), "M_Black", seg=14)
@@ -268,7 +270,6 @@ for s in (-1, 1):
     for y in (-50.0, -20.0):
         F.lifebuoy(bu, (s * (hb_de(y) - 0.14), y, Z_01 + 0.6), Vector((s, 0, 0)))
     F.lifebuoy(bu, (s * 5.5, -14.0, Z02 + 0.6), Vector((s, 0, 0)))
-    F.lifebuoy(bu, (s * 3.9, Y_FCSL - 0.2, deck_z(Y_FCSL + 0.1) - 0.9), Vector((0, -1, 0)))
 fine(bu.build(parent=ROOT))
 
 lad = Part("Ladders")

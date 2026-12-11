@@ -108,6 +108,7 @@ fb.cyl((0, -10.8, Z03), (0, -10.8, Z03 + 1.2), 0.18, "M_Fit", seg=10)          #
 fb.dome((0, -10.8, Z03 + 1.2), 0.25, 0.2, "M_Glass", seg=10, rings=3)
 for s in (-1, 1):                                               # signal lamps
     fb.cyl((s * 4.6, -9.8, Z03), (s * 4.6, -9.8, Z03 + 1.0), 0.05, "M_Fit", seg=6)
+    fb.lathe([(0.05, 0.0), (0.2, 0.06), (0.2, 0.1), (0.0, 0.11)], (s * 4.6, -9.8, Z03 + 0.92), "M_Fit", seg=10)   # lamp base flange (premerge gap)
     fb.cyl((s * 4.6, -9.8, Z03 + 1.0), (s * 4.6, -9.8, Z03 + 1.45), 0.18, "M_Black", seg=10)
 fine(fb.build(parent=ROOT))
 rails = Part("Super_Rails")
@@ -252,6 +253,7 @@ for k in range(6):
 dm.build(parent=ROOT)
 sd = Part("Satcom")
 sd.cyl((1.6, -23.5, Z02), (1.6, -23.5, Z02 + 1.6), 0.15, "M_Fit", seg=8)
+sd.lathe([(0.15, 0.0), (0.62, 0.04), (0.62, 0.1), (0.0, 0.12)], (1.6, -23.5, Z02 + 1.1), "M_Fit", seg=16)   # dome base ring on the post (premerge gap)
 sd.dome((1.6, -23.5, Z02 + 1.55), 0.55, 0.9, "M_White", seg=20, rings=6, skirt=0.35)
 sd.build(parent=ROOT)
 wh = Part("Whips")
