@@ -50,10 +50,13 @@ public partial class Ocean : Node3D
         Material.SetShaderParameter("deriv_tex", Fft.DerivativeTexture);
         Material.SetShaderParameter("tile_sizes", Fft.TileSizes);
         Material.SetShaderParameter("fft_size", (float)OceanFft.Size);
-        Material.SetShaderParameter("foam_pattern", MakeFoamTexture());
-        Material.SetShaderParameter("wake_noise", MakeWakeNoise());
+        Material.SetShaderParameter("foam_pattern", LoadOceanTexture("res://assets/ocean/foam_pattern.png") ?? MakeFoamTexture());
+        Material.SetShaderParameter("wake_noise", LoadOceanTexture("res://assets/ocean/wake_noise.png") ?? MakeWakeNoise());
         Material.SetShaderParameter("detail_normal", MakeDetailNormal());
     }
+
+    private static Texture2D LoadOceanTexture(string path) =>
+        ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
 
     public override void _ExitTree() => Fft.FreeResources();
 
