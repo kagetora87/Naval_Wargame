@@ -13,7 +13,8 @@ namespace NavalWargame.Ships.Planing;
 ///   wake      drawn by <see cref="WakeSystem"/> into its fine layer (needle V wake, white slick, jet hump), not the
 ///             ship-sized wake
 ///   spray     <see cref="PlaningSpray"/> (chine sheets, jet tail, turn fan, bow burst), not ShipSpray
-/// The model's Steer_Nozzle empty turns with the turn rate. A rider (crew figure) stands at Rider_Stand.
+/// Every Steer_* node in the model (jet nozzle, outboard swivels) turns with the turn rate. A rider (crew figure) stands
+/// at Rider_Stand.
 /// </summary>
 public partial class PlaningCraft : Ship
 {
@@ -50,16 +51,19 @@ public partial class PlaningCraft : Ship
     protected override bool UsesShipSpray => false;
 
     private bool _started;
+    private Vector3 _lastPos = new(float.NaN, 0f, float.NaN);
     private float _y, _vy, _pitchWave, _prevHeading = float.NaN;
     private readonly System.Collections.Generic.Queue<(float t, float v)> _waterHist = new();
-    private Node3D _nozzle;
+    private readonly System.Collections.Generic.List<Node3D> _steer = new();
 
     public override void _Ready()
     {
         base._Ready();
         PSpray = new PlaningSpray { Craft = this, Name = "PlaningSpray" };
         AddChild(PSpray);
-        _nozzle = Rig?.Model?.FindChild("Steer_Nozzle", true, false) as Node3D;
+        if (Rig?.Model != null)
+            foreach (Node n in Rig.Model.FindChildren("Steer_*", "Node3D", true, false))
+                _steer.Add((Node3D)n);
         if (Rider && Rig?.Model?.FindChild("Rider_Stand", true, false) is Node3D stand)
         {
             RiderFigure = new Crew.CrewFigure { Ship = this, Ocean = Ocean, FaceIndex = (int)(GetInstanceId() % 8), Name = "Rider", Riding = true };
@@ -81,11 +85,13 @@ public partial class PlaningCraft : Ship
             TurnRate = Mathf.Lerp(TurnRate, r, 1f - Mathf.Exp(-dt / 0.08f));
         }
         _prevHeading = hdg;
-        if (_nozzle != null)
+        if (_steer.Count > 0)
         {
-            // nozzle swings with the turn (+-22 deg); nozzle points aft, so a starboard turn pushes the stern to port
-            float share = Mathf.Clamp(TurnRate / 40f, -1f, 1f);
-            _nozzle.Rotation = new Vector3(0f, Mathf.DegToRad(22f) * share, 0f);
+            // nozzle / outboards swing with the turn; they push aft, so a starboard turn swings them to push the stern
+            // to port (positive turn about up for both)
+            PlaningSettings ps = P;
+            float share = Mathf.Clamp(TurnRate / Mathf.Max(ps.SteerFullTurnRate, 1f), -1f, 1f);
+            foreach (Node3D n in _steer) n.Rotation = new Vector3(0f, Mathf.DegToRad(ps.SteerMaxDeg) * share, 0f);
         }
         if (RiderFigure != null) RiderFigure.RideLean = BankDeg;
     }
@@ -136,6 +142,15 @@ public partial class PlaningCraft : Ship
         {
             // The water only pushes up: support = g - K gap - D vy, never below zero. When the surface drops away
             // faster than the hull can follow (crest passing at speed) the support goes to zero and the hull flies.
+            // Moved in one jump (ShipReview.Isolate, editor placement): the water history belongs to the old spot, and
+            // the step in it read as a surface rising at the 6 m/s cap, which launched a stopped boat ~2.6 m (tb2).
+            Vector3 at = GlobalPosition;
+            if (!float.IsNaN(_lastPos.X) && new Vector2(at.X - _lastPos.X, at.Z - _lastPos.Z).Length() > 5f + Mathf.Abs(Speed) * dt * 3f)
+            {
+                _started = false;
+                _waterHist.Clear();
+            }
+            _lastPos = at;
             if (!_started) { _y = target; _vy = 0f; _started = true; }
             bool wasAir = Airborne;
             float gap = _y - target;
@@ -149,7 +164,9 @@ public partial class PlaningCraft : Ship
             _vy += (support - 9.81f) * dt;
             // The water can only throw the hull up about as fast as its own surface rises (a ramp at speed), never
             // faster: the surface rate is sampled at moving points and spikes in hard turns, which launched it ~15 m.
-            float wUp = Mathf.Clamp(wVel, -6f, 6f) + s.LaunchMargin;
+            // The margin is a speed effect (a planing hull thrown off a wave face); a slow or stopped craft only rises
+            // with the water, or every swell crest tossed a stopped boat ~0.8 m clear in a big sea (test boat tb3/tb4).
+            float wUp = Mathf.Clamp(wVel, -6f, 6f) + s.LaunchMargin * Mathf.Clamp(Speed / (s.PlaningKn * PlaningSettings.Knot), 0f, 1f);
             if (support > 9.81f && _vy > wUp) _vy = Mathf.Max(wUp, 0f);
             _y += _vy * dt;
             Airborne = gap > 0.3f || (gap > s.AirborneGap && support <= -s.CrestHold + 0.01f);
@@ -168,9 +185,12 @@ public partial class PlaningCraft : Ship
         float pitch = Mathf.DegToRad(trim) + _pitchWave + Mathf.DegToRad(DamageTrimDeg);
         TrimDeg = Mathf.RadToDeg(pitch);
         float roll = Mathf.DegToRad(BankDeg);
-        // trim about the wetted aft part (TrimPivot forward of the transom), not the middle of the hull
+        // Speed trim pivots about the wetted aft part (TrimPivot forward of the transom). The wave-slope and air pitch
+        // turn about the middle, where the water height is taken: pivoting them aft too lifted a stopped boat ~1 m
+        // clear on a wave's back and buried it ~1.3 m on the face (test boat tb5, 8 m hull in a +-3.5 m sea).
         float zPivot = Length * 0.5f - s.TrimPivot;
-        _visual.Position = new Vector3(0f, _y - DamageSettle + zPivot * Mathf.Sin(pitch), 0f);
+        float speedTrim = Mathf.DegToRad(trim + DamageTrimDeg);
+        _visual.Position = new Vector3(0f, _y - DamageSettle + zPivot * Mathf.Sin(speedTrim), 0f);
         _visual.Rotation = new Vector3(pitch, 0f, roll);
     }
 }

@@ -46,6 +46,7 @@ public partial class ScenarioEditor : Control
             ("LCS-2 Independence", "lcs2"),
             ("Houbei Type 022", "houbei"),
             ("IRGCN jet ski (placeholder)", "jetski"),
+            ("Test boat (orange, 800)", "test_boat"),
             ("CLF Oiler (T-AO)", "clfoiler"),
             ("Cargo / Neutral / Militia", "cargo_ship"),
         }),

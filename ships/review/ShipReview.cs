@@ -60,6 +60,10 @@ public sealed class ReviewClass
     public float Length { get; set; }
     public float Beam { get; set; }
     public float Draft { get; set; }
+    /// <summary>Planing settings (res://ships/planing/*.tres) for small craft: the review spawns a PlaningCraft so the
+    /// boat sits and rides the waves as in the game (a plain Ship's damped big-hull heave leaves an 8 m boat hanging
+    /// above the troughs and the sea washing over its deck).</summary>
+    public string Planing { get; set; }
     /// <summary>"Steel" (default) or "Aluminium".</summary>
     public string Metal { get; set; } = "Steel";
     /// <summary>Launch flag that puts this class into the sandbox with its full fit (e.g. "--zumwalt"), if any.</summary>
@@ -167,16 +171,14 @@ public static class ShipReview
     public static Ship Spawn(Node parent, ReviewClass c, Ocean ocean, TerrainWorld islands, Vector3 near)
     {
         float clear = Mathf.Max(c.Length, 120f) * 2f;
-        var s = new Ship
-        {
-            Name = $"Review_{c.Class}",
-            ModelPath = c.Model,
-            Position = OpenWater(near, clear),
-            HeadingDeg = 0f, Speed = 0f, TargetSpeed = 0f,
-            Ocean = ocean, Islands = islands,
-            HullClassPath = "res://ships/hulls/placeholder_warship/placeholder_warship_hull.tres",
-            MobilityPath = "res://ships/mobility/placeholder_warship_mobility.tres",
-        };
+        Ship s = string.IsNullOrEmpty(c.Planing) ? new Ship() : new global::NavalWargame.Ships.Planing.PlaningCraft { PlaningPath = c.Planing };
+        s.Name = $"Review_{c.Class}";
+        s.ModelPath = c.Model;
+        s.Position = OpenWater(near, clear);
+        s.HeadingDeg = 0f; s.Speed = 0f; s.TargetSpeed = 0f;
+        s.Ocean = ocean; s.Islands = islands;
+        s.HullClassPath = "res://ships/hulls/placeholder_warship/placeholder_warship_hull.tres";
+        s.MobilityPath = "res://ships/mobility/placeholder_warship_mobility.tres";
         if (c.Length > 0f) s.Length = c.Length;
         if (c.Beam > 0f) s.Beam = c.Beam;
         if (c.Draft > 0f) s.Draft = c.Draft;
@@ -320,7 +322,7 @@ public static class ShipReview
                 : (ahead > 0f ? 20f : 165f);
             list.Add(new ReviewShot
             {
-                Name = $"{Safe(g)}_open", Set = "rig", Bearing = bearing, Distance = Mathf.Clamp(Mathf.Max(size * 3.5f, len * 0.22f), 16f, len * 0.6f),   // sr1: 2.5x size cut doors off
+                Name = $"{Safe(g)}_open", Set = "rig", Bearing = bearing, Distance = Mathf.Clamp(Mathf.Max(size * 3.5f, len * 0.22f), Mathf.Min(16f, len * 0.6f), Mathf.Max(16f, len * 0.6f)),   // sr1: 2.5x size cut doors off
                 Pitch = -28f, Offset = new[] { ahead, c.Y, stbd }, Deploy = new() { [g] = 1f }, Note = $"deploy group {g} at 1",
             });
         }
@@ -336,7 +338,8 @@ public static class ShipReview
     public static (Vector3 focus, float yaw) Pose(Ship s, ReviewShot sh)
     {
         Vector3 f = Flat(s.Forward), r = f.Cross(Vector3.Up).Normalized();
-        Vector3 origin = s.GlobalPosition with { Y = 0f };
+        // follow the hull's heave: in a big swell a small craft rides metres above/below Y 0 and the close shots missed it (tb3)
+        Vector3 origin = s.GlobalPosition with { Y = s.Rig?.Model is Node3D hull ? hull.GlobalPosition.Y : 0f };
         if (!string.IsNullOrEmpty(sh.At) && s.Rig?.Model?.FindChild(sh.At, true, false) is Node3D n) origin = n.GlobalPosition;
         float[] o = sh.Offset ?? new float[3];
         Vector3 focus = origin + f * o.ElementAtOrDefault(0) + Vector3.Up * o.ElementAtOrDefault(1) + r * o.ElementAtOrDefault(2);

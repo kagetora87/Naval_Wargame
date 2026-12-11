@@ -55,6 +55,10 @@
     { "Id": "plan-980", "ClassId": "yuzhao", "Navy": "plan", "Prefix": "", "Name": "Longhushan", "LocalName": "龙虎山", "Designation": "LPD", "HullNumber": "980" },
     { "Id": "plan-987", "ClassId": "yuzhao", "Navy": "plan", "Prefix": "", "Name": "Wuzhishan", "LocalName": "五指山", "Designation": "LPD", "HullNumber": "987" },
     { "Id": "plan-985", "ClassId": "yuzhao", "Navy": "plan", "Prefix": "", "Name": "Qilianshan", "LocalName": "祁连山", "Designation": "LPD", "HullNumber": "985" },
-    { "Id": "plan-986", "ClassId": "yuzhao", "Navy": "plan", "Prefix": "", "Name": "Siguniangshan", "LocalName": "四姑娘山", "Designation": "LPD", "HullNumber": "986" }
+    { "Id": "plan-986", "ClassId": "yuzhao", "Navy": "plan", "Prefix": "", "Name": "Siguniangshan", "LocalName": "四姑娘山", "Designation": "LPD", "HullNumber": "986" },
+    { "Id": "plan-793", "ClassId": "type815", "Navy": "plan", "Prefix": "", "Name": "Tianwangxing", "LocalName": "天王星", "Designation": "AGI", "HullNumber": "793" },
+    { "Id": "plan-792", "ClassId": "type815", "Navy": "plan", "Prefix": "", "Name": "Haiwangxing", "LocalName": "海王星", "Designation": "AGI", "HullNumber": "792" },
+    { "Id": "plan-794", "ClassId": "type815", "Navy": "plan", "Prefix": "", "Name": "Tianlangxing", "LocalName": "天狼星", "Designation": "AGI", "HullNumber": "794" },
+    { "Id": "plan-795", "ClassId": "type815", "Navy": "plan", "Prefix": "", "Name": "Tianshuxing", "LocalName": "天枢星", "Designation": "AGI", "HullNumber": "795" }
   ]
 }

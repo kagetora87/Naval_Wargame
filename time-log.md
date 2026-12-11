@@ -391,5 +391,21 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Build the shared ship kit | new_ship.py scaffold, cloud dry run (1 min build, gltf/sweep/geom checks, library + pin tests), docs | 8 |
 | 2026-12-10 | Build the shared ship kit | PC round kit1 on capture2 (build, import 9, taoe GPU bake 16.5, ffgx 2.5, reviews 5) | 35 |
 | 2026-12-10 | Build the shared ship kit | Fix from kit1 (baked AO/grime out of the record), test ship removed, pre-merge check, report | 8 |
+| 2026-12-11 | Build the orange test boat | Refs + Fable design spec, own hull loft/collar on the ship kit, deck, console, outboards, rig, game hooks (PlaningCraft, scenario, review class), cloud build/checks | 25 |
+| 2026-12-11 | Build the orange test boat | PC round tb1 on capture2 (compile, GPU bake 1.9, review 25 shots, live look) + critic pass 1 | 8 |
+| 2026-12-11 | Build the orange test boat | Fixes from critic 1 (review planing spawn, sea masks, colour, console + hoop, cowl split/leg, review clamp) | 8 |
+| 2026-12-11 | Build the orange test boat | PC round tb2 (GPU bake 1.2, review 26, K1 shader A/B) + critic pass 2 | 12 |
+| 2026-12-11 | Build the orange test boat | Fixes from critic 2 (teleport launch in PlaningCraft, windscreen, floor, decal UV check renders) | 10 |
+| 2026-12-11 | Build the orange test boat | PC rounds tb3 (ride-height trace, mask A/B) and tb4 (smear A/B, FPS check, final shots) + mask/review-heave fixes | 11 |
+| 2026-12-11 | Build the orange test boat | Boat leftovers: launch margin by speed, wave pitch about the middle (measured 10 Hz on PC, rounds tb5-tb7), shot re-aims, report update | 45 |
+| 2026-12-11 | Build the Type 815 spy ship model | Refs: cloud blocked, PC round 0 downloaded 29 previews + pushed (after Takeru's card); ship-kit scaffold | 10 |
+| 2026-12-11 | Build the Type 815 spy ship model | Fable 5.2 design spec from the previews (815G layout) | 6 |
+| 2026-12-11 | Build the Type 815 spy ship model | Cloud Blender build: loft + pierced_wall slots/transom, houses, bridge, mast, funnels, 6 radomes, fittings, texgen, markings, review class, geom/sweep checks | 18 |
+| 2026-12-11 | Build the Type 815 spy ship model | PC round t1 (compile, GPU bake 6.1 min, review 28 shots) + critic pass 1 (Fable, 6 kept) | 12 |
+| 2026-12-11 | Build the Type 815 spy ship model | Fixes from critic 1 (radome value/seams, decks, mast truss + yards, window frames, doors, glass) | 8 |
+| 2026-12-11 | Build the Type 815 spy ship model | PC round t2 (bake 6.5 min, review) + critic pass 2 (Fable, 3 kept) | 10 |
+| 2026-12-11 | Build the Type 815 spy ship model | Fixes from critic 2 (radome seam mask bug, plinth), premerge geometry items, workflow write-up | 12 |
+| 2026-12-11 | Build the Type 815 spy ship model | PC rounds t3 (bake, final review, report shots, FPS) and t4 (bake) | 18 |
+| 2026-12-11 | Build the Type 815 spy ship model | Untrack build output, premerge check, report page | 10 |
 | 2026-12-11 | Cut PC permission prompts for good | Read permission setup, workflows and Claude Code permission/auto-mode docs; list every PC round step; found cause (script rules dropped in auto mode, ask rules on commit/push) | 4 |
 | 2026-12-11 | Cut PC permission prompts for good | Consolidated settings.local.json (allow/ask/deny for Bash + PowerShell), rule-matching check of 35 commands, pc-capture-permissions.md rewrite, brief templates in 4 docs, README line | 5 |

@@ -1,0 +1,135 @@
+{
+ "model": "res://assets/ships/type815/type815.gltf",
+ "name": "Type 815G Dongdiao (Tianwangxing)",
+ "length": 130.0,
+ "beam": 16.4,
+ "draft": 6.5,
+ "class": "type815",
+ "shots": [
+  {
+   "name": "a_ref0010_stbdbow_high",
+   "set": "ref",
+   "bearing": 48,
+   "distance": 175,
+   "pitch": -30,
+   "offset": [
+    0,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/type815/turbosquid/dongdiao_white_0010.jpg"
+  },
+  {
+   "name": "b_ref0040_portqtr",
+   "set": "ref",
+   "bearing": 228,
+   "distance": 165,
+   "pitch": -22,
+   "offset": [
+    0,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/type815/turbosquid/dongdiao_white_0040.jpg"
+  },
+  {
+   "name": "c_ref0080_stbdqtr_high",
+   "set": "ref",
+   "bearing": 140,
+   "distance": 185,
+   "pitch": -38,
+   "offset": [
+    0,
+    6,
+    0
+   ],
+   "ref": "res://docs/reference/type815/turbosquid/dongdiao_white_0080.jpg"
+  },
+  {
+   "name": "d_ref0100_portbow_low",
+   "set": "ref",
+   "bearing": 328,
+   "distance": 120,
+   "pitch": -8,
+   "offset": [
+    0,
+    9,
+    0
+   ],
+   "ref": "res://docs/reference/type815/turbosquid/dongdiao_white_0100.jpg"
+  },
+  {
+   "name": "e_ref0120_stbdbow_low",
+   "set": "ref",
+   "bearing": 58,
+   "distance": 150,
+   "pitch": -12,
+   "offset": [
+    0,
+    9,
+    0
+   ],
+   "ref": "res://docs/reference/type815/turbosquid/dongdiao_white_0120.jpg"
+  },
+  {
+   "name": "f_radomes_stbd",
+   "set": "detail",
+   "bearing": 95,
+   "distance": 55,
+   "pitch": -12,
+   "offset": [
+    -12,
+    14,
+    0
+   ]
+  },
+  {
+   "name": "g_funnels_aft",
+   "set": "detail",
+   "bearing": 200,
+   "distance": 45,
+   "pitch": -25,
+   "offset": [
+    -13,
+    13,
+    0
+   ]
+  },
+  {
+   "name": "h_bridge_mast",
+   "set": "detail",
+   "bearing": 30,
+   "distance": 45,
+   "pitch": -10,
+   "offset": [
+    22,
+    18,
+    0
+   ]
+  },
+  {
+   "name": "i_helideck",
+   "set": "detail",
+   "bearing": 180,
+   "distance": 50,
+   "pitch": -40,
+   "offset": [
+    -55,
+    6,
+    0
+   ]
+  },
+  {
+   "name": "j_galleries",
+   "set": "detail",
+   "bearing": 75,
+   "distance": 35,
+   "pitch": -5,
+   "offset": [
+    -8,
+    5,
+    8
+   ]
+  }
+ ]
+}
