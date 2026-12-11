@@ -99,7 +99,12 @@ fine(whips.build(parent=ROOT))
 empty("Flag_Jack", (0, 62.0, deck_z(62.0) + 4.8), ROOT)
 
 plinth = Part("Gun_Plinth")
-plinth.cyl((0, 43.0, deck_z(43.0) - 0.1), (0, 43.0, deck_z(43.0) + 0.4), 1.6, "M_Super", seg=32)
+plinth.cyl((0, 43.0, deck_z(43.0) - 0.1), (0, 43.0, deck_z(43.0) + 0.4), 1.6, "M_Super", seg=32, cap1=False)
+plinth.lathe([(1.6, 0.0), (1.2, 0.0), (0.0, 0.0)], (0, 43.0, deck_z(43.0) + 0.4), "M_Deck", seg=32, caps=False)   # t2 K3: deck-grey top
+gz = deck_z(43.0) + 0.4
+for k in range(18):                                          # bolt circle for the empty socket
+    a = 2 * math.pi * k / 18
+    plinth.cyl((1.35 * math.cos(a), 43.0 + 1.35 * math.sin(a), gz - 0.01), (1.35 * math.cos(a), 43.0 + 1.35 * math.sin(a), gz + 0.05), 0.05, "M_Metal", seg=6)
 plinth.build(parent=ROOT)
 
 # weapon sockets (spec 6): twin 37 mm forward, twin 25 mm at the 01 deck's forward corners; modules made elsewhere

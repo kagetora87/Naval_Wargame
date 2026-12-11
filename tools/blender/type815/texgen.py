@@ -9,28 +9,30 @@ from shipkit import texlib as T
 
 T.setup()
 T.standard_sets(paint=(150, 158, 164), paintfit=(156, 163, 168), soffit=(128, 134, 138), hull=(146, 154, 160),
-                deck=(60, 64, 66), decktop=(70, 74, 76), antifoul=(138, 58, 48), radome=(206, 209, 207))   # t1 K3: decks darker than walls
+                deck=(60, 64, 66), decktop=(70, 74, 76), antifoul=(138, 58, 48), radome=(192, 195, 193))   # t1 K3: decks darker than walls
 fbm, blur, srgb, save, orm, nrm, line_mask = T.fbm, T.blur, T.srgb, T.save, T.orm, T.normal_from_height, T.line_mask
 
 # ------------------------------------------------------------------ radome GRP: hexagon/pentagon panels ~1.6 m, raised glossy seams
 N = 1024; tile = 3.2; ppu = N / tile
 yy, xx = np.mgrid[0:N, 0:N] / ppu
-# triangular geodesic panels: three line families 60 deg apart, 1.6 m apart (tile 3.2 m = 2 panels)
-d = np.ones((N, N))
-for a in (0, 60, 120):
+# triangular geodesic panels: three line families 60 deg apart, 1.6 m apart; each panel its own faint tone and wide
+# dark seams so the pattern survives mips at 100-200 m (t2 K2)
+d = np.ones((N, N)); pid = np.zeros((N, N), dtype=np.int64)
+for k, a in enumerate((0, 60, 120)):
     t = math.radians(a)
     u = xx * math.cos(t) + yy * math.sin(t)
     per = 1.6
-    d = np.minimum(d, np.abs(((u / per) % 1.0) - 0.5) * per)
-seam = np.clip((0.035 - np.abs(d - (per / 2))) / 0.035, 0, 1)   # t1 K2: seams must read
+    d = np.minimum(d, (0.5 - np.abs(((u / per) % 1.0) - 0.5)) * per)      # distance to the nearest seam line
+    pid = pid * 7 + np.floor(u / per).astype(np.int64)
+seam = np.clip((0.05 - d) / 0.05, 0, 1)
+tone = np.random.default_rng(11).normal(0, 0.035, 4096)[pid % 4096]
 blot = fbm((N, N), (3, 3), 5)
 streak = blur(np.random.default_rng(3).random((N, N)) ** 8, 30, axis=0) * fbm((N, N), (2, 8), 3)
-alb = np.ones((N, N, 3)) * srgb((206, 209, 207)) * (1 + (blot - 0.5) * 0.08)[..., None]     # t1 K2: light grey GRP, not white
-panel = np.random.default_rng(5).normal(0, 0.02, 4096)
+alb = np.ones((N, N, 3)) * srgb((192, 195, 193)) * (1 + (blot - 0.5) * 0.08 + tone)[..., None]
 alb *= (1 - np.clip(streak * 14, 0, 0.12))[..., None]
-alb *= (1 - seam * 0.16)[..., None]
-save("radome_albedo", alb); save("radome_normal", nrm(seam * 1.2 + (blot - 0.5) * 0.04, 2.0), srgb=False)
-save("radome_orm", orm(0.42 - seam * 0.1 + (blot - 0.5) * 0.06), srgb=False)
+alb *= (1 - seam * 0.3)[..., None]
+save("radome_albedo", alb); save("radome_normal", nrm(seam * 2.0 + tone * 2 + (blot - 0.5) * 0.04, 2.0), srgb=False)
+save("radome_orm", orm(0.42 - seam * 0.12 + (blot - 0.5) * 0.06), srgb=False)
 
 # ------------------------------------------------------------------ gallery inner wall: dark paint, doors, pipes, cable tray
 N = 512; tile = 2.4; ppu = N / tile
