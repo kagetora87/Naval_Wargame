@@ -210,6 +210,20 @@ for s in (1, -1):
     spot("Unrep_Lane_" + ("S" if s > 0 else "P"), s * 56.0, 0.0, 0.0)
 
 
+# ================================================================== fuel / water pipe runs on the shoulder roofs (critic 2)
+PR = Part("Pipe_Runs")
+for s in (1, -1):
+    for k, (xo, r) in enumerate(((5.25, 0.16), (5.7, 0.16), (6.15, 0.11))):
+        PR.cyl((s * xo, -19.0, 13.0 + 0.45), (s * xo, 49.0, 13.0 + 0.45), r, "M_Fit" if k < 2 else "M_Metal", seg=12)
+    for y in np.arange(-18.0, 49.0, 3.0):                                       # pipe stools
+        PR.box((s * 5.7, y, 13.0 + 0.2), (1.4, 0.2, 0.4), "M_Metal")
+    for y in (48.0, -8.0, -16.0):                                                # risers to the fuel rig girders
+        PR.cyl((s * 5.25, y + 0.9, 13.45), (s * 5.25, y + 0.9, 17.2), 0.14, "M_Fit", seg=10)
+    for y in (40.0, 20.0, 0.0):                                                  # valve wheels
+        PR.lathe([(0.0, -0.03), (0.3, -0.03), (0.3, 0.03), (0.0, 0.03)], (s * 5.25, y, 13.75), "M_Red", seg=12, axis='Y')
+PR.build(parent=ROOT)
+
+
 # ================================================================== cargo booms (spec 4.3): Boom_X_Train / Boom_X_Elev
 def boom(nm, s, gx, gy, gz, length, yaw, elev0, crutch=None):
     g = V((s * gx, gy, gz))

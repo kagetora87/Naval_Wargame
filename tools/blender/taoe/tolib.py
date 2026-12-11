@@ -138,7 +138,7 @@ def flare_k(y):
 def side_x(y, z):
     """Hull side half-breadth at height z (z >= 0) up to the shell top; concave flare forward of Y +40."""
     w, d = hb_lo(y), hb_de(y)
-    z1 = max(shell_z(y), 1.0)
+    z1 = max(sum(shell_z(y + d) for d in (-8.0, -4.0, 0.0, 4.0, 8.0)) / 5.0, 1.0)   # ramped, so sheer steps don't kink the side
     t = min(1.0, max(0.0, z / z1))
     k = flare_k(y)
     return w + (d - w) * ((1 - k) * t + k * t ** 1.5)
@@ -177,7 +177,11 @@ def section(y):
     zs = [BOOT] if z0 < BOOT - 0.1 else []
     n_rest = NS - len(zs)
     za = zs[0] if zs else z0
-    zs += [za + (zt - za) * k / n_rest for k in range(1, n_rest + 1)]
+    # side points on fixed heights up to ZF (below every shell top), only the top two follow the stepped shell: the
+    # sheer steps then stretch the bulwark band only, instead of sliding every side row (tr3: crease + dark sliver at Y +50)
+    ZF = 10.0 if za < 9.0 else za + (zt - za) * 0.75
+    nf = n_rest - 2
+    zs += [za + (ZF - za) * k / nf for k in range(1, nf + 1)] + [(ZF + zt) / 2, zt]
     for z in zs:
         if zb >= -0.05:
             t = (z - z0) / max(0.05, zt - z0)

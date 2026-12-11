@@ -219,11 +219,11 @@ HAZE = (138, 144, 148)
 DECK = (70, 68, 64)                  # dark warm non-skid: decks must separate from the haze grey from above (critic 1)
 FDECK = (66, 69, 71)
 
-paint_set("paint", HAZE)
+paint_set("paint", (128, 133, 136))                 # house walls a step darker than the hull (critic 2)
 paint_set("soffit", (112, 116, 118), N=512, seams=False)
 paint_set("paintfit", (138, 144, 148), N=512, tile=2.4, seams=False)
 paint_set("radome", (228, 228, 222), N=512, tile=4.0, seams=False, rough0=0.45)
-paint_set("rooflight", (186, 190, 190), N=512, tile=4.8, seams=False, rough0=0.6)
+paint_set("rooflight", (186, 190, 190), N=512, tile=4.8, seams=False, rough0=0.85)
 paint_set("hangarint", (142, 146, 147), N=512, tile=4.8, seams=True, rough0=0.8)
 
 # hull shell: strakes 2.4 m, butts 9.6 m, frame dishing; scupper/discharge ports and draught marks come from the
@@ -233,7 +233,7 @@ yy, xx = np.mgrid[0:N, 0:N] / ppu
 blot = fbm((N, N), (3, 3), 5)
 pid = (np.floor(xx / 9.6) + np.floor(yy / 2.4) * 3).astype(int)
 tint = np.clip(rng.normal(0, 0.012, 64), -0.025, 0.025)[pid % 64]
-alb = np.ones((N, N, 3)) * srgb(HAZE) * (1 + (blot - 0.5) * 0.1 + tint)[..., None]
+alb = np.ones((N, N, 3)) * srgb((150, 155, 158)) * (1 + (blot - 0.5) * 0.1 + tint)[..., None]   # paler hull (refs, critic 2)
 sm = np.maximum(line_mask(xx, 9.6, 2.0, ppu), line_mask(yy, 2.4, 2.0, ppu))
 dn = dents(xx, yy, 0.8, 2.4, fbm((N, N), (6, 6), 3), amp=0.35 * ppu / 70, seed=3)
 h = -sm * 0.12 + dn + (blot - 0.5) * 0.1 + fbm((N, N), (96, 96), 2) * 0.05

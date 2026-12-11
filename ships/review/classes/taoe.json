@@ -10,12 +10,12 @@
   {
    "name": "a_ref1_bow_high",
    "set": "ref",
-   "fov": 20,
-   "bearing": 350,
-   "distance": 320,
-   "pitch": -15,
+   "fov": 40,
+   "bearing": 352,
+   "distance": 170,
+   "pitch": -10,
    "offset": [
-    10,
+    35,
     8,
     0
    ],
