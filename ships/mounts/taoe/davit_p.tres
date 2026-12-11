@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "T-AOE supply ship · boat davit (port)"
+MountName = "Davit_P"
+TrainMin = -180.0
+TrainMax = 0.0
+StowYaw = 0.0
+TrainSpeed = 8.0
+ElevMin = 0.0
+ElevMax = 0.0
+ElevSpeed = 1.0

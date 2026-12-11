@@ -1,0 +1,270 @@
+{
+ "model": "res://assets/ships/taoe/taoe.gltf",
+ "name": "USNS Supply (T-AOE-6)",
+ "length": 229.8,
+ "beam": 32.6,
+ "draft": 11.9,
+ "sandboxFlag": "--taoe",
+ "class": "taoe",
+ "shots": [
+  {
+   "name": "a_ref1_bow_high",
+   "set": "ref",
+   "bearing": 352,
+   "distance": 260,
+   "pitch": -24,
+   "offset": [
+    20,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/taoe/ref1.jpg"
+  },
+  {
+   "name": "b_ref2_port_bow",
+   "set": "ref",
+   "bearing": 300,
+   "distance": 330,
+   "pitch": -12,
+   "offset": [
+    0,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/taoe/ref2.jpg"
+  },
+  {
+   "name": "c_ref6_stbd_quarter",
+   "set": "ref",
+   "bearing": 118,
+   "distance": 330,
+   "pitch": -14,
+   "offset": [
+    0,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/taoe/ref6.jpg"
+  },
+  {
+   "name": "d_ref7_stbd_bow",
+   "set": "ref",
+   "bearing": 40,
+   "distance": 300,
+   "pitch": -24,
+   "offset": [
+    0,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/taoe/ref7.jpg"
+  },
+  {
+   "name": "e_ref12_port_quarter_high",
+   "set": "ref",
+   "bearing": 215,
+   "distance": 300,
+   "pitch": -30,
+   "offset": [
+    -20,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/taoe/ref12.jpg"
+  },
+  {
+   "name": "f_hangar_closed",
+   "set": "detail",
+   "bearing": 180,
+   "distance": 55,
+   "pitch": -14,
+   "offset": [
+    -80,
+    14,
+    0
+   ]
+  },
+  {
+   "name": "g_hangar_open",
+   "set": "detail",
+   "bearing": 180,
+   "distance": 55,
+   "pitch": -14,
+   "offset": [
+    -80,
+    14,
+    0
+   ],
+   "deploy": {
+    "Hangar_P": 1,
+    "Hangar_S": 1
+   }
+  },
+  {
+   "name": "h_hangar_inside",
+   "set": "detail",
+   "bearing": 180,
+   "distance": 26,
+   "pitch": -6,
+   "offset": [
+    -82,
+    14,
+    -4.7
+   ],
+   "deploy": {
+    "Hangar_P": 1,
+    "Hangar_S": 1
+   }
+  },
+  {
+   "name": "i_flight_deck",
+   "set": "detail",
+   "bearing": 200,
+   "distance": 75,
+   "pitch": -55,
+   "offset": [
+    -100,
+    12,
+    0
+   ]
+  },
+  {
+   "name": "j_unrep_stbd_stowed",
+   "set": "detail",
+   "bearing": 75,
+   "distance": 85,
+   "pitch": -14,
+   "offset": [
+    15,
+    18,
+    8
+   ]
+  },
+  {
+   "name": "k_unrep_stbd_rigged",
+   "set": "detail",
+   "bearing": 75,
+   "distance": 85,
+   "pitch": -14,
+   "offset": [
+    15,
+    18,
+    8
+   ],
+   "deploy": {
+    "Rig_1": 1,
+    "Rig_5": 1,
+    "KP_3": 1,
+    "KP_3B": 1,
+    "KP_7": 1
+   },
+   "mounts": {
+    "Boom_FS": [
+     0.28,
+     0.7
+    ],
+    "Boom_AS": [
+     -0.25,
+     0.5
+    ],
+    "Davit_S": [
+     0.5,
+     0
+    ]
+   }
+  },
+  {
+   "name": "l_unrep_port_rigged",
+   "set": "detail",
+   "bearing": 285,
+   "distance": 85,
+   "pitch": -14,
+   "offset": [
+    15,
+    18,
+    -8
+   ],
+   "deploy": {
+    "Rig_2": 1,
+    "Rig_6": 1,
+    "KP_4": 1,
+    "KP_4B": 1,
+    "KP_8": 1
+   },
+   "mounts": {
+    "Boom_FP": [
+     -0.28,
+     0.7
+    ],
+    "Boom_AP": [
+     0.25,
+     0.5
+    ],
+    "Davit_P": [
+     -0.5,
+     0
+    ]
+   }
+  },
+  {
+   "name": "m_bridge",
+   "set": "detail",
+   "bearing": 330,
+   "distance": 75,
+   "pitch": -14,
+   "offset": [
+    64,
+    22,
+    0
+   ]
+  },
+  {
+   "name": "n_funnels",
+   "set": "detail",
+   "bearing": 240,
+   "distance": 55,
+   "pitch": -25,
+   "offset": [
+    -45,
+    24,
+    0
+   ]
+  },
+  {
+   "name": "o_bow_number_stbd",
+   "set": "detail",
+   "bearing": 60,
+   "distance": 45,
+   "pitch": -5,
+   "offset": [
+    92,
+    6,
+    0
+   ]
+  },
+  {
+   "name": "p_bow_number_port",
+   "set": "detail",
+   "bearing": 300,
+   "distance": 45,
+   "pitch": -5,
+   "offset": [
+    92,
+    6,
+    0
+   ]
+  },
+  {
+   "name": "q_stern",
+   "set": "detail",
+   "bearing": 180,
+   "distance": 70,
+   "pitch": -8,
+   "offset": [
+    -110,
+    8,
+    0
+   ]
+  }
+ ]
+}

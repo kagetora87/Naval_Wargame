@@ -268,6 +268,15 @@ public partial class Helicopter : Node3D
             _spotLocal = new Vector3(0f, 7.55f, 62.0f);
             _doorName = "Hangar";
         }
+        else if (mp.Contains("/taoe/", StringComparison.OrdinalIgnoreCase))
+        {
+            // T-AOE-6 Supply: two hangar bays (floor Z 11.5, Blender X -/+4.7, Y -85 .. -66) behind roll-up doors
+            // (groups Hangar_P / Hangar_S), landing circle Spot_1 at Y -100
+            float hx = HangarBay == 0 ? -4.7f : 4.7f;
+            _hangarLocal = new Vector3(hx, 11.55f, 76.5f);
+            _spotLocal = new Vector3(0f, 11.55f, 100.0f);
+            _doorName = HangarBay == 0 ? "Hangar_P" : "Hangar_S";
+        }
         else if (mp.Contains("/yuzhao/", StringComparison.OrdinalIgnoreCase))
         {
             // Type 071 Yuzhao: one wide hangar on the 10.2 m flight deck with two roll-up doors (port/starboard

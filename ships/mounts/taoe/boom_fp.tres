@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "T-AOE supply ship · forward cargo boom (port)"
+MountName = "Boom_FP"
+TrainMin = -110.0
+TrainMax = 0.0
+StowYaw = 0.0
+TrainSpeed = 6.0
+ElevMin = -19.0
+ElevMax = 41.0
+ElevSpeed = 4.0
