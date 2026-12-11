@@ -340,3 +340,24 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Build a standard ship test scene | Workflow write-up (ship-review.md), ship workflow + game-mcp + README updates, time log | 3 |
 | 2026-12-10 | Build a standard ship test scene | PC round sr1 via RC (Zumwalt, DDG, militia; 5-8 s per review, ~40 s per launch; reimport needed after branch switch) (11:52 AM-12:03 PM PT) | 11 |
 | 2026-12-10 | Build a standard ship test scene | sr1 fixes: DDG ref3/ref9 sides, ref pose tuning, wider rig shots, doc lesson, cloud test rerun | 4 |
+| 2026-12-10 | Part damage (parts off) | Fable design spec from written damage accounts | 3 |
+| 2026-12-10 | Part damage (parts off) | Build catalogue, MeshSplit, masts, antennas/mounts, debris, settings, self-test (cloud) | 46 |
+| 2026-12-10 | Part damage (parts off) | PC round pd1 (054B, FX on/off) | 7 |
+| 2026-12-10 | Part damage (parts off) | Critic pass 1 + director + fixes (tear region, over-side, reaches, slide-off, float flat, PARTS_SHIP) | 14 |
+| 2026-12-10 | Part damage (parts off) | PC round pd2 (054B, DDG) | 6 |
+| 2026-12-10 | Part damage (parts off) | Critic pass 2 + fixes (landing direction, tear colour, radar settle) | 13 |
+| 2026-12-10 | Part damage (parts off) | PC round pd3 + radar settle fix (vertex covariance) + self-test check | 18 |
+| 2026-12-10 | Part damage (parts off) | Mast break off the hit frame (worker cut, one-frame swap, sweep per frame) | 14 |
+| 2026-12-10 | Part damage (parts off) | PC rounds pd4/pd5 via naval-game MCP, tear lighting fix | 15 |
+| 2026-12-10 | Part damage (bending) | phase 2 bending code: rail lean, whip kink, barrel bend, plating dent job, self-test | 25 |
+| 2026-12-10 | Part damage (bending) | PC rounds pd7-pd13 via naval-game MCP (7 rounds, ~5 min each incl. one prompt each for pd7-pd9) | 35 |
+| 2026-12-10 | Part damage (bending) | critic passes 1+2 run on the PC (Fable), director + fixes (stanchion angles, hull dents, sliced barrel bend, review shots) | 20 |
+| 2026-12-10 | Part damage (bending) | dent crack hunt: crack counter in self-test; root causes = reversed winding (dents pushed outward) + refine depth cap | 15 |
+| 2026-12-10 | Part damage (bending) | phase 2 report page + time log/docs | 8 |
+| 2026-12-10 | Part damage (heat) | aluminium/composite superstructure check (web) | 6 |
+| 2026-12-10 | Part damage (heat) | phase 3 heat code: overlay shader, fire following, steel buckle, aluminium sag/slump, review run, self-test | 30 |
+| 2026-12-10 | Part damage (heat) | PC rounds hx1-hx5 via naval-game MCP (one RC session, no prompts) | 30 |
+| 2026-12-10 | Part damage (heat) | critic passes 1+2 on the PC + director; fixes (dead fire, scorch size, stencil, materials, debris on steep faces) | 25 |
+| 2026-12-10 | Part damage (heat follow-up) | spike hunt: spike log in heat run, FrameProbe notes, heat setup into prewarm, fragments/effects staggered on every tier | 30 |
+| 2026-12-10 | Part damage (heat follow-up) | look fixes: dent edge memo (25 s -> 7.5 s), soot streak plane (Zumwalt rain), oxide, Mk 53 rest-on-structure (LCS floating launchers) | 25 |
+| 2026-12-10 | Part damage (heat follow-up) | PC rounds hx6-hx10 (one RC session) + report update | 45 |

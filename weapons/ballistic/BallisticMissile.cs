@@ -400,6 +400,7 @@ public partial class BallisticMissile : Node3D, IThreat
             Ship locked = FindTerminalTargetShip();
             if (locked != null)
             {
+                if (locked != TargetShip) Ships.PartDamage.ShipPartDamage.Prewarm(locked);
                 TargetShip = locked;
                 if (!_terminalPhitRolled)
                 {
