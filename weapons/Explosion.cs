@@ -163,7 +163,8 @@ public partial class Explosion : Node3D
 
     private async System.Threading.Tasks.Task<bool> NextFrame()
     {
-        if (!Stagger || Tier < ShipBlastTier.Heavy) return true;
+        // every tier: a Light blast made 24 emitters in one 47 ms frame (part damage hx9, Zumwalt)
+        if (!Stagger) return true;
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         return IsInstanceValid(this) && IsInsideTree();
     }
