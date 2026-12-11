@@ -391,3 +391,9 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Build the shared ship kit | new_ship.py scaffold, cloud dry run (1 min build, gltf/sweep/geom checks, library + pin tests), docs | 8 |
 | 2026-12-10 | Build the shared ship kit | PC round kit1 on capture2 (build, import 9, taoe GPU bake 16.5, ffgx 2.5, reviews 5) | 35 |
 | 2026-12-10 | Build the shared ship kit | Fix from kit1 (baked AO/grime out of the record), test ship removed, pre-merge check, report | 8 |
+| 2026-12-11 | Build the orange test boat | Refs + Fable design spec, own hull loft/collar on the ship kit, deck, console, outboards, rig, game hooks (PlaningCraft, scenario, review class), cloud build/checks | 25 |
+| 2026-12-11 | Build the orange test boat | PC round tb1 on capture2 (compile, GPU bake 1.9, review 25 shots, live look) + critic pass 1 | 8 |
+| 2026-12-11 | Build the orange test boat | Fixes from critic 1 (review planing spawn, sea masks, colour, console + hoop, cowl split/leg, review clamp) | 8 |
+| 2026-12-11 | Build the orange test boat | PC round tb2 (GPU bake 1.2, review 26, K1 shader A/B) + critic pass 2 | 12 |
+| 2026-12-11 | Build the orange test boat | Fixes from critic 2 (teleport launch in PlaningCraft, windscreen, floor, decal UV check renders) | 10 |
+| 2026-12-11 | Build the orange test boat | PC rounds tb3 (ride-height trace, mask A/B) and tb4 (smear A/B, FPS check, final shots) + mask/review-heave fixes | 11 |
