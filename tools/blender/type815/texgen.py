@@ -9,7 +9,7 @@ from shipkit import texlib as T
 
 T.setup()
 T.standard_sets(paint=(150, 158, 164), paintfit=(156, 163, 168), soffit=(128, 134, 138), hull=(146, 154, 160),
-                deck=(84, 92, 92), decktop=(96, 102, 104), antifoul=(138, 58, 48), radome=(226, 228, 225))
+                deck=(60, 64, 66), decktop=(70, 74, 76), antifoul=(138, 58, 48), radome=(206, 209, 207))   # t1 K3: decks darker than walls
 fbm, blur, srgb, save, orm, nrm, line_mask = T.fbm, T.blur, T.srgb, T.save, T.orm, T.normal_from_height, T.line_mask
 
 # ------------------------------------------------------------------ radome GRP: hexagon/pentagon panels ~1.6 m, raised glossy seams
@@ -22,13 +22,14 @@ for a in (0, 60, 120):
     u = xx * math.cos(t) + yy * math.sin(t)
     per = 1.6
     d = np.minimum(d, np.abs(((u / per) % 1.0) - 0.5) * per)
-seam = np.clip((0.02 - np.abs(d - (per / 2))) / 0.02, 0, 1)
+seam = np.clip((0.035 - np.abs(d - (per / 2))) / 0.035, 0, 1)   # t1 K2: seams must read
 blot = fbm((N, N), (3, 3), 5)
 streak = blur(np.random.default_rng(3).random((N, N)) ** 8, 30, axis=0) * fbm((N, N), (2, 8), 3)
-alb = np.ones((N, N, 3)) * srgb((226, 228, 225)) * (1 + (blot - 0.5) * 0.05)[..., None]
-alb *= (1 - np.clip(streak * 10, 0, 0.08))[..., None]
-alb *= (1 - seam * 0.05)[..., None]
-save("radome_albedo", alb); save("radome_normal", nrm(seam * 0.5 + (blot - 0.5) * 0.04, 2.0), srgb=False)
+alb = np.ones((N, N, 3)) * srgb((206, 209, 207)) * (1 + (blot - 0.5) * 0.08)[..., None]     # t1 K2: light grey GRP, not white
+panel = np.random.default_rng(5).normal(0, 0.02, 4096)
+alb *= (1 - np.clip(streak * 14, 0, 0.12))[..., None]
+alb *= (1 - seam * 0.16)[..., None]
+save("radome_albedo", alb); save("radome_normal", nrm(seam * 1.2 + (blot - 0.5) * 0.04, 2.0), srgb=False)
 save("radome_orm", orm(0.42 - seam * 0.1 + (blot - 0.5) * 0.06), srgb=False)
 
 # ------------------------------------------------------------------ gallery inner wall: dark paint, doors, pipes, cable tray
@@ -83,4 +84,10 @@ T.paint_marks(alb, rough, mk, (228, 228, 224))
 tie = np.clip(1 - np.hypot(((X + 1.2) % 2.4) - 1.2, ((Y + 1.2) % 2.4) - 1.2) / 0.07, 0, 1)
 h = h + tie * 1.5; alb *= (1 - tie * 0.25)[..., None]
 save("helodeck_albedo", alb); save("helodeck_normal", nrm(h, 3.0), srgb=False); save("helodeck_orm", orm(rough), srgb=False)
+# window glass: darker, a little rougher so panes read dark against the walls (t1 K5)
+N = 128
+vv, uu = np.mgrid[0:N, 0:N] / N
+save("glass_albedo", np.ones((N, N, 3)) * srgb((14, 20, 26)) * (1 + (1 - vv)[..., None] * 0.25))
+save("glass_normal", nrm(np.zeros((N, N)), 1.0), srgb=False)
+save("glass_orm", orm(np.full((N, N), 0.3)), srgb=False)
 print("TEXGEN DONE")

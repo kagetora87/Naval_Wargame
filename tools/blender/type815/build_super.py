@@ -43,9 +43,14 @@ def panes(part, n, a, b, z0, z1, w=0.45, gap=0.25, pair=True, out=None):
             ww = w / 2
             part.face([q - t * ww + Vector((0, 0, z0)), q + t * ww + Vector((0, 0, z0)), q + t * ww + Vector((0, 0, z1)),
                        q - t * ww + Vector((0, 0, z1))], "M_Glass")
+            f = q - nrm * 0.006; b = 0.06
+            for (u0, u1, v0, v1) in ((-ww - b, ww + b, z0 - b, z0), (-ww - b, ww + b, z1, z1 + b), (-ww - b, -ww, z0, z1), (ww, ww + b, z0, z1)):
+                frames.face([f + t * u0 + Vector((0, 0, v0)), f + t * u1 + Vector((0, 0, v0)), f + t * u1 + Vector((0, 0, v1)),
+                             f + t * u0 + Vector((0, 0, v1))], "M_FitDark")
 
 
 glass = Part("Glass")
+frames = Part("Window_Frames")
 
 # ------------------------------------------------------------------ A. lower forward house (Y 19.8 .. 37, Z 4.4 .. 7.4)
 A_PLAN = [(-7.6, 19.8), (7.6, 19.8), (7.6, 29.0), (6.0, 34.9), (3.5, 37.0), (-3.5, 37.0), (-6.0, 34.9), (-7.6, 29.0)]
@@ -101,18 +106,28 @@ block("Mast_House", [(12.98, crect(9.0, 18.0, 3.2, c=0.3)), (16.0, crect(9.0, 18
 mast = Part("Mainmast")
 mast.rings([ring([(-2.1, 11.2), (2.1, 11.2), (2.1, 14.8), (-2.1, 14.8)], 15.98),
             ring([(-0.9, 13.2), (0.9, 13.2), (0.9, 14.8), (-0.9, 14.8)], 26.0)], "M_Super")
-for z, span in ((23.5, 7.0), (26.0, 5.0)):                 # wedge yardarms swept aft 15 deg
-    for s in (-1, 1):
-        a = Vector((s * 0.8, 14.2, z)); b = Vector((s * span / 2, 14.2 - math.tan(math.radians(15)) * (span / 2 - 0.8), z))
-        mast.cyl(a, b, 0.22, "M_Super", r1=0.08, seg=6)
+for z, span, dep in ((23.5, 7.0, 0.9), (26.0, 5.0, 0.7)):     # plated wedge yardarms swept aft 15 deg (t1 K4)
+    for s_ in (-1, 1):
+        L = span / 2 - 0.8
+        sweep = math.tan(math.radians(15)) * L
+        a0 = (s_ * 0.8, 14.6, z - dep / 2); 
+        mast.rings([[(s_ * 0.8, 14.6, z - dep / 2), (s_ * 0.8, 13.6, z - 0.05), (s_ * 0.8, 13.6, z + 0.12), (s_ * 0.8, 14.6, z + 0.12)],
+                    [(s_ * (0.8 + L), 14.3 - sweep, z - 0.12), (s_ * (0.8 + L), 13.9 - sweep, z - 0.02), (s_ * (0.8 + L), 13.9 - sweep, z + 0.08), (s_ * (0.8 + L), 14.3 - sweep, z + 0.08)]], "M_Super")
 mast.box((0, 14.0, 26.1), (3.0, 2.4, 0.2), "M_Deck")       # upper platform
 mast.build(parent=ROOT)
-plat = Part("Mast_Platform")                               # lower platform ring with lattice outriggers
-plat.box((0, 13.0, 20.0), (10.0, 7.0, 0.16), "M_Grating")
-for s in (-1, 1):
-    for y in (10.0, 16.0):
-        plat.cyl((s * 1.2, 13.0, 17.4), (s * 4.6, y, 19.9), 0.08, "M_Fit", seg=6)
-    plat.cyl((s * 1.0, 11.6, 17.6), (s * 1.0, 9.6, 19.9), 0.08, "M_Fit", seg=6)
+plat = Part("Mast_Platform")                               # lower platform: grating deck on a beam frame, truss bracing to the tower (t1 K4)
+plat.box((0, 13.0, 20.0), (10.0, 7.0, 0.08), "M_Grating")
+for y in (9.55, 16.45):
+    plat.box((0, y, 19.88), (10.0, 0.14, 0.24), "M_Fit")
+for x in (-4.95, -2.4, 2.4, 4.95):
+    plat.box((x, 13.0, 19.88), (0.14, 7.0, 0.24), "M_Fit")
+for s_ in (-1, 1):
+    for y in (9.6, 13.0, 16.4):
+        plat.cyl((s_ * 2.0, 13.0 if y == 13.0 else (11.4 if y < 13 else 14.6), 17.2), (s_ * 4.9, y, 19.78), 0.07, "M_Fit", seg=6)
+        plat.cyl((s_ * 2.4, y, 19.78), (s_ * 4.9, y, 19.78 - 1.4), 0.05, "M_Fit", seg=6)
+    plat.cyl((s_ * 4.9, 9.6, 18.4), (s_ * 4.9, 16.4, 18.4), 0.05, "M_Fit", seg=6)
+    plat.cyl((s_ * 1.0, 11.3, 17.6), (s_ * 1.0, 9.6, 19.78), 0.07, "M_Fit", seg=6)
+    plat.cyl((s_ * 1.0, 14.7, 17.6), (s_ * 1.0, 16.4, 19.78), 0.07, "M_Fit", seg=6)
 plat.build(parent=ROOT)
 prail = Part("Mast_Rails")
 pr = [(-5.0, 9.5), (5.0, 9.5), (5.0, 16.5), (-5.0, 16.5), (-5.0, 9.5)]
@@ -181,7 +196,18 @@ door.build(parent=ROOT)
 hd = Part("Hangar_Door")                                    # roller door face, closed (slats in its texture; spec 7: optional rig left out)
 hd.box((0, -47.0, 5.4 + 2.2), (5.0, 0.12, 4.4), "M_Shutter")
 hd.build(parent=ROOT)
+dleaf, dframe = Part("Doors"), Part("Door_Frames")
+for s_ in (-1, 1):
+    for y in (11.8, 23.3):                                   # forward house sides, 01 deck (between window pairs)
+        F.door(dleaf, dframe, (s_ * 6.0, y, Z_01 + 1.0), (s_, 0, 0))
+    F.door(dleaf, dframe, (s_ * 5.0, -23.0, Z_01 + 1.0), (s_, 0, 0))     # aft house sides
+    F.door(dleaf, dframe, (s_ * 5.6, -40.0, Z_HELO + 1.0), (s_, 0, 0))   # hangar walkway doors
+    F.door(dleaf, dframe, (s_ * 3.2, 11.0, 13.0 + 1.0), (s_, 0, 0))      # mast house
+F.door(dleaf, dframe, (-2.5, 6.0, Z_01 + 1.0), (0, -1, 0))                # forward house aft face
+F.door(dleaf, dframe, (-2.0, -21.0, Z_01 + 1.0), (0, 1, 0))               # aft house front
+dleaf.build(parent=ROOT); fine(dframe.build(parent=ROOT))
 glass.build(parent=ROOT)
+fine(frames.build(parent=ROOT))
 
 # ------------------------------------------------------------------ radomes (spec 3.1)
 r1 = Part("Radome_Mid")
