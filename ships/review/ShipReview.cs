@@ -338,7 +338,8 @@ public static class ShipReview
     public static (Vector3 focus, float yaw) Pose(Ship s, ReviewShot sh)
     {
         Vector3 f = Flat(s.Forward), r = f.Cross(Vector3.Up).Normalized();
-        Vector3 origin = s.GlobalPosition with { Y = 0f };
+        // follow the hull's heave: in a big swell a small craft rides metres above/below Y 0 and the close shots missed it (tb3)
+        Vector3 origin = s.GlobalPosition with { Y = s.Rig?.Model is Node3D hull ? hull.GlobalPosition.Y : 0f };
         if (!string.IsNullOrEmpty(sh.At) && s.Rig?.Model?.FindChild(sh.At, true, false) is Node3D n) origin = n.GlobalPosition;
         float[] o = sh.Offset ?? new float[3];
         Vector3 focus = origin + f * o.ElementAtOrDefault(0) + Vector3.Up * o.ElementAtOrDefault(1) + r * o.ElementAtOrDefault(2);
