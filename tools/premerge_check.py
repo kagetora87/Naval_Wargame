@@ -71,7 +71,7 @@ def merge_tree(base, head, rep):
     p = git("merge-tree", "--write-tree", "--name-only", "--no-messages", base, head, check=False)
     lines = p.stdout.strip().split("\n")
     if p.returncode == 1:
-        rep.add("FAIL", "merge", "conflicts with %s in: %s" % (base, ", ".join(lines[1:][:20])))
+        rep.add("FAIL", "merge", "conflicts with %s in: %s" % (base[:7], ", ".join(lines[1:][:20])))
         return None
     if p.returncode != 0:
         raise RuntimeError("git merge-tree failed (needs git 2.38+): " + p.stderr.strip())

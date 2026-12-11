@@ -378,6 +378,9 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-11 | Speed up PC capture rounds | PC: capture2 worktree, cache seed, build, two timed imports (found 329 never-committed generated files + 11 re-assigned uids) | 8 |
 | 2026-12-11 | Speed up PC capture rounds | Pulled Godot's generated files from capture2, uid check over .uid files too, migration list, commit | 11 |
 | 2026-12-11 | Speed up PC capture rounds | PC re-test after Takeru's OK: exclude list, checkout, two imports + build all left capture2 clean (0 changed, 0 untracked) | 10 |
+| 2026-12-11 | Run critic passes on the PC | Read workflows, designed PC critic: visual-critic agent (Fable), pc-critic skill, ship/visual bars, findings format, brief template, doc updates | 4 |
+| 2026-12-11 | Run critic passes on the PC | PC round pc1 on capture2: T-AOE review + critic pass 1 (Fable) + director on the PC, 7 findings kept, no prompts | 5 |
+| 2026-12-11 | Run critic passes on the PC | Lessons, time log, report | 2 |
 | 2026-12-11 | Add automatic pre-merge checks | premerge_check.py (in-memory merge, build of merged tree, refs/.import/.uid, imports) + gltf_checks.py (BC7, AO, far LOD, tris, coplanar, gaps, wet), budgets | 15 |
 | 2026-12-11 | Add automatic pre-merge checks | Tests: 46345ae replay, synthetic 7-fault branch, T-AOE replay, baseline of 164 models on main (3 runs, coplanar/GLB fixes) | 13 |
 | 2026-12-11 | Add automatic pre-merge checks | Workflow doc, README + ship workflow lines, time log | 5 |
