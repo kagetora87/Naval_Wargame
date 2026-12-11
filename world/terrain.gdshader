@@ -36,13 +36,13 @@ uniform int editor_overlay = 0; // 0 = off, 1 = elevation contours + vehicle slo
 // TARGET * luminance replaces the hue (grass and dirt scans are brown leaf litter / orange soil).
 const float TILE[NLAYERS] = float[](9.0, 3.2, 3.0, 3.0, 3.0, 26.0, 4.0);
 const vec3 TINT[NLAYERS] = vec3[](
-	vec3(3.95, 4.10, 4.15),
-	vec3(1.08, 1.10, 1.12),
-	vec3(0.340, 0.726, 0.334),
-	vec3(0.885, 0.882, 0.661),
-	vec3(0.384, 0.467, 0.536),
-	vec3(1.62, 1.60, 1.26),
-	vec3(0.474, 0.521, 0.579)
+	vec3(1.0, 1.0, 1.0),
+	vec3(1.0, 1.0, 1.0),
+	vec3(1.0, 1.0, 1.0),
+	vec3(1.0, 1.0, 1.0),
+	vec3(1.0, 1.0, 1.0),
+	vec3(1.0, 1.0, 1.0),
+	vec3(1.0, 1.0, 1.0)
 );
 const float MEANLUM[NLAYERS] = float[](0.0356, 0.1734, 0.2401, 0.2443, 0.2966, 0.2438, 0.1514);
 const vec3 TARGET[NLAYERS] = vec3[](
@@ -56,9 +56,7 @@ const vec3 TARGET[NLAYERS] = vec3[](
 );
 
 vec3 grade(int i, vec3 raw) {
-	float k = (i == L_GRASS || i == L_DIRT) ? 0.85 : (i == L_CLIFF ? 0.72 : 0.0);
-	float l = dot(raw, vec3(0.2126, 0.7152, 0.0722)) / MEANLUM[i];
-	return mix(raw * TINT[i], TARGET[i] * mix(1.0, l, 0.9), k);
+	return raw * TINT[i];
 }
 
 varying vec3 v_world;
