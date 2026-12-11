@@ -220,7 +220,12 @@ def refs_check(base, head, tree, tree_files, changed, rep):
 
     # new importable files need a committed .import, new scripts/shaders a .uid (else every PC import churns)
     added = set(filter(None, git("diff", "--name-only", "--diff-filter=A", f"{base}...{head}").stdout.split("\n")))
-    no_imp = [f for f in added if f.lower().endswith(IMPORTABLE) and f + ".import" not in tf and f in tf]
+    # Godot skips any folder holding a .gdignore (and everything under it), so its files never get a .import
+    ignored = [os.path.dirname(f) + "/" for f in tf if f.endswith("/.gdignore") or f == ".gdignore"]
+    def gd_ignored(f):
+        return any(f.startswith(d) for d in ignored)
+    no_imp = [f for f in added if f.lower().endswith(IMPORTABLE) and f + ".import" not in tf and f in tf
+              and not gd_ignored(f)]
     no_uid = [f for f in added if f.endswith(NEEDS_UID) and f + ".uid" not in tf and f in tf
               and not f.startswith("tools/")]
     if no_imp:
