@@ -373,3 +373,4 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Build the T-AOE logistics ship | PC round tr2 (bake 10.8 min, review) | 23 |
 | 2026-12-10 | Build the T-AOE logistics ship | Ship review isolation (traffic through the hull), ref poses, PC round tr3 (cache hit) | 20 |
 | 2026-12-10 | Build the T-AOE logistics ship | Critic pass 2 (Fable) + director, fixes (hull side crease at sheer steps, values, pipe runs, roof), workflow write-up | 12 |
+| 2026-12-10 | Build the T-AOE logistics ship | PC round tr4 (blender_build 8.5 min, final review, FPS check), final report page | 22 |
