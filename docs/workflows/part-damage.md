@@ -79,6 +79,11 @@ Run the self-test for the class.
 - Material overlays draw over stencil hole cuts unless they test the stencil.
 - Bare metal must be duller than you expect: bright, shiny scale read as white paint chips; bright oxide read as water.
 - A face with normal.y < 0.55 is not somewhere debris can rest (it stood on end); slide it off.
+- Spike hunting: the heat run logs every frame over 40 ms after a quiet window (`HEAT spike` lines, FrameProbe notes).
+  Never call MCP screenshot/tree tools inside the windows: a PNG save is a 400-800 ms frame. A heavy hit's worst frame
+  was emitter creation (not shaders), fixed by staggering; the rest (40-90 ms, unattributed, run-to-run) need a profiler.
+- Streak noise must run across the wall in the wall's own plane (z on side walls, x on end walls): x+z slants on a
+  tumblehome face. Strip the noise's fine octaves (textureLod) before stretching it, or it becomes rain dashes.
 
 ## Lessons (phase 2)
 

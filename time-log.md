@@ -352,3 +352,6 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Part damage (heat) | phase 3 heat code: overlay shader, fire following, steel buckle, aluminium sag/slump, review run, self-test | 30 |
 | 2026-12-10 | Part damage (heat) | PC rounds hx1-hx5 via naval-game MCP (one RC session, no prompts) | 30 |
 | 2026-12-10 | Part damage (heat) | critic passes 1+2 on the PC + director; fixes (dead fire, scorch size, stencil, materials, debris on steep faces) | 25 |
+| 2026-12-10 | Part damage (heat follow-up) | spike hunt: spike log in heat run, FrameProbe notes, heat setup into prewarm, fragments/effects staggered on every tier | 30 |
+| 2026-12-10 | Part damage (heat follow-up) | look fixes: dent edge memo (25 s -> 7.5 s), soot streak plane (Zumwalt rain), oxide, Mk 53 rest-on-structure (LCS floating launchers) | 25 |
+| 2026-12-10 | Part damage (heat follow-up) | PC rounds hx6-hx10 (one RC session) + report update | 45 |
