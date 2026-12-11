@@ -25,16 +25,30 @@ void vertex() {
 void fragment() {
 	vec3 vdir = normalize(-VERTEX);
 	float facing = abs(dot(normalize(NORMAL), vdir));
-	float rim = pow(facing, 1.6);
-	vec2 uv = vec2(UV.x * 2.0, v_len * 1.2 - TIME * scroll * 0.25);
-	float n = texture(noise, uv).r;
-	float n2 = texture(noise, uv * vec2(1.7, 0.6) + vec2(0.37, -TIME * 1.3)).r;
-	float len_cut = 1.0 - smoothstep(0.45 + 0.4 * throttle * (0.8 + 0.4 * n2), 1.0, v_len + (n - 0.5) * 0.35);
-	float core = smoothstep(0.55, 1.0, facing) * (1.0 - smoothstep(0.0, 0.45, v_len));
-	vec3 col = mix(edge_color, mid_color, smoothstep(0.1, 0.7, rim * (1.0 - v_len)));
-	col = mix(col, core_color, core);
-	float dia = 1.0 + diamonds * 0.35 * smoothstep(0.6, 1.0, sin(v_len * 40.0)) * (1.0 - smoothstep(0.1, 0.3, v_len)) * facing;
-	float a = rim * len_cut * (0.6 + 0.6 * n) * throttle * dia;
+	float rim = pow(facing, 1.55);
+
+	// Dual-octave supersonic exhaust streaks scrolling along the plume axis
+	vec2 uv = vec2(UV.x * 2.4, v_len * 0.95 - TIME * scroll * 0.32);
+	float n1 = texture(noise, uv).r;
+	float n2 = texture(noise, uv * vec2(1.85, 0.72) + vec2(0.41, -TIME * 1.45)).r;
+	float streaks = mix(n1, n2, 0.45);
+	float fine = smoothstep(0.18, 0.88, n1 * 0.65 + n2 * 0.35);
+
+	// Turbulent flickering flame tongue cutoff at tail
+	float len_cut = 1.0 - smoothstep(0.42 + 0.42 * throttle * (0.72 + 0.56 * n2), 1.0, v_len + (streaks - 0.5) * 0.42);
+	float core = smoothstep(0.52, 1.0, facing) * (1.0 - smoothstep(0.0, 0.50, v_len));
+
+	// Hot supersonic shear-layer filaments stay brighter than surrounding cool sheath
+	vec3 col = mix(edge_color, mid_color, smoothstep(0.08, 0.72, rim * (1.0 - v_len * 0.85) + fine * 0.28));
+	col = mix(col, core_color, clamp(core + fine * 0.22 * (1.0 - v_len), 0.0, 1.0));
+
+	// Crisp Mach shock-diamond standing nodes near the rocket nozzle
+	float shock_wave = pow(max(0.0, sin(v_len * 44.0 - 0.6)), 3.0);
+	float shock_env = (1.0 - smoothstep(0.05, 0.46, v_len)) * smoothstep(0.0, 0.04, v_len) * pow(facing, 1.4);
+	float dia = 1.0 + diamonds * 0.65 * shock_wave * shock_env;
+	col = mix(col, core_color * 1.15, clamp(diamonds * 0.55 * shock_wave * shock_env, 0.0, 0.85));
+
+	float a = rim * len_cut * (0.42 + 0.88 * fine) * throttle * dia;
 	ALBEDO = col * intensity * a;
 	ALPHA = 1.0;
 }

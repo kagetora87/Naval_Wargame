@@ -17,7 +17,7 @@ public static partial class Fx
     public enum WaterFrames { Jet = 0, Body = 4, Drops = 8, Mist = 12 }
 
     private static Shader _proc, _smoke, _fire, _spark, _flame, _water;
-    private static Texture2D _smokeAtlas, _flipbook, _noise, _waterAtlas;
+    private static Texture2D _smokeAtlas, _flipbook, _noise, _plumeNoise, _waterAtlas;
     private static QuadMesh _quad;
 
     public static Shader ProcShader => _proc ??= GD.Load<Shader>("res://weapons/fx/fx_particles.gdshader");
@@ -30,6 +30,10 @@ public static partial class Fx
         Width = 256, Height = 256, Seamless = true, GenerateMipmaps = true,
         Noise = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Frequency = 0.02f, FractalOctaves = 4 },
     };
+
+    public static Texture2D PlumeNoise => _plumeNoise ??= ResourceLoader.Exists("res://assets/effects/plume_noise.png")
+        ? GD.Load<Texture2D>("res://assets/effects/plume_noise.png")
+        : Noise;
 
     /// <summary>Wind as an air velocity (m/s, world).</summary>
     public static Vector3 WindVelocity(float scale = 1f) => new Vector3(Wind.Direction.X, 0f, Wind.Direction.Y) * Wind.Speed * scale;
@@ -366,7 +370,7 @@ public static partial class Fx
     public static MeshInstance3D Flame(float intensity, Color core, Color mid, Color edge, float diamonds)
     {
         var m = new ShaderMaterial { Shader = _flame ??= GD.Load<Shader>("res://weapons/fx/fx_flame.gdshader"), RenderPriority = 3 };
-        m.SetShaderParameter("noise", Noise);
+        m.SetShaderParameter("noise", PlumeNoise);
         m.SetShaderParameter("intensity", intensity);
         m.SetShaderParameter("core_color", core);
         m.SetShaderParameter("mid_color", mid);
