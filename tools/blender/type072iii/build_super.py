@@ -167,13 +167,22 @@ mt.rings([ring([(-1.2, MY - 1.5), (1.2, MY - 1.5), (1.2, MY + 1.5), (-1.2, MY + 
 mt.box((0, MY - 1.0, 17.0), (2.6, 2.6, 0.18), "M_Deck")                      # lower gallery, round front
 mt.cyl((0, MY + 0.3, 16.92), (0, MY + 0.3, 17.08), 1.3, "M_Deck", seg=16)
 mt.box((0, MY - 0.9, 22.5), (2.4, 2.4, 0.18), "M_Deck")                      # top platform
-for s in (-1, 1):                                               # plated yard swept aft 10 deg
-    L = 4.0
+for s in (-1, 1):                                               # plated yard swept aft 10 deg (r1 critic: wider, ref 003)
+    L = 5.6
     mt.rings([[(s * 0.45, MY - 0.4, 19.3), (s * 0.45, MY - 1.0, 19.3), (s * 0.45, MY - 1.0, 19.7), (s * 0.45, MY - 0.4, 19.7)],
               [(s * (0.45 + L), MY - 0.4 - L * 0.176, 19.42), (s * (0.45 + L), MY - 0.7 - L * 0.176, 19.42),
                (s * (0.45 + L), MY - 0.7 - L * 0.176, 19.6), (s * (0.45 + L), MY - 0.4 - L * 0.176, 19.6)]], "M_Super")
     mt.cyl((s * 1.8, MY + 0.2, 17.1), (s * 1.8, MY + 0.2, 17.5), 0.12, "M_Fit", seg=8)               # searchlights
     mt.cyl((s * 1.8, MY + 0.0, 17.75), (s * 1.8, MY + 0.55, 17.75), 0.3, "M_Black", seg=12)
+    for f in (0.35, 0.75):                                      # yard braces down to the tower
+        p = Vector((s * (0.45 + L * f), MY - 0.7 - L * f * 0.176, 19.4))
+        mt.cyl(p, (s * 0.5, MY - 0.7, 18.3), 0.05, "M_Fit", seg=6)
+    for k in range(3):                                          # wire-antenna insulator posts under the yard
+        x = s * (2.0 + k * 1.6)
+        mt.cyl((x, MY - 0.55 - (abs(x) - 0.45) * 0.176, 19.38), (x, MY - 0.55 - (abs(x) - 0.45) * 0.176, 19.1), 0.06, "M_White", seg=8)
+    mt.box((s * 0.95, MY - 1.0, 20.6), (0.9, 1.2, 0.12), "M_Deck")                      # side platforms (lamps, ESM)
+    mt.cyl((s * 1.15, MY - 1.0, 20.66), (s * 1.15, MY - 1.0, 21.2), 0.18, "M_Fit", seg=10)
+    mt.dome((s * 1.15, MY - 1.0, 21.2), 0.24, 0.22, "M_White", seg=12, rings=4)
 mt.cyl((0, MY - 1.3, 22.6), (0, MY - 1.3, 26.5), 0.125, "M_Fit", r1=0.08, seg=10)   # topmast
 mt.cyl((0, MY - 1.3, 24.5), (0, MY - 3.0, 24.2), 0.05, "M_Fit", seg=6)              # ensign gaff
 mt.build(parent=ROOT)
@@ -198,6 +207,9 @@ for s in (-1, 1):
     for k in range(4):
         x = s * (1.4 + k * 0.9)
         hal.cyl((x, MY - 0.6 - (abs(x) - 0.45) * 0.176, 19.4), (s * 5.4, -24.0 + k * 0.4, Z02 + 1.0), 0.012, "M_Wire", seg=4)
+    for k in range(3):                                          # wire antennas: yard insulators down to the house roof
+        x = s * (2.0 + k * 1.6)
+        hal.cyl((x, MY - 0.55 - (abs(x) - 0.45) * 0.176, 19.1), (s * (3.2 + k * 1.0), -26.5 - k * 0.6, Z02 + 0.05), 0.01, "M_Wire", seg=4)
 fine(hal.build(parent=ROOT, recalc=False))
 
 # ------------------------------------------------------------------ 3.3 foremast, forecastle drum, satcom dome, whips
@@ -206,6 +218,24 @@ fz = deck_z(41.0)
 fm.cyl((0, 41.0, fz - 0.05), (0, 41.0, 15.5), 0.28, "M_Fit", r1=0.15, seg=12)
 fm.cyl((0, 41.0, 14.9), (0, 41.0, 15.5), 0.17, "M_Red", seg=12)
 fm.box((0, 41.25, 13.0), (0.4, 0.3, 0.3), "M_Fit")
+# r1 critic K5 (plain pole): tabernacle at the foot, lamp platform with a rail, short yard with lamps, rungs
+fm.box((0, 41.0, fz + 0.6), (0.75, 0.75, 1.2), "M_Fit", bevel=0.12)
+fm.lathe([(0.55, 0.0), (0.55, 0.08), (0.3, 0.12), (0.0, 0.14)], (0, 41.0, fz + 1.2), "M_Fit", seg=14)
+fm.cyl((0, 41.0, 10.95), (0, 41.0, 11.05), 0.75, "M_Deck", seg=18)
+for k in range(10):
+    a = 2 * math.pi * k / 10
+    fm.cyl((0.72 * math.cos(a), 41.0 + 0.72 * math.sin(a), 11.05), (0.72 * math.cos(a), 41.0 + 0.72 * math.sin(a), 11.85), 0.025, "M_Fit", seg=4)
+fm.lathe([(0.74, -0.025), (0.74, 0.025)], (0, 41.0, 11.85), "M_Fit", seg=20, caps=False)
+fm.lathe([(0.7, -0.025), (0.7, 0.025)], (0, 41.0, 11.85), "M_Fit", seg=20, caps=False)
+fm.cyl((-1.3, 41.05, 13.6), (1.3, 41.05, 13.6), 0.06, "M_Fit", seg=8)
+for sx in (-1.2, 1.2):
+    fm.cyl((sx, 41.05, 13.66), (sx, 41.05, 13.9), 0.08, "M_Fit", seg=8)
+    fm.cyl((sx, 41.05, 13.9), (sx, 41.05, 14.1), 0.1, "M_Light", seg=10)
+for k in range(24):
+    z = fz + 1.6 + k * 0.38
+    if abs(z - 11.0) > 0.25 and z < 14.5:
+        rz = 0.28 + (0.15 - 0.28) * (z - (fz - 0.05)) / (15.5 - (fz - 0.05))      # pole radius here: rung on the surface
+        fm.box((0, 41.0 - rz - 0.01, z), (0.32, 0.04, 0.03), "M_Black")
 fm.build(parent=ROOT)
 sh = Part("Foremast_Shrouds")
 for s in (-1, 1):
@@ -213,12 +243,16 @@ for s in (-1, 1):
 fine(sh.build(parent=ROOT, recalc=False))
 dm = Part("Fcsl_Drum")
 dz = deck_z(38.5)
-dm.cyl((0, 38.5, dz - 0.05), (0, 38.5, dz + 0.5), 0.45, "M_Fit", seg=12)
-dm.lathe([(1.0, dz + 0.5), (1.0, dz + 2.0), (0.8, dz + 2.15), (0.0, dz + 2.22)], (0, 38.5, 0), "M_White", seg=20, yaw=0)
+# r1 critic K5: the white drum read as a plain cylinder -> radome (ref 003): flanged pedestal, base ring, dome
+dm.lathe([(0.75, 0.0), (0.75, 0.1), (0.42, 0.16), (0.38, 0.9), (0.62, 1.0), (0.62, 1.1)], (0, 38.5, dz - 0.02), "M_Fit", seg=20)
+dm.dome((0, 38.5, dz + 1.25), 0.98, 1.15, "M_White", seg=28, rings=8, skirt=0.17)
+for k in range(6):
+    a = 2 * math.pi * k / 6
+    dm.box((0.5 * math.cos(a), 38.5 + 0.5 * math.sin(a), dz + 0.55), (0.06, 0.4, 0.75), "M_Fit", yaw=90 - math.degrees(a), pitch=0)
 dm.build(parent=ROOT)
 sd = Part("Satcom")
 sd.cyl((1.6, -23.5, Z02), (1.6, -23.5, Z02 + 1.6), 0.15, "M_Fit", seg=8)
-sd.dome((1.6, -23.5, Z02 + 1.55), 0.55, 0.9, "M_White", seg=16, rings=5, skirt=0.35)
+sd.dome((1.6, -23.5, Z02 + 1.55), 0.55, 0.9, "M_White", seg=20, rings=6, skirt=0.35)
 sd.build(parent=ROOT)
 wh = Part("Whips")
 for x, y, z, L in [(-3.5, 43.5, deck_z(43.5), 8.0), (3.5, 43.5, deck_z(43.5), 8.0)] + \

@@ -203,6 +203,15 @@ wall = Part("Hull_AftWall")
 us = sorted(set(stations_for(0.0, SL[-1], holes, step=0.8)) | set(SL))
 pierced_wall(wall, s_path, s_in, us, Z_MAIN, Z_01, holes, t=0.2, m="M_Hull", caps=True)
 wall.build(parent=ROOT, weld=0.002, recalc=False)
+# r1 critic K8: the side openings read as black ferry windows -> guard rails on each sill (refs: open gallery with
+# stanchions), and the spaces behind are lit mid grey (gallery texture)
+from shipkit import fittings as F
+from shipkit.geo import fine as _fine
+gr = Part("Gallery_Rails")
+for sd in (-1, 1):
+    for y0, y1 in BAYS:
+        F.lifeline(gr, [(sd * (hb_de(y) - 0.32), y, OZ[0]) for y in np.linspace(y0 + 0.15, y1 - 0.15, 3)], h=0.7, spacing=1.0)
+_fine(gr.build(parent=ROOT, recalc=False))
 
 # 01 deck slab inside the wall (7.75 .. 8.0): helideck aft of Y -37, boat/gun deck forward of it
 inner = [(x + s_in(u)[0] * 0.2, y + s_in(u)[1] * 0.2) for u, (x, y) in zip(SL, SP)]

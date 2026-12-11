@@ -54,39 +54,56 @@ def pierced_wall(part, path, inward, us, z0, z1, holes, t=0.2, m="M_Hull", revea
             out.append((g[1], hi))
         return out
 
-    prev = None
+    def hole_at(u):
+        for h in holes:
+            if rrect_gap(u, h):
+                return h
+        return None
+
+    def gap_end(h, u):
+        """Gap of hole h at column end u, clamped just inside the hole (rounded corners follow the curve)."""
+        return rrect_gap(min(max(u, h[0] + 1e-4), h[1] - 1e-4), h)
+
+    prev_b = None
     for k in range(len(us) - 1):
         ua, ub = us[k], us[k + 1]
         um = 0.5 * (ua + ub)
         nx, ny = inward(um)
         out_n = (-nx, -ny, 0.0)
         segs = solid(um)
+        h = hole_at(um)
+        ga = gap_end(h, ua) if h else None
+        gb = gap_end(h, ub) if h else None
         lo_a, hi_a, lo_b, hi_b = Z0(ua), Z1(ua), Z0(ub), Z1(ub)
+        ends_a, ends_b = [], []
         for (sa, sb) in segs:
-            # outer and inner faces; segment ends that are the wall's own top/bottom follow z0/z1 at each end
-            za0 = lo_a if sa <= Z0(um) + 1e-6 else sa
-            zb0 = lo_b if sa <= Z0(um) + 1e-6 else sa
-            za1 = hi_a if sb >= Z1(um) - 1e-6 else sb
-            zb1 = hi_b if sb >= Z1(um) - 1e-6 else sb
+            # segment ends: the wall's own top/bottom follow z0/z1; hole edges follow the rounded corner at each end
+            # (r1 critic, Type 072-III: one flat z per column read as stair-stepped corners)
+            bot = sa <= Z0(um) + 1e-6
+            top = sb >= Z1(um) - 1e-6
+            za0 = lo_a if bot else max(lo_a, min(hi_a, ga[1]))
+            zb0 = lo_b if bot else max(lo_b, min(hi_b, gb[1]))
+            za1 = hi_a if top else max(lo_a, min(hi_a, ga[0]))
+            zb1 = hi_b if top else max(lo_b, min(hi_b, gb[0]))
+            ends_a.append((za0, za1)); ends_b.append((zb0, zb1))
             _qf(part, [P(ua, za0, 0), P(ub, zb0, 0), P(ub, zb1, 0), P(ua, za1, 0)], m, out_n)
             _qf(part, [P(ua, za0, 1), P(ub, zb0, 1), P(ub, zb1, 1), P(ua, za1, 1)], m, (nx, ny, 0))
-            if sa > Z0(um) + 1e-6:            # hole top edge = underside of this solid
-                _qf(part, [P(ua, sa, 0), P(ub, sa, 0), P(ub, sa, 1), P(ua, sa, 1)], rm, (0, 0, -1))
-            if sb < Z1(um) - 1e-6:            # hole bottom edge = sill top of this solid
-                _qf(part, [P(ua, sb, 0), P(ub, sb, 0), P(ub, sb, 1), P(ua, sb, 1)], rm, (0, 0, 1))
-            if caps and sb >= Z1(um) - 1e-6:  # wall top
+            if not bot:                       # hole top edge = underside of this solid
+                _qf(part, [P(ua, za0, 0), P(ub, zb0, 0), P(ub, zb0, 1), P(ua, za0, 1)], rm, (0, 0, -1))
+            if not top:                       # hole bottom edge = sill top of this solid
+                _qf(part, [P(ua, za1, 0), P(ub, zb1, 0), P(ub, zb1, 1), P(ua, za1, 1)], rm, (0, 0, 1))
+            if caps and top:                  # wall top
                 _qf(part, [P(ua, za1, 0), P(ub, zb1, 0), P(ub, zb1, 1), P(ua, za1, 1)], m, (0, 0, 1))
-            if caps and sa <= Z0(um) + 1e-6:
+            if caps and bot:
                 _qf(part, [P(ua, za0, 0), P(ub, zb0, 0), P(ub, zb0, 1), P(ua, za0, 1)], m, (0, 0, -1))
-        # side reveals where the solid profile changes between neighbouring columns
-        if prev is not None:
-            pa = _cover(prev); pb = _cover(segs)
-            for lo, hi in _xor(pa, pb):
+        # side reveals where the solid profile changes between neighbouring columns (compared at the shared station)
+        if prev_b is not None:
+            for lo, hi in _xor(prev_b, ends_a):
                 tx, ty = _tangent(path, ua)
-                inside_prev = any(a <= (lo + hi) / 2 <= b for a, b in prev)
+                inside_prev = any(a <= (lo + hi) / 2 <= b for a, b in prev_b)
                 d = (tx, ty, 0) if inside_prev else (-tx, -ty, 0)
                 _qf(part, [P(ua, lo, 0), P(ua, hi, 0), P(ua, hi, 1), P(ua, lo, 1)], rm, d)
-        prev = segs
+        prev_b = ends_b
 
 
 def _cover(segs):

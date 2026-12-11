@@ -45,9 +45,11 @@ def door_shell(side):
     kill = []
     for f in bm.faces:
         c = f.calc_center_median()
-        on_frame = all(abs((v.co - P0).dot(FN)) < 0.02 for v in f.verts)
-        on_top = all(abs(v.co.z - Z_VISOR) < 0.02 for v in f.verts)
-        on_sill = all(abs((v.co - SILL_P).dot(SILL_N)) < 0.02 for v in f.verts)
+        # cap faces only: on the cut plane AND facing along its normal (r1 critic: thin hull slivers next to the cut
+        # also had every vertex within 2 cm of the plane, and deleting them left a saw-tooth of holes along the seam)
+        on_frame = all(abs((v.co - P0).dot(FN)) < 0.02 for v in f.verts) and abs(f.normal.dot(FN)) > 0.9
+        on_top = all(abs(v.co.z - Z_VISOR) < 0.02 for v in f.verts) and abs(f.normal.z) > 0.9
+        on_sill = all(abs((v.co - SILL_P).dot(SILL_N)) < 0.02 for v in f.verts) and abs(f.normal.dot(SILL_N)) > 0.9
         if on_frame or on_top or on_sill:
             kill.append(f)
     bmesh.ops.delete(bm, geom=kill, context='FACES')
@@ -129,6 +131,10 @@ for k in range(5):
     mp.box(((k - 2) * 1.1, HY + ML / 2, HZ - 0.55), (0.14, ML - 0.4, 0.2), "M_DoorIn")
 for sx in (-1, 0, 1):                                           # sill hinge knuckles
     mp.cyl((sx * 1.9 - 0.4, HY + 0.05, HZ - 0.2), (sx * 1.9 + 0.4, HY + 0.05, HZ - 0.2), 0.22, "M_Fit", seg=12)
+for k in range(int((ML - 0.6) / 0.45)):                        # traction bars across the deck face (r1 critic)
+    mp.box((0, HY + 0.4 + k * 0.45, HZ + 0.025), (RW - 0.6, 0.06, 0.05), "M_Metal")
+for sx in (-1.2, 1.2):                                          # knuckle hinge lugs at the joint to the tip section
+    mp.box((sx, HY + ML - 0.2, HZ - 0.3), (0.9, 0.3, 0.5), "M_Fit", bevel=0.04)
 under(mp.build(parent=ROOT), main_e)
 KY, KZ = HY + ML, HZ - 0.45                                      # knuckle on the main section's lower face
 tipA = empty("Bow_Cover_4", (0, KY, KZ), ROOT)
@@ -141,8 +147,11 @@ for u, th in ((0.0, 0.35), (TL * 0.7, 0.3), (TL, 0.08)):
 tp.rings(rows, "M_TankDeck")
 for sx in (-1, 1):
     tp.box((sx * (RW / 2 - 0.12), KY + TL * 0.4, HZ + 0.06), (0.24, TL * 0.8, 0.12), "M_DoorIn")
-for sx in (-1.5, 0, 1.5):
-    tp.cyl((sx - 0.35, KY, KZ + 0.05), (sx + 0.35, KY, KZ + 0.05), 0.18, "M_Fit", seg=12)
+for sx in (-1.95, -0.45, 0.75, 1.95):                            # hinge barrel: knuckles alternate with the main section's lugs
+    tp.cyl((sx - 0.3, KY, KZ + 0.05), (sx + 0.3, KY, KZ + 0.05), 0.2, "M_Fit", seg=14)
+tp.cyl((-RW / 2 + 0.1, KY, KZ + 0.05), (RW / 2 - 0.1, KY, KZ + 0.05), 0.07, "M_Metal", seg=8)   # hinge pin
+for k in range(int((TL - 0.8) / 0.45)):
+    tp.box((0, KY + 0.5 + k * 0.45, HZ + 0.025), (RW - 0.6, 0.06, 0.05), "M_Metal")
 tip = tp.build(parent=ROOT)
 lane_toe = empty("Lane_Bow_3", (0, KY + TL, HZ), ROOT)
 lane_knee = empty("Lane_Bow_2", (0, KY, HZ), ROOT)

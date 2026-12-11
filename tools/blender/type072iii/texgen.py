@@ -9,8 +9,8 @@ import numpy as np
 from shipkit import texlib as T
 
 T.setup()
-T.standard_sets(paint=(158, 164, 168), paintfit=(162, 168, 172), soffit=(132, 138, 142), hull=(160, 166, 170),
-                deck=(70, 77, 84), decktop=(78, 85, 92), antifoul=(126, 42, 38))
+T.standard_sets(paint=(190, 195, 198), paintfit=(194, 199, 202), soffit=(156, 161, 164), hull=(194, 199, 202),   # r1 critic: light grey as photo 01
+                deck=(72, 80, 88), decktop=(80, 88, 96), antifoul=(126, 42, 38))
 fbm, blur, srgb, save, orm, nrm, line_mask = T.fbm, T.blur, T.srgb, T.save, T.orm, T.normal_from_height, T.line_mask
 rng = np.random.default_rng(5)
 
@@ -47,8 +47,6 @@ for x0 in (-2.4, 2.4):                                         # worn track lane
 bare = np.clip(track * (fbm((Hh, W), (16, 64), 4) - 0.35) * 2.5, 0, 1)
 alb = alb * (1 - bare[..., None] * 0.6) + bare[..., None] * 0.6 * srgb((122, 125, 127))
 alb *= (1 - track * 0.12)[..., None]
-mk = np.maximum(line(X - 0.15, 0.1, ppu), line(X + 0.15, 0.1, ppu))
-T.paint_marks(alb, rough, mk, (216, 178, 58))
 mk = np.maximum(line(X - 4.5, 0.12, ppu), line(X + 4.5, 0.12, ppu))
 T.paint_marks(alb, rough, mk, (226, 226, 222))
 oil = np.clip(fbm((Hh, W), (6, 3), 5) - 0.62, 0, 1) * 3
@@ -95,10 +93,11 @@ N = 512; ppu = N / 2.4
 yy, xx = np.mgrid[0:N, 0:N] / ppu
 grid = np.maximum(line(((xx + 0.45) % 0.9) - 0.45, 0.1, ppu), line(((yy + 0.45) % 0.9) - 0.45, 0.1, ppu))
 blot = fbm((N, N), (3, 3), 5)
-alb = np.ones((N, N, 3)) * srgb((150, 156, 158)) * (1 + (blot - 0.5) * 0.12)[..., None] * (1 - grid * 0.12)[..., None]
+# r1 critic: the grid read as a stretched diamond quilt on the curved door shells (box uv) -> plain plating, faint grid
+alb = np.ones((N, N, 3)) * srgb((150, 156, 158)) * (1 + (blot - 0.5) * 0.12)[..., None] * (1 - grid * 0.03)[..., None]
 grease = np.clip(fbm((N, N), (5, 5), 5) - 0.6, 0, 1) * 2
 alb *= (1 - grease * 0.4)[..., None]
-save("doorin_albedo", alb); save("doorin_normal", nrm(grid * 1.5, 3.0), srgb=False); save("doorin_orm", orm(0.6 - grease * 0.2), srgb=False)
+save("doorin_albedo", alb); save("doorin_normal", nrm(grid * 0.3, 3.0), srgb=False); save("doorin_orm", orm(0.6 - grease * 0.2), srgb=False)
 
 # ------------------------------------------------------------------ timber (fender battens, plank stack)
 N = 512; ppu = N / 2.4
@@ -115,7 +114,7 @@ yy, xx = np.mgrid[0:N, 0:N] / ppu
 blot = fbm((N, N), (3, 3), 5)
 pipe = np.exp(-((yy - 2.1) / 0.04) ** 2)
 port = np.clip(1 - np.hypot(xx - 1.2, yy - 1.5) / 0.2, 0, 1)
-alb = np.ones((N, N, 3)) * srgb((64, 68, 72)) * (1 + (blot - 0.5) * 0.12)[..., None]
+alb = np.ones((N, N, 3)) * srgb((118, 124, 128)) * (1 + (blot - 0.5) * 0.12)[..., None]   # r1 critic: lit mid grey, not black
 alb *= (1 + pipe * 0.25 - port * 0.5)[..., None]
 save("gallery_albedo", alb); save("gallery_normal", nrm(pipe * 0.8 - port * 0.4, 3.0), srgb=False); save("gallery_orm", orm(0.8 - port * 0.6), srgb=False)
 
@@ -131,6 +130,13 @@ save("awning_albedo", alb); save("awning_normal", nrm(weave * 0.05 - sag * 0.6, 
 # ------------------------------------------------------------------ boat hull grey
 T.paint_set("boathull", (150, 156, 160), N=512, tile=2.4, seams=False)
 
+# ------------------------------------------------------------------ mooring rope (laid strands, tan)
+N = 256; ppu = N / 0.6
+yy, xx = np.mgrid[0:N, 0:N] / ppu
+lay = 0.5 + 0.5 * np.sin((xx * 0.7 + yy) * 2 * math.pi / 0.06)
+alb = np.ones((N, N, 3)) * srgb((172, 150, 112)) * (0.8 + 0.25 * lay)[..., None] * (0.92 + 0.1 * fbm((N, N), (4, 4), 4))[..., None]
+save("rope_albedo", alb); save("rope_normal", nrm(lay * 0.8, 2.0), srgb=False); save("rope_orm", orm(0.85 + 0 * xx), srgb=False)
+
 # ------------------------------------------------------------------ helideck (spec 4.3): one map over X -11.5..11.5, Y -60.5..-37.5
 FW = 2048; ppu = FW / 23.0
 vv, uu = np.mgrid[0:FW, 0:FW]
@@ -143,7 +149,7 @@ alb = alb * (1 - dirt[..., None] * 0.3) + dirt[..., None] * 0.3 * srgb((30, 30, 
 hb = 7.3
 mk = np.zeros((FW, FW))
 mk = np.maximum(mk, line(np.hypot(X, Y + 50.0) - 4.0, 0.3, ppu))                      # 8 m touchdown circle
-mk = np.maximum(mk, line(X, 0.3, ppu) * (Y > -59.3) * (Y < -37.2))                      # centreline
+mk = np.maximum(mk, line(X, 0.3, ppu) * (Y > -55.6) * (Y < -37.2))                      # centreline, stops short of the number
 mk = np.maximum(mk, line(Y + 50.0, 0.3, ppu) * (np.abs(X) < hb))                        # athwartships line
 mk = np.maximum(mk, line(np.abs(Y + 59.4) - 0.0, 0.2, ppu) * (np.abs(X) < hb))          # aft edge line
 mk = np.maximum(mk, line(np.abs(X) - hb, 0.2, ppu) * (Y < -37.4))                       # deck edge lines
@@ -151,7 +157,7 @@ T.paint_marks(alb, rough, mk, (230, 230, 225))
 arc = line(np.hypot(X, Y + 50.0) - 5.25, 0.35, ppu) * (Y > -50.0)                       # red arc, forward half
 T.paint_marks(alb, rough, arc, (197, 54, 43))
 txt = T.text_mask("939", 220)                                                           # 939 at the aft edge, read from astern
-txt = np.flipud(np.fliplr(txt))                                                         # read from astern
+                                                                                        # (r1: the flip read upside down)
 S = int(3.2 * ppu)
 mk = T.stamp(np.zeros((FW, FW)), txt, int(11.5 * ppu), int((23.0 - (-57.8 + 60.5)) * ppu), S, S)
 T.paint_marks(alb, rough, mk, (230, 230, 225))

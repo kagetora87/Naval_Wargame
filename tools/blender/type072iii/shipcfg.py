@@ -20,6 +20,8 @@ MATS = standard_mats(**{
     "M_GalleryWall": ("gallery", "gallery", "box", 2.4, False),       # dark inner walls seen through the colonnade
     "M_Awning": ("awning", "awning", "box", 3.0, False),
     "M_BoatHull": ("boathull", "paintfit", "box", 2.4, False),
+    "M_BoatBottom": ("antifoul", "paintfit", "box", 2.4, False),     # boats' red lower hull
+    "M_Rope": ("rope", "rope", "box", 0.6, False),                    # mooring rope on the reels
 })
 
 
