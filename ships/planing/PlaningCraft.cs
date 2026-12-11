@@ -164,7 +164,9 @@ public partial class PlaningCraft : Ship
             _vy += (support - 9.81f) * dt;
             // The water can only throw the hull up about as fast as its own surface rises (a ramp at speed), never
             // faster: the surface rate is sampled at moving points and spikes in hard turns, which launched it ~15 m.
-            float wUp = Mathf.Clamp(wVel, -6f, 6f) + s.LaunchMargin;
+            // The margin is a speed effect (a planing hull thrown off a wave face); a slow or stopped craft only rises
+            // with the water, or every swell crest tossed a stopped boat ~0.8 m clear in a big sea (test boat tb3/tb4).
+            float wUp = Mathf.Clamp(wVel, -6f, 6f) + s.LaunchMargin * Mathf.Clamp(Speed / (s.PlaningKn * PlaningSettings.Knot), 0f, 1f);
             if (support > 9.81f && _vy > wUp) _vy = Mathf.Max(wUp, 0f);
             _y += _vy * dt;
             Airborne = gap > 0.3f || (gap > s.AirborneGap && support <= -s.CrestHold + 0.01f);
