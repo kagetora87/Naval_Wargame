@@ -1,7 +1,7 @@
-# Sweep check for the T-AOE: every cover group (fuel rig outriggers), slide group (sliding padeyes, hangar roll-up
-# doors) through 0 .. 1, then every rigged mount (cargo booms, boat davits) through its class mount file limits.
-# Reports intersections not already there in the built pose.
-#   blender -b taoe.blend --python sweep_check.py
+# Shared ship kit sweep check (any ship; first written for the T-AOE): every cover group (X_Cover_N), slide group
+# (X_Slide_N) through 0 .. 1, nested rigs following their parents, then every rigged mount and socket through its class
+# mount file limits (ships/mounts/<ship>/). Reports intersections not already there in the built pose.
+#   blender -b <ship>.blend --python ../shipkit/sweep_check.py        (cloud: python3 ../bpy_cli.py -b ...)
 import bpy, math, bmesh, re
 import numpy as np
 from mathutils import Vector, Matrix
@@ -113,7 +113,8 @@ for sock in [o for o in bpy.data.objects if o.name.startswith("Socket_")]:
     print(f"socket {sock.name}: {len(prev)} preview meshes, train {lo:.0f}..{hi:.0f}, stowed contacts {sorted(base)}")
 
 # ---- rigged mounts (X_Train about up, X_Elev about across) through the class mount files' limits, boom out and in
-MOUNTS = os.path.join(os.path.dirname(bpy.data.filepath), "..", "..", "..", "ships", "mounts", "taoe")
+MOUNTS = os.path.join(os.path.dirname(bpy.data.filepath), "..", "..", "..", "ships", "mounts",
+                      os.path.splitext(os.path.basename(bpy.data.filepath))[0].replace("_final", ""))
 for fn in sorted(os.listdir(MOUNTS)) if os.path.isdir(MOUNTS) else []:
     t = open(os.path.join(MOUNTS, fn)).read()
     nm = _re.search(r'MountName = "([^"]+)"', t).group(1)

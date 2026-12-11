@@ -1,0 +1,46 @@
+{
+ "about": "Shared ship texture slots (docs/workflows/ship-kit.md). Drop <slot>/<slot>_albedo.png, _normal.png, _orm.png into this folder and every kit-built ship whose texture set maps to the slot uses them on its next build; ships fall back to their own generated textures while a slot is empty.",
+ "format": {
+  "size": "2048 x 2048 (1024 for tile_m <= 2.4), power of two",
+  "tiling": "seamless on both axes; tile_m = the real-world metres one repeat covers (the build sets UVs to that)",
+  "albedo": "sRGB PNG, no baked shadows or ambient occlusion (the build bakes AO per ship); keep sunlit greys under about 165 sRGB or they clip to white in game",
+  "normal": "linear PNG, OpenGL convention (+Y up, green = up), as glTF and Godot expect",
+  "orm": "linear PNG packed R = occlusion (leave white), G = roughness, B = metallic",
+  "files": "<slot>/<slot>_albedo.png, <slot>/<slot>_normal.png, <slot>/<slot>_orm.png; .import files are written by the next ship build or tools/godot_imports.py"
+ },
+ "slots": {
+  "hull_haze_grey": {"tile_m": 9.6, "what": "USN / MSC hull side plating, haze grey: welded strakes 2.4 m, butts 9.6 m, slight frame dishing"},
+  "hull_plan_grey": {"tile_m": 9.6, "what": "PLAN hull side plating, light blue-grey"},
+  "hull_ccg_white": {"tile_m": 9.6, "what": "China Coast Guard white hull plating"},
+  "boot_top_black": {"tile_m": 9.6, "what": "black boot-topping band at the waterline"},
+  "antifouling_red": {"tile_m": 9.6, "what": "red antifouling below the waterline"},
+  "superstructure_haze_grey": {"tile_m": 7.2, "what": "USN deckhouse / superstructure paint on plate, seams 3.6 x 2.4 m"},
+  "superstructure_plan_grey": {"tile_m": 7.2, "what": "PLAN superstructure paint"},
+  "fittings_haze_grey": {"tile_m": 2.4, "what": "small parts paint (no seams): fittings, masts, boxes; plain colours are tinted from this"},
+  "soffit_grey": {"tile_m": 7.2, "what": "undersides of overhangs, slightly darker paint, no seams"},
+  "deck_nonskid_dark": {"tile_m": 4.8, "what": "dark non-skid weather deck with wear and tie-down points every 2.4 m"},
+  "deck_nonskid_light": {"tile_m": 4.8, "what": "lighter non-skid for house tops and roofs"},
+  "radome_white": {"tile_m": 4.0, "what": "white radome / composite dome finish"},
+  "louvre": {"tile_m": 0.6, "what": "ventilation louvre slats"},
+  "grating": {"tile_m": 0.6, "what": "steel walkway grating"},
+  "interior_dark": {"tile_m": 2.4, "what": "dark interior seen through openings (hangar backs, pockets)"},
+  "hangar_floor": {"tile_m": 4.8, "what": "hangar deck floor"},
+  "hazard_stripe": {"tile_m": 2.4, "what": "yellow / black hazard striping"},
+  "wood_deck": {"tile_m": 2.4, "what": "timber planking / pallets"}
+ },
+ "sets": {
+  "about": "Default ship texture set -> slot for sets whose look does not depend on the navy. Navy-coloured sets (hull, paint, paintfit) are mapped per ship in its shipcfg.py SLOTS, e.g. SLOTS = {\"hull\": \"hull_haze_grey\", \"paint\": \"superstructure_haze_grey\"}.",
+  "boottop": "boot_top_black",
+  "antifoul": "antifouling_red",
+  "soffit": "soffit_grey",
+  "deck": "deck_nonskid_dark",
+  "decktop": "deck_nonskid_light",
+  "radome": "radome_white",
+  "louvre": "louvre",
+  "grating": "grating",
+  "interior": "interior_dark",
+  "hangarfloor": "hangar_floor",
+  "hazard": "hazard_stripe",
+  "wood": "wood_deck"
+ }
+}

@@ -10,6 +10,6 @@ echo "$OUT" | grep -q "TOTAL TRIS" || { echo "run_all failed:"; echo "$OUT" | ta
 [ "$1" = "notex" ] || $B -b --factory-startup --python texgen.py -- "$HERE/tex" 2>&1 | grep -E "DONE|Error|Traceback" || true
 $B -b lha.blend --python finish.py -- "$HERE/out/lha.gltf" ${AO_SIZE:-4096} ${AO_SAMPLES:-24} 2>&1 | grep -E "AO baked|far tris|EXPORTED|Error|Traceback" || true
 A="${INSTALL_TO:-../../../assets/ships/lha}"
-mkdir -p "$A/textures"   # keep the .import files (BC7 settings); only the gltf, bin and pngs are replaced
-cp out/lha.gltf out/lha.bin "$A/" && cp out/textures/*.png "$A/textures/"
+mkdir -p "$A/textures"   # keep the .import files (BC7 settings); new textures get complete BC7 .import files
+BLENDER="$B" sh ../shipkit/install.sh out "$A" lha   # never overwrites pinned (hand-made) textures
 echo "installed to assets/ships/lha"

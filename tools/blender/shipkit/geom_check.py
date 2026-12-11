@@ -1,3 +1,4 @@
+# Shared ship kit copy (identical in 9 ships).
 # Geometry checks on the built model (stowed pose):
 #  1. Coplanar faces: faces of different parts lying in the same plane and overlapping (z-fighting).
 #  2. Gaps: every connected piece (island) of every part must touch something else; a piece whose

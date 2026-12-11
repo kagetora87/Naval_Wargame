@@ -1,0 +1,15 @@
+{
+ "about": "Shared ship decal slots (docs/workflows/ship-kit.md). Drop <slot>.png here (RGBA, transparent background, sRGB, power of two, the image filling the decal's w x h). A ship build places a decal plate only once its file exists (shipkit geo.decal), so ships can name decals before they are made. Hull numbers and names are NOT decals here: they are painted at runtime from ships/markings (ship registry).",
+ "slots": {
+  "draft_marks_feet": {"size_m": [0.6, 3.0], "what": "USN draft marks, white numerals every foot (6 in high), on the stem and stern"},
+  "draft_marks_metric": {"size_m": [0.5, 3.0], "what": "metric draft marks (PLAN / CCG), every 0.2 m"},
+  "plimsoll_mark": {"size_m": [1.2, 0.9], "what": "load line disc and lines (auxiliaries, civil hulls)"},
+  "no_step": {"size_m": [0.8, 0.25], "what": "NO STEP stencil"},
+  "propeller_warning": {"size_m": [1.0, 0.8], "what": "propeller warning symbol above the screws"},
+  "thruster_warning": {"size_m": [1.0, 0.8], "what": "bow thruster warning symbol"},
+  "fire_station": {"size_m": [0.4, 0.4], "what": "red fire station placard"},
+  "life_raft_sign": {"size_m": [0.5, 0.35], "what": "life raft / muster station sign"},
+  "tow_point": {"size_m": [0.4, 0.4], "what": "emergency towing point marking"},
+  "hose_connection": {"size_m": [0.5, 0.3], "what": "fuelling / firemain connection stencil"}
+ }
+}

@@ -4,6 +4,10 @@
 > sections below name `--capture-<ship> <tag>` with `SHOTS=` letters, that command now runs the review for that
 > class (`REVIEW_ONLY=` replaces `SHOTS=`), and the shots listed there live in `ships/review/classes/<class>.json`.
 
+> Shared ship kit (2026-12-11): start every new ship with `tools/blender/shipkit/new_ship.py` and build it with the
+> kit ([ship-kit.md](ship-kit.md)). The per-ship helper copies described below (lib, finish, geom/sweep checks) now
+> live in the kit; hand-made textures go in the kit's library or are pinned, never overwritten by a build.
+
 Use for any new ship (or other rigged vehicle) model. First used for the Independence-class LCS 2,
 built in about 80 minutes from 5 photos. Every step is a script, so a rebuild is one command and the
 whole model can be changed by editing numbers.

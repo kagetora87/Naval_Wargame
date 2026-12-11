@@ -19,6 +19,6 @@ if [ "$1" != "notex" ] && [ "$(cat tex/.texgen_hash 2>/dev/null)" != "$TH" ]; th
 else echo "textures unchanged, texgen skipped"; fi
 run -b militia.blend --python finish.py -- "$HERE/out/militia.gltf" ${AO_SIZE:-4096} ${AO_SAMPLES:-64} 2>&1 | grep -E "bakecache|bake device|AO baked|grime|weather:|far tris|EXPORTED|Error|Traceback" || true
 A="${INSTALL_TO:-../../../assets/ships/militia}"
-mkdir -p "$A/textures"   # keep the .import files (BC7 settings); only the gltf, bin and pngs are replaced
-cp out/militia.gltf out/militia.bin "$A/" && cp out/textures/*.png "$A/textures/"
+mkdir -p "$A/textures"   # keep the .import files (BC7 settings); new textures get complete BC7 .import files
+BLENDER="$B" sh ../shipkit/install.sh out "$A" militia   # never overwrites pinned (hand-made) textures
 echo "installed to assets/ships/militia"

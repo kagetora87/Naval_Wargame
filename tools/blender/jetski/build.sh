@@ -12,7 +12,7 @@ echo "$OUT" | grep -E "TOTAL|TEXGEN|bake device|AO baked|far tris|EXPORTED|Error
 echo "$OUT" | grep -q "EXPORTED" || { echo "build failed:"; echo "$OUT" | tail -15; exit 1; }
 A="${INSTALL_TO:-../../../assets/ships/jetski}"
 mkdir -p "$A/textures"
-cp out/jetski.gltf out/jetski.bin "$A/" && cp out/textures/*.png "$A/textures/"
+BLENDER="$B" sh ../shipkit/install.sh out "$A" jetski   # never overwrites pinned (hand-made) textures
 for f in "$A"/textures/*.png; do
   [ -f "$f.import" ] && continue
   nm=0; case "$f" in *_normal.png) nm=1;; esac

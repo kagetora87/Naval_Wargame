@@ -13,5 +13,5 @@ $B -b lcs2.blend --python finish.py -- "$HERE/out/lcs2.gltf" ${AO_SIZE:-4096} ${
 # install into the Godot project (glTF + separate textures, no duplicated embedded images)
 A="${INSTALL_TO:-../../../assets/ships/lcs2}"
 rm -rf "$A" && mkdir -p "$A/textures"
-cp out/lcs2.gltf out/lcs2.bin "$A/" && cp out/textures/*.png "$A/textures/"
+BLENDER="$B" sh ../shipkit/install.sh out "$A" lcs2   # never overwrites pinned (hand-made) textures
 echo "installed to assets/ships/lcs2"

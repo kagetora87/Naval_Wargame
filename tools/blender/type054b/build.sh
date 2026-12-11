@@ -10,6 +10,6 @@ echo "$OUT" | grep -q "TOTAL TRIS" || { echo "run_all failed:"; echo "$OUT" | ta
 [ "$1" = "notex" ] || $B -b --factory-startup --python texgen.py -- "$HERE/tex" 2>&1 | grep -E "DONE|Error|Traceback" || true
 $B -b type054b.blend --python finish.py -- "$HERE/out/type054b.gltf" ${AO_SIZE:-4096} ${AO_SAMPLES:-24} 2>&1 | grep -E "AO baked|far tris|EXPORTED|Error|Traceback" || true
 A="${INSTALL_TO:-../../../assets/ships/type054b}"
-mkdir -p "$A/textures"   # keep the .import files (BC7 settings); only the gltf, bin and pngs are replaced
-cp out/type054b.gltf out/type054b.bin "$A/" && cp out/textures/*.png "$A/textures/"
+mkdir -p "$A/textures"   # keep the .import files (BC7 settings); new textures get complete BC7 .import files
+BLENDER="$B" sh ../shipkit/install.sh out "$A" type054b   # never overwrites pinned (hand-made) textures
 echo "installed to assets/ships/type054b"
