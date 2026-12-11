@@ -157,7 +157,7 @@ T.paint_marks(alb, rough, mk, (230, 230, 225))
 arc = line(np.hypot(X, Y + 50.0) - 5.25, 0.35, ppu) * (Y > -50.0)                       # red arc, forward half
 T.paint_marks(alb, rough, arc, (197, 54, 43))
 txt = T.text_mask("939", 220)                                                           # 939 at the aft edge, read from astern
-txt = np.fliplr(txt)                                                                    # r2: the map's u runs to port
+txt = np.flipud(txt)                                                                    # r3: plain text read mirrored, fliplr rotated it 180
                                                                                         # (r1: the flip read upside down)
 S = int(3.2 * ppu)
 mk = T.stamp(np.zeros((FW, FW)), txt, int(11.5 * ppu), int((23.0 - (-57.8 + 60.5)) * ppu), S, S)

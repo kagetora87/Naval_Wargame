@@ -15,7 +15,7 @@ def hull_rule(f, cur, mw):
         return "M_Antifoul"
     if n.z > 0.6 and abs(c.x) < hb_de(c.y) - 0.05:
         return "M_Deck"
-    if n.z < -0.6:
+    if n.z < -0.85:                   # r3: at -0.6 the flared bow plating flipped hull/soffit per triangle (zigzag)
         return "M_Soffit"
     return "M_Hull"
 
