@@ -361,3 +361,8 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Part damage (heat follow-up) | spike hunt: spike log in heat run, FrameProbe notes, heat setup into prewarm, fragments/effects staggered on every tier | 30 |
 | 2026-12-10 | Part damage (heat follow-up) | look fixes: dent edge memo (25 s -> 7.5 s), soot streak plane (Zumwalt rain), oxide, Mk 53 rest-on-structure (LCS floating launchers) | 25 |
 | 2026-12-10 | Part damage (heat follow-up) | PC rounds hx6-hx10 (one RC session) + report update | 45 |
+| 2026-12-10 | Let Claude drive Blender on the PC | Checked existing Blender MCPs (official Blender Lab, community; neither fit), built Blender listener + C# stdio bridge (13 tools, ship build jobs, idle close with autosave), cloud test incl. a jet ski build job, workflow write-up | 10 |
+| 2026-12-10 | Let Claude drive Blender on the PC | PC install (checkout + build) and folder hand-back while Takeru was out | 6 |
+| 2026-12-10 | Let Claude drive Blender on the PC | PC round r1: militia GPU build 2.1 min (cache hit), window, view, screenshots, render, exec, sweep check, autosave | 8 |
+| 2026-12-10 | Let Claude drive Blender on the PC | Fixes from r1 (fit-to-frame framing, auto lighting, glTF preview, reload after build, shader-compile wait, string args) + cloud re-test | 13 |
+| 2026-12-10 | Let Claude drive Blender on the PC | Locked bridge dll move-aside (both bridges), PC round r2 (install + all checks passed), small fixes (viewport sensor, light contrast, glTF selection) | 14 |

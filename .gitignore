@@ -12,5 +12,8 @@ __pycache__/
 # Claude Code game bridge build output and its screenshots/logs
 /tools/GameMcp/bin/
 /tools/GameMcp/obj/
+/tools/BlenderMcp/bin/
+/tools/BlenderMcp/obj/
+/captures/blender/
 /captures/mcp/
 /captures/logs/

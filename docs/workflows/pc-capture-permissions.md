@@ -106,5 +106,6 @@ Copy `settings.local.json` to `D:\Naval Wargame-deepseek\.claude\` and the two
 scripts to `D:\Naval Wargame-deepseek\.claude\capture-tools\`. Takeru has to
 place `settings.local.json` himself: remote folder tools refuse writes into
 `.claude`, and Claude on the PC won't write its own allow-list even when asked.
-It can copy the scripts (one prompt). Installed 2026-12-08; the capture folder
+It can copy the scripts (one prompt). Since 2026-12-10 the file also enables the `blender` server and allows
+`mcp__blender` ([blender-mcp.md](blender-mcp.md)). Installed 2026-12-08; the capture folder
 was added as a Remote Control folder the same night.

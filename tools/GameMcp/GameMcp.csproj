@@ -12,4 +12,11 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <CopyRetryCount>0</CopyRetryCount>
   </PropertyGroup>
+  <!-- A running Claude session keeps this dll open. Windows refuses to overwrite it but allows a rename, so move it aside
+       before the copy; the session keeps using the moved file and the next session starts the new one. -->
+  <Target Name="MoveLockedDll" BeforeTargets="CopyFilesToOutputDirectory" Condition="'$(OS)' == 'Windows_NT'">
+    <ItemGroup><_OldDll Include="$(OutDir)$(TargetFileName).old*" /></ItemGroup>
+    <Delete Files="@(_OldDll)" ContinueOnError="true" />
+    <Move SourceFiles="$(OutDir)$(TargetFileName)" DestinationFiles="$(OutDir)$(TargetFileName).old$([System.DateTime]::Now.Ticks)" Condition="Exists('$(OutDir)$(TargetFileName)')" ContinueOnError="true" />
+  </Target>
 </Project>

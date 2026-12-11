@@ -2,10 +2,19 @@
   "mcpServers": {
     "naval-game": {
       "command": "dotnet",
-      "args": ["tools/GameMcp/bin/GameMcp.dll"],
+      "args": [
+        "tools/GameMcp/bin/GameMcp.dll"
+      ],
       "env": {
         "GODOT_EXE": "D:\\Godot\\Godot_v4.7.2-stable_mono_win64\\Godot_v4.7.2-stable_mono_win64.exe"
       }
+    },
+    "blender": {
+      "command": "dotnet",
+      "args": [
+        "tools/BlenderMcp/bin/BlenderMcp.dll"
+      ],
+      "env": {}
     }
   }
 }

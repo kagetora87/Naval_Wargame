@@ -1,10 +1,12 @@
 {
   "enabledMcpjsonServers": [
-    "naval-game"
+    "naval-game",
+    "blender"
   ],
   "permissions": {
     "allow": [
       "mcp__naval-game",
+      "mcp__blender",
       "Bash(git fetch origin *)",
       "Bash(git checkout -B claude/*)",
       "Bash(git checkout claude/*)",
