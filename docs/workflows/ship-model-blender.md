@@ -63,6 +63,9 @@ Cloud builds keep using `BLENDER="python3 ../bpy_cli.py" ./build.sh`.
 7. **Critics.** Up to 2 Fable 5.2 critic passes on in-game captures (images, references, bar only). On pass 2,
    list what was fixed so it is not re-raised. Act as director: keep what a player would notice.
 8. **FPS.** `-- --fps-lcs2` measures the model shown / hidden / shown at close, RTS and far zoom in one run.
+9. **Checks before merge.** `python3 tools/gltf_checks.py assets/ships/<ship>/<ship>.gltf` after each export (BC7,
+   AO, far LOD, triangles, coplanar, floating pieces, waterline); the merge itself goes through
+   `python3 tools/premerge_check.py` (docs/workflows/premerge-check.md).
 
 ## Rig conventions (ships/ModelRig.cs)
 

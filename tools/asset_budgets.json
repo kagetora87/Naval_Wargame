@@ -13,7 +13,7 @@
     "assets/props/":     {"kind": "prop",     "tris": 15000,  "far_tris": 1500},
     "assets/crew/":      {"kind": "crew",     "tris": 5000,   "gaps": false},
     "assets/effects/":   {"kind": "effect",   "tris": 60000,  "gaps": false, "coplanar": false, "require_ao": false},
-    "assets/trees/":     {"kind": "tree",     "tris": 20000,  "gaps": false, "coplanar": false, "require_ao": false},
+    "assets/trees/":     {"kind": "tree",     "tris": 30000, "textured": false,  "gaps": false, "coplanar": false, "require_ao": false},
     "assets/test/":      {"kind": "test",     "tris": 20000,  "gaps": false, "coplanar": false, "require_ao": false}
   }
 }

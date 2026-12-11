@@ -37,9 +37,18 @@ class Gltf:
     def __init__(self, path):
         self.path = path
         self.dir = os.path.dirname(path)
-        with open(path, encoding="utf-8") as f:
-            self.j = json.load(f)
         self._bufs = {}
+        with open(path, "rb") as f:
+            raw = f.read()
+        if raw[:4] == b"glTF":                         # binary GLB: JSON chunk, then BIN chunk = buffer 0
+            jlen = struct.unpack_from("<I", raw, 12)[0]
+            self.j = json.loads(raw[20:20 + jlen].decode("utf-8"))
+            off = 20 + jlen
+            if off + 8 <= len(raw):
+                blen = struct.unpack_from("<I", raw, off)[0]
+                self._bufs[0] = raw[off + 8:off + 8 + blen]
+        else:
+            self.j = json.loads(raw.decode("utf-8"))
 
     def buf(self, i):
         if i not in self._bufs:
@@ -189,7 +198,8 @@ def coplanar_pairs(parts, dist=0.004, cos=0.999, min_tri=1e-4):
         return {}
     t = np.concatenate(allt); own = np.concatenate(owner)
     n, area = tri_normals(t)
-    keep = area > min_tri
+    # faces pointing down sit on a deck (part bottoms) and cannot be seen from the game camera: skip them
+    keep = (area > min_tri) & (n[:, 2] > -0.7)
     t, own, n = t[keep], own[keep], n[keep]
     d = np.einsum("ij,ij->i", n, t[:, 0])
     # bucket by normal direction (rounded) and plane offset; neighbours in d are checked too
@@ -323,7 +333,7 @@ def check_model(path, rel=None):
 
     # --- textures
     images = j.get("images", [])
-    bad_tex = []
+    bad_tex, missing, no_imp = [], [], []
     for im in images:
         uri = im.get("uri")
         if not uri:
@@ -331,22 +341,27 @@ def check_model(path, rel=None):
             continue
         png = os.path.normpath(os.path.join(g.dir, uri))
         if not os.path.exists(png):
-            add("FAIL", "textures", f"missing image {uri}")
+            missing.append(uri)
             continue
         kv = read_import(png)
         if kv is None:
-            add("FAIL", "textures", f"{uri} has no .import (run tools/godot_imports.py fix)")
+            no_imp.append(uri)
             continue
         if kv.get("compress/mode") != "2" or kv.get("compress/high_quality") != "true":
             bad_tex.append(f"{uri} (mode={kv.get('compress/mode')}, high_quality={kv.get('compress/high_quality')})")
         elif kv.get("mipmaps/generate") != "true":
             bad_tex.append(f"{uri} (no mipmaps)")
+    if missing:
+        add("FAIL", "textures", f"{len(missing)} images missing: {', '.join(missing[:6])}", len(missing))
+    if no_imp:
+        add("FAIL", "textures", f"{len(no_imp)} images without .import (Godot import, then tools/godot_imports.py fix): "
+            f"{', '.join(no_imp[:6])}", len(no_imp))
     if bad_tex:
         add("FAIL", "textures", f"{len(bad_tex)} of {len(images)} textures not BC7 with mipmaps: " + "; ".join(bad_tex[:6])
             + (" ..." if len(bad_tex) > 6 else ""), len(bad_tex))
-    elif images:
+    elif images and not missing and not no_imp:
         add("PASS", "textures", f"{len(images)} textures, all BC7 + mipmaps")
-    else:
+    elif not images:
         add("WARN" if budget.get("textured", True) else "PASS", "textures", "no textures (flat colours only)")
 
     # --- AO
@@ -380,8 +395,8 @@ def check_model(path, rel=None):
     if flat and budget.get("textured", True):
         add("WARN", "ao", f"{len(flat)} untextured materials (flat colour, no AO): {', '.join(flat[:8])}"
             + (" ..." if len(flat) > 8 else ""))
-    if not no_ao and not bad_uv:
-        n_ao = sum(1 for m in mats if "occlusionTexture" in m)
+    n_ao = sum(1 for m in mats if "occlusionTexture" in m)
+    if not no_ao and not bad_uv and n_ao:
         add("PASS", "ao", f"baked AO on {n_ao} materials")
 
     # --- geometry

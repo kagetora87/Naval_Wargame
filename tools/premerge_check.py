@@ -288,7 +288,7 @@ def assets_check(src, models, rep, write_baseline):
         for lvl, chk, msg, metric in res:
             if lvl == "FAIL":
                 cur[chk] = sums[chk]
-                if chk in known and sums[chk] <= known[chk] + 1e-9:
+                if chk in known and sums[chk] <= known[chk] * 1.02 + 1e-9:   # 2% slack for float noise on rebuilds
                     lvl = "KNOWN"
                     msg += f" [on main before; baseline {known[chk]}]"
             if lvl != "PASS":

@@ -39,7 +39,7 @@ A `.cs` line that loads a path only if it exists can end with `// premerge: opti
 
 ### Asset checks (tools/gltf_checks.py)
 
-Reads the exported `.gltf` + `.bin` with numpy, so it needs no Blender. Coordinates are reported in Blender/spec
+Reads the exported `.gltf` + `.bin` (or `.glb`) with numpy, so it needs no Blender. Coordinates are reported in Blender/spec
 space (+X starboard, +Y bow, +Z up, Z 0 waterline).
 
 | Check | Rule |
@@ -48,7 +48,7 @@ space (+X starboard, +Y bow, +Z up, Z 0 waterline).
 | ao | every textured, non-blended material has a baked AO map (`occlusionTexture`) on a UV set its meshes carry; untextured flat-colour materials warn |
 | far-lod | a `*_Far` node exists (required for ships, aircraft, mounts, radars) and is within `far_tris` |
 | triangles | full model (far LOD excluded) within `tris` |
-| coplanar | faces of different parts in the same plane (4 mm), facing the same way and overlapping: z-fighting. Fails above 0.05 m2 in total |
+| coplanar | faces of different parts in the same plane (4 mm), facing the same way and overlapping: z-fighting. Downward faces (part bottoms resting on a deck) are skipped: the camera never sees them. Fails above 0.05 m2 in total |
 | gaps | connected pieces that neither touch (3 cm) nor cut into another piece. Fails for pieces more than 5 cm from anything, warns for 3-5 cm |
 | wet | ships: non-hull parts below the waterline (names not matching hull/prop/rudder/sonar/... ) warn |
 
@@ -62,7 +62,7 @@ Run it alone on any model while building: `python3 tools/gltf_checks.py assets/s
 
 `tools/asset_baseline.json` records, per model, the failures that were already on main when the gate started
 (2026-12-11: many outside-made models have uncompressed textures or no AO; most ships have some coplanar
-overlap). A failure that is **no worse** than its baseline shows as `KNOWN` and does not block, so a small fix to
+overlap). A failure that is **no worse** than its baseline (2% slack for float noise on a rebuild) shows as `KNOWN` and does not block, so a small fix to
 an old ship is not held up by old problems. Anything new, or worse than recorded, fails.
 
 - When a branch makes a model better, the check says so (`better than baseline`). After the merge, run
@@ -85,3 +85,22 @@ FPS checks and in-game looks stay PC steps (project rules 10, 13, 16); the scrip
 
 Branch with no models: about 30 s (most of it the build). Each touched ship adds 5-25 s. `--assets all` over the
 164 models on main: about 4 minutes.
+
+## What the first full run found on main (2026-12-11)
+
+Recorded in the baseline, not fixed here:
+- 141 of 164 models have textures that are not BC7 (mostly the outside-made buildings, props, weapons,
+  aircraft; ships: cargo ship, Houbei, LCS 2 (s3tc, not BC7), LHA deck maps, Shucha, Zumwalt, SSN 774).
+- 120 models have textured materials without baked AO.
+- T-AOE: 6 ORM textures and 14 reference photos (docs/reference/taoe) were merged without `.import` files, so
+  every PC import creates them as untracked files; its `Shoulders` and `Spine` blocks share their aft wall
+  (34 m2 z-fighting at Y -20).
+- Main menu montage and PESTO self-test load `res://ships/hulls/ddg51/ddg51_hull.tres`, which does not exist
+  (the file is `ships/hulls/ddg51_hull.tres`).
+
+## Self-test of the gate
+
+A throwaway branch with seven planted faults (code using a class that existed only as an untracked file,
+a res:// path to nothing in code, a scene with a missing ext_resource, a png without `.import`, a .cs without
+`.uid`, a texture switched off BC7, a ref in a comment that must be ignored) gave 7 FAIL lines and nothing
+else. Replaying Takeru's 46345ae (main broke on MissionEditorUiSelfTest) fails at build with the missing type.
