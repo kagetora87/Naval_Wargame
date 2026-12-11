@@ -366,3 +366,7 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-10 | Let Claude drive Blender on the PC | PC round r1: militia GPU build 2.1 min (cache hit), window, view, screenshots, render, exec, sweep check, autosave | 8 |
 | 2026-12-10 | Let Claude drive Blender on the PC | Fixes from r1 (fit-to-frame framing, auto lighting, glTF preview, reload after build, shader-compile wait, string args) + cloud re-test | 13 |
 | 2026-12-10 | Let Claude drive Blender on the PC | Locked bridge dll move-aside (both bridges), PC round r2 (install + all checks passed), small fixes (viewport sensor, light contrast, glTF selection) | 14 |
+| 2026-12-11 | Speed up PC capture rounds | Measured the per-round .import churn (stash diffs read on the PC), tools/godot_imports.py (complete .import files, checked 411/411 against Godot's PC output), 315 files completed, .gitattributes, docs | 8 |
+| 2026-12-11 | Speed up PC capture rounds | PC: capture2 worktree, cache seed, build, two timed imports (found 329 never-committed generated files + 11 re-assigned uids) | 8 |
+| 2026-12-11 | Speed up PC capture rounds | Pulled Godot's generated files from capture2, uid check over .uid files too, migration list, commit | 11 |
+| 2026-12-11 | Speed up PC capture rounds | PC re-test after Takeru's OK: exclude list, checkout, two imports + build all left capture2 clean (0 changed, 0 untracked) | 10 |

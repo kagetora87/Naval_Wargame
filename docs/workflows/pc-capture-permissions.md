@@ -163,6 +163,11 @@ Fix (branch `claude/project-thread-svd7jd`):
 - 11 building/prop textures got a new uid on a second full import in capture2
   (only the uid line changed; no clash in any folder's uid cache or file). The
   committed files carry Godot's new uids.
+- Verified 2026-12-11 (capture2 at d0b2648): after the checkout, two headless
+  imports and a `dotnet build`, `git status` showed 0 changed and 0 untracked files.
+  The exclude list was appended to `D:\Naval Wargame\.git\info\exclude` the same day
+  (Takeru's OK), so the deepseek folder and `D:\Naval Wargame` take the new files on
+  their next checkout or pull.
 
 ## Installing or updating on the PC
 
