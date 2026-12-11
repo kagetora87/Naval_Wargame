@@ -53,20 +53,23 @@ def door_shell(side):
         if on_frame or on_top or on_sill:
             kill.append(f)
     bmesh.ops.delete(bm, geom=kill, context='FACES')
-    # split at the centre line: keep this side, pulled back by half the seam
-    r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(1, 0, 0),
-                               clear_inner=side > 0, clear_outer=side < 0)
-    for v in bm.verts:
-        v.co.x += side * SEAM / 2
-        # pull the shell back off the frame plane by the seam as well
-        d = (v.co - P0).dot(FN)
-        if d < SEAM:
-            v.co += FN * (SEAM - d)
-        if v.co.z > Z_VISOR - SEAM:
-            v.co.z = Z_VISOR - SEAM
-        d = (v.co - SILL_P).dot(SILL_N)
-        if d < SEAM:
-            v.co += SILL_N * (SEAM - d)
+    # r2 critic: moving vertices back by the seam folded the thin slivers next to the cut into a ragged zigzag.
+    # Trim with planes instead: each seam edge becomes one straight cut 3 cm (1.5 cm at the centre line) inside the
+    # opening, then solidify gives it a clean return lip.
+    def trim(co, no, keep_positive):
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no,
+                               clear_inner=keep_positive, clear_outer=not keep_positive)
+    trim(Vector((side * SEAM / 2, 0, 0)), Vector((1, 0, 0)), side > 0)
+    trim(P0 + FN * SEAM, FN, True)
+    trim(Vector((0, 0, Z_VISOR - SEAM)), Vector((0, 0, 1)), False)
+    trim(SILL_P + SILL_N * SEAM, SILL_N, True)
+    bmesh.ops.dissolve_degenerate(bm, dist=0.004, edges=bm.edges[:])
+    loose = [v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # keep the outer side outward (recalc can flip an open shell): normals should point away from the centre line
+    if sum((f.normal.x * side) * f.calc_area() for f in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
     out = bpy.data.meshes.new("Bow_Door_" + ("S" if side > 0 else "P"))
     bm.to_mesh(out); bm.free()
     ob = bpy.data.objects.new(out.name, out)
@@ -131,8 +134,8 @@ for k in range(5):
     mp.box(((k - 2) * 1.1, HY + ML / 2, HZ - 0.55), (0.14, ML - 0.4, 0.2), "M_DoorIn")
 for sx in (-1, 0, 1):                                           # sill hinge knuckles
     mp.cyl((sx * 1.9 - 0.4, HY + 0.05, HZ - 0.2), (sx * 1.9 + 0.4, HY + 0.05, HZ - 0.2), 0.22, "M_Fit", seg=12)
-for k in range(int((ML - 0.6) / 0.45)):                        # traction bars across the deck face (r1 critic)
-    mp.box((0, HY + 0.4 + k * 0.45, HZ + 0.025), (RW - 0.6, 0.06, 0.05), "M_Metal")
+for k in range(int((ML - 0.6) / 0.3)):                         # low anti-slip bars on the plate (r1/r2 critic)
+    mp.box((0, HY + 0.4 + k * 0.3, HZ + 0.012), (RW - 0.6, 0.04, 0.024), "M_TankDeck")
 for sx in (-1.2, 1.2):                                          # knuckle hinge lugs at the joint to the tip section
     mp.box((sx, HY + ML - 0.2, HZ - 0.3), (0.9, 0.3, 0.5), "M_Fit", bevel=0.04)
 under(mp.build(parent=ROOT), main_e)
@@ -150,8 +153,8 @@ for sx in (-1, 1):
 for sx in (-1.95, -0.45, 0.75, 1.95):                            # hinge barrel: knuckles alternate with the main section's lugs
     tp.cyl((sx - 0.3, KY, KZ + 0.05), (sx + 0.3, KY, KZ + 0.05), 0.2, "M_Fit", seg=14)
 tp.cyl((-RW / 2 + 0.1, KY, KZ + 0.05), (RW / 2 - 0.1, KY, KZ + 0.05), 0.07, "M_Metal", seg=8)   # hinge pin
-for k in range(int((TL - 0.8) / 0.45)):
-    tp.box((0, KY + 0.5 + k * 0.45, HZ + 0.025), (RW - 0.6, 0.06, 0.05), "M_Metal")
+for k in range(int((TL - 0.8) / 0.3)):
+    tp.box((0, KY + 0.5 + k * 0.3, HZ + 0.012), (RW - 0.6, 0.04, 0.024), "M_TankDeck")
 tip = tp.build(parent=ROOT)
 lane_toe = empty("Lane_Bow_3", (0, KY + TL, HZ), ROOT)
 lane_knee = empty("Lane_Bow_2", (0, KY, HZ), ROOT)

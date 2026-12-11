@@ -94,10 +94,10 @@ yy, xx = np.mgrid[0:N, 0:N] / ppu
 grid = np.maximum(line(((xx + 0.45) % 0.9) - 0.45, 0.1, ppu), line(((yy + 0.45) % 0.9) - 0.45, 0.1, ppu))
 blot = fbm((N, N), (3, 3), 5)
 # r1 critic: the grid read as a stretched diamond quilt on the curved door shells (box uv) -> plain plating, faint grid
-alb = np.ones((N, N, 3)) * srgb((150, 156, 158)) * (1 + (blot - 0.5) * 0.12)[..., None] * (1 - grid * 0.03)[..., None]
+alb = np.ones((N, N, 3)) * srgb((184, 189, 192)) * (1 + (blot - 0.5) * 0.12)[..., None]   # r2: hull grey, no grid
 grease = np.clip(fbm((N, N), (5, 5), 5) - 0.6, 0, 1) * 2
 alb *= (1 - grease * 0.4)[..., None]
-save("doorin_albedo", alb); save("doorin_normal", nrm(grid * 0.3, 3.0), srgb=False); save("doorin_orm", orm(0.6 - grease * 0.2), srgb=False)
+save("doorin_albedo", alb); save("doorin_normal", nrm(blot * 0.2, 3.0), srgb=False); save("doorin_orm", orm(0.6 - grease * 0.2), srgb=False)
 
 # ------------------------------------------------------------------ timber (fender battens, plank stack)
 N = 512; ppu = N / 2.4
@@ -114,7 +114,7 @@ yy, xx = np.mgrid[0:N, 0:N] / ppu
 blot = fbm((N, N), (3, 3), 5)
 pipe = np.exp(-((yy - 2.1) / 0.04) ** 2)
 port = np.clip(1 - np.hypot(xx - 1.2, yy - 1.5) / 0.2, 0, 1)
-alb = np.ones((N, N, 3)) * srgb((118, 124, 128)) * (1 + (blot - 0.5) * 0.12)[..., None]   # r1 critic: lit mid grey, not black
+alb = np.ones((N, N, 3)) * srgb((96, 101, 105)) * (1 + (blot - 0.5) * 0.12)[..., None]   # r1/r2 critic: mid grey, darker than the hull
 alb *= (1 + pipe * 0.25 - port * 0.5)[..., None]
 save("gallery_albedo", alb); save("gallery_normal", nrm(pipe * 0.8 - port * 0.4, 3.0), srgb=False); save("gallery_orm", orm(0.8 - port * 0.6), srgb=False)
 
@@ -141,7 +141,7 @@ save("rope_albedo", alb); save("rope_normal", nrm(lay * 0.8, 2.0), srgb=False); 
 FW = 2048; ppu = FW / 23.0
 vv, uu = np.mgrid[0:FW, 0:FW]
 X = -11.5 + uu / ppu; Y = -60.5 + 23.0 - vv / ppu
-alb, h, rough, _, _ = T.nonskid(FW, FW, ppu, base=(58, 70, 88), lanes=False, pj_k=0.5)
+alb, h, rough, _, _ = T.nonskid(FW, FW, ppu, base=(70, 78, 86), lanes=False, pj_k=0.5)   # r2: same as the other decks
 scuff = np.clip(fbm((FW, FW), (8, 8), 5) - 0.55, 0, 1) * 2
 ringd = np.exp(-((np.hypot(X, Y + 50.0) - 3.0) / 2.5) ** 2)
 dirt = np.clip(scuff * (0.4 + ringd), 0, 1)
@@ -157,6 +157,7 @@ T.paint_marks(alb, rough, mk, (230, 230, 225))
 arc = line(np.hypot(X, Y + 50.0) - 5.25, 0.35, ppu) * (Y > -50.0)                       # red arc, forward half
 T.paint_marks(alb, rough, arc, (197, 54, 43))
 txt = T.text_mask("939", 220)                                                           # 939 at the aft edge, read from astern
+txt = np.fliplr(txt)                                                                    # r2: the map's u runs to port
                                                                                         # (r1: the flip read upside down)
 S = int(3.2 * ppu)
 mk = T.stamp(np.zeros((FW, FW)), txt, int(11.5 * ppu), int((23.0 - (-57.8 + 60.5)) * ppu), S, S)

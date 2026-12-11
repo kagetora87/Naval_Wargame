@@ -212,6 +212,16 @@ for sd in (-1, 1):
     for y0, y1 in BAYS:
         F.lifeline(gr, [(sd * (hb_de(y) - 0.32), y, OZ[0]) for y in np.linspace(y0 + 0.15, y1 - 0.15, 3)], h=0.7, spacing=1.0)
 _fine(gr.build(parent=ROOT, recalc=False))
+# r2 critic K4: the centre transom opening read as a flat dark pane -> recessed plated bulkhead 0.8 m in, with
+# vertical stiffeners and a door, lit by the opening (photo 03: the stern above the door is closed plating)
+rb = Part("Transom_Recess")
+yb_ = Y_STERN + 0.8
+zb0, zb1 = Z_MAIN - 0.02, Z_01 - 0.27                                                       # main deck to helideck underside
+rb.box((0, yb_ + 0.05, (zb0 + zb1) / 2), (7.4, 0.1, zb1 - zb0), "M_Hull")
+for xk in (-2.8, -1.4, 1.4, 2.8):
+    rb.box((xk, yb_ - 0.06, (zb0 + zb1) / 2), (0.12, 0.12, zb1 - zb0), "M_Hull")
+rb.box((0, yb_ - 0.02, Z_MAIN + 0.95), (0.9, 0.04, 1.9), "M_Door", bevel=0.08)
+rb.build(parent=ROOT)
 
 # 01 deck slab inside the wall (7.75 .. 8.0): helideck aft of Y -37, boat/gun deck forward of it
 inner = [(x + s_in(u)[0] * 0.2, y + s_in(u)[1] * 0.2) for u, (x, y) in zip(SL, SP)]
