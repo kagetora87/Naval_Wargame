@@ -171,7 +171,12 @@ public partial class NulkaLauncher : Node, IDefence
     {
         if (!IsInstanceValid(holder) || !holder.IsInsideTree() || Ship == null) return;
         Vector3 up = Ship.GlobalBasis.Y.Normalized();
-        var hit = Damage.HullProbe.Ray(Ship, holder.GlobalPosition - up * 0.05f, -up, 15f);
+        // from a metre above, with the launcher itself hidden: a launcher standing on a deck (DDG-51's 01 level) has
+        // its origin at or just under the deck top, and a ray from there missed it and dropped it 2.5 m (hx7)
+        bool vis = holder.Visible;
+        holder.Visible = false;
+        var hit = Damage.HullProbe.Ray(Ship, holder.GlobalPosition + up * 1f, -up, 16f);
+        holder.Visible = vis;
         if (!hit.Ok) return;
         float gap = (holder.GlobalPosition - hit.Point).Dot(up);
         if (gap > 0.3f)

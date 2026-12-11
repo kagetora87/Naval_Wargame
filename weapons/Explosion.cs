@@ -275,7 +275,12 @@ public partial class Explosion : Node3D
             f.GlobalPosition = p + d * 1.5f * z;
             // a few per frame: each brings its own trail/glow emitters, and all of a heavy hit's at once made one
             // 57 ms frame (hx6f, no shader compiles, no GC). Later ones start a frame or two on, still in the flash.
-            if (i % 6 == 5 && !await NextFrame()) return;
+            // (every tier: the LCS's 48 ms frame in hx7 was a lighter, later blast that NextFrame does not stagger)
+            if (i % 6 == 5 && Stagger)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (!IsInstanceValid(this) || !IsInsideTree()) return;
+            }
         }
         if (!await NextFrame()) return;
         for (int i = 0, np = Skip.Contains("plates") ? 0 : Cnt(11); i < np; i++)

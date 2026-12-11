@@ -39,7 +39,9 @@ void fragment() {
 	// vertical streaks (soot runs up, rust runs down): stretched along Y
 	// broad tongues about 1-2 m wide (at 2.2 per m the noise tile repeated every half metre: fine diagonal "rain" on
 	// the Zumwalt's sloped face)
-	float sv = nzs(vec2((sp.x + sp.z) * 0.45, sp.y * 0.06));
+	// the across-the-wall coordinate is z on a side wall and x on an end wall (x + z slanted the streaks on the Zumwalt's
+	// tumblehome face, where x changes with height: hx7 "rain")
+	float sv = (nzs(vec2(sp.z * 0.45, sp.y * 0.06)) * wx + nzs(vec2(sp.x * 0.45 + 0.5, sp.y * 0.06)) * wz + nzs(sp.xz * 0.2) * wy) / max(wx + wy + wz, 1e-3);
 
 	float soot = 0.0, scorch = 0.0, yellow = 0.0, burnt = 0.0, tintI = 0.0, glow = 0.0, late = 0.0;
 	for (int i = 0; i < MAXS; i++) {
@@ -54,7 +56,7 @@ void fragment() {
 		// hot gas rises: both marks reach further up than sideways and much less below
 		float above = clamp(d.y / reach, 0.0, 1.0);
 		// soot streaks running up from the source: vertical noise bites into the edge, more the higher it gets
-		float streak = (sv - 0.5) * 0.45 * above;
+		float streak = (sv - 0.5) * 0.3 * above;
 		float edge = (n2 - 0.5) * 0.12 + (n1 - 0.5) * 0.06 + streak;
 		float upB = d.y > 0.0 ? d.y / 1.5 : d.y * 2.5;
 		float eb = length(vec3(d.x, upB, d.z)) / reach + edge;
