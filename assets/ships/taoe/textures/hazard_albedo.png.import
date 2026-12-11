@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bqfvj3ccjk32v"
+path.bptc="res://.godot/imported/hazard_albedo.png-499f4cc8fbbcb67f094a3fd4fc4d81bd.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/hazard_albedo.png"
+dest_files=["res://.godot/imported/hazard_albedo.png-499f4cc8fbbcb67f094a3fd4fc4d81bd.bptc.ctex"]
 
 [params]
 

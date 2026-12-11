@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cbv4q08urrxyd"
+path.bptc="res://.godot/imported/wire_albedo.png-aecbd83b7c6f6c8b96842a8a52e1b978.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/wire_albedo.png"
+dest_files=["res://.godot/imported/wire_albedo.png-aecbd83b7c6f6c8b96842a8a52e1b978.bptc.ctex"]
 
 [params]
 

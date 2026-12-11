@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://drjtn0lwipj8i"
+path.bptc="res://.godot/imported/taoe_ao.png-7f1cef58c7af83c463716857762fec81.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/taoe_ao.png"
+dest_files=["res://.godot/imported/taoe_ao.png-7f1cef58c7af83c463716857762fec81.bptc.ctex"]
 
 [params]
 

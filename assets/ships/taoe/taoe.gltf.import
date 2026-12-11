@@ -3,9 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://b60oo34q0lm7f"
+path="res://.godot/imported/taoe.gltf-93f5139a9abb12b4cb5db5d2e427a19d.scn"
 
 [deps]
 
+source_file="res://assets/ships/taoe/taoe.gltf"
+dest_files=["res://.godot/imported/taoe.gltf-93f5139a9abb12b4cb5db5d2e427a19d.scn"]
 
 [params]
 

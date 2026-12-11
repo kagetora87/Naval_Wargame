@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c35ogpqty8k4s"
+path.bptc="res://.godot/imported/taoe_grime.png-764d008aaeea696684b19dde73b70cc6.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/taoe_grime.png"
+dest_files=["res://.godot/imported/taoe_grime.png-764d008aaeea696684b19dde73b70cc6.bptc.ctex"]
 
 [params]
 

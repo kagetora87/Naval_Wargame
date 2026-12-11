@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bhyjwuikrr662"
+path.bptc="res://.godot/imported/wood_orm.png-ba9d40d65b56bdacfb24c5e41e1dab20.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/wood_orm.png"
+dest_files=["res://.godot/imported/wood_orm.png-ba9d40d65b56bdacfb24c5e41e1dab20.bptc.ctex"]
 
 [params]
 

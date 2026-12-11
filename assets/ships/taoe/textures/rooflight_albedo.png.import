@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cpv7ogytnlfp2"
+path.bptc="res://.godot/imported/rooflight_albedo.png-45b1175127a47e1b4c83d8957b6f5306.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/rooflight_albedo.png"
+dest_files=["res://.godot/imported/rooflight_albedo.png-45b1175127a47e1b4c83d8957b6f5306.bptc.ctex"]
 
 [params]
 

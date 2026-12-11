@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://jrn3n4m3quqn"
+path.bptc="res://.godot/imported/shutter_normal.png-916041746dde45b16d26877c85a0e4ba.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/shutter_normal.png"
+dest_files=["res://.godot/imported/shutter_normal.png-916041746dde45b16d26877c85a0e4ba.bptc.ctex"]
 
 [params]
 

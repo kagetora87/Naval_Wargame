@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c4t3v8fq0pbyi"
+path.bptc="res://.godot/imported/fitdark_orm.png-016199ee6eeb89579e3000f9550458d3.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/fitdark_orm.png"
+dest_files=["res://.godot/imported/fitdark_orm.png-016199ee6eeb89579e3000f9550458d3.bptc.ctex"]
 
 [params]
 

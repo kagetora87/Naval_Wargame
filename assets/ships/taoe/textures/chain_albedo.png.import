@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://rhp8r4fc1iq1"
+path.bptc="res://.godot/imported/chain_albedo.png-4d3704f1b1ce97d33b0af4a1c1ff7595.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/chain_albedo.png"
+dest_files=["res://.godot/imported/chain_albedo.png-4d3704f1b1ce97d33b0af4a1c1ff7595.bptc.ctex"]
 
 [params]
 

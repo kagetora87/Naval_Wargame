@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bet1wl1aasige"
+path.bptc="res://.godot/imported/funnelblack_albedo.png-69a5a392fc06fe6af06c94096d4aa7f8.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/funnelblack_albedo.png"
+dest_files=["res://.godot/imported/funnelblack_albedo.png-69a5a392fc06fe6af06c94096d4aa7f8.bptc.ctex"]
 
 [params]
 

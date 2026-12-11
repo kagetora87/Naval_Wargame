@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bwxuw10s75mav"
+path.bptc="res://.godot/imported/flightdeck_normal.png-3bb358a2670099b420be708081895d41.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/flightdeck_normal.png"
+dest_files=["res://.godot/imported/flightdeck_normal.png-3bb358a2670099b420be708081895d41.bptc.ctex"]
 
 [params]
 

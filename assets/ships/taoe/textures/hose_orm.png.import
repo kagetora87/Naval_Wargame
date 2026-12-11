@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dmjb32eyt03h"
+path.bptc="res://.godot/imported/hose_orm.png-62959687d6819fbdc08db2e9a8520c07.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/hose_orm.png"
+dest_files=["res://.godot/imported/hose_orm.png-62959687d6819fbdc08db2e9a8520c07.bptc.ctex"]
 
 [params]
 

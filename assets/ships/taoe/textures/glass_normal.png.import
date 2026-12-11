@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dta7v4qdpwjhy"
+path.bptc="res://.godot/imported/glass_normal.png-91dd78631d2cc1c1ee6bbd7d42b3ba84.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/glass_normal.png"
+dest_files=["res://.godot/imported/glass_normal.png-91dd78631d2cc1c1ee6bbd7d42b3ba84.bptc.ctex"]
 
 [params]
 

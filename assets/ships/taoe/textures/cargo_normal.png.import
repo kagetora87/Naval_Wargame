@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dy87rnq1uort1"
+path.bptc="res://.godot/imported/cargo_normal.png-c8a1bec7cd090f35055e5400544557cc.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/cargo_normal.png"
+dest_files=["res://.godot/imported/cargo_normal.png-c8a1bec7cd090f35055e5400544557cc.bptc.ctex"]
 
 [params]
 

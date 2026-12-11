@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://buvtqj7x5lx8l"
+path.bptc="res://.godot/imported/net_orm.png-1318eea36d6b32a205920a3efc62cd77.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/net_orm.png"
+dest_files=["res://.godot/imported/net_orm.png-1318eea36d6b32a205920a3efc62cd77.bptc.ctex"]
 
 [params]
 

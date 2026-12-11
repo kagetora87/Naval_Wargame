@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bvehnuixqcah3"
+path.bptc="res://.godot/imported/hose_albedo.png-cb4d6c3299b5bc6cdd7198cd72458a79.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/hose_albedo.png"
+dest_files=["res://.godot/imported/hose_albedo.png-cb4d6c3299b5bc6cdd7198cd72458a79.bptc.ctex"]
 
 [params]
 

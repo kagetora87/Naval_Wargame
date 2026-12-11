@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cbuwtl674syng"
+path.bptc="res://.godot/imported/interior_albedo.png-ab073e4789b567b10aaad3f25bedba25.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/interior_albedo.png"
+dest_files=["res://.godot/imported/interior_albedo.png-ab073e4789b567b10aaad3f25bedba25.bptc.ctex"]
 
 [params]
 

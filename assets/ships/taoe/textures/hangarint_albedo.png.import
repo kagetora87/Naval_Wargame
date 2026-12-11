@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b6idmele0xydp"
+path.bptc="res://.godot/imported/hangarint_albedo.png-8f8f9d82c0037bcb0f1e0def33aee5b0.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/hangarint_albedo.png"
+dest_files=["res://.godot/imported/hangarint_albedo.png-8f8f9d82c0037bcb0f1e0def33aee5b0.bptc.ctex"]
 
 [params]
 

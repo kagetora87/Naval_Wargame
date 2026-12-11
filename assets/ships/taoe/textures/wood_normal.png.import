@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://rvptpom8vftx"
+path.bptc="res://.godot/imported/wood_normal.png-e4ccf9f9784d99b7f7b640382704490d.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/wood_normal.png"
+dest_files=["res://.godot/imported/wood_normal.png-e4ccf9f9784d99b7f7b640382704490d.bptc.ctex"]
 
 [params]
 

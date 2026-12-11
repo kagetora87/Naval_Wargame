@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dc3p27x46sv65"
+path.bptc="res://.godot/imported/hulldark_albedo.png-266543f2105e19a8895edcf44165ce90.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/hulldark_albedo.png"
+dest_files=["res://.godot/imported/hulldark_albedo.png-266543f2105e19a8895edcf44165ce90.bptc.ctex"]
 
 [params]
 

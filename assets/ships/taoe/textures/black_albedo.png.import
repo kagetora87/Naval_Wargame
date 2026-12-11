@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b5u6hipb6ci8s"
+path.bptc="res://.godot/imported/black_albedo.png-344bb8b7da271fff67543bf2c76bd394.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/black_albedo.png"
+dest_files=["res://.godot/imported/black_albedo.png-344bb8b7da271fff67543bf2c76bd394.bptc.ctex"]
 
 [params]
 

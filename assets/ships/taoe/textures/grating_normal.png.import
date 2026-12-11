@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b4q55qwikjbj3"
+path.bptc="res://.godot/imported/grating_normal.png-e8cde2e564100f98fc8e467132bb996e.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/grating_normal.png"
+dest_files=["res://.godot/imported/grating_normal.png-e8cde2e564100f98fc8e467132bb996e.bptc.ctex"]
 
 [params]
 

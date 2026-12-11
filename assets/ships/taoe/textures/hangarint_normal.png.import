@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c51vkrpeoou6h"
+path.bptc="res://.godot/imported/hangarint_normal.png-ba18b42cbd87082e7558d0e95fb57ee4.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/hangarint_normal.png"
+dest_files=["res://.godot/imported/hangarint_normal.png-ba18b42cbd87082e7558d0e95fb57ee4.bptc.ctex"]
 
 [params]
 

@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://k2nn7vhwigh1"
+path.bptc="res://.godot/imported/decktop_normal.png-3fe4bdadba1ff6c5e60bb6c800d90a12.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/decktop_normal.png"
+dest_files=["res://.godot/imported/decktop_normal.png-3fe4bdadba1ff6c5e60bb6c800d90a12.bptc.ctex"]
 
 [params]
 

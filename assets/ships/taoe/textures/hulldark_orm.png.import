@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c6kq1jxfdkuuk"
+path.bptc="res://.godot/imported/hulldark_orm.png-9851aff28d760198fdba39b425b87a18.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/hulldark_orm.png"
+dest_files=["res://.godot/imported/hulldark_orm.png-9851aff28d760198fdba39b425b87a18.bptc.ctex"]
 
 [params]
 

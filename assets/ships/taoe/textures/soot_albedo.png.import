@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cb4j0duroeslh"
+path.bptc="res://.godot/imported/soot_albedo.png-657fcb7b1d87fd34c5520472b6779aab.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/soot_albedo.png"
+dest_files=["res://.godot/imported/soot_albedo.png-657fcb7b1d87fd34c5520472b6779aab.bptc.ctex"]
 
 [params]
 

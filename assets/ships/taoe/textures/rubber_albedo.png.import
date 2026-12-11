@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cgn2ffr3l47st"
+path.bptc="res://.godot/imported/rubber_albedo.png-0d0369352ed7c993317c30364a10d351.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/rubber_albedo.png"
+dest_files=["res://.godot/imported/rubber_albedo.png-0d0369352ed7c993317c30364a10d351.bptc.ctex"]
 
 [params]
 

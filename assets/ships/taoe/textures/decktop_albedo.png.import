@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c2shrrjplr5rd"
+path.bptc="res://.godot/imported/decktop_albedo.png-1bc957c1ab966d3394cfe609334d0165.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/decktop_albedo.png"
+dest_files=["res://.godot/imported/decktop_albedo.png-1bc957c1ab966d3394cfe609334d0165.bptc.ctex"]
 
 [params]
 

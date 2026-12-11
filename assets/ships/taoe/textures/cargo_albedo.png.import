@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://djpfpmsm6xig2"
+path.bptc="res://.godot/imported/cargo_albedo.png-e282a5edf80abcded1d2a3af643d86a5.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/cargo_albedo.png"
+dest_files=["res://.godot/imported/cargo_albedo.png-e282a5edf80abcded1d2a3af643d86a5.bptc.ctex"]
 
 [params]
 

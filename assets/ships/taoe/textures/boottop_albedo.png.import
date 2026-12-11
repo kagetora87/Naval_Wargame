@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c651glfasihwn"
+path.bptc="res://.godot/imported/boottop_albedo.png-891beec2408a3e967730f62db586babe.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/boottop_albedo.png"
+dest_files=["res://.godot/imported/boottop_albedo.png-891beec2408a3e967730f62db586babe.bptc.ctex"]
 
 [params]
 

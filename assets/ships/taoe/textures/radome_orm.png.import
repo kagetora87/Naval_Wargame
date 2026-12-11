@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cr2wog3i8wpba"
+path.bptc="res://.godot/imported/radome_orm.png-c5632a9c947e142032f4580eeaa2d12e.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/radome_orm.png"
+dest_files=["res://.godot/imported/radome_orm.png-c5632a9c947e142032f4580eeaa2d12e.bptc.ctex"]
 
 [params]
 

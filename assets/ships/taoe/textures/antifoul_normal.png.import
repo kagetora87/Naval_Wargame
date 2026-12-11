@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://1upeo2oi76a2"
+path.bptc="res://.godot/imported/antifoul_normal.png-e3529f2b02df6f6112f490ef7f21e90c.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/antifoul_normal.png"
+dest_files=["res://.godot/imported/antifoul_normal.png-e3529f2b02df6f6112f490ef7f21e90c.bptc.ctex"]
 
 [params]
 

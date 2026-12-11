@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dwgasrrs7sqf"
+path.bptc="res://.godot/imported/rooflight_orm.png-dade860ed948c46a883474b45d8d820a.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/rooflight_orm.png"
+dest_files=["res://.godot/imported/rooflight_orm.png-dade860ed948c46a883474b45d8d820a.bptc.ctex"]
 
 [params]
 

@@ -2,9 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://de6a7hf7a8uoy"
+path.bptc="res://.godot/imported/funnel_orm.png-2d483c35ff607bb4f797a977df621db9.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
+source_file="res://assets/ships/taoe/textures/funnel_orm.png"
+dest_files=["res://.godot/imported/funnel_orm.png-2d483c35ff607bb4f797a977df621db9.bptc.ctex"]
 
 [params]
 
