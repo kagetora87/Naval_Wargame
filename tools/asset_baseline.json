@@ -1,317 +1,249 @@
 {
  "assets/aircraft/f35b/f35b.gltf": {
   "ao": 3,
-  "gaps": 3,
-  "textures": 7
+  "gaps": 3
  },
  "assets/aircraft/h6/h6.gltf": {
   "ao": 1,
-  "gaps": 10,
-  "textures": 6
+  "gaps": 10
  },
  "assets/aircraft/j11/j11.gltf": {
   "ao": 2,
-  "gaps": 2,
-  "textures": 8
+  "gaps": 2
  },
  "assets/aircraft/jh7/jh7.gltf": {
   "ao": 1,
-  "gaps": 5,
-  "textures": 6
+  "gaps": 5
  },
  "assets/aircraft/mh60r/mh60r.gltf": {
   "ao": 2,
   "far-lod": 1,
-  "gaps": 1,
-  "textures": 5
+  "gaps": 1
  },
  "assets/aircraft/mv22/mv22.gltf": {
   "ao": 1,
-  "gaps": 2,
-  "textures": 6
+  "gaps": 2
  },
  "assets/aircraft/p8/p8.gltf": {
-  "ao": 2,
-  "textures": 6
+  "ao": 2
  },
  "assets/buildings/airfield/apron_pad.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  },
  "assets/buildings/airfield/runway_mid.gltf": {
   "ao": 1,
-  "gaps": 1,
-  "textures": 3
+  "gaps": 1
  },
  "assets/buildings/airfield/runway_threshold.gltf": {
   "ao": 1,
-  "gaps": 1,
-  "textures": 3
+  "gaps": 1
  },
  "assets/buildings/airfield/taxiway_straight.gltf": {
   "ao": 1,
-  "gaps": 1,
-  "textures": 3
+  "gaps": 1
  },
  "assets/buildings/airfield/taxiway_turn.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  },
  "assets/buildings/ammo_igloo/ammo_igloo.gltf": {
   "ao": 6,
   "coplanar": 0.341,
-  "gaps": 20,
-  "textures": 16
+  "gaps": 20
  },
  "assets/buildings/atc/atc_tower_compact.gltf": {
   "ao": 5,
   "coplanar": 51.232,
-  "gaps": 3,
-  "textures": 15
+  "gaps": 3
  },
  "assets/buildings/atc/atc_tower_main.gltf": {
-  "ao": 6,
-  "textures": 18
+  "ao": 6
  },
  "assets/buildings/civilian/coastal_house_med.gltf": {
   "ao": 4,
-  "gaps": 1,
-  "textures": 12
+  "gaps": 1
  },
  "assets/buildings/civilian/coastal_house_small.gltf": {
-  "ao": 5,
-  "textures": 15
+  "ao": 5
  },
  "assets/buildings/civilian/fishing_jetty_wood.gltf": {
   "ao": 4,
-  "gaps": 1,
-  "textures": 10
+  "gaps": 1
  },
  "assets/buildings/civilian/harbor_tug_small.gltf": {
-  "ao": 2,
-  "textures": 6
+  "ao": 2
  },
  "assets/buildings/comms/comms_mast_lattice.gltf": {
   "ao": 2,
-  "gaps": 4,
-  "textures": 6
+  "gaps": 4
  },
  "assets/buildings/comms/satcom_terminal_iso.gltf": {
   "ao": 4,
-  "gaps": 1,
-  "textures": 12
+  "gaps": 1
  },
  "assets/buildings/cranes/crane_sts_blue.gltf": {
   "ao": 3,
-  "gaps": 4,
-  "textures": 9
+  "gaps": 4
  },
  "assets/buildings/cranes/crane_sts_orange.gltf": {
   "ao": 3,
-  "gaps": 4,
-  "textures": 9
+  "gaps": 4
  },
  "assets/buildings/hangars/hangar_large.gltf": {
   "ao": 6,
   "coplanar": 95.157,
-  "gaps": 10,
-  "textures": 18
+  "gaps": 10
  },
  "assets/buildings/hangars/hangar_medium.gltf": {
   "ao": 6,
   "coplanar": 77.381,
-  "gaps": 8,
-  "textures": 18
+  "gaps": 8
  },
  "assets/buildings/hangars/hangar_small.gltf": {
   "ao": 6,
   "coplanar": 65.311,
-  "gaps": 3,
-  "textures": 18
+  "gaps": 3
  },
  "assets/buildings/helipad/helipad_concrete.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  },
  "assets/buildings/hq/military_hq.gltf": {
   "ao": 6,
-  "gaps": 10,
-  "textures": 18
+  "gaps": 10
  },
  "assets/buildings/perimeter/checkpoint_gate.gltf": {
-  "ao": 5,
-  "textures": 12
+  "ao": 5
  },
  "assets/buildings/perimeter/fence_corner_90.gltf": {
-  "ao": 3,
-  "textures": 7
+  "ao": 3
  },
  "assets/buildings/perimeter/fence_straight_20m.gltf": {
-  "ao": 3,
-  "textures": 7
+  "ao": 3
  },
  "assets/buildings/perimeter/guard_tower.gltf": {
-  "ao": 3,
-  "textures": 9
+  "ao": 3
  },
  "assets/buildings/perimeter/revetment_u_vehicle.gltf": {
-  "ao": 4,
-  "textures": 9
+  "ao": 4
  },
  "assets/buildings/pier/pier_endcap.gltf": {
   "ao": 3,
-  "gaps": 1,
-  "textures": 9
+  "gaps": 1
  },
  "assets/buildings/pier/pier_straight.gltf": {
-  "ao": 3,
-  "textures": 9
+  "ao": 3
  },
  "assets/buildings/pier/quay_wall_corner.gltf": {
-  "ao": 3,
-  "textures": 9
+  "ao": 3
  },
  "assets/buildings/pier/quay_wall_straight.gltf": {
-  "ao": 3,
-  "textures": 9
+  "ao": 3
  },
  "assets/buildings/power/diesel_generator_large.gltf": {
   "ao": 3,
-  "gaps": 1,
-  "textures": 9
+  "gaps": 1
  },
  "assets/buildings/power/diesel_generator_mobile.gltf": {
   "ao": 2,
-  "gaps": 1,
-  "textures": 6
+  "gaps": 1
  },
  "assets/buildings/power/power_pole_dist.gltf": {
-  "ao": 3,
-  "textures": 9
+  "ao": 3
  },
  "assets/buildings/power/power_substation_small.gltf": {
   "ao": 3,
-  "gaps": 19,
-  "textures": 9
+  "gaps": 19
  },
  "assets/buildings/power/power_tower_hv.gltf": {
   "ao": 2,
-  "gaps": 42,
-  "textures": 6
+  "gaps": 42
  },
  "assets/buildings/radomes/radome_bunker_cluster.gltf": {
   "ao": 5,
-  "gaps": 3,
-  "textures": 15
+  "gaps": 3
  },
  "assets/buildings/radomes/radome_pedestal_med.gltf": {
-  "ao": 5,
-  "textures": 15
+  "ao": 5
  },
  "assets/buildings/radomes/radome_tower_tall.gltf": {
-  "ao": 5,
-  "textures": 15
+  "ao": 5
  },
  "assets/buildings/residential/barracks_large.gltf": {
   "ao": 5,
-  "gaps": 6,
-  "textures": 15
+  "gaps": 6
  },
  "assets/buildings/residential/barracks_lshape.gltf": {
   "ao": 5,
   "coplanar": 66.378,
-  "gaps": 2,
-  "textures": 15
+  "gaps": 2
  },
  "assets/buildings/residential/barracks_small.gltf": {
   "ao": 5,
-  "gaps": 2,
-  "textures": 15
+  "gaps": 2
  },
  "assets/buildings/roads/asphalt/road_asphalt_curve_90.gltf": {
-  "ao": 2,
-  "textures": 6
+  "ao": 2
  },
  "assets/buildings/roads/asphalt/road_asphalt_junction_t.gltf": {
-  "ao": 2,
-  "textures": 6
+  "ao": 2
  },
  "assets/buildings/roads/asphalt/road_asphalt_junction_x.gltf": {
-  "ao": 2,
-  "textures": 6
+  "ao": 2
  },
  "assets/buildings/roads/asphalt/road_asphalt_straight_20m.gltf": {
-  "ao": 2,
-  "textures": 6
+  "ao": 2
  },
  "assets/buildings/roads/dirt/road_asphalt_to_dirt_transition.gltf": {
-  "ao": 3,
-  "textures": 9
+  "ao": 3
  },
  "assets/buildings/roads/dirt/road_dirt_curve_90.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  },
  "assets/buildings/roads/dirt/road_dirt_junction_t.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  },
  "assets/buildings/roads/dirt/road_dirt_straight_20m.gltf": {
-  "ao": 3,
-  "textures": 9
+  "ao": 3
  },
  "assets/buildings/shipyard/drydock_graving.gltf": {
   "ao": 5,
   "coplanar": 5.36,
-  "gaps": 9,
-  "textures": 15
+  "gaps": 9
  },
  "assets/buildings/shipyard/shipyard_gantry_shed.gltf": {
   "ao": 2,
-  "gaps": 6,
-  "textures": 6
+  "gaps": 6
  },
  "assets/buildings/shipyard/slipway_cradle.gltf": {
-  "ao": 4,
-  "textures": 12
+  "ao": 4
  },
  "assets/buildings/silos/silo_bulk_tall.gltf": {
   "ao": 5,
   "coplanar": 0.325,
-  "gaps": 4,
-  "textures": 15
+  "gaps": 4
  },
  "assets/buildings/silos/silo_fuel_large.gltf": {
   "ao": 4,
-  "gaps": 11,
-  "textures": 12
+  "gaps": 11
  },
  "assets/buildings/silos/silo_fuel_twin.gltf": {
   "ao": 4,
-  "gaps": 2,
-  "textures": 12
+  "gaps": 2
  },
  "assets/buildings/warehouses/warehouse_large.gltf": {
   "ao": 6,
   "coplanar": 47.787,
-  "gaps": 43,
-  "textures": 18
+  "gaps": 43
  },
  "assets/buildings/warehouses/warehouse_medium.gltf": {
   "ao": 6,
   "coplanar": 41.782,
-  "gaps": 22,
-  "textures": 18
+  "gaps": 22
  },
  "assets/crew/crew.gltf": {
   "ao": 1
  },
  "assets/mounts/ak176/ak176.gltf": {
-  "coplanar": 0.332,
-  "textures": 7
- },
- "assets/mounts/ak630/ak630.gltf": {
-  "textures": 7
+  "coplanar": 0.332
  },
  "assets/mounts/ciws/ciws.gltf": {
   "far-lod": 2511,
@@ -324,37 +256,20 @@
  },
  "assets/mounts/hhq10/hhq10.gltf": {
   "ao": 1,
-  "coplanar": 0.145,
-  "textures": 4
+  "coplanar": 0.145
  },
  "assets/mounts/hpj38/hpj38.gltf": {
-  "coplanar": 0.137,
-  "textures": 6
- },
- "assets/mounts/kolonka1/kolonka1.gltf": {
-  "textures": 4
+  "coplanar": 0.137
  },
  "assets/mounts/mk38/mk38.gltf": {
   "coplanar": 0.146,
   "textures": 30
- },
- "assets/mounts/mr123/mr123.gltf": {
-  "textures": 4
  },
  "assets/mounts/ram/ram.gltf": {
   "textures": 24
  },
  "assets/mounts/svtt/svtt.gltf": {
   "textures": 20
- },
- "assets/mounts/type1130/type1130.gltf": {
-  "textures": 3
- },
- "assets/mounts/type726/type726.gltf": {
-  "textures": 3
- },
- "assets/mounts/type726_18/type726_18.gltf": {
-  "textures": 7
  },
  "assets/props/containers/container_blue.gltf": {
   "ao": 1,
@@ -423,29 +338,19 @@
   "gaps": 1,
   "textures": 3
  },
- "assets/radars/navradar/navradar.gltf": {
-  "textures": 7
- },
- "assets/radars/seagiraffe/seagiraffe.gltf": {
-  "textures": 7
- },
  "assets/radars/spq9b/spq9b.gltf": {
-  "far-lod": 1,
-  "textures": 6
+  "far-lod": 1
  },
  "assets/radars/sps48/sps48.gltf": {
-  "far-lod": 1,
-  "textures": 3
+  "far-lod": 1
  },
  "assets/radars/sps49/sps49.gltf": {
   "far-lod": 1,
-  "gaps": 2,
-  "textures": 3
+  "gaps": 2
  },
  "assets/ships/cargo_ship/cargo_ship.gltf": {
   "ao": 1,
-  "gaps": 17,
-  "textures": 4
+  "gaps": 17
  },
  "assets/ships/ddg51/ddg51.gltf": {
   "coplanar": 9.376,
@@ -453,8 +358,7 @@
  },
  "assets/ships/houbei/houbei.gltf": {
   "ao": 2,
-  "gaps": 23,
-  "textures": 6
+  "gaps": 23
  },
  "assets/ships/jetski/jetski.gltf": {
   "gaps": 3
@@ -464,13 +368,11 @@
   "gaps": 1
  },
  "assets/ships/lcs2/lcs2.gltf": {
-  "coplanar": 0.24,
-  "textures": 41
+  "coplanar": 0.24
  },
  "assets/ships/lha/lha.gltf": {
   "coplanar": 0.939,
-  "gaps": 91,
-  "textures": 3
+  "gaps": 91
  },
  "assets/ships/luyang3/luyang3.gltf": {
   "coplanar": 30.4,
@@ -485,13 +387,11 @@
  },
  "assets/ships/shucha/shucha.gltf": {
   "coplanar": 10.192,
-  "gaps": 16,
-  "textures": 2
+  "gaps": 16
  },
  "assets/ships/ssn774/ssn774.gltf": {
   "ao": 2,
-  "gaps": 4,
-  "textures": 3
+  "gaps": 4
  },
  "assets/ships/taoe/taoe.gltf": {
   "coplanar": 34.299,
@@ -507,8 +407,7 @@
   "gaps": 12
  },
  "assets/ships/zumwalt/zumwalt.gltf": {
-  "coplanar": 12.063,
-  "textures": 4
+  "coplanar": 12.063
  },
  "assets/trees/spruce/spruce_a.glb": {
   "triangles": 54402
@@ -559,62 +458,49 @@
   "textures": 3
  },
  "assets/weapons/ciws/phalanx_block1b.gltf": {
-  "coplanar": 0.056,
-  "textures": 9
+  "coplanar": 0.056
  },
  "assets/weapons/coyote/coyote.gltf": {
-  "ao": 1,
-  "textures": 6
+  "ao": 1
  },
  "assets/weapons/coyote/coyote_b3.gltf": {
-  "ao": 1,
-  "textures": 6
+  "ao": 1
  },
  "assets/weapons/coyote/coyote_launcher_ground.gltf": {
   "ao": 1,
-  "gaps": 1,
-  "textures": 3
+  "gaps": 1
  },
  "assets/weapons/coyote/coyote_launcher_jltv.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  },
  "assets/weapons/essm/essm.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  },
  "assets/weapons/harpoon/harpoon.gltf": {
   "ao": 2,
-  "coplanar": 0.083,
-  "textures": 4
+  "coplanar": 0.083
  },
  "assets/weapons/harpoon/mk141_launcher.gltf": {
-  "ao": 2,
-  "textures": 3
+  "ao": 2
  },
  "assets/weapons/hhq10/hhq10.gltf": {
-  "ao": 1,
-  "textures": 4
+  "ao": 1
  },
  "assets/weapons/hhq16/hhq16.gltf": {
-  "ao": 1,
-  "textures": 4
+  "ao": 1
  },
  "assets/weapons/jh7_tank/jh7_tank.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  },
  "assets/weapons/light_missile/light_missile.gltf": {
   "ao": 1,
   "coplanar": 0.152
  },
  "assets/weapons/lrasm/lrasm.gltf": {
-  "ao": 1,
-  "textures": 6
+  "ao": 1
  },
  "assets/weapons/mald/mald.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  },
  "assets/weapons/mg/mg.gltf": {
   "ao": 1
@@ -627,55 +513,40 @@
   "coplanar": 0.072
  },
  "assets/weapons/nulka/mk53_launcher.gltf": {
-  "ao": 2,
-  "textures": 4
+  "ao": 2
  },
  "assets/weapons/nulka/nulka_round.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  },
  "assets/weapons/pl10/pl10.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  },
  "assets/weapons/pl12/pl12.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  },
  "assets/weapons/pl15/pl15.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  },
  "assets/weapons/ram/ram.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  },
  "assets/weapons/shahed136/shahed136.gltf": {
   "ao": 1,
-  "coplanar": 0.228,
-  "textures": 4
+  "coplanar": 0.228
  },
  "assets/weapons/sm6/sm6.gltf": {
-  "ao": 3,
-  "textures": 9
+  "ao": 3
  },
  "assets/weapons/sonobuoy_dicass/sonobuoy_dicass.gltf": {
-  "ao": 4,
-  "textures": 12
+  "ao": 4
  },
  "assets/weapons/sonobuoy_difar/sonobuoy_difar.gltf": {
-  "ao": 4,
-  "textures": 12
+  "ao": 4
  },
  "assets/weapons/yj12/yj12.gltf": {
-  "ao": 1,
-  "textures": 3
- },
- "assets/weapons/yj18/yj18.gltf": {
-  "textures": 6
+  "ao": 1
  },
  "assets/weapons/yj83/yj83.gltf": {
-  "ao": 1,
-  "textures": 3
+  "ao": 1
  }
 }
