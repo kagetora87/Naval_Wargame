@@ -30,6 +30,7 @@ MATS = {
     "M_Num": ("num800", None, "num", None, True),
     "M_Badge": ("badge", None, "badge", None, True),
     "M_Glass": ("glass", "glass", "glass", 1.5, False),
+    "M_Screen": ("screen", None, "decal", None, True),          # tb2 K8: pale clear windscreen (M_Glass read as a black slab)
     "M_Black": ("black", "paintfit", "box", 2.4, False),
     "M_Steel": ("steel", "paintfit", "box", 2.4, False),
     "M_Light": ("light", "paintfit", "box", 2.4, False),
@@ -40,7 +41,7 @@ MATS = {
 NUM = (6.45, 7.15, 0.20, 0.02)                       # s from, s to, depth below the collar top: bottom, top
 BADGE = (0.55, 0.95, 0.21, 0.07)
 OB_X = 0.36                                          # outboard centrelines (build_fittings.OB_X)
-COWLMARK = (-0.82, -0.34, 0.76, 0.99)                # s aft, s fore, cowl height bottom, top (before the outboard Z remap)
+COWLMARK = (-0.74, -0.34, 0.845, 0.99)                # s aft, s fore, cowl height bottom, top (before the outboard Z remap)
 
 
 def _zmap(z):

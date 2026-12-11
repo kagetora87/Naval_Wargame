@@ -338,39 +338,39 @@
 		{
 			"extras":{
 				"half_x":0.935,
-				"half_up":0.911,
+				"half_up":0.211,
 				"half_fwd":1.5
 			},
 			"name":"WaterMask_Aft",
 			"translation":[
 				0,
-				0.9890000224113464,
+				0.289000004529953,
 				2.5
 			]
 		},
 		{
 			"extras":{
 				"half_x":0.657,
-				"half_up":0.865,
+				"half_up":0.3,
 				"half_fwd":0.55
 			},
 			"name":"WaterMask_Fwd",
 			"translation":[
 				0,
-				1.034999966621399,
+				0.4699999988079071,
 				-2.049999952316284
 			]
 		},
 		{
 			"extras":{
 				"half_x":0.884,
-				"half_up":0.87,
+				"half_up":0.211,
 				"half_fwd":1.25
 			},
 			"name":"WaterMask_Mid",
 			"translation":[
 				0,
-				1.0295419692993164,
+				0.3700840473175049,
 				-0.25
 			]
 		},
@@ -802,6 +802,23 @@
 				},
 				"metallicRoughnessTexture":{
 					"index":67
+				}
+			}
+		},
+		{
+			"alphaMode":"BLEND",
+			"doubleSided":true,
+			"name":"M_Screen",
+			"occlusionTexture":{
+				"index":68,
+				"texCoord":1
+			},
+			"pbrMetallicRoughness":{
+				"baseColorTexture":{
+					"index":69
+				},
+				"metallicRoughnessTexture":{
+					"index":70
 				}
 			}
 		}
@@ -1749,7 +1766,7 @@
 						"TANGENT":361
 					},
 					"indices":362,
-					"material":10
+					"material":18
 				}
 			]
 		}
@@ -2026,6 +2043,18 @@
 		{
 			"sampler":0,
 			"source":32
+		},
+		{
+			"sampler":0,
+			"source":9
+		},
+		{
+			"sampler":0,
+			"source":42
+		},
+		{
+			"sampler":0,
+			"source":32
 		}
 	],
 	"images":[
@@ -2238,6 +2267,11 @@
 			"mimeType":"image/png",
 			"name":"cowlmark_albedo",
 			"uri":"textures/cowlmark_albedo.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"screen_albedo",
+			"uri":"textures/screen_albedo.png"
 		}
 	],
 	"accessors":[
@@ -4600,13 +4634,13 @@
 			"componentType":5126,
 			"count":96,
 			"max":[
-				-0.09517570585012436,
+				-0.09321081638336182,
 				1.2092913389205933,
-				4.820000171661377
+				4.739999771118164
 			],
 			"min":[
-				-0.6248242855072021,
-				0.9702361822128296,
+				-0.6267891526222229,
+				1.0585826635360718,
 				4.340000152587891
 			],
 			"type":"VEC3"
@@ -4840,13 +4874,13 @@
 			"componentType":5126,
 			"count":96,
 			"max":[
-				0.6248242855072021,
+				0.6267891526222229,
 				1.2092913389205933,
-				4.820000171661377
+				4.739999771118164
 			],
 			"min":[
-				0.09517570585012436,
-				0.9702361822128296,
+				0.09321081638336182,
+				1.0585826635360718,
 				4.340000152587891
 			],
 			"type":"VEC3"

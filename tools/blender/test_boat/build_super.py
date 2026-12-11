@@ -129,8 +129,8 @@ for sg in (-1, 1):                                    # foot pads on the console
 hp.build(parent=ROOT)
 gl = Part("Windscreen_Glass")
 gq = [P(-0.42, base_s - 0.01, WB + 0.01), P(0.42, base_s - 0.01, WB + 0.01), P(0.335, ts + 0.01, WB - 0.01 + h), P(-0.335, ts + 0.01, WB - 0.01 + h)]
-gl.face(gq, "M_Glass")
-gl.face(list(reversed(gq)), "M_Glass")
+gl.face(gq, "M_Screen")
+gl.face(list(reversed(gq)), "M_Screen")
 gl.build(parent=ROOT, recalc=False)
 
 # ------------------------------------------------------------------ forward console seat (moulded box on the console front)

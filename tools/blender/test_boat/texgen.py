@@ -43,7 +43,7 @@ d = np.abs(((xx + yy) % p) / p - 0.5) + np.abs(((xx - yy) % p) / p - 0.5)
 dia = np.clip((0.55 - d) * 6, 0, 1)
 grit = fbm((N, N), (128, 128), 2)
 wear = np.clip(fbm((N, N), (3, 3), 5) - 0.55, 0, 1) * 2.0
-alb = np.ones((N, N, 3)) * srgb((202, 102, 26)) * (1 - dia * 0.06 + (grit - 0.5) * 0.05)[..., None]
+alb = np.ones((N, N, 3)) * srgb((176, 82, 20))   # tb2 K5: floor ~0.6x the tube value, redder * (1 - dia * 0.06 + (grit - 0.5) * 0.05)[..., None]
 alb = alb * (1 - wear[..., None] * 0.2) + wear[..., None] * 0.2 * srgb((150, 100, 80))
 save("nonskid_albedo", alb); save("nonskid_normal", normal_from_height(dia * 0.9 + grit * 0.2, 2.5), srgb=False)
 save("nonskid_orm", orm(np.clip(0.72 - dia * 0.08 + wear * 0.1, 0, 1)), srgb=False)
@@ -136,4 +136,9 @@ cov = np.maximum(cov, stamp(np.zeros((H, W)), m, 700, 190, 440, 240))
 for y0, th in ((350, 26), (396, 12)):
     cov[(yy > y0) & (yy < y0 + th) & (xx > 50) & (xx < 990)] = 1.0
 save("cowlmark_albedo", np.ones((H, W, 3)) * srgb((60, 62, 66)), alpha=np.clip(cov, 0, 1))
+# ------------------------------------------------------------------ windscreen: pale smoked acrylic, mostly see-through
+N = 256
+streak = fbm((N, N), (2, 12), 3)
+save("screen_albedo", np.ones((N, N, 3)) * srgb((196, 212, 222)) * (0.95 + 0.1 * streak)[..., None],
+     alpha=np.clip(0.32 + (streak - 0.5) * 0.1 + np.linspace(0.06, 0, N)[:, None], 0, 1))
 print("TEXGEN DONE")

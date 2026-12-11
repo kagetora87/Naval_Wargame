@@ -127,8 +127,8 @@ for nm, sg, cn in (("P", -1, 1), ("S", 1, 2)):
     under(eng.build(parent=ROOT), steer)
     gr = Part("Outboard_%s_Graphic" % nm)                    # generic "250" + stripes, conforming to both cowl sides
     for side in (-1, 1):
-        us = [(su - COWL_S0) / (COWL_S1 - COWL_S0) for su in (-0.34, -0.46, -0.58, -0.70, -0.82)]
-        zs = (0.76, 0.84, 0.92, 0.99)
+        us = [(su - COWL_S0) / (COWL_S1 - COWL_S0) for su in (-0.34, -0.44, -0.54, -0.64, -0.74)]
+        zs = (0.845, 0.895, 0.945, 0.99)                       # white upper cowl only (above the parting line)
         grid = [[P(xc + side * (cowl_half(u, z) + 0.008), COWL_S0 + (COWL_S1 - COWL_S0) * u, z) for z in zs] for u in us]
         for i in range(len(us) - 1):
             for j in range(len(zs) - 1):
@@ -245,8 +245,9 @@ empty("Rider_Stand", P(-0.18, 2.60, DECK), ROOT)
 # the cockpit floor. ModelRig registers WaterMask_* empties with Water.Ocean (surface discarded inside each box; half
 # sizes in Godot local axes x = starboard, up, fwd = bow). Each box starts just under the deck and stays inside the
 # hull liner (hull_half's inner point), so open sea beside the hull is never cut away.
-def sea_mask(name, s0, s1, top=1.9):
+def sea_mask(name, s0, s1):
     ss = [s0 + (s1 - s0) * i / 12 for i in range(13)]
+    top = min(sheer(s) for s in ss) - 0.12          # tb2 K2: keep the box below the tube top (a pale sheet showed above it)
     z0 = min(deck_z(s) for s in ss) - 0.03
     hx = min(hull_half(s)[-4][0] for s in ss) - 0.04
     wm = empty("WaterMask_" + name, P(0.0, 0.5 * (s0 + s1), 0.5 * (z0 + top)), ROOT)

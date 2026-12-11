@@ -51,6 +51,7 @@ public partial class PlaningCraft : Ship
     protected override bool UsesShipSpray => false;
 
     private bool _started;
+    private Vector3 _lastPos = new(float.NaN, 0f, float.NaN);
     private float _y, _vy, _pitchWave, _prevHeading = float.NaN;
     private readonly System.Collections.Generic.Queue<(float t, float v)> _waterHist = new();
     private readonly System.Collections.Generic.List<Node3D> _steer = new();
@@ -141,6 +142,15 @@ public partial class PlaningCraft : Ship
         {
             // The water only pushes up: support = g - K gap - D vy, never below zero. When the surface drops away
             // faster than the hull can follow (crest passing at speed) the support goes to zero and the hull flies.
+            // Moved in one jump (ShipReview.Isolate, editor placement): the water history belongs to the old spot, and
+            // the step in it read as a surface rising at the 6 m/s cap, which launched a stopped boat ~2.6 m (tb2).
+            Vector3 at = GlobalPosition;
+            if (!float.IsNaN(_lastPos.X) && new Vector2(at.X - _lastPos.X, at.Z - _lastPos.Z).Length() > 5f + Mathf.Abs(Speed) * dt * 3f)
+            {
+                _started = false;
+                _waterHist.Clear();
+            }
+            _lastPos = at;
             if (!_started) { _y = target; _vy = 0f; _started = true; }
             bool wasAir = Airborne;
             float gap = _y - target;
