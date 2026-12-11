@@ -67,7 +67,8 @@ The kit never paints over a texture someone made by hand.
   `assets/ships/<ship>/textures/kit_textures.json`; every ship's `build.sh` installs through `shipkit/install.sh`,
   which skips them, and kit-built ships also use them as the finish input (AO and glTF match them). A file replaced
   without pinning is noticed at the next install (its bytes differ from what the last build installed) and pinned
-  then. The DDG-51 Nano Banana maps (c66bffa) are pinned.
+  then. Every ship with a build folder got a record on 2026-12-11 (hashes of the committed textures), and the Nano
+  Banana maps on main then (DDG-51 c66bffa; LCS 2, LHA, T-AOE, Zumwalt e57f56d: 69 files) are pinned.
 - **Decals**: `assets/textures/ship_decals/<slot>.png` (RGBA), slots in `decals.json` (draft marks, warning signs,
   stencils). `geo.decal(part, slot, centre, normal, w, h)` places a plate 12 mm off the surface only once the file
   exists. Build decal plates in their own Part with `build(recalc=False)`. Hull numbers and names stay runtime
