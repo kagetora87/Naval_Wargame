@@ -185,9 +185,12 @@ public partial class PlaningCraft : Ship
         float pitch = Mathf.DegToRad(trim) + _pitchWave + Mathf.DegToRad(DamageTrimDeg);
         TrimDeg = Mathf.RadToDeg(pitch);
         float roll = Mathf.DegToRad(BankDeg);
-        // trim about the wetted aft part (TrimPivot forward of the transom), not the middle of the hull
+        // Speed trim pivots about the wetted aft part (TrimPivot forward of the transom). The wave-slope and air pitch
+        // turn about the middle, where the water height is taken: pivoting them aft too lifted a stopped boat ~1 m
+        // clear on a wave's back and buried it ~1.3 m on the face (test boat tb5, 8 m hull in a +-3.5 m sea).
         float zPivot = Length * 0.5f - s.TrimPivot;
-        _visual.Position = new Vector3(0f, _y - DamageSettle + zPivot * Mathf.Sin(pitch), 0f);
+        float speedTrim = Mathf.DegToRad(trim + DamageTrimDeg);
+        _visual.Position = new Vector3(0f, _y - DamageSettle + zPivot * Mathf.Sin(speedTrim), 0f);
         _visual.Rotation = new Vector3(pitch, 0f, roll);
     }
 }
