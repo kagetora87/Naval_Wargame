@@ -259,7 +259,7 @@ fa.build(parent=ROOT)
 
 # ------------------------------------------------------------------ gallery house (spec 2A) under the 01 deck
 gh = Part("Gallery_House")
-gh.box((0, (-37.0 + Y_RAISED - 0.6) / 2, (Z_MAIN + Z_01 - 0.25) / 2), (11.2, Y_RAISED - 0.6 + 37.0, Z_01 - 0.25 - Z_MAIN + 0.02),
+gh.box((0, (-36.95 + Y_RAISED - 0.6) / 2, (Z_MAIN + Z_01 - 0.25) / 2), (11.2, Y_RAISED - 0.6 + 36.95, Z_01 - 0.25 - Z_MAIN + 0.02),
        "M_GalleryWall")
 gh.build(parent=ROOT)
 # mooring deck under the helideck: pillars down the centre line of the beam ends are the wall itself; add two rows of

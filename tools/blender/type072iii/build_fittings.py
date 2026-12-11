@@ -213,7 +213,7 @@ def _interp(pts, z):
 
 
 for s in (-1, 1):
-    cx, cy, ck = s * 6.0, -30.0, 9.0
+    cx, cy, ck = s * 6.0, -31.0, 9.0                            # premerge: clear of the 02 house corner
     zs = ck + 0.55                                              # boot line: red below, grey above
     lo, hi = [], []
     for k in range(13):
@@ -237,7 +237,7 @@ for s in (-1, 1):
         bt.box((cx + sx * 0.96, cy - 3.4, gz + 0.95), (0.04, 0.8, 0.4), "M_Glass")
     bt.box((cx, cy - 4.9, gz + 0.12), (1.6, 0.9, 0.24), "M_FitDark", bevel=0.06)
     # gravity davit arms: curved tube rising outboard of the boat, pivoting at the 01 deck edge
-    for y in (-33.6, -26.4):
+    for y in (-34.6, -27.4):
         arc = []
         for k in range(10):
             a = math.pi * 0.55 * k / 9
@@ -250,9 +250,9 @@ for s in (-1, 1):
         bt.box(Vector((cx, y, gz + 0.3)), (0.25, 0.2, 0.3), "M_Yellow", bevel=0.05)                       # hook
 bt.build(parent=ROOT)
 for nm, s in (("P", -1), ("S", 1)):
-    empty("Davit_" + nm, (s * 6.0, -30.0, 12.0), ROOT)
-    empty("Boat_" + nm, (s * 6.0, -30.0, 9.0), ROOT)
-    empty("Boat_Water_" + nm, (s * 10.5, -30.0, 0.0), ROOT)
+    empty("Davit_" + nm, (s * 6.0, -31.0, 12.0), ROOT)
+    empty("Boat_" + nm, (s * 6.0, -31.0, 9.0), ROOT)
+    empty("Boat_Water_" + nm, (s * 10.5, -31.0, 0.0), ROOT)
 
 # ------------------------------------------------------------------ helideck corners: tubs with drum covers, drum racks
 hd = Part("Helideck_Gear")

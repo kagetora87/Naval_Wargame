@@ -80,7 +80,7 @@ lt.build(parent=IH)
 # dock: catwalks with rail at Z 3.2, timber fender battens, skid battens on the floor, signal lights at the door
 dk = Part("Interior_Dock")
 for s in (-1, 1):
-    dk.box((s * (DOCK_HB - 0.4), (Y_STERN + 0.6 + Y_DOCK) / 2, 3.15), (0.8, Y_DOCK - Y_STERN - 0.8, 0.1), "M_Grating")
+    dk.box((s * (DOCK_HB - 0.42), (Y_STERN + 0.6 + Y_DOCK) / 2, 3.15), (0.8, Y_DOCK - Y_STERN - 0.8, 0.1), "M_Grating")
     dk.box((s * (DOCK_HB - 0.82), (Y_STERN + 0.6 + Y_DOCK) / 2, 3.7), (0.05, Y_DOCK - Y_STERN - 0.8, 0.05), "M_Fit")
     for k in range(10):
         yy = Y_STERN + 1.2 + 2.7 * k

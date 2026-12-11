@@ -118,9 +118,9 @@ for s in (-1, 1):
     rail(rails, [(s * 3.3, -36.7, Z02), (s * 3.3, -24.6, Z02)], h=1.0)               # aft house roof
 
 # ------------------------------------------------------------------ G. aft house (Y -37 .. -24, hb 3.4, Z 8.0 .. 10.6) with portal
-G = crect(-37.0, -24.0, 3.4, c=0.2)
+G = crect(-36.98, -24.0, 3.4, c=0.2)
 gh = Part("Aft_House")
-gh.rings([ring(G, Z_01 - 0.02), ring(G, Z02)], "M_Super")
+gh.rings([ring(G, Z_01 - 0.04), ring(G, Z02 - 0.02)], "M_Super")       # premerge: roof/end 2 cm off House_02 and Deck01
 gh.build(parent=ROOT)
 po = Part("Aft_Portal")                                         # dark recess 3.6 x 2.9, 3 m deep (spec 2G)
 po.box((0, -37.0 + 1.5 - 0.02, Z_01 + 1.45), (3.6, 3.0, 2.9), "M_GalleryWall")
