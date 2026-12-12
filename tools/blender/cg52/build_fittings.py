@@ -62,7 +62,7 @@ mast = Part("Foremast")
 FM = Vector((0, 21.0, Z04))
 # Takeru 2026-12-12 "not resting on any platform": the pole began at Z04 aft of the leaning block, 3 m above the
 # link house roof. It now stands on that roof (Z03) with a foot plate.
-mast.cyl(Vector((0, 21.0, Z03 - 0.02)), FM + Vector((0, 0, 17.7)), 0.46, "M_Fit", r1=0.2, seg=14)  # pole Z03 -> 34.7
+mast.cyl(Vector((0, 21.0, Z03 + 0.03)), FM + Vector((0, 0, 17.7)), 0.46, "M_Fit", r1=0.2, seg=14)  # pole Z03 -> 34.7
 mast.cyl(Vector((0, 21.0, Z03 - 0.02)), Vector((0, 21.0, Z03 + 0.08)), 0.62, "M_Fit", seg=14)   # foot plate
 for s in (-1, 1):
     mast.cyl(Vector((s * 2.2, 17.6, Z03)), FM + Vector((s * 0.25, -0.2, 9.5)), 0.2, "M_Fit", seg=10)   # raked legs
@@ -348,7 +348,7 @@ def trunk(xw, s, y, z0, h=2.0):
 
 
 for s in (-1, 1):
-    for y in (25.4, 27.8):                                                    # forward block, lower storey (33.0 ran into the deck-edge rail)
+    for y in (26.4, 27.8):                                                    # forward block, lower storey (33.0 ran into the deck-edge rail, 25.4 into the door)
         locker(7.5, s, y, Z_MAIN)
     pipe(7.5, s, 22.6, Z_MAIN, Z02 - 0.3); pipe(7.5, s, 29.6, Z_MAIN + 1.2, Z02 - 0.3)
     for y in (-14.4, -8.0, 4.0, 18.6):                                        # link house, main deck level
@@ -440,12 +440,12 @@ for s in (-1, 1):
 rail(rails, [(-7.65, -31.9, Z03), (7.65, -31.9, Z03)], spacing=1.8)
 # break edge: round the whole raised deck aft of the sweep (Takeru 2026-12-12 "missing liferails": only the 9 m centre
 # face had one; the cut-back corners and sides down to the sweep were open), plus a stern rail across the transom
-yb0, yb1 = Y_BREAK, Y_SWEEP0 + 0.3
+yb0, yb1 = Y_BREAK, Y_SWEEP0 + 0.22                                                  # stops short of the side rail's first post
 bp = [(-(hb_de(yb1) - 0.15), yb1), (-(hb_de(yb0 + 2.6) - 0.2), yb0 + 2.5), (-4.35, yb0 + 0.12), (-3.5, yb0 + 0.12)]
 bs = [(-2.5, yb0 + 0.12), (4.35, yb0 + 0.12), (hb_de(yb0 + 2.6) - 0.2, yb0 + 2.5), (hb_de(yb1) - 0.15, yb1)]
 for pts in (bp, bs):                                                                          # open at the fantail stair (x -3)
     rail(rails, [(x, y, Z_MAIN + 0.03) for x, y in pts], spacing=1.8)
-rail(rails, [(-(hb_de(-86.0) - 0.15), -86.0, Z_FANT), (hb_de(-86.0) - 0.15, -86.0, Z_FANT)], spacing=1.8)   # stern
+rail(rails, [(-(hb_de(-86.1) - 0.2), -86.1, Z_FANT), (hb_de(-86.1) - 0.2, -86.1, Z_FANT)], spacing=1.8)   # stern
 fine(rails.build(parent=ROOT))
 
 
