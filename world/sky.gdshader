@@ -93,11 +93,17 @@ void sky() {
 	// Shift sky palette from crisp Pacific blue to brooding maritime storm slate
 	vec3 zen = mix(zenith_color, vec3(0.15, 0.20, 0.26), storminess);
 	vec3 hor = mix(horizon_color, vec3(0.35, 0.41, 0.48), storminess);
-	vec3 gnd = mix(ground_color, vec3(0.18, 0.22, 0.27), storminess);
+	// Deep Pacific navy-blue ocean bounce below the horizon so overhanging hulls reflect rich sea blue
+	vec3 sea_deep = mix(vec3(0.05, 0.13, 0.25), vec3(0.07, 0.10, 0.14), storminess);
 
 	vec3 col = mix(hor, zen, pow(clamp(y, 0.0, 1.0), 0.45));
 	if (y < 0.0) {
-		col = mix(hor * 0.95, gnd, clamp(-y * 3.0, 0.0, 1.0));
+		col = mix(hor * 0.88, sea_deep, pow(clamp(-y * 2.6, 0.0, 1.0), 0.65));
+		// Sunlit ocean-glint bounce band reflected onto flared hulls & bridge overhangs
+		vec2 d_xz = normalize(d.xz + vec2(1e-5));
+		vec2 s_xz = normalize(LIGHT0_DIRECTION.xz + vec2(1e-5));
+		float sea_glint = pow(max(dot(d_xz, s_xz), 0.0), 10.0) * smoothstep(-0.60, -0.02, y) * (1.0 - storminess * 0.85);
+		col += LIGHT0_COLOR * (0.45 * sea_glint);
 	}
 	float sd = dot(d, LIGHT0_DIRECTION);
 	vec3 sun = LIGHT0_COLOR * LIGHT0_ENERGY;

@@ -579,6 +579,126 @@ public partial class ModelRig : Node
 
     private static readonly HashSet<Material> Fixed = new();
 
+    private static readonly string[] MatteSurfaceTags =
+    {
+        "deck", "nonskid", "non_skid", "rubber", "exhaust", "interior", "net",
+        "glass", "window", "water", "wake", "scorch", "soot", "black", "rope",
+        "canvas", "tarp", "wood", "asphalt", "concrete", "grate", "metal", "bronze", "brass", "chrome"
+    };
+
+    private static bool IsPaintedMarineSurface(StandardMaterial3D m, out bool isHull)
+    {
+        isHull = false;
+        if (m.Transparency != BaseMaterial3D.TransparencyEnum.Disabled) return false;
+        // Note: glTF ORM materials set Metallic=1.0 and Roughness=1.0 as texture multipliers,
+        // so only check scalar thresholds when no ORM texture is bound.
+        if (m.MetallicTexture == null && m.Metallic > 0.5f) return false;
+        if (m.RoughnessTexture == null && m.Roughness < 0.25f) return false;
+        string name = (m.ResourceName ?? "").ToLowerInvariant();
+        string alb = (m.AlbedoTexture?.ResourcePath ?? m.AlbedoTexture?.ResourceName ?? "").ToLowerInvariant();
+        bool isSubHull = name.Contains("anechoic") || name.Contains("sail")
+            || alb.Contains("ssn") || alb.Contains("sub_hull");
+        if (isSubHull)
+        {
+            isHull = true;
+            return true;
+        }
+        foreach (string tag in MatteSurfaceTags)
+            if (name.Contains(tag) || alb.Contains(tag))
+                return false;
+        isHull = name.Contains("hull") || name.Contains("boot") || name.Contains("antifoul")
+            || alb.Contains("hull") || alb.Contains("antifoul");
+        return true;
+    }
+
+    /// <summary>
+    /// Applies crisp satin-gloss tactical clearcoat and canopy reflections to aircraft &amp; helicopter glTFs
+    /// (without ship hull oil-canning or waterline wetness), plus anisotropic filtering and UV2 baked AO.
+    /// </summary>
+    public static void SetupAircraftMaterials(Node root)
+    {
+        if (root == null) return;
+        foreach (Node3D n in FindAll(root, x => x is MeshInstance3D))
+        {
+            var mi = (MeshInstance3D)n;
+            if (mi.Mesh == null) continue;
+            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+            {
+                if (mi.Mesh.SurfaceGetMaterial(s) is not StandardMaterial3D m || !Fixed.Add(m)) continue;
+                if (m.AOEnabled)
+                {
+                    m.AOOnUV2 = true;
+                    m.AOLightAffect = 0.55f;
+                }
+                m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
+                string name = (m.ResourceName ?? "").ToLowerInvariant();
+                if (name.Contains("glass") || name.Contains("canopy") || name.Contains("window") || name.Contains("windshield"))
+                {
+                    m.ClearcoatEnabled = true;
+                    m.Clearcoat = 1.0f;
+                    m.ClearcoatRoughness = 0.04f;
+                    m.MetallicSpecular = 0.85f;
+                    continue;
+                }
+                if (m.Transparency != BaseMaterial3D.TransparencyEnum.Disabled) continue;
+                if (m.MetallicTexture == null && m.Metallic > 0.5f) continue;
+                if (name.Contains("tire") || name.Contains("tyre") || name.Contains("rubber")
+                    || name.Contains("exhaust") || name.Contains("nozzle") || name.Contains("interior")
+                    || name.Contains("cockpit") || name.Contains("blade"))
+                    continue;
+                m.ClearcoatEnabled = true;
+                m.Clearcoat = 0.42f;
+                m.ClearcoatRoughness = 0.20f;
+                m.MetallicSpecular = 0.62f;
+            }
+        }
+    }
+
+    private static Shader _hullShader;
+    private static readonly Dictionary<StandardMaterial3D, ShaderMaterial> HullUpgraded = new();
+
+    private static ShaderMaterial BuildHullMaterial(StandardMaterial3D m, bool isHull)
+    {
+        if (HullUpgraded.TryGetValue(m, out var cached)) return cached;
+        _hullShader ??= GD.Load<Shader>("res://ships/ship_hull.gdshader");
+        var sm = new ShaderMaterial { Shader = _hullShader, ResourceName = m.ResourceName };
+        sm.SetShaderParameter("albedo_color", m.AlbedoColor);
+        if (m.AlbedoTexture != null)
+        {
+            sm.SetShaderParameter("albedo_tex", m.AlbedoTexture);
+            sm.SetShaderParameter("has_albedo_tex", true);
+        }
+        if (m.NormalEnabled && m.NormalTexture != null)
+        {
+            sm.SetShaderParameter("normal_tex", m.NormalTexture);
+            sm.SetShaderParameter("has_normal_tex", true);
+            sm.SetShaderParameter("normal_scale", m.NormalScale);
+        }
+        if (m.RoughnessTexture != null)
+        {
+            sm.SetShaderParameter("orm_tex", m.RoughnessTexture);
+            sm.SetShaderParameter("has_orm_tex", true);
+        }
+        sm.SetShaderParameter("base_roughness", m.Roughness);
+        sm.SetShaderParameter("base_metallic", m.Metallic);
+        if (m.AOEnabled && m.AOTexture != null)
+        {
+            sm.SetShaderParameter("ao_tex", m.AOTexture);
+            sm.SetShaderParameter("has_ao_tex", true);
+            sm.SetShaderParameter("ao_light_affect", 0.55f);
+        }
+        if (m.DetailEnabled && m.DetailAlbedo != null)
+        {
+            sm.SetShaderParameter("grime_tex", m.DetailAlbedo);
+            sm.SetShaderParameter("has_grime_tex", true);
+        }
+        sm.SetShaderParameter("uv1_scale", new Vector2(m.Uv1Scale.X, m.Uv1Scale.Y));
+        sm.SetShaderParameter("uv1_offset", new Vector2(m.Uv1Offset.X, m.Uv1Offset.Y));
+        sm.SetShaderParameter("is_hull", isHull ? 1f : 0f);
+        HullUpgraded[m] = sm;
+        return sm;
+    }
+
     private static void SetupMaterials(Node root)
     {
         foreach (Node3D n in FindAll(root, x => x is MeshInstance3D))
@@ -586,20 +706,30 @@ public partial class ModelRig : Node
             var mi = (MeshInstance3D)n;
             for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
             {
-                if (mi.Mesh.SurfaceGetMaterial(s) is not StandardMaterial3D m || !Fixed.Add(m)) continue;
-                if (m.AOEnabled)
+                if (mi.Mesh.SurfaceGetMaterial(s) is not StandardMaterial3D m) continue;
+                bool firstTime = Fixed.Add(m);
+                if (firstTime)
                 {
-                    m.AOOnUV2 = true;               // the AO atlas is baked on UV2
-                    m.AOLightAffect = 0.45f;
-                    ApplyGrime(m);
+                    if (m.AOEnabled)
+                    {
+                        m.AOOnUV2 = true;               // the AO atlas is baked on UV2
+                        m.AOLightAffect = 0.55f;
+                        ApplyGrime(m);
+                    }
+                    if (m.ResourceName.Contains("Net") || m.AlbedoTexture?.ResourceName?.Contains("net") == true)
+                    {
+                        m.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
+                        m.AlphaScissorThreshold = 0.4f;
+                        m.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+                    }
+                    m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
                 }
-                if (m.ResourceName.Contains("Net") || m.AlbedoTexture?.ResourceName?.Contains("net") == true)
+                if (IsPaintedMarineSurface(m, out bool isHull))
                 {
-                    m.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
-                    m.AlphaScissorThreshold = 0.4f;
-                    m.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+                    // Upgrade painted hull & superstructure surfaces to ship_hull.gdshader
+                    // (vertical rib oil-canning, wet waterline gloss band, marine clearcoat, UV2 grime).
+                    mi.SetSurfaceOverrideMaterial(s, BuildHullMaterial(m, isHull));
                 }
-                m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
             }
         }
     }

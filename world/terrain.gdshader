@@ -437,11 +437,19 @@ void fragment() {
 		col = mix(col, vec3(1.0, 0.85, 0.28), major_line * 0.85);
 	}
 
+	// Wet tidal shoreline gloss band (0..2.6 m above sea level): dampens beach sand & basalt and catches surf reflections
+	float shore_noise = (b1 - 0.5) * 0.9;
+	float shore_wet = (1.0 - smoothstep(0.15, 2.5 + shore_noise, h)) * (1.0 - smoothstep(-0.3, 0.05, -h));
+	col *= mix(1.0, 0.74, shore_wet);
+	rough = mix(rough, 0.09, shore_wet);
+
 	ALBEDO = col;
 	if (debug_view == 5) { ALBEDO = vec3(0.0); EMISSION = col * 0.9; }
 	ROUGHNESS = clamp(rough, 0.05, 1.0);
 	AO = mix(1.0, p.g, 0.8);
 	AO_LIGHT_AFFECT = 0.25;
-	SPECULAR = 0.4;
+	SPECULAR = mix(0.4, 0.82, shore_wet);
+	CLEARCOAT = shore_wet * 0.85;
+	CLEARCOAT_ROUGHNESS = 0.05;
 	NORMAL = normalize((VIEW_MATRIX * vec4(Nw, 0.0)).xyz);
 }

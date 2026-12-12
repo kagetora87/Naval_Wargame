@@ -388,6 +388,7 @@ public partial class Helicopter : Node3D
         {
             _model = ps.Instantiate<Node3D>();
             AddChild(_model);
+            NavalWargame.Ships.ModelRig.SetupAircraftMaterials(_model);
             _mainRotor = _model.FindChild("MainRotor", true, false) as Node3D;
             _tailFold = _model.FindChild("TailFold", true, false) as Node3D;
             _tailRotor = _model.FindChild("TailRotor", true, false) as Node3D;

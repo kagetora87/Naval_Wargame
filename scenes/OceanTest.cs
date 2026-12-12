@@ -494,17 +494,25 @@ public partial class OceanTest : Node3D
         _skyMat = skyMat;
         var env = new Environment
         {
-            Sky = new Sky { SkyMaterial = skyMat, RadianceSize = Sky.RadianceSizeEnum.Size256 },
+            Sky = new Sky { SkyMaterial = skyMat, RadianceSize = Sky.RadianceSizeEnum.Size512 },
             BackgroundMode = Environment.BGMode.Sky,
             AmbientLightSource = Environment.AmbientSource.Sky,
-            AmbientLightEnergy = 0.9f,
+            AmbientLightEnergy = 0.52f,
             ReflectedLightSource = Environment.ReflectionSource.Sky,
             TonemapMode = Environment.ToneMapper.Agx,
-            TonemapExposure = 1f,
+            TonemapExposure = 0.92f,
+            SsaoEnabled = true,
+            SsaoRadius = 2.2f,
+            SsaoIntensity = 1.35f,
+            SsaoPower = 1.6f,
+            SsaoDetail = 0.5f,
+            SsaoHorizon = 0.08f,
+            SsaoSharpness = 0.98f,
+            SsaoLightAffect = 0.20f,
             GlowEnabled = true,
             GlowIntensity = 0.35f,
             GlowBloom = 0.04f,
-            GlowHdrThreshold = 1.2f,
+            GlowHdrThreshold = 1.35f,
             FogEnabled = true,
             FogMode = Environment.FogModeEnum.Exponential,
             FogLightColor = new Color(0.62f, 0.74f, 0.86f),
@@ -519,10 +527,17 @@ public partial class OceanTest : Node3D
 
         _sun = new DirectionalLight3D
         {
-            LightColor = new Color(1f, 0.95f, 0.86f),
-            LightEnergy = 1.25f,
+            LightColor = new Color(1f, 0.95f, 0.87f),
+            LightEnergy = 2.15f,
             ShadowEnabled = true,
-            DirectionalShadowMaxDistance = 4000f,
+            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
+            DirectionalShadowMaxDistance = 2400f,
+            DirectionalShadowSplit1 = 0.06f,
+            DirectionalShadowSplit2 = 0.18f,
+            DirectionalShadowSplit3 = 0.45f,
+            DirectionalShadowBlendSplits = true,
+            ShadowBias = 0.06f,
+            ShadowNormalBias = 1.2f,
             RotationDegrees = new Vector3(-38f, -75f, 0f),
         };
         AddChild(_sun);
@@ -541,9 +556,9 @@ public partial class OceanTest : Node3D
         _skyMat.SetShaderParameter("cloud_cover", Mathf.Lerp(0.50f, 0.92f, storm));
         _skyMat.SetShaderParameter("cumulonimbus_amount", Mathf.Lerp(0.65f, 1.0f, storm));
 
-        _sun.LightEnergy = Mathf.Lerp(1.25f, 0.55f, storm);
-        _sun.LightColor = new Color(1f, 0.95f, 0.86f).Lerp(new Color(0.76f, 0.82f, 0.88f), storm);
-        _worldEnv.AmbientLightEnergy = Mathf.Lerp(0.90f, 0.68f, storm);
+        _sun.LightEnergy = Mathf.Lerp(2.15f, 0.65f, storm);
+        _sun.LightColor = new Color(1f, 0.95f, 0.87f).Lerp(new Color(0.76f, 0.82f, 0.88f), storm);
+        _worldEnv.AmbientLightEnergy = Mathf.Lerp(0.52f, 0.58f, storm);
         _worldEnv.FogLightColor = new Color(0.62f, 0.74f, 0.86f).Lerp(new Color(0.35f, 0.41f, 0.48f), storm);
         _worldEnv.FogDensity = Mathf.Lerp(0.000028f, 0.000095f, storm);
     }

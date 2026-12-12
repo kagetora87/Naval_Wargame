@@ -249,6 +249,7 @@ public partial class Aircraft : Node3D
         {
             Model = ps.Instantiate<Node3D>();
             AddChild(Model);
+            NavalWargame.Ships.ModelRig.SetupAircraftMaterials(Model);
             float farAt = DefaultFarModelDistance;
             foreach (Node n in Model.FindChildren("*", "MeshInstance3D", true, false))
             {
