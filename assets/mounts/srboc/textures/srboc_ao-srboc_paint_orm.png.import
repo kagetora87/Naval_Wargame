@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dr0e7ywbuuic1"
-path="res://.godot/imported/srboc_ao-srboc_paint_orm.png-731021933e4942b5bea9ef781836a7bb.ctex"
+path.bptc="res://.godot/imported/srboc_ao-srboc_paint_orm.png-731021933e4942b5bea9ef781836a7bb.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/mounts/srboc/textures/srboc_ao-srboc_paint_orm.png"
-dest_files=["res://.godot/imported/srboc_ao-srboc_paint_orm.png-731021933e4942b5bea9ef781836a7bb.ctex"]
+dest_files=["res://.godot/imported/srboc_ao-srboc_paint_orm.png-731021933e4942b5bea9ef781836a7bb.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

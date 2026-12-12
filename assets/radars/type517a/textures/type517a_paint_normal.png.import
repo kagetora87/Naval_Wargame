@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxfhrp1ne3sir"
-path="res://.godot/imported/type517a_paint_normal.png-2e736c0804b30a108ddbae841e314b47.ctex"
+path.bptc="res://.godot/imported/type517a_paint_normal.png-2e736c0804b30a108ddbae841e314b47.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/radars/type517a/textures/type517a_paint_normal.png"
-dest_files=["res://.godot/imported/type517a_paint_normal.png-2e736c0804b30a108ddbae841e314b47.ctex"]
+dest_files=["res://.godot/imported/type517a_paint_normal.png-2e736c0804b30a108ddbae841e314b47.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

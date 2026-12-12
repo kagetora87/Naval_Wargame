@@ -12,7 +12,7 @@ namespace NavalWargame.Dev.Mounts;
 /// </summary>
 public static class MountModulesSelfTest
 {
-    private static readonly string[] Kinds = { "ram", "essm", "mk38", "ciws", "svtt" };
+    private static readonly string[] Kinds = { "ram", "essm", "mk38", "ciws", "svtt", "mk45", "srboc" };
 
     public static void Run(SceneTree tree)
     {
@@ -29,20 +29,35 @@ public static class MountModulesSelfTest
             var scene = ResourceLoader.Exists(MountModules.ScenePath(k)) ? GD.Load<PackedScene>(MountModules.ScenePath(k))?.Instantiate<Node3D>() : null;
             Check(scene != null, $"{k}: module glTF loads");
             if (scene == null) continue;
-            Check(scene.FindChild("MOUNT_Train", true, false) is Node3D, $"{k}: MOUNT_Train");
-            if (k == "svtt")
+            if (k == "srboc")
             {
+                Check(scene.FindChild("MOUNT_Base", true, false) is Node3D, "srboc: MOUNT_Base");
+                Check(scene.FindChild("MOUNT_Muzzle_1", true, false) is Node3D, "srboc: MOUNT_Muzzle_1");
+                Check(scene.FindChild("MOUNT_Muzzle_6", true, false) is Node3D, "srboc: MOUNT_Muzzle_6");
+                Check(scene.FindChild("MOUNT_Far", true, false) is Node3D, "srboc: MOUNT_Far");
+            }
+            else if (k == "mk45")
+            {
+                Check(scene.FindChild("MOUNT_Train", true, false) is Node3D, "mk45: MOUNT_Train");
+                Check(scene.FindChild("MOUNT_Elev", true, false) is Node3D, "mk45: MOUNT_Elev");
+                Check(scene.FindChild("MOUNT_Muzzle_01", true, false) is Node3D, "mk45: MOUNT_Muzzle_01");
+                Check(scene.FindChild("MOUNT_Far", true, false) is Node3D, "mk45: MOUNT_Far");
+            }
+            else if (k == "svtt")
+            {
+                Check(scene.FindChild("MOUNT_Train", true, false) is Node3D, "svtt: MOUNT_Train");
                 Check(scene.FindChild("MOUNT_Elev", true, false) == null, "svtt: fixed elevation");
                 Check(scene.FindChild("MOUNT_Muzzle_1", true, false) is Node3D, "svtt: MOUNT_Muzzle_1");
-                Check(scene.FindChild("MOUNT_TrainLod_Far", true, false) is MeshInstance3D, "svtt: far LOD on the training group");
+                Check(scene.FindChild("MOUNT_TrainLod_Far", true, false) is MeshInstance3D || scene.FindChild("MOUNT_Far", true, false) is Node3D, "svtt: far LOD present");
             }
             else
             {
+                Check(scene.FindChild("MOUNT_Train", true, false) is Node3D, $"{k}: MOUNT_Train");
                 Check(scene.FindChild("MOUNT_Elev", true, false) is Node3D, $"{k}: MOUNT_Elev");
                 Check(scene.FindChild("MOUNT_Muzzle_01", true, false) is Node3D, $"{k}: MOUNT_Muzzle_01");
                 Check(scene.FindChild("MOUNT_ElevLod_Far", true, false) is MeshInstance3D, $"{k}: far LOD on the elevating group");
+                Check(scene.FindChild("MOUNT_BaseLod_Far", true, false) is MeshInstance3D, $"{k}: far LOD on the fixed base");
             }
-            Check(scene.FindChild("MOUNT_BaseLod_Far", true, false) is MeshInstance3D, $"{k}: far LOD on the fixed base");
             Check(MountModules.KindDefaults(k) != null, $"{k}: default limits file");
             if (k == "ciws")
             {

@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8awfj1wmaqdy"
-path="res://.godot/imported/type360_paint_albedo.png-a80ea0c9bd5bc24cb9956f861bbf2d3a.ctex"
+path.bptc="res://.godot/imported/type360_paint_albedo.png-a80ea0c9bd5bc24cb9956f861bbf2d3a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/radars/type360/textures/type360_paint_albedo.png"
-dest_files=["res://.godot/imported/type360_paint_albedo.png-a80ea0c9bd5bc24cb9956f861bbf2d3a.ctex"]
+dest_files=["res://.godot/imported/type360_paint_albedo.png-a80ea0c9bd5bc24cb9956f861bbf2d3a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

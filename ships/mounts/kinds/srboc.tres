@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MountSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mounts/MountSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Module default · Mk 36 SRBOC 6-tube decoy launcher"
+MountName = ""
+TrainMin = 0.0
+TrainMax = 0.0
+StowYaw = 0.0
+TrainSpeed = 0.0
+ElevMin = 0.0
+ElevMax = 0.0
+ElevSpeed = 0.0

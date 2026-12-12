@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://drfao5ulf1qb1"
-path="res://.godot/imported/porthole_paint_normal.png-afa3ebf4ac37867c3e65b8b4f387e8ca.ctex"
+path.bptc="res://.godot/imported/porthole_paint_normal.png-afa3ebf4ac37867c3e65b8b4f387e8ca.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/props/porthole/textures/porthole_paint_normal.png"
-dest_files=["res://.godot/imported/porthole_paint_normal.png-afa3ebf4ac37867c3e65b8b4f387e8ca.ctex"]
+dest_files=["res://.godot/imported/porthole_paint_normal.png-afa3ebf4ac37867c3e65b8b4f387e8ca.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

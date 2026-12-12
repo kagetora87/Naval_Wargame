@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://didwgjuwulve2"
-path="res://.godot/imported/type366_paint_orm.png-858ac3ac3398a103dbda5784a34f5c50.ctex"
+path.bptc="res://.godot/imported/type366_paint_orm.png-858ac3ac3398a103dbda5784a34f5c50.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/radars/type366/textures/type366_paint_orm.png"
-dest_files=["res://.godot/imported/type366_paint_orm.png-858ac3ac3398a103dbda5784a34f5c50.ctex"]
+dest_files=["res://.godot/imported/type366_paint_orm.png-858ac3ac3398a103dbda5784a34f5c50.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

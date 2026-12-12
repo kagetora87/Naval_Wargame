@@ -534,15 +534,26 @@ public partial class ModelRig : Node
     private Color? ShipPaint()
     {
         if (_shipPaint != null) return _shipPaint;
+        Color? fallback = null;
         foreach (Node3D n in FindAll(Model, x => x is MeshInstance3D))
         {
             var mi = (MeshInstance3D)n;
-            if (IsInSocket(mi)) continue;
+            if (mi.Mesh == null || IsInSocket(mi)) continue;
             for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
-                if (mi.Mesh.SurfaceGetMaterial(s) is StandardMaterial3D m && m.ResourceName == "M_Super")
+            {
+                if (mi.Mesh.SurfaceGetMaterial(s) is not StandardMaterial3D m) continue;
+                if (m.ResourceName == "M_Super")
                     return _shipPaint = MeanAlbedo(m);
+                if (fallback == null)
+                {
+                    string rn = (m.ResourceName ?? "").ToLowerInvariant();
+                    string ap = (m.AlbedoTexture?.ResourcePath ?? "").ToLowerInvariant();
+                    if (rn.EndsWith("paint") || ap.EndsWith("/paint_albedo.png"))
+                        fallback = MeanAlbedo(m);
+                }
+            }
         }
-        return null;
+        return _shipPaint = fallback;
     }
 
     private bool IsInSocket(Node n)
@@ -557,24 +568,47 @@ public partial class ModelRig : Node
         if (!MatchPaint || ShipPaint() is not Color ship) return;
         var meshes = new List<MeshInstance3D>();
         foreach (Node3D n in FindAll(socket, x => x is MeshInstance3D)) meshes.Add((MeshInstance3D)n);
-        // one ratio per module, from its main paint (name ending in "Paint"); applied to every *Paint* material so
-        // darker trims (M_PaintDark, M_PaintEO) keep their tone relative to the main paint
+        // one ratio per module, from its main paint (name ending in "Paint" or "HazeGrey"/"Housing");
+        // applied to every painted material so darker trims (M_PaintDark, M_PaintEO) keep their relative tone
         Color? main = null;
         foreach (var mi in meshes)
+        {
+            if (mi.Mesh == null) continue;
             for (int s = 0; s < mi.Mesh.GetSurfaceCount() && main == null; s++)
-                if (mi.Mesh.SurfaceGetMaterial(s) is StandardMaterial3D m && m.ResourceName.EndsWith("Paint"))
+            {
+                if (mi.Mesh.SurfaceGetMaterial(s) is not StandardMaterial3D m) continue;
+                string rn = m.ResourceName ?? "";
+                if (rn.EndsWith("Paint") || rn.EndsWith("HazeGrey") || rn.EndsWith("Housing"))
                     main = MeanAlbedo(m);
+            }
+        }
         if (main is not Color mod) return;
-        static float K(float a, float b) => Mathf.Clamp(a / Mathf.Max(b, 0.02f), 0.35f, 1.3f);
+        static float K(float a, float b) => Mathf.Clamp(a / Mathf.Max(b, 0.02f), 0.35f, 1.45f);
         var ratio = new Color(K(ship.R, mod.R), K(ship.G, mod.G), K(ship.B, mod.B));
         foreach (var mi in meshes)
+        {
+            if (mi.Mesh == null) continue;
             for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
             {
-                if (mi.Mesh.SurfaceGetMaterial(s) is not StandardMaterial3D m || !m.ResourceName.Contains("Paint")) continue;
-                var copy = (StandardMaterial3D)m.Duplicate();
-                copy.AlbedoColor = new Color(m.AlbedoColor.R * ratio.R, m.AlbedoColor.G * ratio.G, m.AlbedoColor.B * ratio.B, m.AlbedoColor.A);
-                mi.SetSurfaceOverrideMaterial(s, copy);
+                if (mi.Mesh.SurfaceGetMaterial(s) is not StandardMaterial3D m) continue;
+                string rn = m.ResourceName ?? "";
+                if (!rn.Contains("Paint") && !rn.Contains("HazeGrey") && !rn.Contains("Housing")) continue;
+                var tinted = new Color(m.AlbedoColor.R * ratio.R, m.AlbedoColor.G * ratio.G, m.AlbedoColor.B * ratio.B, m.AlbedoColor.A);
+                // Preserve ship_hull.gdshader if SetupMaterials already upgraded this surface
+                if (mi.GetSurfaceOverrideMaterial(s) is ShaderMaterial sm)
+                {
+                    var smCopy = (ShaderMaterial)sm.Duplicate();
+                    smCopy.SetShaderParameter("albedo_color", tinted);
+                    mi.SetSurfaceOverrideMaterial(s, smCopy);
+                }
+                else
+                {
+                    var copy = (StandardMaterial3D)m.Duplicate();
+                    copy.AlbedoColor = tinted;
+                    mi.SetSurfaceOverrideMaterial(s, copy);
+                }
             }
+        }
     }
 
     private static readonly HashSet<Material> Fixed = new();

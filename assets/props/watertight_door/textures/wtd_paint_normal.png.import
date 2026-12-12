@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7k3k2m71bpqo"
-path="res://.godot/imported/wtd_paint_normal.png-f4716e6236059bad2efc3011a0e24509.ctex"
+path.bptc="res://.godot/imported/wtd_paint_normal.png-f4716e6236059bad2efc3011a0e24509.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/props/watertight_door/textures/wtd_paint_normal.png"
-dest_files=["res://.godot/imported/wtd_paint_normal.png-f4716e6236059bad2efc3011a0e24509.ctex"]
+dest_files=["res://.godot/imported/wtd_paint_normal.png-f4716e6236059bad2efc3011a0e24509.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
