@@ -421,3 +421,10 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-11 | Build the Type 072-III landing ship | Premerge check (PASS), time log, report page | 12 |
 | 2026-12-11 | Cut PC permission prompts for good | Read permission setup, workflows and Claude Code permission/auto-mode docs; list every PC round step; found cause (script rules dropped in auto mode, ask rules on commit/push) | 4 |
 | 2026-12-11 | Cut PC permission prompts for good | Consolidated settings.local.json (allow/ask/deny for Bash + PowerShell), rule-matching check of 35 commands, pc-capture-permissions.md rewrite, brief templates in 4 docs, README line | 5 |
+| 2026-12-11 | Build the Ticonderoga cruiser model | Identify ship, PC copies refs + fetches 20 Navy photos (card), sort/convert refs | 30 |
+| 2026-12-11 | Build the Ticonderoga cruiser model | Fable spec + photo checks, kit scaffold, hull/super/fittings build, textures, markings, registry, review class | 30 |
+| 2026-12-11 | Build the Ticonderoga cruiser model | PC round r1 (bake 12.4 min, review, critic pass 1) | 15 |
+| 2026-12-11 | Build the Ticonderoga cruiser model | Fix critic r1 (10 kept) | 10 |
+| 2026-12-11 | Build the Ticonderoga cruiser model | Takeru in-game report: measure (new CHAIN check), leaning-block chamfer fix, floating parts, domes/towers/funnels | 22 |
+| 2026-12-11 | Build the Ticonderoga cruiser model | PC round r3 (bake 8.3 min, review, critic pass 2) + fix 5 kept findings | 20 |
+| 2026-12-11 | Build the Ticonderoga cruiser model | Workflow write-up, PC round r4 (bake 7.3 min, review, FPS), premerge PASS, time log | 15 |
