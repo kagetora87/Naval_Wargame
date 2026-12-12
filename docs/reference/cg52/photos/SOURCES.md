@@ -29,3 +29,5 @@ Port/starboard rule: bow to the right = port side seen; bow to the left = starbo
 | fantail_gun_harpoon_cg73.jpg | Port Royal (CG-73) | 2016-04-07 | On the fantail: aft Mk 45 gun, empty Harpoon launcher frames, deck fittings, guard rails | https://commons.wikimedia.org/wiki/File:20160406-N-FV739-790_(26282347301).jpg |
 
 Gaps: none of these photos are close-ups of the boat davits, the funnels or the mainmast/SPS-49. Those parts show best in stbd_beam_high_cg59, port_beam_high_cg59 and stern_on_cg61.
+
+Note (2026-12-11): side labels checked against hull numbers. With the bow to the right you see the starboard side. Photo file names port_* actually show STARBOARD and stbd_* show PORT; names kept, see docs/specs/cg52_design_spec.md.

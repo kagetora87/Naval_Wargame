@@ -68,6 +68,15 @@
     { "Id": "plan-937", "ClassId": "type072iii", "Navy": "plan", "Prefix": "", "Name": "Qingcheng Shan", "LocalName": "青城山", "Designation": "LST", "HullNumber": "937" },
     { "Id": "plan-908", "ClassId": "type072iii", "Navy": "plan", "Prefix": "", "Name": "Yandang Shan", "LocalName": "雁荡山", "Designation": "LST", "HullNumber": "908" },
     { "Id": "plan-909", "ClassId": "type072iii", "Navy": "plan", "Prefix": "", "Name": "Jiuhua Shan", "LocalName": "九华山", "Designation": "LST", "HullNumber": "909" },
-    { "Id": "plan-910", "ClassId": "type072iii", "Navy": "plan", "Prefix": "", "Name": "Huanggang Shan", "LocalName": "黄岗山", "Designation": "LST", "HullNumber": "910" }
+    { "Id": "plan-910", "ClassId": "type072iii", "Navy": "plan", "Prefix": "", "Name": "Huanggang Shan", "LocalName": "黄岗山", "Designation": "LST", "HullNumber": "910" },
+    { "Id": "cg-52", "ClassId": "cg52", "Navy": "usn", "Prefix": "USS", "Name": "Bunker Hill", "LocalName": "", "Designation": "CG", "HullNumber": "52" },
+    { "Id": "cg-54", "ClassId": "cg52", "Navy": "usn", "Prefix": "USS", "Name": "Antietam", "LocalName": "", "Designation": "CG", "HullNumber": "54" },
+    { "Id": "cg-55", "ClassId": "cg52", "Navy": "usn", "Prefix": "USS", "Name": "Leyte Gulf", "LocalName": "", "Designation": "CG", "HullNumber": "55" },
+    { "Id": "cg-56", "ClassId": "cg52", "Navy": "usn", "Prefix": "USS", "Name": "San Jacinto", "LocalName": "", "Designation": "CG", "HullNumber": "56" },
+    { "Id": "cg-57", "ClassId": "cg52", "Navy": "usn", "Prefix": "USS", "Name": "Lake Champlain", "LocalName": "", "Designation": "CG", "HullNumber": "57" },
+    { "Id": "cg-59", "ClassId": "cg52", "Navy": "usn", "Prefix": "USS", "Name": "Princeton", "LocalName": "", "Designation": "CG", "HullNumber": "59" },
+    { "Id": "cg-61", "ClassId": "cg52", "Navy": "usn", "Prefix": "USS", "Name": "Monterey", "LocalName": "", "Designation": "CG", "HullNumber": "61" },
+    { "Id": "cg-67", "ClassId": "cg52", "Navy": "usn", "Prefix": "USS", "Name": "Shiloh", "LocalName": "", "Designation": "CG", "HullNumber": "67" },
+    { "Id": "cg-73", "ClassId": "cg52", "Navy": "usn", "Prefix": "USS", "Name": "Port Royal", "LocalName": "", "Designation": "CG", "HullNumber": "73" }
   ]
 }

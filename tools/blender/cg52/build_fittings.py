@@ -1,0 +1,306 @@
+# USS Bunker Hill (CG-52) fittings (spec 5-7): two 61-cell Mk 41 VLS fields, pole foremast and lattice main mast with
+# their sensors (four SPG-62 illuminators rigged Train/Elev, SPQ-9B, nav and surface radars spinning, TACAN, SATCOM
+# domes, SLQ-32), boats and davits, life rafts, forecastle ground tackle, bitts, guard rails, ladders, whips, and the
+# sockets for the weapon modules (Mk 45 and Harpoon empty until those modules exist).
+import math
+import numpy as np
+from mathutils import Vector
+from shipkit.geo import Part, fine, root, socket, empty, spinner, rail
+from shipkit import fittings as F
+from cg52lib import (deck_z, hb_de, top_z, Y_BREAK, Y_SWEEP0, Z_MAIN, Z01, Z02, Z03, Z04, Z_BR, Z_FANT)
+
+ROOT = root()
+
+
+# ================================================================== Mk 41 VLS (spec 6.3)
+def vls(prefix, y0, y1, deck, crane_corner):
+    """8 modules (4 along x 2 across), each two athwartship rows of 4 hatches with an uptake strip between; the crane
+    module (crane_corner = (sx, sy) of the module) has 5 hatches and one long strikedown hatch: 61 cells."""
+    p = Part(prefix + "_Deck")
+    top = deck + 0.5
+    PL = [(-3.9, y0), (3.9, y0), (3.9, y1), (-3.9, y1)]
+    AP = [(-4.4, y0 - 0.5), (4.4, y0 - 0.5), (4.4, y1 + 0.5), (-4.4, y1 + 0.5)]
+    p.rings([[(x, y, deck - 0.15) for x, y in AP], [(x, y, deck + 0.05) for x, y in AP],
+             [(x, y, top) for x, y in PL]], "M_Fit")                                   # plinth with sloped apron
+    p.box((0, (y0 + y1) / 2, top + 0.015), (0.08, y1 - y0 - 0.8, 0.03), "M_Fit")       # centreline seam
+    pitch = 0.78
+    L = (y1 - y0 - 1.0) / 4
+    cells = []
+    for r in range(4):
+        my = y0 + 0.5 + L * (r + 0.5)
+        for sx in (-1, 1):
+            mx = sx * 1.6
+            p.box((mx, my, top + 0.03), (4 * pitch - 0.1, 0.42, 0.06), "M_VLS", bevel=0.02)     # uptake hatch strip
+            crane = (sx, 1 if r == 3 else (-1 if r == 0 else 0)) == crane_corner
+            for oy in (-(pitch / 2 + 0.25), pitch / 2 + 0.25):
+                ks = range(4)
+                if crane and oy * crane_corner[1] > 0:                                        # strikedown crane hatch
+                    xs = [mx + (k - 1.5) * pitch for k in range(4)]
+                    keep = xs[0] if sx > 0 else xs[3]
+                    far = [x for x in xs if x != keep]
+                    p.box((sum(far) / 3, my + oy, top + 0.05), (3 * pitch - 0.08, 0.7, 0.1), "M_VLS", bevel=0.04)
+                    ks = [xs.index(keep)]
+                for k in ks:
+                    x = mx + (k - 1.5) * pitch
+                    yy = my + oy
+                    p.box((x, yy, top + 0.05), (0.68, 0.68, 0.1), "M_VLS", bevel=0.04, taper=(0.96, 0.96))
+                    p.box((x, yy + (-0.37 if oy > 0 else 0.37), top + 0.07), (0.5, 0.05, 0.08), "M_Metal")   # hinge lugs (uptake side)
+                    cells.append((x, yy, top + 0.1))
+    ob = p.build(parent=ROOT)
+    cells.sort(key=lambda c: (-c[1], c[0]))
+    for i, c in enumerate(cells):
+        empty(f"{prefix}_Cell_{i + 1:02d}", c, ob)
+    return ob
+
+
+vls("VLS_Fwd", 36.0, 45.7, top_z(40.0), (-1, 1))
+vls("VLS_Aft", -66.2, -56.5, Z_MAIN + 0.15, (-1, -1))
+
+
+# ================================================================== masts (spec 5.1, 5.2)
+mast = Part("Foremast")
+FM = Vector((0, 21.0, Z04))
+mast.cyl(FM, FM + Vector((0, 0, 17.7)), 0.42, "M_Fit", r1=0.2, seg=14)                       # pole to Z 34.7
+for s in (-1, 1):
+    mast.cyl(Vector((s * 2.2, 17.6, Z03)), FM + Vector((s * 0.25, -0.2, 9.5)), 0.2, "M_Fit", seg=10)   # raked legs
+mast.cyl(FM + Vector((-6.5, 0, 9.0)), FM + Vector((6.5, 0, 9.0)), 0.13, "M_Fit", seg=8)      # yard Z 30
+for s in (-1, 1):
+    mast.cyl(FM + Vector((s * 6.0, 0, 9.0)), FM + Vector((0, 0, 7.2)), 0.06, "M_Fit", seg=6)
+mast.box(FM + Vector((0, 1.2, 9.95)), (2.4, 2.2, 0.15), "M_Grating")                          # platform under the radome
+mast.build(parent=ROOT)
+
+lm = Part("Mainmast")
+MZ0, MZ1 = Z02, 31.5
+legs = [((-2.25, -3.9, MZ0), (-0.8, -3.9, MZ1)), ((2.25, -3.9, MZ0), (0.8, -3.9, MZ1)),
+        ((-2.25, -9.0, MZ0), (-0.8, -5.5, MZ1)), ((2.25, -9.0, MZ0), (0.8, -5.5, MZ1))]
+L = [(Vector(a), Vector(b)) for a, b in legs]
+for a, b in L:
+    lm.cyl(a, b, 0.17, "M_Fit", r1=0.12, seg=8)
+NB = 9
+for k in range(NB + 1):                                                                       # horizontal rings + X bracing
+    t0 = k / NB; t1 = (k + 1) / NB
+    P0 = [a.lerp(b, t0) for a, b in L]
+    order = (0, 1, 3, 2)
+    for i in range(4):
+        lm.cyl(P0[order[i]], P0[order[(i + 1) % 4]], 0.06, "M_Fit", seg=5)
+    if k < NB:
+        P1 = [a.lerp(b, t1) for a, b in L]
+        for i in range(4):
+            j = (i + 1) % 4
+            lm.cyl(P0[order[i]], P1[order[j]], 0.045, "M_Fit", seg=4)
+            lm.cyl(P0[order[j]], P1[order[i]], 0.045, "M_Fit", seg=4)
+lm.box((0, -4.7, MZ1 + 0.1), (2.2, 2.4, 0.2), "M_Grating")
+lm.cyl((-7.5, -4.4, 30.5), (7.5, -4.4, 30.5), 0.14, "M_Fit", seg=8)                          # yard Z 30.5
+for s in (-1, 1):
+    lm.cyl((s * 7.0, -4.4, 30.5), (s * 0.9, -4.4, 28.2), 0.06, "M_Fit", seg=6)
+    for x in np.arange(1.5, 7.6, 1.2):                                                      # dipoles on the yard
+        lm.cyl((s * x, -4.4, 30.5), (s * x, -4.4, 31.4), 0.025, "M_Fit", seg=4)
+TM = Vector((0, -4.6, MZ1))
+lm.cyl(TM + Vector((0, 0, 0.21)), TM + Vector((0, 0, 10.0)), 0.25, "M_Fit", r1=0.12, seg=10, cap0=False)                        # topmast to 41.5
+lm.cyl(TM + Vector((0, 0, 2.1)), TM + Vector((0, 0, 2.2)), 1.2, "M_Grating", seg=16)          # platform Z 33.6
+lm.cyl(TM + Vector((0, 0, 6.5)), TM + Vector((0, 0, 6.6)), 0.7, "M_Grating", seg=12)          # platform Z 38
+lm.build(parent=ROOT)
+fine_rails = Part("Mast_Rails")
+for zc, r in ((33.7, 1.2), (38.1, 0.7)):
+    pts = [(r * math.cos(a), -4.6 + r * math.sin(a), zc) for a in np.linspace(0, 2 * math.pi - 0.3, 12)]
+    rail(fine_rails, pts, h=0.9, spacing=0.9)
+rail(fine_rails, [(-1.2, -3.5, MZ1 + 0.2), (1.2, -3.5, MZ1 + 0.2), (1.2, -5.9, MZ1 + 0.2), (-1.2, -5.9, MZ1 + 0.2), (-1.2, -3.8, MZ1 + 0.2)], h=0.9, spacing=1.0)
+fine(fine_rails.build(parent=ROOT))
+
+
+# ================================================================== sensors (spec 5.3)
+def spg62(name, base, yaw=0.0):
+    bx, by, bz = base
+    e = empty(name, base, ROOT)
+    e.rotation_euler = (0, 0, -math.radians(yaw))
+    t = Part(name + "_Train")
+    t.lathe([(0.65, 0.0), (0.65, 0.2), (0.45, 0.35), (0.4, 1.6), (0.0, 1.6)], base, "M_Fit", seg=16)
+    for s in (-1, 1):
+        t.box((bx + s * 1.25, by, bz + 2.1), (0.14, 0.45, 1.1), "M_Fit", bevel=0.04)          # yoke arms
+    t.box((bx, by, bz + 1.6), (2.65, 0.45, 0.16), "M_Fit")
+    tob = t.build(parent=e, pivot=base)
+    el = Part(name + "_Elev")
+    pz = bz + 2.3
+    R = 1.15
+    prof = [(0.0, 0.0)] + [(R * k / 8, 0.35 * (k / 8) ** 2) for k in range(1, 9)]
+    el.lathe(prof + [(R, 0.43), (0.25, -0.15), (0.0, -0.18)], (bx, by - 0.1, pz), "M_Fit", seg=24, axis='Y')
+    for k in range(4):
+        a = 2 * math.pi * k / 4 + math.pi / 4
+        el.cyl((bx + 1.05 * math.cos(a), by + 0.25, pz + 1.05 * math.sin(a)), (bx, by + 1.15, pz), 0.025, "M_Fit", seg=5)
+    el.box((bx, by + 1.2, pz), (0.2, 0.25, 0.2), "M_Fit", bevel=0.03)
+    el.cyl((bx - 1.18, by - 0.1, pz), (bx + 1.18, by - 0.1, pz), 0.09, "M_Fit", seg=8)
+    el.build(parent=tob, pivot=(bx, by, pz))
+    return e
+
+
+ped = Part("Director_Pedestals")
+for x in (-3.6, 3.6):                                                                         # bridge roof pedestals
+    ped.rings([[(x - 1.1, y, Z_BR + 0.28), (x + 1.1, y, Z_BR + 0.28), (x + 0.9, y, 21.4), (x - 0.9, y, 21.4)] for y in (22.4, 24.6)], "M_Super")
+ped.rings([[(-3.5 + dx * 1.2, -19.3 + dy * 1.2, z) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for z in (Z03 - 0.02, 21.4)], "M_Super")   # aft tower
+ped.rings([[(-3.5 + dx * 1.0, -24.3 + dy * 1.0, z) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for z in (18.1, 19.4)], "M_Super")
+ped.build(parent=ROOT)
+spg62("SPG62_Fwd_P", (-3.6, 23.5, 21.4))
+spg62("SPG62_Fwd_S", (3.6, 23.5, 21.4))
+spg62("SPG62_Aft_1", (-3.5, -19.3, 21.4), yaw=180)
+spg62("SPG62_Aft_2", (-3.5, -24.3, 19.4), yaw=180)
+
+dm = Part("Radomes")
+pdl = Part("Radome_Pedestals")
+
+
+def radome(c, d, h=None, ped_from=None, skirt=0.3):
+    c = Vector(c); r = d / 2
+    dm.dome(c, r, h or r * 1.05, "M_Radome", seg=28, rings=8, skirt=skirt)
+    if ped_from is not None:
+        pdl.cyl((c.x, c.y, ped_from), (c.x, c.y, c.z - skirt - 0.1), r * 0.45, "M_Super", r1=r * 0.38, seg=16, cap1=False)
+        pdl.cyl((c.x, c.y, c.z - skirt - 0.15), (c.x, c.y, c.z - skirt), r * 0.95, "M_Super", seg=24)
+
+
+radome((0, 22.2, 27.2), 2.2, h=2.1, ped_from=None, skirt=1.1)                                   # foremast drum
+for s in (-1, 1):
+    radome((s * 5.0, 17.0, 19.8), 3.0, ped_from=Z03)                                           # SATCOM pair aft of the bridge
+radome((3.5, 0.0, 17.9), 1.4, ped_from=Z03 + 1.0)                                              # small dome by the CIWS
+radome((3.5, -25.5, 18.9), 3.2, ped_from=Z03)                                                  # aft large
+radome((5.0, -30.0, 18.1), 1.8, ped_from=Z03)                                                  # aft small
+radome((0, -4.6, 33.95), 1.2, skirt=0.2)                                                        # main mast dome
+dm.build(parent=ROOT)
+pdl.build(parent=ROOT)
+
+# SPQ-9B on the foremast forward side (spins)
+q = spinner("SPQ9B", (0, 22.0, 29.0))
+sq9 = Part("SPQ9B_Array")
+sq9.box((0, 22.0, 29.05), (1.6, 0.5, 1.9), "M_Fit", bevel=0.08)
+sq9.box((0, 22.27, 29.05), (1.45, 0.05, 1.75), "M_FitDark")
+sq9.cyl((0, 22.0, 28.0), (0, 22.0, 28.1), 0.35, "M_Fit", seg=12)
+sq9.build(parent=q, pivot=(0, 22.0, 29.0))
+F.navradar("NavRadar", (0, 21.0, 34.7), bar_len=2.0, post=0.3)
+F.navradar("SurfRadar", (0, 21.7, 30.9), bar_len=2.4, post=0.2)
+tc = Part("TACAN")
+tc.lathe([(0.0, 0.0), (0.65, 0.0), (0.65, 0.5), (0.3, 0.55), (0.0, 0.55)], (0, -4.6, 41.0), "M_Fit", seg=20)
+for k in range(12):
+    a = 2 * math.pi * k / 12
+    tc.cyl((0.6 * math.cos(a), -4.6 + 0.6 * math.sin(a), 41.05), (0.6 * math.cos(a), -4.6 + 0.6 * math.sin(a), 41.45), 0.04, "M_Black", seg=4)
+fine(tc.build(parent=ROOT))
+ew = Part("SLQ32")
+for s in (-1, 1):
+    ew.box((s * 7.05, 21.0, 17.9), (1.4, 2.2, 2.4), "M_Fit", bevel=0.12)
+    ew.box((s * 7.77, 21.0, 17.9), (0.04, 1.9, 2.0), "M_FitDark")
+    ew.box((s * 6.6, 21.3, 16.6), (2.3, 2.6, 0.2), "M_Super")                                 # sponson under it
+ew.build(parent=ROOT)
+
+
+# ================================================================== weapons sockets (spec 6.1, 6.2)
+pads = Part("Weapon_Pads")
+for y, z in ((53.3, top_z(53.3)), (-72.0, Z_FANT + 0.15)):
+    pads.cyl((0, y, z - 0.25), (0, y, z + 0.25), 2.1, "M_Fit", seg=32)
+for s in (-1, 1):
+    pads.cyl((s * 6.6, -54.5, Z_MAIN), (s * 6.6, -54.5, Z_MAIN + 0.3), 0.8, "M_Fit", seg=20)
+for y in (-83.2, -80.2):
+    pads.box((-4.8, y, Z_FANT + 0.15), (2.6, 3.2, 0.1), "M_Fit")
+pads.build(parent=ROOT)
+socket("Mk45_Fwd", (0, 53.3, top_z(53.3) + 0.25), "mk45", 0, preview=False)
+socket("Mk45_Aft", (0, -72.0, Z_FANT + 0.4), "mk45", 180, preview=False)
+socket("CIWS_S", (5.5, 3.0, Z03 + 1.0), "ciws", 90)
+socket("CIWS_P", (-5.5, 3.0, Z03 + 1.0), "ciws", 270)
+socket("Mk38_S", (6.6, -54.5, Z_MAIN + 0.3), "mk38", 90)
+socket("Mk38_P", (-6.6, -54.5, Z_MAIN + 0.3), "mk38", 270)
+socket("Harpoon_A", (-4.8, -83.2, Z_FANT + 0.2), "harpoon_quad", 90, preview=False)
+socket("Harpoon_B", (-4.8, -80.2, Z_FANT + 0.2), "harpoon_quad", 270, preview=False)
+socket("SVTT_S", (5.25, -42.0, Z_MAIN + 0.15), "svtt", 90)
+socket("SVTT_P", (-5.25, -42.0, Z_MAIN + 0.15), "svtt", 270)
+for s, nm in ((1, "S"), (-1, "P")):
+    for i, y in enumerate((10.0, 12.5)):
+        socket("Mk36_%s%d" % (nm, i + 1), (s * 6.8, y, Z02), "mk36", 90 * s - 30 * s + 60 * i * s, preview=False)
+    socket("Nulka_" + nm, (s * 6.5, 6.0, Z02), "nulka", 90 if s > 0 else 270, preview=False)
+dsp = Part("Decoy_Sponsons")
+for s in (-1, 1):
+    dsp.box((s * 6.9, 9.3, Z02 - 0.15), (1.4, 8.2, 0.3), "M_Super")
+dsp.build(parent=ROOT)
+
+
+# ================================================================== boats, davits, life rafts (spec 2.6)
+bt = Part("Boats")
+dv = Part("Davits")
+for s in (-1, 1):
+    F.rhib(bt, s * 5.8, -11.0, Z01 + 0.9, L=7.0, B=2.6)
+    for yy in (-13.0, -9.0):                                                                  # cradles
+        bt.box((s * 5.8, yy, Z01 + 0.3), (2.0, 0.3, 0.6), "M_Fit")
+    base = Vector((s * 6.9, -6.0, Z01))
+    dv.cyl(base, base + Vector((0, 0, 4.6)), 0.28, "M_Fit", r1=0.22, seg=12)                  # slewing davit post
+    dv.cyl(base + Vector((0, 0, 4.4)), base + Vector((-s * 1.2, -3.8, 5.0)), 0.18, "M_Fit", r1=0.12, seg=10)
+    dv.box(base + Vector((0, 0, 1.2)), (0.6, 0.7, 0.8), "M_Fit", bevel=0.06)                  # winch
+bt.build(parent=ROOT)
+dv.build(parent=ROOT)
+rf = Part("Life_Rafts")
+for s in (-1, 1):
+    for y in np.linspace(2.5, 8.5, 6):
+        F.raft(rf, s * 7.0, y, Z01, along_y=False)
+fine(rf.build(parent=ROOT))
+
+
+# ================================================================== forecastle and ground tackle (spec 7)
+gr = Part("Deck_Gear")
+for s, col in ((-1, "M_Red"), (1, "M_White")):
+    c = Vector((s * 1.6, 67.0, top_z(67.0, s * 1.6)))
+    gr.lathe([(0.75, 0.0), (0.75, 0.15), (0.55, 0.2), (0.55, 0.8), (0.7, 0.85), (0.7, 1.0), (0.0, 1.0)], c, "M_Metal", seg=20)
+    gr.cyl(c + Vector((0, 0, 1.0)), c + Vector((0, 0, 1.06)), 0.68, col, seg=20)
+for y0, y1, x0, x1 in ((67.6, 83.0, -1.6, 0.0), (67.6, 77.0, 1.6, 3.2)):                     # chains in troughs
+    n = int(math.hypot(y1 - y0, x1 - x0) / 0.25)
+    for k in range(n):
+        t = k / n
+        p = Vector((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0))
+        p.z = top_z(p.y, p.x) + 0.08
+        gr.box(p, (0.16, 0.24, 0.05 if k % 2 else 0.16), "M_Chain", yaw=math.degrees(math.atan2(x1 - x0, y1 - y0)))
+for s in (-1, 1):                                                                            # line-reel screens
+    c = Vector((s * 3.6, 63.0, top_z(63.0, s * 3.6)))
+    gr.box(c + Vector((0, 0.95, 0.7)), (2.2, 0.08, 1.4), "M_Fit")
+    for dx in (-1.06, 1.06):
+        gr.box(c + Vector((dx, 0.4, 0.7)), (0.08, 1.0, 1.38), "M_Fit")
+    for dx in (-0.5, 0.5):
+        gr.cyl(c + Vector((dx, 0.3, 0.4)) - Vector((0, 0.35, 0)), c + Vector((dx, 0.3, 0.6)) + Vector((0, 0.35, 0)), 0.45, "M_FitDark", seg=14)
+for y in (72.0, 58.0, 47.0, -45.0, -62.0, -78.0):
+    for s in (-1, 1):
+        x = s * (hb_de(y) - 1.0)
+        F.bollard(gr, (x, y, top_z(y, x)), yaw=0)
+gr.cyl((0, 85.6, deck_z(85.6)), (0, 85.6, deck_z(85.6) + 4.0), 0.06, "M_Fit", r1=0.03, seg=6)   # jackstaff
+gr.cyl((0, -86.2, Z_FANT), (0, -86.8, Z_FANT + 5.5), 0.07, "M_Fit", r1=0.035, seg=6)           # ensign staff
+fine(gr.build(parent=ROOT))
+an = Part("Anchors")
+F.anchor(an, (0.0, 83.4, 5.4), Vector((0, 1, 0)), 40)                                          # stem anchor
+ya = 78.2
+from cg52lib import hull_hb
+F.anchor(an, (hull_hb(ya, 4.3) + 0.05, ya, 4.2), Vector((1, 0, 0)), 15)                      # starboard pocket anchor
+an.build(parent=ROOT)
+
+
+# ================================================================== guard rails (spec 7)
+rails = Part("Deck_Rails")
+for s in (-1, 1):
+    ys = np.linspace(Y_SWEEP0 + 0.3, 64.6, 70)                                                 # main deck edge
+    rail(rails, [(s * (hb_de(y) - 0.15), y, deck_z(y)) for y in ys], spacing=1.8)
+    ys = np.linspace(-86.0, Y_BREAK - 0.4, 12)                                                 # fantail
+    rail(rails, [(s * (hb_de(y) - 0.15), y, Z_FANT) for y in ys], spacing=1.8)
+    rail(rails, [(s * 7.45, -15.5, Z01), (s * 7.45, 21.4, Z01)], spacing=1.8)                  # 01 walkway edge
+    rail(rails, [(s * 6.95, -30.8, Z01), (s * 6.95, -15.5, Z01)], spacing=1.8)
+    rail(rails, [(s * 7.65, -31.6, Z03), (s * 7.65, -22.0, Z03)], spacing=1.8)       # gallery
+    xo = s * 8.25
+    rail(rails, [(s * 2.75, 0.05, Z03 + 1.0), (xo, 0.05, Z03 + 1.0), (xo, 5.95, Z03 + 1.0), (s * 2.75, 5.95, Z03 + 1.0)], spacing=1.4)
+rail(rails, [(-7.65, -31.9, Z03), (7.65, -31.9, Z03)], spacing=1.8)
+rail(rails, [(-4.4, Y_BREAK + 0.1, Z_MAIN + 0.05), (4.4, Y_BREAK + 0.1, Z_MAIN + 0.05)], spacing=1.8)   # break edge
+roof = [(-6.4, 21.6, Z04), (6.4, 21.6, Z04)]
+rail(rails, roof, spacing=1.8)
+fine(rails.build(parent=ROOT))
+
+
+# ================================================================== ladders, whips (spec 7)
+lad = Part("Ladders")
+F.stair(lad, (-3.0, Y_BREAK - 2.8, Z_FANT), (-3.0, Y_BREAK - 0.05, Z_MAIN), width=0.8)       # fantail -> main deck
+for s in (-1, 1):
+    F.stair(lad, (s * 3.4, -55.4, Z_MAIN), (s * 3.4, -52.4, Z01 - 0.02), width=0.8)          # main -> flight deck
+F.ladder(lad, 0.0, -9.75, Z01, Z02, (0, -1, 0))
+fine(lad.build(parent=ROOT))
+wh = Part("Whips")
+for x, y, z, Lw in ((-7.0, 34.5, Z04, 10.0), (7.0, 34.5, Z04, 10.0), (-6.5, -30.5, 18.2, 9.0), (6.5, -16.0, Z03, 9.0),
+                    (-5.8, -85.8, Z_FANT, 8.0), (5.8, -85.8, Z_FANT, 8.0)):
+    F.whip(wh, x, y, z, Lw)
+fine(wh.build(parent=ROOT))

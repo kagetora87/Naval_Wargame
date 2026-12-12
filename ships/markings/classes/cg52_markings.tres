@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="ClassMarkingLayout" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/markings/ClassMarkingLayout.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Hull markings · Ticonderoga CG-52"
+TargetMeshes = PackedStringArray("Hull")
+FadeDistance = 1400.0
+PixelsPerMetre = 90.0
+ProjectionDepth = 0.5
+BowEnabled = true
+BowKind = 0
+BowStation = 72.2
+BowHeight = 6.0
+BowCharHeight = 2.5
+BowMaxWidth = 4.3
+BowScheme = 0
+QuarterEnabled = true
+QuarterKind = 0
+QuarterStation = -84.0
+QuarterHeight = 2.6
+QuarterCharHeight = 0.9
+QuarterMaxWidth = 1.8
+QuarterScheme = 2
+TransomEnabled = true
+TransomKind = 1
+TransomHeight = 1.1
+TransomLateral = 0.0
+TransomCharHeight = 0.4
+TransomMaxWidth = 6.0
+TransomScheme = 3
+DeckEnabled = false
+DeckKind = 0
+DeckStation = -43.0
+DeckLateral = 0.0
+DeckCharHeight = 2.0
+DeckMaxWidth = 4.5
+DeckScheme = 2

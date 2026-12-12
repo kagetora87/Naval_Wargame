@@ -1,0 +1,217 @@
+{
+ "model": "res://assets/ships/cg52/cg52.gltf",
+ "name": "USS Bunker Hill (CG-52)",
+ "length": 172.8,
+ "beam": 16.8,
+ "draft": 6.6,
+ "class": "cg52",
+ "shots": [
+  {
+   "name": "a_ref_stbd_beam",
+   "set": "ref",
+   "bearing": 90,
+   "distance": 230,
+   "pitch": -3,
+   "offset": [
+    0,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/cg52/4a42bfb56c.jpg"
+  },
+  {
+   "name": "b_ref_port_quarter_high",
+   "set": "ref",
+   "bearing": 230,
+   "distance": 190,
+   "pitch": -28,
+   "offset": [
+    -15,
+    6,
+    0
+   ],
+   "ref": "res://docs/reference/cg52/ef3245a1dd.jpg"
+  },
+  {
+   "name": "c_ref_stbd_quarter_high",
+   "set": "ref",
+   "bearing": 140,
+   "distance": 190,
+   "pitch": -30,
+   "offset": [
+    -15,
+    6,
+    0
+   ],
+   "ref": "res://docs/reference/cg52/b2a9bd656b.jpg"
+  },
+  {
+   "name": "d_ref_stern_high",
+   "set": "ref",
+   "bearing": 180,
+   "distance": 190,
+   "pitch": -25,
+   "offset": [
+    -10,
+    6,
+    0
+   ],
+   "ref": "res://docs/reference/cg52/9c3c406a7c.jpg"
+  },
+  {
+   "name": "e_photo_port_quarter_high",
+   "set": "ref",
+   "bearing": 235,
+   "distance": 260,
+   "pitch": -25,
+   "offset": [
+    -5,
+    6,
+    0
+   ],
+   "ref": "res://docs/reference/cg52/photos/stbd_quarter_high_cg59.jpg"
+  },
+  {
+   "name": "f_photo_stbd_beam_high",
+   "set": "ref",
+   "bearing": 95,
+   "distance": 240,
+   "pitch": -14,
+   "offset": [
+    0,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/cg52/photos/port_beam_high_cg59.jpg"
+  },
+  {
+   "name": "g_photo_stern_on",
+   "set": "ref",
+   "bearing": 183,
+   "distance": 170,
+   "pitch": -5,
+   "offset": [
+    -20,
+    12,
+    0
+   ],
+   "ref": "res://docs/reference/cg52/photos/stern_on_cg61.jpg"
+  },
+  {
+   "name": "h_photo_fwd_gun_block",
+   "set": "ref",
+   "bearing": 8,
+   "distance": 48,
+   "pitch": -3,
+   "offset": [
+    40,
+    9,
+    -3
+   ],
+   "ref": "res://docs/reference/cg52/photos/fwd_gun_superstructure_cg55.jpg"
+  },
+  {
+   "name": "i_photo_stbd_beam_level",
+   "set": "ref",
+   "bearing": 90,
+   "distance": 260,
+   "pitch": -1,
+   "offset": [
+    0,
+    8,
+    0
+   ],
+   "ref": "res://docs/reference/cg52/photos/port_beam_anchored_cg56.jpg"
+  },
+  {
+   "name": "j_hangar_open",
+   "set": "detail",
+   "bearing": 180,
+   "distance": 55,
+   "pitch": -12,
+   "offset": [
+    -35,
+    10,
+    0
+   ],
+   "deploy": {
+    "Hangar": 1.0
+   }
+  },
+  {
+   "name": "k_hangar_half",
+   "set": "detail",
+   "bearing": 200,
+   "distance": 45,
+   "pitch": -10,
+   "offset": [
+    -35,
+    10,
+    0
+   ],
+   "deploy": {
+    "Hangar": 0.5
+   }
+  },
+  {
+   "name": "l_bridge_mast",
+   "set": "detail",
+   "bearing": 35,
+   "distance": 55,
+   "pitch": -15,
+   "offset": [
+    22,
+    18,
+    0
+   ]
+  },
+  {
+   "name": "m_mainmast_boats",
+   "set": "detail",
+   "bearing": 80,
+   "distance": 50,
+   "pitch": -12,
+   "offset": [
+    -8,
+    14,
+    0
+   ]
+  },
+  {
+   "name": "n_flight_deck",
+   "set": "detail",
+   "bearing": 180,
+   "distance": 60,
+   "pitch": -40,
+   "offset": [
+    -42,
+    9,
+    0
+   ]
+  },
+  {
+   "name": "o_fantail_fwd_vls",
+   "set": "detail",
+   "bearing": 160,
+   "distance": 50,
+   "pitch": -25,
+   "offset": [
+    -70,
+    5,
+    0
+   ]
+  },
+  {
+   "name": "p_forecastle",
+   "set": "detail",
+   "bearing": 20,
+   "distance": 55,
+   "pitch": -30,
+   "offset": [
+    60,
+    8,
+    0
+   ]
+  }
+ ]
+}

@@ -22,3 +22,5 @@ File names all start ``; only the suffix is shown below.
 | ce849089d7.jpg | 1920x1080 | Textured, near plan view from above (bow upper left): full deck layout, both VLS groups, both guns, helideck, boats, stacks, domes. Best top view. |
 | ddeea03c3f.jpg | 1920x1080 | Untextured clay, view from dead astern and above: same as 9c3c406a7c without textures. |
 | ef3245a1dd.jpg | 1920x1080 | Textured, high 3/4 view from port quarter: hull number 52 and "BUNKER HILL" on stern, aft gun, Harpoons, VLS, helideck, aft deckhouse, masts, bow dome. |
+
+Note (2026-12-11): side labels checked against hull numbers. With the bow to the right you see the starboard side. Photo file names port_* actually show STARBOARD and stbd_* show PORT; names kept, see docs/specs/cg52_design_spec.md.
