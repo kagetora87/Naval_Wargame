@@ -115,7 +115,7 @@ for k in range(NB + 1):                                                         
             lm.cyl(P0[order[i]], P1[order[j]], 0.045, "M_Fit", seg=4)
             lm.cyl(P0[order[j]], P1[order[i]], 0.045, "M_Fit", seg=4)
 lm.box((0, -4.7, MZ1 + 0.1), (2.2, 2.4, 0.2), "M_Grating")
-lm.cyl((-7.5, -3.9, 30.5), (7.5, -3.9, 30.5), 0.14, "M_Fit", seg=8)                          # yard Z 30.5 on the fwd legs (was floating between them)
+lm.box((0, -3.9, 30.5), (15.0, 0.2, 0.2), "M_Fit")                                           # box section (r9: round yard glinted)                            # yard Z 30.5 on the fwd legs (was floating between them)
 for s in (-1, 1):
     lm.cyl((s * 7.0, -3.9, 30.5), (s * 1.0, -3.9, 28.2), 0.06, "M_Fit", seg=6)
     for x in np.arange(1.5, 7.6, 1.2):                                                      # dipoles on the yard
