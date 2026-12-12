@@ -430,3 +430,4 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-11 | Build the Ticonderoga cruiser model | Workflow write-up, PC round r4 (bake 7.3 min, review, FPS), premerge PASS, time log | 15 |
 | 2026-12-12 | Build the Ticonderoga cruiser model | Takeru's 6 report comments: new CLIP check in geom_check, fixed foremast/domes/rafts/rails/stairs/cupola, PC r5 bake + close shots | 35 |
 | 2026-12-12 | Build the Ticonderoga cruiser model | Sponson brackets (PC r6), premerge coplanar fix (PC r7), report update | 20 |
+| 2026-12-12 | Build the Ticonderoga cruiser model | Takeru 'still a huge mess': foremast area rebuilt from photos (lattice-base pole, SPQ-9B, roof kit, matte domes), PC r8-r10 + FPS, report | 30 |
