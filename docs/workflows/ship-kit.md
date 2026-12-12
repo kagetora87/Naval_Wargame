@@ -27,7 +27,7 @@ after the T-AOE critic) only reached the ship they were found on.
 | `texlib.py` | texture generator helpers (fbm, blur, normal from height, ORM, plate dents, text masks) and `standard_sets(colours)` |
 | `weathering.py` | the T-AOE weathering preset over `../grime.py` with the ship-specific points passed in |
 | `run_all.py`, `build.sh`, `install.sh`/`install.py` | build driver; install that never overwrites hand-made textures and writes complete BC7 `.import` files for new textures |
-| `geom_check.py`, `sweep_check.py` | coplanar/gap/chain-to-hull check; every cover/slide group and mount through 0..1 (nested rigs follow parents) |
+| `geom_check.py`, `sweep_check.py` | coplanar/gap/chain-to-hull/clip-through check; every cover/slide group and mount through 0..1 (nested rigs follow parents) |
 | `new_ship.py` | new-ship scaffold (below) |
 
 ## New ship

@@ -428,3 +428,5 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-11 | Build the Ticonderoga cruiser model | Takeru in-game report: measure (new CHAIN check), leaning-block chamfer fix, floating parts, domes/towers/funnels | 22 |
 | 2026-12-11 | Build the Ticonderoga cruiser model | PC round r3 (bake 8.3 min, review, critic pass 2) + fix 5 kept findings | 20 |
 | 2026-12-11 | Build the Ticonderoga cruiser model | Workflow write-up, PC round r4 (bake 7.3 min, review, FPS), premerge PASS, time log | 15 |
+| 2026-12-12 | Build the Ticonderoga cruiser model | Takeru's 6 report comments: new CLIP check in geom_check, fixed foremast/domes/rafts/rails/stairs/cupola, PC r5 bake + close shots | 35 |
+| 2026-12-12 | Build the Ticonderoga cruiser model | Sponson brackets (PC r6), premerge coplanar fix (PC r7), report update | 20 |
