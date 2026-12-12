@@ -67,6 +67,16 @@ mast.cyl(FM + Vector((-6.5, 0, 9.0)), FM + Vector((6.5, 0, 9.0)), 0.13, "M_Fit",
 for s in (-1, 1):
     mast.cyl(FM + Vector((s * 6.0, 0, 9.0)), FM + Vector((0, 0, 7.2)), 0.06, "M_Fit", seg=6)
 mast.box(FM + Vector((0, 1.2, 9.95)), (2.4, 2.2, 0.15), "M_Grating")                          # platform under the radome
+# critic r1 K8 (single pole): lower yard with its own platform, leg cross-bracing, platform knees
+mast.cyl(FM + Vector((-4.6, 0.3, 5.6)), FM + Vector((4.6, 0.3, 5.6)), 0.11, "M_Fit", seg=8)          # lower yard Z 22.6
+for s in (-1, 1):
+    mast.cyl(FM + Vector((s * 4.2, 0.3, 5.6)), FM + Vector((0, 0.3, 4.2)), 0.05, "M_Fit", seg=6)
+    a = Vector((s * 2.2, 17.6, Z03)); b = FM + Vector((s * 0.25, -0.2, 9.5))
+    for t0, t1 in ((0.15, 0.45), (0.45, 0.75)):                                                  # leg-to-pole braces
+        mast.cyl(a.lerp(b, t0), FM + Vector((0, 0, (Z03 - Z04) + (9.5 - (Z03 - Z04)) * t1)), 0.06, "M_Fit", seg=6)
+mast.cyl(FM + Vector((0, 0, 5.2)), FM + Vector((0, 0, 5.32)), 1.3, "M_Grating", seg=16)          # platform Z 22.2
+for s in (-1, 1):
+    mast.face([FM + Vector((s * 0.4, 0, 4.4)), FM + Vector((s * 1.25, 0, 5.2)), FM + Vector((s * 0.4, 0, 5.2))], "M_Fit")
 mast.build(parent=ROOT)
 
 lm = Part("Mainmast")
@@ -152,7 +162,9 @@ def radome(c, d, h=None, ped_from=None, skirt=0.3):
     c = Vector(c); r = d / 2
     dm.dome(c, r, h or r * 1.05, "M_Radome", seg=28, rings=8, skirt=skirt)
     if ped_from is not None:
-        pdl.cyl((c.x, c.y, ped_from), (c.x, c.y, c.z - skirt - 0.1), r * 0.45, "M_Super", r1=r * 0.38, seg=16, cap1=False)
+        # stout drum pedestal with a flared foot (critic r1 K8: thin stalks read as mushrooms)
+        pdl.cyl((c.x, c.y, ped_from), (c.x, c.y, ped_from + 0.35), r * 0.66, "M_Super", r1=r * 0.56, seg=24, cap1=False)
+        pdl.cyl((c.x, c.y, ped_from + 0.34), (c.x, c.y, c.z - skirt - 0.1), r * 0.56, "M_Super", r1=r * 0.5, seg=24, cap0=False, cap1=False)
         pdl.cyl((c.x, c.y, c.z - skirt - 0.15), (c.x, c.y, c.z - skirt), r * 0.95, "M_Super", seg=24)
 
 
@@ -184,7 +196,8 @@ fine(tc.build(parent=ROOT))
 ew = Part("SLQ32")
 for s in (-1, 1):
     ew.box((s * 7.05, 21.0, 17.9), (1.4, 2.2, 2.4), "M_Fit", bevel=0.12)
-    ew.box((s * 7.77, 21.0, 17.9), (0.04, 1.9, 2.0), "M_FitDark")
+    for zz in (17.35, 18.45):                                                                  # two grey antenna housings
+        ew.box((s * 7.8, 21.0, zz), (0.12, 1.8, 0.95), "M_Fit", bevel=0.04)                    # (critic r1 K10: white face)
     ew.box((s * 6.6, 21.3, 16.6), (2.3, 2.6, 0.2), "M_Super")                                 # sponson under it
 ew.build(parent=ROOT)
 
@@ -216,6 +229,39 @@ dsp = Part("Decoy_Sponsons")
 for s in (-1, 1):
     dsp.box((s * 6.9, 9.3, Z02 - 0.15), (1.4, 8.2, 0.3), "M_Super")
 dsp.build(parent=ROOT)
+
+
+# ================================================================== wall detail (critic r1 K7: bare boxes)
+# weathertight doors on the deckhouse sides at each deck level, intake louvre panels on the funnel and link houses
+from shipkit.geo import plate, sq
+lf, fr, lv = Part("Doors"), Part("Door_Frames"), Part("Louvres")
+for s in (-1, 1):
+    n = Vector((s, 0, 0))
+    for x, ys, z in ((7.5, (24.5, 31.0), Z_MAIN), (7.6, (-12.0, 14.5), Z_MAIN), (6.3, (19.8, -1.8), Z01),
+                     (7.0, (-19.5, -27.0), Z_MAIN), (3.0, (-6.5,), Z01)):
+        for y in ys:
+            F.door(lf, fr, (s * (x - 0.01), y, z + 0.98), n)
+
+
+def wall_x(x_base, z, flare, z0, z1):
+    """x of a funnel-house side whose top is drawn in by `flare` over z0..z1."""
+    return x_base - flare * (z - z0) / (z1 - z0)
+
+
+def louvre(c, n, w=1.6, h=1.0):
+    plate(lv, Vector(c) - Vector(n) * 0.01, n, sq(w + 0.12, h + 0.12), 0.05, "M_Fit")          # frame
+    plate(lv, Vector(c) + Vector(n) * 0.035, n, sq(w, h), 0.03, "M_Louvre")
+
+
+for y in (9.6, 12.4, 14.8):                                                                   # forward funnel house
+    louvre((wall_x(-6.5, 16.4, -0.15, Z03 - 0.05, 18.8), y, 16.4), (-1, 0, 0))
+    louvre((wall_x(2.5, 16.4, 0.15, Z03 - 0.05, 18.8), y, 16.4), (1, 0, 0))
+for y in (-21.8, -18.2):                                                                      # aft funnel house
+    louvre((wall_x(6.5, 15.9, 0.15, Z03 - 0.05, 17.5), y, 15.9), (1, 0, 0))
+for s in (-1, 1):                                                                             # link house intakes
+    for y in (15.0, 17.2):
+        louvre((s * 6.3, y, Z02 + 0.9), (s, 0, 0), w=1.8, h=1.2)
+lf.build(parent=ROOT); fr.build(parent=ROOT); fine(lv.build(parent=ROOT))
 
 
 # ================================================================== boats, davits, life rafts (spec 2.6)
@@ -300,7 +346,7 @@ for s in (-1, 1):
 F.ladder(lad, 0.0, -9.75, Z01, Z02, (0, -1, 0))
 fine(lad.build(parent=ROOT))
 wh = Part("Whips")
-for x, y, z, Lw in ((-7.0, 34.5, Z04, 10.0), (7.0, 34.5, Z04, 10.0), (-6.5, -30.5, 18.2, 9.0), (6.5, -16.0, Z03, 9.0),
+for x, y, z, Lw in ((-6.0, 33.2, Z_BR + 0.3, 9.0), (6.0, 33.2, Z_BR + 0.3, 9.0), (-6.5, -30.5, 18.2, 9.0), (6.5, -16.0, Z03, 9.0),
                     (-5.8, -85.8, Z_FANT, 8.0), (5.8, -85.8, Z_FANT, 8.0)):
     F.whip(wh, x, y, z, Lw)
 fine(wh.build(parent=ROOT))

@@ -9,11 +9,11 @@ from shipkit import texlib as T
 
 T.setup()
 T.standard_sets(paint=(128, 133, 136), paintfit=(136, 141, 144), soffit=(110, 114, 116), hull=(132, 137, 140),
-                deck=(66, 68, 68), decktop=(84, 86, 86), antifoul=(118, 44, 36), radome=(200, 202, 200))
+                deck=(52, 54, 55), decktop=(58, 60, 61), antifoul=(118, 44, 36), radome=(200, 202, 200))
 fbm, blur, srgb, save, orm, nrm, line_mask = T.fbm, T.blur, T.srgb, T.save, T.orm, T.normal_from_height, T.line_mask
 
 # ------------------------------------------------------------------ SPY-1 face: paler warm grey, element lattice in the normal
-T.paint_set("spy", (166, 162, 150), N=512, tile=3.7, seams=False, rough0=0.45)
+T.paint_set("spy", (176, 173, 162), N=512, tile=3.7, seams=False, rough0=0.8)   # matte: r1 K4 (sea reflected in it)
 N = 512; ppu = N / 3.7
 yy, xx = np.mgrid[0:N, 0:N] / ppu
 lat = np.maximum(line_mask(xx, 0.115, 1.0, ppu), line_mask(yy, 0.115, 1.0, ppu))
@@ -29,7 +29,7 @@ def line(d, w, ppu):
 FW = 2048; ppu = FW / 24.0
 vv, uu = np.mgrid[0:FW, 0:FW]
 X = -12.0 + uu / ppu; Y = -54.0 + 24.0 - vv / ppu
-alb, h, rough, _, _ = T.nonskid(FW, FW, ppu, base=(62, 64, 64), lanes=False, pj_k=0.5)
+alb, h, rough, _, _ = T.nonskid(FW, FW, ppu, base=(56, 58, 58), lanes=False, pj_k=0.5)
 scuff = np.clip(fbm((FW, FW), (8, 8), 5) - 0.55, 0, 1) * 2
 ring = np.exp(-((np.hypot(X, Y + 43.0) - 2.5) / 2.5) ** 2)
 dirt = np.clip(scuff * (0.4 + ring), 0, 1)
@@ -70,7 +70,7 @@ save("flightdeck_orm", orm(rough), srgb=False)
 FW = 2048; ppu = FW / 24.0
 vv, uu = np.mgrid[0:FW, 0:FW]
 X = -12.0 + uu / ppu; Y = 46.0 + 24.0 - vv / ppu
-alb, h, rough, _, _ = T.nonskid(FW, FW, ppu, base=(66, 68, 68), lanes=False)
+alb, h, rough, _, _ = T.nonskid(FW, FW, ppu, base=(54, 56, 56), lanes=False)
 wear = np.clip(fbm((FW, FW), (4, 6), 5) - 0.52, 0, 1) * 2.0 * np.exp(-((np.abs(X) - 1.6) / 2.0) ** 2) * (Y > 62)
 alb = alb * (1 - wear[..., None] * 0.35) + wear[..., None] * 0.35 * srgb((120, 108, 92))
 mk = np.zeros((FW, FW))

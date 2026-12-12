@@ -64,7 +64,7 @@ def door(leaf, frame, c, n, w=0.7, h=1.8, m="M_Door", frame_m="M_Super"):
     plate(leaf, c, n, sq(w, h), 0.05, m)
     t = Vector((0, 0, 1)).cross(n).normalized()
     up = Vector((0, 0, 1))
-    for (dw, dh, ox, oz) in ((w + 0.16, 0.08, 0, h / 2 + 0.04), (0.08, h + 0.16, w / 2 + 0.04, 0), (0.08, h + 0.16, -w / 2 - 0.04, 0)):
+    for (dw, dh, ox, oz) in ((w + 0.16, 0.08, 0, h / 2 + 0.04), (0.08, h, w / 2 + 0.04, 0), (0.08, h, -w / 2 - 0.04, 0)):   # jambs butt the head (no overlap: cg52 geom check)
         plate(frame, c + t * ox + up * oz, n, sq(dw, dh), 0.07, frame_m)
     plate(frame, c - up * (h / 2 + 0.08), n, sq(w + 0.16, 0.16), 0.1, frame_m)
     for k in (-0.6, 0.0, 0.6):

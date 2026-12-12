@@ -57,25 +57,28 @@ leaning("Fwd_Block", FL, Z02 - 0.02, Z04)
 FTOP = offset_poly(FL, TL * (Z04 - Z02 + 0.02))
 
 # ------------------------------------------------------------------ bridge, visor roof, wings (spec 2.2)
-BR = crect(22.0, 30.0, 5.5, cf=1.0, ca=0.3)
+# Critic r1 K6 (photo fwd_gun_superstructure_cg55): the full-width window band sits straight on top of the sloped array
+# face, so the bridge front is carried up from the face top (Y 34.0, half-width 6.5) instead of set back on a terrace.
+BF, BHW = 33.8, 6.3
+BR = crect(22.3, BF, BHW, cf=1.0, ca=0.3)
 block("Bridge", [(Z04 - 0.03, BR), (Z_BR, BR)])
-VIS = crect(21.7, 30.7, 5.9, cf=1.4, ca=0.4)
-block("Bridge_Roof", [(Z_BR - 0.02, crect(21.9, 30.1, 5.6, cf=1.05, ca=0.35)), (Z_BR + 0.05, VIS), (Z_BR + 0.3, VIS)])
-panes(11, (-4.5, 30.0), (4.5, 30.0), 18.3, 19.2, 0.72, (0, 1, 0))
+VIS = crect(22.0, BF + 0.7, BHW + 0.4, cf=1.4, ca=0.4)
+block("Bridge_Roof", [(Z_BR - 0.02, crect(22.2, BF + 0.1, BHW + 0.1, cf=1.05, ca=0.35)), (Z_BR + 0.05, VIS), (Z_BR + 0.3, VIS)])
+panes(13, (-(BHW - 1.0), BF), (BHW - 1.0, BF), 18.3, 19.2, 0.72, (0, 1, 0))
 for s in (-1, 1):
-    a, b = Vector((s * 4.5, 30.0)), Vector((s * 5.5, 29.0))                       # chamfer pane each side
+    a, b = Vector((s * (BHW - 1.0), BF)), Vector((s * BHW, BF - 1.0))                       # chamfer pane each side
     panes(1, (a.x, a.y), (b.x, b.y), 18.3, 19.2, 0.72, (s * 0.707, 0.707, 0))
-    panes(3, (s * 5.5, 25.6), (s * 5.5, 28.8), 18.3, 19.2, 0.72, (s, 0, 0))
+    panes(4, (s * BHW, 28.4), (s * BHW, BF - 1.2), 18.3, 19.2, 0.72, (s, 0, 0))
 wing = Part("Bridge_Wings")
+WY = 26.0
 for s in (-1, 1):
-    x0, x1 = s * 5.45, s * 7.6
-    wing.box(((x0 + x1) / 2, 26.0, Z04 + 0.07), (abs(x1 - x0), 4.0, 0.15), "M_Super")
-    wing.box((x1 - s * 0.05, 26.0, Z04 + 0.7), (0.1, 4.0, 1.1), "M_Super")              # waist-high screens
-    for yy in (24.05, 27.95):
+    x0, x1 = s * (BHW - 0.05), s * 7.9
+    wing.box(((x0 + x1) / 2, WY, Z04 + 0.07), (abs(x1 - x0), 4.0, 0.15), "M_Super")
+    wing.box((x1 - s * 0.05, WY, Z04 + 0.7), (0.1, 4.0, 1.1), "M_Super")              # waist-high screens
+    for yy in (WY - 1.95, WY + 1.95):
         wing.box(((x0 + x1) / 2 - s * 0.06, yy, Z04 + 0.71), (abs(x1 - x0) - 0.12, 0.1, 1.08), "M_Super")
-    for yy in (24.6, 27.4):                                                              # brackets under the overhang
-        xa = s * (FTOP[2][0] if s > 0 else -FTOP[2][0])
-        wing.face([(s * 6.4, yy, Z04 - 1.0), (s * 7.5, yy, Z04 - 0.02), (s * 6.4, yy, Z04 - 0.02)], "M_Super")
+    for yy in (WY - 1.4, WY + 1.4):                                                      # brackets under the overhang
+        wing.face([(s * 6.4, yy, Z04 - 1.0), (s * 7.8, yy, Z04 - 0.02), (s * 6.4, yy, Z04 - 0.02)], "M_Super")
 wing.build(parent=ROOT)
 
 # ------------------------------------------------------------------ link house, boat deck house, CIWS platforms (spec 2.1)
@@ -93,10 +96,19 @@ ci.build(parent=ROOT)
 
 # ------------------------------------------------------------------ forward funnel group (spec 2.5): port offset
 def stacks(name, spec, z0, z1, cap=0.4):
+    """Spruance-type funnel (critic r1 K7: plain cylinders): a squared casing with chamfered corners, drawn in 4 deg,
+    round over the group of uptakes, each uptake ending in a short pipe with a black top above the casing."""
     st = Part(name)
+    xs = [x for x, y, d in spec]; ys = [y for x, y, d in spec]; rs = [d / 2 for x, y, d in spec]
+    x0 = min(x - r for x, r in zip(xs, rs)) - 0.35; x1 = max(x + r for x, r in zip(xs, rs)) + 0.35
+    y0 = min(y - r for y, r in zip(ys, rs)) - 0.35; y1 = max(y + r for y, r in zip(ys, rs)) + 0.35
+    zc = z1 - 0.9
+    base = xrect(y0, y1, x0, x1, c=0.45)
+    top = offset_poly(base, math.tan(math.radians(4.0)) * (zc - z0))
+    st.rings([ring(base, z0), ring(top, zc), ring(offset_poly(top, 0.12), zc + 0.12)], "M_Super", cap0=False)
     for x, y, d in spec:
-        r = d / 2
-        st.lathe([(r, z0), (r, z1 - cap)], (x, y, 0), "M_Super", seg=24, caps=False)
+        r = d / 2 * 0.8
+        st.lathe([(r, zc), (r, z1 - cap)], (x, y, 0), "M_Super", seg=24, caps=False)
         st.lathe([(r, z1 - cap), (r, z1), (r * 0.9, z1), (r * 0.9, z1 - 0.6), (0.0, z1 - 0.6)], (x, y, 0), "M_FunnelBlack",
                  seg=24, caps=False)
     ob = st.build(parent=ROOT)
@@ -183,7 +195,7 @@ ga.build(parent=ROOT)
 # ------------------------------------------------------------------ aft radar block (port half) and aft funnel group
 AR = xrect(-31.0, -20.0, -7.0, 1.0, c=0.3)
 leaning("Aft_Block", AR, Z03 - 0.02, 18.2)
-AF = crect(-23.0, -16.5, 3.5, c=0.5, xc=3.0)
+AF = crect(-23.5, -16.5, 3.5, c=0.5, xc=3.0)
 block("Aft_Funnel_House", [(Z03 - 0.05, AF), (17.5, offset_poly(AF, 0.15))])
 stacks("Aft_Stacks", [(3.0, -17.3, 0.9), (2.0, -17.6, 0.6), (3.0, -19.6, 2.1), (3.0, -21.9, 2.1)], 17.4, 20.2)
 
@@ -205,13 +217,14 @@ def spy_face(c, n):
     c = Vector(c)
     o_out, o_in = octagon(4.2), octagon(3.7)
     P = lambda uv, d: c + side * uv[0] + up * uv[1] + n * d
-    # raised rim: octagon annulus 0.12 proud, back face sunk 0.05 into the wall
-    rim.rings([[P(p, -0.05) for p in o_out], [P(p, 0.12) for p in o_out]], "M_Super", cap0=False, cap1=False)
+    # flush rim (critic r1 K5: proud slabs read as propped-on panels): annulus 4 cm proud, back sunk 5 cm into the wall,
+    # array face 2 cm proud inside it
+    rim.rings([[P(p, -0.05) for p in o_out], [P(p, 0.04) for p in o_out]], "M_Super", cap0=False, cap1=False)
     for k in range(8):
         j = (k + 1) % 8
-        rim.face([P(o_out[k], 0.12), P(o_out[j], 0.12), P(o_in[j], 0.12), P(o_in[k], 0.12)], "M_Super")
-    rim.rings([[P(p, 0.12) for p in o_in], [P(p, 0.07) for p in o_in]], "M_Super", cap0=False, cap1=False)
-    spy.face([P(p, 0.07) for p in o_in], "M_SPY")
+        rim.face([P(o_out[k], 0.04), P(o_out[j], 0.04), P(o_in[j], 0.04), P(o_in[k], 0.04)], "M_Super")
+    rim.rings([[P(p, 0.04) for p in o_in], [P(p, 0.02) for p in o_in]], "M_Super", cap0=False, cap1=False)
+    spy.face([P(p, 0.02) for p in o_in], "M_SPY")
 
 
 def wall_y(y_base, z_base, z, sgn):
@@ -231,7 +244,11 @@ FD = [(-4.7, -52.5), (4.7, -52.5), (7.2, -50.0), (7.2, -31.05), (-7.2, -31.05), 
 fd = Part("Flight_Deck")
 fd.rings([ring(FD, Z01 - 0.3), ring(FD, Z01)], "M_Super")
 fd.build(parent=ROOT)
-block("Flight_Deck_House", [(Z_MAIN - 0.05, crect(-52.0, -31.0, 4.8, c=0.5)), (Z01 - 0.28, crect(-52.0, -31.0, 4.8, c=0.5))])
+# critic r1 K9 (see-through underside): house carried out to half-width 6.1 under the deck, leaving the 1.1 m side
+# passages under the overhang, with a 6 m bay each side for the SVTT tubes (sockets at x 5.25, Y -42)
+FH = [(-4.0, -52.0), (4.0, -52.0), (6.1, -49.9), (6.1, -45.0), (3.0, -45.0), (3.0, -39.0), (6.1, -39.0), (6.1, -31.0),
+      (-6.1, -31.0), (-6.1, -39.0), (-3.0, -39.0), (-3.0, -45.0), (-6.1, -45.0), (-6.1, -49.9)]
+block("Flight_Deck_House", [(Z_MAIN - 0.05, FH), (Z01 - 0.28, FH)])
 stn = Part("Flight_Deck_Stanchions")
 for s in (-1, 1):
     for yy in np.arange(-49.5, -31.5, 3.0):
