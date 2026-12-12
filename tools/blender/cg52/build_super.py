@@ -71,10 +71,10 @@ leaning("Fwd_Block", lambda d: crect(21.3 + d, 35.0 - d, 7.5 - d, c=0.5), Z02 - 
 # ------------------------------------------------------------------ bridge, visor roof, wings (spec 2.2)
 # Critic r1 K6 (photo fwd_gun_superstructure_cg55): the full-width window band sits straight on top of the sloped array
 # face, so the bridge front is carried up from the face top (Y 34.0, half-width 6.5) instead of set back on a terrace.
-BF, BHW = 33.8, 6.3
+BF, BHW = 33.95, 6.3                         # front flush with the array face top (r3 critic)
 BR = crect(22.3, BF, BHW, cf=1.0, ca=0.3)
 block("Bridge", [(Z04 - 0.03, BR), (Z_BR, BR)])
-VIS = crect(22.0, BF + 0.7, BHW + 0.4, cf=1.4, ca=0.4)
+VIS = crect(22.0, BF + 0.3, BHW + 0.25, cf=1.2, ca=0.4)  # short visor (r3: overhanging lid)
 block("Bridge_Roof", [(Z_BR - 0.02, crect(22.2, BF + 0.1, BHW + 0.1, cf=1.05, ca=0.35)), (Z_BR + 0.05, VIS), (Z_BR + 0.3, VIS)])
 panes(13, (-(BHW - 1.0), BF), (BHW - 1.0, BF), 18.3, 19.2, 0.72, (0, 1, 0))
 for s in (-1, 1):
@@ -119,7 +119,7 @@ def stacks(name, spec, z0, z1, cap=0.4):
     top = offset_poly(base, math.tan(math.radians(4.0)) * (zc - z0))
     st.rings([ring(base, z0), ring(top, zc), ring(offset_poly(top, 0.12), zc + 0.12)], "M_Super", cap0=False)
     for x, y, d in spec:
-        r = d / 2 * 0.8
+        r = d / 2 * 1.05                                          # r3 critic: pipes too thin
         st.lathe([(r, zc), (r, z1 - cap)], (x, y, 0), "M_Super", seg=24, caps=False)
         st.lathe([(r, z1 - cap), (r, z1), (r * 0.9, z1), (r * 0.9, z1 - 0.6), (0.0, z1 - 0.6)], (x, y, 0), "M_FunnelBlack",
                  seg=24, caps=False)

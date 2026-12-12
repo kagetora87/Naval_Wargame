@@ -185,8 +185,16 @@ def radome(c, d, h=None, ped_from=None, skirt=0.3, house=False):
     dome on a post (as the photos show for the small domes)."""
     c = Vector(c); r = d / 2
     if house:
-        skirt = 0.45 * r
-    dm.dome(c, r, h or r * 1.05, "M_Radome", seg=28, rings=8, skirt=skirt)
+        # three-quarter sphere on a collar 0.62 r (r3 critic: same-width drums read as silos)
+        a0 = math.degrees(math.acos(0.62)); zc0 = -r * math.sin(math.radians(a0))
+        prof = [(0.62 * r, zc0 - 0.35), (0.62 * r, zc0)]
+        for k in range(1, 13):
+            a = math.radians(-a0 + (90 + a0) * k / 12)
+            prof.append((r * math.cos(a) if k < 12 else 0.0, r * math.sin(a)))
+        dm.lathe(prof, c, "M_Radome", seg=28)
+        skirt = -zc0 + 0.35
+    else:
+        dm.dome(c, r, h or r * 1.05, "M_Radome", seg=28, rings=8, skirt=skirt)
     if ped_from is None:
         return
     zb = c.z - skirt
@@ -202,7 +210,7 @@ def radome(c, d, h=None, ped_from=None, skirt=0.3, house=False):
         F.ladder(dome_lad, c.x, c.y - a, ped_from, zb - 0.15, (0, -1, 0))
     else:
         pdl.cyl((c.x, c.y, ped_from), (c.x, c.y, ped_from + 0.3), r * 0.62, "M_Super", r1=r * 0.5, seg=20)   # closed top (open drum left a ring gap)
-        pdl.cyl((c.x, c.y, ped_from + 0.29), (c.x, c.y, zb - 0.1), r * 0.42, "M_Super", r1=r * 0.38, seg=20, cap0=False, cap1=False)
+        pdl.cyl((c.x, c.y, ped_from + 0.29), (c.x, c.y, zb - 0.1), r * 0.5, "M_Super", r1=r * 0.36, seg=20, cap0=False, cap1=False)   # tapered
         pdl.cyl((c.x, c.y, zb - 0.15), (c.x, c.y, zb), r * 0.95, "M_Super", seg=24)
 
 
@@ -238,11 +246,13 @@ for k in range(12):
     tc.cyl((0.67 * math.cos(a), -4.6 + 0.67 * math.sin(a), 41.05), (0.67 * math.cos(a), -4.6 + 0.67 * math.sin(a), 41.45), 0.04, "M_Black", seg=4)
 fine(tc.build(parent=ROOT))
 ew = Part("SLQ32")
+# r3 critic K7: the box and its sponson ran through the sloped block wall; now each unit stands on a plinth on the
+# link house roof just aft of the forward block, antenna housings facing outboard
 for s in (-1, 1):
-    ew.box((s * 7.05, 21.0, 17.9), (1.4, 2.2, 2.4), "M_Fit", bevel=0.12)
-    for zz in (17.35, 18.45):                                                                  # two grey antenna housings
-        ew.box((s * 7.8, 21.0, zz), (0.12, 1.8, 0.95), "M_Fit", bevel=0.04)                    # (critic r1 K10: white face)
-    ew.box((s * 6.6, 21.3, 16.6), (2.3, 2.6, 0.2), "M_Super")                                 # sponson under it
+    ew.box((s * 5.5, 20.5, Z03 + 0.3), (1.6, 2.4, 0.6), "M_Super")
+    ew.box((s * 5.5, 20.5, Z03 + 1.8), (1.4, 2.2, 2.4), "M_Fit", bevel=0.12)
+    for zz in (Z03 + 1.25, Z03 + 2.35):
+        ew.box((s * 6.25, 20.5, zz), (0.12, 1.8, 0.95), "M_Fit", bevel=0.04)
 ew.build(parent=ROOT)
 
 
@@ -307,6 +317,47 @@ for y in (-21.8, -18.2):                                                        
 for s in (-1, 1):                                                                             # link house intakes
     for y in (15.0, 17.2):
         louvre((s * 6.3, y, Z02 + 0.9), (s, 0, 0), w=1.8, h=1.2)
+# r3 critic K2 (blank deckhouse walls): lockers at deck level, vertical pipe runs with clamps, vent trunks with
+# louvred faces, on the side walls between the doors
+wk = Part("Wall_Kit")
+
+
+def locker(xw, s, y, z):
+    wk.box((s * (xw + 0.24), y, z + 0.55), (0.5, 1.2, 1.1), "M_Fit", bevel=0.03)
+    wk.box((s * (xw + 0.49), y, z + 1.08), (0.04, 1.24, 0.06), "M_Fit")                      # drip lip
+
+
+def pipe(xw, s, y, z0, z1):
+    wk.cyl((s * (xw + 0.14), y, z0), (s * (xw + 0.14), y, z1), 0.07, "M_Fit", seg=8)
+    for zz in np.arange(z0 + 0.6, z1 - 0.2, 1.4):
+        wk.box((s * (xw + 0.07), y, zz), (0.16, 0.2, 0.08), "M_Fit")                          # clamp
+
+
+def trunk(xw, s, y, z0, h=2.0):
+    wk.box((s * (xw + 0.29), y, z0 + h / 2), (0.6, 1.4, h), "M_Super", bevel=0.04)
+    plate(lv, Vector((s * (xw + 0.585), y, z0 + h * 0.6)), (s, 0, 0), sq(1.1, h * 0.5), 0.03, "M_Louvre")
+
+
+for s in (-1, 1):
+    for y in (27.8, 33.0):                                                    # forward block, lower storey
+        locker(7.5, s, y, Z_MAIN)
+    pipe(7.5, s, 22.6, Z_MAIN, Z02 - 0.3); pipe(7.5, s, 29.6, Z_MAIN + 1.2, Z02 - 0.3)
+    for y in (-14.4, -8.0, 4.0, 18.6):                                        # link house, main deck level
+        locker(7.6, s, y, Z_MAIN)
+    for y in (-4.0, 9.5):
+        trunk(7.6, s, y, Z_MAIN)
+    for y in (-10.3, 1.5, 12.2, 20.6):
+        pipe(7.6, s, y, Z_MAIN, Z01 - 0.25)
+    for y in (2.0, 21.0):                                                     # link house, 01 level (below sponsons)
+        pipe(6.3, s, y, Z01, Z03 - 0.3)
+    locker(6.3, s, 15.6 if s < 0 else 13.8, Z01)
+    for y in (-23.2, -29.4):                                                  # aft house, main deck level
+        locker(7.0, s, y, Z_MAIN)
+    pipe(7.0, s, -17.2, Z_MAIN, Z01 - 0.25)
+    for y in (-28.0, -19.0):                                                  # hangar sides
+        trunk(7.0, s, y, Z01 + 0.6, h=2.4)
+    pipe(7.0, s, -23.5, Z01, Z03 - 0.3)
+wk.build(parent=ROOT)
 lf.build(parent=ROOT); fr.build(parent=ROOT); fine(lv.build(parent=ROOT))
 
 
@@ -379,8 +430,6 @@ for s in (-1, 1):
     rail(rails, [(s * 2.75, 0.05, Z03 + 1.0), (xo, 0.05, Z03 + 1.0), (xo, 5.95, Z03 + 1.0), (s * 2.75, 5.95, Z03 + 1.0)], spacing=1.4)
 rail(rails, [(-7.65, -31.9, Z03), (7.65, -31.9, Z03)], spacing=1.8)
 rail(rails, [(-4.4, Y_BREAK + 0.1, Z_MAIN + 0.05), (4.4, Y_BREAK + 0.1, Z_MAIN + 0.05)], spacing=1.8)   # break edge
-roof = [(-6.4, 21.6, Z04), (6.4, 21.6, Z04)]
-rail(rails, roof, spacing=1.8)
 fine(rails.build(parent=ROOT))
 
 
