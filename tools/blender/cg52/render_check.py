@@ -51,7 +51,7 @@ VIEWS = (("side", None, None, None, "59f4732512.jpg"),
          ("x_funnel_p", (-26, 0, 30), 35, (0, 6, 18), None), ("x_bow", (22, 98, 14), 35, (0, 72, 7), None),
          ("x_bridge_top_s", (16, 40, 30), 30, (0, 22, 20), None), ("x_bridge_top_p", (-16, 10, 28), 30, (0, 21, 19), None),
          ("x_fdeck_stairs", (14, -66, 12), 30, (0, -52, 8), None), ("x_rafts", (14, 5, 13), 30, (6, 5, 9), None),
-         ("x_foremast", (12, 34, 30), 30, (0, 22, 25), None), ("x_mainmast_top", (8, 2, 37), 35, (0, -4.6, 33.5), None),
+         ("x_foremast", (12, 34, 30), 30, (0, 22, 25), None), ("x_close_a", (-22, -6, 34), 30, (0, 18, 19), None), ("x_mainmast_top", (8, 2, 37), 35, (0, -4.6, 33.5), None),
          ("x_hangar_aft", (0, -100, 22), 30, (0, -40, 8), None), ("x_stern_q", (-30, -100, 16), 30, (0, -66, 6), None))
 from PIL import Image
 tiles = []

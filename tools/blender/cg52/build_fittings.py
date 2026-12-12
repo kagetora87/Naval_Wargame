@@ -60,26 +60,35 @@ vls("VLS_Aft", -66.2, -56.5, Z_MAIN + 0.15, (-1, -1))
 # ================================================================== masts (spec 5.1, 5.2)
 mast = Part("Foremast")
 FM = Vector((0, 21.0, Z04))
-# Takeru 2026-12-12 "not resting on any platform": the pole began at Z04 aft of the leaning block, 3 m above the
-# link house roof. It now stands on that roof (Z03) with a foot plate.
+# Rebuilt 2026-12-12 (Takeru: "still a huge mess"): the wide raked tripod, long yards and diagonal braces crossed the
+# directors, domes and funnel. Photos (CG-59 beam) show a single pole rising from a narrow lattice base on the roof
+# behind the bridge, short yards, and the SPQ-9B as one banded beehive on a platform at the front.
 mast.cyl(Vector((0, 21.0, Z03 + 0.03)), FM + Vector((0, 0, 17.7)), 0.46, "M_Fit", r1=0.2, seg=14)  # pole Z03 -> 34.7
 mast.cyl(Vector((0, 21.0, Z03 - 0.02)), Vector((0, 21.0, Z03 + 0.08)), 0.62, "M_Fit", seg=14)   # foot plate
+LB = [((-1.0, 20.0), (-0.55, 20.45)), ((1.0, 20.0), (0.55, 20.45)), ((1.0, 21.5), (0.55, 21.5)), ((-1.0, 21.5), (-0.55, 21.5))]
+ZL0, ZL1 = Z03, 22.2
+legs4 = [(Vector((a[0], a[1], ZL0)), Vector((b[0], b[1], ZL1))) for a, b in LB]
+for a, b in legs4:
+    mast.cyl(a, b, 0.09, "M_Fit", seg=8)                                                       # lattice base legs
+for k in range(4):                                                                             # 3 bays: rings + X bracing
+    t0, t1 = k / 3, (k + 1) / 3
+    P0 = [a.lerp(b, min(t0, 1.0)) for a, b in legs4]
+    for i in range(4):
+        mast.cyl(P0[i], P0[(i + 1) % 4], 0.04, "M_Fit", seg=5)
+    if k < 3:
+        P1 = [a.lerp(b, t1) for a, b in legs4]
+        for i in range(4):
+            j = (i + 1) % 4
+            mast.cyl(P0[i], P1[j], 0.03, "M_Fit", seg=4)
+mast.cyl(FM + Vector((0, 0, 5.2)), FM + Vector((0, 0, 5.32)), 1.3, "M_Grating", seg=16)          # platform Z 22.2 on the lattice
+mast.cyl(FM + Vector((-2.6, 0.3, 5.6)), FM + Vector((2.6, 0.3, 5.6)), 0.1, "M_Fit", seg=8)            # lower yard Z 22.6
+mast.cyl(FM + Vector((-3.5, 0, 9.0)), FM + Vector((3.5, 0, 9.0)), 0.11, "M_Fit", seg=8)              # upper yard Z 26
 for s in (-1, 1):
-    mast.cyl(Vector((s * 2.2, 17.6, Z03)), FM + Vector((s * 0.25, -0.2, 9.5)), 0.2, "M_Fit", seg=10)   # raked legs
-mast.cyl(FM + Vector((-6.5, 0, 9.0)), FM + Vector((6.5, 0, 9.0)), 0.13, "M_Fit", seg=8)      # yard Z 30
+    mast.cyl(FM + Vector((s * 2.2, 0.3, 5.6)), FM + Vector((0, 0.3, 6.6)), 0.04, "M_Fit", seg=6)
+    mast.cyl(FM + Vector((s * 3.0, 0, 9.0)), FM + Vector((0, 0, 8.0)), 0.045, "M_Fit", seg=6)
+mast.box(Vector((0, 22.6, 26.03)), (2.6, 2.9, 0.15), "M_Grating")                             # SPQ-9B platform
 for s in (-1, 1):
-    mast.cyl(FM + Vector((s * 6.0, 0, 9.0)), FM + Vector((0, 0, 7.2)), 0.06, "M_Fit", seg=6)
-mast.box(Vector((0, 22.6, 26.03)), (2.6, 2.9, 0.15), "M_Grating")                             # platform the radome stands on (was cutting its middle)
-# critic r1 K8 (single pole): lower yard with its own platform, leg cross-bracing, platform knees
-mast.cyl(FM + Vector((-4.6, 0.3, 5.6)), FM + Vector((4.6, 0.3, 5.6)), 0.11, "M_Fit", seg=8)          # lower yard Z 22.6
-for s in (-1, 1):
-    mast.cyl(FM + Vector((s * 4.2, 0.3, 5.6)), FM + Vector((0, 0.3, 4.2)), 0.05, "M_Fit", seg=6)
-    a = Vector((s * 2.2, 17.6, Z03)); b = FM + Vector((s * 0.25, -0.2, 9.5))
-    for t0, t1 in ((0.15, 0.45), (0.45, 0.75)):                                                  # leg-to-pole braces
-        mast.cyl(a.lerp(b, t0), FM + Vector((0, 0, (Z03 - Z04) + (9.5 - (Z03 - Z04)) * t1)), 0.06, "M_Fit", seg=6)
-mast.cyl(FM + Vector((0, 0, 5.2)), FM + Vector((0, 0, 5.32)), 1.3, "M_Grating", seg=16)          # platform Z 22.2
-for s in (-1, 1):
-    mast.face([FM + Vector((s * 0.4, 0, 4.4)), FM + Vector((s * 1.25, 0, 5.2)), FM + Vector((s * 0.4, 0, 5.2))], "M_Fit")
+    mast.face([Vector((s * 0.25, 21.25, 24.9)), Vector((s * 0.25, 23.9, 25.955)), Vector((s * 0.25, 21.25, 25.955))], "M_Fit")   # knees under it
 mast.build(parent=ROOT)
 
 lm = Part("Mainmast")
@@ -218,7 +227,6 @@ def radome(c, d, h=None, ped_from=None, skirt=0.3, house=False):
 
 
 dome_rails, dome_lad = Part("Radome_Rails"), Part("Radome_Ladders")
-radome((0, 22.85, 26.4), 2.2, h=2.1, ped_from=None, skirt=0.3)    # foremast drum on its platform, clear of the pole (was threaded on it)
 for s in (-1, 1):
     radome((s * 5.0, 17.9, 20.4), 3.0, ped_from=Z03, house=True)                               # SATCOM pair aft of the bridge (y 17.0 cut the funnel casing)
 radome((3.5, 0.0, 17.9), 1.4, ped_from=Z03 + 1.0)                                              # small dome by the CIWS
@@ -230,12 +238,15 @@ pdl.build(parent=ROOT)
 fine(dome_rails.build(parent=ROOT)); fine(dome_lad.build(parent=ROOT))
 
 # SPQ-9B on the foremast forward side (spins)
-QP = Vector((0, 22.85, 29.7))                                                                # on top of the drum dome
+QP = Vector((0, 22.85, 26.105))                                                              # SPQ-9B: one banded beehive (photos), spins
 q = spinner("SPQ9B", tuple(QP))
 sq9 = Part("SPQ9B_Array")
-sq9.box(QP + Vector((0, 0, 0.05)), (1.6, 0.5, 1.9), "M_Fit", bevel=0.08)
-sq9.box(QP + Vector((0, 0.27, 0.05)), (1.45, 0.05, 1.75), "M_FitDark")
-sq9.cyl(QP + Vector((0, 0, -1.25)), QP + Vector((0, 0, -0.9)), 0.35, "M_Fit", seg=12)
+HB = 2.4
+rz = lambda h: 0.85 - 0.45 * h / HB
+prof = [(0.0, 0.0), (0.85, 0.0)] + [(rz(h), h) for h in np.linspace(0.3, HB, 6)] + [(0.4 * math.cos(a), HB + 0.4 * math.sin(a)) for a in np.linspace(0.3, math.pi / 2, 4)]
+sq9.lathe(prof, QP, "M_Radome", seg=24)
+for h in (0.55, 0.95, 1.35, 1.75):                                                             # dark slot bands
+    sq9.cyl(QP + Vector((0, 0, h)), QP + Vector((0, 0, h + 0.14)), rz(h) + 0.025, "M_FitDark", r1=rz(h + 0.14) + 0.025, seg=24, cap0=False, cap1=False)
 sq9.build(parent=q, pivot=tuple(QP))
 F.navradar("NavRadar", (0, 21.0, 34.7), bar_len=2.0, post=0.3)
 F.navradar("SurfRadar", (0, 21.7, 30.9), bar_len=2.4, post=0.2)
