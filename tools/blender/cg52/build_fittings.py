@@ -81,14 +81,17 @@ for k in range(4):                                                              
             j = (i + 1) % 4
             mast.cyl(P0[i], P1[j], 0.03, "M_Fit", seg=4)
 mast.cyl(FM + Vector((0, 0, 5.2)), FM + Vector((0, 0, 5.32)), 1.3, "M_Grating", seg=16)          # platform Z 22.2 on the lattice
-mast.cyl(FM + Vector((-2.6, 0.3, 5.6)), FM + Vector((2.6, 0.3, 5.6)), 0.1, "M_Fit", seg=8)            # lower yard Z 22.6
-mast.cyl(FM + Vector((-3.5, 0, 9.0)), FM + Vector((3.5, 0, 9.0)), 0.11, "M_Fit", seg=8)              # upper yard Z 26
+mast.box(FM + Vector((0, 0.3, 5.6)), (5.2, 0.16, 0.16), "M_Fit")                                  # lower yard Z 22.6 (box section:
+mast.box(FM + Vector((0, 0, 9.0)), (7.0, 0.18, 0.18), "M_Fit")                                     # round yards glinted like loose rods, r8)
 for s in (-1, 1):
     mast.cyl(FM + Vector((s * 2.2, 0.3, 5.6)), FM + Vector((0, 0.3, 6.6)), 0.04, "M_Fit", seg=6)
     mast.cyl(FM + Vector((s * 3.0, 0, 9.0)), FM + Vector((0, 0, 8.0)), 0.045, "M_Fit", seg=6)
 mast.box(Vector((0, 22.6, 26.03)), (2.6, 2.9, 0.15), "M_Grating")                             # SPQ-9B platform
+for s in (-1, 1):                                                                              # struts from the pole under its front corners
+    mast.cyl(Vector((s * 0.15, 21.2, 24.3)), Vector((s * 1.1, 23.85, 25.96)), 0.07, "M_Fit", seg=8)
+mast.box(Vector((0, 24.03, 26.165)), (2.52, 0.04, 0.12), "M_Fit")                                   # edge lip
 for s in (-1, 1):
-    mast.face([Vector((s * 0.25, 21.25, 24.9)), Vector((s * 0.25, 23.9, 25.955)), Vector((s * 0.25, 21.25, 25.955))], "M_Fit")   # knees under it
+    mast.box(Vector((s * 1.28, 22.6, 26.17)), (0.04, 2.86, 0.13), "M_Fit")
 mast.build(parent=ROOT)
 
 lm = Part("Mainmast")
@@ -246,7 +249,7 @@ rz = lambda h: 0.85 - 0.45 * h / HB
 prof = [(0.0, 0.0), (0.85, 0.0)] + [(rz(h), h) for h in np.linspace(0.3, HB, 6)] + [(0.4 * math.cos(a), HB + 0.4 * math.sin(a)) for a in np.linspace(0.3, math.pi / 2, 4)]
 sq9.lathe(prof, QP, "M_Radome", seg=24)
 for h in (0.55, 0.95, 1.35, 1.75):                                                             # dark slot bands
-    sq9.cyl(QP + Vector((0, 0, h)), QP + Vector((0, 0, h + 0.14)), rz(h) + 0.025, "M_FitDark", r1=rz(h + 0.14) + 0.025, seg=24, cap0=False, cap1=False)
+    sq9.cyl(QP + Vector((0, 0, h)), QP + Vector((0, 0, h + 0.07)), rz(h) + 0.015, "M_Fit", r1=rz(h + 0.07) + 0.015, seg=24, cap0=False, cap1=False)   # faint ribs (r8: black bands read as a cone)
 sq9.build(parent=q, pivot=tuple(QP))
 F.navradar("NavRadar", (0, 21.0, 34.7), bar_len=2.0, post=0.3)
 F.navradar("SurfRadar", (0, 21.7, 30.9), bar_len=2.4, post=0.2)
@@ -434,6 +437,30 @@ ya = 78.2
 from cg52lib import hull_hb
 F.anchor(an, (hull_hb(ya, 4.3) + 0.05, ya, 4.2), Vector((1, 0, 0)), 15)                      # starboard pocket anchor
 an.build(parent=ROOT)
+
+
+# ================================================================== bridge roof dressing (r8: bare dark slab; photos show
+# an edge rail, signal lamps and small lockers), rail round the SPQ-9B platform
+from cg52lib import crect
+from shipkit.geo import offset_poly
+brd = Part("Bridge_Roof_Kit")
+ZR = Z_BR + 0.3
+for s in (-1, 1):
+    brd.cyl((s * 5.3, 31.6, ZR - 0.02), (s * 5.3, 31.6, ZR + 0.75), 0.1, "M_Fit", seg=10)          # signal lamp pedestal
+    brd.cyl((s * 5.3, 31.6, ZR + 0.75), (s * 5.3, 31.6, ZR + 1.05), 0.24, "M_Fit", seg=16)
+    brd.cyl((s * 5.3, 31.85, ZR + 0.9), (s * 5.3, 31.88, ZR + 0.9), 0.16, "M_FitDark", seg=16)
+    brd.box((s * 4.9, 26.4, ZR + 0.33), (0.6, 1.1, 0.7), "M_Fit", bevel=0.03)                      # lockers
+    brd.box((s * 5.4, 28.3, ZR + 0.25), (0.5, 0.8, 0.5), "M_Fit", bevel=0.03)
+brd.build(parent=ROOT)
+rr = Part("Bridge_Roof_Rails")
+BF, BHW = 33.95, 6.3
+VIS = crect(22.0, BF + 0.3, BHW + 0.25, cf=1.2, ca=0.4)
+rp = [(x, y, ZR) for x, y in offset_poly(VIS, 0.15)]
+k0 = max(range(len(rp)), key=lambda i: -rp[i][1] + 0 * rp[i][0])                                # start on the aft edge
+rp = rp[k0:] + rp[:k0]
+rail(rr, rp, h=1.0, spacing=1.6)                                                              # open on one aft segment (ladder head)
+rail(rr, [(-1.22, 21.6, 26.105), (-1.22, 23.97, 26.105), (1.22, 23.97, 26.105), (1.22, 21.6, 26.105)], h=0.9, spacing=1.2)
+fine(rr.build(parent=ROOT))
 
 
 # ================================================================== guard rails (spec 7)

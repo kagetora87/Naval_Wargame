@@ -123,6 +123,8 @@ def stacks(name, spec, z0, z1, cap=0.4):
         st.lathe([(r, zc), (r, z1 - cap)], (x, y, 0), "M_Super", seg=24, caps=False)
         st.lathe([(r, z1 - cap), (r, z1), (r * 0.9, z1), (r * 0.9, z1 - 0.6), (0.0, z1 - 0.6)], (x, y, 0), "M_FunnelBlack",
                  seg=24, caps=False)
+        st.lathe([(r + 0.06, z1 - 0.16), (r + 0.06, z1 + 0.012), (r * 0.9 - 0.02, z1 + 0.012)], (x, y, 0), "M_FunnelBlack",
+                 seg=24, caps=False)                                # rolled rim (r8: plain open pipes)
     ob = st.build(parent=ROOT)
     for i, (x, y, d) in enumerate(spec):
         exhaust("%s_%d" % (name, i + 1), (x, y, z1 + 0.1))

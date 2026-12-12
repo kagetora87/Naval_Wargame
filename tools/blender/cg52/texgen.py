@@ -10,6 +10,7 @@ from shipkit import texlib as T
 T.setup()
 T.standard_sets(paint=(128, 133, 136), paintfit=(136, 141, 144), soffit=(110, 114, 116), hull=(132, 137, 140),
                 deck=(52, 54, 55), decktop=(58, 60, 61), antifoul=(118, 44, 36), radome=(200, 202, 200))
+T.paint_set("radome", (192, 194, 192), N=512, tile=4.0, seams=False, rough0=0.82)   # r8: glossy domes read as primitives
 fbm, blur, srgb, save, orm, nrm, line_mask = T.fbm, T.blur, T.srgb, T.save, T.orm, T.normal_from_height, T.line_mask
 
 # ------------------------------------------------------------------ SPY-1 face: paler warm grey, element lattice in the normal
