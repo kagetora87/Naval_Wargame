@@ -288,6 +288,11 @@ for s, nm in ((1, "S"), (-1, "P")):
 dsp = Part("Decoy_Sponsons")
 for s in (-1, 1):
     dsp.box((s * 6.9, 9.3, Z02 - 0.15), (1.4, 8.2, 0.3), "M_Super")
+    dsp.box((s * 7.58, 9.3, Z02 + 0.1), (0.04, 8.2, 0.2), "M_Super")                          # toe plate on the outer edge
+    # knee brackets from the wall (r5: the bare sponson read as a floating shelf until its decoy modules exist)
+    for yk in (5.5, 7.4, 9.3, 11.2, 13.1):
+        tri = lambda yy: [(s * 6.27, yy, Z02 - 0.3), (s * 7.5, yy, Z02 - 0.3), (s * 6.27, yy, Z02 - 1.4)]
+        dsp.rings([tri(yk - 0.04), tri(yk + 0.04)], "M_Super", cap0=True, cap1=True)
 dsp.build(parent=ROOT)
 
 
