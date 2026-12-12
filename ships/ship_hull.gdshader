@@ -32,7 +32,7 @@ uniform vec2 uv1_offset = vec2(0.0, 0.0);
 
 // Hull-specific physical sheen parameters
 uniform float is_hull = 1.0;             // 1.0 = outer hull plating, 0.0 = painted superstructure
-uniform float oil_can_strength = 0.032;  // subtle realistic vertical rib-to-rib steel plate undulation
+uniform float oil_can_strength = 0.014;  // smooth organic steel-plate flex (zero jagged striping)
 uniform float wet_height = 3.8;          // base height (m) of sea-spray wet zone above waterline
 uniform float wet_spread = 1.7;          // vertical blend feather (m)
 
@@ -102,22 +102,20 @@ void fragment() {
 	alb *= mix(1.0, 0.64, wet);
 	float final_rough = mix(dry_rough, 0.05, wet);
 
-	// 3. Authentic Naval Steel "Oil-Canning" (subtle vertical frame-to-frame rib undulation + broad plate warp)
-	// Real warships show faint vertical rib creases (~1.6 m frame spacing) and broad organic steel-plate flex —
-	// never a quilted square waffle!
-	float pi = 3.14159265;
-	float frame_z = v_local_pos.z / 1.65;
-	float rib_var = 0.55 + 0.75 * vnoise(vec2(floor(frame_z) * 0.73, floor(v_local_pos.y / 3.2) * 1.1));
-	float du_rib = cos(fract(frame_z) * pi) * rib_var;
-	// Broad organic hull-plate warp (6-10 m scale) so highlights sweep smoothly across the hull
-	float warp_x = (vnoise(vec2(v_local_pos.z * 0.18, v_local_pos.y * 0.22)) - 0.5) * 1.6;
-	float warp_y = (vnoise(vec2(v_local_pos.z * 0.15 + 17.3, v_local_pos.y * 0.28)) - 0.5) * 1.1;
-	float du = du_rib * 0.65 + warp_x * 0.65;
-	float dv = warp_y * 0.55;
+	// 3. Smooth Naval Steel Hull Flex (continuous broad plate warp + ultra-gentle rib ripple)
+	// Avoids any discontinuous sawtooth/floor creases that read as corrugated strips on sleek hulls.
+	float tau = 6.2831853;
+	float rib_mod = 0.35 + 0.65 * vnoise(vec2(v_local_pos.z * 0.16, v_local_pos.y * 0.25));
+	float du_rib = sin(v_local_pos.z * (tau / 3.2)) * rib_mod;
+	// Broad organic hull-plate warp (8-12 m scale) so sunlit highlights sweep smoothly across the hull
+	float warp_x = (vnoise(vec2(v_local_pos.z * 0.11, v_local_pos.y * 0.16)) - 0.5) * 1.4;
+	float warp_y = (vnoise(vec2(v_local_pos.z * 0.09 + 17.3, v_local_pos.y * 0.18)) - 0.5) * 1.0;
+	float du = du_rib * 0.25 + warp_x * 0.85;
+	float dv = warp_y * 0.65;
 	// Subtle vertical water-film trickle ripples inside splash zone
-	float film = (vnoise(vec2(v_local_pos.z * 3.8, v_local_pos.y * 1.8)) - 0.5) * 0.45 * wet;
+	float film = (vnoise(vec2(v_local_pos.z * 2.4, v_local_pos.y * 1.4)) - 0.5) * 0.35 * wet;
 
-	float oc_amt = oil_can_strength * side_facing * mix(0.22, 1.0, is_hull);
+	float oc_amt = oil_can_strength * side_facing * mix(0.20, 1.0, is_hull);
 
 	// 4. Combine glTF Normal Map + Oil-Canning Plate Normal Perturbation
 	vec3 n_ts = vec3(0.0, 0.0, 1.0);
@@ -126,8 +124,8 @@ void fragment() {
 		n_ts.xy *= normal_scale;
 		n_ts.z = sqrt(max(1.0 - dot(n_ts.xy, n_ts.xy), 0.01));
 	}
-	n_ts.x += (du + film) * oc_amt * 2.2;
-	n_ts.y += (dv + film * 0.5) * oc_amt * 1.4;
+	n_ts.x += (du + film) * oc_amt * 1.6;
+	n_ts.y += (dv + film * 0.5) * oc_amt * 1.1;
 	n_ts = normalize(n_ts);
 	NORMAL_MAP = n_ts * 0.5 + 0.5;
 	NORMAL_MAP_DEPTH = 1.0;
