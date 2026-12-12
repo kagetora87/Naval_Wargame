@@ -378,7 +378,8 @@ public partial class Ship : Node3D
             : (ModelPath.Contains("ddg51", System.StringComparison.OrdinalIgnoreCase)
                || ModelPath.Contains("lcs2", System.StringComparison.OrdinalIgnoreCase)
                || ModelPath.Contains("lha", System.StringComparison.OrdinalIgnoreCase)
-               || ModelPath.Contains("renhai", System.StringComparison.OrdinalIgnoreCase))
+               || ModelPath.Contains("renhai", System.StringComparison.OrdinalIgnoreCase)
+               || ModelPath.Contains("luyang3", System.StringComparison.OrdinalIgnoreCase))
                 ? Sensors.Esm.EsmSettings.Slq32Path
                 : "";
         if (!string.IsNullOrEmpty(esmPath) && GetNodeOrNull<Sensors.Esm.ShipEsm>("Esm") == null)

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MobilitySettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/mobility/MobilitySettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 052D Luyang III-class · Handling"
+TopSpeed = 30.0
+Acceleration = 0.52
+Deceleration = 0.62
+TurnCircle = 620.0
+RudderTime = 6.2
+TurnSpeedLoss = 0.25
+SeaStatePenaltyFrom = 6
+SpeedLossPerSeaState = 0.10
+TurnCircleGrowthPerSeaState = 0.10
+MinSeaSpeedShare = 0.35

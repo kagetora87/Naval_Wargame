@@ -21,7 +21,28 @@ public static class MountModules
     public const string Token = "MOUNT";
     public const string KindsDir = "res://ships/mounts/kinds/";
 
-    public static string ScenePath(string kind) => $"res://assets/mounts/{kind}/{kind}.gltf";
+    private static readonly Dictionary<string, string> Aliases = new()
+    {
+        ["type517"] = "type517b",
+        ["yu7_triple"] = "svtt",
+        ["mk32"] = "svtt",
+        ["wtd"] = "watertight_door",
+    };
+
+    private static string ResolveKind(string kind) =>
+        !string.IsNullOrEmpty(kind) && Aliases.TryGetValue(kind, out string mapped) ? mapped : kind;
+
+    public static string ScenePath(string kind)
+    {
+        string k = ResolveKind(kind);
+        string mountPath = $"res://assets/mounts/{k}/{k}.gltf";
+        if (ResourceLoader.Exists(mountPath)) return mountPath;
+        string radarPath = $"res://assets/radars/{k}/{k}.gltf";
+        if (ResourceLoader.Exists(radarPath)) return radarPath;
+        string propPath = $"res://assets/props/{k}/{k}.gltf";
+        if (ResourceLoader.Exists(propPath)) return propPath;
+        return mountPath;
+    }
 
     /// <summary>Kind named by a socket: its glTF extras "mount", else empty.</summary>
     public static string KindOf(Node socket)
@@ -80,7 +101,8 @@ public static class MountModules
     /// <summary>Default limits file of a kind (null when it has none).</summary>
     public static MountSettings KindDefaults(string kind)
     {
-        string p = KindsDir + kind + ".tres";
+        string k = ResolveKind(kind);
+        string p = KindsDir + k + ".tres";
         return ResourceLoader.Exists(p) ? ResourceLoader.Load<MountSettings>(p) : null;
     }
 }

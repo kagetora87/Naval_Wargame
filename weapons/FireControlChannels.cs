@@ -100,7 +100,7 @@ public sealed class FireControlChannels
     private static bool IsDdgShip(Ship ship)
     {
         if (ship == null || !GodotObject.IsInstanceValid(ship)) return true;
-        if (IsType054bShip(ship) || IsLhaShip(ship) || IsRenhaiShip(ship)) return false;
+        if (IsType054bShip(ship) || IsLhaShip(ship) || IsRenhaiShip(ship) || IsLuyang3Ship(ship)) return false;
         if (!string.IsNullOrEmpty(ship.ModelPath) && ship.ModelPath.Contains("ddg51", StringComparison.OrdinalIgnoreCase))
             return true;
         if (ship.Rig?.Mounts.ContainsKey("SPG62_Fwd") ?? false)
@@ -113,6 +113,10 @@ public sealed class FireControlChannels
     private static bool IsRenhaiShip(Ship ship) =>
         ship != null && GodotObject.IsInstanceValid(ship) && !string.IsNullOrEmpty(ship.ModelPath)
         && (ship.ModelPath.Contains("renhai", StringComparison.OrdinalIgnoreCase) || ship.ModelPath.Contains("055", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsLuyang3Ship(Ship ship) =>
+        ship != null && GodotObject.IsInstanceValid(ship) && !string.IsNullOrEmpty(ship.ModelPath)
+        && (ship.ModelPath.Contains("luyang3", StringComparison.OrdinalIgnoreCase) || ship.ModelPath.Contains("052d", StringComparison.OrdinalIgnoreCase));
 
     private static bool IsType054bShip(Ship ship) =>
         ship != null && GodotObject.IsInstanceValid(ship) && !string.IsNullOrEmpty(ship.ModelPath)
@@ -130,6 +134,7 @@ public sealed class FireControlChannels
         get
         {
             if (IsRenhaiShip(Ship)) return "Type 055 X-Band ICWI";
+            if (IsLuyang3Ship(Ship)) return "Type 052D X-Band ICWI";
             if (IsType054bShip(Ship)) return "Type 054B X-Band ICWI";
             if (IsLhaShip(Ship)) return "Mk 95 Illuminator";
             if (IsDdg) return "AN/SPG-62";
@@ -143,6 +148,7 @@ public sealed class FireControlChannels
         {
             if (MaxTerminalIlluminatorsOverride.HasValue) return MaxTerminalIlluminatorsOverride.Value;
             int baseCount = IsRenhaiShip(Ship) ? 6
+                : IsLuyang3Ship(Ship) ? 4
                 : IsType054bShip(Ship) ? 4
                 : IsLhaShip(Ship) ? 2
                 : IsDdg ? CecRules.Load().DdgMaxTerminalIlluminators
@@ -158,6 +164,7 @@ public sealed class FireControlChannels
         {
             if (MaxActiveUplinksOverride.HasValue) return MaxActiveUplinksOverride.Value;
             if (IsRenhaiShip(Ship)) return 16;
+            if (IsLuyang3Ship(Ship)) return 12;
             if (IsType054bShip(Ship)) return 8;
             if (IsLhaShip(Ship)) return 6;
             if (IsDdg) return CecRules.Load().DdgMaxActiveUplinks;

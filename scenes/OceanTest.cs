@@ -1729,8 +1729,11 @@ public partial class OceanTest : Node3D
             }
             if (_luyang3 && si == Ddg51Index)
             {
-                s.Name = "Type 052D Luyang III";
-                s.ModelPath = "res://assets/ships/luyang3/luyang3.gltf";
+                s.Name = "PLAN Kunming (DDG-172 · Type 052D)";
+                s.ModelPath = Luyang3WeaponSuite.ModelPath;
+                s.HullClassPath = Luyang3WeaponSuite.HullClassPath;
+                s.MobilityPath = Luyang3WeaponSuite.MobilityPath;
+                s.RadarPath = Luyang3WeaponSuite.RadarFitPath;
                 s.Length = 157f; s.Beam = 18f; s.Draft = 5.2f;
             }
             bool jiangdaoSlot = _jiangdao && si == Ddg51Index;   // Type 056A corvette: no hangar, no US suite or helo
@@ -1906,6 +1909,8 @@ public partial class OceanTest : Node3D
                     MaxTrainHalfArcDeg = 122f,
                 });
             }
+            if (_luyang3 && si == Ddg51Index)
+                Luyang3WeaponSuite.Attach(s, this, embarkHelos: false);
         }
 
         SetupNsm();

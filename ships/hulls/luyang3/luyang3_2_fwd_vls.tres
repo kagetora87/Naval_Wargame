@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HullSectionSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullSectionSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 052D · 2 Forward VLS & CIWS"
+From = 0.17
+To = 0.34
+HitPoints = 1050.0
+Armour = 1
+FloodCapacity = 420.0
+Systems = PackedStringArray("VLS_F", "CIWS_Fwd")

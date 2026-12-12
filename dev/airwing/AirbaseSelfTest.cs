@@ -1032,6 +1032,31 @@ public static class AirbaseSelfTest
         Check(renhaiTotalVls == 112 && renhaiSuite.Gun130 != null && renhaiSuite.Type1130Ciws != null && renhaiSuite.Hhq10 != null && renhaiSuite.Type726Chaff != null && renhaiSuite.Helos.Count == 2,
             $"Type 055 Renhai combat suite wired ({renhaiSuite.Hhq9bVls?.Ready} HHQ-9B + {renhaiSuite.Yj18aVls?.ReadyCount} YJ-18A + {renhaiSuite.Yj20Vls?.ReadyCount} YJ-20 + {renhaiSuite.Hhq16Vls?.Ready} HHQ-16B = {renhaiTotalVls} VLS, 130mm, CIWS, HHQ-10, 4x Chaff, {renhaiSuite.Helos.Count} helos)");
 
+        // 17b. Verify PLAN Type 052D Luyang III DDG: 6-section hull, 4x ICWI illuminators, 12 uplinks, 64 VLS cells, modular radars & weapons, and 1x hangar helo
+        var ddg172 = new Ships.Ship
+        {
+            Name = "DDG-172_Luyang3_Test",
+            Side = 1,
+            ModelPath = Ships.Luyang3WeaponSuite.ModelPath,
+            HullClassPath = Ships.Luyang3WeaponSuite.HullClassPath,
+            MobilityPath = Ships.Luyang3WeaponSuite.MobilityPath,
+            RadarPath = Ships.Luyang3WeaponSuite.RadarFitPath,
+        };
+        world.AddChild(ddg172);
+        var luyangSuite = Ships.Luyang3WeaponSuite.Attach(ddg172, world);
+        await Frames(tree, 2);
+        var chLuyang = Weapons.FireControlChannels.For(ddg172);
+        Check(ddg172.Damage?.Hull != null && ddg172.Damage.Hull.Sections.Length == 6 && chLuyang.EffectiveMaxTerminalIlluminators == 4 && chLuyang.EffectiveMaxActiveUplinks == 12,
+            $"Type 052D Luyang III hull & fire control loaded ({ddg172.Damage?.Hull?.Sections.Length ?? 0} sections, {chLuyang.EffectiveMaxTerminalIlluminators} ICWI illum, {chLuyang.EffectiveMaxActiveUplinks} uplinks)");
+        int luyangTotalVls = (luyangSuite.Hhq9bVls?.Ready ?? 0) + (luyangSuite.Hhq16Vls?.Ready ?? 0) + (luyangSuite.Yj18aVls?.ReadyCount ?? 0);
+        bool luyangRadarsFitted = ddg172.Rig != null
+            && ddg172.Rig.MountKinds.ContainsKey("Radar_Air")
+            && ddg172.Rig.MountKinds.ContainsKey("Radar_Surface")
+            && ddg172.Rig.MountKinds.ContainsKey("Radar_GunFC")
+            && ddg172.Rig.MountKinds.ContainsKey("Radar_Targeting");
+        Check(luyangTotalVls == 64 && luyangSuite.Gun130 != null && luyangSuite.Type1130Ciws != null && luyangSuite.Hhq10 != null && luyangSuite.Type726Chaff != null && luyangSuite.Helos.Count == 1 && luyangRadarsFitted,
+            $"Type 052D Luyang III combat suite & modular radars wired ({luyangSuite.Hhq9bVls?.Ready} HHQ-9B + {luyangSuite.Yj18aVls?.ReadyCount} YJ-18A + {luyangSuite.Hhq16Vls?.Ready} HHQ-16B = {luyangTotalVls} VLS, 130mm, CIWS, HHQ-10, 4x Chaff, 4x radars={luyangRadarsFitted}, {luyangSuite.Helos.Count} helo)");
+
         // 18. Verify Ballistic / Quasi-Ballistic ASuW Missiles (YJ-20 & SM-6 ASuW): min-range enforcement, multi-stage boost & separation, lofted ballistic apogee, and BMD-only defense rules
         var farTargetShip = new Ships.Ship
         {

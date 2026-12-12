@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RadarFit" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarFit.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 052D Luyang III · AESA & Horizon Suite"
+ClassName = "Type 052D Luyang III"
+Echo = "res://sensors/radar/echoes/luyang3_echo.tres"
+Radar1 = "res://sensors/radar/sets/type346a.tres"
+Radar1Height = 19.0
+Radar1System = "Type346A"
+Radar2 = "res://sensors/radar/sets/type364.tres"
+Radar2Height = 27.1
+Radar2System = "Type364"
+Radar3 = "res://sensors/radar/sets/navigation_radar.tres"
+Radar3Height = 22.0
+Radar3System = "NavRadar_Mast"

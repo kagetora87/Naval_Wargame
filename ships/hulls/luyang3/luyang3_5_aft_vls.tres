@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HullSectionSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullSectionSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 052D · 5 Aft VLS, HHQ-10 & Decoys"
+From = 0.69
+To = 0.84
+HitPoints = 1000.0
+Armour = 1
+FloodCapacity = 400.0
+Systems = PackedStringArray("VLS_A", "HHQ10", "Chaff", "Decoy_1", "Decoy_2", "Decoy_3", "Decoy_4", "Shaft_P", "Shaft_S")

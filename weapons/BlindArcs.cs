@@ -162,9 +162,11 @@ public static class BlindArcs
             return Mathf.Min(maxIlluminators, clear);
         }
 
-        if (mp.Contains("type054b", StringComparison.OrdinalIgnoreCase) || mp.Contains("renhai", StringComparison.OrdinalIgnoreCase))
+        if (mp.Contains("type054b", StringComparison.OrdinalIgnoreCase)
+            || mp.Contains("renhai", StringComparison.OrdinalIgnoreCase)
+            || mp.Contains("luyang3", StringComparison.OrdinalIgnoreCase))
         {
-            // Type 054B / Type 055 Renhai use 360-degree mast-mounted X-band AESA ICWI channels (tied to mast radar health)
+            // Type 054B / Type 052D Luyang III / Type 055 Renhai use 360-degree mast/AESA ICWI channels (tied to radar health)
             return DamageSystem.IsUp(ship, "Radar") ? maxIlluminators : 0;
         }
 

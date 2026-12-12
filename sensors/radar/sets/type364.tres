@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RadarSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sensors/radar/RadarSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 364 · Seagull C/X-Band Horizon Search"
+ShortName = "Type 364"
+Power = 45.0
+AntennaGain = 32.0
+Losses = 1.8
+ScanPeriod = 2.0
+MaxRange = 110.0
+MinRange = 150.0
+MaxAltitude = 14000.0
+WeatherSensitivity = 0.35
+ClutterRejection = 0.86
+DopplerSpeed = 20.0
+JamResistance = 0.68
+BearingErrorMrad = 3.2
+RangeError = 12.0

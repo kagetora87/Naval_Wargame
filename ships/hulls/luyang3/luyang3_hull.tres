@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HullClassSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullClassSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 052D Luyang III-class DDG"
+Sections = PackedStringArray("luyang3_1_bow.tres", "luyang3_2_fwd_vls.tres", "luyang3_3_bridge_mast.tres", "luyang3_4_machinery.tres", "luyang3_5_aft_vls.tres", "luyang3_6_hangar_stern.tres")
+PropulsionSystems = PackedStringArray("GasTurbine_P", "GasTurbine_S", "Diesel_P", "Diesel_S", "Shaft_P", "Shaft_S")
+ReserveBuoyancy = 2200.0
+HullHeight = 16.5
+DamageControlTeams = 2
+FireFightRate = 0.025
+BreachRepairRate = 0.050
+SystemRepairTime = 120.0
+PumpRate = 1.6

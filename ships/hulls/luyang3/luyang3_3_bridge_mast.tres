@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HullSectionSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ships/hulls/HullSectionSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Type 052D · 3 Bridge & Type 346A AESA"
+From = 0.34
+To = 0.52
+HitPoints = 1150.0
+Armour = 1
+FloodCapacity = 450.0
+Systems = PackedStringArray("Bridge", "Helm", "Type346A", "Type364", "Radar", "XBandMast", "NavRadar_Mast", "Generators_F")

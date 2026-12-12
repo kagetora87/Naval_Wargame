@@ -84,8 +84,8 @@ void fragment() {
 		metal = orm.b;
 	}
 
-	// Tighten dry marine silicone-alkyd paint roughness so hulls visibly catch sun & sky sheen
-	float dry_rough = mix(clamp(rough * 0.65, 0.24, 0.46), clamp(rough * 0.46, 0.16, 0.30), is_hull);
+	// Consistent semi-gloss dry marine enamel across both hull and superstructure (zero shading seam between them)
+	float dry_rough = clamp(rough * 0.56, 0.20, 0.42);
 
 	// 2. Dynamic World-Height Wet Waterline & Sea-Spray Band (strongest on hull sides near ocean)
 	float side_facing = 1.0 - abs(v_world_nrm.y); // 1 on vertical/flared hull sides, 0 on flat horizontal decks
@@ -130,21 +130,21 @@ void fragment() {
 	NORMAL_MAP = n_ts * 0.5 + 0.5;
 	NORMAL_MAP_DEPTH = 1.0;
 
-	// 5. Final PBR outputs
+	// 5. Final PBR outputs (uniform dry marine enamel across hull & superstructure; is_hull only drives wetness & flex)
 	ALBEDO = alb;
 	ROUGHNESS = final_rough;
-	METALLIC = max(metal, mix(0.06, 0.16, is_hull));
+	METALLIC = max(metal, 0.08);
 	SPECULAR = mix(0.68, 0.85, wet);
 
 	// Crisp semi-gloss marine enamel clearcoat (mirror-wet sheen near waterline)
-	CLEARCOAT = mix(mix(0.48, 0.88, is_hull), 1.0, wet);
-	CLEARCOAT_ROUGHNESS = mix(mix(0.18, 0.09, is_hull), 0.03, wet);
+	CLEARCOAT = mix(0.62, 1.0, wet);
+	CLEARCOAT_ROUGHNESS = mix(0.13, 0.03, wet);
 
-	// Subtle Fresnel sky & sunlit sea-glint shimmer across hull flare & wet lower hull
+	// Subtle Fresnel sky & sunlit sea-glint shimmer across painted steel & wet lower hull
 	float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 	float fresnel = pow(1.0 - ndv, 3.2);
-	float plate_glint = clamp(0.5 + 0.35 * du + 0.25 * dv, 0.0, 1.0);
-	vec3 sky_sheen = vec3(0.56, 0.70, 0.86) * fresnel * mix(0.05, 0.16, is_hull) * mix(0.82, 1.22, plate_glint);
+	float plate_glint = clamp(0.5 + 0.30 * du + 0.20 * dv, 0.0, 1.0);
+	vec3 sky_sheen = vec3(0.56, 0.70, 0.86) * fresnel * 0.10 * mix(0.86, 1.14, plate_glint);
 	vec3 wet_glint = vec3(0.70, 0.82, 0.96) * fresnel * wet * (0.20 + 0.22 * plate_glint);
 	EMISSION = (sky_sheen + wet_glint) * (1.0 - final_rough * 0.55);
 
