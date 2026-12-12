@@ -63,14 +63,15 @@ open the exported glTF (`blender_launch file "assets/ships/<ship>/<ship>.gltf"`)
 
 ## A round with it
 
-Remote Control session in `D:\Naval Wargame-deepseek` (standing capture folder, rule 14b). Brief:
+Remote Control session in the capture folder the job was given (rule 14b). Standard brief and allow-list: [pc-capture-permissions.md](pc-capture-permissions.md#rc-brief-standard-copy-and-fill-in) (exact command forms, one per line, no `git -C`/`cd &&`/scripts). Brief:
 
-> Work only in D:\Naval Wargame-deepseek (Takeru's rule 14b). `git fetch origin <branch>`; `git checkout -B <branch>
+> Work only in <capture folder> (Takeru's rule 14b). `git fetch origin <branch>`; `git checkout -B <branch>
 > FETCH_HEAD`; `dotnet build` (this also rebuilds the Blender and game bridges). Then use the blender tools:
 > blender_build ship "<ship>" (wait with blender_job until it finishes; report the bake-cache lines and minutes),
 > blender_launch file "tools/blender/<ship>/<ship>.blend", blender_render the reference angles into folder "<ship>/<round>",
 > blender_run_script tools/blender/<ship>/sweep_check.py, blender_stop. Then the naval-game tools for in-game pictures.
-> Review the pictures yourself against <reference> and send back findings only.
+> Review the pictures yourself against <reference> and send back findings only. After a bake: `git add assets/ships/<ship>`;
+> `git commit -m "<ship>: GPU bake (PC round <round>)"`; `git push origin <claude/branch>`; reply with the commit id.
 
 - Bakes: `blender_build` replaces `bash build.sh` from the shell. The bake cache stays in this folder
   (`tools/blender/<ship>/out/ao_cache`), as [ship-model-blender.md](ship-model-blender.md) requires.

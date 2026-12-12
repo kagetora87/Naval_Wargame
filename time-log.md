@@ -419,3 +419,5 @@ One line per action: date | thread | action | actual minutes (from commit, file 
 | 2026-12-11 | Build the Type 072-III landing ship | Helideck text measured + fixed in cloud, premerge gap fixes | 6 |
 | 2026-12-11 | Build the Type 072-III landing ship | PC round r5 after allow-list install (bake 5.0 min, 0 prompts) | 7 |
 | 2026-12-11 | Build the Type 072-III landing ship | Premerge check (PASS), time log, report page | 12 |
+| 2026-12-11 | Cut PC permission prompts for good | Read permission setup, workflows and Claude Code permission/auto-mode docs; list every PC round step; found cause (script rules dropped in auto mode, ask rules on commit/push) | 4 |
+| 2026-12-11 | Cut PC permission prompts for good | Consolidated settings.local.json (allow/ask/deny for Bash + PowerShell), rule-matching check of 35 commands, pc-capture-permissions.md rewrite, brief templates in 4 docs, README line | 5 |

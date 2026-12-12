@@ -41,7 +41,7 @@ The ship is held stopped (no bow spray over the hull or numbers) unless `speed_k
 
 **On the PC through the game MCP (default, rule 15).** RC brief:
 
-> Work only in D:\Naval Wargame-deepseek (standing capture folder, Takeru's rule 14b). `git fetch origin <branch>`;
+> Work only in <capture folder> (standing capture folder, Takeru's rule 14b). Each command on its own, exactly as written. `git fetch origin <branch>`;
 > `git checkout -B <branch> FETCH_HEAD`; `dotnet build`; game_import (the folder's import cache
 > must match the branch, or models load as the grey placeholder hull). game_launch args "<sandbox flag> --sandbox" (e.g.
 > "--zumwalt --sandbox"; no flag for ddg51/lcs2/lha or for classes without one), then game_ship_review ship "<class>"
@@ -52,7 +52,7 @@ For a critic pass, end the brief with the `pc-critic` skill instead of "review t
 as director, and only the kept findings come back.
 
 The tool returns the shot list and shows the contact sheet (and the reference sheet). Pictures stay on the PC in
-`captures\mcp\review\<class>\<tag>\` for the cloud thread to stage (rule 14a). `sets` and `only` narrow a re-check
+`captures\mcp\review\<class>\<tag>\`; report shots go to the cloud by commit (`docs/reports/<job>/`, [pc-capture-permissions.md](pc-capture-permissions.md)). `sets` and `only` narrow a re-check
 (`only: ["hangar"]`). With no `ship` it lists the classes.
 
 **Command line** (scripted rounds, `capture-run.ps1`): `-- --capture-review <class> <tag>`; environment

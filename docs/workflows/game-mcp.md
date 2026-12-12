@@ -63,8 +63,8 @@ can be started and stopped any number of times within one session.
 
 ## A round with it
 
-1. Remote Control session in `D:\Naval Wargame-deepseek` (as before). Brief:
-   > Work only in D:\Naval Wargame-deepseek (standing capture folder, Takeru's rule 14b).
+1. Remote Control session in the capture folder the job was given. Standard brief and allow-list: [pc-capture-permissions.md](pc-capture-permissions.md#rc-brief-standard-copy-and-fill-in) (exact command forms, one per line, no `git -C`/`cd &&`/scripts). Round part:
+   > Work only in <capture folder> (standing capture folder, Takeru's rule 14b).
    > `git fetch origin <branch>`; `git checkout -B <branch> FETCH_HEAD`; `dotnet build`
    > (this also rebuilds the game bridge). Then use the naval-game tools: game_launch with
    > args "<mode> --sandbox", frame with game_camera, game_screenshot with folder
@@ -79,8 +79,9 @@ can be started and stopped any number of times within one session.
    hitch, during loading), so `game_settings_*` calls don't stall a measurement later.
 4. FPS checks: launch without `fixed_fps`, frame the view, `game_wait` 10 s, read p95 and
    1% low; compare within one run. Blender closed (rule 10).
-5. Pictures for the cloud thread are already on disk in `captures\mcp\<topic>\<round>\`: the
-   thread stages them with read-only folder access after the round (rule 14a).
+5. Pictures stay on disk in `captures\mcp\<topic>\<round>\`. When the cloud thread needs some (report shots),
+   the brief has the RC session copy them to `docs/reports/<job>/`, commit and `git push origin <claude/branch>`;
+   the thread pulls from git (default route since 2026-12-11, [pc-capture-permissions.md](pc-capture-permissions.md)).
 
 ## Installing or updating on the PC
 
