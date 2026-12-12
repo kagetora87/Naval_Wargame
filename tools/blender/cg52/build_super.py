@@ -19,14 +19,27 @@ def ring(plan, z):
     return [(x, y, z) for x, y in plan]
 
 
+NO_TRIM = ("Bridge_Roof", "Flight_Deck_House", "Fwd_Funnel_House", "Aft_Funnel_House")
+
+
 def block(name, plans, m="M_Super", parent=None):
+    """Deckhouse block from plan rings; the top edge gets a 12 cm drip strip standing 5 cm proud (Takeru r2: blank
+    boxes with no edge detail)."""
     p = Part(name)
     p.rings([ring(pl, z) for z, pl in plans], m)
+    if name not in NO_TRIM:
+        z1, top = plans[-1]
+        out = offset_poly(top, -0.05)
+        p.rings([ring(offset_poly(top, 0.01), z1 - 0.14), ring(out, z1 - 0.14), ring(out, z1 - 0.02), ring(offset_poly(top, 0.01), z1 - 0.02)],
+                m, cap0=False, cap1=False)
     return p.build(parent=parent or ROOT)
 
 
-def leaning(name, plan, z0, z1, m="M_Super"):
-    return block(name, [(z0, plan), (z1, offset_poly(plan, TL * (z1 - z0)))], m)
+def leaning(name, plan_at, z0, z1, m="M_Super"):
+    """Block whose walls lean in 10 deg. plan_at(d) gives the plan inset d with the SAME corner chamfer: a plain
+    offset_poly of a chamfered plan shrinks each 45 deg chamfer by 0.83 d, and at these heights (d 0.74-0.99) the
+    chamfers inverted, twisting the corner walls (black slits / open corners in game, Takeru 2026-12-11)."""
+    return block(name, [(z0, plan_at(0.0)), (z1, plan_at(TL * (z1 - z0)))], m)
 
 
 glass = Part("Glass")
@@ -53,8 +66,7 @@ def panes(n, a, b, z0, z1, w, out):
 # ------------------------------------------------------------------ forward radar block (spec 2.1, 2.2)
 FL = crect(21.3, 35.0, 7.5, c=0.5)
 block("Fwd_Block_Low", [(Z_MAIN - 0.05, FL), (Z02, FL)])
-leaning("Fwd_Block", FL, Z02 - 0.02, Z04)
-FTOP = offset_poly(FL, TL * (Z04 - Z02 + 0.02))
+leaning("Fwd_Block", lambda d: crect(21.3 + d, 35.0 - d, 7.5 - d, c=0.5), Z02 - 0.02, Z04)
 
 # ------------------------------------------------------------------ bridge, visor roof, wings (spec 2.2)
 # Critic r1 K6 (photo fwd_gun_superstructure_cg55): the full-width window band sits straight on top of the sloped array
@@ -102,7 +114,7 @@ def stacks(name, spec, z0, z1, cap=0.4):
     xs = [x for x, y, d in spec]; ys = [y for x, y, d in spec]; rs = [d / 2 for x, y, d in spec]
     x0 = min(x - r for x, r in zip(xs, rs)) - 0.35; x1 = max(x + r for x, r in zip(xs, rs)) + 0.35
     y0 = min(y - r for y, r in zip(ys, rs)) - 0.35; y1 = max(y + r for y, r in zip(ys, rs)) + 0.35
-    zc = z1 - 0.9
+    zc = max(z0 + 0.6, z1 - 2.6)                                  # pipes stand ~2.5 m clear (Takeru r2: stubs)
     base = xrect(y0, y1, x0, x1, c=0.45)
     top = offset_poly(base, math.tan(math.radians(4.0)) * (zc - z0))
     st.rings([ring(base, z0), ring(top, zc), ring(offset_poly(top, 0.12), zc + 0.12)], "M_Super", cap0=False)
@@ -176,7 +188,7 @@ lin.build(parent=IH, recalc=False)
 lt = Part("Interior_Hangar_Lights")
 for xc in (-4.3, 4.3):
     for dx in (-1.0, 1.0):
-        lt.box((xc + dx, -24.5, HZ_ROOF - 0.08), (0.25, 10.0, 0.08), "M_Light")
+        lt.box((xc + dx, -24.5, HZ_ROOF - 0.06), (0.25, 10.0, 0.08), "M_Light")
     lt.box((xc, -24.0, HZ0 + 0.03), (0.35, 12.0, 0.03), "M_Metal")                        # RAST track run-in
 lt.build(parent=IH)
 
@@ -194,7 +206,7 @@ ga.build(parent=ROOT)
 
 # ------------------------------------------------------------------ aft radar block (port half) and aft funnel group
 AR = xrect(-31.0, -20.0, -7.0, 1.0, c=0.3)
-leaning("Aft_Block", AR, Z03 - 0.02, 18.2)
+leaning("Aft_Block", lambda d: xrect(-31.0 + d, -20.0 - d, -7.0 + d, 1.0 - d, c=0.3), Z03 - 0.02, 18.2)
 AF = crect(-23.5, -16.5, 3.5, c=0.5, xc=3.0)
 block("Aft_Funnel_House", [(Z03 - 0.05, AF), (17.5, offset_poly(AF, 0.15))])
 stacks("Aft_Stacks", [(3.0, -17.3, 0.9), (2.0, -17.6, 0.6), (3.0, -19.6, 2.1), (3.0, -21.9, 2.1)], 17.4, 20.2)

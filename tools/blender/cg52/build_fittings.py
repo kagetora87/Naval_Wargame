@@ -100,11 +100,11 @@ for k in range(NB + 1):                                                         
             lm.cyl(P0[order[i]], P1[order[j]], 0.045, "M_Fit", seg=4)
             lm.cyl(P0[order[j]], P1[order[i]], 0.045, "M_Fit", seg=4)
 lm.box((0, -4.7, MZ1 + 0.1), (2.2, 2.4, 0.2), "M_Grating")
-lm.cyl((-7.5, -4.4, 30.5), (7.5, -4.4, 30.5), 0.14, "M_Fit", seg=8)                          # yard Z 30.5
+lm.cyl((-7.5, -3.9, 30.5), (7.5, -3.9, 30.5), 0.14, "M_Fit", seg=8)                          # yard Z 30.5 on the fwd legs (was floating between them)
 for s in (-1, 1):
-    lm.cyl((s * 7.0, -4.4, 30.5), (s * 0.9, -4.4, 28.2), 0.06, "M_Fit", seg=6)
+    lm.cyl((s * 7.0, -3.9, 30.5), (s * 1.0, -3.9, 28.2), 0.06, "M_Fit", seg=6)
     for x in np.arange(1.5, 7.6, 1.2):                                                      # dipoles on the yard
-        lm.cyl((s * x, -4.4, 30.5), (s * x, -4.4, 31.4), 0.025, "M_Fit", seg=4)
+        lm.cyl((s * x, -3.9, 30.5), (s * x, -3.9, 31.4), 0.025, "M_Fit", seg=4)
 TM = Vector((0, -4.6, MZ1))
 lm.cyl(TM + Vector((0, 0, 0.21)), TM + Vector((0, 0, 10.0)), 0.25, "M_Fit", r1=0.12, seg=10, cap0=False)                        # topmast to 41.5
 lm.cyl(TM + Vector((0, 0, 2.1)), TM + Vector((0, 0, 2.2)), 1.2, "M_Grating", seg=16)          # platform Z 33.6
@@ -143,12 +143,33 @@ def spg62(name, base, yaw=0.0):
     return e
 
 
+# director towers (Takeru/critic r2: plain box towers): octagonal drums with a railed platform under each SPG-62,
+# the tall aft tower with an intermediate platform and a rung ladder
 ped = Part("Director_Pedestals")
-for x in (-3.6, 3.6):                                                                         # bridge roof pedestals
-    ped.rings([[(x - 1.1, y, Z_BR + 0.28), (x + 1.1, y, Z_BR + 0.28), (x + 0.9, y, 21.4), (x - 0.9, y, 21.4)] for y in (22.4, 24.6)], "M_Super")
-ped.rings([[(-3.5 + dx * 1.2, -19.3 + dy * 1.2, z) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for z in (Z03 - 0.02, 21.4)], "M_Super")   # aft tower
-ped.rings([[(-3.5 + dx * 1.0, -24.3 + dy * 1.0, z) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for z in (18.1, 19.4)], "M_Super")
-ped.build(parent=ROOT)
+drl = Part("Director_Rails")
+
+
+def octa(cx, cy, R):
+    return [(cx + R * math.cos(math.radians(22.5 + 45 * k)), cy + R * math.sin(math.radians(22.5 + 45 * k))) for k in range(8)]
+
+
+def director_tower(cx, cy, z0, z1, R=1.0, P=1.75, mids=(), lad=None):
+    ped.rings([[(x, y, z0) for x, y in octa(cx, cy, R * 1.12)], [(x, y, z0 + 0.25) for x, y in octa(cx, cy, R)],
+               [(x, y, z1 - 0.2) for x, y in octa(cx, cy, R)]], "M_Super", cap0=False)
+    for zp in list(mids) + [z1 - 0.2]:
+        ped.rings([[(x, y, zp) for x, y in octa(cx, cy, P)], [(x, y, zp + 0.2) for x, y in octa(cx, cy, P)]], "M_Grating")
+        pts = [(x, y, zp + 0.2) for x, y in octa(cx, cy, P - 0.06)]
+        rail(drl, pts[1:] + pts[:1], h=1.0, spacing=1.1)
+    if lad:
+        F.ladder(lad_p, cx, cy + R, z0 + 0.12, z1 - 0.2, (0, 1, 0))
+
+
+lad_p = Part("Director_Ladders")
+for x in (-3.6, 3.6):                                                                         # bridge roof
+    director_tower(x, 23.5, Z_BR + 0.25, 21.4, R=0.9, P=1.6)
+director_tower(-3.5, -19.3, Z03 - 0.02, 21.4, R=1.25, P=1.9, mids=(17.6,), lad=True)          # aft tower
+director_tower(-3.5, -24.3, 18.05, 19.4, R=0.95, P=1.6)                                       # on the aft block roof
+ped.build(parent=ROOT); fine(drl.build(parent=ROOT)); fine(lad_p.build(parent=ROOT))
 spg62("SPG62_Fwd_P", (-3.6, 23.5, 21.4))
 spg62("SPG62_Fwd_S", (3.6, 23.5, 21.4))
 spg62("SPG62_Aft_1", (-3.5, -19.3, 21.4), yaw=180)
@@ -158,25 +179,44 @@ dm = Part("Radomes")
 pdl = Part("Radome_Pedestals")
 
 
-def radome(c, d, h=None, ped_from=None, skirt=0.3):
+def radome(c, d, h=None, ped_from=None, skirt=0.3, house=False):
+    """Radome. house=True (big SATCOM domes, critic/Takeru r2: thin stalks read as mushrooms): the dome sits on a drum
+    of its own diameter, on a railed platform carried by a chamfered equipment house from ped_from. Otherwise a small
+    dome on a post (as the photos show for the small domes)."""
     c = Vector(c); r = d / 2
+    if house:
+        skirt = 0.45 * r
     dm.dome(c, r, h or r * 1.05, "M_Radome", seg=28, rings=8, skirt=skirt)
-    if ped_from is not None:
-        # stout drum pedestal with a flared foot (critic r1 K8: thin stalks read as mushrooms)
-        pdl.cyl((c.x, c.y, ped_from), (c.x, c.y, ped_from + 0.35), r * 0.66, "M_Super", r1=r * 0.56, seg=24, cap1=False)
-        pdl.cyl((c.x, c.y, ped_from + 0.34), (c.x, c.y, c.z - skirt - 0.1), r * 0.56, "M_Super", r1=r * 0.5, seg=24, cap0=False, cap1=False)
-        pdl.cyl((c.x, c.y, c.z - skirt - 0.15), (c.x, c.y, c.z - skirt), r * 0.95, "M_Super", seg=24)
+    if ped_from is None:
+        return
+    zb = c.z - skirt
+    if house:
+        a = 0.8 * d / 2; P = 0.6 * d
+        hp = [(c.x - a + 0.25, c.y - a), (c.x + a - 0.25, c.y - a), (c.x + a, c.y - a + 0.25), (c.x + a, c.y + a - 0.25),
+              (c.x + a - 0.25, c.y + a), (c.x - a + 0.25, c.y + a), (c.x - a, c.y + a - 0.25), (c.x - a, c.y - a + 0.25)]
+        pdl.rings([[(x, y, ped_from) for x, y in hp], [(x, y, zb - 0.14) for x, y in hp]], "M_Super", cap0=False)
+        pdl.box((c.x, c.y, zb - 0.07), (2 * P, 2 * P, 0.16), "M_Super")                     # platform
+        rail(dome_rails, [(c.x - P + 0.05, c.y - P + 0.05, zb + 0.01), (c.x + P - 0.05, c.y - P + 0.05, zb + 0.01),
+                          (c.x + P - 0.05, c.y + P - 0.05, zb + 0.01), (c.x - P + 0.05, c.y + P - 0.05, zb + 0.01),
+                          (c.x - P + 0.05, c.y - P + 0.55, zb + 0.01)], h=1.0, spacing=1.2)
+        F.ladder(dome_lad, c.x, c.y - a, ped_from, zb - 0.15, (0, -1, 0))
+    else:
+        pdl.cyl((c.x, c.y, ped_from), (c.x, c.y, ped_from + 0.3), r * 0.62, "M_Super", r1=r * 0.5, seg=20)   # closed top (open drum left a ring gap)
+        pdl.cyl((c.x, c.y, ped_from + 0.29), (c.x, c.y, zb - 0.1), r * 0.42, "M_Super", r1=r * 0.38, seg=20, cap0=False, cap1=False)
+        pdl.cyl((c.x, c.y, zb - 0.15), (c.x, c.y, zb), r * 0.95, "M_Super", seg=24)
 
 
+dome_rails, dome_lad = Part("Radome_Rails"), Part("Radome_Ladders")
 radome((0, 22.2, 27.2), 2.2, h=2.1, ped_from=None, skirt=1.1)                                   # foremast drum
 for s in (-1, 1):
-    radome((s * 5.0, 17.0, 19.8), 3.0, ped_from=Z03)                                           # SATCOM pair aft of the bridge
+    radome((s * 5.0, 17.0, 20.4), 3.0, ped_from=Z03, house=True)                               # SATCOM pair aft of the bridge
 radome((3.5, 0.0, 17.9), 1.4, ped_from=Z03 + 1.0)                                              # small dome by the CIWS
-radome((3.5, -25.5, 18.9), 3.2, ped_from=Z03)                                                  # aft large
+radome((3.5, -25.5, 19.6), 3.2, ped_from=Z03, house=True)                                      # aft large
 radome((5.0, -30.0, 18.1), 1.8, ped_from=Z03)                                                  # aft small
-radome((0, -4.6, 33.95), 1.2, skirt=0.2)                                                        # main mast dome
+radome((0, -4.6, 33.88), 1.2, skirt=0.2)   # skirt foot set into the platform (was 5 cm above it)                                                        # main mast dome
 dm.build(parent=ROOT)
 pdl.build(parent=ROOT)
+fine(dome_rails.build(parent=ROOT)); fine(dome_lad.build(parent=ROOT))
 
 # SPQ-9B on the foremast forward side (spins)
 q = spinner("SPQ9B", (0, 22.0, 29.0))
@@ -187,11 +227,15 @@ sq9.cyl((0, 22.0, 28.0), (0, 22.0, 28.1), 0.35, "M_Fit", seg=12)
 sq9.build(parent=q, pivot=(0, 22.0, 29.0))
 F.navradar("NavRadar", (0, 21.0, 34.7), bar_len=2.0, post=0.3)
 F.navradar("SurfRadar", (0, 21.7, 30.9), bar_len=2.4, post=0.2)
+br = Part("Foremast_Brackets")                                                               # radar shelf off the pole
+br.box((0, 21.45, 30.82), (0.9, 1.0, 0.16), "M_Fit")
+br.face([(0, 21.0, 29.9), (0, 21.0, 30.74), (0, 21.85, 30.74)], "M_Fit")
+br.build(parent=ROOT)
 tc = Part("TACAN")
 tc.lathe([(0.0, 0.0), (0.65, 0.0), (0.65, 0.5), (0.3, 0.55), (0.0, 0.55)], (0, -4.6, 41.0), "M_Fit", seg=20)
 for k in range(12):
     a = 2 * math.pi * k / 12
-    tc.cyl((0.6 * math.cos(a), -4.6 + 0.6 * math.sin(a), 41.05), (0.6 * math.cos(a), -4.6 + 0.6 * math.sin(a), 41.45), 0.04, "M_Black", seg=4)
+    tc.cyl((0.67 * math.cos(a), -4.6 + 0.67 * math.sin(a), 41.05), (0.67 * math.cos(a), -4.6 + 0.67 * math.sin(a), 41.45), 0.04, "M_Black", seg=4)
 fine(tc.build(parent=ROOT))
 ew = Part("SLQ32")
 for s in (-1, 1):
@@ -208,6 +252,8 @@ for y, z in ((53.3, top_z(53.3)), (-72.0, Z_FANT + 0.15)):
     pads.cyl((0, y, z - 0.25), (0, y, z + 0.25), 2.1, "M_Fit", seg=32)
 for s in (-1, 1):
     pads.cyl((s * 6.6, -54.5, Z_MAIN), (s * 6.6, -54.5, Z_MAIN + 0.3), 0.8, "M_Fit", seg=20)
+for s in (-1, 1):                                                                            # SVTT foundations (r2: 6-10 cm above deck)
+    pads.cyl((s * 5.25, -42.0, Z_MAIN - 0.1), (s * 5.25, -42.0, Z_MAIN + 0.15), 0.85, "M_Fit", seg=20)
 for y in (-83.2, -80.2):
     pads.box((-4.8, y, Z_FANT + 0.15), (2.6, 3.2, 0.1), "M_Fit")
 pads.build(parent=ROOT)
@@ -312,7 +358,7 @@ gr.cyl((0, 85.6, deck_z(85.6)), (0, 85.6, deck_z(85.6) + 4.0), 0.06, "M_Fit", r1
 gr.cyl((0, -86.2, Z_FANT), (0, -86.8, Z_FANT + 5.5), 0.07, "M_Fit", r1=0.035, seg=6)           # ensign staff
 fine(gr.build(parent=ROOT))
 an = Part("Anchors")
-F.anchor(an, (0.0, 83.4, 5.4), Vector((0, 1, 0)), 40)                                          # stem anchor
+F.anchor(an, (0.0, 82.2, 5.3), Vector((0, 1, 0)), 55)          # stem anchor laid along the 55 deg stem rake into the hawse (was floating 1 m off)
 ya = 78.2
 from cg52lib import hull_hb
 F.anchor(an, (hull_hb(ya, 4.3) + 0.05, ya, 4.2), Vector((1, 0, 0)), 15)                      # starboard pocket anchor
@@ -346,7 +392,7 @@ for s in (-1, 1):
 F.ladder(lad, 0.0, -9.75, Z01, Z02, (0, -1, 0))
 fine(lad.build(parent=ROOT))
 wh = Part("Whips")
-for x, y, z, Lw in ((-6.0, 33.2, Z_BR + 0.3, 9.0), (6.0, 33.2, Z_BR + 0.3, 9.0), (-6.5, -30.5, 18.2, 9.0), (6.5, -16.0, Z03, 9.0),
+for x, y, z, Lw in ((-6.0, 33.2, Z_BR + 0.3, 9.0), (6.0, 33.2, Z_BR + 0.3, 9.0), (-5.9, -29.9, 18.2, 9.0), (6.5, -16.0, Z03, 9.0),
                     (-5.8, -85.8, Z_FANT, 8.0), (5.8, -85.8, Z_FANT, 8.0)):
     F.whip(wh, x, y, z, Lw)
 fine(wh.build(parent=ROOT))

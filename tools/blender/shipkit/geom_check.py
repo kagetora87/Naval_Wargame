@@ -3,6 +3,9 @@
 #  1. Coplanar faces: faces of different parts lying in the same plane and overlapping (z-fighting).
 #  2. Gaps: every connected piece (island) of every part must touch something else; a piece whose
 #     nearest neighbour is further than TOL is floating.
+#  2b. Chain to the hull: every piece must reach the Hull through a chain of contacts. Check 2 alone passed a mast
+#     yard with its dipoles, a whole mast top and an anchor that only touched each other (cg52 r2, Takeru
+#     2026-12-11: "floating parts" in game while GAP said OK). Socket module previews are skipped (not exported).
 #   blender -b ddg51.blend --python geom_check.py
 import bpy, bmesh
 from mathutils import Vector
@@ -94,6 +97,47 @@ for name, cen, gap in floating:
     print(f"GAP {name} piece at ({sx:.2f}, {sy:.2f}, {sz:.2f}) floats {gap:.3f} m from the nearest part")
 if not floating:
     print("GAP OK")
+
+# --- 2b. every piece must chain back to the hull
+def _preview(ob):
+    p = ob
+    while p is not None:
+        if p.name.startswith("Socket_"):
+            return True
+        p = p.parent
+    return False
+
+
+skip = {o.name for o in meshes if _preview(o)}
+adj = [set() for _ in islands]
+for iid, (name, vs, cen, faces, itree) in enumerate(islands):
+    if name in skip:
+        continue
+    for _, j in itree.overlap(tree):
+        oj = owner[j]
+        if oj != iid:
+            adj[iid].add(oj); adj[oj].add(iid)
+    for v in vs[:: max(1, len(vs) // 60)]:
+        for (loc, nrm, idx, dist) in tree.find_nearest_range(v, TOL):
+            oj = owner[idx]
+            if oj != iid:
+                adj[iid].add(oj); adj[oj].add(iid)
+start = [i for i, isl in enumerate(islands) if isl[0] == "Hull"]
+reach = set(start); stack = list(start)
+while stack:
+    a = stack.pop()
+    for b in adj[a]:
+        if b not in reach and islands[b][0] not in skip:
+            reach.add(b); stack.append(b)
+loose = {}
+for iid, isl in enumerate(islands):
+    if iid not in reach and isl[0] not in skip:
+        loose.setdefault(isl[0], []).append(isl[2])
+for name, cs in sorted(loose.items()):
+    print(f"CHAIN {name}: {len(cs)} piece(s) not connected to the hull, e.g. " +
+          "; ".join(f"({c.x:.2f}, {c.y:.2f}, {c.z:.2f})" for c in cs[:3]))
+if not loose:
+    print("CHAIN OK")
 
 # --- 3. underwater show-through: nothing but the hull and its appendages may dip below the waterline
 WET = ("Hull", "Hull_Bulb", "Hull_Appendages", "Prop_", "Rudder_", "Hull_Strakes")
