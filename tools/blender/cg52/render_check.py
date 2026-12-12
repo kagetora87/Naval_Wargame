@@ -48,7 +48,11 @@ VIEWS = (("side", None, None, None, "59f4732512.jpg"),
          # close inspection (floating parts, open walls): bridge, CIWS/funnels, aft block, under the flight deck
          ("x_bridge_p", (-28, 48, 24), 35, (0, 26, 17), None), ("x_ciws_s", (30, 8, 18), 35, (3, 6, 15), None),
          ("x_aft_s", (32, -36, 24), 35, (0, -24, 15), None), ("x_fdeck_low_p", (-24, -58, 9), 30, (0, -40, 7), None),
-         ("x_funnel_p", (-26, 0, 30), 35, (0, 6, 18), None), ("x_bow", (22, 98, 14), 35, (0, 72, 7), None))
+         ("x_funnel_p", (-26, 0, 30), 35, (0, 6, 18), None), ("x_bow", (22, 98, 14), 35, (0, 72, 7), None),
+         ("x_bridge_top_s", (16, 40, 30), 30, (0, 22, 20), None), ("x_bridge_top_p", (-16, 10, 28), 30, (0, 21, 19), None),
+         ("x_fdeck_stairs", (14, -66, 12), 30, (0, -52, 8), None), ("x_rafts", (14, 5, 13), 30, (6, 5, 9), None),
+         ("x_foremast", (12, 34, 30), 30, (0, 22, 25), None), ("x_mainmast_top", (8, 2, 37), 35, (0, -4.6, 33.5), None),
+         ("x_hangar_aft", (0, -100, 22), 30, (0, -40, 8), None), ("x_stern_q", (-30, -100, 16), 30, (0, -66, 6), None))
 from PIL import Image
 tiles = []
 for tag, pos, lens, look, ref in VIEWS:

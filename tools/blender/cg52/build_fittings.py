@@ -60,13 +60,16 @@ vls("VLS_Aft", -66.2, -56.5, Z_MAIN + 0.15, (-1, -1))
 # ================================================================== masts (spec 5.1, 5.2)
 mast = Part("Foremast")
 FM = Vector((0, 21.0, Z04))
-mast.cyl(FM, FM + Vector((0, 0, 17.7)), 0.42, "M_Fit", r1=0.2, seg=14)                       # pole to Z 34.7
+# Takeru 2026-12-12 "not resting on any platform": the pole began at Z04 aft of the leaning block, 3 m above the
+# link house roof. It now stands on that roof (Z03) with a foot plate.
+mast.cyl(Vector((0, 21.0, Z03 - 0.02)), FM + Vector((0, 0, 17.7)), 0.46, "M_Fit", r1=0.2, seg=14)  # pole Z03 -> 34.7
+mast.cyl(Vector((0, 21.0, Z03 - 0.02)), Vector((0, 21.0, Z03 + 0.08)), 0.62, "M_Fit", seg=14)   # foot plate
 for s in (-1, 1):
     mast.cyl(Vector((s * 2.2, 17.6, Z03)), FM + Vector((s * 0.25, -0.2, 9.5)), 0.2, "M_Fit", seg=10)   # raked legs
 mast.cyl(FM + Vector((-6.5, 0, 9.0)), FM + Vector((6.5, 0, 9.0)), 0.13, "M_Fit", seg=8)      # yard Z 30
 for s in (-1, 1):
     mast.cyl(FM + Vector((s * 6.0, 0, 9.0)), FM + Vector((0, 0, 7.2)), 0.06, "M_Fit", seg=6)
-mast.box(FM + Vector((0, 1.2, 9.95)), (2.4, 2.2, 0.15), "M_Grating")                          # platform under the radome
+mast.box(Vector((0, 22.6, 26.03)), (2.6, 2.9, 0.15), "M_Grating")                             # platform the radome stands on (was cutting its middle)
 # critic r1 K8 (single pole): lower yard with its own platform, leg cross-bracing, platform knees
 mast.cyl(FM + Vector((-4.6, 0.3, 5.6)), FM + Vector((4.6, 0.3, 5.6)), 0.11, "M_Fit", seg=8)          # lower yard Z 22.6
 for s in (-1, 1):
@@ -107,11 +110,11 @@ for s in (-1, 1):
         lm.cyl((s * x, -3.9, 30.5), (s * x, -3.9, 31.4), 0.025, "M_Fit", seg=4)
 TM = Vector((0, -4.6, MZ1))
 lm.cyl(TM + Vector((0, 0, 0.21)), TM + Vector((0, 0, 10.0)), 0.25, "M_Fit", r1=0.12, seg=10, cap0=False)                        # topmast to 41.5
-lm.cyl(TM + Vector((0, 0, 2.1)), TM + Vector((0, 0, 2.2)), 1.2, "M_Grating", seg=16)          # platform Z 33.6
+lm.cyl(TM + Vector((0, 0, 2.1)), TM + Vector((0, 0, 2.2)), 1.5, "M_Grating", seg=16)          # platform Z 33.6 (wider: carries the dome beside the topmast)
 lm.cyl(TM + Vector((0, 0, 6.5)), TM + Vector((0, 0, 6.6)), 0.7, "M_Grating", seg=12)          # platform Z 38
 lm.build(parent=ROOT)
 fine_rails = Part("Mast_Rails")
-for zc, r in ((33.7, 1.2), (38.1, 0.7)):
+for zc, r in ((33.7, 1.5), (38.1, 0.7)):
     pts = [(r * math.cos(a), -4.6 + r * math.sin(a), zc) for a in np.linspace(0, 2 * math.pi - 0.3, 12)]
     rail(fine_rails, pts, h=0.9, spacing=0.9)
 rail(fine_rails, [(-1.2, -3.5, MZ1 + 0.2), (1.2, -3.5, MZ1 + 0.2), (1.2, -5.9, MZ1 + 0.2), (-1.2, -5.9, MZ1 + 0.2), (-1.2, -3.8, MZ1 + 0.2)], h=0.9, spacing=1.0)
@@ -215,24 +218,25 @@ def radome(c, d, h=None, ped_from=None, skirt=0.3, house=False):
 
 
 dome_rails, dome_lad = Part("Radome_Rails"), Part("Radome_Ladders")
-radome((0, 22.2, 27.2), 2.2, h=2.1, ped_from=None, skirt=1.1)                                   # foremast drum
+radome((0, 22.85, 26.4), 2.2, h=2.1, ped_from=None, skirt=0.3)    # foremast drum on its platform, clear of the pole (was threaded on it)
 for s in (-1, 1):
-    radome((s * 5.0, 17.0, 20.4), 3.0, ped_from=Z03, house=True)                               # SATCOM pair aft of the bridge
+    radome((s * 5.0, 17.9, 20.4), 3.0, ped_from=Z03, house=True)                               # SATCOM pair aft of the bridge (y 17.0 cut the funnel casing)
 radome((3.5, 0.0, 17.9), 1.4, ped_from=Z03 + 1.0)                                              # small dome by the CIWS
 radome((3.5, -25.5, 19.6), 3.2, ped_from=Z03, house=True)                                      # aft large
 radome((5.0, -30.0, 18.1), 1.8, ped_from=Z03)                                                  # aft small
-radome((0, -4.6, 33.88), 1.2, skirt=0.2)   # skirt foot set into the platform (was 5 cm above it)                                                        # main mast dome
+radome((-0.85, -4.6, 33.88), 0.9, skirt=0.2)   # beside the topmast (was threaded on it)   # skirt foot set into the platform (was 5 cm above it)                                                        # main mast dome
 dm.build(parent=ROOT)
 pdl.build(parent=ROOT)
 fine(dome_rails.build(parent=ROOT)); fine(dome_lad.build(parent=ROOT))
 
 # SPQ-9B on the foremast forward side (spins)
-q = spinner("SPQ9B", (0, 22.0, 29.0))
+QP = Vector((0, 22.85, 29.7))                                                                # on top of the drum dome
+q = spinner("SPQ9B", tuple(QP))
 sq9 = Part("SPQ9B_Array")
-sq9.box((0, 22.0, 29.05), (1.6, 0.5, 1.9), "M_Fit", bevel=0.08)
-sq9.box((0, 22.27, 29.05), (1.45, 0.05, 1.75), "M_FitDark")
-sq9.cyl((0, 22.0, 28.0), (0, 22.0, 28.1), 0.35, "M_Fit", seg=12)
-sq9.build(parent=q, pivot=(0, 22.0, 29.0))
+sq9.box(QP + Vector((0, 0, 0.05)), (1.6, 0.5, 1.9), "M_Fit", bevel=0.08)
+sq9.box(QP + Vector((0, 0.27, 0.05)), (1.45, 0.05, 1.75), "M_FitDark")
+sq9.cyl(QP + Vector((0, 0, -1.25)), QP + Vector((0, 0, -0.9)), 0.35, "M_Fit", seg=12)
+sq9.build(parent=q, pivot=tuple(QP))
 F.navradar("NavRadar", (0, 21.0, 34.7), bar_len=2.0, post=0.3)
 F.navradar("SurfRadar", (0, 21.7, 30.9), bar_len=2.4, post=0.2)
 br = Part("Foremast_Brackets")                                                               # radar shelf off the pole
@@ -339,7 +343,7 @@ def trunk(xw, s, y, z0, h=2.0):
 
 
 for s in (-1, 1):
-    for y in (27.8, 33.0):                                                    # forward block, lower storey
+    for y in (25.4, 27.8):                                                    # forward block, lower storey (33.0 ran into the deck-edge rail)
         locker(7.5, s, y, Z_MAIN)
     pipe(7.5, s, 22.6, Z_MAIN, Z02 - 0.3); pipe(7.5, s, 29.6, Z_MAIN + 1.2, Z02 - 0.3)
     for y in (-14.4, -8.0, 4.0, 18.6):                                        # link house, main deck level
@@ -376,8 +380,8 @@ bt.build(parent=ROOT)
 dv.build(parent=ROOT)
 rf = Part("Life_Rafts")
 for s in (-1, 1):
-    for y in np.linspace(2.5, 8.5, 6):
-        F.raft(rf, s * 7.0, y, Z01, along_y=False)
+    for y in np.linspace(2.4, 8.4, 5):                                                       # inboard of the 01 rail (x 7.45), were through it
+        F.raft(rf, s * 6.85, y, Z01, along_y=True)
 fine(rf.build(parent=ROOT))
 
 
@@ -429,7 +433,14 @@ for s in (-1, 1):
     xo = s * 8.25
     rail(rails, [(s * 2.75, 0.05, Z03 + 1.0), (xo, 0.05, Z03 + 1.0), (xo, 5.95, Z03 + 1.0), (s * 2.75, 5.95, Z03 + 1.0)], spacing=1.4)
 rail(rails, [(-7.65, -31.9, Z03), (7.65, -31.9, Z03)], spacing=1.8)
-rail(rails, [(-4.4, Y_BREAK + 0.1, Z_MAIN + 0.05), (4.4, Y_BREAK + 0.1, Z_MAIN + 0.05)], spacing=1.8)   # break edge
+# break edge: round the whole raised deck aft of the sweep (Takeru 2026-12-12 "missing liferails": only the 9 m centre
+# face had one; the cut-back corners and sides down to the sweep were open), plus a stern rail across the transom
+yb0, yb1 = Y_BREAK, Y_SWEEP0 + 0.3
+bp = [(-(hb_de(yb1) - 0.15), yb1), (-(hb_de(yb0 + 2.6) - 0.2), yb0 + 2.5), (-4.35, yb0 + 0.12), (-3.5, yb0 + 0.12)]
+bs = [(-2.5, yb0 + 0.12), (4.35, yb0 + 0.12), (hb_de(yb0 + 2.6) - 0.2, yb0 + 2.5), (hb_de(yb1) - 0.15, yb1)]
+for pts in (bp, bs):                                                                          # open at the fantail stair (x -3)
+    rail(rails, [(x, y, Z_MAIN + 0.03) for x, y in pts], spacing=1.8)
+rail(rails, [(-(hb_de(-86.0) - 0.15), -86.0, Z_FANT), (hb_de(-86.0) - 0.15, -86.0, Z_FANT)], spacing=1.8)   # stern
 fine(rails.build(parent=ROOT))
 
 

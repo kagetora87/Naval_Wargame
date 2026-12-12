@@ -268,7 +268,8 @@ for s in (-1, 1):
 stn.build(parent=ROOT)
 net = Part("Flight_Deck_Nets")
 edges = [((7.2, -50.0), (7.2, -31.3)), ((-7.2, -31.3), (-7.2, -50.0)), ((4.7, -52.5), (7.2, -50.0)), ((-7.2, -50.0), (-4.7, -52.5)),
-         ((-4.7, -52.5), (4.7, -52.5))]
+         ((-4.7, -52.5), (-3.95, -52.5)), ((-2.85, -52.5), (2.85, -52.5)), ((3.95, -52.5), (4.7, -52.5))]
+# aft net is open at x +-3.4 where the main-deck stairs come up (Takeru 2026-12-12: ladders ran through the nets)
 for a, b in edges:
     a, b = Vector((a[0], a[1], Z01 - 0.12)), Vector((b[0], b[1], Z01 - 0.12))
     t = (b - a).normalized(); o = Vector((t.y, -t.x, 0))                                     # outward (CW plan order)
@@ -282,10 +283,7 @@ for a, b in edges:
         p = a.lerp(b, k / n)
         net.cyl(p, p + o * 1.4 - Vector((0, 0, 0.15)), 0.035, "M_Fit", seg=6, cap0=False)
 fine(net.build(parent=ROOT, recalc=False))
-cup = Part("Flight_Control_Cupola")
-cup.lathe([(1.1, Z01 - 0.05), (1.1, Z01 + 0.35), (1.15, Z01 + 0.38)], (5.4, -32.6, 0), "M_Super", seg=24, caps=False)
-cup.dome((5.4, -32.6, Z01 + 0.33), 1.12, 0.65, "M_Glass", seg=24, rings=6)
-cup.build(parent=ROOT)
+# Flight_Control_Cupola removed (Takeru 2026-12-12 "what is this?"; not on any reference photo)
 empty("Helo_Spot", (0, -43.0, Z01), ROOT)
 
 glass.build(parent=ROOT, recalc=False)
